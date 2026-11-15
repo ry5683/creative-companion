@@ -1,0 +1,61 @@
+import type { AIProvider, AIRequest } from "./provider";
+
+/**
+ * A stand-in provider that needs no key and no network. It builds drafts
+ * only from what the photographer supplied, so the whole workflow can be
+ * run and tested offline. Its writing is plain on purpose.
+ */
+export class MockProvider implements AIProvider {
+  readonly name = "mock";
+
+  async complete(request: AIRequest): Promise<string> {
+    const { project } = request;
+    const details = project.details.filter((d) => d.value.trim());
+    const notes = project.notes.filter((n) => n.text.trim());
+    const detailLine = details
+      .map((d) => `${(d.label.trim() || "detail").toLowerCase()}: ${d.value.trim()}`)
+      .join("; ");
+
+    if (request.kind === "narrative") {
+      const paragraphs = [];
+      if (details.length > 0) {
+        paragraphs.push({
+          text: `Here is what I know for certain about this day (${detailLine}).`,
+          basis: details.map((d) => `D${project.details.indexOf(d) + 1}`),
+        });
+      }
+      for (const note of notes) {
+        paragraphs.push({
+          text: note.text.trim(),
+          basis: [`N${project.notes.indexOf(note) + 1}`],
+        });
+      }
+      if (paragraphs.length === 0) {
+        paragraphs.push({ text: "I photographed this wedding and these are the frames I chose.", basis: [] });
+      }
+      return JSON.stringify({ paragraphs });
+    }
+
+    const narrative = request.narrative ?? "";
+    if (request.kind === "carousel") {
+      const count = Math.min(Math.max(project.photos.length, 1), 8);
+      return JSON.stringify({
+        concept: "A walk through the day in the order it unfolded, using the frames I chose.",
+        slides: project.photos.slice(0, count).map((photo, index) => ({
+          photo: `P${index + 1}`,
+          caption: photo.description.trim() || "A frame I chose from this day.",
+        })),
+        postCaption: narrative.split(/\n+/)[0] ?? "",
+      });
+    }
+
+    const paragraphs = narrative.split(/\n+/).filter((p) => p.trim());
+    const headings = ["## The day", "## What I noticed", "## Looking back", "## One more thing"];
+    return JSON.stringify({
+      title: project.name,
+      body: paragraphs
+        .map((paragraph, index) => `${headings[Math.min(index, headings.length - 1)]}\n\n${paragraph}`)
+        .join("\n\n"),
+    });
+  }
+}
