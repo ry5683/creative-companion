@@ -22,6 +22,7 @@ export type Patch = {
   details?: { id: string; label: string; value: string }[];
   notes?: { id: string; text: string }[];
   photos?: { id: string; description: string }[];
+  ignoredFlags?: string[];
   narrative?: { text?: string; approved?: boolean };
   carousel?: {
     concept?: string;

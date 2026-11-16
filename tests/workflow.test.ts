@@ -157,6 +157,17 @@ describe("workflow", () => {
     ]);
   });
 
+  it("lets the photographer ignore a flag without turning it into a fact", async () => {
+    const project = await projectWithContext();
+    const draft = "Dinner was by Olive Branch Catering.";
+    expect(findUnconfirmedInProject(project, draft)).toHaveLength(1);
+    const current = await applyPatch(project.id, { ignoredFlags: ["Olive Branch Catering", "olive branch catering", ""] });
+    expect(current.ignoredFlags).toEqual(["Olive Branch Catering", "olive branch catering"]);
+    expect(findUnconfirmedInProject(current, draft)).toEqual([]);
+    // Ignored phrases are not confirmed details, so they never reach the AI.
+    expect(current.details.map((d) => d.value)).not.toContain("Olive Branch Catering");
+  });
+
   it("reports unreadable AI output without saving anything", async () => {
     const project = await projectWithContext();
     for (const reply of ["I could not do that.", "{not json}", '{"paragraphs":[]}']) {

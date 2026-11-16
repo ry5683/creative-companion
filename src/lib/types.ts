@@ -86,6 +86,11 @@ export interface Project {
   details: Detail[];
   notes: Note[];
   photos: Photo[];
+  /**
+   * Flagged phrases the photographer has dismissed as not being facts.
+   * They silence the flag but are never sent to the AI.
+   */
+  ignoredFlags?: string[];
   narrative: NarrativeDraft | null;
   carousel: CarouselDraft | null;
   blog: BlogDraft | null;

@@ -198,6 +198,7 @@ export interface ProjectPatch {
   details?: unknown;
   notes?: unknown;
   photos?: unknown;
+  ignoredFlags?: unknown;
   narrative?: unknown;
   carousel?: unknown;
   blog?: unknown;
@@ -251,6 +252,13 @@ export async function applyPatch(projectId: string, patch: ProjectPatch): Promis
           photo.description = text(entry.description, 500);
         }
       }
+    }
+
+    if (patch.ignoredFlags !== undefined) {
+      if (!Array.isArray(patch.ignoredFlags)) throw badRequest("Ignored flags must be a list.");
+      project.ignoredFlags = [
+        ...new Set(patch.ignoredFlags.map((item) => text(item, 200).trim()).filter(Boolean)),
+      ].slice(0, 200);
     }
 
     if (patch.narrative !== undefined) {

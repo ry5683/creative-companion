@@ -316,7 +316,8 @@ function UnconfirmedList({ project, actions, flags }: SectionProps & { flags: Fl
         Not in your confirmed details or notes ({flags.length})
       </p>
       <p className="mt-1 text-sm text-amber-900">
-        The AI may have made these up. Edit them out, or confirm them if they are true.
+        Check these names and numbers. If the AI made one up, edit it out of the draft. If it is true, confirm it.
+        If it is not a fact at all, ignore it.
       </p>
       <ul className="mt-2 flex flex-wrap gap-2">
         {flags.map((flag) => (
@@ -346,7 +347,19 @@ function UnconfirmedList({ project, actions, flags }: SectionProps & { flags: Fl
                 );
               }}
             >
-              Confirm as fact
+              True: add to confirmed details
+            </button>
+            <button
+              type="button"
+              className="text-xs font-medium text-stone-600 underline"
+              onClick={() => {
+                const ignoredFlags = [...(project.ignoredFlags ?? []), flag.phrase];
+                actions.edit({ ignoredFlags }, (draft) => {
+                  draft.ignoredFlags = ignoredFlags;
+                });
+              }}
+            >
+              Not a fact: ignore
             </button>
           </li>
         ))}
@@ -636,7 +649,7 @@ export function CarouselSection({ project, actions }: SectionProps) {
 export function BlogSection({ project, actions }: SectionProps) {
   const draft = project.blog;
   const flags = useMemo(
-    () => (draft ? findUnconfirmedInProject(project, `${draft.title}\n${draft.body}`) : []),
+    () => (draft ? findUnconfirmedInProject(project, `# ${draft.title}\n${draft.body}`) : []),
     [project, draft],
   );
 
