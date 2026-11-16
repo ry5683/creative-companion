@@ -111,7 +111,7 @@ export function parseBlog(raw: string): BlogContent {
   return content;
 }
 
-async function loadImages(project: Project): Promise<AIImage[]> {
+export async function loadImages(project: Project): Promise<AIImage[]> {
   const images: AIImage[] = [];
   for (const [index, photo] of project.photos.slice(0, MAX_AI_PHOTOS).entries()) {
     const { bytes } = await readPhoto(project.id, photo.id);
