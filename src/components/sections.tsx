@@ -224,6 +224,12 @@ export function ContextSection({ project, actions }: SectionProps) {
               </li>
             ))}
           </ul>
+          {!project.notes.some((n) => n.text.trim()) && (
+            <p className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              Without a note in your own words, drafts can only describe what is visible in the photos. Two or three
+              sentences here make the biggest difference.
+            </p>
+          )}
           <Button
             className="mt-3"
             onClick={() => setNotes([...project.notes, { id: crypto.randomUUID(), text: "", source: "manual" }])}

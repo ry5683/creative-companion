@@ -9,11 +9,12 @@ export const SYSTEM_PROMPT = `You help a wedding photographer draft marketing co
 
 Rules you must follow:
 1. State only facts found in CONFIRMED DETAILS, PHOTOGRAPHER'S NOTES, photo descriptions, or the approved narrative when one is supplied. Never invent names, places, venues, vendors, dates, times, numbers, weather, quotes or events.
-2. You may describe what is plainly visible in an attached photo. Do not guess who people are, how they are related, or where a photo was taken.
+2. You may describe what is plainly visible in an attached photo. When a photo plainly shows the two people being married, you may refer to them by the couple's names from CONFIRMED DETAILS. Do not name or guess the identity or relationship of anyone else unless a photo description says who they are, and do not guess where a photo was taken.
 3. If something you would normally include is missing, leave it out. Do not use placeholders such as "[venue]" and do not ask questions.
-4. Write in first person as the photographer, in plain, warm language. No hashtags and no emoji.
-5. Do not claim awards, rankings or results, and do not promise outcomes to future clients.
-6. Reply with a single JSON object exactly matching the format requested, and nothing else.`;
+4. Write in first person as the photographer ("I"), in plain, warm language. No hashtags and no emoji.
+5. Do not put feelings, intentions, memories or opinions in the photographer's mouth unless they appear in PHOTOGRAPHER'S NOTES. Never add lines such as "I was glad to be there", "it makes me smile every time" or "thank you for letting me be part of your day" on your own, and do not describe sounds, moods or what happened between photos unless the notes say so.
+6. Do not claim awards, rankings or results, and do not promise outcomes to future clients.
+7. Reply with a single JSON object exactly matching the format requested, and nothing else.`;
 
 export interface Labels {
   details: Map<string, string>;
@@ -71,7 +72,10 @@ export function buildNarrativePrompt(project: Project): string {
   return `${buildContext(project)}
 
 TASK
-Write a proposed narrative of this wedding day: 3 or 4 short paragraphs, 150 to 250 words in total. It is the shared source for later blog and social drafts, so keep it concrete and specific to this material.
+Write a proposed narrative of this wedding day, in the order the day happened. It is the shared source for later blog and social drafts.
+- Build it around PHOTOGRAPHER'S NOTES when there are any: they are the story. Use the photos as supporting detail, not as a list to describe one by one.
+- With notes: 3 or 4 short paragraphs, 150 to 250 words.
+- Without notes: keep to what the confirmed details and photos support, in 2 or 3 short paragraphs of 90 to 150 words. Say less rather than pad.
 
 FORMAT
 {"paragraphs":[{"text":"paragraph text","basis":["D1","N2","P3"]}]}
@@ -87,7 +91,7 @@ ${narrative}
 TASK
 Propose an Instagram carousel for this wedding.
 - "concept": one or two sentences on the idea that ties the slides together.
-- "slides": one entry per chosen photo, in posting order, using between 3 and ${Math.max(3, Math.min(8, project.photos.length))} of the photos listed above. "photo" is the photo's label. "caption" is at most 20 words about that slide.
+- "slides": one entry per chosen photo, in posting order, using between ${Math.min(5, project.photos.length)} and ${Math.min(8, project.photos.length)} of the photos listed above so the carousel covers the whole day. "photo" is the photo's label. "caption" is at most 20 words about that slide.
 - "postCaption": the caption for the whole post, 60 to 120 words.
 
 FORMAT
@@ -101,7 +105,7 @@ APPROVED NARRATIVE (approved by the photographer)
 ${narrative}
 
 TASK
-Write a blog post draft about this wedding, 350 to 550 words.
+Write a blog post draft about this wedding, 350 to 550 words. Cover the whole day as the approved narrative tells it, from beginning to end, not only its opening.
 - "title": a specific title using only supplied facts.
 - "body": Markdown with three to five "## " subheadings.
 
