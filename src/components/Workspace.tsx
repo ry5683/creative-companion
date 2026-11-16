@@ -1,0 +1,275 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError, api, jsonRequest } from "@/lib/client";
+import { isEdited } from "@/lib/drafts";
+import type { DraftKind, Project } from "@/lib/types";
+import {
+  BlogSection,
+  CarouselSection,
+  ContextSection,
+  ExportSection,
+  NarrativeSection,
+  PhotosSection,
+} from "./sections";
+import { Hint, inputClass } from "./ui";
+
+/** A partial update sent to the server. Mirrors the PATCH route. */
+export type Patch = {
+  name?: string;
+  details?: { id: string; label: string; value: string }[];
+  notes?: { id: string; text: string }[];
+  photos?: { id: string; description: string }[];
+  ignoredFlags?: string[];
+  narrative?: { text?: string; approved?: boolean };
+  carousel?: {
+    concept?: string;
+    slides?: { photoId: string | null; caption: string }[];
+    postCaption?: string;
+    approved?: boolean;
+  };
+  blog?: { title?: string; body?: string; approved?: boolean };
+};
+
+function mergePatch(base: Patch | null, next: Patch): Patch {
+  const merged: Patch = { ...(base ?? {}), ...next };
+  for (const key of ["narrative", "carousel", "blog"] as const) {
+    if (base?.[key] && next[key]) {
+      (merged[key] as object) = { ...base[key], ...next[key] };
+    }
+  }
+  return merged;
+}
+
+/** What each section needs from the workspace. */
+export interface WorkspaceActions {
+  /** Change the project on screen now and save it shortly afterwards. */
+  edit: (patch: Patch, apply: (draft: Project) => void) => void;
+  /** Run a server action that returns the updated project. */
+  run: (label: string, action: () => Promise<{ project: Project }>) => Promise<void>;
+  generate: (kind: DraftKind) => Promise<void>;
+  setApproved: (kind: DraftKind, approved: boolean) => Promise<void>;
+  busy: string | null;
+}
+
+const SAVE_DELAY_MS = 700;
+
+export function Workspace() {
+  const { id } = useParams<{ id: string }>();
+  const [project, setProject] = useState<Project | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [provider, setProvider] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<"saved" | "saving" | "failed">("saved");
+
+  const pending = useRef<Patch | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inFlight = useRef<Promise<void>>(Promise.resolve());
+
+  useEffect(() => {
+    let cancelled = false;
+    api<{ project: Project }>(`/api/projects/${id}`)
+      .then((result) => {
+        if (!cancelled) setProject(result.project);
+      })
+      .catch((cause: Error) => {
+        if (!cancelled) setLoadError(cause.message);
+      });
+    api<{ provider: string }>("/api/status")
+      .then((result) => {
+        if (!cancelled) setProvider(result.provider);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  /** Sends any waiting edits now. Resolves when they are saved or have failed. */
+  const flush = useCallback((): Promise<void> => {
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    const patch = pending.current;
+    pending.current = null;
+    if (!patch) return inFlight.current;
+    inFlight.current = inFlight.current.then(async () => {
+      try {
+        await api(`/api/projects/${id}`, jsonRequest("PATCH", patch));
+        setSaveState(pending.current ? "saving" : "saved");
+      } catch (cause) {
+        setSaveState("failed");
+        setError(`Your latest edit was not saved: ${(cause as Error).message}`);
+      }
+    });
+    return inFlight.current;
+  }, [id]);
+
+  // Save waiting edits when the tab is hidden or the page is left.
+  useEffect(() => {
+    const onHide = () => void flush();
+    window.addEventListener("pagehide", onHide);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      document.removeEventListener("visibilitychange", onHide);
+      void flush();
+    };
+  }, [flush]);
+
+  const edit = useCallback<WorkspaceActions["edit"]>(
+    (patch, apply) => {
+      setProject((current) => {
+        if (!current) return current;
+        const next = structuredClone(current);
+        apply(next);
+        return next;
+      });
+      pending.current = mergePatch(pending.current, patch);
+      setSaveState("saving");
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => void flush(), SAVE_DELAY_MS);
+    },
+    [flush],
+  );
+
+  const run = useCallback<WorkspaceActions["run"]>(
+    async (label, action) => {
+      setBusy(label);
+      setError(null);
+      try {
+        await flush();
+        const result = await action();
+        setProject(result.project);
+      } catch (cause) {
+        setError((cause as Error).message);
+      } finally {
+        setBusy(null);
+      }
+    },
+    [flush],
+  );
+
+  const generate = useCallback<WorkspaceActions["generate"]>(
+    async (kind) => {
+      if (!project) return;
+      const existing = project[kind];
+      let force = false;
+      if (existing && (isEdited(project, kind) || existing.approved)) {
+        force = window.confirm(
+          "Generating again will replace this draft, including your edits and approval. Continue?",
+        );
+        if (!force) return;
+      }
+      await run(`generate:${kind}`, async () => {
+        const request = (withForce: boolean) =>
+          api<{ project: Project }>(
+            `/api/projects/${id}/generate`,
+            jsonRequest("POST", { kind, force: withForce }),
+          );
+        try {
+          return await request(force);
+        } catch (cause) {
+          // An edit saved between the check above and the request.
+          if (cause instanceof ApiError && cause.code === "DRAFT_HAS_EDITS") {
+            if (window.confirm(`${cause.message} Continue?`)) return request(true);
+          }
+          throw cause;
+        }
+      });
+    },
+    [id, project, run],
+  );
+
+  const setApproved = useCallback<WorkspaceActions["setApproved"]>(
+    (kind, approved) =>
+      run(`approve:${kind}`, () =>
+        api<{ project: Project }>(`/api/projects/${id}`, jsonRequest("PATCH", { [kind]: { approved } })),
+      ),
+    [id, run],
+  );
+
+  if (loadError) {
+    return (
+      <div className="space-y-4">
+        <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+          {loadError}
+        </p>
+        <Link href="/" className="text-sm font-medium text-stone-700 underline">
+          Back to projects
+        </Link>
+      </div>
+    );
+  }
+  if (!project) return <Hint>Loading project…</Hint>;
+
+  const actions: WorkspaceActions = { edit, run, generate, setApproved, busy };
+
+  return (
+    <div className="space-y-6">
+      <header className="space-y-3">
+        <div className="flex items-center justify-between text-sm">
+          <Link href="/" className="font-medium text-stone-600 hover:text-stone-900">
+            ← All projects
+          </Link>
+          <span
+            aria-live="polite"
+            className={saveState === "failed" ? "font-medium text-red-700" : "text-stone-500"}
+          >
+            {saveState === "saved" && "All changes saved"}
+            {saveState === "saving" && "Saving…"}
+            {saveState === "failed" && "Not saved"}
+          </span>
+        </div>
+        <label className="block">
+          <span className="sr-only">Project name</span>
+          <input
+            className={`${inputClass} text-xl font-semibold`}
+            value={project.name}
+            maxLength={120}
+            onChange={(event) => {
+              const name = event.target.value;
+              if (name.trim()) {
+                edit({ name }, (draft) => {
+                  draft.name = name;
+                });
+              } else {
+                setProject({ ...project, name });
+              }
+            }}
+          />
+        </label>
+        {provider === "mock" && (
+          <p className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <strong>Demo mode.</strong> No AI key is configured, so drafts come from a built-in placeholder writer
+            that only rearranges what you typed. Add <code>ANTHROPIC_API_KEY</code> to <code>.env.local</code> and
+            restart for real drafts.
+          </p>
+        )}
+      </header>
+
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
+        >
+          <span>{error}</span>
+          <button type="button" className="shrink-0 font-medium underline" onClick={() => setError(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <PhotosSection project={project} actions={actions} onError={setError} />
+      <ContextSection project={project} actions={actions} />
+      <NarrativeSection project={project} actions={actions} />
+      <CarouselSection project={project} actions={actions} />
+      <BlogSection project={project} actions={actions} />
+      <ExportSection project={project} />
+    </div>
+  );
+}

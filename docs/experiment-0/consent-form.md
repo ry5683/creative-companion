@@ -1,9 +1,9 @@
-# Vuelogue Experiment 0 — Participation and Data Consent
+# Creative Companion Experiment 0 — Participation and Data Consent
 
 This is a plain-language agreement for a small product test. It is not legal advice
 and does not replace your contract with your clients.
 
-**Researcher:** Ryan (Vuelogue)  
+**Researcher:** Ryan (Creative Companion)  
 **Photographer:** ______________________  
 **Wedding (code name only):** ______________________  
 **Date:** ______________________

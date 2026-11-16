@@ -1,0 +1,119 @@
+import type { Project } from "./types";
+
+/**
+ * Builds the text sent to the AI. Short labels (D1, N1, P1) stand in for
+ * internal ids so the model can say what each sentence is based on.
+ */
+
+export const SYSTEM_PROMPT = `You help a wedding photographer draft marketing content. The photographer reviews and edits everything before it is used.
+
+Rules you must follow:
+1. State only facts found in CONFIRMED DETAILS, PHOTOGRAPHER'S NOTES, photo descriptions, or the approved narrative when one is supplied. Never invent names, places, venues, vendors, dates, times, numbers, weather, quotes or events.
+2. You may describe what is plainly visible in an attached photo. When a photo plainly shows the two people being married, you may refer to them by the couple's names from CONFIRMED DETAILS. Do not name or guess the identity or relationship of anyone else unless a photo description says who they are, and do not guess where a photo was taken.
+3. If something you would normally include is missing, leave it out. Do not use placeholders such as "[venue]" and do not ask questions.
+4. Write in first person as the photographer ("I"), in plain, warm language. No hashtags and no emoji.
+5. Do not put feelings, intentions, memories or opinions in the photographer's mouth unless they appear in PHOTOGRAPHER'S NOTES. Never add lines such as "I was glad to be there", "it makes me smile every time" or "thank you for letting me be part of your day" on your own, and do not describe sounds, moods or what happened between photos unless the notes say so.
+6. Do not claim awards, rankings or results, and do not promise outcomes to future clients.
+7. Write about the wedding day, not about the photographs or the act of taking them. In narratives, captions for the whole post and blog posts, avoid phrases such as "I photographed", "in this photo", "I framed", "my photos" and "these frames", and do not list colours or objects for their own sake.
+8. Use each thing the photographer said in the notes once in a piece. Never repeat a sentence from the notes, and never say you are repeating yourself.
+9. When the material is thin, write less. A short, specific piece is better than a padded one.
+10. Reply with a single JSON object exactly matching the format requested, and nothing else.`;
+
+export interface Labels {
+  details: Map<string, string>;
+  notes: Map<string, string>;
+  photos: Map<string, string>;
+}
+
+export function buildLabels(project: Project): Labels {
+  return {
+    details: new Map(project.details.map((d, i) => [`D${i + 1}`, d.id])),
+    notes: new Map(project.notes.map((n, i) => [`N${i + 1}`, n.id])),
+    photos: new Map(project.photos.map((p, i) => [`P${i + 1}`, p.id])),
+  };
+}
+
+/** The shared context block. Empty sections are left out entirely. */
+export function buildContext(project: Project): string {
+  const sections: string[] = [`PROJECT NAME\n${project.name}`];
+
+  const details = project.details.filter((d) => d.value.trim());
+  if (details.length > 0) {
+    sections.push(
+      "CONFIRMED DETAILS (facts the photographer has confirmed)\n" +
+        project.details
+          .map((d, i) => (d.value.trim() ? `D${i + 1}. ${d.label.trim() || "Detail"}: ${d.value.trim()}` : null))
+          .filter(Boolean)
+          .join("\n"),
+    );
+  }
+
+  const notes = project.notes.filter((n) => n.text.trim());
+  if (notes.length > 0) {
+    sections.push(
+      "PHOTOGRAPHER'S NOTES (the photographer's own words)\n" +
+        project.notes
+          .map((n, i) => (n.text.trim() ? `N${i + 1}. ${n.text.trim()}` : null))
+          .filter(Boolean)
+          .join("\n"),
+    );
+  }
+
+  if (project.photos.length > 0) {
+    sections.push(
+      "PHOTOS (attached in this order)\n" +
+        project.photos
+          .map((p, i) => `P${i + 1}. ${p.description.trim() || "(no description given)"}`)
+          .join("\n"),
+    );
+  }
+
+  return sections.join("\n\n");
+}
+
+export function buildNarrativePrompt(project: Project): string {
+  return `${buildContext(project)}
+
+TASK
+Write a proposed narrative of this wedding day, in the order the day happened. It is the shared source for later blog and social drafts.
+- Build it around PHOTOGRAPHER'S NOTES when there are any: they are the story. Use the photos as supporting detail, not as a list to describe one by one.
+- With notes: 3 or 4 short paragraphs, 150 to 250 words.
+- Without notes: keep to what the confirmed details and photos support, in 2 or 3 short paragraphs of 90 to 150 words. Say less rather than pad.
+
+FORMAT
+{"paragraphs":[{"text":"paragraph text","basis":["D1","N2","P3"]}]}
+"basis" lists the labels of the details, notes and photos each paragraph draws on.`;
+}
+
+export function buildCarouselPrompt(project: Project, narrative: string): string {
+  return `${buildContext(project)}
+
+APPROVED NARRATIVE (approved by the photographer)
+${narrative}
+
+TASK
+Propose an Instagram carousel for this wedding.
+- "concept": one or two sentences on the idea that ties the slides together.
+- "slides": one entry per chosen photo, in posting order, using between ${Math.min(5, project.photos.length)} and ${Math.min(8, project.photos.length)} of the photos listed above so the carousel covers the whole day. "photo" is the photo's label. "caption" is at most 20 words about that slide.
+- "postCaption": the caption for the whole post, 40 to 120 words. Do not walk through the slides one by one; the slides already do that.
+
+FORMAT
+{"concept":"...","slides":[{"photo":"P1","caption":"..."}],"postCaption":"..."}`;
+}
+
+export function buildBlogPrompt(project: Project, narrative: string): string {
+  return `${buildContext(project)}
+
+APPROVED NARRATIVE (approved by the photographer)
+${narrative}
+
+TASK
+Write a blog post draft about this wedding. Cover the whole day as the approved narrative tells it, from beginning to end, not only its opening.
+- Aim for 350 to 550 words only if the narrative and details support that much. If they do not, write 150 to 300 words and stop.
+- Do not restate the introduction in the closing section.
+- "title": a specific title using only supplied facts.
+- "body": Markdown with two to five "## " subheadings.
+
+FORMAT
+{"title":"...","body":"markdown text"}`;
+}

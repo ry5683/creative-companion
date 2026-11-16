@@ -1,0 +1,320 @@
+import { randomUUID } from "node:crypto";
+import { AppError, badRequest } from "./errors";
+import { getProvider, type AIImage, type AIProvider } from "./ai/provider";
+import { isEdited } from "./drafts";
+import {
+  SYSTEM_PROMPT,
+  buildBlogPrompt,
+  buildCarouselPrompt,
+  buildLabels,
+  buildNarrativePrompt,
+} from "./prompts";
+import { getProject, readPhoto, updateProject } from "./store";
+import type {
+  BlogContent,
+  CarouselContent,
+  DraftKind,
+  NarrativeParagraph,
+  Project,
+} from "./types";
+
+/** The rules of the workflow: what may be generated, edited and approved. */
+
+const MAX_AI_PHOTOS = 12;
+
+const text = (value: unknown, max: number): string =>
+  typeof value === "string" ? value.slice(0, max) : "";
+
+function parseJson(raw: string): Record<string, unknown> {
+  const unreadable = new AppError(
+    502,
+    "AI_UNREADABLE",
+    "The AI returned something this app could not read. Try generating again.",
+  );
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start === -1 || end <= start) throw unreadable;
+  try {
+    const parsed: unknown = JSON.parse(raw.slice(start, end + 1));
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw unreadable;
+    return parsed as Record<string, unknown>;
+  } catch {
+    throw unreadable;
+  }
+}
+
+function readableBasis(project: Project, labels: unknown): string[] {
+  if (!Array.isArray(labels)) return [];
+  const out: string[] = [];
+  for (const label of labels) {
+    if (typeof label !== "string") continue;
+    const index = Number(label.slice(1)) - 1;
+    if (label.startsWith("D") && project.details[index]) {
+      out.push(project.details[index].label.trim() || `Detail ${index + 1}`);
+    } else if (label.startsWith("N") && project.notes[index]) {
+      out.push(`Your note ${index + 1}`);
+    } else if (label.startsWith("P") && project.photos[index]) {
+      out.push(`Photo ${index + 1}`);
+    }
+  }
+  return [...new Set(out)];
+}
+
+export function parseNarrative(project: Project, raw: string): NarrativeParagraph[] {
+  const parsed = parseJson(raw);
+  const list = Array.isArray(parsed.paragraphs) ? parsed.paragraphs : [];
+  const paragraphs = list
+    .map((item) => {
+      const entry = (item ?? {}) as Record<string, unknown>;
+      return { text: text(entry.text, 4000).trim(), basis: readableBasis(project, entry.basis) };
+    })
+    .filter((p) => p.text);
+  if (paragraphs.length === 0) {
+    throw new AppError(502, "AI_UNREADABLE", "The AI returned an empty narrative. Try generating again.");
+  }
+  return paragraphs;
+}
+
+export function parseCarousel(project: Project, raw: string): CarouselContent {
+  const parsed = parseJson(raw);
+  const labels = buildLabels(project);
+  const list = Array.isArray(parsed.slides) ? parsed.slides : [];
+  const slides = list
+    .map((item) => {
+      const entry = (item ?? {}) as Record<string, unknown>;
+      const label = typeof entry.photo === "string" ? entry.photo : "";
+      return { photoId: labels.photos.get(label) ?? null, caption: text(entry.caption, 600).trim() };
+    })
+    .filter((s) => s.caption)
+    .slice(0, 12);
+  const content = {
+    concept: text(parsed.concept, 1000).trim(),
+    slides,
+    postCaption: text(parsed.postCaption, 4000).trim(),
+  };
+  if (slides.length === 0 && !content.postCaption) {
+    throw new AppError(502, "AI_UNREADABLE", "The AI returned an empty carousel. Try generating again.");
+  }
+  return content;
+}
+
+export function parseBlog(raw: string): BlogContent {
+  const parsed = parseJson(raw);
+  const content = { title: text(parsed.title, 300).trim(), body: text(parsed.body, 20000).trim() };
+  if (!content.body) {
+    throw new AppError(502, "AI_UNREADABLE", "The AI returned an empty blog draft. Try generating again.");
+  }
+  return content;
+}
+
+async function loadImages(project: Project): Promise<AIImage[]> {
+  const images: AIImage[] = [];
+  for (const [index, photo] of project.photos.slice(0, MAX_AI_PHOTOS).entries()) {
+    const { bytes } = await readPhoto(project.id, photo.id);
+    images.push({ label: `P${index + 1}`, mimeType: photo.mimeType, base64: bytes.toString("base64") });
+  }
+  return images;
+}
+
+function checkPreconditions(project: Project, kind: DraftKind, force: boolean): void {
+  const hasContext =
+    project.details.some((d) => d.value.trim()) || project.notes.some((n) => n.text.trim());
+  if (!hasContext) {
+    throw badRequest("Add at least one confirmed detail or creative note first.", "NO_CONTEXT");
+  }
+  if (kind !== "narrative") {
+    if (!project.narrative?.approved) {
+      throw badRequest("Approve the narrative before generating content from it.", "NARRATIVE_NOT_APPROVED");
+    }
+    if (kind === "carousel" && project.photos.length === 0) {
+      throw badRequest("Add at least one photo before generating a carousel.", "NO_PHOTOS");
+    }
+  }
+  const existing = project[kind];
+  if (existing && !force && (isEdited(project, kind) || existing.approved)) {
+    throw new AppError(
+      409,
+      "DRAFT_HAS_EDITS",
+      "This draft has your edits or approval. Generating again would replace it.",
+    );
+  }
+}
+
+export async function generateDraft(
+  projectId: string,
+  kind: DraftKind,
+  options: { force?: boolean; provider?: AIProvider } = {},
+): Promise<Project> {
+  const force = options.force === true;
+  const project = await getProject(projectId);
+  checkPreconditions(project, kind, force);
+
+  const provider = options.provider ?? (await getProvider());
+  const narrative = project.narrative?.text ?? "";
+  const user =
+    kind === "narrative"
+      ? buildNarrativePrompt(project)
+      : kind === "carousel"
+        ? buildCarouselPrompt(project, narrative)
+        : buildBlogPrompt(project, narrative);
+
+  const raw = await provider.complete({
+    kind,
+    system: SYSTEM_PROMPT,
+    user,
+    // The blog is written from the approved narrative, so it needs no images.
+    images: kind === "blog" ? [] : await loadImages(project),
+    project,
+    narrative: kind === "narrative" ? undefined : narrative,
+  });
+
+  const meta = { approved: false, generatedAt: new Date().toISOString(), provider: provider.name };
+
+  return updateProject(projectId, (current) => {
+    // Re-check against the latest saved state: an edit may have landed while
+    // the AI was writing.
+    checkPreconditions(current, kind, force);
+    if (kind === "narrative") {
+      const paragraphs = parseNarrative(project, raw);
+      const joined = paragraphs.map((p) => p.text).join("\n\n");
+      current.narrative = { ...meta, generated: { text: joined, paragraphs }, text: joined };
+    } else if (kind === "carousel") {
+      const content = parseCarousel(project, raw);
+      current.carousel = {
+        ...meta,
+        ...structuredClone(content),
+        generated: content,
+        narrativeSnapshot: narrative,
+      };
+    } else {
+      const content = parseBlog(raw);
+      current.blog = { ...meta, ...content, generated: { ...content }, narrativeSnapshot: narrative };
+    }
+  });
+}
+
+export interface ProjectPatch {
+  name?: unknown;
+  details?: unknown;
+  notes?: unknown;
+  photos?: unknown;
+  ignoredFlags?: unknown;
+  narrative?: unknown;
+  carousel?: unknown;
+  blog?: unknown;
+}
+
+const asRecord = (value: unknown): Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+
+/** Applies the photographer's edits. Editing a draft withdraws its approval. */
+export async function applyPatch(projectId: string, patch: ProjectPatch): Promise<Project> {
+  return updateProject(projectId, (project) => {
+    if (patch.name !== undefined) {
+      const name = text(patch.name, 120).trim();
+      if (!name) throw badRequest("Give the project a name.");
+      project.name = name;
+    }
+
+    if (patch.details !== undefined) {
+      if (!Array.isArray(patch.details)) throw badRequest("Details must be a list.");
+      project.details = patch.details.slice(0, 40).map((item) => {
+        const entry = asRecord(item);
+        return {
+          id: typeof entry.id === "string" && entry.id ? entry.id : randomUUID(),
+          label: text(entry.label, 80),
+          value: text(entry.value, 500),
+          source: "manual" as const,
+        };
+      });
+    }
+
+    if (patch.notes !== undefined) {
+      if (!Array.isArray(patch.notes)) throw badRequest("Notes must be a list.");
+      project.notes = patch.notes.slice(0, 20).map((item) => {
+        const entry = asRecord(item);
+        return {
+          id: typeof entry.id === "string" && entry.id ? entry.id : randomUUID(),
+          text: text(entry.text, 4000),
+          source: "manual" as const,
+        };
+      });
+    }
+
+    if (patch.photos !== undefined) {
+      if (!Array.isArray(patch.photos)) throw badRequest("Photos must be a list.");
+      for (const item of patch.photos) {
+        const entry = asRecord(item);
+        const photo = project.photos.find((p) => p.id === entry.id);
+        if (photo && entry.description !== undefined) {
+          photo.description = text(entry.description, 500);
+        }
+      }
+    }
+
+    if (patch.ignoredFlags !== undefined) {
+      if (!Array.isArray(patch.ignoredFlags)) throw badRequest("Ignored flags must be a list.");
+      project.ignoredFlags = [
+        ...new Set(patch.ignoredFlags.map((item) => text(item, 200).trim()).filter(Boolean)),
+      ].slice(0, 200);
+    }
+
+    if (patch.narrative !== undefined) {
+      const draft = project.narrative;
+      if (!draft) throw badRequest("Generate the narrative first.");
+      const change = asRecord(patch.narrative);
+      if (change.text !== undefined) {
+        const next = text(change.text, 20000);
+        if (next !== draft.text) draft.approved = false;
+        draft.text = next;
+      }
+      if (change.approved !== undefined) {
+        if (change.approved === true && !draft.text.trim()) {
+          throw badRequest("An empty narrative cannot be approved.");
+        }
+        draft.approved = change.approved === true;
+      }
+    }
+
+    if (patch.carousel !== undefined) {
+      const draft = project.carousel;
+      if (!draft) throw badRequest("Generate the carousel first.");
+      const change = asRecord(patch.carousel);
+      const before = JSON.stringify([draft.concept, draft.slides, draft.postCaption]);
+      if (change.concept !== undefined) draft.concept = text(change.concept, 1000);
+      if (change.postCaption !== undefined) draft.postCaption = text(change.postCaption, 4000);
+      if (change.slides !== undefined) {
+        if (!Array.isArray(change.slides)) throw badRequest("Slides must be a list.");
+        draft.slides = change.slides.slice(0, 12).map((item) => {
+          const entry = asRecord(item);
+          const photoId = project.photos.some((p) => p.id === entry.photoId)
+            ? (entry.photoId as string)
+            : null;
+          return { photoId, caption: text(entry.caption, 600) };
+        });
+      }
+      if (before !== JSON.stringify([draft.concept, draft.slides, draft.postCaption])) {
+        draft.approved = false;
+      }
+      if (change.approved !== undefined) draft.approved = change.approved === true;
+    }
+
+    if (patch.blog !== undefined) {
+      const draft = project.blog;
+      if (!draft) throw badRequest("Generate the blog draft first.");
+      const change = asRecord(patch.blog);
+      const before = draft.title + "\u0000" + draft.body;
+      if (change.title !== undefined) draft.title = text(change.title, 300);
+      if (change.body !== undefined) draft.body = text(change.body, 20000);
+      if (before !== draft.title + "\u0000" + draft.body) draft.approved = false;
+      if (change.approved !== undefined) {
+        if (change.approved === true && !draft.body.trim()) {
+          throw badRequest("An empty blog draft cannot be approved.");
+        }
+        draft.approved = change.approved === true;
+      }
+    }
+  });
+}
