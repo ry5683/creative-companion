@@ -53,8 +53,9 @@ export function PhotosSection({
   return (
     <Card step={1} title="Photos" aside={<Badge tone="neutral">{project.photos.length} of {MAX_PHOTOS}</Badge>}>
       <Hint>
-        Add a small selection of finished photos. They are resized in your browser, which also removes location data,
-        and stored only on this computer.
+        Add a small selection of finished photos that covers the whole day, not only the start. Say who is in each
+        one so drafts can name people correctly. Photos are resized in your browser, which also removes location
+        data, and stored only on this computer.
       </Hint>
       {project.photos.length > 0 && (
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -70,7 +71,7 @@ export function PhotosSection({
               <input
                 className={inputClass}
                 aria-label={`Description for photo ${index + 1}`}
-                placeholder={`Photo ${index + 1}: what is this? (optional)`}
+                placeholder={`Photo ${index + 1}: who or what is this?`}
                 value={photo.description}
                 maxLength={500}
                 onChange={(event) => {

@@ -14,7 +14,10 @@ Rules you must follow:
 4. Write in first person as the photographer ("I"), in plain, warm language. No hashtags and no emoji.
 5. Do not put feelings, intentions, memories or opinions in the photographer's mouth unless they appear in PHOTOGRAPHER'S NOTES. Never add lines such as "I was glad to be there", "it makes me smile every time" or "thank you for letting me be part of your day" on your own, and do not describe sounds, moods or what happened between photos unless the notes say so.
 6. Do not claim awards, rankings or results, and do not promise outcomes to future clients.
-7. Reply with a single JSON object exactly matching the format requested, and nothing else.`;
+7. Write about the wedding day, not about the photographs or the act of taking them. In narratives, captions for the whole post and blog posts, avoid phrases such as "I photographed", "in this photo", "I framed", "my photos" and "these frames", and do not list colours or objects for their own sake.
+8. Use each thing the photographer said in the notes once in a piece. Never repeat a sentence from the notes, and never say you are repeating yourself.
+9. When the material is thin, write less. A short, specific piece is better than a padded one.
+10. Reply with a single JSON object exactly matching the format requested, and nothing else.`;
 
 export interface Labels {
   details: Map<string, string>;
@@ -92,7 +95,7 @@ TASK
 Propose an Instagram carousel for this wedding.
 - "concept": one or two sentences on the idea that ties the slides together.
 - "slides": one entry per chosen photo, in posting order, using between ${Math.min(5, project.photos.length)} and ${Math.min(8, project.photos.length)} of the photos listed above so the carousel covers the whole day. "photo" is the photo's label. "caption" is at most 20 words about that slide.
-- "postCaption": the caption for the whole post, 60 to 120 words.
+- "postCaption": the caption for the whole post, 40 to 120 words. Do not walk through the slides one by one; the slides already do that.
 
 FORMAT
 {"concept":"...","slides":[{"photo":"P1","caption":"..."}],"postCaption":"..."}`;
@@ -105,9 +108,11 @@ APPROVED NARRATIVE (approved by the photographer)
 ${narrative}
 
 TASK
-Write a blog post draft about this wedding, 350 to 550 words. Cover the whole day as the approved narrative tells it, from beginning to end, not only its opening.
+Write a blog post draft about this wedding. Cover the whole day as the approved narrative tells it, from beginning to end, not only its opening.
+- Aim for 350 to 550 words only if the narrative and details support that much. If they do not, write 150 to 300 words and stop.
+- Do not restate the introduction in the closing section.
 - "title": a specific title using only supplied facts.
-- "body": Markdown with three to five "## " subheadings.
+- "body": Markdown with two to five "## " subheadings.
 
 FORMAT
 {"title":"...","body":"markdown text"}`;

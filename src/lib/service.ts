@@ -20,7 +20,7 @@ import type {
 
 /** The rules of the workflow: what may be generated, edited and approved. */
 
-const MAX_AI_PHOTOS = 8;
+const MAX_AI_PHOTOS = 12;
 
 const text = (value: unknown, max: number): string =>
   typeof value === "string" ? value.slice(0, max) : "";

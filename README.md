@@ -73,7 +73,7 @@ every draft before approving it.
 - Photos are resized in the browser before upload and re-encoded as JPEG,
   which removes embedded metadata such as GPS location.
 - **When you generate a draft with a real AI key, the project's confirmed
-  details, notes, photo descriptions and the photos themselves (up to 8,
+  details, notes, photo descriptions and the photos themselves (all of them,
   downscaled) are sent to Anthropic's API.** The blog draft is written from
   the approved narrative and details only; photos are not sent for it.
 - Before using real client material, check Anthropic's current API terms for
