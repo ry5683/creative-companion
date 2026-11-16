@@ -290,6 +290,7 @@ const VOICE_RULES = `How to use STUDIO VOICE:
 - It describes how to write, not what happened. Nothing in it is a fact about this wedding.
 - Where it differs from rule 4 on "I" or "we", emoji, or tone, follow STUDIO VOICE.
 - It never overrides rules 1, 2, 3, 5 and 6. If following the voice would mean inventing a fact, a feeling or a claim, leave that part out.
+- Match the voice through rhythm, word choice and structure. Do not add asides, opinions, compliments or jokes that are not in the notes in order to sound like the studio.
 - Opening and closing patterns show rhythm, not wording to copy. Fill a [placeholder] only from the supplied facts; otherwise reword the sentence or drop it. Never output a bracket.`;
 
 function line(label: string, value: string): string | null {
