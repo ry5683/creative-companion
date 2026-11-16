@@ -44,3 +44,6 @@ next-env.d.ts
 # local app data: projects, uploaded photos (never commit client media)
 /data/
 /test-data/
+
+# Experiment results: may contain private transcripts
+/experiments/*/output/

@@ -20,19 +20,47 @@ by the app.
 7. Edit them.
 8. Approve, then copy or download the approved drafts as Markdown.
 
+## What Milestone 2 adds
+
+Voice notes, as another way to fill in step 3. Typed notes work exactly as
+before.
+
+1. Click **Record a voice note**. Recording only ever starts from that click,
+   shows a red indicator and a timer, and stops at five minutes or when you
+   leave the tab.
+2. Stop, then choose **Transcribe** or **Discard**. Nothing leaves the
+   browser until you choose Transcribe.
+3. Read the transcript and correct it, especially names.
+4. **Save as a note.** It becomes a creative note marked "Spoken" and is
+   used for drafts like any other note.
+
+The transcriber is told your confirmed names (couple, venue, vendors) to
+help it spell them. Sounds it detects, such as laughter, and word timings
+are stored beside the note but are left out of its text and are never sent
+to the writing AI. The app does not turn how you sounded into claims about
+how you felt.
+
+The Export step shows roughly how long the project took from creation to
+first export, for comparing against typing.
+
 ## Run it
 
 Requires Node.js 22 or later.
 
 ```bash
 npm install
-cp .env.example .env.local   # then add your ANTHROPIC_API_KEY
+cp .env.example .env.local   # then add ANTHROPIC_API_KEY and ELEVENLABS_API_KEY
 npm run dev                  # http://localhost:3000
 ```
 
 Without a key the app runs in **demo mode**: a built-in placeholder writer
 rearranges what you typed so the whole workflow can be tried offline. The
-screen says so clearly.
+screen says so clearly. Likewise, without an ElevenLabs key voice notes
+return placeholder text and no audio leaves the computer.
+
+Recording needs a browser that allows the microphone on `localhost`. It is
+tested in Chrome. Safari records in a different format (MP4), which the
+transcriber accepts, but Safari has not been tested by hand yet.
 
 ## Checks
 
@@ -80,8 +108,25 @@ every draft before approving it.
   how long request data is retained and whether it is used for training, and
   make sure your client contract allows sending images to a third-party
   processor. Until then use synthetic or explicitly authorised media.
-- The API key lives in `.env.local`, is read only on the server, and is never
-  sent to the browser or committed.
+- **Voice notes.** When you choose Transcribe with a real ElevenLabs key,
+  the recording is sent from your browser to this app's local server and on
+  to ElevenLabs. This app holds the audio in memory only and never writes it
+  to disk; only the transcript you approve is saved.
+- **ElevenLabs does keep data.** By default it retains what it receives for
+  a period under its privacy policy. Its Zero Retention Mode is for
+  enterprise accounts only and is not used here, so this app does not offer
+  zero retention and must not be described that way. After each
+  transcription the app asks ElevenLabs to delete the stored transcript and
+  tells you if that was not confirmed. That request covers the transcript;
+  it has not been verified that it removes every copy of the audio.
+- Turning off "Improve the models for everyone" in the ElevenLabs account
+  stops recordings being used for training from then on. It is a separate
+  thing from retention. The notice shown before the first recording says
+  the account is set this way, so keep it set, or edit the notice.
+- Voice notes are about real weddings. Avoid saying anything in a recording
+  that you would not want a third party to hold.
+- The API keys live in `.env.local`, are read only on the server, and are
+  never sent to the browser or committed.
 - The app is meant to run on `localhost`. It has no accounts or access
   control, so do not deploy it or expose it to a network.
 
@@ -89,18 +134,26 @@ every draft before approving it.
 
 | Path | What it holds |
 | --- | --- |
-| `src/lib/types.ts` | The data model. Photos and context carry a `source` field (`"manual"` today) so editor imports can be added later. |
+| `src/lib/types.ts` | The data model. Photos and context carry a `source` field (`"manual"` or `"voice"`) so editor imports can be added later. |
 | `src/lib/store.ts` | Storage. The only file that knows projects are JSON files; swap it to change persistence. |
 | `src/lib/service.ts` | Workflow rules: what may be generated, edited and approved, and parsing of AI output. |
 | `src/lib/prompts.ts` | The text sent to the AI. |
 | `src/lib/verify.ts` | The unconfirmed-name-and-number check. |
 | `src/lib/ai/` | Provider interface, the Anthropic provider and the mock provider. |
+| `src/lib/transcription/` | Transcription provider interface, the ElevenLabs provider and a placeholder. Add a file here to try another service. |
+| `src/lib/voice.ts` | Checks an uploaded recording and returns a transcript for review. |
+| `src/lib/recording.ts` | Recorder helpers that need no browser: format choice, error wording, limits. |
+| `src/components/VoiceNote.tsx` | The recorder, the notice and transcript review. |
+| `experiments/delivery-cues/` | A separate experiment on whether laughter and pauses help the writing. Not part of the app. |
 | `src/app/api/` | Thin HTTP routes over the service. |
 | `src/components/` | The screens. |
 | `tests/` | Automated tests. |
 | `docs/experiment-0/` | Consent form and prompt template for customer testing. |
 
 ## Not in this milestone
+
+AI follow-up questions, any interpretation of tone or emotion in the app,
+storing audio.
 
 Lightroom or DaVinci Resolve integrations, screen monitoring or recording,
 native apps, direct social publishing, analytics, accounts, deployment.

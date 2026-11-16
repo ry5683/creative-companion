@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { api, copyText, downloadText, resizeImage } from "@/lib/client";
+import { api, copyText, downloadText, jsonRequest, resizeImage } from "@/lib/client";
 import {
   approvedCount,
   blogToMarkdown,
@@ -10,10 +10,12 @@ import {
   isEdited,
   isStale,
 } from "@/lib/drafts";
-import type { DraftKind, Project } from "@/lib/types";
+import { minutesBetween } from "@/lib/recording";
+import type { DraftKind, NoteTranscription, Project } from "@/lib/types";
 import { findUnconfirmedInProject, type Flag } from "@/lib/verify";
 import type { WorkspaceActions } from "./Workspace";
 import { Badge, Button, Card, Hint, inputClass } from "./ui";
+import { VoiceNote } from "./VoiceNote";
 
 const MAX_PHOTOS = 12;
 
@@ -130,6 +132,20 @@ export function ContextSection({ project, actions }: SectionProps) {
     actions.edit({ notes: notes.map(({ id, text }) => ({ id, text })) }, (draft) => {
       draft.notes = notes;
     });
+  // A confirmed transcript is saved at once, with its timing data, rather
+  // than through the debounced autosave used for typing.
+  const saveVoiceNote = (text: string, transcription: NoteTranscription) =>
+    actions.run("voice:save", () =>
+      api<{ project: Project }>(
+        `/api/projects/${project.id}`,
+        jsonRequest("PATCH", {
+          notes: [
+            ...project.notes.map(({ id, text: existing }) => ({ id, text: existing })),
+            { id: crypto.randomUUID(), text, source: "voice", transcription },
+          ],
+        }),
+      ),
+    );
   const used = new Set(project.details.map((d) => d.label.trim().toLowerCase()));
 
   return (
@@ -205,6 +221,11 @@ export function ContextSection({ project, actions }: SectionProps) {
           <ul className="mt-3 space-y-2">
             {project.notes.map((note, index) => (
               <li key={note.id} className="flex gap-2">
+                {note.source === "voice" && (
+                  <span className="mt-2 shrink-0 text-xs font-medium text-sky-800" title="Transcribed from your voice note">
+                    Spoken
+                  </span>
+                )}
                 <textarea
                   className={`${inputClass} min-h-20`}
                   aria-label={`Creative note ${index + 1}`}
@@ -237,6 +258,12 @@ export function ContextSection({ project, actions }: SectionProps) {
           >
             Add a note
           </Button>
+          <VoiceNote
+            projectId={project.id}
+            provider={actions.transcription}
+            disabled={actions.busy !== null || project.notes.length >= 20}
+            onSave={saveVoiceNote}
+          />
         </div>
       </div>
     </Card>
@@ -262,7 +289,7 @@ function DraftStatus({ project, kind }: { project: Project; kind: DraftKind }) {
   );
 }
 
-function CopyButton({ getText }: { getText: () => string }) {
+function CopyButton({ getText, onCopied }: { getText: () => string; onCopied?: () => void }) {
   const [copied, setCopied] = useState(false);
   return (
     <Button
@@ -270,6 +297,7 @@ function CopyButton({ getText }: { getText: () => string }) {
         try {
           await copyText(getText());
           setCopied(true);
+          onCopied?.();
           setTimeout(() => setCopied(false), 1500);
         } catch {
           setCopied(false);
@@ -710,7 +738,16 @@ export function BlogSection({ project, actions }: SectionProps) {
 
 /* ---------------------------------------------------------------- export */
 
-export function ExportSection({ project }: { project: Project }) {
+export function ExportSection({ project, actions }: SectionProps) {
+  // Record the first export once, to time the whole session.
+  const markExported = () => {
+    if (project.firstExportedAt) return;
+    const now = new Date().toISOString();
+    actions.edit({ exported: true }, (draft) => {
+      draft.firstExportedAt ??= now;
+    });
+  };
+  const minutes = minutesBetween(project.createdAt, project.firstExportedAt);
   const count = approvedCount(project);
   const fileName = `${project.name.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "drafts"}.md`;
   return (
@@ -723,12 +760,21 @@ export function ExportSection({ project }: { project: Project }) {
         <Button
           variant="primary"
           disabled={count === 0}
-          onClick={() => downloadText(fileName, buildExportMarkdown(project))}
+          onClick={() => {
+            downloadText(fileName, buildExportMarkdown(project));
+            markExported();
+          }}
         >
           Download approved drafts
         </Button>
-        {count > 0 && <CopyButton getText={() => buildExportMarkdown(project)} />}
+        {count > 0 && <CopyButton getText={() => buildExportMarkdown(project)} onCopied={markExported} />}
       </div>
+      {minutes !== null && (
+        <p className="mt-2 text-sm text-stone-500" data-elapsed-minutes={minutes}>
+          About {minutes} {minutes === 1 ? "minute" : "minutes"} from creating this project to its first export.
+          This is clock time, including any breaks.
+        </p>
+      )}
       {count === 0 && <p className="mt-2 text-sm text-stone-500">Approve at least one draft to export it.</p>}
     </Card>
   );

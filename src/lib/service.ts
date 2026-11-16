@@ -15,7 +15,9 @@ import type {
   CarouselContent,
   DraftKind,
   NarrativeParagraph,
+  NoteTranscription,
   Project,
+  TranscriptToken,
 } from "./types";
 
 /** The rules of the workflow: what may be generated, edited and approved. */
@@ -199,6 +201,7 @@ export interface ProjectPatch {
   notes?: unknown;
   photos?: unknown;
   ignoredFlags?: unknown;
+  exported?: unknown;
   narrative?: unknown;
   carousel?: unknown;
   blog?: unknown;
@@ -208,6 +211,33 @@ const asRecord = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
+
+/** Validates transcription metadata sent with a newly confirmed voice note. */
+function parseTranscription(value: unknown): NoteTranscription | undefined {
+  const entry = asRecord(value);
+  if (!Array.isArray(entry.tokens)) return undefined;
+  const seconds = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
+  const tokens: TranscriptToken[] = entry.tokens
+    .slice(0, 5000)
+    .map((item) => {
+      const token = asRecord(item);
+      return {
+        text: text(token.text, 100).trim(),
+        start: seconds(token.start),
+        end: seconds(token.end),
+        type: token.type === "audio_event" ? ("audio_event" as const) : ("word" as const),
+      };
+    })
+    .filter((token) => token.text);
+  return {
+    provider: text(entry.provider, 40) || "unknown",
+    model: text(entry.model, 80) || "unknown",
+    durationSeconds: seconds(entry.durationSeconds),
+    language: text(entry.language, 20) || null,
+    tokens,
+    transcribedAt: text(entry.transcribedAt, 40) || new Date().toISOString(),
+  };
+}
 
 /** Applies the photographer's edits. Editing a draft withdraws its approval. */
 export async function applyPatch(projectId: string, patch: ProjectPatch): Promise<Project> {
@@ -233,12 +263,23 @@ export async function applyPatch(projectId: string, patch: ProjectPatch): Promis
 
     if (patch.notes !== undefined) {
       if (!Array.isArray(patch.notes)) throw badRequest("Notes must be a list.");
+      const previous = new Map(project.notes.map((note) => [note.id, note]));
       project.notes = patch.notes.slice(0, 20).map((item) => {
         const entry = asRecord(item);
+        const id = typeof entry.id === "string" && entry.id ? entry.id : randomUUID();
+        // An existing note keeps where it came from and its transcription
+        // data; editing the text of a voice note does not make it typed.
+        const existing = previous.get(id);
+        const transcription = existing
+          ? existing.transcription
+          : entry.source === "voice"
+            ? parseTranscription(entry.transcription)
+            : undefined;
         return {
-          id: typeof entry.id === "string" && entry.id ? entry.id : randomUUID(),
+          id,
           text: text(entry.text, 4000),
-          source: "manual" as const,
+          source: existing ? existing.source : entry.source === "voice" ? ("voice" as const) : ("manual" as const),
+          ...(transcription ? { transcription } : {}),
         };
       });
     }
@@ -259,6 +300,10 @@ export async function applyPatch(projectId: string, patch: ProjectPatch): Promis
       project.ignoredFlags = [
         ...new Set(patch.ignoredFlags.map((item) => text(item, 200).trim()).filter(Boolean)),
       ].slice(0, 200);
+    }
+
+    if (patch.exported === true && !project.firstExportedAt) {
+      project.firstExportedAt = new Date().toISOString();
     }
 
     if (patch.narrative !== undefined) {
