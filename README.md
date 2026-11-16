@@ -43,6 +43,37 @@ how you felt.
 The Export step shows roughly how long the project took from creation to
 first export, for comparing against typing.
 
+## Brand voice (optional)
+
+Open **Brand voice** from the home page to teach the app how your studio
+writes. It is set once and applies to every project.
+
+1. Paste three to five pieces you have published and are proud of, marking
+   each as a blog post or an Instagram caption.
+2. **Create a profile.** The AI describes how you write: tone, vocabulary,
+   sentence structure, storytelling, how you open and close, and what you
+   avoid, with blog and caption habits kept apart.
+3. Edit the profile until it is right, then approve it.
+
+From then on new drafts follow the approved profile, and carry a "Brand
+voice" badge. Editing the profile withdraws approval until you approve it
+again. Without an approved profile, drafts are requested exactly as before.
+
+The profile describes style only:
+
+- Samples are sent to the AI once, to write the profile. They are never
+  sent when drafting a wedding; only the short profile is.
+- The profile writer is told to replace every name, place, vendor and year
+  with a placeholder, and the page warns you if a name from a sample still
+  appears in the profile.
+- Nothing in the profile or samples counts as a confirmed fact, so if a name
+  from an old post did turn up in a draft, the usual "not in your confirmed
+  details" check would flag it.
+- The profile may change voice conventions such as "I" or "we" and emoji. It
+  cannot relax the rules against inventing facts or feelings.
+
+To check whether the profile helps, see `experiments/brand-voice/`.
+
 ## Run it
 
 Requires Node.js 22 or later.
@@ -108,6 +139,9 @@ every draft before approving it.
   how long request data is retained and whether it is used for training, and
   make sure your client contract allows sending images to a third-party
   processor. Until then use synthetic or explicitly authorised media.
+- **Brand voice.** Writing samples and the profile are stored in
+  `data/studio.json` on this computer. Creating a profile sends the samples
+  to Anthropic's API once. Drafting sends the profile, not the samples.
 - **Voice notes.** When you choose Transcribe with a real ElevenLabs key,
   the recording is sent from your browser to this app's local server and on
   to ElevenLabs. This app holds the audio in memory only and never writes it
@@ -144,6 +178,9 @@ every draft before approving it.
 | `src/lib/voice.ts` | Checks an uploaded recording and returns a transcript for review. |
 | `src/lib/recording.ts` | Recorder helpers that need no browser: format choice, error wording, limits. |
 | `src/components/VoiceNote.tsx` | The recorder, the notice and transcript review. |
+| `src/lib/brandVoice.ts` | The studio's writing samples and voice profile: storage, the profile request, the borrowed-name check and the style section added to drafts. |
+| `src/components/StudioVoice.tsx` | The Brand voice page. |
+| `experiments/brand-voice/` | A separate comparison of drafts with no profile, with the profile, and with full samples. Not part of the app. |
 | `experiments/delivery-cues/` | A separate experiment on whether laughter and pauses help the writing. Not part of the app. |
 | `src/app/api/` | Thin HTTP routes over the service. |
 | `src/components/` | The screens. |

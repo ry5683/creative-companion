@@ -1,0 +1,324 @@
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { AppError, badRequest } from "./errors";
+import { getProvider, type AIProvider } from "./ai/provider";
+import { dataDir, writeJsonAtomic } from "./store";
+import type { BrandVoice, DraftKind, FormatVoice, SampleKind, VoiceProfile, VoiceSample } from "./types";
+
+/**
+ * The studio's brand voice: a few samples of its published writing and a
+ * short, editable description of how it writes.
+ *
+ * The description guides style only. Samples are never sent with a draft
+ * request, and nothing here is ever treated as a fact about a wedding.
+ */
+
+export const MIN_SAMPLES = 2;
+export const MAX_SAMPLES = 8;
+export const MAX_SAMPLE_CHARS = 12_000;
+const MAX_FIELD_CHARS = 1500;
+
+const EMPTY: BrandVoice = {
+  samples: [],
+  profile: null,
+  generated: null,
+  approved: false,
+  generatedAt: null,
+  provider: null,
+};
+
+const studioFile = () => path.join(dataDir(), "studio.json");
+
+let queue: Promise<unknown> = Promise.resolve();
+
+export async function getBrandVoice(): Promise<BrandVoice> {
+  try {
+    const saved = JSON.parse(await fs.readFile(studioFile(), "utf8")) as Partial<BrandVoice>;
+    return { ...structuredClone(EMPTY), ...saved };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return structuredClone(EMPTY);
+    throw error;
+  }
+}
+
+function updateBrandVoice(change: (voice: BrandVoice) => void): Promise<BrandVoice> {
+  const next = queue.then(async () => {
+    const voice = await getBrandVoice();
+    change(voice);
+    await writeJsonAtomic(studioFile(), voice);
+    return voice;
+  });
+  queue = next.catch(() => undefined);
+  return next;
+}
+
+/** The profile to write with, or null when there is none or it is unapproved. */
+export async function activeProfile(): Promise<VoiceProfile | null> {
+  const voice = await getBrandVoice();
+  return voice.approved && voice.profile ? voice.profile : null;
+}
+
+/* ------------------------------------------------------------- validation */
+
+const text = (value: unknown, max: number): string => (typeof value === "string" ? value.slice(0, max) : "");
+const record = (value: unknown): Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+
+/** Accepts a string, or a list of strings which becomes one item per line. */
+function field(value: unknown): string {
+  if (Array.isArray(value)) return value.filter((item) => typeof item === "string").join("\n").slice(0, MAX_FIELD_CHARS).trim();
+  return text(value, MAX_FIELD_CHARS).trim();
+}
+
+function formatVoice(value: unknown): FormatVoice {
+  const entry = record(value);
+  return { conventions: field(entry.conventions), openings: field(entry.openings), closings: field(entry.closings) };
+}
+
+function toProfile(value: unknown): VoiceProfile {
+  const entry = record(value);
+  return {
+    tone: field(entry.tone),
+    vocabulary: field(entry.vocabulary),
+    sentences: field(entry.sentences),
+    storytelling: field(entry.storytelling),
+    avoid: field(entry.avoid),
+    blog: formatVoice(entry.blog),
+    caption: formatVoice(entry.caption),
+  };
+}
+
+export function profileText(profile: VoiceProfile): string {
+  return [
+    profile.tone,
+    profile.vocabulary,
+    profile.sentences,
+    profile.storytelling,
+    profile.avoid,
+    ...Object.values(profile.blog),
+    ...Object.values(profile.caption),
+  ].join("\n");
+}
+
+export function parseProfile(raw: string): VoiceProfile {
+  const unreadable = new AppError(502, "AI_UNREADABLE", "The AI returned something this app could not read. Try again.");
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start === -1 || end <= start) throw unreadable;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw.slice(start, end + 1));
+  } catch {
+    throw unreadable;
+  }
+  const profile = toProfile(parsed);
+  if (!profileText(profile).trim()) throw unreadable;
+  return profile;
+}
+
+/* --------------------------------------------------------------- patching */
+
+export interface BrandVoicePatch {
+  samples?: unknown;
+  profile?: unknown;
+  approved?: unknown;
+}
+
+export function applyBrandVoicePatch(patch: BrandVoicePatch): Promise<BrandVoice> {
+  return updateBrandVoice((voice) => {
+    if (Array.isArray(patch.samples)) {
+      voice.samples = patch.samples.slice(0, MAX_SAMPLES).map((item): VoiceSample => {
+        const entry = record(item);
+        return {
+          id: typeof entry.id === "string" && entry.id ? entry.id.slice(0, 60) : randomUUID(),
+          kind: entry.kind === "caption" ? "caption" : "blog",
+          text: text(entry.text, MAX_SAMPLE_CHARS),
+        };
+      });
+    }
+    if (patch.profile !== undefined) {
+      if (!voice.profile) throw badRequest("There is no profile to edit yet. Create one from your samples first.");
+      const next = toProfile(patch.profile);
+      // Editing withdraws approval, the same as editing an approved draft.
+      if (JSON.stringify(next) !== JSON.stringify(voice.profile)) voice.approved = false;
+      voice.profile = next;
+    }
+    if (typeof patch.approved === "boolean") {
+      if (patch.approved && !voice.profile) throw badRequest("There is no profile to approve yet.");
+      voice.approved = patch.approved;
+    }
+  });
+}
+
+export function deleteProfile(): Promise<BrandVoice> {
+  return updateBrandVoice((voice) => {
+    voice.profile = null;
+    voice.generated = null;
+    voice.approved = false;
+    voice.generatedAt = null;
+    voice.provider = null;
+  });
+}
+
+/* ------------------------------------------------------------- extraction */
+
+export const VOICE_SYSTEM_PROMPT = `You study writing samples from a wedding photography studio and describe how the studio writes, so that new pieces can be written in the same voice. The photographer will review and edit your description.
+
+Rules you must follow:
+1. Describe style, not content. Be concrete: say what this studio does that a typical wedding photographer does not. Do not use vague praise such as "warm", "authentic" or "heartfelt" unless you say exactly how it shows on the page.
+2. Never carry a fact over from a sample. No names of people, couples, venues, vendors, brands, cities, songs or fandoms, and no dates or years. Where an example needs one, use a bracketed placeholder such as [couple], [venue], [guest], [song] or [year].
+3. "openings" and "closings" are short sentence shapes in the studio's own rhythm, one per line, with every specific replaced by a placeholder. Do not copy a whole sentence unchanged from a sample.
+4. Samples are labelled BLOG or CAPTION. Keep what differs between the two apart. If there is no sample of one kind, write "No sample of this kind was provided." in its fields instead of guessing.
+5. Cover: whether they write as "I" or "we"; how they address the reader; humour; emoji and punctuation habits; how long sentences and paragraphs run; how a piece moves from start to finish.
+6. "avoid" lists words, phrases and habits the samples show this studio steering away from or arguing against, one per line. Include only what the samples support.
+7. Keep every field under 90 words.
+8. Reply with a single JSON object exactly matching the format requested, and nothing else.`;
+
+export function buildVoicePrompt(samples: VoiceSample[]): string {
+  const blocks = samples.map(
+    (sample, index) => `SAMPLE ${index + 1} (${sample.kind === "caption" ? "CAPTION" : "BLOG"})\n${sample.text.trim()}`,
+  );
+  return `${blocks.join("\n\n")}
+
+TASK
+Describe how this studio writes.
+
+FORMAT
+{"tone":"...","vocabulary":"...","sentences":"...","storytelling":"...","avoid":"one per line","blog":{"conventions":"...","openings":"one per line","closings":"one per line"},"caption":{"conventions":"...","openings":"one per line","closings":"one per line"}}`;
+}
+
+export async function extractProfile(options: { force?: boolean; provider?: AIProvider } = {}): Promise<BrandVoice> {
+  const voice = await getBrandVoice();
+  const samples = voice.samples.filter((sample) => sample.text.trim().length >= 80);
+  if (samples.length < MIN_SAMPLES) {
+    throw badRequest(`Add at least ${MIN_SAMPLES} writing samples first. Three to five works best.`, "NOT_ENOUGH_SAMPLES");
+  }
+  const edited = voice.profile && JSON.stringify(voice.profile) !== JSON.stringify(voice.generated);
+  if (voice.profile && !options.force && (edited || voice.approved)) {
+    throw new AppError(409, "PROFILE_HAS_EDITS", "This profile has your edits or approval. Creating it again would replace it.");
+  }
+
+  const provider = options.provider ?? (await getProvider());
+  const raw = await provider.complete({
+    kind: "voice",
+    system: VOICE_SYSTEM_PROMPT,
+    user: buildVoicePrompt(samples),
+    images: [],
+  });
+  const profile = parseProfile(raw);
+
+  return updateBrandVoice((current) => {
+    current.profile = profile;
+    current.generated = structuredClone(profile);
+    current.approved = false;
+    current.generatedAt = new Date().toISOString();
+    current.provider = provider.name;
+  });
+}
+
+/* ------------------------------------------------------------ leak checks */
+
+// Words that are often capitalised only because they start a sentence.
+const COMMON = new Set(
+  `a about after again all also although an and another any are as at be because before both but by can could did do does
+  each even every few first for from had has have he her here his how however i if in instead into is it its just last let
+  like many maybe more most much my never next no not now of often on once one only or other our out over perhaps please
+  rather she since so some still such tell than that the their then there these they this those though through tip to today
+  together too two until up us very was we were what when where whether which while who why will with without yes yet you
+  your instagram blog post caption wedding weddings photographer photography bride groom couple couples day`.split(/\s+/),
+);
+
+const WORD = /[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ'’-]*|\b\d{4}\b/g;
+
+interface Specific {
+  term: string;
+  /** Seen capitalised in the middle of a sentence, so very likely a name. */
+  strong: boolean;
+}
+
+function specifics(samples: VoiceSample[]): Specific[] {
+  const all = samples.map((sample) => sample.text).join("\n");
+  const matches = [...all.matchAll(WORD)];
+  const lower = new Set(matches.map((match) => match[0]).filter((token) => token === token.toLowerCase()));
+  const found = new Map<string, boolean>();
+  for (const match of matches) {
+    const token = match[0];
+    if (/^\d{4}$/.test(token)) {
+      found.set(token, true);
+    } else if (token.length >= 3 && token[0] !== token[0].toLowerCase()) {
+      const plain = token.toLowerCase().replace(/['’]s$/, "");
+      // "We've" and "I'll" are ordinary words, not names.
+      if (lower.has(plain) || COMMON.has(plain) || COMMON.has(plain.split(/['’]/)[0])) continue;
+      const before = all.slice(0, match.index).replace(/[\s"'“”‘’(]+$/, "");
+      const opensSentence = before === "" || /[.!?:…\n]$/.test(all.slice(0, match.index).replace(/[ \t"'“”‘’(]+$/, ""));
+      const term = token.replace(/['’]s$/, "");
+      found.set(term, found.get(term) === true || !opensSentence);
+    }
+  }
+  return [...found].map(([term, strong]) => ({ term, strong }));
+}
+
+/**
+ * Names and years in the samples: capitalised words that never appear in
+ * lower case there, and four-digit numbers. These belong to other weddings
+ * and must not travel into the profile or a new draft.
+ */
+export function sampleSpecifics(samples: VoiceSample[]): string[] {
+  return specifics(samples).map((item) => item.term);
+}
+
+/**
+ * Which of the samples' names and years appear in a piece of text. A word
+ * seen only at the start of a sentence might be an ordinary word, so it
+ * counts only when the text capitalises it too.
+ */
+export function findSampleLeaks(samples: VoiceSample[], target: string): string[] {
+  return specifics(samples)
+    .filter(({ term, strong }) =>
+      new RegExp(
+        `(?<![A-Za-zÀ-ÿ0-9])${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-zÀ-ÿ0-9])`,
+        strong ? "i" : "",
+      ).test(target),
+    )
+    .map((item) => item.term);
+}
+
+/* --------------------------------------------------------------- prompting */
+
+const VOICE_RULES = `How to use STUDIO VOICE:
+- It describes how to write, not what happened. Nothing in it is a fact about this wedding.
+- Where it differs from rule 4 on "I" or "we", emoji, or tone, follow STUDIO VOICE.
+- It never overrides rules 1, 2, 3, 5 and 6. If following the voice would mean inventing a fact, a feeling or a claim, leave that part out.
+- Opening and closing patterns show rhythm, not wording to copy. Fill a [placeholder] only from the supplied facts; otherwise reword the sentence or drop it. Never output a bracket.`;
+
+function line(label: string, value: string): string | null {
+  return value.trim() ? `${label}: ${value.trim().replace(/\n+/g, " | ")}` : null;
+}
+
+/**
+ * The style section added to a draft request. The narrative gets the shared
+ * voice only; blog posts and captions also get their own conventions.
+ */
+export function buildVoiceSection(profile: VoiceProfile, kind: DraftKind): string {
+  const format: [string, FormatVoice] | null =
+    kind === "blog" ? ["Blog posts", profile.blog] : kind === "carousel" ? ["Instagram captions", profile.caption] : null;
+  const lines = [
+    line("Tone", profile.tone),
+    line("Vocabulary", profile.vocabulary),
+    line("Sentences", profile.sentences),
+    line("Storytelling", profile.storytelling),
+    ...(format
+      ? [
+          line(`${format[0]}, conventions`, format[1].conventions),
+          line(`${format[0]}, opening patterns`, format[1].openings),
+          line(`${format[0]}, closing patterns`, format[1].closings),
+        ]
+      : []),
+    line("Avoid", profile.avoid),
+  ].filter(Boolean);
+  if (lines.length === 0) return "";
+  return `STUDIO VOICE (how this studio writes; approved by the photographer)\n${lines.join("\n")}\n\n${VOICE_RULES}`;
+}
+
+export const SAMPLE_KINDS: SampleKind[] = ["blog", "caption"];

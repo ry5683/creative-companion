@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { AppError, badRequest } from "./errors";
 import { getProvider, type AIImage, type AIProvider } from "./ai/provider";
+import { activeProfile, buildVoiceSection } from "./brandVoice";
 import { isEdited } from "./drafts";
 import {
   SYSTEM_PROMPT,
@@ -18,6 +19,7 @@ import type {
   NoteTranscription,
   Project,
   TranscriptToken,
+  VoiceProfile,
 } from "./types";
 
 /** The rules of the workflow: what may be generated, edited and approved. */
@@ -142,10 +144,39 @@ function checkPreconditions(project: Project, kind: DraftKind, force: boolean): 
   }
 }
 
+/**
+ * Asks the provider for one draft and returns its raw reply, saving
+ * nothing. "style" is an optional section about how to write; it is added
+ * after the task so the facts and the task read exactly as they do without it.
+ */
+export async function requestDraft(
+  project: Project,
+  kind: DraftKind,
+  provider: AIProvider,
+  style = "",
+): Promise<string> {
+  const narrative = project.narrative?.text ?? "";
+  const base =
+    kind === "narrative"
+      ? buildNarrativePrompt(project)
+      : kind === "carousel"
+        ? buildCarouselPrompt(project, narrative)
+        : buildBlogPrompt(project, narrative);
+  return provider.complete({
+    kind,
+    system: SYSTEM_PROMPT,
+    user: style ? `${base}\n\n${style}` : base,
+    // The blog is written from the approved narrative, so it needs no images.
+    images: kind === "blog" ? [] : await loadImages(project),
+    project,
+    narrative: kind === "narrative" ? undefined : narrative,
+  });
+}
+
 export async function generateDraft(
   projectId: string,
   kind: DraftKind,
-  options: { force?: boolean; provider?: AIProvider } = {},
+  options: { force?: boolean; provider?: AIProvider; voice?: VoiceProfile | null } = {},
 ): Promise<Project> {
   const force = options.force === true;
   const project = await getProject(projectId);
@@ -153,24 +184,17 @@ export async function generateDraft(
 
   const provider = options.provider ?? (await getProvider());
   const narrative = project.narrative?.text ?? "";
-  const user =
-    kind === "narrative"
-      ? buildNarrativePrompt(project)
-      : kind === "carousel"
-        ? buildCarouselPrompt(project, narrative)
-        : buildBlogPrompt(project, narrative);
+  // Without an approved profile the request is exactly what it was before.
+  const voice = options.voice === undefined ? await activeProfile() : options.voice;
+  const style = voice ? buildVoiceSection(voice, kind) : "";
+  const raw = await requestDraft(project, kind, provider, style);
 
-  const raw = await provider.complete({
-    kind,
-    system: SYSTEM_PROMPT,
-    user,
-    // The blog is written from the approved narrative, so it needs no images.
-    images: kind === "blog" ? [] : await loadImages(project),
-    project,
-    narrative: kind === "narrative" ? undefined : narrative,
-  });
-
-  const meta = { approved: false, generatedAt: new Date().toISOString(), provider: provider.name };
+  const meta = {
+    approved: false,
+    generatedAt: new Date().toISOString(),
+    provider: provider.name,
+    ...(style ? { usedVoice: true } : {}),
+  };
 
   return updateProject(projectId, (current) => {
     // Re-check against the latest saved state: an edit may have landed while

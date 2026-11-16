@@ -285,6 +285,7 @@ function DraftStatus({ project, kind }: { project: Project; kind: DraftKind }) {
         <Badge tone="ai">AI draft, not yet reviewed</Badge>
       )}
       {draft.provider === "mock" && <Badge tone="neutral">Placeholder writer</Badge>}
+      {draft.usedVoice && <Badge tone="neutral">Brand voice</Badge>}
     </>
   );
 }
