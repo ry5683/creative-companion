@@ -1,0 +1,82 @@
+import { badRequest } from "./errors";
+import { getProject } from "./store";
+import {
+  getTranscriptionProvider,
+  type TranscriptionProvider,
+} from "./transcription/provider";
+import type { NoteTranscription, Project } from "./types";
+
+/**
+ * Turns a recording into a transcript for the photographer to review.
+ *
+ * The audio exists only in memory here: it is never written to disk by this
+ * application, and nothing is saved to the project until the photographer
+ * confirms the transcript in the browser.
+ */
+
+export const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
+
+const AUDIO_TYPES = new Set(["audio/webm", "audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav"]);
+
+/** "audio/webm;codecs=opus" -> "audio/webm" */
+export function baseMimeType(mimeType: string): string {
+  return mimeType.split(";")[0].trim().toLowerCase();
+}
+
+/** Names from the confirmed details, to help the transcriber spell them. */
+export function buildKeyterms(project: Project): string[] {
+  const terms = new Set<string>();
+  for (const detail of project.details) {
+    for (const piece of detail.value.split(/[,&/;]|\band\b/i)) {
+      const term = piece.trim();
+      const wordCount = term.split(/\s+/).length;
+      if (term.length >= 2 && term.length <= 50 && wordCount <= 5 && /[A-Za-zÀ-ÿ]/.test(term)) {
+        terms.add(term);
+      }
+    }
+  }
+  return [...terms].slice(0, 50);
+}
+
+export interface TranscriptForReview {
+  text: string;
+  transcription: NoteTranscription;
+  /** See TranscriptionResult.remoteTranscriptDeleted. */
+  remoteTranscriptDeleted: boolean | null;
+}
+
+export async function transcribeAudio(
+  projectId: string,
+  file: { bytes: Buffer; mimeType: string },
+  options: { provider?: TranscriptionProvider } = {},
+): Promise<TranscriptForReview> {
+  const project = await getProject(projectId);
+  const mimeType = baseMimeType(file.mimeType);
+  if (!AUDIO_TYPES.has(mimeType)) throw badRequest("That recording format is not supported.");
+  if (file.bytes.length === 0) throw badRequest("The recording is empty. Try recording again.", "EMPTY_RECORDING");
+  if (file.bytes.length > MAX_AUDIO_BYTES) throw badRequest("The recording is too large. Keep voice notes under five minutes.");
+
+  const provider = options.provider ?? (await getTranscriptionProvider());
+  const result = await provider.transcribe({
+    bytes: file.bytes,
+    mimeType,
+    keyterms: buildKeyterms(project),
+  });
+
+  if (!result.text.trim()) {
+    throw badRequest("No speech was found in the recording. Check your microphone and try again.", "NO_SPEECH");
+  }
+
+  return {
+    text: result.text.trim(),
+    transcription: {
+      provider: provider.name,
+      model: provider.model,
+      durationSeconds: result.durationSeconds,
+      language: result.language,
+      tokens: result.tokens.slice(0, 5000),
+      transcribedAt: new Date().toISOString(),
+    },
+    remoteTranscriptDeleted: result.remoteTranscriptDeleted,
+  };
+}

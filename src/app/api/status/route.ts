@@ -1,9 +1,10 @@
 import { connection } from "next/server";
 import { providerName } from "@/lib/ai/provider";
+import { transcriptionProviderName } from "@/lib/transcription/provider";
 
-/** Tells the browser which AI provider is active. Never returns the key. */
+/** Tells the browser which providers are active. Never returns a key. */
 export async function GET() {
   // Read the environment at request time, not when the app is built.
   await connection();
-  return Response.json({ provider: providerName() });
+  return Response.json({ provider: providerName(), transcription: transcriptionProviderName() });
 }

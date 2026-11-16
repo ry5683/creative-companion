@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, jsonRequest } from "@/lib/client";
 import { isEdited } from "@/lib/drafts";
-import type { DraftKind, Project } from "@/lib/types";
+import type { DraftKind, NoteTranscription, Project } from "@/lib/types";
 import {
   BlogSection,
   CarouselSection,
@@ -20,9 +20,10 @@ import { Hint, inputClass } from "./ui";
 export type Patch = {
   name?: string;
   details?: { id: string; label: string; value: string }[];
-  notes?: { id: string; text: string }[];
+  notes?: { id: string; text: string; source?: "voice"; transcription?: NoteTranscription }[];
   photos?: { id: string; description: string }[];
   ignoredFlags?: string[];
+  exported?: true;
   narrative?: { text?: string; approved?: boolean };
   carousel?: {
     concept?: string;
@@ -52,6 +53,8 @@ export interface WorkspaceActions {
   generate: (kind: DraftKind) => Promise<void>;
   setApproved: (kind: DraftKind, approved: boolean) => Promise<void>;
   busy: string | null;
+  /** Which transcriber is active: "elevenlabs", "mock", or null while unknown. */
+  transcription: string | null;
 }
 
 const SAVE_DELAY_MS = 700;
@@ -61,6 +64,7 @@ export function Workspace() {
   const [project, setProject] = useState<Project | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [provider, setProvider] = useState<string | null>(null);
+  const [transcription, setTranscription] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "failed">("saved");
@@ -78,9 +82,11 @@ export function Workspace() {
       .catch((cause: Error) => {
         if (!cancelled) setLoadError(cause.message);
       });
-    api<{ provider: string }>("/api/status")
+    api<{ provider: string; transcription: string }>("/api/status")
       .then((result) => {
-        if (!cancelled) setProvider(result.provider);
+        if (cancelled) return;
+        setProvider(result.provider);
+        setTranscription(result.transcription);
       })
       .catch(() => undefined);
     return () => {
@@ -207,7 +213,7 @@ export function Workspace() {
   }
   if (!project) return <Hint>Loading project…</Hint>;
 
-  const actions: WorkspaceActions = { edit, run, generate, setApproved, busy };
+  const actions: WorkspaceActions = { edit, run, generate, setApproved, busy, transcription };
 
   return (
     <div className="space-y-6">
@@ -269,7 +275,7 @@ export function Workspace() {
       <NarrativeSection project={project} actions={actions} />
       <CarouselSection project={project} actions={actions} />
       <BlogSection project={project} actions={actions} />
-      <ExportSection project={project} />
+      <ExportSection project={project} actions={actions} />
     </div>
   );
 }

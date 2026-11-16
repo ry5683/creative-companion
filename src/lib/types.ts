@@ -1,9 +1,33 @@
 /**
- * Where a piece of context came from. Only "manual" exists in Milestone 1.
- * Editor imports (for example Lightroom Classic or DaVinci Resolve) would add
- * their own values here without changing the rest of the model.
+ * Where a piece of context came from: typed by hand, or spoken and
+ * transcribed. Editor imports (for example Lightroom Classic or DaVinci
+ * Resolve) would add their own values here without changing the rest of the
+ * model.
  */
-export type ContextSource = "manual";
+export type ContextSource = "manual" | "voice";
+
+/** One word or non-speech sound from a transcription, with its timing. */
+export interface TranscriptToken {
+  text: string;
+  /** Seconds from the start of the recording. */
+  start: number | null;
+  end: number | null;
+  type: "word" | "audio_event";
+}
+
+/**
+ * Structured data from a transcription, kept apart from the readable note.
+ * It records what was observable (words, timing, sounds such as laughter)
+ * and is never sent to the writing AI by the main application.
+ */
+export interface NoteTranscription {
+  provider: string;
+  model: string;
+  durationSeconds: number | null;
+  language: string | null;
+  tokens: TranscriptToken[];
+  transcribedAt: string;
+}
 
 /** A fact the photographer has confirmed. Drafts may state these. */
 export interface Detail {
@@ -18,6 +42,8 @@ export interface Note {
   id: string;
   text: string;
   source: ContextSource;
+  /** Present only for notes that began as a voice recording. */
+  transcription?: NoteTranscription;
 }
 
 export interface Photo {
@@ -91,6 +117,8 @@ export interface Project {
    * They silence the flag but are never sent to the AI.
    */
   ignoredFlags?: string[];
+  /** When approved drafts were first downloaded or copied, for timing. */
+  firstExportedAt?: string;
   narrative: NarrativeDraft | null;
   carousel: CarouselDraft | null;
   blog: BlogDraft | null;
