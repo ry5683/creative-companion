@@ -9,6 +9,7 @@ import {
   formatClock,
   pickRecordingType,
 } from "@/lib/recording";
+import { applySuggestion, findNearMisses } from "@/lib/nearMiss";
 import type { NoteTranscription } from "@/lib/types";
 import { Button, Hint, inputClass } from "./ui";
 
@@ -18,6 +19,8 @@ interface Transcript {
   text: string;
   transcription: NoteTranscription;
   remoteTranscriptDeleted: boolean | null;
+  /** This project's names, used to point out possible mishearings. */
+  names?: string[];
 }
 
 type Stage =
@@ -27,7 +30,7 @@ type Stage =
   | { name: "recording" }
   | { name: "recorded"; audio: Blob; seconds: number; note?: string }
   | { name: "transcribing" }
-  | { name: "review"; transcript: Transcript; text: string };
+  | { name: "review"; transcript: Transcript; text: string; kept?: string[] };
 
 function noticeAccepted(): boolean {
   try {
@@ -334,6 +337,36 @@ export function VoiceNote({
             maxLength={4000}
             onChange={(event) => setStage({ ...stage, text: event.target.value })}
           />
+          {(() => {
+            const kept = new Set(stage.kept ?? []);
+            const misses = findNearMisses(stage.text, stage.transcript.names ?? []).filter(
+              (miss) => !kept.has(`${miss.heard}|${miss.suggestion}`),
+            );
+            if (misses.length === 0) return null;
+            return (
+              <div className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950" role="group" aria-label="Names to check">
+                <p className="font-medium">Check these against the names in this project</p>
+                <ul className="mt-1 space-y-1.5">
+                  {misses.map((miss) => (
+                    <li key={`${miss.start}:${miss.heard}`} className="flex flex-wrap items-center gap-2">
+                      <span>
+                        “{miss.heard}”, did you mean <strong>{miss.suggestion}</strong>?
+                      </span>
+                      <Button onClick={() => setStage({ ...stage, text: applySuggestion(stage.text, miss) })}>
+                        Use {miss.suggestion}
+                      </Button>
+                      <Button
+                        variant="quiet"
+                        onClick={() => setStage({ ...stage, kept: [...(stage.kept ?? []), `${miss.heard}|${miss.suggestion}`] })}
+                      >
+                        Keep “{miss.heard}”
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })()}
           <div className="mt-3 flex flex-wrap gap-2">
             <Button
               variant="primary"
