@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { getProvider, type AIProvider } from "./ai/provider";
 import { AppError, badRequest, notFound } from "./errors";
+import { logEvent } from "./learning";
 import { buildContext } from "./prompts";
 import { loadImages } from "./service";
 import { getProject, updateProject } from "./store";
@@ -130,7 +131,7 @@ export async function answerQuestion(
 ): Promise<Project> {
   const text = answer.trim().slice(0, 1000);
   if (!text) throw badRequest("Type or say an answer, or skip the question.");
-  return updateProject(projectId, (project) => {
+  const saved = await updateProject(projectId, (project) => {
     const question = (project.questions ?? []).find((q) => q.id === questionId);
     if (!question) throw notFound("Question");
     if (question.answer) throw new AppError(409, "ALREADY_ANSWERED", "This question already has an answer. Edit the detail instead.");
@@ -144,14 +145,19 @@ export async function answerQuestion(
     });
     Object.assign(question, { answer: text, answerSource: source === "voice" ? "voice" : "manual", answeredAt: new Date().toISOString(), detailId });
   });
+  await logEvent(saved, "question", "comment", { text: "", source, scope: "fact", component: questionId });
+  return saved;
 }
 
 export async function dismissQuestion(projectId: string, questionId: string): Promise<Project> {
-  return updateProject(projectId, (project) => {
+  const saved = await updateProject(projectId, (project) => {
     const question = (project.questions ?? []).find((q) => q.id === questionId);
     if (!question) throw notFound("Question");
     question.dismissed = true;
   });
+  // A skipped question is evidence about the question, not about the writing.
+  await logEvent(saved, "question", "reject", { component: questionId });
+  return saved;
 }
 
 export type { CompanionQuestion };
