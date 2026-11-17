@@ -18,6 +18,8 @@ export interface AIRequest {
   /** Structured inputs, used by the mock provider. */
   project?: Project;
   narrative?: string;
+  /** For a revision: the ids of the parts to rewrite. */
+  revise?: string[];
 }
 
 /** The only surface the rest of the app sees. Swap providers behind it. */

@@ -1,0 +1,206 @@
+import { AppError, badRequest } from "./errors";
+import { getProvider, type AIProvider } from "./ai/provider";
+import { activeProfile, buildVoiceSection } from "./brandVoice";
+import { activeMarks, listComponents, splitParagraphs, splitSections, type DraftComponent } from "./components";
+import { creatorOf } from "./creators";
+import { applicablePreferences, buildLearningSection, getLearning, localInstructions, logEvent } from "./learning";
+import { SYSTEM_PROMPT, buildContext, buildLabels } from "./prompts";
+import { loadImages, parseJson } from "./service";
+import { getProject, updateProject } from "./store";
+import type { CarouselSlide, DraftKind, Project } from "./types";
+
+/**
+ * Revises only the parts of a draft the creator rejected. Approved parts
+ * are never sent back for rewriting and are copied into the new version by
+ * this code, not by the model, so they survive word for word.
+ */
+
+export interface RevisionPlan {
+  targets: DraftComponent[];
+  kept: DraftComponent[];
+  notes: Map<string, string>;
+}
+
+export function planRevision(project: Project, kind: DraftKind): RevisionPlan {
+  const parts = listComponents(project, kind);
+  const marks = activeMarks(project, kind);
+  const rejected = parts.filter((p) => marks[p.id]?.verdict === "rejected");
+  const { draft: draftInstructions } = localInstructions(project, kind);
+  // With instructions but nothing rejected, revise every part not approved.
+  const targets =
+    rejected.length > 0 ? rejected : draftInstructions.length > 0 ? parts.filter((p) => marks[p.id]?.verdict !== "approved") : [];
+  const ids = new Set(targets.map((t) => t.id));
+  return {
+    targets,
+    kept: parts.filter((p) => !ids.has(p.id)),
+    notes: new Map(rejected.map((p) => [p.id, marks[p.id].note])),
+  };
+}
+
+export function buildRevisionPrompt(project: Project, kind: DraftKind, plan: RevisionPlan, style: string): string {
+  const marks = activeMarks(project, kind);
+  const targetIds = new Set(plan.targets.map((t) => t.id));
+  const parts = listComponents(project, kind).map((part) => {
+    let tag: string;
+    if (targetIds.has(part.id)) {
+      const note = plan.notes.get(part.id);
+      tag = `REVISE. ${note ? `The creator said: "${note}"` : "The creator said no without giving a reason."}`;
+    } else {
+      tag = marks[part.id]?.verdict === "approved" ? "KEEP (approved by the creator)" : "KEEP";
+    }
+    return `[${part.id}] ${part.label}: ${tag}\n${part.text}`;
+  });
+  const narrative =
+    kind === "narrative" ? "" : `APPROVED NARRATIVE (approved by the photographer)\n${project.narrative?.text ?? ""}\n\n`;
+  const slideFormat = targetIds.has("slides")
+    ? `"slides" is a list of {"photo":"P1","caption":"at most 20 words"} using between ${Math.min(5, project.photos.length)} and ${Math.min(8, project.photos.length)} of the photos.`
+    : "";
+  const example = plan.targets
+    .map((t) => (t.id === "slides" ? `"slides":[{"photo":"P1","caption":"..."}]` : `"${t.id}":"..."`))
+    .join(",");
+  return `${buildContext(project)}
+
+${narrative}CURRENT DRAFT (version ${project[kind]?.version ?? 1}, in parts)
+${parts.join("\n\n")}
+
+TASK
+Rewrite only the parts marked REVISE: ${plan.targets.map((t) => t.id).join(", ")}.
+- Each revised part replaces that part alone, so it must read naturally between the parts around it.
+- Do not change, repeat or summarise KEEP parts.
+- Where the creator gave a reason, act on it. Where they gave none, write a genuinely different version that still follows every rule; do not guess at a reason.
+- A blog section keeps its "## " heading line unless that heading is what needs to change.
+${slideFormat}
+
+${style ? `${style}\n\n` : ""}FORMAT
+{"revisions":{${example}}}`;
+}
+
+function readSlides(project: Project, value: unknown): CarouselSlide[] | null {
+  if (!Array.isArray(value)) return null;
+  const labels = buildLabels(project);
+  const slides = value
+    .map((item) => {
+      const entry = (item ?? {}) as Record<string, unknown>;
+      const label = typeof entry.photo === "string" ? entry.photo : "";
+      const caption = typeof entry.caption === "string" ? entry.caption.trim().slice(0, 600) : "";
+      return { photoId: labels.photos.get(label) ?? null, caption };
+    })
+    .filter((s) => s.caption)
+    .slice(0, 12);
+  return slides.length ? slides : null;
+}
+
+/** Builds the next version: revised parts from the model, everything else unchanged. */
+export function applyRevisions(project: Project, kind: DraftKind, plan: RevisionPlan, raw: string): Project {
+  const parsed = parseJson(raw);
+  const revisions = (parsed.revisions ?? {}) as Record<string, unknown>;
+  const next = structuredClone(project);
+  const targetIds = new Set(plan.targets.map((t) => t.id));
+  const revised = (id: string, old: string): string => {
+    const value = revisions[id];
+    return targetIds.has(id) && typeof value === "string" && value.trim() ? value.trim() : old;
+  };
+  let changed = 0;
+  const count = (a: string, b: string) => {
+    if (a !== b) changed += 1;
+  };
+
+  if (kind === "narrative" && next.narrative) {
+    const old = splitParagraphs(next.narrative.text);
+    const basis = new Map(next.narrative.generated.paragraphs.map((p) => [p.text, p.basis]));
+    const paragraphs = old.map((text, i) => {
+      const value = revised(`p${i + 1}`, text);
+      count(text, value);
+      return { text: value, basis: value === text ? (basis.get(text) ?? []) : [] };
+    });
+    const joined = paragraphs.map((p) => p.text).join("\n\n");
+    next.narrative.text = joined;
+    next.narrative.generated = { text: joined, paragraphs };
+  } else if (kind === "blog" && next.blog) {
+    const title = revised("title", next.blog.title);
+    count(next.blog.title, title);
+    const body = splitSections(next.blog.body)
+      .map((section, i) => {
+        const value = revised(`s${i + 1}`, section);
+        count(section, value);
+        return value;
+      })
+      .join("\n\n");
+    next.blog.title = title;
+    next.blog.body = body;
+    next.blog.generated = { title, body };
+  } else if (kind === "carousel" && next.carousel) {
+    const c = next.carousel;
+    const concept = revised("concept", c.concept);
+    const postCaption = revised("postCaption", c.postCaption);
+    count(c.concept, concept);
+    count(c.postCaption, postCaption);
+    const slides = targetIds.has("slides") ? readSlides(project, revisions.slides) : null;
+    if (slides) changed += 1;
+    c.concept = concept;
+    c.postCaption = postCaption;
+    if (slides) c.slides = slides;
+    c.generated = { concept: c.concept, slides: structuredClone(c.slides), postCaption: c.postCaption };
+  }
+  if (changed === 0) {
+    throw new AppError(502, "AI_UNREADABLE", "The AI did not return any revised parts. Try again.");
+  }
+  return next;
+}
+
+export async function reviseDraft(
+  projectId: string,
+  kind: DraftKind,
+  options: { provider?: AIProvider } = {},
+): Promise<Project> {
+  const project = await getProject(projectId);
+  const draft = project[kind];
+  if (!draft) throw badRequest("Generate this draft first.");
+  const plan = planRevision(project, kind);
+  if (plan.targets.length === 0) {
+    throw badRequest("Mark the parts that should change, or say what should change, first.", "NOTHING_TO_REVISE");
+  }
+  const creatorId = creatorOf(project);
+  const voice = await activeProfile(creatorId);
+  const preferences = applicablePreferences(await getLearning(creatorId), project, kind);
+  const style = [voice ? buildVoiceSection(voice, kind) : "", buildLearningSection(preferences, localInstructions(project, kind))]
+    .filter(Boolean)
+    .join("\n\n");
+  const provider = options.provider ?? (await getProvider());
+  const raw = await provider.complete({
+    kind,
+    system: SYSTEM_PROMPT,
+    user: buildRevisionPrompt(project, kind, plan, style),
+    images: kind === "blog" ? [] : await loadImages(project),
+    project,
+    narrative: project.narrative?.text,
+    revise: plan.targets.map((t) => t.id),
+  });
+  const next = applyRevisions(project, kind, plan, raw);
+
+  const saved = await updateProject(projectId, (current) => {
+    const target = current[kind];
+    if (!target || (target.version ?? 1) !== (draft.version ?? 1)) {
+      throw new AppError(409, "DRAFT_CHANGED", "This draft changed while it was being revised. Try again.");
+    }
+    const keep = activeMarks(current, kind);
+    const updated = next[kind]!;
+    Object.assign(target, updated, {
+      approved: false,
+      generatedAt: new Date().toISOString(),
+      provider: provider.name,
+      version: (draft.version ?? 1) + 1,
+      usedPreferences: preferences.map((p) => p.id),
+      marks: Object.fromEntries(Object.entries(keep).filter(([, mark]) => mark.verdict === "approved")),
+    });
+    const now = new Date().toISOString();
+    for (const instruction of current.instructions ?? []) {
+      if (instruction.scope === "draft" && instruction.kind === kind && !instruction.usedAt) instruction.usedAt = now;
+    }
+  });
+  await logEvent(saved, kind, "revise", {
+    version: saved[kind]?.version ?? 1,
+    snapshot: plan.targets.map((t) => t.id).join(","),
+  });
+  return saved;
+}
