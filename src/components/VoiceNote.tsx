@@ -53,7 +53,7 @@ export function VoiceNote({
   intro = "Talk for a minute or two, the way you would tell a friend about the day.",
 }: {
   projectId: string;
-  /** "elevenlabs", "mock", or null while unknown. */
+  /** "whisper", "elevenlabs", "mock", or null while unknown. */
   provider: string | null;
   disabled: boolean;
   onSave: (text: string, transcription: NoteTranscription) => Promise<void>;
@@ -217,6 +217,8 @@ export function VoiceNote({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-medium text-stone-900">Or say it out loud</h4>
         {provider === "mock" && <span className="text-xs text-stone-500">Demo transcriber: returns placeholder text</span>}
+        {provider === "whisper" && <span className="text-xs text-stone-500">Transcribed on this Mac</span>}
+        {provider === "elevenlabs" && <span className="text-xs text-stone-500">Transcribed by ElevenLabs (cloud)</span>}
       </div>
 
       {error && (
@@ -316,6 +318,9 @@ export function VoiceNote({
       {stage.name === "review" && (
         <div className="mt-2">
           <p className="text-sm text-stone-800">Read this through and fix anything that was misheard, especially names.</p>
+          {stage.transcript.transcription.provider === "whisper" && (
+            <p className="mt-1 text-xs text-stone-500">Transcribed on this Mac. The recording was not sent anywhere.</p>
+          )}
           {stage.transcript.remoteTranscriptDeleted === false && (
             <p className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
               ElevenLabs did not confirm deleting its copy of this transcript. You can remove it from the history in

@@ -9,6 +9,17 @@ import { Button, Hint, inputClass } from "./ui";
 
 const CREATOR_KEY = "cc-creator";
 
+interface TranscriptionState {
+  settings: { transcription: "auto" | "local" | "cloud" };
+  transcription: { active: "whisper" | "elevenlabs" | "mock"; localReady: boolean; cloudReady: boolean };
+}
+
+const ACTIVE_LABEL = {
+  whisper: "on this Mac (Whisper)",
+  elevenlabs: "in the cloud (ElevenLabs)",
+  mock: "with the placeholder transcriber",
+};
+
 function savedCreator(): string {
   try {
     return window.localStorage.getItem(CREATOR_KEY) || "studio";
@@ -23,6 +34,7 @@ export function ProjectList() {
   const [creatorId, setCreatorId] = useState("studio");
   const [newCreator, setNewCreator] = useState("");
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
+  const [transcription, setTranscription] = useState<TranscriptionState | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +48,9 @@ export function ProjectList() {
         const saved = savedCreator();
         setCreatorId(result.creators.some((c) => c.id === saved) ? saved : "studio");
       })
+      .catch(() => undefined);
+    api<TranscriptionState>("/api/settings")
+      .then((result) => !cancelled && setTranscription(result))
       .catch(() => undefined);
     api<{ projects: ProjectSummary[] }>("/api/projects")
       .then((result) => {
@@ -80,6 +95,14 @@ export function ProjectList() {
       setCreators((list) => [...list, creator]);
       setNewCreator("");
       choose(creator.id);
+    } catch (cause) {
+      setError((cause as Error).message);
+    }
+  }
+
+  async function chooseTranscription(value: string) {
+    try {
+      setTranscription(await api<TranscriptionState>("/api/settings", jsonRequest("PATCH", { transcription: value })));
     } catch (cause) {
       setError((cause as Error).message);
     }
@@ -133,6 +156,39 @@ export function ProjectList() {
           </Button>
         </form>
       </section>
+
+      {transcription && (
+        <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="transcription" className="text-sm font-medium text-stone-800">
+              Voice notes are transcribed
+            </label>
+            <select
+              id="transcription"
+              className="rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm"
+              value={transcription.settings.transcription}
+              onChange={(event) => void chooseTranscription(event.target.value)}
+            >
+              <option value="auto">on this Mac when it can, otherwise in the cloud</option>
+              <option value="local" disabled={!transcription.transcription.localReady}>
+                on this Mac only (private){transcription.transcription.localReady ? "" : " – not installed"}
+              </option>
+              <option value="cloud" disabled={!transcription.transcription.cloudReady}>
+                in the cloud only (more accurate){transcription.transcription.cloudReady ? "" : " – no key"}
+              </option>
+            </select>
+          </div>
+          <p className="mt-2 text-xs text-stone-500">
+            Right now: {ACTIVE_LABEL[transcription.transcription.active]}.{" "}
+            {transcription.transcription.active === "whisper"
+              ? "Recordings never leave this Mac. Check names in the transcript carefully: on-device transcription misses more of them."
+              : transcription.transcription.active === "elevenlabs"
+                ? "Recordings are sent to ElevenLabs, which keeps deleted data in backups for up to 30 days."
+                : ""}
+            {!transcription.transcription.localReady && " To transcribe on this Mac, run npm run setup:transcription and restart the app."}
+          </p>
+        </section>
+      )}
 
       <form onSubmit={create} className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
         <label htmlFor="project-name" className="mb-2 block text-lg font-semibold text-stone-900">
