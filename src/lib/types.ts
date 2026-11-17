@@ -62,6 +62,8 @@ interface DraftMeta {
   generatedAt: string;
   /** Which AI provider produced the original text ("anthropic" or "mock"). */
   provider: string;
+  /** True when an approved brand voice profile guided this draft. */
+  usedVoice?: boolean;
 }
 
 export interface NarrativeParagraph {
@@ -125,6 +127,53 @@ export interface Project {
 }
 
 export type DraftKind = "narrative" | "carousel" | "blog";
+
+/* ------------------------------------------------------------ brand voice */
+
+export type SampleKind = "blog" | "caption";
+
+/** A piece of the studio's own published writing, used to learn its voice. */
+export interface VoiceSample {
+  id: string;
+  kind: SampleKind;
+  text: string;
+}
+
+/** Conventions that differ between blog posts and Instagram captions. */
+export interface FormatVoice {
+  conventions: string;
+  /** Sentence shapes with specifics replaced by [placeholders], one per line. */
+  openings: string;
+  closings: string;
+}
+
+/**
+ * A short description of how the studio writes. It describes style only and
+ * is never a source of facts about a wedding.
+ */
+export interface VoiceProfile {
+  tone: string;
+  vocabulary: string;
+  sentences: string;
+  storytelling: string;
+  /** Words and habits to avoid, one per line. */
+  avoid: string;
+  blog: FormatVoice;
+  caption: FormatVoice;
+}
+
+/** Studio-wide: one set of samples and one profile for every project. */
+export interface BrandVoice {
+  samples: VoiceSample[];
+  /** The current profile, including the photographer's edits. */
+  profile: VoiceProfile | null;
+  /** The AI's original profile, kept unchanged so edits can be detected. */
+  generated: VoiceProfile | null;
+  /** Only an approved profile is used for writing. */
+  approved: boolean;
+  generatedAt: string | null;
+  provider: string | null;
+}
 
 export interface ProjectSummary {
   id: string;

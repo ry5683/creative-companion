@@ -7,12 +7,13 @@ export interface AIImage {
 }
 
 export interface AIRequest {
-  kind: DraftKind;
+  /** "voice" asks for a brand voice profile instead of a draft. */
+  kind: DraftKind | "voice";
   system: string;
   user: string;
   images: AIImage[];
   /** Structured inputs, used by the mock provider. */
-  project: Project;
+  project?: Project;
   narrative?: string;
 }
 

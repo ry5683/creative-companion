@@ -9,7 +9,20 @@ export class MockProvider implements AIProvider {
   readonly name = "mock";
 
   async complete(request: AIRequest): Promise<string> {
+    if (request.kind === "voice") {
+      const none = "Placeholder. Add an AI key to have this written from your samples.";
+      return JSON.stringify({
+        tone: "Placeholder profile: the demo writer cannot read your samples.",
+        vocabulary: none,
+        sentences: none,
+        storytelling: none,
+        avoid: "",
+        blog: { conventions: none, openings: "", closings: "" },
+        caption: { conventions: none, openings: "", closings: "" },
+      });
+    }
     const { project } = request;
+    if (!project) throw new Error("A draft request needs a project.");
     const details = project.details.filter((d) => d.value.trim());
     const notes = project.notes.filter((n) => n.text.trim());
     const detailLine = details

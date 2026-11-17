@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ProjectList } from "@/components/ProjectList";
 
 export default function Home() {
@@ -8,6 +9,12 @@ export default function Home() {
         <p className="mt-2 text-stone-600">
           Turn a wedding you photographed into a narrative, an Instagram carousel and a blog draft. You confirm the
           facts, you edit everything, and nothing is published for you.
+        </p>
+        <p className="mt-3 text-sm">
+          <Link href="/studio" className="font-medium text-stone-800 underline">
+            Brand voice
+          </Link>
+          <span className="text-stone-500"> — optional: teach the app how your studio writes.</span>
         </p>
       </header>
       <ProjectList />
