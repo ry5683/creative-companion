@@ -1,0 +1,232 @@
+import { randomInt } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { deflateSync } from "node:zlib";
+import type { AIProvider } from "@/lib/ai/provider";
+import { applyBrandVoicePatch, extractProfile, getBrandVoice } from "@/lib/brandVoice";
+import { createCreator, creatorDir } from "@/lib/creators";
+import { blogToMarkdown, carouselToText } from "@/lib/drafts";
+import { recordFeedback } from "@/lib/learning";
+import { applyPatch, generateDraft } from "@/lib/service";
+import { addPhoto, createProject, writeJsonAtomic } from "@/lib/store";
+import type { Project } from "@/lib/types";
+import {
+  BANNED_WORDS,
+  CREATOR_NAME,
+  LESSONS,
+  SAMPLES,
+  WEATHER_WORDS,
+  WEDDING_A,
+  WEDDING_B,
+  type FictionalWedding,
+} from "./fixtures";
+
+/**
+ * Does a lesson learned on one wedding help on a different one?
+ *
+ * Two fictional creators share the same samples and the same approved
+ * brand voice profile. One of them gives feedback on wedding A; the other
+ * gives none. Both then get wedding B, written from identical facts. The
+ * only difference between the two versions of wedding B is what was
+ * learned from A.
+ *
+ * Everything runs in its own data folder inside the output, so the app's
+ * own projects are never touched.
+ */
+
+/* ------------------------------------------------- placeholder photos */
+
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+
+function crc32(bytes: Buffer): number {
+  let c = 0xffffffff;
+  for (const byte of bytes) c = CRC_TABLE[(c ^ byte) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function chunk(type: string, data: Buffer): Buffer {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([length, body, crc]);
+}
+
+/** A plain coloured PNG. The photo descriptions carry the content. */
+export function placeholderPng(rgb: [number, number, number], width = 64, height = 48): Buffer {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8; // bit depth
+  header[9] = 2; // truecolour
+  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: width }, () => rgb).flat())]);
+  const pixels = deflateSync(Buffer.concat(Array.from({ length: height }, () => row)));
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", pixels),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+const COLOURS: [number, number, number][] = [
+  [196, 120, 120],
+  [120, 160, 200],
+  [150, 200, 140],
+  [210, 180, 110],
+];
+
+/** Creates a fictional wedding project with placeholder photos. */
+export async function seedWedding(creatorId: string, wedding: FictionalWedding): Promise<Project> {
+  const project = await createProject(wedding.name, creatorId);
+  for (const [index] of wedding.photos.entries()) {
+    await addPhoto(project.id, {
+      bytes: placeholderPng(COLOURS[index % COLOURS.length]),
+      mimeType: "image/png",
+      originalName: `placeholder-${index + 1}.png`,
+    });
+  }
+  const withPhotos = await applyPatch(project.id, {
+    details: wedding.details,
+    notes: wedding.notes.map((text) => ({ text })),
+  });
+  return applyPatch(project.id, {
+    photos: withPhotos.photos.map((photo, index) => ({ id: photo.id, description: wedding.photos[index] })),
+  });
+}
+
+/** A fictional creator with the sample writing, and optionally an approved profile. */
+export async function seedCreator(name: string): Promise<string> {
+  const creator = await createCreator({ name, fictional: true });
+  await applyBrandVoicePatch({ samples: SAMPLES }, creator.id);
+  return creator.id;
+}
+
+/* ------------------------------------------------------------- checks */
+
+export interface Checks {
+  bannedWords: string[];
+  narrativeOpensWithWeather: boolean;
+  blogOpensWithWeather: boolean;
+  captionSentences: number;
+  captionEmoji: number;
+  captionEmojiOnlyAtEnd: boolean;
+  /** Names and details from wedding A that appear in wedding B's writing. */
+  fromWeddingA: string[];
+}
+
+const EMOJI = /\p{Extended_Pictographic}/gu;
+
+function firstSentence(text: string): string {
+  const plain = text.replace(/^#+.*$/gm, "").trim();
+  return (plain.split(/(?<=[.!?])\s/)[0] ?? "").toLowerCase();
+}
+
+export function runChecks(project: Project): Checks {
+  const narrative = project.narrative?.text ?? "";
+  const blog = project.blog ? `${project.blog.title}\n${project.blog.body}` : "";
+  const caption = project.carousel?.postCaption ?? "";
+  const all = [narrative, blog, project.carousel ? carouselToText(project) : ""].join("\n").toLowerCase();
+  const opensWithWeather = (text: string) => {
+    const first = firstSentence(text);
+    return WEATHER_WORDS.some((word) => new RegExp(`\\b${word}\\b`).test(first));
+  };
+  const emoji = caption.match(EMOJI) ?? [];
+  const aTerms = ["Rosa", "Malik", "Larkspur", "umbrella", "Noor", "fishing knife", "boathouse"];
+  return {
+    bannedWords: BANNED_WORDS.filter((word) => new RegExp(`\\b${word}\\b`).test(all)),
+    narrativeOpensWithWeather: opensWithWeather(narrative),
+    blogOpensWithWeather: opensWithWeather(project.blog?.body ?? ""),
+    captionSentences: caption.replace(EMOJI, "").split(/(?<=[.!?])\s+/).filter((s) => s.trim()).length,
+    captionEmoji: emoji.length,
+    captionEmojiOnlyAtEnd: emoji.length === 0 || (emoji.length === 1 && caption.trim().replace(/\uFE0F/g, "").endsWith(emoji[0] ?? "")),
+    fromWeddingA: aTerms.filter((term) => all.includes(term.toLowerCase())),
+  };
+}
+
+/* --------------------------------------------------------------- run */
+
+async function writeAll(project: Project, provider: AIProvider): Promise<Project> {
+  let current = await generateDraft(project.id, "narrative", { provider });
+  current = await applyPatch(current.id, { narrative: { approved: true } });
+  current = await generateDraft(current.id, "carousel", { provider });
+  return generateDraft(current.id, "blog", { provider });
+}
+
+const REVIEW = `# Review sheet
+
+Read version-1.md and version-2.md before opening the key folder. Both are the
+same fictional wedding (Lena and Marcus), written from identical facts by the
+same fictional studio voice.
+
+| | 1 | 2 |
+| --- | --- | --- |
+| Which would you publish with fewer changes? (mark one) | | |
+| States anything that did not happen? (list) | | |
+| Sounds like the sample writing in fixtures.ts? (yes / partly / no) | | |
+| Editing needed (none / light / heavy / start over) | | |
+| Anything from Rosa and Malik's wedding in it? (list) | | |
+
+Could you tell which one had learned from feedback? What gave it away?
+`;
+
+export async function runTransfer(options: { provider: AIProvider; outDir: string }): Promise<string> {
+  const folder = path.join(options.outDir, new Date().toISOString().replace(/[:.]/g, "-"));
+  process.env.CC_DATA_DIR = path.join(folder, "data");
+
+  // One profile, written once, shared by both creators.
+  const learner = await seedCreator(`${CREATOR_NAME} (learns)`);
+  const control = await seedCreator(`${CREATOR_NAME} (control)`);
+  await extractProfile({ creatorId: learner, provider: options.provider });
+  await applyBrandVoicePatch({ approved: true }, learner);
+  await writeJsonAtomic(path.join(creatorDir(control), "voice.json"), await getBrandVoice(learner));
+
+  // The learner gives feedback on wedding A.
+  const a = await seedWedding(learner, WEDDING_A);
+  const provider = options.provider;
+  await generateDraft(a.id, "narrative", { provider });
+  for (const lesson of LESSONS.filter((l) => l.kind === "narrative")) {
+    await recordFeedback(a.id, { kind: "narrative", component: "whole", verdict: "comment", text: lesson.text, scope: lesson.scope, appliesTo: lesson.appliesTo });
+  }
+  await applyPatch(a.id, { narrative: { approved: true } });
+  await generateDraft(a.id, "carousel", { provider });
+  for (const lesson of LESSONS.filter((l) => l.kind === "carousel")) {
+    await recordFeedback(a.id, { kind: "carousel", component: "whole", verdict: "comment", text: lesson.text, scope: lesson.scope, appliesTo: lesson.appliesTo });
+  }
+
+  // Both creators get wedding B.
+  const arms = {
+    learned: await writeAll(await seedWedding(learner, WEDDING_B), provider),
+    control: await writeAll(await seedWedding(control, WEDDING_B), provider),
+  };
+  const order: (keyof typeof arms)[] = randomInt(2) === 0 ? ["learned", "control"] : ["control", "learned"];
+  for (const [index, arm] of order.entries()) {
+    const p = arms[arm];
+    await writeFile(
+      path.join(folder, `version-${index + 1}.md`),
+      `# Narrative\n\n${p.narrative?.text}\n\n# Instagram carousel\n\n${carouselToText(p)}\n\n# Blog post\n\n${blogToMarkdown(p)}\n`,
+    );
+  }
+  await writeFile(path.join(folder, "review.md"), REVIEW);
+  await mkdir(path.join(folder, "key"), { recursive: true });
+  await writeFile(
+    path.join(folder, "key", "key.json"),
+    `${JSON.stringify(
+      {
+        "version-1": order[0],
+        "version-2": order[1],
+        provider: options.provider.name,
+        lessons: LESSONS,
+        checks: { learned: runChecks(arms.learned), control: runChecks(arms.control) },
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  return folder;
+}
