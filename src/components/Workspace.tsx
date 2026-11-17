@@ -247,10 +247,14 @@ export function Workspace() {
               ← All projects
             </Link>
             {creator && (
-              <span className="text-stone-500">
+              <Link
+                href={`/learning?creator=${creator.id}`}
+                className="text-stone-500 hover:text-stone-900"
+                title="What the companion has learned about this creator"
+              >
                 {creator.name}
                 {creator.fictional ? " (fictional)" : ""}
-              </span>
+              </Link>
             )}
           </span>
           <span

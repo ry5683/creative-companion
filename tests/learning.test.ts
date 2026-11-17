@@ -8,6 +8,9 @@ import { listComponents } from "@/lib/components";
 import { createCreator } from "@/lib/creators";
 import {
   contradictPreference,
+  creatorMetrics,
+  editPreference,
+  forgetPreference,
   getLearning,
   preferenceText,
   recordFeedback,
@@ -246,6 +249,34 @@ describe("learning loop", () => {
     expect((await getLearning("studio")).events).toEqual([]);
   });
 
+  it("stops using a preference once it is corrected, retired or forgotten", async () => {
+    const a = await wedding("Ana and Theo");
+    const b = await wedding("Ivy and Sam");
+    await generateDraft(a.id, "narrative", { provider: mock });
+    const { preference } = await recordFeedback(a.id, { kind: "narrative", component: "whole", verdict: "comment", text: "Always mention the weather", scope: "creator" });
+    const seen: AIRequest[] = [];
+
+    await editPreference("studio", preference!.id, { text: "Mention the weather only when the notes do" });
+    await generateDraft(b.id, "narrative", { provider: recording(seen) });
+    expect(lastPrompt(seen)).toContain("Mention the weather only when the notes do");
+    expect(lastPrompt(seen)).not.toContain("Always mention the weather");
+    const edited = (await getLearning("studio")).preferences[0];
+    expect(edited.evidence.map((e) => e.type)).toEqual(["stated", "edited"]);
+
+    await editPreference("studio", preference!.id, { retire: true });
+    await generateDraft(b.id, "narrative", { provider: recording(seen), force: true });
+    expect(lastPrompt(seen)).not.toContain("weather");
+
+    await editPreference("studio", preference!.id, { restore: true });
+    await forgetPreference("studio", preference!.id);
+    await generateDraft(b.id, "narrative", { provider: recording(seen), force: true });
+    expect(lastPrompt(seen)).not.toContain("weather");
+    const learning = await getLearning("studio");
+    expect(learning.preferences).toEqual([]);
+    // The feedback that taught it is erased, so it cannot be inferred again.
+    expect(JSON.stringify(learning)).not.toContain("weather");
+  });
+
   it("infers a tentative preference only from the same instruction on two weddings, and a contradiction retires it", async () => {
     const a = await wedding("Ana and Theo");
     const b = await wedding("Ivy and Sam");
@@ -301,4 +332,23 @@ describe("learning loop", () => {
     ]);
   });
 
+  it("measures repeated corrections, first-draft approvals and effort to approval", async () => {
+    const a = await wedding("Ana and Theo");
+    const b = await wedding("Ivy and Sam");
+    for (const p of [a, b]) await generateDraft(p.id, "narrative", { provider: mock });
+    await recordFeedback(a.id, { kind: "narrative", component: "p1", verdict: "reject", text: "Too many adjectives", scope: "draft" });
+    await recordFeedback(a.id, { kind: "narrative", component: "p1", verdict: "reject", text: "This never happened", scope: "draft", reason: "facts" });
+    await reviseDraft(a.id, "narrative", { provider: mock });
+    await applyPatch(a.id, { narrative: { approved: true } });
+    await recordFeedback(b.id, { kind: "narrative", component: "p1", verdict: "reject", text: "too many adjectives again", scope: "draft" });
+    await applyPatch(b.id, { narrative: { approved: true } });
+
+    const metrics = await creatorMetrics("studio");
+    expect(metrics.weddings.map((w) => [w.name, w.corrections, w.repeatedCorrections, w.factFlags])).toEqual([
+      ["Ana and Theo", 2, 0, 1],
+      ["Ivy and Sam", 1, 1, 0],
+    ]);
+    expect(metrics.weddings[0].approvals[0]).toMatchObject({ kind: "narrative", version: 2, feedbackBefore: 2 });
+    expect(metrics.totals).toMatchObject({ approvals: 2, firstDraftApproved: 0, repeatedCorrections: 1, factFlags: 1 });
+  });
 });

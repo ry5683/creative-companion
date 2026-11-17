@@ -172,7 +172,7 @@ export function FeedbackPanel({ project, actions, kind }: { project: Project; ac
     setNotice(
       learned
         ? learned.origin === "inferred"
-          ? `You have asked for this on another wedding too, so it is now a tentative preference: “${learned.text}”.`
+          ? `You have asked for this on another wedding too, so it is now a tentative preference: “${learned.text}”. Confirm or forget it on the learning page.`
           : `Remembered for future weddings: “${learned.text}”.`
         : null,
     );

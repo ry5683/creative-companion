@@ -111,6 +111,9 @@ export function ProjectList() {
           <Link href={`/studio?creator=${creatorId}`} className="text-sm font-medium text-stone-800 underline">
             Brand voice
           </Link>
+          <Link href={`/learning?creator=${creatorId}`} className="text-sm font-medium text-stone-800 underline">
+            What it has learned
+          </Link>
         </div>
         <p className="mt-2 text-xs text-stone-500">
           Each creator has their own brand voice and learned preferences; nothing is shared between creators.
