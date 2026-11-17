@@ -66,6 +66,7 @@ export async function listProjects(): Promise<ProjectSummary[]> {
         name: project.name,
         updatedAt: project.updatedAt,
         photoCount: project.photos.length,
+        creatorId: project.creatorId ?? "studio",
       });
     } catch {
       // Skip unreadable files so one bad file cannot hide the others.
@@ -85,7 +86,7 @@ export async function getProject(id: string): Promise<Project> {
   }
 }
 
-export async function createProject(name: string): Promise<Project> {
+export async function createProject(name: string, creatorId?: string): Promise<Project> {
   const trimmed = name.trim();
   if (!trimmed) throw badRequest("Give the project a name.");
   const now = new Date().toISOString();
@@ -100,6 +101,7 @@ export async function createProject(name: string): Promise<Project> {
     narrative: null,
     carousel: null,
     blog: null,
+    ...(creatorId && creatorId !== "studio" ? { creatorId } : {}),
   };
   await writeJsonAtomic(projectFile(project.id), project);
   return project;

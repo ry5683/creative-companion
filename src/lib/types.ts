@@ -124,6 +124,8 @@ export interface Project {
   narrative: NarrativeDraft | null;
   carousel: CarouselDraft | null;
   blog: BlogDraft | null;
+  /** Who this wedding belongs to. Missing means the default creator. */
+  creatorId?: string;
 }
 
 export type DraftKind = "narrative" | "carousel" | "blog";
@@ -180,4 +182,16 @@ export interface ProjectSummary {
   name: string;
   updatedAt: string;
   photoCount: number;
+  creatorId: string;
+}
+
+/* --------------------------------------------------------------- creators */
+
+/** A person whose voice and preferences the companion learns. */
+export interface Creator {
+  id: string;
+  name: string;
+  /** True for invented profiles used during development and evaluation. */
+  fictional: boolean;
+  createdAt: string;
 }

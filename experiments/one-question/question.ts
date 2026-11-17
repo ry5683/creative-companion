@@ -3,6 +3,7 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { AIProvider } from "@/lib/ai/provider";
 import { activeProfile, buildVoiceSection } from "@/lib/brandVoice";
+import { creatorOf } from "@/lib/creators";
 import { AppError } from "@/lib/errors";
 import { buildContext } from "@/lib/prompts";
 import { loadImages, parseNarrative, requestDraft } from "@/lib/service";
@@ -177,7 +178,7 @@ export async function runNextStep(options: { projectId: string; provider: AIProv
   const answer = (await readFile(path.join(open, "answer.txt"), "utf8")).trim();
   if (!answer) return { step: "waiting", folder: open, question: state.question };
 
-  const voice = await activeProfile();
+  const voice = await activeProfile(creatorOf(project));
   const style = voice ? buildVoiceSection(voice, "narrative") : "";
   // Both versions are written fresh, from the same facts and the same style.
   const base = { ...project, narrative: null };
