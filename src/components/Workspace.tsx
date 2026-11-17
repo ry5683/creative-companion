@@ -14,6 +14,7 @@ import {
   NarrativeSection,
   PhotosSection,
 } from "./sections";
+import { QuestionPanel } from "./QuestionPanel";
 import { Hint, inputClass } from "./ui";
 
 /** A partial update sent to the server. Mirrors the PATCH route. */
@@ -272,6 +273,7 @@ export function Workspace() {
 
       <PhotosSection project={project} actions={actions} onError={setError} />
       <ContextSection project={project} actions={actions} />
+      <QuestionPanel project={project} actions={actions} />
       <NarrativeSection project={project} actions={actions} />
       <CarouselSection project={project} actions={actions} />
       <BlogSection project={project} actions={actions} />

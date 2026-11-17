@@ -4,7 +4,7 @@
  * Resolve) would add their own values here without changing the rest of the
  * model.
  */
-export type ContextSource = "manual" | "voice";
+export type ContextSource = "manual" | "voice" | "conversation";
 
 /** One word or non-speech sound from a transcription, with its timing. */
 export interface TranscriptToken {
@@ -35,6 +35,8 @@ export interface Detail {
   label: string;
   value: string;
   source: ContextSource;
+  /** The photo this fact is about, when it came from a question or feedback on one. */
+  photoId?: string;
 }
 
 /** The photographer's own words about the day. */
@@ -126,6 +128,8 @@ export interface Project {
   blog: BlogDraft | null;
   /** Who this wedding belongs to. Missing means the default creator. */
   creatorId?: string;
+  /** Questions the companion asked about this wedding. */
+  questions?: CompanionQuestion[];
 }
 
 export type DraftKind = "narrative" | "carousel" | "blog";
@@ -185,7 +189,7 @@ export interface ProjectSummary {
   creatorId: string;
 }
 
-/* --------------------------------------------------------------- creators */
+/* --------------------------------------------------------------- learning */
 
 /** A person whose voice and preferences the companion learns. */
 export interface Creator {
@@ -194,4 +198,19 @@ export interface Creator {
   /** True for invented profiles used during development and evaluation. */
   fictional: boolean;
   createdAt: string;
+}
+
+export interface CompanionQuestion {
+  id: string;
+  photoId: string | null;
+  question: string;
+  why: string;
+  askedAt: string;
+  provider: string;
+  answer?: string;
+  answerSource?: ContextSource;
+  answeredAt?: string;
+  /** The confirmed detail created from the answer. */
+  detailId?: string;
+  dismissed?: boolean;
 }

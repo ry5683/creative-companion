@@ -2,11 +2,11 @@ import { randomInt } from "node:crypto";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { AIProvider } from "@/lib/ai/provider";
+export { QUESTION_SYSTEM, buildQuestionPrompt, parseQuestion, askQuestion, type Question } from "@/lib/questions";
 import { activeProfile, buildVoiceSection } from "@/lib/brandVoice";
 import { creatorOf } from "@/lib/creators";
-import { AppError } from "@/lib/errors";
-import { buildContext } from "@/lib/prompts";
-import { loadImages, parseNarrative, requestDraft } from "@/lib/service";
+import { askQuestion, type Question } from "@/lib/questions";
+import { parseNarrative, requestDraft } from "@/lib/service";
 import { getProject } from "@/lib/store";
 import type { Project } from "@/lib/types";
 
@@ -20,77 +20,6 @@ import type { Project } from "@/lib/types";
  *         otherwise identical inputs, without and with the answer, and the
  *         two are saved in a random order for a blind read.
  */
-
-export const QUESTION_SYSTEM = `You are helping a wedding photographer get ready to write about a wedding they photographed. You can see their chosen photos, the details they confirmed and their notes. Ask them ONE question.
-
-Rules you must follow:
-1. Ask about exactly one photo, named by its label.
-2. Ask for something the photo cannot show and the notes do not already say: who a person is, what was said, what happened just before or after, why a moment mattered to the people in it.
-3. Prefer the question whose answer would most change what can truthfully be written. An unidentified person at the centre of an important moment is usually the best choice.
-4. Never presume a feeling or put words in the photographer's mouth. Do not ask how anything felt. Ask what happened or who someone is.
-5. Do not guess names, relationships or places inside the question.
-6. One or two short sentences that can be answered in one or two sentences. No lists, no multi-part questions.
-7. Reply with a single JSON object exactly matching the format requested, and nothing else.`;
-
-export function buildQuestionPrompt(project: Project): string {
-  return `${buildContext(project)}
-
-TASK
-Ask the one question that would most improve the writing about this wedding.
-
-FORMAT
-{"photo":"P1","question":"...","why":"one sentence on what the answer would make possible"}`;
-}
-
-export interface Question {
-  /** Position of the photo, starting at 1. */
-  photoNumber: number;
-  fileName: string;
-  question: string;
-  why: string;
-  /** Problems a program can spot. The human judgement matters more. */
-  warnings: string[];
-}
-
-export function parseQuestion(project: Project, raw: string): Question {
-  const unreadable = new AppError(502, "AI_UNREADABLE", "The AI did not return a usable question. Try again.");
-  let parsed: Record<string, unknown>;
-  try {
-    parsed = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)) as Record<string, unknown>;
-  } catch {
-    throw unreadable;
-  }
-  const label = typeof parsed.photo === "string" ? parsed.photo : "";
-  const photoNumber = Number(label.slice(1));
-  const photo = label.startsWith("P") ? project.photos[photoNumber - 1] : undefined;
-  const question = typeof parsed.question === "string" ? parsed.question.trim() : "";
-  if (!photo || !question) throw unreadable;
-
-  const warnings: string[] = [];
-  if (/\b(feel|feels|felt|feeling|emotion|emotional|moved|touched)\b/i.test(question)) warnings.push("It may presume a feeling.");
-  if ((question.match(/\?/g) ?? []).length > 2) warnings.push("It asks more than one thing.");
-  if (question.split(/\s+/).length > 45) warnings.push("It is long.");
-
-  return {
-    photoNumber,
-    fileName: photo.originalName,
-    question,
-    why: typeof parsed.why === "string" ? parsed.why.trim() : "",
-    warnings,
-  };
-}
-
-export async function askQuestion(project: Project, provider: AIProvider): Promise<Question> {
-  if (project.photos.length === 0) throw new Error("This project has no photos to ask about.");
-  const raw = await provider.complete({
-    kind: "question",
-    system: QUESTION_SYSTEM,
-    user: buildQuestionPrompt(project),
-    images: await loadImages(project),
-    project,
-  });
-  return parseQuestion(project, raw);
-}
 
 /** A copy of the project with the answer added as one more note. */
 export function withAnswer(project: Project, question: Question, answer: string): Project {

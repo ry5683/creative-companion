@@ -49,12 +49,18 @@ export function VoiceNote({
   provider,
   disabled,
   onSave,
+  cues = SPEAKING_CUES,
+  intro = "Talk for a minute or two, the way you would tell a friend about the day.",
 }: {
   projectId: string;
   /** "elevenlabs", "mock", or null while unknown. */
   provider: string | null;
   disabled: boolean;
   onSave: (text: string, transcription: NoteTranscription) => Promise<void>;
+  /** Prompts shown while recording. Pass [] where they do not fit. */
+  cues?: readonly string[];
+  /** The first sentence shown before recording. */
+  intro?: string;
 }) {
   const [stage, setStage] = useState<Stage>({ name: "idle" });
   const [seconds, setSeconds] = useState(0);
@@ -222,8 +228,7 @@ export function VoiceNote({
       {stage.name === "idle" && (
         <>
           <Hint>
-            Talk for a minute or two, the way you would tell a friend about the day. You will read and correct the
-            transcript before anything is saved.
+            {intro} You will read and correct the transcript before anything is saved.
           </Hint>
           <Button className="mt-3" disabled={disabled} onClick={begin}>
             Record a voice note
@@ -266,9 +271,9 @@ export function VoiceNote({
             <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-red-600" aria-hidden />
             Recording {formatClock(seconds)} of {formatClock(MAX_RECORDING_SECONDS)}
           </p>
-          <p className="mt-2 text-xs text-stone-500">
-            If you are stuck, try: {SPEAKING_CUES.join(" · ")}
-          </p>
+          {cues.length > 0 && (
+            <p className="mt-2 text-xs text-stone-500">If you are stuck, try: {cues.join(" · ")}</p>
+          )}
           <div className="mt-3 flex flex-wrap gap-2">
             <Button variant="primary" onClick={() => stop({ keepAudio: true })}>
               Stop
