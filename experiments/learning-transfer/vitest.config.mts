@@ -10,7 +10,7 @@ export default defineConfig({
     // whether the placeholder writer was used. Vitest hides them by default.
     silent: false,
     environment: "node",
-    include: [`experiments/learning-transfer/${process.env.SCRIPT === "seed" ? "seed" : "transfer"}.run.ts`],
+    include: [`experiments/learning-transfer/${process.env.SCRIPT === "seed" ? "seed" : process.env.SCRIPT === "summary" ? "summary" : "transfer"}.run.ts`],
     testTimeout: 900_000,
   },
 });

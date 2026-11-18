@@ -115,6 +115,8 @@ export interface EditReport {
   rejected: { part: string; newNames: string[]; newWords: string[] }[];
   /** True when the editor's reply could not be used; the draft is unchanged. */
   failed: boolean;
+  /** Each changed part as it was before the edit, to see and measure the change. */
+  before: Record<string, string>;
 }
 
 /** The source the guard checks against: the whole draft, the facts and the preferences. */
@@ -141,7 +143,7 @@ export async function editDraft(
   provider: AIProvider,
   options: { onUsage?: Parameters<AIProvider["complete"]>[0]["onUsage"] } = {},
 ): Promise<{ project: Project; report: EditReport }> {
-  const report: EditReport = { changed: [], applied: {}, rejected: [], failed: false };
+  const report: EditReport = { changed: [], applied: {}, rejected: [], failed: false, before: {} };
   const relevant = preferences.filter((p) => p.appliesTo === "all" || p.appliesTo === kind);
   const parts = listComponents(project, kind);
   if (relevant.length === 0 || parts.length === 0 || !project[kind]) return { project, report };
@@ -216,8 +218,10 @@ export async function editDraft(
     c.generated = { concept: c.concept, slides: structuredClone(c.slides), postCaption: c.postCaption };
   }
 
+  const original = new Map(parts.map((p) => [p.id, p.text]));
   for (const id of accepted.keys()) {
     report.changed.push(id);
+    report.before[id] = original.get(id) ?? "";
     const numbers = Array.isArray(appliedRaw[id]) ? (appliedRaw[id] as unknown[]) : [];
     report.applied[id] = numbers
       .map((n) => relevant[Number(n) - 1]?.id)

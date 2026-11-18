@@ -214,7 +214,9 @@ export async function generateDraft(
   const preferences = applicablePreferences(await getLearning(creatorId), project, kind);
   // The creator's explicit instructions for this wedding or draft always go
   // to the writer. Learned preferences go to the writer only in "prompt" mode.
-  const learned = buildLearningSection(mode === "prompt" ? preferences : [], localInstructions(project, kind));
+  const learned = buildLearningSection(mode === "edit" ? [] : preferences, localInstructions(project, kind), {
+    soft: mode === "soft",
+  });
   const style = [voiceSection, learned].filter(Boolean).join("\n\n");
   const raw = await requestDraft(project, kind, provider, style, options.onUsage);
 
@@ -223,7 +225,7 @@ export async function generateDraft(
     generatedAt: new Date().toISOString(),
     provider: provider.name,
     version: (project[kind]?.version ?? 0) + 1,
-    usedPreferences: mode === "prompt" ? preferences.map((p) => p.id) : [],
+    usedPreferences: mode === "edit" ? [] : preferences.map((p) => p.id),
     ...(voiceSection ? { usedVoice: true } : {}),
   };
 

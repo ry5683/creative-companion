@@ -11,13 +11,14 @@ export interface AppSettings {
    * How learned preferences reach a draft. Internal, with no screen yet:
    * - "prompt": given to the writer with the facts (the original way)
    * - "edit": the draft is written without them, then an editor applies them
+   * - "soft": given to the writer as tendencies to lean towards, not rules
    * The default changes only after the blind evaluation.
    */
   learningMode: LearningMode;
 }
 
-export type LearningMode = "prompt" | "edit";
-const MODES: LearningMode[] = ["prompt", "edit"];
+export type LearningMode = "prompt" | "edit" | "soft";
+const MODES: LearningMode[] = ["prompt", "edit", "soft"];
 
 const DEFAULTS: AppSettings = { transcription: "auto", learningMode: "prompt" };
 const SETTINGS: TranscriptionSetting[] = ["auto", "local", "cloud"];

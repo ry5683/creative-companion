@@ -429,8 +429,29 @@ const LEARNING_RULES = `How to use what the creator has taught you:
 - Where they conflict, follow: instructions for this draft, then instructions for this wedding, then stated preferences, then STUDIO VOICE, then tentative preferences. A tentative preference is a lean, not a rule.
 - Follow them quietly. Never mention them in the writing.`;
 
-export function buildLearningSection(preferences: Preference[], local: { project: string[]; draft: string[] }): string {
+const SOFT_RULES = `How to use the creator's tendencies:
+- They describe how this creator usually writes. Lean towards them, but write naturally first: if following one would make a sentence stiff or awkward, let it go.
+- Nothing in them is a fact about this wedding, and none of them overrides rules 1, 2, 3, 5 and 6.
+- Instructions for this draft or this wedding are not tendencies: follow those.
+- Never mention any of this in the writing.`;
+
+/**
+ * The learning part of the drafting prompt. `soft` words preferences as
+ * tendencies to lean towards instead of rules ("soft" learning mode, an
+ * evaluation arm).
+ */
+export function buildLearningSection(
+  preferences: Preference[],
+  local: { project: string[]; draft: string[] },
+  options: { soft?: boolean } = {},
+): string {
   const parts: string[] = [];
+  if (options.soft && preferences.length) {
+    parts.push(`CREATOR TENDENCIES (how this creator usually writes, from their feedback)\n${preferences.map((p) => `- ${p.text}`).join("\n")}`);
+    if (local.project.length) parts.push(`INSTRUCTIONS FOR THIS WEDDING ONLY\n${local.project.map((t) => `- ${t}`).join("\n")}`);
+    if (local.draft.length) parts.push(`INSTRUCTIONS FOR THIS DRAFT ONLY\n${local.draft.map((t) => `- ${t}`).join("\n")}`);
+    return `${parts.join("\n\n")}\n\n${SOFT_RULES}`;
+  }
   const stated = preferences.filter((p) => p.origin === "explicit" || p.strength === "established");
   const tentative = preferences.filter((p) => !stated.includes(p));
   if (stated.length) {

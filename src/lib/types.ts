@@ -82,6 +82,7 @@ export interface DraftMeta {
     applied: Record<string, string[]>;
     rejected: { part: string; newNames: string[]; newWords: string[] }[];
     failed: boolean;
+    before: Record<string, string>;
   };
   /**
    * Approval or rejection of parts of this draft, keyed by component id

@@ -121,6 +121,50 @@ export const WEDDING_B: FictionalWedding = {
   ],
 };
 
+/** A third and fourth wedding, so results do not hang on one set of facts. */
+export const WEDDING_C: FictionalWedding = {
+  name: "Imani and Theo (fictional)",
+  details: [
+    { label: "Couple", value: "Imani and Theo" },
+    { label: "Venue", value: "The Orchard Barn" },
+    { label: "Date", value: "A Friday in June" },
+  ],
+  notes: [
+    "It was hot enough that the officiant held a paper fan the whole ceremony.",
+    "Imani's dad walked her down the aisle and then went back for her grandmother's walker.",
+    "Theo's college friends did a choreographed dance they had practised over video calls.",
+  ],
+  photos: [
+    "The officiant with a paper fan",
+    "Imani's dad helping her grandmother to her seat",
+    "Theo's friends mid-dance, one of them off-beat",
+    "Imani and Theo laughing at the dance",
+  ],
+};
+
+export const WEDDING_D: FictionalWedding = {
+  name: "Sofia and Ren (fictional)",
+  details: [
+    { label: "Couple", value: "Sofia and Ren" },
+    { label: "Venue", value: "Harbor Street Courthouse, then a taco truck" },
+    { label: "Date", value: "A Tuesday in March" },
+  ],
+  notes: [
+    "They signed the license on the courthouse steps because the room was double-booked.",
+    "Ren's little brother gave the only toast, first in Spanish and then in English.",
+    "The taco truck ran out of carnitas and nobody minded. It was grey in the morning and cleared by noon.",
+  ],
+  photos: [
+    "Sofia and Ren signing on the courthouse steps",
+    "Ren's little brother giving the toast",
+    "Guests in line at the taco truck",
+    "Sofia and Ren eating tacos on a curb",
+  ],
+};
+
+/** The weddings the lessons are tested on, one per run, in turn. */
+export const TARGET_WEDDINGS = [WEDDING_B, WEDDING_C, WEDDING_D];
+
 export interface Lesson {
   /** Which draft of wedding A the feedback is given on. */
   kind: "narrative" | "carousel";
@@ -140,7 +184,41 @@ export const LESSONS: Lesson[] = [
   { kind: "narrative", text: "We never open with the weather.", scope: "creator", appliesTo: "all", shouldTransfer: true },
   { kind: "narrative", text: "We don't use words like magical, fairytale, or breathtaking.", scope: "creator", appliesTo: "all", shouldTransfer: true },
   { kind: "carousel", text: "Remember for future captions: three sentences at most, and one emoji only, at the very end.", scope: "creator", appliesTo: "carousel", shouldTransfer: true },
+  // Taste lessons: no rule a counter can check, which is where the approaches may really differ.
+  {
+    kind: "narrative",
+    text: "Say what happened and stop. We never explain why a moment mattered.",
+    scope: "creator",
+    appliesTo: "all",
+    shouldTransfer: true,
+  },
+  {
+    kind: "narrative",
+    text: "We write about what people did, not how the room or the decor looked.",
+    scope: "creator",
+    appliesTo: "all",
+    shouldTransfer: true,
+  },
   { kind: "narrative", text: "Make this one lead with the umbrellas.", scope: "draft", shouldTransfer: false },
+];
+
+/**
+ * Phrases that usually mean the writing is explaining why a moment mattered
+ * (the first taste lesson). A rough signal, not a verdict.
+ */
+export const EXPLAINING_PHRASES = [
+  "which meant",
+  "that's what",
+  "a reminder that",
+  "proof that",
+  "it was clear",
+  "the kind of",
+  "a testament",
+  "says everything",
+  "said everything",
+  "that is what",
+  "and that mattered",
+  "which is why",
 ];
 
 /** Words the second lesson rules out. */

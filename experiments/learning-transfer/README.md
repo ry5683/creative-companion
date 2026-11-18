@@ -32,31 +32,48 @@ open experiments/learning-transfer/output
 
 The run works in its own data folder inside the output, not in your app data.
 
-1. Three fictional creators get the same samples and the same approved profile.
-2. One gives feedback on Rosa and Malik's wedding (the lessons are in
-   `fixtures.ts`). Three lessons should carry over; one is for that draft only.
-3. All three write Lena and Marcus's wedding from identical facts, in three ways:
-   - **rules**: the lessons go into the draft prompt, which is what the app does now
-   - **control**: no lessons
-   - **edited**: written with no lessons, then an editor applies them with the
-     fewest possible changes (`editPass.ts`)
-4. The three results are saved as `version-1.md` to `version-3.md` in a random order.
+1. A fictional creator gives feedback on Rosa and Malik's wedding (the lessons
+   are in `fixtures.ts`). Five should carry over, three mechanical and two
+   about taste; one is for that draft only.
+2. One target wedding is written four ways from identical facts. The target
+   is a different wedding each run (Lena and Marcus, Imani and Theo, Sofia and
+   Ren, in turn; `WEDDING=2` picks one). The four ways:
+   - **A, control:** no lessons
+   - **B, prompt:** the lessons given to the writer as rules (the app's original way)
+   - **C, edit:** written without them, then an editor applies them with the
+     fewest changes; a guard throws away edits that add words
+   - **D, soft:** the lessons given to the writer as tendencies to lean towards
+3. B, C and D run through the app's real drafting code. The four results are
+   shuffled into `version-1.md` to `version-4.md`.
 
-Why three: in the first two runs Ryan preferred the control both times. The
-rules version followed every lesson but read stiffly. The edited arm tests
-whether lessons applied afterwards, like an editor would, keep the natural
-writing.
-
-Fill in `review.md` before opening the `key` folder. `key/key.json` says
-which version is which, how many parts the editor changed, and has automatic
-checks for each:
+Fill in `review.md` before opening the `key` folder: rank all four, rate how
+natural each is (1–5), and list anything made up. `key/key.json` says which
+version is which, with automatic checks, cost, seconds, and what the editor
+changed or had thrown away:
 
 | Check | What it looks for |
 | --- | --- |
-| `bannedWords` | magical, fairytale, breathtaking (one lesson rules them out) |
-| `narrativeOpensWithWeather`, `blogOpensWithWeather` | an opening about the weather (one lesson rules it out; Lena and Marcus's notes start with the weather on purpose) |
-| `captionSentences`, `captionEmoji`, `captionEmojiOnlyAtEnd` | the caption lesson: three sentences at most, one emoji at the end |
-| `fromWeddingA` | names or details from Rosa and Malik's wedding leaking into Lena and Marcus's |
+| `bannedWords` | magical, fairytale, breathtaking |
+| `narrativeOpensWithWeather`, `blogOpensWithWeather` | an opening about the weather |
+| `captionSentences`, `captionEmoji`, `captionEmojiOnlyAtEnd` | three sentences at most, one emoji at the end |
+| `fromWeddingA` | details from Rosa and Malik's wedding leaking in |
+| `explainingPhrases` | phrases that usually explain why a moment mattered (a taste lesson; rough) |
+| `namesNotInFacts` | names in the writing that are not in the wedding's facts |
+
+## The decision
+
+After six judged runs, `npm run experiment:summary` prints average ranks,
+natural ratings, lessons followed, cost and time per arm, and applies the rule
+agreed before any results were seen (`summary.ts`):
+
+- **When an arm (C or D) becomes the default:** it must beat B in at least two
+  thirds of runs, follow the mechanical lessons at least as well as B, and be
+  ranked last no more often than A.
+- **If both qualify:** the better average rank wins; on a tie, the cheaper one.
+- **Otherwise:** the app keeps the original way, and we rethink.
+
+One judge and a fictional studio: the result is provisional until real
+photographers use it.
 
 If the output says "PLACEHOLDER WRITER", no AI key was read and the result means nothing.
 
