@@ -6,7 +6,8 @@ import { MockProvider } from "@/lib/ai/mock";
 import { getLearning } from "@/lib/learning";
 import { listCreators } from "@/lib/creators";
 import { dataDir } from "@/lib/store";
-import { placeholderPng, runTransfer } from "../experiments/learning-transfer/transfer";
+import { WEATHER_PATTERNS } from "../experiments/learning-transfer/fixtures";
+import { firstSentence, placeholderPng, runTransfer } from "../experiments/learning-transfer/transfer";
 import { useTempDataDir } from "./helpers";
 
 const mock = new MockProvider();
@@ -73,5 +74,20 @@ describe("learning transfer experiment, unreadable replies", () => {
       complete: async (r) => (r.kind === "carousel" ? "Sorry, no JSON today." : mock.complete(r)),
     };
     await expect(runTransfer({ provider, outDir: dataDir() })).rejects.toThrow(/could not be read twice.*failed-replies/);
+  });
+});
+
+describe("learning transfer checks", () => {
+  const opens = (text: string) => WEATHER_PATTERNS.some((p) => p.test(firstSentence(text)));
+
+  it("counts an opening about the weather, from Ryan's first real run", () => {
+    expect(opens("The morning was cold and bright, and the hair got done.")).toBe(true);
+    expect(opens("It was a cold, bright morning.")).toBe(true);
+    expect(opens("It rained all morning and stopped ten minutes before the ceremony.")).toBe(true);
+  });
+
+  it("does not count a sunny window or a wedding date", () => {
+    expect(opens("Lena's twin sisters did her hair in a sunny window. They argued.")).toBe(false);
+    expect(opens("Lena and Marcus were married at Cedar Hall on an October Sunday.")).toBe(false);
   });
 });

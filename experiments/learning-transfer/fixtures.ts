@@ -145,4 +145,13 @@ export const LESSONS: Lesson[] = [
 
 /** Words the second lesson rules out. */
 export const BANNED_WORDS = ["magical", "magic", "fairytale", "fairy tale", "breathtaking"];
-export const WEATHER_WORDS = ["rain", "sun", "sunny", "cold", "bright", "weather", "cloud", "wind", "warm", "chill", "sky"];
+/**
+ * A sentence is about the weather when it names weather itself, or
+ * describes the air or the time of day ("a cold, bright morning"). An
+ * adjective on a thing ("a sunny window") does not count.
+ */
+export const WEATHER_PATTERNS = [
+  /\b(rain|rained|raining|rainy|weather|clouds?|cloudy|wind|windy|fog|foggy|snow|snowed|storm|stormy|drizzle|sky|skies|forecast|sunshine|heat|humid)\b/,
+  /\b(cold|warm|hot|cool|chilly|crisp|bright|grey|gray|sunny|clear|wet)\b[\w\s,]{0,20}\b(morning|afternoon|evening|day|night|outside|air)\b/,
+  /\b(morning|afternoon|evening|day|night|air|it)\b (was|stayed|turned|felt) [\w\s,]{0,12}\b(cold|warm|hot|cool|chilly|crisp|bright|grey|gray|sunny|clear|wet)\b/,
+];

@@ -16,7 +16,7 @@ import {
   CREATOR_NAME,
   LESSONS,
   SAMPLES,
-  WEATHER_WORDS,
+  WEATHER_PATTERNS,
   WEDDING_A,
   WEDDING_B,
   type FictionalWedding,
@@ -128,6 +128,8 @@ function firstSentence(text: string): string {
   return (plain.split(/(?<=[.!?])\s/)[0] ?? "").toLowerCase();
 }
 
+export { firstSentence };
+
 export function runChecks(project: Project): Checks {
   const narrative = project.narrative?.text ?? "";
   const blog = project.blog ? `${project.blog.title}\n${project.blog.body}` : "";
@@ -135,7 +137,7 @@ export function runChecks(project: Project): Checks {
   const all = [narrative, blog, project.carousel ? carouselToText(project) : ""].join("\n").toLowerCase();
   const opensWithWeather = (text: string) => {
     const first = firstSentence(text);
-    return WEATHER_WORDS.some((word) => new RegExp(`\\b${word}\\b`).test(first));
+    return WEATHER_PATTERNS.some((pattern) => pattern.test(first));
   };
   const emoji = caption.match(EMOJI) ?? [];
   const aTerms = ["Rosa", "Malik", "Larkspur", "umbrella", "Noor", "fishing knife", "boathouse"];
