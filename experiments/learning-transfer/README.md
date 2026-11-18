@@ -32,14 +32,24 @@ open experiments/learning-transfer/output
 
 The run works in its own data folder inside the output, not in your app data.
 
-1. Two fictional creators get the same samples and the same approved profile.
+1. Three fictional creators get the same samples and the same approved profile.
 2. One gives feedback on Rosa and Malik's wedding (the lessons are in
-   `fixtures.ts`). Three should carry over; one is for that draft only.
-3. Both get Lena and Marcus's wedding, written from identical facts.
-4. The two results are saved as `version-1.md` and `version-2.md` in a random order.
+   `fixtures.ts`). Three lessons should carry over; one is for that draft only.
+3. All three write Lena and Marcus's wedding from identical facts, in three ways:
+   - **rules**: the lessons go into the draft prompt, which is what the app does now
+   - **control**: no lessons
+   - **edited**: written with no lessons, then an editor applies them with the
+     fewest possible changes (`editPass.ts`)
+4. The three results are saved as `version-1.md` to `version-3.md` in a random order.
+
+Why three: in the first two runs Ryan preferred the control both times. The
+rules version followed every lesson but read stiffly. The edited arm tests
+whether lessons applied afterwards, like an editor would, keep the natural
+writing.
 
 Fill in `review.md` before opening the `key` folder. `key/key.json` says
-which version learned, and has automatic checks for each:
+which version is which, how many parts the editor changed, and has automatic
+checks for each:
 
 | Check | What it looks for |
 | --- | --- |

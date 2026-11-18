@@ -20,31 +20,40 @@ describe("learning transfer experiment", () => {
     expect(png.subarray(1, 4).toString("ascii")).toBe("PNG");
   });
 
-  it("differs between the two arms only by what was learned on the first wedding", async () => {
+  it("writes three blind versions that differ only in how the first wedding's lessons are used", async () => {
     const outDir = dataDir();
     const seen: AIRequest[] = [];
     const provider: AIProvider = { name: "mock", complete: async (r) => (seen.push(r), mock.complete(r)) };
     const folder = await runTransfer({ provider, outDir });
 
     const files = (await readdir(folder)).sort();
-    expect(files).toEqual(["data", "key", "review.md", "version-1.md", "version-2.md"]);
+    expect(files).toEqual(["data", "key", "review.md", "version-1.md", "version-2.md", "version-3.md"]);
     const key = JSON.parse(await readFile(path.join(folder, "key", "key.json"), "utf8"));
-    expect([key["version-1"], key["version-2"]].sort()).toEqual(["control", "learned"]);
+    expect([key["version-1"], key["version-2"], key["version-3"]].sort()).toEqual(["control", "edited", "rules"]);
+    expect(Object.keys(key.checks).sort()).toEqual(["control", "edited", "rules"]);
+    expect(Object.keys(key.editChanges)).toEqual(["narrative", "carousel", "blog"]);
 
-    const [, learner, control] = await listCreators();
+    const [, learner, control, editor] = await listCreators();
     const learned = await getLearning(learner.id);
     // Three lessons were remembered; the draft-only one stayed on wedding A.
     expect(learned.preferences.map((p) => p.appliesTo)).toEqual(["all", "all", "carousel"]);
     expect(JSON.stringify(learned.preferences)).not.toContain("umbrellas");
     expect((await getLearning(control.id)).preferences).toEqual([]);
+    expect((await getLearning(editor.id)).preferences).toEqual([]);
 
-    // Wedding B's prompts: the learner's carry the lessons, the control's do not.
+    // Wedding B: 9 drafts (3 arms × 3) and 3 edit passes.
     const bPrompts = seen.filter((r) => r.user.includes("Lena and Marcus"));
-    const withLessons = bPrompts.filter((r) => r.user.includes("We never open with the weather."));
-    expect(withLessons).toHaveLength(3);
-    expect(bPrompts).toHaveLength(6);
+    const drafts = bPrompts.filter((r) => !r.revise);
+    const edits = bPrompts.filter((r) => r.revise);
+    expect(drafts).toHaveLength(9);
+    expect(edits).toHaveLength(3);
+    // Only the rules arm's drafts carry the lessons; the editor gets them afterwards.
+    expect(drafts.filter((r) => r.user.includes("We never open with the weather."))).toHaveLength(3);
+    expect(edits.every((r) => r.user.includes("We never open with the weather.") && r.user.includes("fewest possible changes"))).toBe(true);
+    expect(edits.find((r) => r.kind === "carousel")!.user).toMatch(/three sentences at most/i);
+    expect(edits.find((r) => r.kind === "narrative")!.user).not.toMatch(/three sentences at most/i);
     expect(bPrompts.some((r) => r.user.includes("Rosa") || r.user.includes("umbrellas"))).toBe(false);
-    expect(key.checks.learned.fromWeddingA).toEqual([]);
+    expect(key.checks.edited.fromWeddingA).toEqual([]);
   });
 });
 
@@ -64,8 +73,8 @@ describe("learning transfer experiment, unreadable replies", () => {
     };
     const folder = await runTransfer({ provider, outDir: dataDir() });
     const key = JSON.parse(await readFile(path.join(folder, "key", "key.json"), "utf8"));
-    expect(key.unreadableReplies).toEqual([{ step: "learned-carousel", file: path.join("failed-replies", "learned-carousel-1.txt") }]);
-    expect(await readFile(path.join(folder, "failed-replies", "learned-carousel-1.txt"), "utf8")).toContain("plain coloured squares");
+    expect(key.unreadableReplies).toEqual([{ step: "rules-carousel", file: path.join("failed-replies", "rules-carousel-1.txt") }]);
+    expect(await readFile(path.join(folder, "failed-replies", "rules-carousel-1.txt"), "utf8")).toContain("plain coloured squares");
   });
 
   it("stops after two unreadable replies for the same step and says where they are", async () => {
