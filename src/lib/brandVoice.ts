@@ -107,6 +107,7 @@ export function profileText(profile: VoiceProfile): string {
 
 export function parseProfile(raw: string): VoiceProfile {
   const unreadable = new AppError(502, "AI_UNREADABLE", "The AI returned something this app could not read. Try again.");
+  unreadable.aiReply = raw.slice(0, 20_000);
   const start = raw.indexOf("{");
   const end = raw.lastIndexOf("}");
   if (start === -1 || end <= start) throw unreadable;
