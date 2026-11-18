@@ -46,3 +46,32 @@ describe("learning transfer experiment", () => {
     expect(key.checks.learned.fromWeddingA).toEqual([]);
   });
 });
+
+describe("learning transfer experiment, unreadable replies", () => {
+  useTempDataDir();
+
+  it("saves an unreadable reply, retries once, and records it in the key", async () => {
+    let carouselCalls = 0;
+    const provider: AIProvider = {
+      name: "flaky",
+      complete: async (r) => {
+        if (r.kind === "carousel" && r.user.includes("Lena and Marcus") && carouselCalls++ === 0) {
+          return "These photos look like plain coloured squares, so I can't choose slides.";
+        }
+        return mock.complete(r);
+      },
+    };
+    const folder = await runTransfer({ provider, outDir: dataDir() });
+    const key = JSON.parse(await readFile(path.join(folder, "key", "key.json"), "utf8"));
+    expect(key.unreadableReplies).toEqual([{ step: "learned-carousel", file: path.join("failed-replies", "learned-carousel-1.txt") }]);
+    expect(await readFile(path.join(folder, "failed-replies", "learned-carousel-1.txt"), "utf8")).toContain("plain coloured squares");
+  });
+
+  it("stops after two unreadable replies for the same step and says where they are", async () => {
+    const provider: AIProvider = {
+      name: "broken",
+      complete: async (r) => (r.kind === "carousel" ? "Sorry, no JSON today." : mock.complete(r)),
+    };
+    await expect(runTransfer({ provider, outDir: dataDir() })).rejects.toThrow(/could not be read twice.*failed-replies/);
+  });
+});

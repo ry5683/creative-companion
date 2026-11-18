@@ -4,6 +4,7 @@ import path from "node:path";
 import { deflateSync } from "node:zlib";
 import type { AIProvider } from "@/lib/ai/provider";
 import { applyBrandVoicePatch, extractProfile, getBrandVoice } from "@/lib/brandVoice";
+import { AppError } from "@/lib/errors";
 import { createCreator, creatorDir } from "@/lib/creators";
 import { blogToMarkdown, carouselToText } from "@/lib/drafts";
 import { recordFeedback } from "@/lib/learning";
@@ -151,11 +152,45 @@ export function runChecks(project: Project): Checks {
 
 /* --------------------------------------------------------------- run */
 
-async function writeAll(project: Project, provider: AIProvider): Promise<Project> {
-  let current = await generateDraft(project.id, "narrative", { provider });
-  current = await applyPatch(current.id, { narrative: { approved: true } });
-  current = await generateDraft(current.id, "carousel", { provider });
-  return generateDraft(current.id, "blog", { provider });
+/** Replies the app could not read, saved for diagnosis. They count as evidence too. */
+interface Unreadable {
+  step: string;
+  file: string;
+}
+
+/**
+ * Runs one generation step, retrying once if the model's reply cannot be
+ * read. Each unreadable reply is saved to failed-replies/ in the output.
+ */
+async function attempt<T>(step: string, folder: string, failures: Unreadable[], run: () => Promise<T>): Promise<T> {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await run();
+    } catch (error) {
+      if (!(error instanceof AppError) || error.code !== "AI_UNREADABLE") throw error;
+      const dir = path.join(folder, "failed-replies");
+      await mkdir(dir, { recursive: true });
+      const file = path.join(dir, `${step}-${tries}.txt`);
+      await writeFile(file, error.aiReply ?? "(no reply was kept)");
+      failures.push({ step, file: path.relative(folder, file) });
+      if (tries >= 2) {
+        throw new AppError(502, "AI_UNREADABLE", `The model's reply for "${step}" could not be read twice. The replies are in ${dir}.`);
+      }
+    }
+  }
+}
+
+async function writeAll(
+  project: Project,
+  provider: AIProvider,
+  arm: string,
+  folder: string,
+  failures: Unreadable[],
+): Promise<Project> {
+  await attempt(`${arm}-narrative`, folder, failures, () => generateDraft(project.id, "narrative", { provider }));
+  await applyPatch(project.id, { narrative: { approved: true } });
+  await attempt(`${arm}-carousel`, folder, failures, () => generateDraft(project.id, "carousel", { provider }));
+  return attempt(`${arm}-blog`, folder, failures, () => generateDraft(project.id, "blog", { provider }));
 }
 
 const REVIEW = `# Review sheet
@@ -182,27 +217,28 @@ export async function runTransfer(options: { provider: AIProvider; outDir: strin
   // One profile, written once, shared by both creators.
   const learner = await seedCreator(`${CREATOR_NAME} (learns)`);
   const control = await seedCreator(`${CREATOR_NAME} (control)`);
-  await extractProfile({ creatorId: learner, provider: options.provider });
+  const failures: Unreadable[] = [];
+  await attempt("profile", folder, failures, () => extractProfile({ creatorId: learner, provider: options.provider }));
   await applyBrandVoicePatch({ approved: true }, learner);
   await writeJsonAtomic(path.join(creatorDir(control), "voice.json"), await getBrandVoice(learner));
 
   // The learner gives feedback on wedding A.
   const a = await seedWedding(learner, WEDDING_A);
   const provider = options.provider;
-  await generateDraft(a.id, "narrative", { provider });
+  await attempt("wedding-a-narrative", folder, failures, () => generateDraft(a.id, "narrative", { provider }));
   for (const lesson of LESSONS.filter((l) => l.kind === "narrative")) {
     await recordFeedback(a.id, { kind: "narrative", component: "whole", verdict: "comment", text: lesson.text, scope: lesson.scope, appliesTo: lesson.appliesTo });
   }
   await applyPatch(a.id, { narrative: { approved: true } });
-  await generateDraft(a.id, "carousel", { provider });
+  await attempt("wedding-a-carousel", folder, failures, () => generateDraft(a.id, "carousel", { provider }));
   for (const lesson of LESSONS.filter((l) => l.kind === "carousel")) {
     await recordFeedback(a.id, { kind: "carousel", component: "whole", verdict: "comment", text: lesson.text, scope: lesson.scope, appliesTo: lesson.appliesTo });
   }
 
   // Both creators get wedding B.
   const arms = {
-    learned: await writeAll(await seedWedding(learner, WEDDING_B), provider),
-    control: await writeAll(await seedWedding(control, WEDDING_B), provider),
+    learned: await writeAll(await seedWedding(learner, WEDDING_B), provider, "learned", folder, failures),
+    control: await writeAll(await seedWedding(control, WEDDING_B), provider, "control", folder, failures),
   };
   const order: (keyof typeof arms)[] = randomInt(2) === 0 ? ["learned", "control"] : ["control", "learned"];
   for (const [index, arm] of order.entries()) {
@@ -222,6 +258,8 @@ export async function runTransfer(options: { provider: AIProvider; outDir: strin
         "version-2": order[1],
         provider: options.provider.name,
         lessons: LESSONS,
+        // Steps whose reply could not be read and were retried.
+        unreadableReplies: failures,
         checks: { learned: runChecks(arms.learned), control: runChecks(arms.control) },
       },
       null,
