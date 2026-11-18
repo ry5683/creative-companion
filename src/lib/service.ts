@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { AppError, badRequest } from "./errors";
-import { getProvider, type AIImage, type AIProvider } from "./ai/provider";
+import { getProvider, type AIImage, type AIProvider, type AIRequest } from "./ai/provider";
 import { activeProfile, buildVoiceSection } from "./brandVoice";
 import { creatorOf } from "./creators";
 import { isEdited } from "./drafts";
+import { editDraft } from "./editPass";
 import {
   applicablePreferences,
   buildLearningSection,
@@ -18,11 +19,13 @@ import {
   buildLabels,
   buildNarrativePrompt,
 } from "./prompts";
+import { getSettings, type LearningMode } from "./settings";
 import { getProject, readPhoto, updateProject } from "./store";
 import type {
   BlogContent,
   CarouselContent,
   DraftKind,
+  DraftMeta,
   NarrativeParagraph,
   NoteTranscription,
   Project,
@@ -163,6 +166,7 @@ export async function requestDraft(
   kind: DraftKind,
   provider: AIProvider,
   style = "",
+  onUsage?: AIRequest["onUsage"],
 ): Promise<string> {
   const narrative = project.narrative?.text ?? "";
   const base =
@@ -179,13 +183,21 @@ export async function requestDraft(
     images: kind === "blog" ? [] : await loadImages(project),
     project,
     narrative: kind === "narrative" ? undefined : narrative,
+    onUsage,
   });
 }
 
 export async function generateDraft(
   projectId: string,
   kind: DraftKind,
-  options: { force?: boolean; provider?: AIProvider; voice?: VoiceProfile | null } = {},
+  options: {
+    force?: boolean;
+    provider?: AIProvider;
+    voice?: VoiceProfile | null;
+    /** Overrides the saved setting; used by the evaluation. */
+    learningMode?: LearningMode;
+    onUsage?: AIRequest["onUsage"];
+  } = {},
 ): Promise<Project> {
   const force = options.force === true;
   const project = await getProject(projectId);
@@ -194,45 +206,68 @@ export async function generateDraft(
   const provider = options.provider ?? (await getProvider());
   const narrative = project.narrative?.text ?? "";
   const creatorId = creatorOf(project);
+  const mode = options.learningMode ?? (await getSettings()).learningMode;
   // Without an approved profile or anything learned, the request is exactly
   // what it was before.
   const voice = options.voice === undefined ? await activeProfile(creatorId) : options.voice;
   const voiceSection = voice ? buildVoiceSection(voice, kind) : "";
   const preferences = applicablePreferences(await getLearning(creatorId), project, kind);
-  const learned = buildLearningSection(preferences, localInstructions(project, kind));
+  // The creator's explicit instructions for this wedding or draft always go
+  // to the writer. Learned preferences go to the writer only in "prompt" mode.
+  const learned = buildLearningSection(mode === "prompt" ? preferences : [], localInstructions(project, kind));
   const style = [voiceSection, learned].filter(Boolean).join("\n\n");
-  const raw = await requestDraft(project, kind, provider, style);
+  const raw = await requestDraft(project, kind, provider, style, options.onUsage);
 
   const meta = {
     approved: false,
     generatedAt: new Date().toISOString(),
     provider: provider.name,
     version: (project[kind]?.version ?? 0) + 1,
-    usedPreferences: preferences.map((p) => p.id),
+    usedPreferences: mode === "prompt" ? preferences.map((p) => p.id) : [],
     ...(voiceSection ? { usedVoice: true } : {}),
   };
+
+  // Assemble the draft in memory first, so the editor can work on it before
+  // anything is saved.
+  let drafted = assembleDraft(project, kind, raw, meta, narrative);
+  if (mode === "edit" && preferences.length > 0) {
+    const { project: edited, report } = await editDraft(drafted, kind, preferences, provider, { onUsage: options.onUsage });
+    drafted = edited;
+    const draft = drafted[kind]!;
+    draft.considered = preferences.map((p) => p.id);
+    draft.usedPreferences = [...new Set(Object.values(report.applied).flat())];
+    draft.edit = report;
+  }
 
   return updateProject(projectId, (current) => {
     // Re-check against the latest saved state: an edit may have landed while
     // the AI was writing.
     checkPreconditions(current, kind, force);
-    if (kind === "narrative") {
-      const paragraphs = parseNarrative(project, raw);
-      const joined = paragraphs.map((p) => p.text).join("\n\n");
-      current.narrative = { ...meta, generated: { text: joined, paragraphs }, text: joined };
-    } else if (kind === "carousel") {
-      const content = parseCarousel(project, raw);
-      current.carousel = {
-        ...meta,
-        ...structuredClone(content),
-        generated: content,
-        narrativeSnapshot: narrative,
-      };
-    } else {
-      const content = parseBlog(raw);
-      current.blog = { ...meta, ...content, generated: { ...content }, narrativeSnapshot: narrative };
-    }
+    (current as unknown as Record<DraftKind, unknown>)[kind] = drafted[kind];
   });
+}
+
+/** Builds the new draft from the writer's reply, on a copy of the project. */
+function assembleDraft(
+  project: Project,
+  kind: DraftKind,
+  raw: string,
+  meta: Omit<DraftMeta, "generated">,
+  narrative: string,
+): Project {
+  const next = structuredClone(project);
+  if (kind === "narrative") {
+    const paragraphs = parseNarrative(project, raw);
+    const joined = paragraphs.map((p) => p.text).join("\n\n");
+    next.narrative = { ...meta, generated: { text: joined, paragraphs }, text: joined };
+  } else if (kind === "carousel") {
+    const content = parseCarousel(project, raw);
+    next.carousel = { ...meta, ...structuredClone(content), generated: content, narrativeSnapshot: narrative };
+  } else {
+    const content = parseBlog(raw);
+    next.blog = { ...meta, ...content, generated: { ...content }, narrativeSnapshot: narrative };
+  }
+  return next;
 }
 
 export interface ProjectPatch {

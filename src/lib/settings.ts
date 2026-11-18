@@ -7,9 +7,19 @@ import type { TranscriptionSetting } from "./transcription/provider";
 /** Settings for this installation of the app, shared by every creator. */
 export interface AppSettings {
   transcription: TranscriptionSetting;
+  /**
+   * How learned preferences reach a draft. Internal, with no screen yet:
+   * - "prompt": given to the writer with the facts (the original way)
+   * - "edit": the draft is written without them, then an editor applies them
+   * The default changes only after the blind evaluation.
+   */
+  learningMode: LearningMode;
 }
 
-const DEFAULTS: AppSettings = { transcription: "auto" };
+export type LearningMode = "prompt" | "edit";
+const MODES: LearningMode[] = ["prompt", "edit"];
+
+const DEFAULTS: AppSettings = { transcription: "auto", learningMode: "prompt" };
 const SETTINGS: TranscriptionSetting[] = ["auto", "local", "cloud"];
 const file = () => path.join(dataDir(), "settings.json");
 
@@ -20,6 +30,9 @@ export async function getSettings(): Promise<AppSettings> {
       transcription: SETTINGS.includes(saved.transcription as TranscriptionSetting)
         ? (saved.transcription as TranscriptionSetting)
         : DEFAULTS.transcription,
+      learningMode: MODES.includes(saved.learningMode as LearningMode)
+        ? (saved.learningMode as LearningMode)
+        : DEFAULTS.learningMode,
     };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return { ...DEFAULTS };
@@ -36,6 +49,11 @@ export function updateSettings(patch: Record<string, unknown>): Promise<AppSetti
       const value = SETTINGS.find((s) => s === patch.transcription);
       if (!value) throw badRequest("Unknown transcription setting.");
       settings.transcription = value;
+    }
+    if (patch.learningMode !== undefined) {
+      const mode = MODES.find((m) => m === patch.learningMode);
+      if (!mode) throw badRequest("Unknown learning mode.");
+      settings.learningMode = mode;
     }
     await writeJsonAtomic(file(), settings);
     return settings;
