@@ -14,6 +14,7 @@ import { minutesBetween } from "@/lib/recording";
 import type { DraftKind, NoteTranscription, Project } from "@/lib/types";
 import { findUnconfirmedInProject, type Flag } from "@/lib/verify";
 import type { WorkspaceActions } from "./Workspace";
+import { FeedbackPanel } from "./FeedbackPanel";
 import { Badge, Button, Card, Hint, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
 
@@ -500,6 +501,7 @@ export function NarrativeSection({ project, actions }: SectionProps) {
             </ul>
           </details>
           <DraftActions project={project} actions={actions} kind="narrative" getText={() => draft.text} />
+          <FeedbackPanel project={project} actions={actions} kind="narrative" />
         </>
       )}
     </Card>
@@ -668,6 +670,7 @@ export function CarouselSection({ project, actions }: SectionProps) {
           </div>
           <UnconfirmedList project={project} actions={actions} flags={flags} />
           <DraftActions project={project} actions={actions} kind="carousel" getText={() => carouselToText(project)} />
+          <FeedbackPanel project={project} actions={actions} kind="carousel" />
         </>
       )}
     </Card>
@@ -731,6 +734,7 @@ export function BlogSection({ project, actions }: SectionProps) {
           </div>
           <UnconfirmedList project={project} actions={actions} flags={flags} />
           <DraftActions project={project} actions={actions} kind="blog" getText={() => blogToMarkdown(project)} />
+          <FeedbackPanel project={project} actions={actions} kind="blog" />
         </>
       )}
     </Card>
