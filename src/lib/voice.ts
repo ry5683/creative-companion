@@ -1,4 +1,5 @@
 import { badRequest } from "./errors";
+import { getSettings } from "./settings";
 import { getProject } from "./store";
 import {
   getTranscriptionProvider,
@@ -56,7 +57,7 @@ export async function transcribeAudio(
   if (file.bytes.length === 0) throw badRequest("The recording is empty. Try recording again.", "EMPTY_RECORDING");
   if (file.bytes.length > MAX_AUDIO_BYTES) throw badRequest("The recording is too large. Keep voice notes under five minutes.");
 
-  const provider = options.provider ?? (await getTranscriptionProvider());
+  const provider = options.provider ?? (await getTranscriptionProvider((await getSettings()).transcription));
   const result = await provider.transcribe({
     bytes: file.bytes,
     mimeType,
