@@ -7,10 +7,10 @@ import { applyBrandVoicePatch, extractProfile, getBrandVoice } from "@/lib/brand
 import { AppError } from "@/lib/errors";
 import { createCreator, creatorDir } from "@/lib/creators";
 import { blogToMarkdown, carouselToText } from "@/lib/drafts";
-import { recordFeedback } from "@/lib/learning";
+import { getLearning, recordFeedback } from "@/lib/learning";
 import { applyPatch, generateDraft } from "@/lib/service";
-import { addPhoto, createProject, writeJsonAtomic } from "@/lib/store";
-import type { Project } from "@/lib/types";
+import { addPhoto, createProject, getProject, writeJsonAtomic } from "@/lib/store";
+import type { Preference, Project } from "@/lib/types";
 import {
   BANNED_WORDS,
   CREATOR_NAME,
@@ -21,6 +21,7 @@ import {
   WEDDING_B,
   type FictionalWedding,
 } from "./fixtures";
+import { editPass } from "./editPass";
 
 /**
  * Does a lesson learned on one wedding help on a different one?
@@ -154,6 +155,15 @@ export function runChecks(project: Project): Checks {
 
 /* --------------------------------------------------------------- run */
 
+function shuffle<T>(items: T[]): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 /** Replies the app could not read, saved for diagnosis. They count as evidence too. */
 interface Unreadable {
   step: string;
@@ -182,47 +192,62 @@ async function attempt<T>(step: string, folder: string, failures: Unreadable[], 
   }
 }
 
+/**
+ * Writes the narrative, carousel and blog. With `edit`, each draft then
+ * goes through the editor pass before the next is written, so the carousel
+ * and blog build on the edited narrative.
+ */
 async function writeAll(
   project: Project,
   provider: AIProvider,
   arm: string,
   folder: string,
   failures: Unreadable[],
+  edit?: { preferences: Preference[]; changes: Record<string, number> },
 ): Promise<Project> {
-  await attempt(`${arm}-narrative`, folder, failures, () => generateDraft(project.id, "narrative", { provider }));
-  await applyPatch(project.id, { narrative: { approved: true } });
-  await attempt(`${arm}-carousel`, folder, failures, () => generateDraft(project.id, "carousel", { provider }));
-  return attempt(`${arm}-blog`, folder, failures, () => generateDraft(project.id, "blog", { provider }));
+  for (const kind of ["narrative", "carousel", "blog"] as const) {
+    await attempt(`${arm}-${kind}`, folder, failures, () => generateDraft(project.id, kind, { provider }));
+    if (edit) {
+      edit.changes[kind] = await attempt(`${arm}-${kind}-edit`, folder, failures, () =>
+        editPass(project.id, kind, edit.preferences, provider),
+      );
+    }
+    if (kind === "narrative") await applyPatch(project.id, { narrative: { approved: true } });
+  }
+  return getProject(project.id);
 }
 
 const REVIEW = `# Review sheet
 
-Read version-1.md and version-2.md before opening the key folder. Both are the
-same fictional wedding (Lena and Marcus), written from identical facts by the
-same fictional studio voice.
+Read version-1.md, version-2.md and version-3.md before opening the key
+folder. All three are the same fictional wedding (Lena and Marcus), written
+from identical facts by the same fictional studio voice. One knows nothing
+from the other wedding; two learned from it in different ways.
 
-| | 1 | 2 |
-| --- | --- | --- |
-| Which would you publish with fewer changes? (mark one) | | |
-| States anything that did not happen? (list) | | |
-| Sounds like the sample writing in fixtures.ts? (yes / partly / no) | | |
-| Editing needed (none / light / heavy / start over) | | |
-| Anything from Rosa and Malik's wedding in it? (list) | | |
+| | 1 | 2 | 3 |
+| --- | --- | --- | --- |
+| Rank them: which would you publish first, second, third? | | | |
+| States anything that did not happen? (list) | | | |
 
-Could you tell which one had learned from feedback? What gave it away?
+Why did you rank them that way? A line is enough.
+
+Which do you think knew nothing from the other wedding?
 `;
 
 export async function runTransfer(options: { provider: AIProvider; outDir: string }): Promise<string> {
   const folder = path.join(options.outDir, new Date().toISOString().replace(/[:.]/g, "-"));
   process.env.CC_DATA_DIR = path.join(folder, "data");
 
-  // One profile, written once, shared by both creators.
+  // One profile, written once, shared by all three creators.
   const learner = await seedCreator(`${CREATOR_NAME} (learns)`);
   const control = await seedCreator(`${CREATOR_NAME} (control)`);
+  const editor = await seedCreator(`${CREATOR_NAME} (edited)`);
   const failures: Unreadable[] = [];
   await attempt("profile", folder, failures, () => extractProfile({ creatorId: learner, provider: options.provider }));
   await applyBrandVoicePatch({ approved: true }, learner);
-  await writeJsonAtomic(path.join(creatorDir(control), "voice.json"), await getBrandVoice(learner));
+  const voice = await getBrandVoice(learner);
+  await writeJsonAtomic(path.join(creatorDir(control), "voice.json"), voice);
+  await writeJsonAtomic(path.join(creatorDir(editor), "voice.json"), voice);
 
   // The learner gives feedback on wedding A.
   const a = await seedWedding(learner, WEDDING_A);
@@ -237,12 +262,21 @@ export async function runTransfer(options: { provider: AIProvider; outDir: strin
     await recordFeedback(a.id, { kind: "carousel", component: "whole", verdict: "comment", text: lesson.text, scope: lesson.scope, appliesTo: lesson.appliesTo });
   }
 
-  // Both creators get wedding B.
+  // All three get wedding B:
+  // - rules: the lessons go into the draft prompt, as the app does now
+  // - control: no lessons at all
+  // - edited: written with no lessons, then an editor applies them with the fewest changes
+  const preferences = (await getLearning(learner)).preferences.filter((p) => p.status !== "retired");
+  const editChanges: Record<string, number> = {};
   const arms = {
-    learned: await writeAll(await seedWedding(learner, WEDDING_B), provider, "learned", folder, failures),
+    rules: await writeAll(await seedWedding(learner, WEDDING_B), provider, "rules", folder, failures),
     control: await writeAll(await seedWedding(control, WEDDING_B), provider, "control", folder, failures),
+    edited: await writeAll(await seedWedding(editor, WEDDING_B), provider, "edited", folder, failures, {
+      preferences,
+      changes: editChanges,
+    }),
   };
-  const order: (keyof typeof arms)[] = randomInt(2) === 0 ? ["learned", "control"] : ["control", "learned"];
+  const order = shuffle(Object.keys(arms) as (keyof typeof arms)[]);
   for (const [index, arm] of order.entries()) {
     const p = arms[arm];
     await writeFile(
@@ -256,13 +290,19 @@ export async function runTransfer(options: { provider: AIProvider; outDir: strin
     path.join(folder, "key", "key.json"),
     `${JSON.stringify(
       {
-        "version-1": order[0],
-        "version-2": order[1],
+        ...Object.fromEntries(order.map((arm, index) => [`version-${index + 1}`, arm])),
+        arms: {
+          rules: "lessons from the other wedding put into the draft prompt (what the app does now)",
+          control: "no lessons",
+          edited: "written with no lessons, then an editor applied them with the fewest changes",
+        },
+        // How many parts the editor changed in each draft of the edited arm.
+        editChanges,
         provider: options.provider.name,
         lessons: LESSONS,
         // Steps whose reply could not be read and were retried.
         unreadableReplies: failures,
-        checks: { learned: runChecks(arms.learned), control: runChecks(arms.control) },
+        checks: { rules: runChecks(arms.rules), control: runChecks(arms.control), edited: runChecks(arms.edited) },
       },
       null,
       2,
