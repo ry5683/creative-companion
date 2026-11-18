@@ -20,40 +20,67 @@ describe("learning transfer experiment", () => {
     expect(png.subarray(1, 4).toString("ascii")).toBe("PNG");
   });
 
-  it("writes three blind versions that differ only in how the first wedding's lessons are used", async () => {
+  it("writes four blind versions that differ only in how the first wedding's lessons reach the writing", async () => {
     const outDir = dataDir();
     const seen: AIRequest[] = [];
-    const provider: AIProvider = { name: "mock", complete: async (r) => (seen.push(r), mock.complete(r)) };
+    const usage: number[] = [];
+    const provider: AIProvider = {
+      name: "mock",
+      complete: async (r) => {
+        seen.push(r);
+        r.onUsage?.({ provider: "mock", model: "m", inputTokens: 1000, outputTokens: 100, seconds: 1 });
+        usage.push(1);
+        return mock.complete({ ...r, onUsage: undefined });
+      },
+    };
     const folder = await runTransfer({ provider, outDir });
 
     const files = (await readdir(folder)).sort();
-    expect(files).toEqual(["data", "key", "review.md", "version-1.md", "version-2.md", "version-3.md"]);
+    expect(files).toEqual(["data", "key", "review.md", "version-1.md", "version-2.md", "version-3.md", "version-4.md"]);
     const key = JSON.parse(await readFile(path.join(folder, "key", "key.json"), "utf8"));
-    expect([key["version-1"], key["version-2"], key["version-3"]].sort()).toEqual(["control", "edited", "rules"]);
-    expect(Object.keys(key.checks).sort()).toEqual(["control", "edited", "rules"]);
-    expect(Object.keys(key.editChanges)).toEqual(["narrative", "carousel", "blog"]);
+    expect([1, 2, 3, 4].map((v) => key[`version-${v}`]).sort()).toEqual(["control", "edit", "prompt", "soft"]);
+    expect(key.wedding).toEqual({ number: 1, name: "Lena and Marcus (fictional)" });
+    expect(Object.keys(key.checks).sort()).toEqual(["control", "edit", "prompt", "soft"]);
+    // Each arm writes three drafts; the edit arm adds three edit calls. $2 + $10 per million tokens.
+    expect(key.cost.control).toEqual({ calls: 3, inputTokens: 3000, outputTokens: 300, seconds: 3, dollars: 0.009 });
+    expect(key.cost.edit.calls).toBe(6);
+    expect(key.editor.perDraft.narrative).toMatchObject({ failed: false });
 
-    const [, learner, control, editor] = await listCreators();
+    const [, learner, control] = await listCreators();
     const learned = await getLearning(learner.id);
-    // Three lessons were remembered; the draft-only one stayed on wedding A.
-    expect(learned.preferences.map((p) => p.appliesTo)).toEqual(["all", "all", "carousel"]);
+    // Five lessons were remembered; the draft-only one stayed on wedding A.
+    expect(learned.preferences).toHaveLength(5);
     expect(JSON.stringify(learned.preferences)).not.toContain("umbrellas");
     expect((await getLearning(control.id)).preferences).toEqual([]);
-    expect((await getLearning(editor.id)).preferences).toEqual([]);
 
-    // Wedding B: 9 drafts (3 arms × 3) and 3 edit passes.
-    const bPrompts = seen.filter((r) => r.user.includes("Lena and Marcus"));
-    const drafts = bPrompts.filter((r) => !r.revise);
-    const edits = bPrompts.filter((r) => r.revise);
-    expect(drafts).toHaveLength(9);
+    // The target wedding: 12 drafts (4 arms × 3) and 3 edit passes.
+    const target = seen.filter((r) => r.user.includes("Lena and Marcus"));
+    const drafts = target.filter((r) => !r.revise);
+    const edits = target.filter((r) => r.revise);
+    expect(drafts).toHaveLength(12);
     expect(edits).toHaveLength(3);
-    // Only the rules arm's drafts carry the lessons; the editor gets them afterwards.
-    expect(drafts.filter((r) => r.user.includes("We never open with the weather."))).toHaveLength(3);
-    expect(edits.every((r) => r.user.includes("We never open with the weather.") && r.user.includes("fewest possible changes"))).toBe(true);
-    expect(edits.find((r) => r.kind === "carousel")!.user).toMatch(/three sentences at most/i);
-    expect(edits.find((r) => r.kind === "narrative")!.user).not.toMatch(/three sentences at most/i);
-    expect(bPrompts.some((r) => r.user.includes("Rosa") || r.user.includes("umbrellas"))).toBe(false);
-    expect(key.checks.edited.fromWeddingA).toEqual([]);
+    const lesson = "We never open with the weather.";
+    // Rules (3 drafts) and tendencies (3 drafts) carry the lessons; control and the edit arm's writer do not.
+    expect(drafts.filter((r) => r.user.includes(lesson))).toHaveLength(6);
+    expect(drafts.filter((r) => r.user.includes("CREATOR TENDENCIES"))).toHaveLength(3);
+    expect(edits.every((r) => r.user.includes(lesson) && r.effort === "low")).toBe(true);
+    expect(target.some((r) => r.user.includes("Rosa") || r.user.includes("umbrellas"))).toBe(false);
+    expect(key.checks.edit.fromWeddingA).toEqual([]);
+  });
+
+  it("takes the target weddings in turn, or the one named in WEDDING", async () => {
+    const outDir = dataDir();
+    const provider: AIProvider = { name: "mock", complete: (r) => mock.complete(r) };
+    const first = await runTransfer({ provider, outDir });
+    const second = await runTransfer({ provider, outDir });
+    const wedding = async (f: string) => JSON.parse(await readFile(path.join(f, "key", "key.json"), "utf8")).wedding.number;
+    expect([await wedding(first), await wedding(second)]).toEqual([1, 2]);
+    process.env.WEDDING = "3";
+    try {
+      expect(await wedding(await runTransfer({ provider, outDir }))).toBe(3);
+    } finally {
+      delete process.env.WEDDING;
+    }
   });
 });
 
@@ -73,8 +100,8 @@ describe("learning transfer experiment, unreadable replies", () => {
     };
     const folder = await runTransfer({ provider, outDir: dataDir() });
     const key = JSON.parse(await readFile(path.join(folder, "key", "key.json"), "utf8"));
-    expect(key.unreadableReplies).toEqual([{ step: "rules-carousel", file: path.join("failed-replies", "rules-carousel-1.txt") }]);
-    expect(await readFile(path.join(folder, "failed-replies", "rules-carousel-1.txt"), "utf8")).toContain("plain coloured squares");
+    expect(key.unreadableReplies).toEqual([{ step: "control-carousel", file: path.join("failed-replies", "control-carousel-1.txt") }]);
+    expect(await readFile(path.join(folder, "failed-replies", "control-carousel-1.txt"), "utf8")).toContain("plain coloured squares");
   });
 
   it("stops after two unreadable replies for the same step and says where they are", async () => {

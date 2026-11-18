@@ -82,7 +82,7 @@ describe("the editing pass", () => {
     const seen: AIRequest[] = [];
     const { report } = await editDraft(project, "narrative", [pref("c", "Short captions", "carousel")], scripted({}, seen));
     expect(seen).toHaveLength(0);
-    expect(report).toEqual({ changed: [], applied: {}, rejected: [], failed: false });
+    expect(report).toEqual({ changed: [], applied: {}, rejected: [], failed: false, before: {} });
   });
 
   it("changes only the parts it returns, at low effort and without images, and reports which preference each follows", async () => {
@@ -101,7 +101,7 @@ describe("the editing pass", () => {
       "Lena and Marcus exchanged the rings.",
     ]);
     // p3 came back unchanged, so it does not count as changed.
-    expect(report).toEqual({ changed: ["p1"], applied: { p1: ["w"] }, rejected: [], failed: false });
+    expect(report).toEqual({ changed: ["p1"], applied: { p1: ["w"] }, rejected: [], failed: false, before: { p1: "The morning was cold and bright. Lena's sisters did her hair." } });
   });
 
   it("throws away an edit that adds content and keeps the original part", async () => {
