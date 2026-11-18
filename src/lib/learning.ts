@@ -3,9 +3,9 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { listComponents } from "./components";
 import { SIMILAR, similarity, suggestScope } from "./scope";
-import { creatorDir, creatorOf } from "./creators";
+import { creatorDir, creatorOf, getCreator } from "./creators";
 import { badRequest, notFound } from "./errors";
-import { getProject, updateProject, writeJsonAtomic } from "./store";
+import { getProject, listProjects, updateProject, writeJsonAtomic } from "./store";
 import type {
   ContextSource,
   CreatorLearning,
@@ -334,6 +334,76 @@ export async function contradictPreference(
   return { project, event, preference };
 }
 
+/* ------------------------------------------------- inspecting and editing */
+
+export interface PreferencePatch {
+  text?: unknown;
+  appliesTo?: unknown;
+  /** The creator confirms it: it becomes explicit and established. */
+  confirm?: unknown;
+  /** Stop using it but keep its history. */
+  retire?: unknown;
+  /** Use it again after retiring it. */
+  restore?: unknown;
+}
+
+const TARGETS: PreferenceTarget[] = ["all", "narrative", "carousel", "blog"];
+
+export async function editPreference(creatorId: string, id: string, patch: PreferencePatch): Promise<Preference> {
+  await getCreator(creatorId);
+  return updateLearning(creatorId, (learning) => {
+    const p = learning.preferences.find((item) => item.id === id);
+    if (!p) throw notFound("Preference");
+    const at = new Date().toISOString();
+    const note = (type: PreferenceEvidence["type"], text: string) =>
+      p.evidence.push({ eventId: "", at, projectId: "", type, text });
+    if (typeof patch.text === "string") {
+      const next = patch.text.trim().slice(0, MAX_TEXT);
+      if (!next) throw badRequest("A preference cannot be empty. Forget it instead.");
+      if (next !== p.text) {
+        note("edited", `Changed from: ${p.text}`);
+        p.text = next;
+      }
+    }
+    if (typeof patch.appliesTo === "string") {
+      const target = TARGETS.find((t) => t === patch.appliesTo);
+      if (!target) throw badRequest("Unknown kind of writing.");
+      p.appliesTo = target;
+    }
+    if (patch.confirm === true) {
+      note("confirmed", "Confirmed by you.");
+      p.origin = "explicit";
+      p.strength = "established";
+      p.status = "active";
+    }
+    if (patch.retire === true) p.status = "retired";
+    if (patch.restore === true) p.status = "active";
+    p.updatedAt = at;
+    return p;
+  });
+}
+
+/**
+ * Forgets a preference completely: it is deleted, and the feedback that
+ * taught it has its text erased so it cannot be inferred again.
+ */
+export async function forgetPreference(creatorId: string, id: string): Promise<void> {
+  await getCreator(creatorId);
+  await updateLearning(creatorId, (learning) => {
+    const p = learning.preferences.find((item) => item.id === id);
+    if (!p) throw notFound("Preference");
+    const taught = new Set(p.evidence.map((e) => e.eventId).filter(Boolean));
+    for (const event of learning.events) {
+      if (taught.has(event.id)) {
+        event.forgotten = true;
+        event.text = "";
+        event.snapshot = "";
+      }
+    }
+    learning.preferences = learning.preferences.filter((item) => item.id !== id);
+  });
+}
+
 /* --------------------------------------------------------------- prompting */
 
 /** Preferences that apply to this kind of writing on this wedding, strongest first. */
@@ -372,4 +442,94 @@ export function buildLearningSection(preferences: Preference[], local: { project
   if (local.project.length) parts.push(`INSTRUCTIONS FOR THIS WEDDING ONLY\n${local.project.map((t) => `- ${t}`).join("\n")}`);
   if (local.draft.length) parts.push(`INSTRUCTIONS FOR THIS DRAFT ONLY\n${local.draft.map((t) => `- ${t}`).join("\n")}`);
   return parts.length ? `${parts.join("\n\n")}\n\n${LEARNING_RULES}` : "";
+}
+
+/* ----------------------------------------------------------------- metrics */
+
+export interface WeddingMetrics {
+  projectId: string;
+  name: string;
+  createdAt: string;
+  /** Per draft kind that has been approved. */
+  approvals: { kind: DraftKind; version: number; edited: boolean; feedbackBefore: number }[];
+  corrections: number;
+  repeatedCorrections: number;
+  factFlags: number;
+}
+
+export interface CreatorMetrics {
+  weddings: WeddingMetrics[];
+  totals: {
+    approvals: number;
+    /** Approved at version 1 without edits. */
+    firstDraftApproved: number;
+    corrections: number;
+    repeatedCorrections: number;
+    factFlags: number;
+    averageFeedbackToApproval: number | null;
+  };
+}
+
+/**
+ * What the creator's feedback shows over time. A "repeated correction" is an
+ * instruction that matches one given on an earlier wedding: the companion
+ * should have learned it. These counts are evidence about improvement only
+ * when compared across weddings; saving feedback is not itself improvement.
+ */
+export async function creatorMetrics(creatorId: string): Promise<CreatorMetrics> {
+  const learning = await getLearning(creatorId);
+  const projects = (await listProjects()).filter((p) => p.creatorId === creatorId);
+  const created = new Map<string, string>();
+  for (const summary of projects) {
+    try {
+      created.set(summary.id, (await getProject(summary.id)).createdAt);
+    } catch {
+      // Deleted while reading.
+    }
+  }
+  const events = [...learning.events].sort((a, b) => a.at.localeCompare(b.at));
+  const weddings: WeddingMetrics[] = projects
+    .filter((p) => created.has(p.id))
+    .map((p) => ({ projectId: p.id, name: p.name, createdAt: created.get(p.id)!, approvals: [], corrections: 0, repeatedCorrections: 0, factFlags: 0 }))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const byId = new Map(weddings.map((w) => [w.projectId, w]));
+  const sinceApproval = new Map<string, number>();
+
+  events.forEach((event, index) => {
+    const wedding = byId.get(event.projectId);
+    if (!wedding || event.kind === "question") return;
+    const key = `${event.projectId}:${event.kind}`;
+    if (event.verdict === "approve" && event.component === "whole") {
+      wedding.approvals.push({ kind: event.kind, version: event.version, edited: event.edited === true, feedbackBefore: sinceApproval.get(key) ?? 0 });
+      sinceApproval.set(key, 0);
+      return;
+    }
+    if (event.verdict === "reject" || event.verdict === "comment") {
+      sinceApproval.set(key, (sinceApproval.get(key) ?? 0) + 1);
+      if (event.reason === "facts") wedding.factFlags += 1;
+      if (event.text && event.scope !== "fact") {
+        wedding.corrections += 1;
+        const repeated = events
+          .slice(0, index)
+          .some((e) => e.projectId !== event.projectId && e.text && e.scope !== "fact" && similarity(e.text, event.text) >= SIMILAR);
+        if (repeated) wedding.repeatedCorrections += 1;
+      }
+    }
+  });
+
+  const approvals = weddings.flatMap((w) => w.approvals);
+  const sum = (f: (w: WeddingMetrics) => number) => weddings.reduce((n, w) => n + f(w), 0);
+  return {
+    weddings,
+    totals: {
+      approvals: approvals.length,
+      firstDraftApproved: approvals.filter((a) => a.version === 1 && !a.edited && a.feedbackBefore === 0).length,
+      corrections: sum((w) => w.corrections),
+      repeatedCorrections: sum((w) => w.repeatedCorrections),
+      factFlags: sum((w) => w.factFlags),
+      averageFeedbackToApproval: approvals.length
+        ? Math.round((approvals.reduce((n, a) => n + a.feedbackBefore + (a.edited ? 1 : 0), 0) / approvals.length) * 10) / 10
+        : null,
+    },
+  };
 }
