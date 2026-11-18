@@ -10,6 +10,8 @@ export class MockProvider implements AIProvider {
   readonly name = "mock";
 
   async complete(request: AIRequest): Promise<string> {
+    // The placeholder writer costs nothing; report that so measurements are complete.
+    request.onUsage?.({ provider: "mock", model: "mock", inputTokens: 0, outputTokens: 0, seconds: 0 });
     if (request.kind === "voice") {
       const none = "Placeholder. Add an AI key to have this written from your samples.";
       return JSON.stringify({
