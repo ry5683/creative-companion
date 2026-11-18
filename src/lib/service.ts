@@ -275,13 +275,19 @@ export async function applyPatch(projectId: string, patch: ProjectPatch): Promis
 
     if (patch.details !== undefined) {
       if (!Array.isArray(patch.details)) throw badRequest("Details must be a list.");
+      const previous = new Map(project.details.map((detail) => [detail.id, detail]));
       project.details = patch.details.slice(0, 40).map((item) => {
         const entry = asRecord(item);
+        const id = typeof entry.id === "string" && entry.id ? entry.id : randomUUID();
+        // An existing detail keeps where it came from (an answer, feedback)
+        // and the photo it is about, even after its text is edited.
+        const existing = previous.get(id);
         return {
-          id: typeof entry.id === "string" && entry.id ? entry.id : randomUUID(),
+          id,
           label: text(entry.label, 80),
           value: text(entry.value, 500),
-          source: "manual" as const,
+          source: existing ? existing.source : ("manual" as const),
+          ...(existing?.photoId ? { photoId: existing.photoId } : {}),
         };
       });
     }
