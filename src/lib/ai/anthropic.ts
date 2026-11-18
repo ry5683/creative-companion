@@ -5,6 +5,14 @@ import type { AIProvider, AIRequest } from "./provider";
 const DEFAULT_MODEL = "claude-sonnet-5-5";
 
 /**
+ * The limit covers the model's thinking as well as its reply. Claude Sonnet
+ * 5.5 thinks by default, and the thinking is not returned to us, so a limit
+ * sized for the reply alone (it was 2,500) cut replies off mid-sentence.
+ * The reply itself stays short; this is room, not a target.
+ */
+export const MAX_TOKENS = 16_000;
+
+/**
  * Calls Anthropic's Messages API from the server. The key is read from the
  * environment and never reaches the browser.
  */
@@ -39,14 +47,19 @@ export class AnthropicProvider implements AIProvider {
     try {
       const message = await client.messages.create({
         model: process.env.ANTHROPIC_MODEL || DEFAULT_MODEL,
-        max_tokens: 2500,
+        max_tokens: MAX_TOKENS,
         system: request.system,
         messages: [{ role: "user", content }],
       });
-      return message.content
-        .map((block) => (block.type === "text" ? block.text : ""))
-        .join("");
+      const text = message.content.map((block) => (block.type === "text" ? block.text : "")).join("");
+      if (message.stop_reason === "max_tokens") {
+        const cut = new AppError(502, "AI_TRUNCATED", "The AI ran out of room before finishing. Try again.");
+        cut.aiReply = text.slice(0, 20_000);
+        throw cut;
+      }
+      return text;
     } catch (error) {
+      if (error instanceof AppError) throw error;
       if (error instanceof Anthropic.AuthenticationError) {
         throw new AppError(502, "AI_AUTH", "The AI provider rejected the API key. Check ANTHROPIC_API_KEY.");
       }

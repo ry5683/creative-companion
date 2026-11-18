@@ -167,7 +167,7 @@ async function attempt<T>(step: string, folder: string, failures: Unreadable[], 
     try {
       return await run();
     } catch (error) {
-      if (!(error instanceof AppError) || error.code !== "AI_UNREADABLE") throw error;
+      if (!(error instanceof AppError) || (error.code !== "AI_UNREADABLE" && error.code !== "AI_TRUNCATED")) throw error;
       const dir = path.join(folder, "failed-replies");
       await mkdir(dir, { recursive: true });
       const file = path.join(dir, `${step}-${tries}.txt`);
