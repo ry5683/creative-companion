@@ -20,6 +20,22 @@ export interface AIRequest {
   narrative?: string;
   /** For a revision: the ids of the parts to rewrite. */
   revise?: string[];
+  /**
+   * How hard the model should think. Unset uses the model's default
+   * ("high" on Claude Sonnet 5.5). Lower is faster and cheaper.
+   */
+  effort?: "low" | "medium" | "high";
+  /** Called once with what the request cost, for measuring. */
+  onUsage?: (usage: AIUsage) => void;
+}
+
+export interface AIUsage {
+  provider: string;
+  model: string;
+  inputTokens: number;
+  /** Includes thinking tokens, which are billed but not returned. */
+  outputTokens: number;
+  seconds: number;
 }
 
 /** The only surface the rest of the app sees. Swap providers behind it. */

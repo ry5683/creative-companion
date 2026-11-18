@@ -44,12 +44,22 @@ export class AnthropicProvider implements AIProvider {
     }
     content.push({ type: "text", text: request.user });
 
+    const model = process.env.ANTHROPIC_MODEL || DEFAULT_MODEL;
+    const started = performance.now();
     try {
       const message = await client.messages.create({
-        model: process.env.ANTHROPIC_MODEL || DEFAULT_MODEL,
+        model,
         max_tokens: MAX_TOKENS,
         system: request.system,
         messages: [{ role: "user", content }],
+        ...(request.effort ? { output_config: { effort: request.effort } } : {}),
+      });
+      request.onUsage?.({
+        provider: this.name,
+        model,
+        inputTokens: message.usage?.input_tokens ?? 0,
+        outputTokens: message.usage?.output_tokens ?? 0,
+        seconds: Math.round((performance.now() - started) / 10) / 100,
       });
       const text = message.content.map((block) => (block.type === "text" ? block.text : "")).join("");
       if (message.stop_reason === "max_tokens") {

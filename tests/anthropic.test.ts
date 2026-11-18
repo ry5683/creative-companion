@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const calls: Record<string, unknown>[] = [];
-let reply: { stop_reason: string; content: { type: string; text?: string; thinking?: string }[] };
+let reply: {
+  stop_reason: string;
+  content: { type: string; text?: string; thinking?: string }[];
+  usage?: { input_tokens: number; output_tokens: number };
+};
 
 // A stand-in for the Anthropic SDK: records requests and returns `reply`.
 vi.mock("@anthropic-ai/sdk", () => {
@@ -49,5 +53,15 @@ describe("Anthropic provider", () => {
       code: "AI_TRUNCATED",
       aiReply: '{"concept":"A day built',
     });
+  });
+
+  it("passes an effort level only when asked, and reports token usage", async () => {
+    reply = { stop_reason: "end_turn", content: [{ type: "text", text: "{}" }], usage: { input_tokens: 1200, output_tokens: 340 } };
+    const seen: unknown[] = [];
+    await new AnthropicProvider().complete({ ...request, effort: "low", onUsage: (u) => seen.push(u) });
+    expect(calls[0].output_config).toEqual({ effort: "low" });
+    expect(seen).toEqual([expect.objectContaining({ provider: "anthropic", inputTokens: 1200, outputTokens: 340 })]);
+    await new AnthropicProvider().complete(request);
+    expect(calls[1].output_config).toBeUndefined();
   });
 });
