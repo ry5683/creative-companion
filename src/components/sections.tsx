@@ -15,7 +15,7 @@ import type { DraftKind, NoteTranscription, Project } from "@/lib/types";
 import { findUnconfirmedInProject, type Flag } from "@/lib/verify";
 import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
-import { Badge, Button, Card, Hint, inputClass } from "./ui";
+import { Badge, Button, Card, GrowingTextarea, Hint, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
 
 const MAX_PHOTOS = 12;
@@ -469,7 +469,7 @@ export function NarrativeSection({ project, actions }: SectionProps) {
             This is the shared story the carousel and blog are written from. Edit it until it is right, then approve
             it.
           </Hint>
-          <textarea
+          <GrowingTextarea
             className={`${inputClass} mt-3 min-h-56 leading-relaxed`}
             aria-label="Wedding narrative"
             value={draft.text}
@@ -545,7 +545,7 @@ export function CarouselSection({ project, actions }: SectionProps) {
           <StaleNotice project={project} kind="carousel" />
           <div className="space-y-4">
             <Field label="Concept">
-              <textarea
+              <GrowingTextarea
                 className={`${inputClass} min-h-16`}
                 value={draft.concept}
                 maxLength={1000}
@@ -600,7 +600,7 @@ export function CarouselSection({ project, actions }: SectionProps) {
                       </select>
                     </div>
                     <div className="flex-1 space-y-2">
-                      <textarea
+                      <GrowingTextarea
                         className={`${inputClass} min-h-20`}
                         aria-label={`Caption for slide ${index + 1}`}
                         value={slide.caption}
@@ -652,7 +652,7 @@ export function CarouselSection({ project, actions }: SectionProps) {
             </div>
 
             <Field label="Post caption">
-              <textarea
+              <GrowingTextarea
                 className={`${inputClass} min-h-32 leading-relaxed`}
                 value={draft.postCaption}
                 maxLength={4000}
@@ -716,7 +716,7 @@ export function BlogSection({ project, actions }: SectionProps) {
               />
             </Field>
             <Field label="Body (Markdown)">
-              <textarea
+              <GrowingTextarea
                 className={`${inputClass} min-h-96 font-mono leading-relaxed`}
                 value={draft.body}
                 maxLength={20000}

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 
 const TONES = {
   confirmed: "bg-emerald-100 text-emerald-900 border-emerald-300",
@@ -70,4 +70,29 @@ export const inputClass =
 
 export function Hint({ children }: { children: ReactNode }) {
   return <p className="text-sm text-stone-600">{children}</p>;
+}
+
+/**
+ * A text box that grows to fit everything in it, so long drafts can be read
+ * in full instead of scrolling inside a small box.
+ */
+export function GrowingTextarea({
+  className = "",
+  value,
+  ...props
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & { value: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    const fit = () => {
+      box.style.height = "auto";
+      box.style.height = `${box.scrollHeight + 2}px`;
+    };
+    fit();
+    // The box gets taller or shorter when the window width changes.
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [value]);
+  return <textarea ref={ref} value={value} className={`${className} resize-y overflow-hidden`} {...props} />;
 }

@@ -138,6 +138,27 @@ function LessonEditor({
   );
 }
 
+/** A part of the draft, shortened to two lines until the creator opens it. */
+function PartText({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 160 || text.includes("\n");
+  return (
+    <div>
+      <p className={`${open || !long ? "" : "line-clamp-2"} whitespace-pre-line text-sm text-stone-800`}>{text || "(empty)"}</p>
+      {long && (
+        <button
+          type="button"
+          className="mt-0.5 text-xs font-medium text-stone-600 underline hover:text-stone-900"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? "Show less" : "Show all"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function FeedbackPanel({ project, actions, kind }: { project: Project; actions: WorkspaceActions; kind: DraftKind }) {
   const draft = project[kind];
   const [rejecting, setRejecting] = useState<string | null>(null);
@@ -199,7 +220,7 @@ export function FeedbackPanel({ project, actions, kind }: { project: Project; ac
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-medium text-stone-500">{part.label}</p>
-                  <p className="line-clamp-2 whitespace-pre-line text-sm text-stone-800">{part.text || "(empty)"}</p>
+                  <PartText text={part.text} />
                   {mark?.verdict === "rejected" && mark.note && <p className="mt-1 text-xs text-red-800">You said: {mark.note}</p>}
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
