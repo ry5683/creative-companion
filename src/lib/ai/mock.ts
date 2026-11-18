@@ -21,6 +21,9 @@ export class MockProvider implements AIProvider {
         caption: { conventions: none, openings: "", closings: "" },
       });
     }
+    if (request.kind === "question") {
+      return JSON.stringify({ photo: "P1", question: "Who is in this photo, and what was happening just before it?", why: "Placeholder question." });
+    }
     const { project } = request;
     if (!project) throw new Error("A draft request needs a project.");
     const details = project.details.filter((d) => d.value.trim());

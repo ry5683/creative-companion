@@ -7,8 +7,11 @@ export interface AIImage {
 }
 
 export interface AIRequest {
-  /** "voice" asks for a brand voice profile instead of a draft. */
-  kind: DraftKind | "voice";
+  /**
+   * "voice" asks for a brand voice profile instead of a draft. "question"
+   * is used only by the question experiment, outside the app.
+   */
+  kind: DraftKind | "voice" | "question";
   system: string;
   user: string;
   images: AIImage[];
