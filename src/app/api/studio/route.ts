@@ -1,4 +1,6 @@
 import { applyBrandVoicePatch, deleteProfile, findSampleLeaks, getBrandVoice, profileText } from "@/lib/brandVoice";
+import { creatorParam } from "@/lib/creatorParam";
+import { getCreator } from "@/lib/creators";
 import { handle, readJson } from "@/lib/http";
 import type { BrandVoice } from "@/lib/types";
 
@@ -8,9 +10,18 @@ function reply(voice: BrandVoice): Response {
   return Response.json({ voice, leaks });
 }
 
-export const GET = handle(async () => reply(await getBrandVoice()));
+async function creator(request: Request): Promise<string> {
+  const id = creatorParam(request);
+  await getCreator(id);
+  return id;
+}
 
-export const PATCH = handle(async (request: Request) => reply(await applyBrandVoicePatch(await readJson(request))));
+export const GET = handle(async (request: Request) => reply(await getBrandVoice(await creator(request))));
+
+export const PATCH = handle(async (request: Request) => {
+  const id = await creator(request);
+  return reply(await applyBrandVoicePatch(await readJson(request), id));
+});
 
 /** Removes the profile. Samples are kept; drafts go back to the default voice. */
-export const DELETE = handle(async () => reply(await deleteProfile()));
+export const DELETE = handle(async (request: Request) => reply(await deleteProfile(await creator(request))));

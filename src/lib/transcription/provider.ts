@@ -1,4 +1,5 @@
 import type { TranscriptToken } from "../types";
+import { whisperMissing } from "./whisper";
 
 export interface TranscriptionInput {
   bytes: Buffer;
@@ -27,15 +28,44 @@ export interface TranscriptionProvider {
   transcribe(input: TranscriptionInput): Promise<TranscriptionResult>;
 }
 
-export function transcriptionProviderName(): "elevenlabs" | "mock" {
-  const chosen = process.env.TRANSCRIPTION_PROVIDER?.toLowerCase();
-  if (chosen === "mock") return "mock";
-  if (chosen === "elevenlabs") return "elevenlabs";
-  return process.env.ELEVENLABS_API_KEY ? "elevenlabs" : "mock";
+export type TranscriptionName = "whisper" | "elevenlabs" | "mock";
+
+/**
+ * Where the creator wants transcription to happen:
+ * - "auto": on this Mac when Whisper is installed, otherwise the cloud
+ * - "local": on this Mac only
+ * - "cloud": ElevenLabs only
+ */
+export type TranscriptionSetting = "auto" | "local" | "cloud";
+
+export function whisperReady(): boolean {
+  return whisperMissing() === null;
 }
 
-export async function getTranscriptionProvider(): Promise<TranscriptionProvider> {
-  if (transcriptionProviderName() === "elevenlabs") {
+export function cloudReady(): boolean {
+  return Boolean(process.env.ELEVENLABS_API_KEY);
+}
+
+/**
+ * Which transcriber a recording would go to. TRANSCRIPTION_PROVIDER in the
+ * environment overrides the setting (tests and troubleshooting).
+ */
+export function transcriptionProviderName(setting: TranscriptionSetting = "auto"): TranscriptionName {
+  const forced = process.env.TRANSCRIPTION_PROVIDER?.toLowerCase();
+  if (forced === "mock" || forced === "elevenlabs" || forced === "whisper") return forced;
+  if (setting === "local") return "whisper";
+  if (setting === "cloud") return cloudReady() ? "elevenlabs" : "mock";
+  if (whisperReady()) return "whisper";
+  return cloudReady() ? "elevenlabs" : "mock";
+}
+
+export async function getTranscriptionProvider(setting: TranscriptionSetting = "auto"): Promise<TranscriptionProvider> {
+  const name = transcriptionProviderName(setting);
+  if (name === "whisper") {
+    const { WhisperProvider } = await import("./whisper");
+    return new WhisperProvider();
+  }
+  if (name === "elevenlabs") {
     const { ElevenLabsProvider } = await import("./elevenlabs");
     return new ElevenLabsProvider();
   }

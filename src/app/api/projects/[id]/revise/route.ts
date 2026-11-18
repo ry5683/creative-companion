@@ -1,0 +1,17 @@
+import { badRequest } from "@/lib/errors";
+import { handle, readJson } from "@/lib/http";
+import { reviseDraft } from "@/lib/revise";
+import type { DraftKind } from "@/lib/types";
+
+type Context = { params: Promise<{ id: string }> };
+
+const KINDS: DraftKind[] = ["narrative", "carousel", "blog"];
+
+/** Rewrites only the rejected parts of a draft; approved parts are kept word for word. */
+export const POST = handle(async (request: Request, { params }: Context) => {
+  const { id } = await params;
+  const body = await readJson(request);
+  const kind = KINDS.find((k) => k === body.kind);
+  if (!kind) throw badRequest("Unknown draft type.");
+  return Response.json({ project: await reviseDraft(id, kind) });
+});

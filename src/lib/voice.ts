@@ -1,4 +1,5 @@
 import { badRequest } from "./errors";
+import { getSettings } from "./settings";
 import { getProject } from "./store";
 import {
   getTranscriptionProvider,
@@ -43,6 +44,8 @@ export interface TranscriptForReview {
   transcription: NoteTranscription;
   /** See TranscriptionResult.remoteTranscriptDeleted. */
   remoteTranscriptDeleted: boolean | null;
+  /** This project's names, for checking the transcript for near misses. */
+  names: string[];
 }
 
 export async function transcribeAudio(
@@ -56,11 +59,12 @@ export async function transcribeAudio(
   if (file.bytes.length === 0) throw badRequest("The recording is empty. Try recording again.", "EMPTY_RECORDING");
   if (file.bytes.length > MAX_AUDIO_BYTES) throw badRequest("The recording is too large. Keep voice notes under five minutes.");
 
-  const provider = options.provider ?? (await getTranscriptionProvider());
+  const provider = options.provider ?? (await getTranscriptionProvider((await getSettings()).transcription));
+  const keyterms = buildKeyterms(project);
   const result = await provider.transcribe({
     bytes: file.bytes,
     mimeType,
-    keyterms: buildKeyterms(project),
+    keyterms,
   });
 
   if (!result.text.trim()) {
@@ -78,5 +82,6 @@ export async function transcribeAudio(
       transcribedAt: new Date().toISOString(),
     },
     remoteTranscriptDeleted: result.remoteTranscriptDeleted,
+    names: keyterms,
   };
 }

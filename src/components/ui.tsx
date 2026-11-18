@@ -42,7 +42,7 @@ export function Card({
   aside,
   children,
 }: {
-  step: number;
+  step?: number;
   title: string;
   aside?: ReactNode;
   children: ReactNode;
@@ -51,9 +51,11 @@ export function Card({
     <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-3 text-lg font-semibold text-stone-900">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-stone-900 text-sm text-white">
-            {step}
-          </span>
+          {step !== undefined && (
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-stone-900 text-sm text-white">
+              {step}
+            </span>
+          )}
           {title}
         </h2>
         <div className="flex flex-wrap items-center gap-2">{aside}</div>

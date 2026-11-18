@@ -11,7 +11,11 @@
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "compare:voice": "vitest run --config experiments/brand-voice/vitest.config.mts",
-    "experiment:question": "vitest run --config experiments/one-question/vitest.config.mts"
+    "experiment:question": "vitest run --config experiments/one-question/vitest.config.mts",
+    "seed:fictional": "SCRIPT=seed vitest run --config experiments/learning-transfer/vitest.config.mts",
+    "experiment:transfer": "vitest run --config experiments/learning-transfer/vitest.config.mts",
+    "setup:transcription": "bash experiments/transcription-compare/setup.sh",
+    "compare:transcription": "vitest run --config experiments/transcription-compare/vitest.config.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",

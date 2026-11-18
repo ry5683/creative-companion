@@ -5,5 +5,12 @@ import { defineConfig } from "vitest/config";
 // project's TypeScript. It is not part of `npm test`.
 export default defineConfig({
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "../../src") } },
-  test: { environment: "node", include: ["experiments/one-question/question.run.ts"], testTimeout: 600_000 },
+  test: {
+    // Show the messages these scripts print, such as where the output went and
+    // whether the placeholder writer was used. Vitest hides them by default.
+    silent: false,
+    environment: "node",
+    include: ["experiments/one-question/question.run.ts"],
+    testTimeout: 600_000,
+  },
 });

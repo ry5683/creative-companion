@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, jsonRequest } from "@/lib/client";
 import { isEdited } from "@/lib/drafts";
-import type { DraftKind, NoteTranscription, Project } from "@/lib/types";
+import type { Creator, DraftKind, NoteTranscription, Preference, Project } from "@/lib/types";
 import {
   BlogSection,
   CarouselSection,
@@ -14,6 +14,7 @@ import {
   NarrativeSection,
   PhotosSection,
 } from "./sections";
+import { QuestionPanel } from "./QuestionPanel";
 import { Hint, inputClass } from "./ui";
 
 /** A partial update sent to the server. Mirrors the PATCH route. */
@@ -55,6 +56,10 @@ export interface WorkspaceActions {
   busy: string | null;
   /** Which transcriber is active: "elevenlabs", "mock", or null while unknown. */
   transcription: string | null;
+  /** Preferences learned for this project's creator (not retired). */
+  preferences: Preference[];
+  /** Reload preferences after feedback that may have taught something. */
+  refreshLearning: () => Promise<void>;
 }
 
 const SAVE_DELAY_MS = 700;
@@ -68,6 +73,8 @@ export function Workspace() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "failed">("saved");
+  const [creator, setCreator] = useState<Creator | null>(null);
+  const [preferences, setPreferences] = useState<Preference[]>([]);
 
   const pending = useRef<Patch | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -89,9 +96,25 @@ export function Workspace() {
         setTranscription(result.transcription);
       })
       .catch(() => undefined);
+    api<{ creator: Creator; preferences: Preference[] }>(`/api/projects/${id}/learning`)
+      .then((result) => {
+        if (cancelled) return;
+        setCreator(result.creator);
+        setPreferences(result.preferences);
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
+  }, [id]);
+
+  const refreshLearning = useCallback(async () => {
+    try {
+      const result = await api<{ creator: Creator; preferences: Preference[] }>(`/api/projects/${id}/learning`);
+      setPreferences(result.preferences);
+    } catch {
+      // Shown again on the next successful load.
+    }
   }, [id]);
 
   /** Sends any waiting edits now. Resolves when they are saved or have failed. */
@@ -213,15 +236,27 @@ export function Workspace() {
   }
   if (!project) return <Hint>Loading project…</Hint>;
 
-  const actions: WorkspaceActions = { edit, run, generate, setApproved, busy, transcription };
+  const actions: WorkspaceActions = { edit, run, generate, setApproved, busy, transcription, preferences, refreshLearning };
 
   return (
     <div className="space-y-6">
       <header className="space-y-3">
         <div className="flex items-center justify-between text-sm">
-          <Link href="/" className="font-medium text-stone-600 hover:text-stone-900">
-            ← All projects
-          </Link>
+          <span className="flex flex-wrap items-center gap-3">
+            <Link href="/" className="font-medium text-stone-600 hover:text-stone-900">
+              ← All projects
+            </Link>
+            {creator && (
+              <Link
+                href={`/learning?creator=${creator.id}`}
+                className="text-stone-500 hover:text-stone-900"
+                title="What the companion has learned about this creator"
+              >
+                {creator.name}
+                {creator.fictional ? " (fictional)" : ""}
+              </Link>
+            )}
+          </span>
           <span
             aria-live="polite"
             className={saveState === "failed" ? "font-medium text-red-700" : "text-stone-500"}
@@ -272,6 +307,7 @@ export function Workspace() {
 
       <PhotosSection project={project} actions={actions} onError={setError} />
       <ContextSection project={project} actions={actions} />
+      <QuestionPanel project={project} actions={actions} />
       <NarrativeSection project={project} actions={actions} />
       <CarouselSection project={project} actions={actions} />
       <BlogSection project={project} actions={actions} />

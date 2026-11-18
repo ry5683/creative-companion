@@ -4,7 +4,7 @@
  * Resolve) would add their own values here without changing the rest of the
  * model.
  */
-export type ContextSource = "manual" | "voice";
+export type ContextSource = "manual" | "voice" | "conversation";
 
 /** One word or non-speech sound from a transcription, with its timing. */
 export interface TranscriptToken {
@@ -35,6 +35,8 @@ export interface Detail {
   label: string;
   value: string;
   source: ContextSource;
+  /** The photo this fact is about, when it came from a question or feedback on one. */
+  photoId?: string;
 }
 
 /** The photographer's own words about the day. */
@@ -64,6 +66,24 @@ interface DraftMeta {
   provider: string;
   /** True when an approved brand voice profile guided this draft. */
   usedVoice?: boolean;
+  /** 1 for the first generation; each generation or revision adds one. */
+  version?: number;
+  /** Ids of the creator preferences included when this version was written. */
+  usedPreferences?: string[];
+  /**
+   * Approval or rejection of parts of this draft, keyed by component id
+   * ("p2", "s1", "title", "slides", "postCaption"). Each mark keeps the text
+   * it was given for, so a mark on text that has since changed is ignored.
+   */
+  marks?: Record<string, ComponentMark>;
+}
+
+export interface ComponentMark {
+  verdict: "approved" | "rejected";
+  text: string;
+  /** What should change, in the creator's words. Empty for a bare "no". */
+  note: string;
+  at: string;
 }
 
 export interface NarrativeParagraph {
@@ -124,6 +144,14 @@ export interface Project {
   narrative: NarrativeDraft | null;
   carousel: CarouselDraft | null;
   blog: BlogDraft | null;
+  /** Who this wedding belongs to. Missing means the default creator. */
+  creatorId?: string;
+  /** Instructions that apply only inside this project. */
+  instructions?: LocalInstruction[];
+  /** Questions the companion asked about this wedding. */
+  questions?: CompanionQuestion[];
+  /** Creator preferences the creator said do not fit this wedding. */
+  excludedPreferences?: string[];
 }
 
 export type DraftKind = "narrative" | "carousel" | "blog";
@@ -180,4 +208,114 @@ export interface ProjectSummary {
   name: string;
   updatedAt: string;
   photoCount: number;
+  creatorId: string;
+}
+
+/* --------------------------------------------------------------- learning */
+
+/** A person whose voice and preferences the companion learns. */
+export interface Creator {
+  id: string;
+  name: string;
+  /** True for invented profiles used during development and evaluation. */
+  fictional: boolean;
+  createdAt: string;
+}
+
+/**
+ * Where a piece of feedback applies:
+ * - "draft": only the next revision of this one draft
+ * - "project": every draft of this wedding
+ * - "creator": a preference to remember for future weddings
+ * - "fact": something true about this wedding, which becomes a confirmed detail
+ */
+export type FeedbackScope = "draft" | "project" | "creator" | "fact";
+
+/** Which kind of writing a preference applies to. */
+export type PreferenceTarget = "all" | DraftKind;
+
+export interface LocalInstruction {
+  id: string;
+  scope: "draft" | "project";
+  /** For "draft" scope: the draft it belongs to. */
+  kind?: DraftKind;
+  text: string;
+  source: ContextSource;
+  /** Set once a revision has used a draft instruction. */
+  usedAt?: string;
+  createdAt: string;
+}
+
+export interface CompanionQuestion {
+  id: string;
+  photoId: string | null;
+  question: string;
+  why: string;
+  askedAt: string;
+  provider: string;
+  answer?: string;
+  answerSource?: ContextSource;
+  answeredAt?: string;
+  /** The confirmed detail created from the answer. */
+  detailId?: string;
+  dismissed?: boolean;
+}
+
+export interface PreferenceEvidence {
+  eventId: string;
+  at: string;
+  projectId: string;
+  /**
+   * stated: the creator said it; repeated: a matching instruction on another
+   * wedding; contradicted: the creator said it did not fit; edited/confirmed:
+   * changed or confirmed on the learning page.
+   */
+  type: "stated" | "repeated" | "contradicted" | "edited" | "confirmed";
+  text: string;
+}
+
+export interface Preference {
+  id: string;
+  text: string;
+  appliesTo: PreferenceTarget;
+  /** explicit: the creator asked for it to be remembered. inferred: from repeated choices. */
+  origin: "explicit" | "inferred";
+  /** Inferred preferences start tentative; explicit ones start established. */
+  strength: "tentative" | "established";
+  /** "review" means later feedback disagreed with an explicit preference. */
+  status: "active" | "review" | "retired";
+  evidence: PreferenceEvidence[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type FeedbackVerdict = "approve" | "reject" | "comment" | "revise" | "unapprove";
+
+/** One yes, no, comment or revision, attached to a version and component. */
+export interface FeedbackEvent {
+  id: string;
+  at: string;
+  projectId: string;
+  kind: DraftKind | "question";
+  /** Component id, or "whole" for the entire draft. */
+  component: string;
+  version: number;
+  verdict: FeedbackVerdict;
+  /** The creator's words. Empty for a bare yes or no. */
+  text: string;
+  scope: FeedbackScope | null;
+  source: ContextSource;
+  /** The component's text when the feedback was given, so it stays interpretable. */
+  snapshot: string;
+  /** For approvals: whether the creator had edited the text first. */
+  edited?: boolean;
+  /** "facts" when the creator flagged something wrong or made up. */
+  reason?: string;
+  /** Set when the creator forgot a preference this event taught; the text is erased. */
+  forgotten?: boolean;
+}
+
+export interface CreatorLearning {
+  preferences: Preference[];
+  events: FeedbackEvent[];
 }

@@ -2,7 +2,15 @@ import { randomUUID } from "node:crypto";
 import { AppError, badRequest } from "./errors";
 import { getProvider, type AIImage, type AIProvider } from "./ai/provider";
 import { activeProfile, buildVoiceSection } from "./brandVoice";
+import { creatorOf } from "./creators";
 import { isEdited } from "./drafts";
+import {
+  applicablePreferences,
+  buildLearningSection,
+  getLearning,
+  localInstructions,
+  logEvent,
+} from "./learning";
 import {
   SYSTEM_PROMPT,
   buildBlogPrompt,
@@ -29,7 +37,7 @@ const MAX_AI_PHOTOS = 12;
 const text = (value: unknown, max: number): string =>
   typeof value === "string" ? value.slice(0, max) : "";
 
-function parseJson(raw: string): Record<string, unknown> {
+export function parseJson(raw: string): Record<string, unknown> {
   const unreadable = new AppError(
     502,
     "AI_UNREADABLE",
@@ -184,16 +192,23 @@ export async function generateDraft(
 
   const provider = options.provider ?? (await getProvider());
   const narrative = project.narrative?.text ?? "";
-  // Without an approved profile the request is exactly what it was before.
-  const voice = options.voice === undefined ? await activeProfile() : options.voice;
-  const style = voice ? buildVoiceSection(voice, kind) : "";
+  const creatorId = creatorOf(project);
+  // Without an approved profile or anything learned, the request is exactly
+  // what it was before.
+  const voice = options.voice === undefined ? await activeProfile(creatorId) : options.voice;
+  const voiceSection = voice ? buildVoiceSection(voice, kind) : "";
+  const preferences = applicablePreferences(await getLearning(creatorId), project, kind);
+  const learned = buildLearningSection(preferences, localInstructions(project, kind));
+  const style = [voiceSection, learned].filter(Boolean).join("\n\n");
   const raw = await requestDraft(project, kind, provider, style);
 
   const meta = {
     approved: false,
     generatedAt: new Date().toISOString(),
     provider: provider.name,
-    ...(style ? { usedVoice: true } : {}),
+    version: (project[kind]?.version ?? 0) + 1,
+    usedPreferences: preferences.map((p) => p.id),
+    ...(voiceSection ? { usedVoice: true } : {}),
   };
 
   return updateProject(projectId, (current) => {
@@ -263,8 +278,26 @@ function parseTranscription(value: unknown): NoteTranscription | undefined {
   };
 }
 
-/** Applies the photographer's edits. Editing a draft withdraws its approval. */
+const KINDS: DraftKind[] = ["narrative", "carousel", "blog"];
+
+/**
+ * Applies the photographer's edits. Editing a draft withdraws its approval.
+ * Approving or withdrawing approval of a whole draft is logged as feedback;
+ * edits on their own teach nothing until the draft is approved.
+ */
 export async function applyPatch(projectId: string, patch: ProjectPatch): Promise<Project> {
+  const before = await getProject(projectId);
+  const after = await applyPatchOnly(projectId, patch);
+  for (const kind of KINDS) {
+    const was = before[kind]?.approved === true;
+    const now = after[kind]?.approved === true;
+    if (!was && now) await logEvent(after, kind, "approve", { edited: isEdited(after, kind) });
+    else if (was && !now && asRecord(patch[kind]).approved === false) await logEvent(after, kind, "unapprove");
+  }
+  return after;
+}
+
+async function applyPatchOnly(projectId: string, patch: ProjectPatch): Promise<Project> {
   return updateProject(projectId, (project) => {
     if (patch.name !== undefined) {
       const name = text(patch.name, 120).trim();
@@ -274,13 +307,19 @@ export async function applyPatch(projectId: string, patch: ProjectPatch): Promis
 
     if (patch.details !== undefined) {
       if (!Array.isArray(patch.details)) throw badRequest("Details must be a list.");
+      const previous = new Map(project.details.map((detail) => [detail.id, detail]));
       project.details = patch.details.slice(0, 40).map((item) => {
         const entry = asRecord(item);
+        const id = typeof entry.id === "string" && entry.id ? entry.id : randomUUID();
+        // An existing detail keeps where it came from (an answer, feedback)
+        // and the photo it is about, even after its text is edited.
+        const existing = previous.get(id);
         return {
-          id: typeof entry.id === "string" && entry.id ? entry.id : randomUUID(),
+          id,
           label: text(entry.label, 80),
           value: text(entry.value, 500),
-          source: "manual" as const,
+          source: existing ? existing.source : ("manual" as const),
+          ...(existing?.photoId ? { photoId: existing.photoId } : {}),
         };
       });
     }

@@ -4,18 +4,54 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, jsonRequest } from "@/lib/client";
-import type { Project, ProjectSummary } from "@/lib/types";
+import type { Creator, Project, ProjectSummary } from "@/lib/types";
 import { Button, Hint, inputClass } from "./ui";
+
+const CREATOR_KEY = "cc-creator";
+
+interface TranscriptionState {
+  settings: { transcription: "auto" | "local" | "cloud" };
+  transcription: { active: "whisper" | "elevenlabs" | "mock"; localReady: boolean; cloudReady: boolean };
+}
+
+const ACTIVE_LABEL = {
+  whisper: "on this Mac (Whisper)",
+  elevenlabs: "in the cloud (ElevenLabs)",
+  mock: "with the placeholder transcriber",
+};
+
+function savedCreator(): string {
+  try {
+    return window.localStorage.getItem(CREATOR_KEY) || "studio";
+  } catch {
+    return "studio";
+  }
+}
 
 export function ProjectList() {
   const router = useRouter();
+  const [creators, setCreators] = useState<Creator[]>([]);
+  const [creatorId, setCreatorId] = useState("studio");
+  const [newCreator, setNewCreator] = useState("");
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
+  const [transcription, setTranscription] = useState<TranscriptionState | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    api<{ creators: Creator[] }>("/api/creators")
+      .then((result) => {
+        if (cancelled) return;
+        setCreators(result.creators);
+        const saved = savedCreator();
+        setCreatorId(result.creators.some((c) => c.id === saved) ? saved : "studio");
+      })
+      .catch(() => undefined);
+    api<TranscriptionState>("/api/settings")
+      .then((result) => !cancelled && setTranscription(result))
+      .catch(() => undefined);
     api<{ projects: ProjectSummary[] }>("/api/projects")
       .then((result) => {
         if (!cancelled) setProjects(result.projects);
@@ -34,7 +70,7 @@ export function ProjectList() {
     setBusy(true);
     setError(null);
     try {
-      const { project } = await api<{ project: Project }>("/api/projects", jsonRequest("POST", { name }));
+      const { project } = await api<{ project: Project }>("/api/projects", jsonRequest("POST", { name, creatorId }));
       router.push(`/projects/${project.id}`);
     } catch (cause) {
       setError((cause as Error).message);
@@ -42,8 +78,118 @@ export function ProjectList() {
     }
   }
 
+  function choose(id: string) {
+    setCreatorId(id);
+    try {
+      window.localStorage.setItem(CREATOR_KEY, id);
+    } catch {
+      // The choice still applies until the page is reloaded.
+    }
+  }
+
+  async function addCreator(event: FormEvent) {
+    event.preventDefault();
+    if (!newCreator.trim()) return;
+    try {
+      const { creator } = await api<{ creator: Creator }>("/api/creators", jsonRequest("POST", { name: newCreator, fictional: true }));
+      setCreators((list) => [...list, creator]);
+      setNewCreator("");
+      choose(creator.id);
+    } catch (cause) {
+      setError((cause as Error).message);
+    }
+  }
+
+  async function chooseTranscription(value: string) {
+    try {
+      setTranscription(await api<TranscriptionState>("/api/settings", jsonRequest("PATCH", { transcription: value })));
+    } catch (cause) {
+      setError((cause as Error).message);
+    }
+  }
+
+  const creator = creators.find((c) => c.id === creatorId);
+  const shown = projects?.filter((p) => p.creatorId === creatorId) ?? null;
+
   return (
     <div className="space-y-8">
+      <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="creator" className="text-sm font-medium text-stone-800">
+            Working as
+          </label>
+          <select
+            id="creator"
+            className="rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm"
+            value={creatorId}
+            onChange={(event) => choose(event.target.value)}
+          >
+            {creators.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+                {c.fictional ? " (fictional)" : ""}
+              </option>
+            ))}
+          </select>
+          <Link href={`/studio?creator=${creatorId}`} className="text-sm font-medium text-stone-800 underline">
+            Brand voice
+          </Link>
+          <Link href={`/learning?creator=${creatorId}`} className="text-sm font-medium text-stone-800 underline">
+            What it has learned
+          </Link>
+        </div>
+        <p className="mt-2 text-xs text-stone-500">
+          Each creator has their own brand voice and learned preferences; nothing is shared between creators.
+          {creator?.fictional && " This is an invented profile for testing: results with it are provisional."}
+        </p>
+        <form onSubmit={addCreator} className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <input
+            className={inputClass}
+            aria-label="New fictional creator name"
+            placeholder="Add a fictional creator for testing, e.g. Juniper & Vale Studio"
+            value={newCreator}
+            maxLength={80}
+            onChange={(event) => setNewCreator(event.target.value)}
+          />
+          <Button type="submit" disabled={!newCreator.trim()} className="shrink-0">
+            Add fictional creator
+          </Button>
+        </form>
+      </section>
+
+      {transcription && (
+        <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="transcription" className="text-sm font-medium text-stone-800">
+              Voice notes are transcribed
+            </label>
+            <select
+              id="transcription"
+              className="rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm"
+              value={transcription.settings.transcription}
+              onChange={(event) => void chooseTranscription(event.target.value)}
+            >
+              <option value="auto">on this Mac when it can, otherwise in the cloud</option>
+              <option value="local" disabled={!transcription.transcription.localReady}>
+                on this Mac only (private){transcription.transcription.localReady ? "" : " – not installed"}
+              </option>
+              <option value="cloud" disabled={!transcription.transcription.cloudReady}>
+                in the cloud only (more accurate){transcription.transcription.cloudReady ? "" : " – no key"}
+              </option>
+            </select>
+          </div>
+          <p className="mt-2 text-xs text-stone-500">
+            Right now: {ACTIVE_LABEL[transcription.transcription.active]}.{" "}
+            {transcription.transcription.active === "whisper"
+              ? "Recordings never leave this Mac. Check names in the transcript carefully: on-device transcription misses more of them."
+              : transcription.transcription.active === "elevenlabs"
+                ? "Recordings are sent to ElevenLabs, which keeps deleted data in backups for up to 30 days."
+                : ""}
+            {!transcription.transcription.localReady && " To transcribe on this Mac, run npm run setup:transcription and restart the app."}
+          </p>
+        </section>
+      )}
+
       <form onSubmit={create} className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
         <label htmlFor="project-name" className="mb-2 block text-lg font-semibold text-stone-900">
           Start a wedding project
@@ -71,10 +217,10 @@ export function ProjectList() {
 
       <div>
         <h2 className="mb-3 text-lg font-semibold text-stone-900">Your projects</h2>
-        {projects === null && !error && <Hint>Loading projects…</Hint>}
-        {projects?.length === 0 && <Hint>No projects yet. Create one above to begin.</Hint>}
+        {shown === null && !error && <Hint>Loading projects…</Hint>}
+        {shown?.length === 0 && <Hint>No projects for this creator yet. Create one above to begin.</Hint>}
         <ul className="space-y-2">
-          {projects?.map((project) => (
+          {shown?.map((project) => (
             <li key={project.id}>
               <Link
                 href={`/projects/${project.id}`}

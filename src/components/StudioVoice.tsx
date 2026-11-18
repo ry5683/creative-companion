@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, jsonRequest } from "@/lib/client";
 import type { BrandVoice, FormatVoice, VoiceProfile, VoiceSample } from "@/lib/types";
@@ -57,6 +58,9 @@ function Field({
 
 /** Studio-wide brand voice: samples in, an editable profile out. */
 export function StudioVoice() {
+  const creatorId = useSearchParams().get("creator") || "studio";
+  const query = `?creator=${encodeURIComponent(creatorId)}`;
+  const [creatorName, setCreatorName] = useState<string | null>(null);
   const [voice, setVoice] = useState<BrandVoice | null>(null);
   const [leaks, setLeaks] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -69,17 +73,23 @@ export function StudioVoice() {
 
   useEffect(() => {
     let cancelled = false;
-    api<Reply>("/api/studio")
+    api<Reply>(`/api/studio${query}`)
       .then((reply) => {
         if (cancelled) return;
         setVoice(reply.voice);
         setLeaks(reply.leaks);
       })
       .catch((cause: Error) => !cancelled && setError(cause.message));
+    api<{ creators: { id: string; name: string; fictional: boolean }[] }>("/api/creators")
+      .then((reply) => {
+        const found = reply.creators.find((c) => c.id === creatorId);
+        if (!cancelled && found) setCreatorName(found.fictional ? `${found.name} (fictional)` : found.name);
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [creatorId, query]);
 
   const flush = useCallback((): Promise<void> => {
     if (timer.current) {
@@ -91,7 +101,7 @@ export function StudioVoice() {
     if (!patch) return inFlight.current;
     inFlight.current = inFlight.current.then(async () => {
       try {
-        const reply = await api<Reply>("/api/studio", jsonRequest("PATCH", patch));
+        const reply = await api<Reply>(`/api/studio${query}`, jsonRequest("PATCH", patch));
         setLeaks(reply.leaks);
         // Editing withdraws approval on the server; show that here too.
         setVoice((current) => (current ? { ...current, approved: reply.voice.approved } : current));
@@ -102,7 +112,7 @@ export function StudioVoice() {
       }
     });
     return inFlight.current;
-  }, []);
+  }, [query]);
 
   useEffect(() => {
     const onHide = () => void flush();
@@ -138,7 +148,7 @@ export function StudioVoice() {
 
   const create = () =>
     run("create", async () => {
-      const request = (force: boolean) => api<Reply>("/api/studio/extract", jsonRequest("POST", { force }));
+      const request = (force: boolean) => api<Reply>(`/api/studio/extract${query}`, jsonRequest("POST", { force }));
       try {
         return await request(false);
       } catch (cause) {
@@ -180,6 +190,7 @@ export function StudioVoice() {
           </span>
         </div>
         <h1 className="text-2xl font-semibold tracking-tight text-stone-900">Brand voice</h1>
+        {creatorName && <p className="text-sm text-stone-600">For {creatorName}</p>}
         <p className="text-stone-600">
           Optional. Teach the app how your studio writes, once, and every project&apos;s drafts follow it. Without an
           approved profile, drafts are written in the default voice exactly as before.
@@ -332,7 +343,7 @@ export function StudioVoice() {
               {voice.approved ? (
                 <Button
                   disabled={busy !== null}
-                  onClick={() => run("approve", () => api<Reply>("/api/studio", jsonRequest("PATCH", { approved: false })))}
+                  onClick={() => run("approve", () => api<Reply>(`/api/studio${query}`, jsonRequest("PATCH", { approved: false })))}
                 >
                   Withdraw approval
                 </Button>
@@ -340,7 +351,7 @@ export function StudioVoice() {
                 <Button
                   variant="primary"
                   disabled={busy !== null}
-                  onClick={() => run("approve", () => api<Reply>("/api/studio", jsonRequest("PATCH", { approved: true })))}
+                  onClick={() => run("approve", () => api<Reply>(`/api/studio${query}`, jsonRequest("PATCH", { approved: true })))}
                 >
                   Approve and use for new drafts
                 </Button>
@@ -353,7 +364,7 @@ export function StudioVoice() {
                 disabled={busy !== null}
                 onClick={() => {
                   if (window.confirm("Remove the profile? Your samples are kept and drafts go back to the default voice.")) {
-                    void run("remove", () => api<Reply>("/api/studio", { method: "DELETE" }));
+                    void run("remove", () => api<Reply>(`/api/studio${query}`, { method: "DELETE" }));
                   }
                 }}
               >
