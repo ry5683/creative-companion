@@ -148,6 +148,9 @@ export function FeedbackPanel({ project, actions, kind }: { project: Project; ac
 
   const parts = listComponents(project, kind);
   const marks = activeMarks(project, kind);
+  const rejected = parts.filter((p) => marks[p.id]?.verdict === "rejected");
+  const pendingDraftInstructions = (project.instructions ?? []).filter((i) => i.scope === "draft" && i.kind === kind && !i.usedAt);
+  const canRevise = rejected.length > 0 || pendingDraftInstructions.length > 0;
   const used = (draft.usedPreferences ?? [])
     .map((id) => actions.preferences.find((p) => p.id === id))
     .filter((p): p is Preference => !!p && !(project.excludedPreferences ?? []).includes(p.id));
@@ -184,7 +187,8 @@ export function FeedbackPanel({ project, actions, kind }: { project: Project; ac
     <div className="mt-5 rounded-lg border border-stone-200 bg-stone-50 p-4">
       <h3 className="text-sm font-semibold text-stone-900">What works? (version {draft.version ?? 1})</h3>
       <p className="mt-1 text-xs text-stone-600">
-        Say yes or no to each part. A plain no is fine; a reason helps it learn.
+        Say yes or no to each part. Parts you approve are kept word for word when the rest is revised. A plain no is fine;
+        a reason helps it learn.
       </p>
 
       <ul className="mt-3 space-y-2">
@@ -280,6 +284,25 @@ export function FeedbackPanel({ project, actions, kind }: { project: Project; ac
           {notice}
         </p>
       )}
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Button
+          variant="primary"
+          disabled={busy || !canRevise}
+          onClick={() =>
+            actions.run(`revise:${kind}`, () =>
+              api<{ project: Project }>(`/api/projects/${project.id}/revise`, jsonRequest("POST", { kind })),
+            )
+          }
+        >
+          {actions.busy === `revise:${kind}`
+            ? "Revising…"
+            : rejected.length > 0
+              ? `Revise ${rejected.length === 1 ? "the part" : `the ${rejected.length} parts`} marked no`
+              : "Revise with your instructions"}
+        </Button>
+        {!canRevise && <span className="text-xs text-stone-500">Say no to a part, or say what should change, to revise.</span>}
+      </div>
 
       {(used.length > 0 || local.length > 0) && (
         <details className="mt-4 text-sm text-stone-700">

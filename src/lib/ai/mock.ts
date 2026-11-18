@@ -1,3 +1,4 @@
+import { listComponents } from "../components";
 import type { AIProvider, AIRequest } from "./provider";
 
 /**
@@ -26,6 +27,22 @@ export class MockProvider implements AIProvider {
     }
     const { project } = request;
     if (!project) throw new Error("A draft request needs a project.");
+    if (request.revise) {
+      // Placeholder revision: marks each part it was asked to rewrite.
+      const parts = new Map(listComponents(project, request.kind).map((c) => [c.id, c.text]));
+      const revisions: Record<string, unknown> = {};
+      for (const id of request.revise) {
+        if (id === "slides") {
+          revisions.slides = [...project.photos].reverse().slice(0, 8).map((photo, index) => ({
+            photo: `P${project.photos.length - index}`,
+            caption: photo.description.trim() || "A frame I chose from this day.",
+          }));
+        } else {
+          revisions[id] = `${parts.get(id) ?? ""} (placeholder revision)`.trim();
+        }
+      }
+      return JSON.stringify({ revisions });
+    }
     const details = project.details.filter((d) => d.value.trim());
     const notes = project.notes.filter((n) => n.text.trim());
     const detailLine = details

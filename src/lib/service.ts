@@ -37,7 +37,7 @@ const MAX_AI_PHOTOS = 12;
 const text = (value: unknown, max: number): string =>
   typeof value === "string" ? value.slice(0, max) : "";
 
-function parseJson(raw: string): Record<string, unknown> {
+export function parseJson(raw: string): Record<string, unknown> {
   const unreadable = new AppError(
     502,
     "AI_UNREADABLE",

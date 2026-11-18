@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { AIProvider, AIRequest } from "@/lib/ai/provider";
 import { MockProvider } from "@/lib/ai/mock";
 import { applyBrandVoicePatch } from "@/lib/brandVoice";
+import { listComponents } from "@/lib/components";
 import { createCreator } from "@/lib/creators";
 import {
   contradictPreference,
@@ -11,6 +12,7 @@ import {
   preferenceText,
   recordFeedback,
 } from "@/lib/learning";
+import { reviseDraft } from "@/lib/revise";
 import { suggestScope } from "@/lib/scope";
 import { applyPatch, generateDraft } from "@/lib/service";
 import { addPhoto, createProject, dataDir, getProject } from "@/lib/store";
@@ -30,6 +32,16 @@ function recording(seen: AIRequest[]): AIProvider {
   };
 }
 
+function scripted(reply: string, seen: AIRequest[] = []): AIProvider {
+  return {
+    name: "scripted",
+    async complete(request) {
+      seen.push(request);
+      return reply;
+    },
+  };
+}
+
 /** A fictional wedding for a fictional creator. */
 async function wedding(name: string, creatorId?: string, notes = ["The ceremony started late because the ring bearer hid."]) {
   const project = await createProject(name, creatorId);
@@ -40,6 +52,14 @@ async function wedding(name: string, creatorId?: string, notes = ["The ceremony 
     notes: notes.map((text) => ({ text })),
   });
 }
+
+const THREE_PARAGRAPHS = JSON.stringify({
+  paragraphs: [
+    { text: "Opening paragraph about the morning.", basis: ["D1"] },
+    { text: "A middle paragraph that sounds far too polished.", basis: ["N1"] },
+    { text: "Closing paragraph about the last dance.", basis: [] },
+  ],
+});
 
 const lastPrompt = (seen: AIRequest[]) => seen[seen.length - 1].user;
 
@@ -113,6 +133,46 @@ describe("learning loop", () => {
     expect((await getLearning("studio")).preferences).toEqual([]);
   });
 
+  it("revises only rejected parts and keeps approved parts word for word", async () => {
+    const a = await wedding("Ana and Theo");
+    await generateDraft(a.id, "narrative", { provider: scripted(THREE_PARAGRAPHS) });
+    await recordFeedback(a.id, { kind: "narrative", component: "p1", verdict: "approve" });
+    await recordFeedback(a.id, { kind: "narrative", component: "p3", verdict: "approve" });
+    await recordFeedback(a.id, { kind: "narrative", component: "p2", verdict: "reject", text: "That sounds too polished.", scope: "draft" });
+
+    // The model tries to rewrite everything; only p2 may change.
+    const seen: AIRequest[] = [];
+    const reply = JSON.stringify({ revisions: { p1: "CHANGED", p2: "The ring bearer hid, so we waited.", p3: "CHANGED" } });
+    const revised = await reviseDraft(a.id, "narrative", { provider: scripted(reply, seen) });
+    const parts = listComponents(revised, "narrative").map((c) => c.text);
+    expect(parts).toEqual([
+      "Opening paragraph about the morning.",
+      "The ring bearer hid, so we waited.",
+      "Closing paragraph about the last dance.",
+    ]);
+    expect(revised.narrative?.version).toBe(2);
+    expect(revised.narrative?.approved).toBe(false);
+    expect(seen[0].user).toContain('[p2] Paragraph 2: REVISE. The creator said: "That sounds too polished."');
+    expect(seen[0].user).toContain("[p1] Paragraph 1: KEEP (approved by the creator)");
+    // Approvals carry over to the new version; the rejection is used up.
+    expect(Object.keys(revised.narrative?.marks ?? {}).sort()).toEqual(["p1", "p3"]);
+    await expect(reviseDraft(a.id, "narrative", { provider: mock })).resolves.toBeTruthy();
+  });
+
+  it("keeps the writing and changes the photos", async () => {
+    const a = await wedding("Ana and Theo");
+    await generateDraft(a.id, "narrative", { provider: mock });
+    await applyPatch(a.id, { narrative: { approved: true } });
+    const first = await generateDraft(a.id, "carousel", { provider: mock });
+    await recordFeedback(a.id, { kind: "carousel", component: "postCaption", verdict: "approve" });
+    await recordFeedback(a.id, { kind: "carousel", component: "concept", verdict: "approve" });
+    await recordFeedback(a.id, { kind: "carousel", component: "slides", verdict: "reject", text: "Yes to the writing, no to the photos", scope: "draft" });
+    const revised = await reviseDraft(a.id, "carousel", { provider: mock });
+    expect(revised.carousel?.postCaption).toBe(first.carousel?.postCaption);
+    expect(revised.carousel?.concept).toBe(first.carousel?.concept);
+    expect(revised.carousel?.slides.map((s) => s.photoId)).toEqual([...first.photos].reverse().map((p) => p.id));
+  });
+
   it("logs a bare no without inventing a reason, and silence teaches nothing", async () => {
     const a = await wedding("Ana and Theo");
     await generateDraft(a.id, "narrative", { provider: mock });
@@ -124,6 +184,10 @@ describe("learning loop", () => {
     expect(project.instructions ?? []).toEqual([]);
     expect(Object.values(project.narrative?.marks ?? {}).every((m) => m.verdict === "rejected" && m.note === "")).toBe(true);
 
+    // The revision prompt says no reason was given rather than supplying one.
+    const seen: AIRequest[] = [];
+    await reviseDraft(a.id, "narrative", { provider: recording(seen) });
+    expect(seen[0].user).toContain("The creator said no without giving a reason.");
   });
 
   it("files a fact as a confirmed detail on that wedding only", async () => {
