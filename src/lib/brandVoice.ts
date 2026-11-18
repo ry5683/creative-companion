@@ -3,6 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { AppError, badRequest } from "./errors";
 import { getProvider, type AIProvider } from "./ai/provider";
+import { DEFAULT_CREATOR_ID, creatorDir } from "./creators";
 import { dataDir, writeJsonAtomic } from "./store";
 import type { BrandVoice, DraftKind, FormatVoice, SampleKind, VoiceProfile, VoiceSample } from "./types";
 
@@ -28,13 +29,15 @@ const EMPTY: BrandVoice = {
   provider: null,
 };
 
-const studioFile = () => path.join(dataDir(), "studio.json");
+/** The default creator keeps the original studio.json so existing data still works. */
+const voiceFile = (creatorId: string) =>
+  creatorId === DEFAULT_CREATOR_ID ? path.join(dataDir(), "studio.json") : path.join(creatorDir(creatorId), "voice.json");
 
-let queue: Promise<unknown> = Promise.resolve();
+const queues = new Map<string, Promise<unknown>>();
 
-export async function getBrandVoice(): Promise<BrandVoice> {
+export async function getBrandVoice(creatorId: string = DEFAULT_CREATOR_ID): Promise<BrandVoice> {
   try {
-    const saved = JSON.parse(await fs.readFile(studioFile(), "utf8")) as Partial<BrandVoice>;
+    const saved = JSON.parse(await fs.readFile(voiceFile(creatorId), "utf8")) as Partial<BrandVoice>;
     return { ...structuredClone(EMPTY), ...saved };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return structuredClone(EMPTY);
@@ -42,20 +45,21 @@ export async function getBrandVoice(): Promise<BrandVoice> {
   }
 }
 
-function updateBrandVoice(change: (voice: BrandVoice) => void): Promise<BrandVoice> {
-  const next = queue.then(async () => {
-    const voice = await getBrandVoice();
+function updateBrandVoice(creatorId: string, change: (voice: BrandVoice) => void): Promise<BrandVoice> {
+  const file = voiceFile(creatorId);
+  const next = (queues.get(file) ?? Promise.resolve()).then(async () => {
+    const voice = await getBrandVoice(creatorId);
     change(voice);
-    await writeJsonAtomic(studioFile(), voice);
+    await writeJsonAtomic(file, voice);
     return voice;
   });
-  queue = next.catch(() => undefined);
+  queues.set(file, next.catch(() => undefined));
   return next;
 }
 
 /** The profile to write with, or null when there is none or it is unapproved. */
-export async function activeProfile(): Promise<VoiceProfile | null> {
-  const voice = await getBrandVoice();
+export async function activeProfile(creatorId: string = DEFAULT_CREATOR_ID): Promise<VoiceProfile | null> {
+  const voice = await getBrandVoice(creatorId);
   return voice.approved && voice.profile ? voice.profile : null;
 }
 
@@ -125,8 +129,8 @@ export interface BrandVoicePatch {
   approved?: unknown;
 }
 
-export function applyBrandVoicePatch(patch: BrandVoicePatch): Promise<BrandVoice> {
-  return updateBrandVoice((voice) => {
+export function applyBrandVoicePatch(patch: BrandVoicePatch, creatorId: string = DEFAULT_CREATOR_ID): Promise<BrandVoice> {
+  return updateBrandVoice(creatorId, (voice) => {
     if (Array.isArray(patch.samples)) {
       voice.samples = patch.samples.slice(0, MAX_SAMPLES).map((item): VoiceSample => {
         const entry = record(item);
@@ -151,8 +155,8 @@ export function applyBrandVoicePatch(patch: BrandVoicePatch): Promise<BrandVoice
   });
 }
 
-export function deleteProfile(): Promise<BrandVoice> {
-  return updateBrandVoice((voice) => {
+export function deleteProfile(creatorId: string = DEFAULT_CREATOR_ID): Promise<BrandVoice> {
+  return updateBrandVoice(creatorId, (voice) => {
     voice.profile = null;
     voice.generated = null;
     voice.approved = false;
@@ -188,8 +192,11 @@ FORMAT
 {"tone":"...","vocabulary":"...","sentences":"...","storytelling":"...","avoid":"one per line","blog":{"conventions":"...","openings":"one per line","closings":"one per line"},"caption":{"conventions":"...","openings":"one per line","closings":"one per line"}}`;
 }
 
-export async function extractProfile(options: { force?: boolean; provider?: AIProvider } = {}): Promise<BrandVoice> {
-  const voice = await getBrandVoice();
+export async function extractProfile(
+  options: { force?: boolean; provider?: AIProvider; creatorId?: string } = {},
+): Promise<BrandVoice> {
+  const creatorId = options.creatorId ?? DEFAULT_CREATOR_ID;
+  const voice = await getBrandVoice(creatorId);
   const samples = voice.samples.filter((sample) => sample.text.trim().length >= 80);
   if (samples.length < MIN_SAMPLES) {
     throw badRequest(`Add at least ${MIN_SAMPLES} writing samples first. Three to five works best.`, "NOT_ENOUGH_SAMPLES");
@@ -208,7 +215,7 @@ export async function extractProfile(options: { force?: boolean; provider?: AIPr
   });
   const profile = parseProfile(raw);
 
-  return updateBrandVoice((current) => {
+  return updateBrandVoice(creatorId, (current) => {
     current.profile = profile;
     current.generated = structuredClone(profile);
     current.approved = false;

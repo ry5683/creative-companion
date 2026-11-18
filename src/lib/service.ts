@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { AppError, badRequest } from "./errors";
 import { getProvider, type AIImage, type AIProvider } from "./ai/provider";
 import { activeProfile, buildVoiceSection } from "./brandVoice";
+import { creatorOf } from "./creators";
 import { isEdited } from "./drafts";
 import {
   SYSTEM_PROMPT,
@@ -185,7 +186,7 @@ export async function generateDraft(
   const provider = options.provider ?? (await getProvider());
   const narrative = project.narrative?.text ?? "";
   // Without an approved profile the request is exactly what it was before.
-  const voice = options.voice === undefined ? await activeProfile() : options.voice;
+  const voice = options.voice === undefined ? await activeProfile(creatorOf(project)) : options.voice;
   const style = voice ? buildVoiceSection(voice, kind) : "";
   const raw = await requestDraft(project, kind, provider, style);
 
