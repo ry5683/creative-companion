@@ -59,7 +59,7 @@ export interface Photo {
   addedAt: string;
 }
 
-interface DraftMeta {
+export interface DraftMeta {
   approved: boolean;
   generatedAt: string;
   /** Which AI provider produced the original text ("anthropic" or "mock"). */
@@ -68,8 +68,21 @@ interface DraftMeta {
   usedVoice?: boolean;
   /** 1 for the first generation; each generation or revision adds one. */
   version?: number;
-  /** Ids of the creator preferences included when this version was written. */
+  /**
+   * Ids of the creator preferences that shaped this version: in "prompt"
+   * mode, every preference given to the writer; in "edit" mode, the ones
+   * the editor actually applied.
+   */
   usedPreferences?: string[];
+  /** "edit" mode only: preferences the editor checked the draft against. */
+  considered?: string[];
+  /** "edit" mode only: what the editor changed, applied and had rejected. */
+  edit?: {
+    changed: string[];
+    applied: Record<string, string[]>;
+    rejected: { part: string; newNames: string[]; newWords: string[] }[];
+    failed: boolean;
+  };
   /**
    * Approval or rejection of parts of this draft, keyed by component id
    * ("p2", "s1", "title", "slides", "postCaption"). Each mark keeps the text

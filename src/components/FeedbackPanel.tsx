@@ -176,6 +176,13 @@ export function FeedbackPanel({ project, actions, kind }: { project: Project; ac
     .map((id) => actions.preferences.find((p) => p.id === id))
     .filter((p): p is Preference => !!p && !(project.excludedPreferences ?? []).includes(p.id));
   const local = (project.instructions ?? []).filter((i) => i.scope === "project" || i.kind === kind);
+  const labels = new Map(parts.map((p) => [p.id, p.label.toLowerCase()]));
+  // "edit" mode: which parts the editor changed for each preference.
+  const changedFor = (preferenceId: string) =>
+    Object.entries(draft.edit?.applied ?? {})
+      .filter(([, ids]) => ids.includes(preferenceId))
+      .map(([part]) => labels.get(part) ?? part);
+  const edit = draft.edit;
   const busy = actions.busy !== null;
 
   async function send(body: Record<string, unknown>) {
@@ -325,9 +332,22 @@ export function FeedbackPanel({ project, actions, kind }: { project: Project; ac
         {!canRevise && <span className="text-xs text-stone-500">Say no to a part, or say what should change, to revise.</span>}
       </div>
 
-      {(used.length > 0 || local.length > 0) && (
+      {(used.length > 0 || local.length > 0 || edit) && (
         <details className="mt-4 text-sm text-stone-700">
           <summary className="cursor-pointer font-medium">What guided this version</summary>
+          {edit && (
+            <p className="mt-2 text-xs text-stone-600">
+              {edit.failed
+                ? "The editor could not check this draft, so it is exactly as first written."
+                : `Written without your preferences, then an editor checked it against ${draft.considered?.length ?? 0} of them and changed ${
+                    edit.changed.length === 1 ? "1 part" : `${edit.changed.length} parts`
+                  }.`}
+              {edit.rejected.length > 0 &&
+                ` ${edit.rejected.length === 1 ? "One edit was" : `${edit.rejected.length} edits were`} thrown away because ${
+                  edit.rejected.length === 1 ? "it" : "they"
+                } added words that are not in your notes or the draft.`}
+            </p>
+          )}
           {used.length > 0 && (
             <ul className="mt-2 space-y-1.5">
               {used.map((p) => (
@@ -336,6 +356,7 @@ export function FeedbackPanel({ project, actions, kind }: { project: Project; ac
                     {p.text}{" "}
                     <span className="text-xs text-stone-500">
                       ({p.origin === "explicit" ? "you asked to remember this" : `${p.strength}, inferred from repeated choices`})
+                      {edit && changedFor(p.id).length > 0 && ` · changed: ${changedFor(p.id).join(", ")}`}
                     </span>
                   </span>
                   <Button

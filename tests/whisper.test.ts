@@ -115,7 +115,7 @@ describe("choosing where transcription happens", () => {
 
   it("reports what is installed through the settings route", async () => {
     const body = await (await getSettingsRoute()).json();
-    expect(body).toEqual({ settings: { transcription: "auto" }, transcription: { active: "whisper", localReady: true, cloudReady: false } });
+    expect(body).toEqual({ settings: { transcription: "auto", learningMode: "prompt" }, transcription: { active: "whisper", localReady: true, cloudReady: false } });
     const patched = await patchSettingsRoute(
       new Request("http://test/api/settings", { method: "PATCH", body: JSON.stringify({ transcription: "cloud" }) }),
     );
