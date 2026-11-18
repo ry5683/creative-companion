@@ -43,6 +43,7 @@ export function parseJson(raw: string): Record<string, unknown> {
     "AI_UNREADABLE",
     "The AI returned something this app could not read. Try generating again.",
   );
+  unreadable.aiReply = raw.slice(0, 20_000);
   const start = raw.indexOf("{");
   const end = raw.lastIndexOf("}");
   if (start === -1 || end <= start) throw unreadable;

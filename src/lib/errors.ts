@@ -1,5 +1,11 @@
 /** An error that is safe to show to the user, with an HTTP status. */
 export class AppError extends Error {
+  /**
+   * For AI_UNREADABLE: what the model actually replied. Kept for
+   * diagnosis (experiments save it); never sent to the browser.
+   */
+  aiReply?: string;
+
   constructor(
     public readonly status: number,
     public readonly code: string,
