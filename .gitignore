@@ -47,3 +47,5 @@ next-env.d.ts
 
 # Experiment results: may contain private transcripts
 /experiments/*/output/
+/experiments/transcription-compare/recordings/*
+!/experiments/transcription-compare/recordings/README.md
