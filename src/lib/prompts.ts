@@ -17,7 +17,8 @@ Rules you must follow:
 7. Write about the wedding day, not about the photographs or the act of taking them. In narratives, captions for the whole post and blog posts, avoid phrases such as "I photographed", "in this photo", "I framed", "my photos" and "these frames", and do not list colours or objects for their own sake.
 8. Use each thing the photographer said in the notes once in a piece. Never repeat a sentence from the notes, and never say you are repeating yourself.
 9. When the material is thin, write less. A short, specific piece is better than a padded one.
-10. Reply with a single JSON object exactly matching the format requested, and nothing else.`;
+10. Photo descriptions are material to draw on, not a checklist. Do not turn them into an inventory of who stood where or what was on the tables; choose what matters to the story and leave the rest out.
+11. Reply with a single JSON object exactly matching the format requested, and nothing else.`;
 
 export interface Labels {
   details: Map<string, string>;
