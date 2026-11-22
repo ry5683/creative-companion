@@ -50,7 +50,11 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  process.env = { ...saved };
+  // Restore in place. Replacing process.env with a plain copy can leave
+  // child processes (the fake ffmpeg and whisper-cli) reading the real
+  // environment instead, so a later test's FAKE_FAIL would not reach them.
+  for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+  Object.assign(process.env, saved);
   await rm(tools, { recursive: true, force: true });
 });
 
