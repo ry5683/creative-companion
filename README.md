@@ -129,6 +129,16 @@ every draft before approving it.
 
 - Projects and photos are stored only on this computer, in `data/`, which is
   git-ignored. Delete the folder to delete everything.
+- **Deleting a wedding** (the Delete button beside it on the home page)
+  removes its photos, drafts and notes, and everything the companion learned
+  from it: the feedback you gave on it is erased from the creator's learning
+  file too. A preference you explicitly asked it to remember is kept, because
+  it is your standing rule; forget it on the "What it has learned" page. A
+  preference it only inferred from repeats on several weddings is dropped if
+  too few of those weddings are left.
+- **Deleting a creator** removes their brand voice, samples and learned
+  preferences. A creator must have no weddings left first, and the default
+  studio cannot be deleted.
 - Photos are resized in the browser before upload and re-encoded as JPEG,
   which removes embedded metadata such as GPS location.
 - **When you generate a draft with a real AI key, the project's confirmed
@@ -163,6 +173,12 @@ every draft before approving it.
   never sent to the browser or committed.
 - The app is meant to run on `localhost`. It has no accounts or access
   control, so do not deploy it or expose it to a network.
+- The API only answers requests addressed to `localhost`, `127.0.0.1` or
+  `[::1]` and refuses requests sent by pages on other websites, so a web page
+  you visit cannot use the running app. Opening the app by your network
+  address (for example from a phone) is refused for the same reason.
+  `CC_ALLOWED_HOSTS` (comma separated) adds host names, for a future hosted
+  deployment only.
 
 ## How the code is organised
 

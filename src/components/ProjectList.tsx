@@ -100,6 +100,36 @@ export function ProjectList() {
     }
   }
 
+  async function removeProject(project: ProjectSummary) {
+    const ok = window.confirm(
+      `Delete "${project.name}"? Its photos, drafts and notes are deleted, and so is everything the companion learned from this wedding. This cannot be undone.`,
+    );
+    if (!ok) return;
+    setError(null);
+    try {
+      await api(`/api/projects/${project.id}`, { method: "DELETE" });
+      setProjects((list) => list?.filter((p) => p.id !== project.id) ?? list);
+    } catch (cause) {
+      setError((cause as Error).message);
+    }
+  }
+
+  async function removeCreator() {
+    if (!creator || creator.id === "studio") return;
+    const ok = window.confirm(
+      `Delete the creator "${creator.name}"? Their brand voice, writing samples and learned preferences are deleted. This cannot be undone.`,
+    );
+    if (!ok) return;
+    setError(null);
+    try {
+      await api(`/api/creators/${encodeURIComponent(creator.id)}`, { method: "DELETE" });
+      setCreators((list) => list.filter((c) => c.id !== creator.id));
+      choose("studio");
+    } catch (cause) {
+      setError((cause as Error).message);
+    }
+  }
+
   async function chooseTranscription(value: string) {
     try {
       setTranscription(await api<TranscriptionState>("/api/settings", jsonRequest("PATCH", { transcription: value })));
@@ -137,6 +167,11 @@ export function ProjectList() {
           <Link href={`/learning?creator=${creatorId}`} className="text-sm font-medium text-stone-800 underline">
             What it has learned
           </Link>
+          {creatorId !== "studio" && (
+            <Button variant="quiet" onClick={() => void removeCreator()}>
+              Delete this creator
+            </Button>
+          )}
         </div>
         <p className="mt-2 text-xs text-stone-500">
           Each creator has their own brand voice and learned preferences; nothing is shared between creators.
@@ -221,10 +256,10 @@ export function ProjectList() {
         {shown?.length === 0 && <Hint>No projects for this creator yet. Create one above to begin.</Hint>}
         <ul className="space-y-2">
           {shown?.map((project) => (
-            <li key={project.id}>
+            <li key={project.id} className="flex items-stretch gap-2">
               <Link
                 href={`/projects/${project.id}`}
-                className="flex items-center justify-between rounded-lg border border-stone-200 bg-white px-4 py-3 hover:border-stone-400"
+                className="flex flex-1 items-center justify-between rounded-lg border border-stone-200 bg-white px-4 py-3 hover:border-stone-400"
               >
                 <span className="font-medium text-stone-900">{project.name}</span>
                 <span className="text-sm text-stone-500">
@@ -232,6 +267,9 @@ export function ProjectList() {
                   {new Date(project.updatedAt).toLocaleDateString()}
                 </span>
               </Link>
+              <Button variant="quiet" aria-label={`Delete ${project.name}`} onClick={() => void removeProject(project)}>
+                Delete
+              </Button>
             </li>
           ))}
         </ul>

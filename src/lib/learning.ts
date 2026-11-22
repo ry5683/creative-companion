@@ -404,6 +404,56 @@ export async function forgetPreference(creatorId: string, id: string): Promise<v
   });
 }
 
+/**
+ * What the learning file looks like once some weddings no longer exist.
+ *
+ * - Every event from those weddings is removed: events hold the creator's
+ *   words and a snapshot of the draft, so keeping them would keep the
+ *   wedding's text after it was deleted.
+ * - Evidence from those weddings is removed from every preference.
+ * - A preference the creator asked to remember stays: it is their own
+ *   standing rule, and they can forget it on the learning page.
+ * - A preference that was only inferred from repeats is re-judged on what
+ *   is left: below two weddings it no longer has a basis and is removed;
+ *   below three it can no longer be established and drops to tentative.
+ *
+ * Pure: returns a new object and leaves the one passed in unchanged.
+ */
+export function withoutProjects(learning: CreatorLearning, removed: Set<string>): CreatorLearning {
+  const next = structuredClone(learning);
+  next.events = next.events.filter((event) => !removed.has(event.projectId));
+  next.preferences = next.preferences.flatMap((p) => {
+    p.evidence = p.evidence.filter((e) => !removed.has(e.projectId));
+    if (p.origin === "explicit") return [p];
+    const weddings = new Set(
+      p.evidence.filter((e) => e.type !== "contradicted" && e.projectId).map((e) => e.projectId),
+    ).size;
+    const against = p.evidence.filter((e) => e.type === "contradicted").length;
+    if (weddings < 2) return [];
+    if (p.strength === "established" && weddings - against < 3) p.strength = "tentative";
+    return [p];
+  });
+  return next;
+}
+
+/** The wedding ids this creator's learning file still mentions. */
+export function mentionedProjects(learning: CreatorLearning): Set<string> {
+  const ids = new Set<string>();
+  for (const event of learning.events) if (event.projectId) ids.add(event.projectId);
+  for (const p of learning.preferences) for (const e of p.evidence) if (e.projectId) ids.add(e.projectId);
+  return ids;
+}
+
+/** Removes everything learned from these weddings. Safe to repeat. */
+export async function forgetProjects(creatorId: string, projectIds: Set<string>): Promise<void> {
+  if (projectIds.size === 0) return;
+  await updateLearning(creatorId, (learning) => {
+    const next = withoutProjects(learning, projectIds);
+    learning.events = next.events;
+    learning.preferences = next.preferences;
+  });
+}
+
 /* --------------------------------------------------------------- prompting */
 
 /** Preferences that apply to this kind of writing on this wedding, strongest first. */
