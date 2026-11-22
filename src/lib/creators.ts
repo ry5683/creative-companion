@@ -82,3 +82,13 @@ export function createCreator(input: { name: unknown; fictional?: unknown }): Pr
   queue = next.catch(() => undefined);
   return next;
 }
+
+/** Takes a creator off the list. Their files are removed by the caller. */
+export function removeFromRegistry(id: string): Promise<void> {
+  const next = queue.then(async () => {
+    const saved = await readRegistry();
+    await writeJsonAtomic(registryFile(), saved.filter((c) => c.id !== id));
+  });
+  queue = next.catch(() => undefined);
+  return next;
+}
