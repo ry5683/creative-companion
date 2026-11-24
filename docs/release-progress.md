@@ -27,10 +27,10 @@ Last updated: 2026-11-24
 | Env template | `chore/env-supabase` | #28 → `main` | **Merged** (came in with B2) |
 | B2 | `release/b2-supabase` | #31 → `main` | **Merged 2026-11-23**; migration live |
 | B3 | `release/b3-auth` | #33 → `main` | **Merged 2026-11-24** |
-| B4 | `release/b4-limits` | #34 → `main` | Migration live and verified; awaiting merge approval |
+| B4 | `release/b4-limits` | #34 → `main` | **Merged 2026-11-24** |
 | This file | `docs/release-progress` | #32 | Docs only |
 
-Next: merge #34 (B4), then B5.
+Next: B5, deployment preparation.
 
 There is no CI. Every check below was run locally.
 
@@ -132,7 +132,8 @@ There is no CI. Every check below was run locally.
   tests pass 6/6.
 - **B3:** done. On `main` after the merge: 175 tests pass,
   `e2e:hosted` passes 23/23, and the live storage tests pass 6/6.
-- **B4:** the migration is live and verified. Awaiting approval to merge #34.
+- **B4:** done. On `main` after the merge: 198 tests pass, `e2e:hosted`
+  passes 23/23, and the live tests pass 8/8.
 - **B5, Supabase configuration (needs approval):**
   - Turn off "Allow new users to sign up".
   - Set the Site URL and the redirect URL `https://<site>/auth/confirm`.
