@@ -28,9 +28,10 @@ Last updated: 2026-11-24
 | B2 | `release/b2-supabase` | #31 → `main` | **Merged 2026-11-23**; migration live |
 | B3 | `release/b3-auth` | #33 → `main` | **Merged 2026-11-24** |
 | B4 | `release/b4-limits` | #34 → `main` | **Merged 2026-11-24** |
+| B5 prep | `release/b5-deploy` | #35 → `main` | Ready; awaiting merge approval. Nothing deployed |
 | This file | `docs/release-progress` | #32 | Docs only |
 
-Next: B5, deployment preparation.
+Next: merge #35, then the approval list in `docs/release-readiness.md`, which arrives with #35.
 
 There is no CI. Every check below was run locally.
 
@@ -74,6 +75,23 @@ There is no CI. Every check below was run locally.
   - `e2e:hosted` passes 23/23.
   - Checked in SQL: limits 40/400/1/5 min, RLS on, no anon or
     authenticated write access.
+
+- **B5 prep (2026-11-24):** typecheck, lint, 202 tests and the build pass.
+  `e2e:hosted` passes 25/25, including the hosted settings and `/privacy`.
+
+## Provider facts (checked 2026-11-24, from the providers' own docs)
+
+- **Supabase email:** the built-in sender reaches only organisation members,
+  at about 2 emails an hour. Custom SMTP is required for trial users.
+- **Anthropic:** Claude Sonnet 5.5 is not a 30-day "Covered Model". Prompts
+  and outputs are not retained by default, and not used for training
+  without permission. Flagged content may be kept for up to 2 years.
+- **ElevenLabs:** API deletion removes the audio and text from its
+  database. Backups can keep copies for up to 30 days. Debugging and
+  moderation logs may keep request data for an unstated period. Zero
+  Retention Mode is enterprise-only and is not used.
+- **Vercel:** 4.5 MB request body cap by default. Function time defaults
+  to 300 s with fluid compute. Hobby is for non-commercial use only.
 
 ## Decisions
 
@@ -134,6 +152,8 @@ There is no CI. Every check below was run locally.
   `e2e:hosted` passes 23/23, and the live storage tests pass 6/6.
 - **B4:** done. On `main` after the merge: 198 tests pass, `e2e:hosted`
   passes 23/23, and the live tests pass 8/8.
+- **B5:** prep is in #35. After the merge, follow `docs/deployment.md`.
+  The items below are now in that guide.
 - **B5, Supabase configuration (needs approval):**
   - Turn off "Allow new users to sign up".
   - Set the Site URL and the redirect URL `https://<site>/auth/confirm`.
