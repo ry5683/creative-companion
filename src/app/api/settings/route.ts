@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { cloudTranscriptionAllowed, testingToolsEnabled } from "@/lib/features";
 import { handle, readJson } from "@/lib/http";
 import { getSettings, updateSettings } from "@/lib/settings";
 import { cloudReady, transcriptionProviderName, whisperReady } from "@/lib/transcription/provider";
@@ -11,7 +12,9 @@ async function reply(): Promise<Response> {
       active: transcriptionProviderName(settings.transcription),
       localReady: whisperReady(),
       cloudReady: cloudReady(),
+      cloudAllowed: cloudTranscriptionAllowed(),
     },
+    testingTools: testingToolsEnabled(),
   });
 }
 

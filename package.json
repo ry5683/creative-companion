@@ -10,6 +10,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "tester:setup": "bash scripts/tester-setup.sh",
+    "tester:start": "bash scripts/tester-start.sh",
     "compare:voice": "vitest run --config experiments/brand-voice/vitest.config.mts",
     "experiment:question": "vitest run --config experiments/one-question/vitest.config.mts",
     "seed:fictional": "SCRIPT=seed vitest run --config experiments/learning-transfer/vitest.config.mts",

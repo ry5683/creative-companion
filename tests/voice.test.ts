@@ -1,5 +1,5 @@
 import { readdir } from "node:fs/promises";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as transcribeRoute } from "@/app/api/projects/[id]/transcribe/route";
 import { MockProvider } from "@/lib/ai/mock";
 import { AppError } from "@/lib/errors";
@@ -16,6 +16,7 @@ import { createProject, dataDir, getProject } from "@/lib/store";
 import { ElevenLabsProvider } from "@/lib/transcription/elevenlabs";
 import { MockTranscriptionProvider } from "@/lib/transcription/mock";
 import {
+  cloudReady,
   readableText,
   transcriptionProviderName,
   type TranscriptionInput,
@@ -204,10 +205,15 @@ describe("voice notes", () => {
 });
 
 describe("ElevenLabs provider", () => {
+  // These tests exercise the cloud path, so this installation turns it on.
+  beforeEach(() => {
+    process.env.CC_CLOUD_TRANSCRIPTION = "on";
+  });
   afterEach(() => {
     vi.unstubAllGlobals();
     delete process.env.ELEVENLABS_API_KEY;
     delete process.env.TRANSCRIPTION_PROVIDER;
+    delete process.env.CC_CLOUD_TRANSCRIPTION;
   });
 
   const SCRIBE_REPLY = {
@@ -318,6 +324,40 @@ describe("ElevenLabs provider", () => {
     const calls = stubFetch(() => new Response("{}"));
     const result = await new MockTranscriptionProvider().transcribe();
     expect(result.text).toMatch(/placeholder/);
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("cloud transcription lock (tester build)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete process.env.ELEVENLABS_API_KEY;
+    delete process.env.TRANSCRIPTION_PROVIDER;
+    delete process.env.CC_CLOUD_TRANSCRIPTION;
+  });
+
+  it("never chooses the cloud unless CC_CLOUD_TRANSCRIPTION is on, even with a key", () => {
+    process.env.ELEVENLABS_API_KEY = "k";
+    expect(cloudReady()).toBe(false);
+    expect(transcriptionProviderName("cloud")).toBe("mock");
+    process.env.TRANSCRIPTION_PROVIDER = "elevenlabs";
+    expect(transcriptionProviderName("cloud")).toBe("mock");
+    process.env.CC_CLOUD_TRANSCRIPTION = "yes";
+    expect(cloudReady()).toBe(false);
+    process.env.CC_CLOUD_TRANSCRIPTION = "on";
+    expect(cloudReady()).toBe(true);
+  });
+
+  it("the ElevenLabs provider refuses to send audio when cloud transcription is off", async () => {
+    process.env.ELEVENLABS_API_KEY = "test-key";
+    const calls: unknown[] = [];
+    vi.stubGlobal("fetch", async (...args: unknown[]) => {
+      calls.push(args);
+      return new Response("{}");
+    });
+    await expect(
+      new ElevenLabsProvider().transcribe({ bytes: AUDIO.bytes, mimeType: "audio/webm", keyterms: [] }),
+    ).rejects.toMatchObject({ status: 403, code: "CLOUD_TRANSCRIPTION_OFF" });
     expect(calls).toHaveLength(0);
   });
 });
