@@ -30,6 +30,7 @@ function fakeSupabase() {
   const rows: Row[] = [];
   const objects = new Map<string, Buffer>();
   const calls: string[] = [];
+  const nonces: (string | undefined)[] = [];
 
   function query() {
     const filters: ((r: Row) => boolean)[] = [];
@@ -67,8 +68,9 @@ function fakeSupabase() {
   }
 
   const bucket = {
-    download: async (p: string) => {
+    download: async (p: string, options?: { cacheNonce?: string }) => {
       calls.push(`download ${p}`);
+      nonces.push(options?.cacheNonce);
       const b = objects.get(p);
       return b
         ? { data: new Blob([new Uint8Array(b)]), error: null }
@@ -99,7 +101,7 @@ function fakeSupabase() {
   };
 
   const client = { from: () => query(), storage: { from: () => bucket } } as unknown as SupabaseClient;
-  return { client, rows, objects, calls };
+  return { client, rows, objects, calls, nonces };
 }
 
 const ALICE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -141,6 +143,17 @@ describe("Supabase storage", () => {
     await s.removeAll("creators/s_1");
     expect(await s.readJson("creators/sx1/voice.json")).toEqual({ id: "v2" });
     expect(await s.readJson("creators/s_1/voice.json")).toBeNull();
+  });
+
+  it("reads every photo past the CDN cache, so a deleted photo is not served from it", async () => {
+    const fake = fakeSupabase();
+    const s = new SupabaseStorage(fake.client, ALICE);
+    await s.writeBlob("uploads/p1/a.jpg", Buffer.from("1"), "image/jpeg");
+    await s.readBlob("uploads/p1/a.jpg");
+    await s.readBlob("uploads/p1/a.jpg");
+    expect(fake.nonces).toHaveLength(2);
+    expect(fake.nonces.every((n) => typeof n === "string" && n.length > 0)).toBe(true);
+    expect(new Set(fake.nonces).size).toBe(2);
   });
 
   it("removes a project's photos, including any in subfolders", async () => {

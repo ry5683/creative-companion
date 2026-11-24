@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { assertKey, type Storage } from "./storage";
 
@@ -87,7 +88,12 @@ export class SupabaseStorage implements Storage {
   }
 
   async readBlob(key: string): Promise<Buffer | null> {
-    const { data, error } = await this.db.storage.from(PHOTO_BUCKET).download(this.objectPath(key));
+    // Supabase's CDN serves a cached copy of an object even after it is
+    // deleted or replaced (verified against the live project). A fresh nonce
+    // makes every read check storage, so a deleted photo is gone at once.
+    const { data, error } = await this.db.storage
+      .from(PHOTO_BUCKET)
+      .download(this.objectPath(key), { cacheNonce: randomUUID() });
     if (error) {
       if (isNotFound(error)) return null;
       throw failure("download", error);
