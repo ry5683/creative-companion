@@ -1,4 +1,5 @@
 import { AppError } from "../errors";
+import { cloudTranscriptionAllowed } from "../features";
 import type { TranscriptToken } from "../types";
 import {
   readableText,
@@ -39,6 +40,15 @@ export class ElevenLabsProvider implements TranscriptionProvider {
   readonly model = process.env.ELEVENLABS_STT_MODEL || DEFAULT_MODEL;
 
   async transcribe(input: TranscriptionInput): Promise<TranscriptionResult> {
+    // A second lock behind the provider choice: nothing is sent unless the
+    // installation has turned cloud transcription on.
+    if (!cloudTranscriptionAllowed()) {
+      throw new AppError(
+        403,
+        "CLOUD_TRANSCRIPTION_OFF",
+        "Cloud transcription is turned off in this version. Voice notes are transcribed on this Mac.",
+      );
+    }
     const apiKey = process.env.ELEVENLABS_API_KEY;
     if (!apiKey) {
       throw new AppError(

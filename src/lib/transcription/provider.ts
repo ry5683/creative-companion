@@ -1,4 +1,5 @@
 import type { TranscriptToken } from "../types";
+import { cloudTranscriptionAllowed } from "../features";
 import { whisperMissing } from "./whisper";
 
 export interface TranscriptionInput {
@@ -42,8 +43,9 @@ export function whisperReady(): boolean {
   return whisperMissing() === null;
 }
 
+/** Cloud transcription needs both a key and CC_CLOUD_TRANSCRIPTION=on. */
 export function cloudReady(): boolean {
-  return Boolean(process.env.ELEVENLABS_API_KEY);
+  return cloudTranscriptionAllowed() && Boolean(process.env.ELEVENLABS_API_KEY);
 }
 
 /**
@@ -52,7 +54,8 @@ export function cloudReady(): boolean {
  */
 export function transcriptionProviderName(setting: TranscriptionSetting = "auto"): TranscriptionName {
   const forced = process.env.TRANSCRIPTION_PROVIDER?.toLowerCase();
-  if (forced === "mock" || forced === "elevenlabs" || forced === "whisper") return forced;
+  if (forced === "elevenlabs") return cloudTranscriptionAllowed() ? "elevenlabs" : "mock";
+  if (forced === "mock" || forced === "whisper") return forced;
   if (setting === "local") return "whisper";
   if (setting === "cloud") return cloudReady() ? "elevenlabs" : "mock";
   if (whisperReady()) return "whisper";

@@ -94,6 +94,7 @@ describe("choosing where transcription happens", () => {
   it("uses this Mac by default when Whisper is installed, and the cloud otherwise", () => {
     expect(transcriptionProviderName("auto")).toBe("whisper");
     process.env.ELEVENLABS_API_KEY = "k";
+    process.env.CC_CLOUD_TRANSCRIPTION = "on";
     expect(transcriptionProviderName("auto")).toBe("whisper");
     expect(transcriptionProviderName("cloud")).toBe("elevenlabs");
     process.env.WHISPER_MODEL = path.join(tools, "missing.bin");
@@ -101,6 +102,13 @@ describe("choosing where transcription happens", () => {
     expect(transcriptionProviderName("local")).toBe("whisper");
     process.env.TRANSCRIPTION_PROVIDER = "mock";
     expect(transcriptionProviderName("local")).toBe("mock");
+  });
+
+  it("with cloud transcription off, falls back to the placeholder instead of the cloud", () => {
+    process.env.ELEVENLABS_API_KEY = "k";
+    process.env.WHISPER_MODEL = path.join(tools, "missing.bin");
+    expect(transcriptionProviderName("auto")).toBe("mock");
+    expect(transcriptionProviderName("cloud")).toBe("mock");
   });
 
   it("saves the setting and uses it for recordings", async () => {
@@ -119,7 +127,9 @@ describe("choosing where transcription happens", () => {
 
   it("reports what is installed through the settings route", async () => {
     const body = await (await getSettingsRoute(new Request("http://localhost/api/settings"))).json();
-    expect(body).toEqual({ settings: { transcription: "auto" }, transcription: { active: "whisper", localReady: true, cloudReady: false } });
+    expect(body).toEqual({ settings: { transcription: "auto" }, transcription: { active: "whisper", localReady: true, cloudReady: false, cloudAllowed: false },
+      testingTools: false,
+    });
     const patched = await patchSettingsRoute(
       new Request("http://localhost/api/settings", { method: "PATCH", body: JSON.stringify({ transcription: "cloud" }) }),
     );

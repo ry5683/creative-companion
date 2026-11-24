@@ -74,19 +74,47 @@ The profile describes style only:
 
 To check whether the profile helps, see `experiments/brand-voice/`.
 
+## For testers
+
+Setup takes one command and about ten minutes (most of it downloading
+on-device transcription). You need a Mac, [Node.js](https://nodejs.org) LTS
+and, for voice notes, [Homebrew](https://brew.sh).
+
+You will get a zip from the founder and, separately, your own API key.
+Unzip it, open Terminal in the `creative-companion` folder, then:
+
+```bash
+npm run tester:setup   # once: packages, API key, transcription, build
+npm run tester:start   # every time: opens http://localhost:3000
+```
+
+What to expect in this version:
+
+- It runs on this Mac only. Projects stay in the `data/` folder here; they
+  are not synced or backed up anywhere, and another computer cannot see them.
+- Drafts are written by Anthropic's Claude, so the photos, details and notes
+  in a project are sent to Anthropic when you generate.
+- Voice notes are transcribed on this Mac. Cloud transcription is turned off.
+- There is no Lightroom or Resolve connection yet: add photos and export
+  drafts by hand. Nothing is ever published for you.
+- It is tested in Chrome.
+
+For development, add `CC_TESTING_TOOLS=on` (fictional creator profiles) and,
+if you want cloud transcription, `CC_CLOUD_TRANSCRIPTION=on` to `.env.local`.
+
 ## Run it
 
 Requires Node.js 22 or later.
 
 ```bash
 npm install
-cp .env.example .env.local   # then add ANTHROPIC_API_KEY and ELEVENLABS_API_KEY
+cp .env.example .env.local   # then add ANTHROPIC_API_KEY (and ELEVENLABS_API_KEY with CC_CLOUD_TRANSCRIPTION=on)
 npm run dev                  # http://localhost:3000
 ```
 
 Without a key the app runs in **demo mode**: a built-in placeholder writer
 rearranges what you typed so the whole workflow can be tried offline. The
-screen says so clearly. Likewise, without an ElevenLabs key voice notes
+screen says so clearly. Likewise, without Whisper installed (and cloud transcription off) voice notes
 return placeholder text and no audio leaves the computer.
 
 Recording needs a browser that allows the microphone on `localhost`. It is

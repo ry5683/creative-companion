@@ -51,3 +51,27 @@ describe("creators", () => {
     expect(seen[0].user).not.toContain("Studio tone.");
   });
 });
+
+describe("adding creators through the app (tester build)", () => {
+  useTempDataDir();
+
+  const post = () =>
+    import("@/app/api/creators/route").then(({ POST }) =>
+      POST(new Request("http://localhost/api/creators", { method: "POST", body: JSON.stringify({ name: "Juniper & Vale" }) })),
+    );
+
+  it("is refused unless CC_TESTING_TOOLS is on", async () => {
+    delete process.env.CC_TESTING_TOOLS;
+    const refused = await post();
+    expect(refused.status).toBe(403);
+    expect((await refused.json()).error.code).toBe("TESTING_TOOLS_OFF");
+    expect((await listCreators()).map((c) => c.id)).toEqual([DEFAULT_CREATOR_ID]);
+
+    process.env.CC_TESTING_TOOLS = "on";
+    try {
+      expect((await post()).status).toBe(201);
+    } finally {
+      delete process.env.CC_TESTING_TOOLS;
+    }
+  });
+});

@@ -11,7 +11,13 @@ const CREATOR_KEY = "cc-creator";
 
 interface TranscriptionState {
   settings: { transcription: "auto" | "local" | "cloud" };
-  transcription: { active: "whisper" | "elevenlabs" | "mock"; localReady: boolean; cloudReady: boolean };
+  transcription: {
+    active: "whisper" | "elevenlabs" | "mock";
+    localReady: boolean;
+    cloudReady: boolean;
+    cloudAllowed: boolean;
+  };
+  testingTools: boolean;
 }
 
 const ACTIVE_LABEL = {
@@ -139,6 +145,9 @@ export function ProjectList() {
   }
 
   const creator = creators.find((c) => c.id === creatorId);
+  // Hidden until the server says testing tools are on, so they never flash up for testers.
+  const testingTools = transcription?.testingTools ?? false;
+  const cloudAllowed = transcription?.transcription.cloudAllowed ?? false;
   const shown = projects?.filter((p) => p.creatorId === creatorId) ?? null;
 
   return (
@@ -148,6 +157,7 @@ export function ProjectList() {
           <label htmlFor="creator" className="text-sm font-medium text-stone-800">
             Working as
           </label>
+          {(testingTools || creators.length > 1) && (
           <select
             id="creator"
             className="rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm"
@@ -161,22 +171,26 @@ export function ProjectList() {
               </option>
             ))}
           </select>
+          )}
           <Link href={`/studio?creator=${creatorId}`} className="text-sm font-medium text-stone-800 underline">
             Brand voice
           </Link>
           <Link href={`/learning?creator=${creatorId}`} className="text-sm font-medium text-stone-800 underline">
             What it has learned
           </Link>
-          {creatorId !== "studio" && (
+          {testingTools && creatorId !== "studio" && (
             <Button variant="quiet" onClick={() => void removeCreator()}>
               Delete this creator
             </Button>
           )}
         </div>
+        {testingTools && (
         <p className="mt-2 text-xs text-stone-500">
           Each creator has their own brand voice and learned preferences; nothing is shared between creators.
           {creator?.fictional && " This is an invented profile for testing: results with it are provisional."}
         </p>
+        )}
+        {testingTools && (
         <form onSubmit={addCreator} className="mt-3 flex flex-col gap-2 sm:flex-row">
           <input
             className={inputClass}
@@ -190,6 +204,7 @@ export function ProjectList() {
             Add fictional creator
           </Button>
         </form>
+        )}
       </section>
 
       {transcription && (
@@ -204,13 +219,15 @@ export function ProjectList() {
               value={transcription.settings.transcription}
               onChange={(event) => void chooseTranscription(event.target.value)}
             >
-              <option value="auto">on this Mac when it can, otherwise in the cloud</option>
+              <option value="auto">{cloudAllowed ? "on this Mac when it can, otherwise in the cloud" : "on this Mac"}</option>
               <option value="local" disabled={!transcription.transcription.localReady}>
                 on this Mac only (private){transcription.transcription.localReady ? "" : " – not installed"}
               </option>
-              <option value="cloud" disabled={!transcription.transcription.cloudReady}>
-                in the cloud only (more accurate){transcription.transcription.cloudReady ? "" : " – no key"}
-              </option>
+              {cloudAllowed && (
+                <option value="cloud" disabled={!transcription.transcription.cloudReady}>
+                  in the cloud only (more accurate){transcription.transcription.cloudReady ? "" : " – no key"}
+                </option>
+              )}
             </select>
           </div>
           <p className="mt-2 text-xs text-stone-500">
@@ -220,7 +237,9 @@ export function ProjectList() {
               : transcription.transcription.active === "elevenlabs"
                 ? "Recordings are sent to ElevenLabs, which keeps deleted data in backups for up to 30 days."
                 : ""}
-            {!transcription.transcription.localReady && " To transcribe on this Mac, run npm run setup:transcription and restart the app."}
+            {transcription.transcription.active === "mock" &&
+              "Voice notes will only return placeholder text until transcription is set up. You can type your notes instead."}
+            {!transcription.transcription.localReady && " To transcribe on this Mac, run npm run tester:setup and restart the app."}
           </p>
         </section>
       )}
