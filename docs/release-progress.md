@@ -22,14 +22,13 @@ Last updated: 2026-11-23
 
 | Step | Branch | PR | State |
 | --- | --- | --- | --- |
-| Stage A | `release/tester-build` | #29 → `main` | Ready, awaiting merge approval |
-| B1 | `release/b1-storage` | #30 → `main` | Ready, awaiting merge approval |
+| Stage A | `release/tester-build` | #29 → `main` | **Merged 2026-11-23** |
+| B1 | `release/b1-storage` | #30 → `main` | **Merged 2026-11-23** |
 | Env template | `chore/env-supabase` | #28 → `main` | Ready. Also included in B2, so merge it or close it |
-| B2 | `release/b2-supabase` | #31 → `release/b1-storage` | Ready for review. Needs B1 merged first |
+| B2 | `release/b2-supabase` | #31 → `main` | Ready for review; migration not yet applied |
 | This file | `docs/release-progress` | see PR list | Docs only |
 
-Merge order: #29 and #30 (independent of each other), then #28, then #31.
-GitHub retargets #31 to `main` once B1 merges.
+Next merges: #28 (or close it, since B2 contains it), then #31.
 
 There is no CI. Every check below was run locally.
 
@@ -41,8 +40,8 @@ There is no CI. Every check below was run locally.
     status `whisper`, create project, cross-site request refused, delete
     returns 200 then 404.
 - **B1:** typecheck, lint, 144/144 tests and the build pass.
-- **Stage A merged with B1** (scratch branch): 148/148 tests and the build
-  pass. No conflicts.
+- **`main` after merging #29 and #30:** `npm ci`, typecheck, lint,
+  148/148 tests and the build pass.
 - **B2:** typecheck, lint, 161/161 tests and the build pass.
   - 11 RLS tests run the real migration in PGlite. They fail when the
     policies are weakened (mutation check: 6 of 11 fail).
@@ -71,7 +70,7 @@ There is no CI. Every check below was run locally.
 
 ## Stage A: what is left before testers
 
-1. Founder: approve and merge #29.
+1. Done: #29 merged into `main`.
 2. Founder: create the Testers workspace, its spend limit and one key per
    tester in the Anthropic Console.
 3. Founder: check Anthropic's current API retention and training terms.
