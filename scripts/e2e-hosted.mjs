@@ -96,6 +96,11 @@ try {
   check("old cookie dead after sign-out", (await replay.fetch("/api/projects")).status === 401);
   check("other user still signed in", (await b.fetch("/api/projects")).status === 200);
   check("bogus link refused", (await new Browser().fetch("/auth/confirm?token_hash=nonsense&type=magiclink")).headers.get("location") === "/sign-in?error=link");
+  const settings = await (await b.fetch("/api/settings")).json();
+  check("settings report the hosted version", settings.hosted === true && settings.transcription?.active !== "whisper", JSON.stringify(settings.transcription));
+  const privacy = await new Browser().fetch("/privacy");
+  const privacyText = privacy.status === 200 ? await privacy.text() : "";
+  check("privacy page loads and does not claim zero retention", privacyText.includes("How your data is handled") && privacyText.includes("This is not zero retention"));
   const page = await new Browser().fetch("/sign-in");
   check("sign-in page loads", page.status === 200 && (await page.text()).includes("Email me a sign-in link"));
 } finally {

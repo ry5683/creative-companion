@@ -2,6 +2,9 @@ import { badRequest } from "@/lib/errors";
 import { handle, readForm } from "@/lib/http";
 import { audioTooLarge, maxAudioBytes, transcribeAudio } from "@/lib/voice";
 
+/** AI calls can take a minute or more (and one retry); hosts stop functions sooner by default. */
+export const maxDuration = 300;
+
 type Context = { params: Promise<{ id: string }> };
 
 /**

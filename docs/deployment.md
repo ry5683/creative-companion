@@ -1,0 +1,127 @@
+# Deploying the hosted version (Stage B)
+
+This is the full list of what to set up before the first trial user. Items
+marked **(approval)** cost money, change a live service or publish
+something, so they wait for the founder's go-ahead. No secret values belong
+in this file.
+
+## 1. Accounts and services
+
+| Service | What for | Plan |
+| --- | --- | --- |
+| Vercel | Runs the app | Pro, about $20/month (approval). The free Hobby plan is for non-commercial use only. |
+| Supabase | Accounts, database, photos | Free tier to start. |
+| Anthropic | Drafting | A **separate "Hosted" workspace** with its own monthly spend limit and its own key (approval). |
+| ElevenLabs | Voice-note transcription | An account with enough speech-to-text quota (approval). |
+| Email sender (SMTP) | Sign-in emails | Required (approval), see section 3. |
+
+## 2. Database (done)
+
+Both migrations in `supabase/migrations/` are applied to the project and were
+verified live on 2026-11-23/24:
+
+- `20261124000000_hosted_storage.sql`: documents table, private photos
+  bucket, row-level security.
+- `20261124120000_ai_usage.sql`: AI usage ledger and limits.
+
+To change the AI limits later, run this in the SQL editor:
+`update public.ai_limits set calls_per_user_per_day = 60;`
+
+## 3. Supabase settings (approval)
+
+In the Supabase dashboard for the project:
+
+1. **Authentication → Sign In / Providers:** turn **off** "Allow new users
+   to sign up". Accounts are invite-only (`npm run accounts -- add`). If
+   this stays on, Supabase's own sign-up endpoint can still create
+   accounts, even though the app never does.
+2. **Authentication → URL Configuration:**
+   - Site URL: `https://<your domain>`
+   - Redirect URLs: add `https://<your domain>/auth/confirm`
+3. **Authentication → SMTP (custom SMTP):** required. Supabase's built-in
+   email only delivers to members of your Supabase organisation, at about 2
+   emails an hour, so trial users would never receive their link.
+   - Recommended: a transactional email service with a free tier (for
+     example Resend), sending from a domain you control. The sender needs
+     DNS records on that domain.
+   - Then check **Authentication → Rate Limits**.
+4. **Authentication → Email Templates → Magic Link** (recommended): replace
+   the link with
+   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`.
+   The default link only works in the browser that asked for it, and
+   photographers often open email on their phone. The app accepts both
+   link styles.
+5. Free-tier projects are **paused after a period of inactivity**. Check
+   the dashboard if the app stops responding after a quiet spell.
+
+## 4. Vercel project (approval)
+
+Import the GitHub repository into Vercel and deploy `main` as production.
+
+Environment variables (Production only):
+
+| Variable | Value |
+| --- | --- |
+| `CC_STORAGE` | `supabase` |
+| `NEXT_PUBLIC_SUPABASE_URL` | the project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | the publishable key (`sb_publishable_…`) |
+| `ANTHROPIC_API_KEY` | the **Hosted workspace** key |
+| `CC_CLOUD_TRANSCRIPTION` | `on` |
+| `ELEVENLABS_API_KEY` | the ElevenLabs key |
+| `CC_ALLOWED_HOSTS` | the production domain, e.g. `creative-companion.vercel.app` (comma-separate a custom domain too) |
+| `CC_SITE_URL` | `https://<your domain>` |
+
+Do **not** set these on Vercel:
+- `SUPABASE_SECRET_KEY`: the hosted app never uses it. Keep it on your own
+  computer, for `npm run accounts` and the checks.
+- `CC_TESTING_TOOLS`, `AI_PROVIDER`, `TRANSCRIPTION_PROVIDER`,
+  `CC_DATA_DIR`.
+
+Keep Vercel's Deployment Protection on for preview deployments.
+
+Limits the app already respects:
+- Vercel's 4.5 MB request cap: photos up to 5 MB are resized well below it
+  in the browser, and hosted recordings are capped at 4 MB.
+- Function time: AI routes declare 300 seconds.
+
+## 5. ElevenLabs (approval)
+
+- In the account's settings, make sure recordings are **not** used to train
+  its models. The voice-note notice and `/privacy` say this is set.
+- The app deletes each transcript after use. ElevenLabs keeps backups for
+  up to 30 days, and its debugging and moderation logs may keep request
+  data. The app never claims zero retention.
+
+## 6. After the first deploy: verify
+
+Run from your own computer, with `.env.local` holding the same Supabase
+project and its secret key:
+
+```bash
+CC_E2E_BASE=https://<your domain> npm run e2e:hosted
+```
+
+All checks must pass (23 at the time of writing). The script creates and
+removes two throwaway accounts.
+
+Then by hand, signed in as yourself after `npm run accounts -- add <you>`:
+
+1. A sign-in email arrives, and the link works on a phone and on a laptop.
+2. Create a wedding, add 8–12 photos, details and a note.
+3. Record a voice note of about a minute, then transcribe it.
+4. Generate the narrative (this uses the real Anthropic key), edit,
+   approve, then generate the carousel and blog. Copy and download them.
+5. Sign out and back in: everything is still there.
+6. Delete a throwaway wedding: it is gone.
+7. Click generate twice quickly: the second click says it is still
+   working.
+
+## 7. Adding trial users
+
+```bash
+npm run accounts -- add person@studio.com
+```
+
+Tell them the address of the site and to sign in with that email. To remove
+someone and everything they stored, run
+`npm run accounts -- remove person@studio.com`.

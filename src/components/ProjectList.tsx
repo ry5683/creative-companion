@@ -18,6 +18,7 @@ interface TranscriptionState {
     cloudAllowed: boolean;
   };
   testingTools: boolean;
+  hosted?: boolean;
 }
 
 const ACTIVE_LABEL = {
@@ -207,7 +208,18 @@ export function ProjectList() {
         )}
       </section>
 
-      {transcription && (
+      {transcription?.hosted && (
+        <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
+          <p className="text-sm font-medium text-stone-800">Voice notes</p>
+          <p className="mt-1 text-xs text-stone-500">
+            {transcription.transcription.active === "elevenlabs"
+              ? "Recordings are transcribed by ElevenLabs, a cloud service. The app asks ElevenLabs to delete each one straight away; copies can stay in its backups for up to 30 days. Keep each recording to about three minutes."
+              : "Voice notes are not available right now. You can type your notes instead."}
+          </p>
+        </section>
+      )}
+
+      {transcription && !transcription.hosted && (
         <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="transcription" className="text-sm font-medium text-stone-800">

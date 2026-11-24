@@ -102,6 +102,14 @@ What to expect in this version:
 For development, add `CC_TESTING_TOOLS=on` (fictional creator profiles) and,
 if you want cloud transcription, `CC_CLOUD_TRANSCRIPTION=on` to `.env.local`.
 
+## Hosted version
+
+The same app can run hosted for invited trial users: sign-in by email link,
+each user's data in Supabase behind row-level security, and per-user AI
+limits. Set `CC_STORAGE=supabase`; everything else is in
+[docs/deployment.md](docs/deployment.md). The local version (above and below)
+is unchanged and needs none of it.
+
 ## Run it
 
 Requires Node.js 22 or later.

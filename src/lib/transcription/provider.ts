@@ -56,6 +56,8 @@ export function cloudReady(): boolean {
  * environment overrides the setting (tests and troubleshooting).
  */
 export function transcriptionProviderName(setting: TranscriptionSetting = "auto"): TranscriptionName {
+  // Hosted servers have no Whisper: recordings go to ElevenLabs or nowhere.
+  if (isHosted()) return cloudReady() ? "elevenlabs" : "mock";
   const forced = process.env.TRANSCRIPTION_PROVIDER?.toLowerCase();
   if (forced === "elevenlabs") return cloudTranscriptionAllowed() ? "elevenlabs" : "mock";
   if (forced === "mock" || forced === "whisper") return forced;

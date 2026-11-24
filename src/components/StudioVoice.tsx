@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, jsonRequest } from "@/lib/client";
 import type { BrandVoice, FormatVoice, VoiceProfile, VoiceSample } from "@/lib/types";
+import { StoredWhere } from "./PrivacyNote";
 import { Badge, Button, Card, Hint, inputClass } from "./ui";
 
 interface Reply {
@@ -216,7 +217,7 @@ export function StudioVoice() {
       <Card step={1} title="Writing samples" aside={<Badge tone="neutral">{samples.length} of {MAX_SAMPLES}</Badge>}>
         <Hint>
           Paste three to five pieces your studio has published and is proud of: whole blog posts and Instagram
-          captions. They are stored only on this computer. They are sent to the AI once, to write the profile, and are
+          captions. They are stored only <StoredWhere />. They are sent to the AI once, to write the profile, and are
           never sent when drafting a wedding.
         </Hint>
         <ul className="mt-3 space-y-3">

@@ -11,6 +11,7 @@ import {
 } from "@/lib/recording";
 import { applySuggestion, findNearMisses } from "@/lib/nearMiss";
 import type { NoteTranscription } from "@/lib/types";
+import { OnlyWhen, StoredWhere } from "./PrivacyNote";
 import { Button, Hint, inputClass } from "./ui";
 
 const CONSENT_KEY = "cc-voice-notice-accepted";
@@ -248,11 +249,11 @@ export function VoiceNote({
             <li>
               Your recording is sent to ElevenLabs, a third-party transcription service, to be turned into text.
             </li>
-            <li>This app does not save the audio. Only the transcript you approve is kept, on this computer.</li>
+            <li>This app does not save the audio. Only the transcript you approve is kept, <StoredWhere />.</li>
             <li>
-              ElevenLabs keeps the data it receives for a period under its own privacy policy. This app asks
-              ElevenLabs to delete each transcript straight away, but it cannot confirm that every copy of the audio
-              is removed immediately.
+              This app asks ElevenLabs to delete each transcript, and with it the recording, straight away.
+              ElevenLabs may still keep copies in its backups for up to 30 days, and its debugging and moderation
+              logs may keep data about the request. It is not zero retention.
             </li>
             <li>The ElevenLabs account for this app is set so recordings are not used to train its models.</li>
             <li>Avoid saying anything you would not want a third party to hold. You can always type instead.</li>
@@ -326,8 +327,9 @@ export function VoiceNote({
           )}
           {stage.transcript.remoteTranscriptDeleted === false && (
             <p className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              ElevenLabs did not confirm deleting its copy of this transcript. You can remove it from the history in
-              your ElevenLabs account.
+              ElevenLabs did not confirm deleting its copy of this transcript.{" "}
+              <OnlyWhen hosted={false}>You can remove it from the history in your ElevenLabs account.</OnlyWhen>
+              <OnlyWhen hosted>Tell the person who invited you, so it can be removed.</OnlyWhen>
             </p>
           )}
           <textarea

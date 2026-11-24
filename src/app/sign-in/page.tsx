@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { SignInForm } from "@/components/SignInForm";
 
@@ -13,6 +14,11 @@ export default function SignIn({ searchParams }: Props) {
       <Suspense fallback={<SignInForm />}>
         <Form searchParams={searchParams} />
       </Suspense>
+      <p className="mt-8 text-xs text-stone-500">
+        <Link href="/privacy" className="underline">
+          How your data is handled
+        </Link>
+      </p>
     </main>
   );
 }

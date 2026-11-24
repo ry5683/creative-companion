@@ -3,6 +3,9 @@ import { creatorParam } from "@/lib/creatorParam";
 import { getCreator } from "@/lib/creators";
 import { handle, readJson } from "@/lib/http";
 
+/** AI calls can take a minute or more (and one retry); hosts stop functions sooner by default. */
+export const maxDuration = 300;
+
 /** Writes a voice profile from the saved samples. */
 export const POST = handle(async (request: Request) => {
   const creatorId = creatorParam(request);
