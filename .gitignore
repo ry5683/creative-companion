@@ -49,3 +49,6 @@ next-env.d.ts
 /experiments/*/output/
 /experiments/transcription-compare/recordings/*
 !/experiments/transcription-compare/recordings/README.md
+
+# Tester packages (npm run tester:package)
+creative-companion-*.zip

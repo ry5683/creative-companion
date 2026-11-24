@@ -80,6 +80,9 @@ Setup takes one command and about ten minutes (most of it downloading
 on-device transcription). You need a Mac, [Node.js](https://nodejs.org) LTS
 and, for voice notes, [Homebrew](https://brew.sh).
 
+You will get a zip from the founder and, separately, your own API key.
+Unzip it, open Terminal in the `creative-companion` folder, then:
+
 ```bash
 npm run tester:setup   # once: packages, API key, transcription, build
 npm run tester:start   # every time: opens http://localhost:3000

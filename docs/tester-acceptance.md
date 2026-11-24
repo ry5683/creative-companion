@@ -6,7 +6,15 @@ fail (and what you saw), or skipped.
 
 ## Before you start
 
-- [ ] A monthly spending limit is set in the Anthropic console.
+- [ ] The tester has their own API key, not yours. In the Anthropic Console:
+      create a workspace named "Testers", set its monthly spend limit (for
+      example $50), then create one key per tester inside it, named after
+      the tester. The limit caps only that workspace, and revoking one
+      tester's key does not affect anyone else.
+- [ ] The key reaches the tester separately from the zip, through a
+      password manager share or in person, not in email or chat.
+- [ ] The app was packaged with `npm run tester:package` (a zip of the
+      committed code, with no keys or projects in it).
 - [ ] Chrome is installed.
 - [ ] Photos are exported from Lightroom as JPEG (PNG and WebP also work;
       HEIC straight from an iPhone does not).
@@ -43,7 +51,11 @@ fail (and what you saw), or skipped.
       lost. Turn Wi-Fi back on and the retry works.
 - [ ] Create a throwaway project, then delete it: it disappears.
 
-## 4. Ask the tester (after they have used it on their own)
+## 4. Afterwards
+
+- [ ] When testing ends, revoke the tester's key in the Console.
+
+## 5. Ask the tester (after they have used it on their own)
 
 1. Would you post the blog draft with only light edits? What did you change?
 2. Where did the app slow you down or confuse you?
