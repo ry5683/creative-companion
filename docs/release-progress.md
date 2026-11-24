@@ -25,7 +25,7 @@ Last updated: 2026-11-23
 | Stage A | `release/tester-build` | #29 → `main` | **Merged 2026-11-23** |
 | B1 | `release/b1-storage` | #30 → `main` | **Merged 2026-11-23** |
 | Env template | `chore/env-supabase` | #28 → `main` | Ready. Also included in B2, so merge it or close it |
-| B2 | `release/b2-supabase` | #31 → `main` | Ready for review; migration not yet applied |
+| B2 | `release/b2-supabase` | #31 → `main` | Migration applied live and verified; awaiting merge approval |
 | This file | `docs/release-progress` | see PR list | Docs only |
 
 Next merges: #28 (or close it, since B2 contains it), then #31.
@@ -45,6 +45,13 @@ There is no CI. Every check below was run locally.
 - **B2:** typecheck, lint, 161/161 tests and the build pass.
   - 11 RLS tests run the real migration in PGlite. They fail when the
     policies are weakened (mutation check: 6 of 11 fail).
+- **B2 live (2026-11-23):** the migration was applied to the Supabase project
+  via the SQL editor. `CC_LIVE_SUPABASE=1 npx vitest run
+  tests/live-supabase.test.ts` (with `.env.local` loaded) passes 6/6 with two
+  real throwaway accounts: isolation in both directions, signed-out callers
+  get nothing, no public URLs, type and size limits, complete photo
+  deletion. Checked in SQL afterwards: nothing left over, RLS on, 8
+  policies present, `anon` has no grants.
 
 ## Decisions
 
@@ -84,9 +91,7 @@ There is no CI. Every check below was run locally.
 
 ## Stage B: next steps
 
-- **B2 (needs approval):** apply the migration to the Supabase project,
-  with `supabase db push` or by pasting it into the SQL editor. Then
-  repeat the isolation checks with two real accounts.
+- **B2:** applied to the live project and verified. Awaiting approval to merge #31.
 - **B3, auth:**
   - Magic links via `@supabase/ssr` cookies.
   - In `handle()`: validate the session server-side with `auth.getUser()`,
@@ -112,6 +117,13 @@ There is no CI. Every check below was run locally.
   - The end-to-end checklist.
 
 ## Known risks
+
+- **Supabase's CDN serves deleted or replaced photos from cache** (found
+  live). The app avoids it by sending a fresh `cacheNonce` on every read.
+  Any future signed-URL photo delivery must handle it too.
+- The secret key has no grant on `documents`: this project does not
+  auto-grant new tables to `service_role`. Admin tasks on that table use
+  the SQL editor, or need an explicit grant.
 
 - A signed-in user can edit their own rows directly with the publishable
   key, bypassing app validation. The impact stays within their own data,
