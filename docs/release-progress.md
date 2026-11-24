@@ -28,10 +28,12 @@ Last updated: 2026-11-24
 | B2 | `release/b2-supabase` | #31 → `main` | **Merged 2026-11-23**; migration live |
 | B3 | `release/b3-auth` | #33 → `main` | **Merged 2026-11-24** |
 | B4 | `release/b4-limits` | #34 → `main` | **Merged 2026-11-24** |
-| B5 prep | `release/b5-deploy` | #35 → `main` | Ready; awaiting merge approval. Nothing deployed |
+| B5 prep | `release/b5-deploy` | #35 → `main` | **Merged 2026-11-24**. Nothing deployed |
 | This file | `docs/release-progress` | #32 | Docs only |
 
-Next: merge #35, then the approval list in `docs/release-readiness.md`, which arrives with #35.
+All engineering PRs are merged. Next: the founder's approval list in
+`docs/release-readiness.md`, then the deploy and its checks in
+`docs/deployment.md`.
 
 There is no CI. Every check below was run locally.
 
@@ -152,8 +154,9 @@ There is no CI. Every check below was run locally.
   `e2e:hosted` passes 23/23, and the live storage tests pass 6/6.
 - **B4:** done. On `main` after the merge: 198 tests pass, `e2e:hosted`
   passes 23/23, and the live tests pass 8/8.
-- **B5:** prep is in #35. After the merge, follow `docs/deployment.md`.
-  The items below are now in that guide.
+- **B5:** prep merged. On `main`: 202 tests pass, `e2e:hosted` passes
+  25/25, and the live tests pass 8/8. Deployment waits on the approvals in
+  `docs/deployment.md`.
 - **B5, Supabase configuration (needs approval):**
   - Turn off "Allow new users to sign up".
   - Set the Site URL and the redirect URL `https://<site>/auth/confirm`.
