@@ -26,10 +26,10 @@ Last updated: 2026-11-24
 | B1 | `release/b1-storage` | #30 → `main` | **Merged 2026-11-23** |
 | Env template | `chore/env-supabase` | #28 → `main` | **Merged** (came in with B2) |
 | B2 | `release/b2-supabase` | #31 → `main` | **Merged 2026-11-23**; migration live |
-| B3 | `release/b3-auth` | #33 → `main` | Live-verified; awaiting merge approval |
+| B3 | `release/b3-auth` | #33 → `main` | **Merged 2026-11-24** |
 | This file | `docs/release-progress` | #32 | Docs only |
 
-Next: merge #33 (B3), then B4.
+Next: B4.
 
 There is no CI. Every check below was run locally.
 
@@ -114,7 +114,8 @@ There is no CI. Every check below was run locally.
 - **B2:** done. Merged, and the migration is live. On `main` after the
   merge: 166 tests pass (6 live tests skipped by default), and the live
   tests pass 6/6.
-- **B3:** done in #33, awaiting merge.
+- **B3:** done. On `main` after the merge: 175 tests pass,
+  `e2e:hosted` passes 23/23, and the live storage tests pass 6/6.
 - **B4, usage and reliability:**
   - A usage table that only the server writes, with per-user daily limits
     reserved before the AI call so concurrent requests count.
