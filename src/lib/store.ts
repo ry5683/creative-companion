@@ -1,13 +1,15 @@
-import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { badRequest, notFound } from "./errors";
+import { getStorage } from "./storage";
 import type { Photo, Project, ProjectSummary } from "./types";
 
+export { dataDir, writeJsonAtomic } from "./storage";
+
 /**
- * Local, single-user storage: one JSON file per project plus a folder of
- * uploaded photos. Everything lives under a git-ignored data directory.
- * This file is the only place that knows how projects are persisted.
+ * Projects and their photos: one JSON document per project plus its
+ * uploaded photos, kept through the storage interface (./storage). Locally
+ * that is a git-ignored data folder.
  */
 
 const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -21,46 +23,24 @@ const EXTENSIONS: Record<string, string> = {
 export const MAX_PHOTOS = 12;
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
-export function dataDir(): string {
-  return path.resolve(/* turbopackIgnore: true */ process.env.CC_DATA_DIR ?? "data");
-}
-
 function assertId(id: string, what: string): void {
   if (!ID_PATTERN.test(id)) throw notFound(what);
 }
 
-function projectFile(id: string): string {
+function projectKey(id: string): string {
   assertId(id, "Project");
-  return path.join(dataDir(), "projects", `${id}.json`);
+  return `projects/${id}.json`;
 }
 
-function photoDir(projectId: string): string {
+function photoPrefix(projectId: string): string {
   assertId(projectId, "Project");
-  return path.join(dataDir(), "uploads", projectId);
-}
-
-export async function writeJsonAtomic(file: string, value: unknown): Promise<void> {
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const temp = `${file}.${randomUUID()}.tmp`;
-  await fs.writeFile(temp, JSON.stringify(value, null, 2), "utf8");
-  await fs.rename(temp, file);
+  return `uploads/${projectId}`;
 }
 
 export async function listProjects(): Promise<ProjectSummary[]> {
-  const dir = path.join(dataDir(), "projects");
-  let names: string[];
-  try {
-    names = await fs.readdir(dir);
-  } catch {
-    return [];
-  }
   const summaries: ProjectSummary[] = [];
-  for (const name of names) {
-    if (!name.endsWith(".json")) continue;
+  for (const project of await getStorage().listJson<Project>("projects")) {
     try {
-      const project = JSON.parse(
-        await fs.readFile(path.join(dir, name), "utf8"),
-      ) as Project;
       summaries.push({
         id: project.id,
         name: project.name,
@@ -69,21 +49,16 @@ export async function listProjects(): Promise<ProjectSummary[]> {
         creatorId: project.creatorId ?? "studio",
       });
     } catch {
-      // Skip unreadable files so one bad file cannot hide the others.
+      // Skip malformed documents so one bad project cannot hide the others.
     }
   }
   return summaries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 export async function getProject(id: string): Promise<Project> {
-  try {
-    return JSON.parse(await fs.readFile(projectFile(id), "utf8")) as Project;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      throw notFound("Project");
-    }
-    throw error;
-  }
+  const project = await getStorage().readJson<Project>(projectKey(id));
+  if (!project) throw notFound("Project");
+  return project;
 }
 
 export async function createProject(name: string, creatorId?: string): Promise<Project> {
@@ -103,7 +78,7 @@ export async function createProject(name: string, creatorId?: string): Promise<P
     blog: null,
     ...(creatorId && creatorId !== "studio" ? { creatorId } : {}),
   };
-  await writeJsonAtomic(projectFile(project.id), project);
+  await getStorage().writeJson(projectKey(project.id), project);
   return project;
 }
 
@@ -121,7 +96,7 @@ export async function updateProject(
       const project = await getProject(id);
       await change(project);
       project.updatedAt = new Date().toISOString();
-      await writeJsonAtomic(projectFile(id), project);
+      await getStorage().writeJson(projectKey(id), project);
       return project;
     });
   queues.set(id, next);
@@ -134,8 +109,8 @@ export async function updateProject(
 
 export async function deleteProject(id: string): Promise<void> {
   await getProject(id);
-  await fs.rm(projectFile(id), { force: true });
-  await fs.rm(photoDir(id), { recursive: true, force: true });
+  await getStorage().remove(projectKey(id));
+  await getStorage().removeAll(photoPrefix(id));
 }
 
 export async function addPhoto(
@@ -154,8 +129,7 @@ export async function addPhoto(
     if (project.photos.length >= MAX_PHOTOS) {
       throw badRequest(`A project can hold up to ${MAX_PHOTOS} photos.`);
     }
-    await fs.mkdir(photoDir(projectId), { recursive: true });
-    await fs.writeFile(path.join(photoDir(projectId), fileName), file.bytes);
+    await getStorage().writeBlob(`${photoPrefix(projectId)}/${fileName}`, file.bytes, file.mimeType);
     const photo: Photo = {
       id,
       fileName,
@@ -176,7 +150,8 @@ export async function readPhoto(
   const project = await getProject(projectId);
   const photo = project.photos.find((p) => p.id === photoId);
   if (!photo) throw notFound("Photo");
-  const bytes = await fs.readFile(path.join(photoDir(projectId), photo.fileName));
+  const bytes = await getStorage().readBlob(`${photoPrefix(projectId)}/${photo.fileName}`);
+  if (!bytes) throw notFound("Photo");
   return { bytes, photo };
 }
 
@@ -193,6 +168,6 @@ export async function removePhoto(
         if (slide.photoId === photoId) slide.photoId = null;
       }
     }
-    await fs.rm(path.join(photoDir(projectId), photo.fileName), { force: true });
+    await getStorage().remove(`${photoPrefix(projectId)}/${photo.fileName}`);
   });
 }

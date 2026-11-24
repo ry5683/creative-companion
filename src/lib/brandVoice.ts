@@ -1,10 +1,8 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { AppError, badRequest } from "./errors";
 import { getProvider, type AIProvider } from "./ai/provider";
-import { DEFAULT_CREATOR_ID, creatorDir } from "./creators";
-import { dataDir, writeJsonAtomic } from "./store";
+import { DEFAULT_CREATOR_ID, creatorKey } from "./creators";
+import { getStorage } from "./storage";
 import type { BrandVoice, DraftKind, FormatVoice, SampleKind, VoiceProfile, VoiceSample } from "./types";
 
 /**
@@ -30,30 +28,25 @@ const EMPTY: BrandVoice = {
 };
 
 /** The default creator keeps the original studio.json so existing data still works. */
-const voiceFile = (creatorId: string) =>
-  creatorId === DEFAULT_CREATOR_ID ? path.join(dataDir(), "studio.json") : path.join(creatorDir(creatorId), "voice.json");
+const voiceKey = (creatorId: string) =>
+  creatorId === DEFAULT_CREATOR_ID ? "studio.json" : `${creatorKey(creatorId)}/voice.json`;
 
 const queues = new Map<string, Promise<unknown>>();
 
 export async function getBrandVoice(creatorId: string = DEFAULT_CREATOR_ID): Promise<BrandVoice> {
-  try {
-    const saved = JSON.parse(await fs.readFile(voiceFile(creatorId), "utf8")) as Partial<BrandVoice>;
-    return { ...structuredClone(EMPTY), ...saved };
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return structuredClone(EMPTY);
-    throw error;
-  }
+  const saved = await getStorage().readJson<Partial<BrandVoice>>(voiceKey(creatorId));
+  return { ...structuredClone(EMPTY), ...(saved ?? {}) };
 }
 
 function updateBrandVoice(creatorId: string, change: (voice: BrandVoice) => void): Promise<BrandVoice> {
-  const file = voiceFile(creatorId);
-  const next = (queues.get(file) ?? Promise.resolve()).then(async () => {
+  const key = voiceKey(creatorId);
+  const next = (queues.get(key) ?? Promise.resolve()).then(async () => {
     const voice = await getBrandVoice(creatorId);
     change(voice);
-    await writeJsonAtomic(file, voice);
+    await getStorage().writeJson(key, voice);
     return voice;
   });
-  queues.set(file, next.catch(() => undefined));
+  queues.set(key, next.catch(() => undefined));
   return next;
 }
 

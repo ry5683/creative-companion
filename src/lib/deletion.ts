@@ -1,7 +1,7 @@
-import { promises as fs } from "node:fs";
-import { DEFAULT_CREATOR_ID, assertCreatorId, creatorDir, creatorOf, getCreator, removeFromRegistry } from "./creators";
+import { DEFAULT_CREATOR_ID, assertCreatorId, creatorKey, creatorOf, getCreator, removeFromRegistry } from "./creators";
 import { AppError, badRequest } from "./errors";
 import { forgetProjects, getLearning, mentionedProjects } from "./learning";
+import { getStorage } from "./storage";
 import { deleteProject, getProject, listProjects } from "./store";
 
 /**
@@ -62,6 +62,6 @@ export async function deleteCreator(id: string): Promise<void> {
   }
   // Files first, then the list entry: if removing the files fails, the
   // creator is still listed and can be deleted again.
-  await fs.rm(creatorDir(id), { recursive: true, force: true });
+  await getStorage().removeAll(creatorKey(id));
   await removeFromRegistry(id);
 }

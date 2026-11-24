@@ -1,8 +1,7 @@
-import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { badRequest, notFound } from "./errors";
-import { dataDir, writeJsonAtomic } from "./store";
+import { dataDir, getStorage } from "./storage";
 import type { Creator, Project } from "./types";
 
 /**
@@ -25,16 +24,21 @@ const DEFAULT_CREATOR: Creator = {
   createdAt: "1970-01-01T00:00:00.000Z",
 };
 
-const registryFile = () => path.join(dataDir(), "creators.json");
+const REGISTRY = "creators.json";
 
 export function assertCreatorId(id: string): string {
   if (!ID_PATTERN.test(id)) throw notFound("Creator");
   return id;
 }
 
-/** The folder for one creator's learning data. */
+/** The storage prefix for one creator's brand voice and learning data. */
+export function creatorKey(id: string): string {
+  return `creators/${assertCreatorId(id)}`;
+}
+
+/** Where that data sits on disk with local storage (tests and experiments). */
 export function creatorDir(id: string): string {
-  return path.join(dataDir(), "creators", assertCreatorId(id));
+  return path.join(dataDir(), creatorKey(id));
 }
 
 export function creatorOf(project: Pick<Project, "creatorId">): string {
@@ -42,12 +46,7 @@ export function creatorOf(project: Pick<Project, "creatorId">): string {
 }
 
 async function readRegistry(): Promise<Creator[]> {
-  try {
-    return JSON.parse(await fs.readFile(registryFile(), "utf8")) as Creator[];
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw error;
-  }
+  return (await getStorage().readJson<Creator[]>(REGISTRY)) ?? [];
 }
 
 export async function listCreators(): Promise<Creator[]> {
@@ -76,7 +75,7 @@ export function createCreator(input: { name: unknown; fictional?: unknown }): Pr
       fictional: input.fictional !== false,
       createdAt: new Date().toISOString(),
     };
-    await writeJsonAtomic(registryFile(), [...saved, creator]);
+    await getStorage().writeJson(REGISTRY, [...saved, creator]);
     return creator;
   });
   queue = next.catch(() => undefined);
@@ -87,7 +86,7 @@ export function createCreator(input: { name: unknown; fictional?: unknown }): Pr
 export function removeFromRegistry(id: string): Promise<void> {
   const next = queue.then(async () => {
     const saved = await readRegistry();
-    await writeJsonAtomic(registryFile(), saved.filter((c) => c.id !== id));
+    await getStorage().writeJson(REGISTRY, saved.filter((c) => c.id !== id));
   });
   queue = next.catch(() => undefined);
   return next;

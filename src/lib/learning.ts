@@ -1,11 +1,10 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { listComponents } from "./components";
 import { SIMILAR, similarity, suggestScope } from "./scope";
-import { creatorDir, creatorOf, getCreator } from "./creators";
+import { creatorKey, creatorOf, getCreator } from "./creators";
 import { badRequest, notFound } from "./errors";
-import { getProject, listProjects, updateProject, writeJsonAtomic } from "./store";
+import { getStorage } from "./storage";
+import { getProject, listProjects, updateProject } from "./store";
 import type {
   ContextSource,
   CreatorLearning,
@@ -39,30 +38,25 @@ const EMPTY: CreatorLearning = { preferences: [], events: [] };
 const MAX_EVENTS = 5000;
 const MAX_TEXT = 1000;
 
-const learningFile = (creatorId: string) => path.join(creatorDir(creatorId), "learning.json");
+const learningKey = (creatorId: string) => `${creatorKey(creatorId)}/learning.json`;
 
 export async function getLearning(creatorId: string): Promise<CreatorLearning> {
-  try {
-    const saved = JSON.parse(await fs.readFile(learningFile(creatorId), "utf8")) as Partial<CreatorLearning>;
-    return { ...structuredClone(EMPTY), ...saved };
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return structuredClone(EMPTY);
-    throw error;
-  }
+  const saved = await getStorage().readJson<Partial<CreatorLearning>>(learningKey(creatorId));
+  return { ...structuredClone(EMPTY), ...(saved ?? {}) };
 }
 
 const queues = new Map<string, Promise<unknown>>();
 
 export function updateLearning<T>(creatorId: string, change: (learning: CreatorLearning) => T): Promise<T> {
-  const file = learningFile(creatorId);
-  const next = (queues.get(file) ?? Promise.resolve()).then(async () => {
+  const key = learningKey(creatorId);
+  const next = (queues.get(key) ?? Promise.resolve()).then(async () => {
     const learning = await getLearning(creatorId);
     const result = change(learning);
     learning.events = learning.events.slice(-MAX_EVENTS);
-    await writeJsonAtomic(file, learning);
+    await getStorage().writeJson(key, learning);
     return result;
   });
-  queues.set(file, next.catch(() => undefined));
+  queues.set(key, next.catch(() => undefined));
   return next;
 }
 
