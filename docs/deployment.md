@@ -9,7 +9,7 @@ in this file.
 
 | Service | What for | Plan |
 | --- | --- | --- |
-| Vercel | Runs the app | Pro, about $20/month (approval). The free Hobby plan is for non-commercial use only. |
+| Vercel | Runs the app | Pro, about $20/month (approval). The free Hobby plan is for non-commercial use only. Currently on Hobby for a single free tester, by the founder's decision (see release-progress.md); move to Pro before any commercial use. |
 | Supabase | Accounts, database, photos | Free tier to start. |
 | Anthropic | Drafting | A **separate "Hosted" workspace** with its own monthly spend limit and its own key (approval). |
 | ElevenLabs | Voice-note transcription | An account with enough speech-to-text quota (approval). |

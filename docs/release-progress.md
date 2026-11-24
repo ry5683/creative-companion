@@ -9,7 +9,7 @@ Last updated: 2026-11-24
 
 - **Stage A, local tester build:** 1–3 trusted testers on their own Macs.
 - **Stage B, hosted V1:** 10–20 trial users. Supabase magic-link sign-in,
-  Vercel Pro (about $20/month, only once approved), Supabase free tier, one
+  Vercel (planned Pro; running on Hobby for now, see Decisions), Supabase free tier, one
   JSON document per project, photos in a private bucket, ElevenLabs for
   hosted transcription.
   - B1: storage interface
@@ -30,10 +30,13 @@ Last updated: 2026-11-24
 | B4 | `release/b4-limits` | #34 → `main` | **Merged 2026-11-24** |
 | B5 prep | `release/b5-deploy` | #35 → `main` | **Merged 2026-11-24**. Nothing deployed |
 | This file | `docs/release-progress` | #32 | Docs only |
+| Deploy record | `docs/deploy-record` | this PR | Docs only |
 
-All engineering PRs are merged. Next: the founder's approval list in
-`docs/release-readiness.md`, then the deploy and its checks in
-`docs/deployment.md`.
+All engineering PRs are merged. **The hosted version is deployed** at
+`https://creative-companion.app` (Vercel Hobby, 2026-11-24), and the
+automated live checks pass. See "Deployment" below. V1 is not released:
+the hand checks and the UI pass come first, then inviting the first
+photographer.
 
 There is no CI. Every check below was run locally.
 
@@ -80,6 +83,37 @@ There is no CI. Every check below was run locally.
 
 - **B5 prep (2026-11-24):** typecheck, lint, 202 tests and the build pass.
   `e2e:hosted` passes 25/25, including the hosted settings and `/privacy`.
+
+## Deployment (2026-11-24)
+
+Set up by the founder, checked from here where possible:
+
+| Item | State | How it was checked |
+| --- | --- | --- |
+| Domain `creative-companion.app` | Bought at Hostinger; DNS at Hostinger | Public DNS lookup |
+| Email: Resend with custom SMTP in Supabase | Domain verified (DKIM, SPF via `send`/`rsend`, DMARC `p=none`) | A real sign-in email reached the founder's inbox (not spam) |
+| Supabase: new sign-ups off | Done | `/auth/v1/settings` reports `disable_signup: true` |
+| Supabase: magic-link template (`token_hash` style) | Saved | Not checkable from outside; used by the first real sign-in |
+| Supabase: Site URL and `/auth/confirm` redirect | Saved | `e2e:hosted` sign-in links work |
+| Anthropic: Hosted ($50/month) and Testers ($20/month) workspaces, one key each | Done | Founder's screenshots |
+| ElevenLabs: plan, key, training opt-out | Done | Screenshot: "Improve the models" is off |
+| Vercel Hobby project, 8 environment variables | Deployed from `main` | Screenshot of the variable names; site reports hosted mode |
+| Apex and `www` DNS pointed at Vercel | Valid configuration, HTTPS | Vercel dashboard; `curl` |
+
+Live checks against `https://creative-companion.app`:
+- `CC_E2E_BASE=https://creative-companion.app npm run e2e:hosted` passes
+  **25/25**. Settings report ElevenLabs ready.
+- Signed out, `/api/projects` returns 401. The `….vercel.app` address
+  returns 403 (not in `CC_ALLOWED_HOSTS`).
+
+Notes:
+- The two `NEXT_PUBLIC_` variables were saved as type "Secret" on
+  Vercel. They are public by design; the build still received them. If a
+  later build loses them, re-add both as "Config".
+- Variables apply to Production and Preview. Previews are harmless: their
+  addresses are not in `CC_ALLOWED_HOSTS`, so their API refuses requests.
+- Anthropic credit balance was about $5 at deploy time. Top it up before
+  real use; spend limits are only a ceiling.
 
 ## Provider facts (checked 2026-11-24, from the providers' own docs)
 
@@ -128,6 +162,16 @@ There is no CI. Every check below was run locally.
   template; open the link in the same browser) and `?token_hash=` (the
   recommended template; works in any browser). Its redirect is relative,
   so it never changes host.
+- **Hosting on Vercel Hobby, for now (founder's decision, 2026-11-24).**
+  Pro was not available. With one photographer using it for free, the
+  founder judged the trial non-commercial. Vercel's terms limit Hobby to
+  non-commercial use and let Vercel end Hobby projects without notice; all
+  data is in Supabase, so nothing would be lost. Move to Pro before
+  charging anyone or widening the trial. Render (about $7/month) was the
+  best-fitting alternative; Fly.io and Railway reportedly cut off requests
+  silent for 60 seconds, which breaks draft generation as built.
+- **Hosted, not Stage A, for the first photographer:** they are not
+  comfortable with Terminal, which Stage A needs.
 - **Pinned dependencies:** `@supabase/ssr` 0.12.7; `@supabase/supabase-js` 2.119.0 and
   `@electric-sql/pglite` 0.5.16 (test only).
 
@@ -146,6 +190,20 @@ There is no CI. Every check below was run locally.
 5. Stage A is ready only when step 4 passes.
 
 ## Stage B: next steps
+
+Now (after the deploy):
+1. Founder: top up Anthropic credit.
+2. Founder, signed in as themself on the live site: the hand checks in
+   `docs/deployment.md` section 6 (sign-in on phone and laptop, a voice
+   note, one real generation, sign out and in, delete, double-click
+   generate).
+3. UI polish pass, reviewed on the live site: first-visit guidance, plain
+   wording, phone layout, waiting states, errors. Known item: the
+   "only answers requests … on this computer" error and other local
+   wording read oddly on the website.
+4. Invite the photographer: `npm run accounts -- add <email>`.
+
+History:
 
 - **B2:** done. Merged, and the migration is live. On `main` after the
   merge: 166 tests pass (6 live tests skipped by default), and the live

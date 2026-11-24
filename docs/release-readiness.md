@@ -1,8 +1,12 @@
 # V1 release readiness (pre-deployment)
 
-Status on 2026-11-24. **V1 is not released.** The hosted version has not been
-deployed, and Stage A has not been run on a tester's Mac. This report says
-what is verified and what is left.
+Status on 2026-11-24. **V1 is not released.** The hosted version is deployed
+at `https://creative-companion.app` (Vercel Hobby) and passes the automated
+live checks (`e2e:hosted` 25/25 against the real site), but the hand checks
+in `deployment.md` section 6 are still to do and no trial user is invited.
+Stage A has not been run on a tester's Mac. See `release-progress.md`,
+"Deployment", for what was set up and how it was checked. The sections
+below were written before the deploy.
 
 ## Features verified
 
