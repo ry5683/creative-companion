@@ -24,11 +24,11 @@ Last updated: 2026-11-23
 | --- | --- | --- | --- |
 | Stage A | `release/tester-build` | #29 → `main` | **Merged 2026-11-23** |
 | B1 | `release/b1-storage` | #30 → `main` | **Merged 2026-11-23** |
-| Env template | `chore/env-supabase` | #28 → `main` | Ready. Also included in B2, so merge it or close it |
-| B2 | `release/b2-supabase` | #31 → `main` | Migration applied live and verified; awaiting merge approval |
+| Env template | `chore/env-supabase` | #28 → `main` | **Merged** (came in with B2) |
+| B2 | `release/b2-supabase` | #31 → `main` | **Merged 2026-11-23**; migration live |
 | This file | `docs/release-progress` | see PR list | Docs only |
 
-Next merges: #28 (or close it, since B2 contains it), then #31.
+All code PRs so far are merged. Next up: B3.
 
 There is no CI. Every check below was run locally.
 
@@ -91,7 +91,9 @@ There is no CI. Every check below was run locally.
 
 ## Stage B: next steps
 
-- **B2:** applied to the live project and verified. Awaiting approval to merge #31.
+- **B2:** done. Merged, and the migration is live. On `main` after the
+  merge: 166 tests pass (6 live tests skipped by default), and the live
+  tests pass 6/6.
 - **B3, auth:**
   - Magic links via `@supabase/ssr` cookies.
   - In `handle()`: validate the session server-side with `auth.getUser()`,
