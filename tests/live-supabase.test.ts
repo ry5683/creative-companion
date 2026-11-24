@@ -116,6 +116,37 @@ describe.skipIf(!live)("live Supabase isolation", () => {
     expect(big.error).not.toBeNull();
   }, 60_000);
 
+  it("lets only one of many simultaneous AI calls through, per user", async () => {
+    const attempts = await Promise.all(Array.from({ length: 6 }, () => a.db.rpc("start_ai_call", { p_kind: "narrative" })));
+    const started = attempts.filter((r) => !r.error);
+    expect(started).toHaveLength(1);
+    expect(attempts.filter((r) => r.error?.message.includes("cc_busy"))).toHaveLength(5);
+    // Another user is not blocked by it.
+    const other = await b.db.rpc("start_ai_call", { p_kind: "revise" });
+    expect(other.error).toBeNull();
+    await b.db.rpc("finish_ai_call", { p_id: other.data, p_outcome: "ok" });
+    // Finishing frees the user for their next call.
+    await a.db.rpc("finish_ai_call", { p_id: started[0].data, p_outcome: "ok", p_input_tokens: 10, p_output_tokens: 5 });
+    const next = await a.db.rpc("start_ai_call", { p_kind: "narrative" });
+    expect(next.error).toBeNull();
+    await a.db.rpc("finish_ai_call", { p_id: next.data, p_outcome: "failed" });
+  });
+
+  it("shows each user only their own AI calls, and lets nobody write, refund or read the limits", async () => {
+    const mine = await a.db.from("ai_calls").select("kind, outcome");
+    expect(mine.data).toEqual(expect.arrayContaining([{ kind: "narrative", outcome: "ok" }, { kind: "narrative", outcome: "failed" }]));
+    expect((await b.db.from("ai_calls").select("user_id")).data?.every((r) => r.user_id === b.id)).toBe(true);
+    expect((await a.db.from("ai_calls").insert({ user_id: a.id, kind: "x" })).error).not.toBeNull();
+    const del = await a.db.from("ai_calls").delete().eq("user_id", a.id).select();
+    expect(del.error !== null || (del.data ?? []).length === 0).toBe(true);
+    const upd = await a.db.from("ai_calls").update({ started_at: "2000-01-01T00:00:00Z" }).eq("user_id", a.id).select();
+    expect(upd.error !== null || (upd.data ?? []).length === 0).toBe(true);
+    expect((await a.db.from("ai_limits").select("*")).data ?? []).toEqual([]);
+    const anon = createClient(URL, PUBLISHABLE, noSession);
+    expect((await anon.rpc("start_ai_call", { p_kind: "narrative" })).error).not.toBeNull();
+    expect((await anon.from("ai_calls").select("*")).data ?? []).toEqual([]);
+  });
+
   it("deletes a project's photos completely", async () => {
     await a.storage.writeBlob(`uploads/${project}/c.jpg`, JPEG, "image/jpeg");
     await a.storage.removeAll(`uploads/${project}`);
