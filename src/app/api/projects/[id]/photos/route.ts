@@ -1,17 +1,13 @@
 import { badRequest } from "@/lib/errors";
-import { handle } from "@/lib/http";
-import { addPhoto } from "@/lib/store";
+import { handle, readForm } from "@/lib/http";
+import { MAX_PHOTO_BYTES, addPhoto } from "@/lib/store";
 
 type Context = { params: Promise<{ id: string }> };
 
 export const POST = handle(async (request: Request, { params }: Context) => {
   const { id } = await params;
-  let form: FormData;
-  try {
-    form = await request.formData();
-  } catch {
-    throw badRequest("Send the photo as a file upload.");
-  }
+  // The photo plus a little room for the form around it.
+  const form = await readForm(request, MAX_PHOTO_BYTES + 64 * 1024, "That photo is too large. Photos can be up to 5 MB.");
   const file = form.get("photo");
   if (!(file instanceof File)) throw badRequest("No photo was attached.");
   const project = await addPhoto(id, {

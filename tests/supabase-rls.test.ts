@@ -186,3 +186,83 @@ describe("photos bucket", () => {
     ).rejects.toThrow(/row-level security/);
   });
 });
+
+describe("AI usage limits", () => {
+  const start = (caller: Caller, kind = "narrative") =>
+    as<{ id: string }>(caller, `select public.start_ai_call($1) as id`, [kind]).then((r) => r.rows[0].id);
+  const finish = (caller: Caller, id: string, outcome = "ok") =>
+    as(caller, `select public.finish_ai_call($1, $2, 100, 50)`, [id, outcome]);
+
+  beforeEach(async () => {
+    await db.exec(`delete from public.ai_calls;
+      update public.ai_limits set calls_per_user_per_day = 40, calls_per_day_total = 400, running_per_user = 1, stale_after = interval '5 minutes';`);
+  });
+
+  it("records a user's calls where only they can see them", async () => {
+    const id = await start(alice);
+    await finish(alice, id);
+    const mine = await as(alice, `select kind, outcome, input_tokens from public.ai_calls`);
+    expect(mine.rows).toEqual([{ kind: "narrative", outcome: "ok", input_tokens: 100 }]);
+    expect((await as(bob, `select * from public.ai_calls`)).rows).toEqual([]);
+  });
+
+  it("allows one running call per user, so a double click or parallel request is refused", async () => {
+    const first = await start(alice);
+    await expect(start(alice)).rejects.toThrow(/cc_busy/);
+    await start(bob).then((id) => finish(bob, id));
+    await finish(alice, first);
+    await expect(start(alice)).resolves.toBeTruthy();
+  });
+
+  it("stops blocking after a call is stuck past stale_after, but still counts it", async () => {
+    await db.query(`insert into public.ai_calls (user_id, kind, started_at) values ($1, 'narrative', now() - interval '10 minutes')`, [ALICE]);
+    await db.exec(`update public.ai_limits set calls_per_user_per_day = 2`);
+    const id = await start(alice);
+    await finish(alice, id);
+    await expect(start(alice)).rejects.toThrow(/cc_daily_limit/);
+  });
+
+  it("enforces the per-user daily limit, counting failed calls, without affecting others", async () => {
+    await db.exec(`update public.ai_limits set calls_per_user_per_day = 3`);
+    for (const outcome of ["ok", "failed", "ok"]) await finish(alice, await start(alice), outcome);
+    await expect(start(alice)).rejects.toThrow(/cc_daily_limit/);
+    await expect(start(bob)).resolves.toBeTruthy();
+    await db.exec(`update public.ai_calls set started_at = now() - interval '25 hours' where user_id = '${ALICE}'`);
+    await expect(start(alice)).resolves.toBeTruthy();
+  });
+
+  it("enforces the site-wide daily ceiling", async () => {
+    await db.exec(`update public.ai_limits set calls_per_day_total = 2`);
+    await finish(alice, await start(alice));
+    await finish(bob, await start(bob));
+    await expect(start(alice)).rejects.toThrow(/cc_site_limit/);
+    await expect(start(bob)).rejects.toThrow(/cc_site_limit/);
+  });
+
+  it("cannot be written, refunded or reset directly, and limits cannot be read or changed", async () => {
+    const id = await start(alice);
+    await finish(alice, id);
+    await expect(as(alice, `insert into public.ai_calls (user_id, kind) values ($1, 'x')`, [ALICE])).rejects.toThrow(/permission denied/);
+    await expect(as(alice, `delete from public.ai_calls`)).rejects.toThrow(/permission denied/);
+    await expect(as(alice, `update public.ai_calls set started_at = now() - interval '2 days'`)).rejects.toThrow(/permission denied/);
+    await expect(as(alice, `select * from public.ai_limits`)).rejects.toThrow(/permission denied/);
+    await expect(as(alice, `update public.ai_limits set calls_per_user_per_day = 9999`)).rejects.toThrow(/permission denied/);
+    // Finishing again, or finishing someone else's call, changes nothing.
+    await finish(alice, id, "failed");
+    const other = await start(bob);
+    await finish(alice, other);
+    const rows = await db.query<{ user_id: string; outcome: string | null }>(`select user_id, outcome from public.ai_calls order by started_at`);
+    expect(rows.rows).toEqual([
+      { user_id: ALICE, outcome: "ok" },
+      { user_id: BOB, outcome: null },
+    ]);
+  });
+
+  it("refuses signed-out callers", async () => {
+    await expect(as(anon, `select public.start_ai_call('narrative')`)).rejects.toThrow(/permission denied/);
+  });
+
+  it("only accepts plain call kinds", async () => {
+    await expect(start(alice, "x; drop table")).rejects.toThrow(/ai_calls_kind_check/);
+  });
+});

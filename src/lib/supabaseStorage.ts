@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { AppError } from "./errors";
 import { assertKey, type Storage } from "./storage";
 
 /**
@@ -37,7 +38,8 @@ function isNotFound(error: { message?: string; status?: number; statusCode?: str
 
 export class SupabaseStorage implements Storage {
   constructor(
-    private readonly db: SupabaseClient,
+    /** The signed-in user's own client; the usage ledger uses it too. */
+    readonly db: SupabaseClient,
     private readonly userId: string,
   ) {
     if (!UUID.test(userId)) throw new Error("SupabaseStorage needs the signed-in user's id.");
@@ -62,6 +64,9 @@ export class SupabaseStorage implements Storage {
     const { error } = await this.db
       .from(TABLE)
       .upsert({ user_id: this.userId, key: assertKey(key), value }, { onConflict: "user_id,key" });
+    if (error?.message.includes("documents_value_size")) {
+      throw new AppError(413, "TOO_LARGE", "This is too large to save. Shorten some notes or transcripts, then try again.");
+    }
     if (error) throw failure("write", error);
   }
 

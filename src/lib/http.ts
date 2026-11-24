@@ -96,7 +96,7 @@ export function handle<Rest extends unknown[]>(
       return await handler(request, ...rest);
     } catch (error) {
       if (error instanceof AppError) return errorResponse(error);
-      console.error(error);
+      logServerError(request, error);
       return Response.json(
         { error: { code: "INTERNAL", message: "Something went wrong on the server." } },
         { status: 500 },
@@ -105,14 +105,51 @@ export function handle<Rest extends unknown[]>(
   };
 }
 
-export async function readJson(request: Request): Promise<Record<string, unknown>> {
+/**
+ * What goes to the server log for an unexpected error: the route and the
+ * kind of error, never the request body, so no wedding details, notes,
+ * photos or recordings end up in logs. Ids in the path are kept: they are
+ * random and say nothing about anyone.
+ */
+export function logServerError(request: Request, error: unknown): void {
+  const e = error instanceof Error ? error : new Error(String(error));
+  const code = (error as { code?: unknown }).code;
+  const where = `${request.method} ${new URL(request.url).pathname}`;
+  console.error(`[server error] ${where} ${e.name}${typeof code === "string" ? ` ${code}` : ""}: ${e.message.slice(0, 300)}`);
+}
+
+export const MAX_JSON_BYTES = 512 * 1024;
+
+const tooLarge = (what: string) => new AppError(413, "TOO_LARGE", what);
+
+/** Refuses a body over the limit before reading it, when the size is declared. */
+export function checkBodySize(request: Request, maxBytes: number, message: string): void {
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) throw tooLarge(message);
+}
+
+/** Reads an upload form, refusing anything over maxBytes. */
+export async function readForm(request: Request, maxBytes: number, message: string): Promise<FormData> {
+  checkBodySize(request, maxBytes, message);
   try {
-    const body: unknown = await request.json();
+    return await request.formData();
+  } catch {
+    throw new AppError(400, "BAD_REQUEST", "Send the file as an upload.");
+  }
+}
+
+export async function readJson(request: Request): Promise<Record<string, unknown>> {
+  checkBodySize(request, MAX_JSON_BYTES, "That is too much text to send at once.");
+  try {
+    const raw = await request.text();
+    if (raw.length > MAX_JSON_BYTES) throw tooLarge("That is too much text to send at once.");
+    const body: unknown = JSON.parse(raw);
     if (typeof body === "object" && body !== null && !Array.isArray(body)) {
       return body as Record<string, unknown>;
     }
-  } catch {
-    // fall through
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    // otherwise not JSON: fall through
   }
   throw new AppError(400, "BAD_REQUEST", "The request body was not valid JSON.");
 }

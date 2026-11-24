@@ -1,6 +1,9 @@
 import type { TranscriptToken } from "../types";
 import { cloudTranscriptionAllowed } from "../features";
 import { whisperMissing } from "./whisper";
+import { AppError } from "../errors";
+import { isHosted } from "../storage";
+import { metered as meter } from "../usage";
 
 export interface TranscriptionInput {
   bytes: Buffer;
@@ -70,10 +73,24 @@ export async function getTranscriptionProvider(setting: TranscriptionSetting = "
   }
   if (name === "elevenlabs") {
     const { ElevenLabsProvider } = await import("./elevenlabs");
-    return new ElevenLabsProvider();
+    return metered(new ElevenLabsProvider());
+  }
+  // Placeholder transcripts are for trying the app offline, never for hosted users.
+  if (isHosted()) {
+    console.error("Hosted with no transcription: set CC_CLOUD_TRANSCRIPTION=on and ELEVENLABS_API_KEY.");
+    throw new AppError(503, "TRANSCRIPTION_UNAVAILABLE", "Voice notes cannot be transcribed right now. Type the note instead, or try again later.");
   }
   const { MockTranscriptionProvider } = await import("./mock");
   return new MockTranscriptionProvider();
+}
+
+/** Every cloud transcription is started in the usage ledger first (hosted only; see ../usage). */
+function metered(inner: TranscriptionProvider): TranscriptionProvider {
+  return {
+    name: inner.name,
+    model: inner.model,
+    transcribe: (input) => meter("transcribe", () => inner.transcribe(input)),
+  };
 }
 
 /** Rebuilds readable text from tokens, leaving out sounds such as laughter. */
