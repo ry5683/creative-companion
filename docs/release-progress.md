@@ -3,7 +3,7 @@
 The working record for finishing V1. Update it at each milestone so the next
 session can continue from here. No secrets in this file.
 
-Last updated: 2026-11-23
+Last updated: 2026-11-24
 
 ## Plan
 
@@ -26,9 +26,10 @@ Last updated: 2026-11-23
 | B1 | `release/b1-storage` | #30 → `main` | **Merged 2026-11-23** |
 | Env template | `chore/env-supabase` | #28 → `main` | **Merged** (came in with B2) |
 | B2 | `release/b2-supabase` | #31 → `main` | **Merged 2026-11-23**; migration live |
-| This file | `docs/release-progress` | see PR list | Docs only |
+| B3 | `release/b3-auth` | #33 → `main` | Live-verified; awaiting merge approval |
+| This file | `docs/release-progress` | #32 | Docs only |
 
-All code PRs so far are merged. Next up: B3.
+Next: merge #33 (B3), then B4.
 
 There is no CI. Every check below was run locally.
 
@@ -53,6 +54,16 @@ There is no CI. Every check below was run locally.
   deletion. Checked in SQL afterwards: nothing left over, RLS on, 8
   policies present, `anon` has no grants.
 
+- **B3 (2026-11-24):** typecheck, lint, 175 tests and the build pass.
+  - Mutation check: switching off the sign-in check in `handle()` makes 2
+    tests fail.
+  - Live: `npm run e2e:hosted` against a production build with
+    `CC_STORAGE=supabase` passes 23/23 with two real accounts and real
+    sign-in links. That covers isolation, signed-out, tampered and
+    cross-site refusal, a dead cookie after sign-out, and photo removal on
+    delete.
+  - The accounts script was tested live.
+
 ## Decisions
 
 - **Tester API access:** one Anthropic Console workspace named "Testers",
@@ -72,7 +83,16 @@ There is no CI. Every check below was run locally.
   nothing from storage directly.
 - **One table in B2.** The usage ledger for B4 gets its own migration,
   and users must not be able to write to it directly.
-- **Pinned dependencies:** `@supabase/supabase-js` 2.119.0 and
+- **Invite-only accounts:** the app never creates accounts. Add people with
+  `npm run accounts -- add <email>`. Sign-in replies are the same for
+  unknown addresses.
+- **No proxy file:** every page loads its data through the API, and
+  `handle()` checks the session on each API request with `getUser()`.
+- **Sign-in links:** `/auth/confirm` accepts `?code=` (Supabase's default
+  template; open the link in the same browser) and `?token_hash=` (the
+  recommended template; works in any browser). Its redirect is relative,
+  so it never changes host.
+- **Pinned dependencies:** `@supabase/ssr` 0.12.7; `@supabase/supabase-js` 2.119.0 and
   `@electric-sql/pglite` 0.5.16 (test only).
 
 ## Stage A: what is left before testers
@@ -94,15 +114,7 @@ There is no CI. Every check below was run locally.
 - **B2:** done. Merged, and the migration is live. On `main` after the
   merge: 166 tests pass (6 live tests skipped by default), and the live
   tests pass 6/6.
-- **B3, auth:**
-  - Magic links via `@supabase/ssr` cookies.
-  - In `handle()`: validate the session server-side with `auth.getUser()`,
-    then build a per-request `SupabaseStorage` with that user's token and
-    run the route inside `runWithStorage()`.
-  - Sign-in page, sign-out, a 401 shown in the UI.
-  - Account deletion that also removes the user's bucket objects.
-  - `CC_ALLOWED_HOSTS` for the Vercel domain.
-  - Test with two accounts.
+- **B3:** done in #33, awaiting merge.
 - **B4, usage and reliability:**
   - A usage table that only the server writes, with per-user daily limits
     reserved before the AI call so concurrent requests count.
@@ -110,6 +122,13 @@ There is no CI. Every check below was run locally.
   - Size limits on request bodies.
   - Production error logging with no personal content.
   - A write version check if overlapping instance writes turn out to matter.
+- **B5, Supabase configuration (needs approval):**
+  - Turn off "Allow new users to sign up".
+  - Set the Site URL and the redirect URL `https://<site>/auth/confirm`.
+  - Custom SMTP for sign-in emails: check the limits of the built-in email.
+  - Optionally switch the magic-link template to the `token_hash` style.
+  - Rewrite the home-page privacy text for hosted use. It currently says
+    "stored on this computer".
 - **B5, deploy:**
   - Vercel environment variables.
   - Supabase auth redirect URLs.
@@ -132,4 +151,5 @@ There is no CI. Every check below was run locally.
   up to 1 MB per document.
 - Writes to one project from two server instances could overlap. The window
   is milliseconds, because AI calls happen outside the write.
-- Deleting an account does not remove its storage objects yet (B3).
+- Deleting an account in the Supabase dashboard does not remove its
+  photos. Use `npm run accounts -- remove`, which does.
