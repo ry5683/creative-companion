@@ -27,10 +27,10 @@ Last updated: 2026-11-24
 | Env template | `chore/env-supabase` | #28 → `main` | **Merged** (came in with B2) |
 | B2 | `release/b2-supabase` | #31 → `main` | **Merged 2026-11-23**; migration live |
 | B3 | `release/b3-auth` | #33 → `main` | **Merged 2026-11-24** |
-| B4 | `release/b4-limits` | #34 → `main` | Built; migration awaiting approval, then a live check |
+| B4 | `release/b4-limits` | #34 → `main` | Migration live and verified; awaiting merge approval |
 | This file | `docs/release-progress` | #32 | Docs only |
 
-Next: approve applying the B4 migration, run the live check, then merge #34.
+Next: merge #34 (B4), then B5.
 
 There is no CI. Every check below was run locally.
 
@@ -68,7 +68,12 @@ There is no CI. Every check below was run locally.
 - **B4 (2026-11-24):** typecheck, lint, 198 tests and the build pass.
   - 8 PGlite tests cover the usage ledger and limits.
   - 15 app tests cover metering, refusals, size limits and logs.
-  - Not yet run live: the migration has not been applied.
+  - Live, after the migration was applied: `live-supabase.test.ts` passes
+    8/8. Of 6 simultaneous AI-call starts from one user, exactly 1
+    started. Users cannot write the ledger or read the limits.
+  - `e2e:hosted` passes 23/23.
+  - Checked in SQL: limits 40/400/1/5 min, RLS on, no anon or
+    authenticated write access.
 
 ## Decisions
 
@@ -127,9 +132,7 @@ There is no CI. Every check below was run locally.
   tests pass 6/6.
 - **B3:** done. On `main` after the merge: 175 tests pass,
   `e2e:hosted` passes 23/23, and the live storage tests pass 6/6.
-- **B4:** built in #34.
-  - Waiting for approval to apply `20261124120000_ai_usage.sql`.
-  - Then add a parallel-request check to the live test, and merge.
+- **B4:** the migration is live and verified. Awaiting approval to merge #34.
 - **B5, Supabase configuration (needs approval):**
   - Turn off "Allow new users to sign up".
   - Set the Site URL and the redirect URL `https://<site>/auth/confirm`.
