@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { cloudTranscriptionAllowed, testingToolsEnabled } from "@/lib/features";
 import { handle, readJson } from "@/lib/http";
 import { getSettings, updateSettings } from "@/lib/settings";
+import { isHosted } from "@/lib/storage";
 import { cloudReady, transcriptionProviderName, whisperReady } from "@/lib/transcription/provider";
 
 async function reply(): Promise<Response> {
@@ -15,6 +16,7 @@ async function reply(): Promise<Response> {
       cloudAllowed: cloudTranscriptionAllowed(),
     },
     testingTools: testingToolsEnabled(),
+    hosted: isHosted(),
   });
 }
 

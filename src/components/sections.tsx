@@ -15,6 +15,7 @@ import type { DraftKind, NoteTranscription, Project } from "@/lib/types";
 import { findUnconfirmedInProject, type Flag } from "@/lib/verify";
 import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
+import { StoredWhere } from "./PrivacyNote";
 import { Badge, Button, Card, GrowingTextarea, Hint, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
 
@@ -58,7 +59,7 @@ export function PhotosSection({
       <Hint>
         Add a small selection of finished photos that covers the whole day, not only the start. Say who is in each
         one so drafts can name people correctly. Photos are resized in your browser, which also removes location
-        data, and stored only on this computer.
+        data, and stored only <StoredWhere />.
       </Hint>
       {project.photos.length > 0 && (
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">

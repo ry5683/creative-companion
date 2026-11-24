@@ -129,6 +129,7 @@ describe("choosing where transcription happens", () => {
     const body = await (await getSettingsRoute(new Request("http://localhost/api/settings"))).json();
     expect(body).toEqual({ settings: { transcription: "auto" }, transcription: { active: "whisper", localReady: true, cloudReady: false, cloudAllowed: false },
       testingTools: false,
+      hosted: false,
     });
     const patched = await patchSettingsRoute(
       new Request("http://localhost/api/settings", { method: "PATCH", body: JSON.stringify({ transcription: "cloud" }) }),
