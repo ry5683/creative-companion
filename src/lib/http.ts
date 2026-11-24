@@ -1,4 +1,5 @@
 import { AppError } from "./errors";
+import { isHosted, runWithStorage } from "./storage";
 
 /**
  * Which host names may reach the API. The app is meant to run on this
@@ -72,14 +73,26 @@ function errorResponse(error: AppError): Response {
 /**
  * Wraps a route handler so every failure becomes a readable JSON error,
  * and every request is checked to come from the app itself first.
+ *
+ * Hosted (CC_STORAGE=supabase), the request must also come from a signed-in
+ * user, checked here on the server before the route runs, and the route
+ * then works only with that user's storage. Routes that must work signed
+ * out (signing in itself) pass { signedOut: true } and get no storage.
  */
 export function handle<Rest extends unknown[]>(
   handler: (request: Request, ...rest: Rest) => Promise<Response>,
+  options: { signedOut?: boolean } = {},
 ): (request: Request, ...rest: Rest) => Promise<Response> {
   return async (request: Request, ...rest: Rest) => {
     const refused = checkRequestSource(request);
     if (refused) return errorResponse(refused);
     try {
+      if (isHosted() && !options.signedOut) {
+        // Loaded only when hosted: it needs the request's cookies.
+        const { signedInStorage } = await import("./auth");
+        const storage = await signedInStorage();
+        return await runWithStorage(storage, () => handler(request, ...rest));
+      }
       return await handler(request, ...rest);
     } catch (error) {
       if (error instanceof AppError) return errorResponse(error);

@@ -13,6 +13,8 @@
     "tester:setup": "bash scripts/tester-setup.sh",
     "tester:start": "bash scripts/tester-start.sh",
     "tester:package": "bash scripts/tester-package.sh",
+    "accounts": "node --env-file=.env.local scripts/accounts.mjs",
+    "e2e:hosted": "node --env-file=.env.local scripts/e2e-hosted.mjs",
     "compare:voice": "vitest run --config experiments/brand-voice/vitest.config.mts",
     "experiment:question": "vitest run --config experiments/one-question/vitest.config.mts",
     "seed:fictional": "SCRIPT=seed vitest run --config experiments/learning-transfer/vitest.config.mts",
@@ -22,6 +24,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",
+    "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.0",
     "next": "16.4.6",
     "react": "19.3.0",
