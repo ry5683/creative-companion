@@ -27,9 +27,10 @@ Last updated: 2026-11-24
 | Env template | `chore/env-supabase` | #28 → `main` | **Merged** (came in with B2) |
 | B2 | `release/b2-supabase` | #31 → `main` | **Merged 2026-11-23**; migration live |
 | B3 | `release/b3-auth` | #33 → `main` | **Merged 2026-11-24** |
+| B4 | `release/b4-limits` | #34 → `main` | Built; migration awaiting approval, then a live check |
 | This file | `docs/release-progress` | #32 | Docs only |
 
-Next: B4.
+Next: approve applying the B4 migration, run the live check, then merge #34.
 
 There is no CI. Every check below was run locally.
 
@@ -64,6 +65,11 @@ There is no CI. Every check below was run locally.
     delete.
   - The accounts script was tested live.
 
+- **B4 (2026-11-24):** typecheck, lint, 198 tests and the build pass.
+  - 8 PGlite tests cover the usage ledger and limits.
+  - 15 app tests cover metering, refusals, size limits and logs.
+  - Not yet run live: the migration has not been applied.
+
 ## Decisions
 
 - **Tester API access:** one Anthropic Console workspace named "Testers",
@@ -83,6 +89,11 @@ There is no CI. Every check below was run locally.
   nothing from storage directly.
 - **One table in B2.** The usage ledger for B4 gets its own migration,
   and users must not be able to write to it directly.
+- **AI limits (B4):** 40 calls per user and 400 site-wide per rolling 24
+  hours, and one running call per user. Change them in the SQL editor:
+  `update public.ai_limits set ...`. Failed calls count, because a refund
+  would be callable by the user. The check sits in `getProvider()` and
+  `getTranscriptionProvider()`, and fails closed.
 - **Invite-only accounts:** the app never creates accounts. Add people with
   `npm run accounts -- add <email>`. Sign-in replies are the same for
   unknown addresses.
@@ -116,13 +127,9 @@ There is no CI. Every check below was run locally.
   tests pass 6/6.
 - **B3:** done. On `main` after the merge: 175 tests pass,
   `e2e:hosted` passes 23/23, and the live storage tests pass 6/6.
-- **B4, usage and reliability:**
-  - A usage table that only the server writes, with per-user daily limits
-    reserved before the AI call so concurrent requests count.
-  - One expensive request at a time per user.
-  - Size limits on request bodies.
-  - Production error logging with no personal content.
-  - A write version check if overlapping instance writes turn out to matter.
+- **B4:** built in #34.
+  - Waiting for approval to apply `20261124120000_ai_usage.sql`.
+  - Then add a parallel-request check to the live test, and merge.
 - **B5, Supabase configuration (needs approval):**
   - Turn off "Allow new users to sign up".
   - Set the Site URL and the redirect URL `https://<site>/auth/confirm`.
@@ -130,6 +137,8 @@ There is no CI. Every check below was run locally.
   - Optionally switch the magic-link template to the `token_hash` style.
   - Rewrite the home-page privacy text for hosted use. It currently says
     "stored on this computer".
+- **B5, recommended:** a separate Anthropic workspace and key for the hosted
+  app, with its own monthly spend limit.
 - **B5, deploy:**
   - Vercel environment variables.
   - Supabase auth redirect URLs.
