@@ -1,6 +1,8 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { AppError } from "./errors";
 
 /**
  * Where the app keeps its data. The rest of the app goes through this
@@ -118,7 +120,27 @@ export class LocalStorage implements Storage {
 
 const local = new LocalStorage();
 
-/** The storage this installation uses. */
+/**
+ * Hosted installations (CC_STORAGE=supabase) keep each user's data apart, so
+ * there is no shared storage to fall back on: every request must say whose
+ * data it works with by running inside runWithStorage(). Sign-in (B3) does
+ * that for each request; until then hosted storage refuses everything.
+ */
+export function isHosted(): boolean {
+  return process.env.CC_STORAGE === "supabase";
+}
+
+const requestStorage = new AsyncLocalStorage<Storage>();
+
+/** Runs work with the storage of one signed-in user. */
+export function runWithStorage<T>(storage: Storage, work: () => Promise<T>): Promise<T> {
+  return requestStorage.run(storage, work);
+}
+
+/** The storage for the current request: the signed-in user's when hosted, the data folder locally. */
 export function getStorage(): Storage {
+  const scoped = requestStorage.getStore();
+  if (scoped) return scoped;
+  if (isHosted()) throw new AppError(401, "SIGN_IN_REQUIRED", "Please sign in to continue.");
   return local;
 }
