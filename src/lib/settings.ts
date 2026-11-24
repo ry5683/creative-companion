@@ -1,7 +1,5 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
 import { badRequest } from "./errors";
-import { dataDir, writeJsonAtomic } from "./store";
+import { getStorage } from "./storage";
 import type { TranscriptionSetting } from "./transcription/provider";
 
 /** Settings for this installation of the app, shared by every creator. */
@@ -11,20 +9,16 @@ export interface AppSettings {
 
 const DEFAULTS: AppSettings = { transcription: "auto" };
 const SETTINGS: TranscriptionSetting[] = ["auto", "local", "cloud"];
-const file = () => path.join(dataDir(), "settings.json");
+const KEY = "settings.json";
 
 export async function getSettings(): Promise<AppSettings> {
-  try {
-    const saved = JSON.parse(await fs.readFile(file(), "utf8")) as Partial<AppSettings>;
-    return {
-      transcription: SETTINGS.includes(saved.transcription as TranscriptionSetting)
-        ? (saved.transcription as TranscriptionSetting)
-        : DEFAULTS.transcription,
-    };
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { ...DEFAULTS };
-    throw error;
-  }
+  const saved = await getStorage().readJson<Partial<AppSettings>>(KEY);
+  if (!saved) return { ...DEFAULTS };
+  return {
+    transcription: SETTINGS.includes(saved.transcription as TranscriptionSetting)
+      ? (saved.transcription as TranscriptionSetting)
+      : DEFAULTS.transcription,
+  };
 }
 
 let queue: Promise<unknown> = Promise.resolve();
@@ -37,7 +31,7 @@ export function updateSettings(patch: Record<string, unknown>): Promise<AppSetti
       if (!value) throw badRequest("Unknown transcription setting.");
       settings.transcription = value;
     }
-    await writeJsonAtomic(file(), settings);
+    await getStorage().writeJson(KEY, settings);
     return settings;
   });
   queue = next.catch(() => undefined);
