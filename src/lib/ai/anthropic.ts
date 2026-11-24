@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { AppError } from "../errors";
+import { isHosted } from "../storage";
 import type { AIProvider, AIRequest } from "./provider";
 
 const DEFAULT_MODEL = "claude-sonnet-5-5";
@@ -71,7 +72,14 @@ export class AnthropicProvider implements AIProvider {
     } catch (error) {
       if (error instanceof AppError) throw error;
       if (error instanceof Anthropic.AuthenticationError) {
+        if (isHosted()) {
+          console.error("Anthropic rejected ANTHROPIC_API_KEY.");
+          throw new AppError(503, "AI_UNAVAILABLE", "The AI is not available right now. Please try again later.");
+        }
         throw new AppError(502, "AI_AUTH", "The AI provider rejected the API key. Check ANTHROPIC_API_KEY.");
+      }
+      if (error instanceof Anthropic.APIError && error.status === 529) {
+        throw new AppError(503, "AI_BUSY", "The AI provider is overloaded right now. Wait a minute and try again; your work is saved.");
       }
       if (error instanceof Anthropic.RateLimitError) {
         throw new AppError(503, "AI_BUSY", "The AI provider is rate limiting requests. Wait a moment and try again.");

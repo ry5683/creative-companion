@@ -1,3 +1,6 @@
+import { AppError } from "../errors";
+import { isHosted } from "../storage";
+import { metered as meter } from "../usage";
 import type { DraftKind, Project } from "../types";
 
 export interface AIImage {
@@ -54,8 +57,31 @@ export function providerName(): "anthropic" | "mock" {
 export async function getProvider(): Promise<AIProvider> {
   if (providerName() === "anthropic") {
     const { AnthropicProvider } = await import("./anthropic");
-    return new AnthropicProvider();
+    return metered(new AnthropicProvider());
+  }
+  // The placeholder writer is for trying the app offline. Hosted users must
+  // never get placeholder text presented as a draft.
+  if (isHosted()) {
+    console.error("Hosted with no AI key: ANTHROPIC_API_KEY is missing.");
+    throw new AppError(503, "AI_UNAVAILABLE", "The AI is not available right now. Please try again later.");
   }
   const { MockProvider } = await import("./mock");
   return new MockProvider();
+}
+
+/** Every call is started in the usage ledger first (hosted only; see ../usage). */
+function metered(inner: AIProvider): AIProvider {
+  return {
+    name: inner.name,
+    complete: (request) =>
+      meter(request.kind, (report) =>
+        inner.complete({
+          ...request,
+          onUsage: (usage) => {
+            report(usage);
+            request.onUsage?.(usage);
+          },
+        }),
+      ),
+  };
 }

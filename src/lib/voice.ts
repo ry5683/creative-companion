@@ -1,5 +1,6 @@
 import { badRequest } from "./errors";
 import { getSettings } from "./settings";
+import { isHosted } from "./storage";
 import { getProject } from "./store";
 import {
   getTranscriptionProvider,
@@ -16,6 +17,14 @@ import type { NoteTranscription, Project } from "./types";
  */
 
 export const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
+/** Hosted requests are capped at about 4.5 MB by the host, so hosted recordings must be smaller. */
+export const MAX_HOSTED_AUDIO_BYTES = 4 * 1024 * 1024;
+
+export const maxAudioBytes = () => (isHosted() ? MAX_HOSTED_AUDIO_BYTES : MAX_AUDIO_BYTES);
+export const audioTooLarge = () =>
+  isHosted()
+    ? "The recording is too large. Keep voice notes to about three minutes, or record two shorter ones."
+    : "The recording is too large. Keep voice notes under five minutes.";
 
 const AUDIO_TYPES = new Set(["audio/webm", "audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav"]);
 
@@ -57,7 +66,7 @@ export async function transcribeAudio(
   const mimeType = baseMimeType(file.mimeType);
   if (!AUDIO_TYPES.has(mimeType)) throw badRequest("That recording format is not supported.");
   if (file.bytes.length === 0) throw badRequest("The recording is empty. Try recording again.", "EMPTY_RECORDING");
-  if (file.bytes.length > MAX_AUDIO_BYTES) throw badRequest("The recording is too large. Keep voice notes under five minutes.");
+  if (file.bytes.length > maxAudioBytes()) throw badRequest(audioTooLarge());
 
   const provider = options.provider ?? (await getTranscriptionProvider((await getSettings()).transcription));
   const keyterms = buildKeyterms(project);

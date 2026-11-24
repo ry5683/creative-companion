@@ -1,6 +1,6 @@
 import { badRequest } from "@/lib/errors";
-import { handle } from "@/lib/http";
-import { transcribeAudio } from "@/lib/voice";
+import { handle, readForm } from "@/lib/http";
+import { audioTooLarge, maxAudioBytes, transcribeAudio } from "@/lib/voice";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -10,12 +10,7 @@ type Context = { params: Promise<{ id: string }> };
  */
 export const POST = handle(async (request: Request, { params }: Context) => {
   const { id } = await params;
-  let form: FormData;
-  try {
-    form = await request.formData();
-  } catch {
-    throw badRequest("Send the recording as a file upload.");
-  }
+  const form = await readForm(request, maxAudioBytes() + 64 * 1024, audioTooLarge());
   const file = form.get("audio");
   if (!(file instanceof File)) throw badRequest("No recording was attached.");
   const transcript = await transcribeAudio(id, {
