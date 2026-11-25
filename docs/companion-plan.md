@@ -1,7 +1,7 @@
 # Creative Companion V1: the companion beside Lightroom
 
-Plan for the founder's approval, 2026-11-24. Nothing here is built yet. No
-secrets in this file.
+Plan approved by the founder on 2026-11-24, with the decisions recorded
+below. Phase 1 is being built. No secrets in this file.
 
 ## The vision, in one paragraph
 
@@ -203,22 +203,22 @@ version 21.1. Options:
 
 *Decision 5.*
 
-## Decisions for the founder
+## Decisions (founder, 2026-11-24)
 
-1. **The story first?** Keep "approve the story, then all three drafts are
-   written from it" (safer on facts, one extra yes). Or write the three
-   drafts straight away (faster, each draft checked on its own).
-   Recommended: keep the story first.
-2. **Photos in the blog post?** Recommended: yes, the AI picks 3–6 with the
-   same yes/no.
-3. **TikTok Reel script contents:** hook, shot list tied to photos, on-screen
-   text, optional voiceover, caption. Recommended as listed. Add music
-   suggestions?
-4. **Daily AI limit:** raise from 40 to 80 per user. Recommended: yes.
-5. **Video in V1:** yes or no, and which editor (Resolve Studio, Resolve
-   free, Premiere).
-6. **Phase 2 privacy change:** approve recording editing activity and
-   uploading small copies of selected photos during a session.
+1. **Story first: yes.** Approving the story writes all three drafts from it.
+2. **Photos in the blog post: yes.** The AI picks 3–6, with the same yes/no.
+3. **TikTok Reel script: as listed, plus music suggestions.** Suggestions
+   describe the mood, tempo and genre to look for in TikTok's sound library;
+   they do not name specific songs, so nothing implies a licence.
+4. **Daily AI limit: stays at 40** per user per day. Phase 1 should keep
+   requests per wedding low: the story then one request per draft, photo
+   re-picks only on "no", and spoken commands parsed without an extra AI
+   request where the wording is simple (yes/no/writing/photos).
+5. **Video in V1: yes.** Which editor is still to be confirmed (Resolve
+   Studio, Resolve free, Premiere).
+6. **Phase 2 privacy change: approved.** The plug-in may record editing
+   activity during a session the photographer starts, and upload small copies
+   of picked photos. The privacy page is updated before it ships.
 
 ## Risks
 
