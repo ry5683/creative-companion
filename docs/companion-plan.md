@@ -9,7 +9,11 @@ checks 35/35 including 10 for the plugin), with sign-in by emailed code
 instead of a pairing code, so the website still never holds the secret key
 (founder's choice, 2026-11-25; see `docs/lightroom-plugin.md`). The plugin
 has not yet run inside Lightroom Classic, and the Supabase Magic Link
-template still needs the `{{ .Token }}` line. No secrets in this file.
+template still needs the `{{ .Token }}` line. **Phase 3 is built and
+deployed** (PR #46): a DaVinci Resolve Studio script that sends a timeline
+(clips, marker notes, up to 12 stills) to a wedding; tested against a fake
+Resolve, not yet run inside Resolve (see `docs/resolve-script.md`). No
+secrets in this file.
 
 ## The vision, in one paragraph
 
