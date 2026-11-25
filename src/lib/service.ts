@@ -3,7 +3,7 @@ import { AppError, badRequest } from "./errors";
 import { getProvider, type AIImage, type AIProvider } from "./ai/provider";
 import { activeProfile, buildVoiceSection } from "./brandVoice";
 import { creatorOf } from "./creators";
-import { isEdited } from "./drafts";
+import { hasMaterial, isEdited } from "./drafts";
 import {
   applicablePreferences,
   buildLearningSection,
@@ -184,8 +184,7 @@ export async function loadImages(project: Project): Promise<AIImage[]> {
 }
 
 function checkPreconditions(project: Project, kind: DraftKind, force: boolean): void {
-  const hasContext =
-    project.details.some((d) => d.value.trim()) || project.notes.some((n) => n.text.trim());
+  const hasContext = hasMaterial(project);
   if (!hasContext) {
     throw badRequest("Add at least one confirmed detail or creative note first.", "NO_CONTEXT");
   }

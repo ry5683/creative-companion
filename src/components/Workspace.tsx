@@ -10,6 +10,7 @@ import { ChevronLeftIcon, PhotoStackIcon } from "./icons";
 import { describeCommand, parseCommand } from "@/lib/commands";
 import { verdicts } from "@/lib/components";
 import { DraftTabs, ExportBar, StoryCard, decide, defaultTab, type Decision, type OutputKind } from "./sections";
+import { activeSession, sessionCounts } from "@/lib/sessionView";
 import { VoiceBar } from "./VoiceBar";
 import { Button, Hint } from "./ui";
 import { WeddingSheet } from "./WeddingSheet";
@@ -67,6 +68,8 @@ export interface WorkspaceActions {
 }
 
 const SAVE_DELAY_MS = 700;
+/** How often the page checks for news from a running Lightroom session. */
+const FOLLOW_MS = 10_000;
 /** How long a heard command waits, so it can be undone. */
 const UNDO_MS = 4000;
 
@@ -90,6 +93,10 @@ export function Workspace() {
   const heardTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const pending = useRef<Patch | null>(null);
+  const busyRef = useRef<string | null>(null);
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef<Promise<void>>(Promise.resolve());
 
@@ -150,6 +157,22 @@ export function Workspace() {
     });
     return inFlight.current;
   }, [id]);
+
+  // While a Lightroom session is running, pick up what the plugin sends,
+  // unless the photographer is in the middle of something here.
+  const following = project ? activeSession(project) !== null : false;
+  useEffect(() => {
+    if (!following) return;
+    const timer = setInterval(() => {
+      if (pending.current || busyRef.current) return;
+      api<{ project: Project }>(`/api/projects/${id}`)
+        .then((result) => {
+          if (!pending.current && !busyRef.current) setProject(result.project);
+        })
+        .catch(() => undefined);
+    }, FOLLOW_MS);
+    return () => clearInterval(timer);
+  }, [following, id]);
 
   // A heard command never acts after the page is left.
   useEffect(
@@ -404,6 +427,8 @@ export function Workspace() {
         </div>
       )}
 
+      <LightroomBanner project={project} />
+
       <StoryCard project={project} actions={actions} onOpenSheet={() => setSheet(true)} onApprove={approveStory} />
       <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} />
       <ExportBar project={project} actions={actions} />
@@ -449,5 +474,27 @@ export function Workspace() {
         onError={setError}
       />
     </div>
+  );
+}
+
+/** "Following your Lightroom session", while one runs, or what the last one brought in. */
+function LightroomBanner({ project }: { project: Project }) {
+  const session = activeSession(project) ?? project.sessions?.at(-1) ?? null;
+  if (!session) return null;
+  const live = !session.endedAt && activeSession(project) !== null;
+  const { seen, picks, uploaded } = sessionCounts(project, session);
+  return (
+    <section className="glass flex items-center gap-3 rounded-2xl p-3 sm:p-4" aria-label="Lightroom session">
+      <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${live ? "bg-sky-600 text-white" : "bg-white/80 text-sky-700"}`}>
+        Lr
+        {live && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500 ring-2 ring-white" />}
+      </span>
+      <div className="min-w-0 text-sm">
+        <p className="font-medium text-stone-900">{live ? "Following your Lightroom session" : "From your Lightroom session"}</p>
+        <p className="text-stone-600">
+          {seen} looked at · {picks} {picks === 1 ? "pick" : "picks"} · {uploaded} {uploaded === 1 ? "photo" : "photos"} here
+        </p>
+      </div>
+    </section>
   );
 }

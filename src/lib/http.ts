@@ -90,7 +90,7 @@ export function handle<Rest extends unknown[]>(
       if (isHosted() && !options.signedOut) {
         // Loaded only when hosted: it needs the request's cookies.
         const { signedInStorage } = await import("./auth");
-        const storage = await signedInStorage();
+        const storage = await signedInStorage(request);
         return await runWithStorage(storage, () => handler(request, ...rest));
       }
       return await handler(request, ...rest);

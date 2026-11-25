@@ -68,6 +68,26 @@ export default function Privacy() {
         </p>
       </Section>
 
+      <Section title="The Lightroom Classic plugin">
+        <p>
+          If you add the Creative Companion plugin to Lightroom Classic, it records nothing until you choose Start
+          session, and stops when you choose Stop session. While a session runs, it sends the companion what you do
+          with each photo you look at: its star rating, pick or reject flag, colour label, keywords, caption and title,
+          a few words about the edit (such as &ldquo;brighter, cropped&rdquo;) and how long you spent on it. It also
+          sends small JPEG copies of picks and 4- or 5-star photos, up to 12 per wedding, made by Lightroom&apos;s own
+          export with location and face data removed. RAW files and full-size originals are never sent.
+        </p>
+        <p>
+          All of this is stored with the wedding in your account and deleted with it. Ratings and picks only tell the
+          companion which photos you valued; your captions, titles and keywords are used like your own notes. Edit
+          details and time spent are not sent to Anthropic.
+        </p>
+        <p>
+          The plugin signs in with the same emailed code as the website and keeps that login in Lightroom&apos;s
+          password store. Sign out from the plugin&apos;s menu to end it.
+        </p>
+      </Section>
+
       <Section title="Running the app">
         <p>
           The app runs on Vercel. When something goes wrong, the server records which page failed and the kind of

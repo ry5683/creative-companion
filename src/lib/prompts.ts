@@ -1,4 +1,4 @@
-import type { Project } from "./types";
+import type { LightroomPhoto, Project } from "./types";
 
 /**
  * Builds the text sent to the AI. Short labels (D1, N1, P1) stand in for
@@ -8,7 +8,7 @@ import type { Project } from "./types";
 export const SYSTEM_PROMPT = `You help a wedding photographer draft marketing content. The photographer reviews and edits everything before it is used.
 
 Rules you must follow:
-1. State only facts found in CONFIRMED DETAILS, PHOTOGRAPHER'S NOTES, photo descriptions, or the approved narrative when one is supplied. Never invent names, places, venues, vendors, dates, times, numbers, weather, quotes or events.
+1. State only facts found in CONFIRMED DETAILS, PHOTOGRAPHER'S NOTES, photo descriptions, the photographer's own Lightroom captions, titles and keywords, or the approved narrative when one is supplied. Ratings, picks and colour labels show which photos the photographer valued; they are not facts about the day. Never invent names, places, venues, vendors, dates, times, numbers, weather, quotes or events.
 2. You may describe what is plainly visible in an attached photo. When a photo plainly shows the two people being married, you may refer to them by the couple's names from CONFIRMED DETAILS. Do not name or guess the identity or relationship of anyone else unless a photo description says who they are, and do not guess where a photo was taken.
 3. If something you would normally include is missing, leave it out. Do not use placeholders such as "[venue]" and do not ask questions.
 4. Write in first person as the photographer ("I"), in plain, warm language. No hashtags and no emoji.
@@ -69,7 +69,57 @@ export function buildContext(project: Project): string {
     );
   }
 
+  const session = buildSessionContext(project);
+  if (session) sections.push(session);
+
   return sections.join("\n\n");
+}
+
+const describeLightroom = (p: LightroomPhoto): string =>
+  [
+    p.rating > 0 ? `rated ${p.rating} of 5` : "",
+    p.pick === "pick" ? "flagged as a pick" : p.pick === "reject" ? "rejected" : "",
+    p.label ? `${p.label} label` : "",
+    p.title ? `title: ${p.title}` : "",
+    p.caption ? `caption: ${p.caption}` : "",
+    p.keywords.length ? `keywords: ${p.keywords.join(", ")}` : "",
+  ]
+    .filter(Boolean)
+    .join("; ");
+
+/**
+ * What the photographer did in Lightroom Classic, from the plugin's sessions:
+ * the attached photos' ratings, picks and their own captions and keywords,
+ * then other highly rated photos that were not attached. Edit settings and
+ * time spent are left out: they invite the AI to imagine moods.
+ */
+export function buildSessionContext(project: Project): string {
+  const byId = new Map<string, LightroomPhoto>();
+  let seen = 0;
+  for (const session of project.sessions ?? []) {
+    seen += session.seen;
+    for (const photo of session.photos) byId.set(photo.lrId, photo);
+  }
+  if (byId.size === 0) return "";
+  const attached = project.photos
+    .map((photo, index) => ({ label: `P${index + 1}`, lr: photo.lrId ? byId.get(photo.lrId) : undefined }))
+    .filter((entry): entry is { label: string; lr: LightroomPhoto } => !!entry.lr);
+  const attachedIds = new Set(attached.map((entry) => entry.lr.lrId));
+  const others = [...byId.values()]
+    .filter((p) => !attachedIds.has(p.lrId) && p.pick !== "reject" && (p.rating >= 4 || p.pick === "pick") && describeLightroom(p))
+    .sort((a, b) => b.rating - a.rating)
+    .slice(0, 20);
+  const picks = [...byId.values()].filter((p) => p.pick === "pick").length;
+  const lines = [
+    "LIGHTROOM SESSION (what the photographer did while editing in Lightroom Classic)",
+    `Looked at ${seen} photos; ${picks} flagged as picks.`,
+    ...attached.map(({ label, lr }) => `${label}: ${describeLightroom(lr) || "no rating or notes"}`),
+  ];
+  if (others.length) {
+    lines.push("Other photos they rated highly (not attached):");
+    lines.push(...others.map((p) => `- ${describeLightroom(p)}`));
+  }
+  return lines.join("\n");
 }
 
 export function buildNarrativePrompt(project: Project): string {

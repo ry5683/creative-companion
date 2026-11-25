@@ -21,6 +21,8 @@ const EXTENSIONS: Record<string, string> = {
 };
 
 export const MAX_PHOTOS = 12;
+/** Lightroom catalog ids are UUID-like; anything else is refused. */
+const LR_ID = /^[A-Za-z0-9-]{1,64}$/;
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 /** Thumbnails are small JPEGs made in the browser, for showing photos on screen. */
 export const MAX_THUMB_BYTES = 300 * 1024;
@@ -130,6 +132,8 @@ export async function addPhoto(
   projectId: string,
   file: { bytes: Buffer; mimeType: string; originalName: string },
   thumb?: { bytes: Buffer; mimeType: string },
+  /** Lightroom's id for the photo: a second upload of the same photo is ignored. */
+  lrId?: string,
 ): Promise<Project> {
   const extension = EXTENSIONS[file.mimeType];
   if (!extension) throw badRequest("Photos must be JPEG, PNG or WebP.");
@@ -145,7 +149,11 @@ export async function addPhoto(
   }
   const id = randomUUID();
   const fileName = `${id}.${extension}`;
+  if (lrId !== undefined && !LR_ID.test(lrId)) throw badRequest("That Lightroom photo id is not valid.");
+  const existing = lrId ? (await getProject(projectId)).photos.find((p) => p.lrId === lrId) : undefined;
+  if (existing) return getProject(projectId);
   return updateProject(projectId, async (project) => {
+    if (lrId && project.photos.some((p) => p.lrId === lrId)) return;
     if (project.photos.length >= MAX_PHOTOS) {
       throw badRequest(`A project can hold up to ${MAX_PHOTOS} photos.`);
     }
@@ -160,6 +168,7 @@ export async function addPhoto(
       source: "manual",
       addedAt: new Date().toISOString(),
       ...(thumb ? { hasThumb: true } : {}),
+      ...(lrId ? { lrId } : {}),
     };
     project.photos.push(photo);
   });

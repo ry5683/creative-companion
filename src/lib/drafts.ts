@@ -23,6 +23,18 @@ export function blogContent(b: BlogContent): BlogContent {
   return { title: b.title, body: b.body, ...(b.photoIds ? { photoIds: b.photoIds } : {}) };
 }
 
+/**
+ * Enough to write from: a confirmed detail, a note, or the photographer's own
+ * words in Lightroom (a caption, title or keyword on a photo from a session).
+ */
+export function hasMaterial(project: Project): boolean {
+  return (
+    project.details.some((d) => d.value.trim()) ||
+    project.notes.some((n) => n.text.trim()) ||
+    (project.sessions ?? []).some((s) => s.photos.some((p) => p.caption || p.title || p.keywords.length))
+  );
+}
+
 /** True when the photographer has changed the AI's original text. */
 export function isEdited(project: Project, kind: DraftKind): boolean {
   if (kind === "narrative") {

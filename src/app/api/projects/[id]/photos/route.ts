@@ -15,6 +15,8 @@ export const POST = handle(async (request: Request, { params }: Context) => {
   const file = form.get("photo");
   if (!(file instanceof File)) throw badRequest("No photo was attached.");
   const thumb = form.get("thumb");
+  // Sent by the Lightroom plugin, so the same photo is never added twice.
+  const lrId = form.get("lrId");
   const project = await addPhoto(
     id,
     {
@@ -23,6 +25,7 @@ export const POST = handle(async (request: Request, { params }: Context) => {
       originalName: file.name || "photo",
     },
     thumb instanceof File ? { bytes: Buffer.from(await thumb.arrayBuffer()), mimeType: thumb.type } : undefined,
+    typeof lrId === "string" && lrId ? lrId : undefined,
   );
   return Response.json({ project }, { status: 201 });
 });

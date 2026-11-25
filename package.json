@@ -14,6 +14,7 @@
     "tester:setup": "bash scripts/tester-setup.sh",
     "tester:start": "bash scripts/tester-start.sh",
     "tester:package": "bash scripts/tester-package.sh",
+    "plugin:package": "bash scripts/plugin-package.sh",
     "accounts": "node --env-file=.env.local scripts/accounts.mjs",
     "e2e:hosted": "node --env-file=.env.local scripts/e2e-hosted.mjs",
     "compare:voice": "vitest run --config experiments/brand-voice/vitest.config.mts",
@@ -39,6 +40,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "luaparse": "0.3.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^5.1.0"

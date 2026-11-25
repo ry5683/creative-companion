@@ -52,3 +52,5 @@ next-env.d.ts
 
 # Tester packages (npm run tester:package)
 creative-companion-*.zip
+
+creative-companion-lightroom-*.zip
