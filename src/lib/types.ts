@@ -214,15 +214,15 @@ export interface Project {
   narrative: NarrativeDraft | null;
   carousel: CarouselDraft | null;
   blog: BlogDraft | null;
-  /** The TikTok Reel script. Missing on weddings created before it existed. */
+  /** The TikTok Reel script. Missing on shoots created before it existed. */
   reel?: ReelDraft | null;
-  /** Who this wedding belongs to. Missing means the default creator. */
+  /** Who this shoot belongs to. Missing means the default creator. */
   creatorId?: string;
   /** Instructions that apply only inside this project. */
   instructions?: LocalInstruction[];
-  /** Questions the companion asked about this wedding. */
+  /** Questions the companion asked about this shoot. */
   questions?: CompanionQuestion[];
-  /** Creator preferences the creator said do not fit this wedding. */
+  /** Creator preferences the creator said do not fit this shoot. */
   excludedPreferences?: string[];
   /** Editing sessions recorded by the Lightroom Classic plugin. */
   sessions?: LightroomSession[];
@@ -251,7 +251,7 @@ export interface FormatVoice {
 
 /**
  * A short description of how the studio writes. It describes style only and
- * is never a source of facts about a wedding.
+ * is never a source of facts about a shoot.
  */
 export interface VoiceProfile {
   tone: string;
@@ -283,9 +283,9 @@ export interface ProjectSummary {
   updatedAt: string;
   photoCount: number;
   creatorId: string;
-  /** The first photo, shown as the wedding's cover. */
+  /** The first photo, shown as the shoot's cover. */
   coverPhotoId?: string;
-  /** Where the wedding stands, for the list: no story yet, story waiting, drafts waiting, or all approved. */
+  /** Where the shoot stands, for the list: no story yet, story waiting, drafts waiting, or all approved. */
   stage: "start" | "story" | "drafts" | "done";
   /** How many of the drafts (social post, blog post) are written. */
   draftCount: number;
@@ -305,9 +305,9 @@ export interface Creator {
 /**
  * Where a piece of feedback applies:
  * - "draft": only the next revision of this one draft
- * - "project": every draft of this wedding
- * - "creator": a preference to remember for future weddings
- * - "fact": something true about this wedding, which becomes a confirmed detail
+ * - "project": every draft of this shoot
+ * - "creator": a preference to remember for future shoots
+ * - "fact": something true about this shoot, which becomes a confirmed detail
  */
 export type FeedbackScope = "draft" | "project" | "creator" | "fact";
 
@@ -347,7 +347,7 @@ export interface PreferenceEvidence {
   projectId: string;
   /**
    * stated: the creator said it; repeated: a matching instruction on another
-   * wedding; contradicted: the creator said it did not fit; edited/confirmed:
+   * shoot; contradicted: the creator said it did not fit; edited/confirmed:
    * changed or confirmed on the learning page.
    */
   type: "stated" | "repeated" | "contradicted" | "edited" | "confirmed";

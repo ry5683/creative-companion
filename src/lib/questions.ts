@@ -14,7 +14,7 @@ import type { CompanionQuestion, ContextSource, Project } from "./types";
  * question changes nothing: missing facts stay missing.
  */
 
-export const QUESTION_SYSTEM = `You are helping a wedding photographer get ready to write about a wedding they photographed. You can see their chosen photos, the details they confirmed and their notes. Ask them ONE question.
+export const QUESTION_SYSTEM = `You are helping a photographer or videographer get ready to write about a shoot they did. You can see their chosen photos, the details they confirmed and their notes. Ask them ONE question.
 
 Rules you must follow:
 1. Ask about exactly one photo, named by its label.
@@ -30,7 +30,7 @@ export function buildQuestionPrompt(project: Project): string {
   return `${buildContext(project)}
 ${asked.length ? `\nALREADY ASKED (do not ask these again or ask the same thing in other words)\n${asked.join("\n")}\n` : ""}
 TASK
-Ask the one question that would most improve the writing about this wedding.
+Ask the one question that would most improve the writing about this shoot.
 
 FORMAT
 {"photo":"P1","question":"...","why":"one sentence on what the answer would make possible"}`;

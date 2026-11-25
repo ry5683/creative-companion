@@ -75,7 +75,7 @@ export class MockProvider implements AIProvider {
         });
       }
       if (paragraphs.length === 0) {
-        paragraphs.push({ text: "I photographed this wedding and these are the frames I chose.", basis: [] });
+        paragraphs.push({ text: "I photographed this shoot and these are the frames I chose.", basis: [] });
       }
       return JSON.stringify({ paragraphs });
     }

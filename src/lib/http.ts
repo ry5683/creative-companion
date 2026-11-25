@@ -107,7 +107,7 @@ export function handle<Rest extends unknown[]>(
 
 /**
  * What goes to the server log for an unexpected error: the route and the
- * kind of error, never the request body, so no wedding details, notes,
+ * kind of error, never the request body, so no shoot details, notes,
  * photos or recordings end up in logs. Ids in the path are kept: they are
  * random and say nothing about anyone.
  */

@@ -197,7 +197,7 @@ describe("brand voice profile", () => {
       expect(prompt).toContain("STUDIO VOICE");
       expect(prompt).toContain("Playful and direct");
       expect(prompt).toContain("Avoid: timeless | fairytale | special day");
-      expect(prompt).toContain("Nothing in it is a fact about this wedding");
+      expect(prompt).toContain("Nothing in it is a fact about this shoot");
       expect(prompt).toContain("never overrides rules 1, 2, 3, 5 and 6");
       expect(prompt).toContain("Do not add asides, opinions, compliments or jokes that are not in the notes");
       for (const sample of SAMPLES) expect(prompt).not.toContain(sample.text.slice(0, 40));

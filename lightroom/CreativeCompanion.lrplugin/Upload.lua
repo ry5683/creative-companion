@@ -53,7 +53,7 @@ local function render(photo, edge, name)
   return nil, "Nothing was exported."
 end
 
---- Sends a copy of one photo to the wedding. Returns true, or nil and why not.
+--- Sends a copy of one photo to the shoot. Returns true, or nil and why not.
 function Upload.send(projectId, photo)
   local id = Collect.id(photo)
   local base = "cc-" .. id:gsub("[^%w-]", "")

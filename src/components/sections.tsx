@@ -130,7 +130,7 @@ export function PhotosSection({
 
 /* --------------------------------------------------------------- context */
 
-const SUGGESTED_LABELS = ["Couple", "Date", "Venue", "Location", "Planner", "Florist"];
+const SUGGESTED_LABELS = ["Client", "Date", "Location", "Venue", "Event", "Planner"];
 
 export function ContextSection({ project, actions }: SectionProps) {
   const setDetails = (details: Project["details"]) =>
@@ -636,7 +636,7 @@ function ReviewCard({
 /* ----------------------------------------------------------------- story */
 
 /**
- * The short story of the day. Everything else is written from it, so it is
+ * The short story of the shoot. Everything else is written from it, so it is
  * checked first; saying yes writes the drafts.
  */
 export function StoryCard({
@@ -674,12 +674,12 @@ export function StoryCard({
       {!draft && !generating && (
         <div className="mt-3 space-y-3">
           <Hint>
-            Everything is written from a short story of the day, built from your photos and notes. You check it once,
+            Everything is written from a short story of the shoot, built from your photos and notes. You check it once,
             then the social post, blog post and reel script are written from it.
           </Hint>
           {!hasContext && (
             <p className="text-sm text-stone-700">
-              Start by adding photos and a note or two about the day.
+              Start by adding photos and a note or two about the shoot.
             </p>
           )}
           <div className="flex flex-wrap gap-2">

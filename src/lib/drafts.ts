@@ -103,7 +103,7 @@ export function buildExportMarkdown(project: Project): string {
   if (project.blog?.approved) parts.push(blogToMarkdown(project));
   if (project.carousel?.approved) parts.push(`## Instagram carousel\n\n${carouselToText(project)}`);
   if (project.reel?.approved) parts.push(`## TikTok Reel script\n\n${reelToText(project)}`);
-  if (project.narrative?.approved) parts.push(`## Wedding narrative\n\n${project.narrative.text}`);
+  if (project.narrative?.approved) parts.push(`## Story\n\n${project.narrative.text}`);
   return parts.join("\n\n---\n\n") + "\n";
 }
 

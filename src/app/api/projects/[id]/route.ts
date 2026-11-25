@@ -15,7 +15,7 @@ export const PATCH = handle(async (request: Request, { params }: Context) => {
   return Response.json({ project: await applyPatch(id, await readJson(request)) });
 });
 
-/** Deletes the wedding, its photos, and everything learned from it. */
+/** Deletes the shoot, its photos, and everything learned from it. */
 export const DELETE = handle(async (_request: Request, { params }: Context) => {
   const { id } = await params;
   await deleteProjectCompletely(id);

@@ -25,7 +25,7 @@ export default function Privacy() {
       </Link>
       <h1 className="mt-4 text-3xl font-semibold tracking-tight text-stone-900">How your data is handled</h1>
       <p className="mt-2 text-sm text-stone-600">
-        Creative Companion is in a small, invite-only trial. This page explains what happens to the weddings you add.
+        Creative Companion is in a small, invite-only trial. This page explains what happens to the shoots you add.
         Updated 25 November 2026.
       </p>
 
@@ -74,11 +74,11 @@ export default function Privacy() {
           session, and stops when you choose Stop session. While a session runs, it sends the companion what you do
           with each photo you look at: its star rating, pick or reject flag, colour label, keywords, caption and title,
           a few words about the edit (such as &ldquo;brighter, cropped&rdquo;) and how long you spent on it. It also
-          sends small JPEG copies of picks and 4- or 5-star photos, up to 12 per wedding, made by Lightroom&apos;s own
+          sends small JPEG copies of picks and 4- or 5-star photos, up to 12 per shoot, made by Lightroom&apos;s own
           export with location and face data removed. RAW files and full-size originals are never sent.
         </p>
         <p>
-          All of this is stored with the wedding in your account and deleted with it. Ratings and picks only tell the
+          All of this is stored with the shoot in your account and deleted with it. Ratings and picks only tell the
           companion which photos you valued; your captions, titles and keywords are used like your own notes. Edit
           details and time spent are not sent to Anthropic.
         </p>
@@ -94,7 +94,7 @@ export default function Privacy() {
           this timeline. Then it sends the clips on the timeline in order, with their length, your marker names and
           notes, flags, clip colours and keywords, and up to 12 still frames taken at your markers or from the middle of
           the longest clips, made small before sending. The video itself is never sent. Sending again updates the same
-          wedding.
+          shoot.
         </p>
         <p>
           It signs in with the same emailed code as the website and keeps that login in the Mac&apos;s keychain. Your
@@ -113,7 +113,7 @@ export default function Privacy() {
 
       <Section title="Deleting your work">
         <p>
-          Deleting a wedding removes its details, notes, drafts and photos from the app straight away, along with
+          Deleting a shoot removes its details, notes, drafts and photos from the app straight away, along with
           anything the companion learned from it. To have your whole account deleted, ask the person who invited you
           to the trial. Supabase may keep copies in its backups for a limited time after deletion.
         </p>
@@ -121,7 +121,7 @@ export default function Privacy() {
 
       <Section title="Your clients">
         <p>
-          The weddings you add are about real people. Before adding client photos and details, make sure your contract
+          The shoots you add are about real people. Before adding client photos and details, make sure your contract
           with them allows sharing them with service providers such as these.
         </p>
       </Section>

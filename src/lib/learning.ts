@@ -23,14 +23,14 @@ import type {
  * the version and part of the draft it was about. What it teaches goes to
  * exactly one place:
  *
- * - a fact about this wedding     → a confirmed detail on the project
+ * - a fact about this shoot     → a confirmed detail on the project
  * - an instruction for this draft → the project, for that draft only
- * - an instruction for this wedding → the project, for every draft
- * - a preference to remember      → the creator, for future weddings
+ * - an instruction for this shoot → the project, for every draft
+ * - a preference to remember      → the creator, for future shoots
  *
  * Preferences belong to one creator. Explicit ones (the creator asked to
  * remember) start established. Inferred ones start tentative and only from
- * the same instruction given on more than one wedding. Silence teaches
+ * the same instruction given on more than one shoot. Silence teaches
  * nothing, and a bare yes or no is logged without a reason being invented.
  */
 
@@ -116,8 +116,8 @@ function rememberExplicit(learning: CreatorLearning, event: FeedbackEvent, appli
 }
 
 /**
- * A local instruction that matches ones given on other weddings becomes a
- * tentative preference (two weddings) and then an established one (three).
+ * A local instruction that matches ones given on other shoots becomes a
+ * tentative preference (two shoots) and then an established one (three).
  * Only instructions are counted: approvals and silence are not.
  */
 function inferFromRepeats(learning: CreatorLearning, event: FeedbackEvent): Preference | null {
@@ -129,9 +129,9 @@ function inferFromRepeats(learning: CreatorLearning, event: FeedbackEvent): Pref
     if (!existing.evidence.some((e) => e.projectId === event.projectId)) {
       existing.evidence.push(evidence(event, "repeated"));
       if (existing.origin === "inferred") {
-        const weddings = new Set(existing.evidence.filter((e) => e.type !== "contradicted").map((e) => e.projectId));
+        const shoots = new Set(existing.evidence.filter((e) => e.type !== "contradicted").map((e) => e.projectId));
         const against = existing.evidence.filter((e) => e.type === "contradicted").length;
-        if (weddings.size - against >= 3) existing.strength = "established";
+        if (shoots.size - against >= 3) existing.strength = "established";
       }
       existing.updatedAt = event.at;
     }
@@ -287,7 +287,7 @@ export async function logEvent(
 }
 
 /**
- * "This preference does not fit here." Stops it applying to this wedding and
+ * "This preference does not fit here." Stops it applying to this shoot and
  * counts against it. A tentative inferred preference is retired; an
  * established inferred one drops back to tentative; an explicit one stays
  * but is flagged for the creator to review, because what they said
@@ -323,7 +323,7 @@ export async function contradictPreference(
     current.events.push(event);
     const p = current.preferences.find((item) => item.id === preferenceId);
     if (!p) return null;
-    p.evidence.push(evidence(event, "contradicted", event.text || "Did not fit this wedding."));
+    p.evidence.push(evidence(event, "contradicted", event.text || "Did not fit this shoot."));
     p.updatedAt = event.at;
     if (p.origin === "inferred") {
       if (p.strength === "tentative") p.status = "retired";
@@ -407,16 +407,16 @@ export async function forgetPreference(creatorId: string, id: string): Promise<v
 }
 
 /**
- * What the learning file looks like once some weddings no longer exist.
+ * What the learning file looks like once some shoots no longer exist.
  *
- * - Every event from those weddings is removed: events hold the creator's
+ * - Every event from those shoots is removed: events hold the creator's
  *   words and a snapshot of the draft, so keeping them would keep the
- *   wedding's text after it was deleted.
- * - Evidence from those weddings is removed from every preference.
+ *   shoot's text after it was deleted.
+ * - Evidence from those shoots is removed from every preference.
  * - A preference the creator asked to remember stays: it is their own
  *   standing rule, and they can forget it on the learning page.
  * - A preference that was only inferred from repeats is re-judged on what
- *   is left: below two weddings it no longer has a basis and is removed;
+ *   is left: below two shoots it no longer has a basis and is removed;
  *   below three it can no longer be established and drops to tentative.
  *
  * Pure: returns a new object and leaves the one passed in unchanged.
@@ -427,18 +427,18 @@ export function withoutProjects(learning: CreatorLearning, removed: Set<string>)
   next.preferences = next.preferences.flatMap((p) => {
     p.evidence = p.evidence.filter((e) => !removed.has(e.projectId));
     if (p.origin === "explicit") return [p];
-    const weddings = new Set(
+    const shoots = new Set(
       p.evidence.filter((e) => e.type !== "contradicted" && e.projectId).map((e) => e.projectId),
     ).size;
     const against = p.evidence.filter((e) => e.type === "contradicted").length;
-    if (weddings < 2) return [];
-    if (p.strength === "established" && weddings - against < 3) p.strength = "tentative";
+    if (shoots < 2) return [];
+    if (p.strength === "established" && shoots - against < 3) p.strength = "tentative";
     return [p];
   });
   return next;
 }
 
-/** The wedding ids this creator's learning file still mentions. */
+/** The shoot ids this creator's learning file still mentions. */
 export function mentionedProjects(learning: CreatorLearning): Set<string> {
   const ids = new Set<string>();
   for (const event of learning.events) if (event.projectId) ids.add(event.projectId);
@@ -446,7 +446,7 @@ export function mentionedProjects(learning: CreatorLearning): Set<string> {
   return ids;
 }
 
-/** Removes everything learned from these weddings. Safe to repeat. */
+/** Removes everything learned from these shoots. Safe to repeat. */
 export async function forgetProjects(creatorId: string, projectIds: Set<string>): Promise<void> {
   if (projectIds.size === 0) return;
   await updateLearning(creatorId, (learning) => {
@@ -458,7 +458,7 @@ export async function forgetProjects(creatorId: string, projectIds: Set<string>)
 
 /* --------------------------------------------------------------- prompting */
 
-/** Preferences that apply to this kind of writing on this wedding, strongest first. */
+/** Preferences that apply to this kind of writing on this shoot, strongest first. */
 export function applicablePreferences(learning: CreatorLearning, project: Project, kind: DraftKind): Preference[] {
   const excluded = new Set(project.excludedPreferences ?? []);
   const rank = (p: Preference) => (p.origin === "explicit" ? 0 : p.strength === "established" ? 1 : 2);
@@ -477,8 +477,8 @@ export function localInstructions(project: Project, kind: DraftKind): { project:
 }
 
 const LEARNING_RULES = `How to use what the creator has taught you:
-- These are about style, emphasis and what to leave out. Nothing in them is a fact about this wedding, and none of them overrides rules 1, 2, 3, 5 and 6.
-- Where they conflict, follow: instructions for this draft, then instructions for this wedding, then stated preferences, then STUDIO VOICE, then tentative preferences. A tentative preference is a lean, not a rule.
+- These are about style, emphasis and what to leave out. Nothing in them is a fact about this shoot, and none of them overrides rules 1, 2, 3, 5 and 6.
+- Where they conflict, follow: instructions for this draft, then instructions for this shoot, then stated preferences, then STUDIO VOICE, then tentative preferences. A tentative preference is a lean, not a rule.
 - Follow them quietly. Never mention them in the writing.`;
 
 export function buildLearningSection(preferences: Preference[], local: { project: string[]; draft: string[] }): string {
@@ -489,16 +489,16 @@ export function buildLearningSection(preferences: Preference[], local: { project
     parts.push(`CREATOR PREFERENCES (from this creator's own feedback)\n${stated.map((p) => `- ${p.text}`).join("\n")}`);
   }
   if (tentative.length) {
-    parts.push(`TENTATIVE PREFERENCES (inferred from choices repeated on other weddings)\n${tentative.map((p) => `- ${p.text}`).join("\n")}`);
+    parts.push(`TENTATIVE PREFERENCES (inferred from choices repeated on other shoots)\n${tentative.map((p) => `- ${p.text}`).join("\n")}`);
   }
-  if (local.project.length) parts.push(`INSTRUCTIONS FOR THIS WEDDING ONLY\n${local.project.map((t) => `- ${t}`).join("\n")}`);
+  if (local.project.length) parts.push(`INSTRUCTIONS FOR THIS SHOOT ONLY\n${local.project.map((t) => `- ${t}`).join("\n")}`);
   if (local.draft.length) parts.push(`INSTRUCTIONS FOR THIS DRAFT ONLY\n${local.draft.map((t) => `- ${t}`).join("\n")}`);
   return parts.length ? `${parts.join("\n\n")}\n\n${LEARNING_RULES}` : "";
 }
 
 /* ----------------------------------------------------------------- metrics */
 
-export interface WeddingMetrics {
+export interface ShootMetrics {
   projectId: string;
   name: string;
   createdAt: string;
@@ -510,7 +510,7 @@ export interface WeddingMetrics {
 }
 
 export interface CreatorMetrics {
-  weddings: WeddingMetrics[];
+  shoots: ShootMetrics[];
   totals: {
     approvals: number;
     /** Approved at version 1 without edits. */
@@ -524,9 +524,9 @@ export interface CreatorMetrics {
 
 /**
  * What the creator's feedback shows over time. A "repeated correction" is an
- * instruction that matches one given on an earlier wedding: the companion
+ * instruction that matches one given on an earlier shoot: the companion
  * should have learned it. These counts are evidence about improvement only
- * when compared across weddings; saving feedback is not itself improvement.
+ * when compared across shoots; saving feedback is not itself improvement.
  */
 export async function creatorMetrics(creatorId: string): Promise<CreatorMetrics> {
   const learning = await getLearning(creatorId);
@@ -540,39 +540,39 @@ export async function creatorMetrics(creatorId: string): Promise<CreatorMetrics>
     }
   }
   const events = [...learning.events].sort((a, b) => a.at.localeCompare(b.at));
-  const weddings: WeddingMetrics[] = projects
+  const shoots: ShootMetrics[] = projects
     .filter((p) => created.has(p.id))
     .map((p) => ({ projectId: p.id, name: p.name, createdAt: created.get(p.id)!, approvals: [], corrections: 0, repeatedCorrections: 0, factFlags: 0 }))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  const byId = new Map(weddings.map((w) => [w.projectId, w]));
+  const byId = new Map(shoots.map((w) => [w.projectId, w]));
   const sinceApproval = new Map<string, number>();
 
   events.forEach((event, index) => {
-    const wedding = byId.get(event.projectId);
-    if (!wedding || event.kind === "question") return;
+    const shoot = byId.get(event.projectId);
+    if (!shoot || event.kind === "question") return;
     const key = `${event.projectId}:${event.kind}`;
     if (event.verdict === "approve" && event.component === "whole") {
-      wedding.approvals.push({ kind: event.kind, version: event.version, edited: event.edited === true, feedbackBefore: sinceApproval.get(key) ?? 0 });
+      shoot.approvals.push({ kind: event.kind, version: event.version, edited: event.edited === true, feedbackBefore: sinceApproval.get(key) ?? 0 });
       sinceApproval.set(key, 0);
       return;
     }
     if (event.verdict === "reject" || event.verdict === "comment") {
       sinceApproval.set(key, (sinceApproval.get(key) ?? 0) + 1);
-      if (event.reason === "facts") wedding.factFlags += 1;
+      if (event.reason === "facts") shoot.factFlags += 1;
       if (event.text && event.scope !== "fact") {
-        wedding.corrections += 1;
+        shoot.corrections += 1;
         const repeated = events
           .slice(0, index)
           .some((e) => e.projectId !== event.projectId && e.text && e.scope !== "fact" && similarity(e.text, event.text) >= SIMILAR);
-        if (repeated) wedding.repeatedCorrections += 1;
+        if (repeated) shoot.repeatedCorrections += 1;
       }
     }
   });
 
-  const approvals = weddings.flatMap((w) => w.approvals);
-  const sum = (f: (w: WeddingMetrics) => number) => weddings.reduce((n, w) => n + f(w), 0);
+  const approvals = shoots.flatMap((w) => w.approvals);
+  const sum = (f: (w: ShootMetrics) => number) => shoots.reduce((n, w) => n + f(w), 0);
   return {
-    weddings,
+    shoots,
     totals: {
       approvals: approvals.length,
       firstDraftApproved: approvals.filter((a) => a.version === 1 && !a.edited && a.feedbackBefore === 0).length,

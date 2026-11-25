@@ -9,7 +9,7 @@ export function activeSession(project: Project, now = Date.now()): LightroomSess
   return now - Date.parse(last.updatedAt) < 10 * 60 * 1000 ? last : null;
 }
 
-/** Counts for the companion: photos looked at, picks, and how many arrived as photos in this wedding. */
+/** Counts for the companion: photos looked at, picks, and how many arrived as photos in this shoot. */
 export function sessionCounts(project: Project, session: LightroomSession): { seen: number; picks: number; uploaded: number } {
   const ids = new Set(session.photos.map((p) => p.lrId));
   return {

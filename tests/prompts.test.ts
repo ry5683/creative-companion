@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { QUESTION_SYSTEM } from "@/lib/questions";
+import { VOICE_SYSTEM_PROMPT } from "@/lib/brandVoice";
 import { SYSTEM_PROMPT, buildBlogPrompt, buildCarouselPrompt, buildContext, buildNarrativePrompt } from "@/lib/prompts";
 import type { Project } from "@/lib/types";
 
@@ -19,6 +21,14 @@ const project: Project = {
 };
 
 describe("prompts", () => {
+  it("fits any photo or video shoot, not only weddings", () => {
+    for (const text of [SYSTEM_PROMPT, QUESTION_SYSTEM, VOICE_SYSTEM_PROMPT]) {
+      expect(text).not.toMatch(/wedding (photographer|photography|day)|being married/i);
+    }
+    expect(SYSTEM_PROMPT).toMatch(/photographer or videographer/);
+    expect(QUESTION_SYSTEM).toMatch(/photographer or videographer/);
+  });
+
   it("forbids invention in the system prompt", () => {
     expect(SYSTEM_PROMPT).toMatch(/Never invent names, places, venues, vendors/);
   });

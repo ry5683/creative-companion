@@ -54,7 +54,7 @@ export function VoiceNote({
   disabled,
   onSave,
   cues = SPEAKING_CUES,
-  intro = "Talk for a minute or two, the way you would tell a friend about the day.",
+  intro = "Talk for a minute or two, the way you would tell a friend about the shoot.",
 }: {
   projectId: string;
   /** "whisper", "elevenlabs", "mock", or null while unknown. */

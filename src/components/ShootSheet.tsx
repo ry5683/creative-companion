@@ -14,7 +14,7 @@ import type { WorkspaceActions } from "./Workspace";
  * stays about the drafts. Full screen on a phone, sliding in from the right
  * on wider windows.
  */
-export function WeddingSheet({
+export function ShootSheet({
   open,
   onClose,
   project,

@@ -2,7 +2,7 @@
 Creative Companion for DaVinci Resolve Studio.
 
 Run it from Workspace > Scripts > Creative Companion. It signs in with the
-same emailed code as the website, and "Send this timeline" sends a wedding:
+same emailed code as the website, and "Send this timeline" sends a shoot:
 
 - the clips on the timeline, in order, with their marker notes and names,
   flags, colours and keywords;
@@ -10,7 +10,7 @@ same emailed code as the website, and "Send this timeline" sends a wedding:
   up to 12, exported by Resolve and made small with macOS's sips. They are
   rendered frames, so they carry no location data. Never the video itself.
 
-Sending again updates the same wedding; stills already sent are not added
+Sending again updates the same shoot; stills already sent are not added
 twice. Nothing is sent until you press Send. The login is kept in the macOS
 keychain. See https://creative-companion.app/privacy
 
@@ -339,7 +339,7 @@ def shrink(path, edge, out):
 
 
 def send_timeline(project, timeline, project_id, report=lambda message: None):
-    """Sends the timeline to the wedding. Returns (clips sent, stills sent)."""
+    """Sends the timeline to the shoot. Returns (clips sent, stills sent)."""
     info = collect_timeline(project, timeline)
     if not info["clips"]:
         raise ApiError("This timeline has no clips on its video tracks.")
@@ -395,7 +395,7 @@ def send_timeline(project, timeline, project_id, report=lambda message: None):
 
 
 def run_window(resolve, ui, dispatcher):
-    """The script's window: sign in, choose a wedding, send the timeline."""
+    """The script's window: sign in, choose a shoot, send the timeline."""
     project = resolve.GetProjectManager().GetCurrentProject()
     timeline = project.GetCurrentTimeline() if project else None
     window = dispatcher.AddWindow(
@@ -406,7 +406,7 @@ def run_window(resolve, ui, dispatcher):
             ui.HGroup([ui.Button({"ID": "SendCode", "Text": "Email me a code"})]),
             ui.HGroup([ui.Label({"Text": "Code", "Weight": 0.25}), ui.LineEdit({"ID": "Code", "Weight": 0.75})]),
             ui.HGroup([ui.Button({"ID": "SignIn", "Text": "Sign in"}), ui.Button({"ID": "SignOut", "Text": "Sign out"})]),
-            ui.HGroup([ui.Label({"Text": "Wedding", "Weight": 0.25}), ui.ComboBox({"ID": "Wedding", "Weight": 0.75})]),
+            ui.HGroup([ui.Label({"Text": "Shoot", "Weight": 0.25}), ui.ComboBox({"ID": "Shoot", "Weight": 0.75})]),
             ui.Button({"ID": "Send", "Text": "Send this timeline"}),
             ui.Label({
                 "Text": "Sends the clips with your marker notes and up to 12 stills. Never the video. "
@@ -416,22 +416,22 @@ def run_window(resolve, ui, dispatcher):
         ]),
     )
     items = window.GetItems()
-    weddings = []
+    shoots = []
 
     def status(message):
         items["Status"].Text = message
 
-    def load_weddings():
-        del weddings[:]
-        items["Wedding"].Clear()
-        name = timeline.GetName() if timeline else "Wedding from Resolve"
-        weddings.append(("new", name))
-        items["Wedding"].AddItem("A new wedding: " + name)
+    def load_shoots():
+        del shoots[:]
+        items["Shoot"].Clear()
+        name = timeline.GetName() if timeline else "Shoot from Resolve"
+        shoots.append(("new", name))
+        items["Shoot"].AddItem("A new shoot: " + name)
         try:
             for project_summary in call("GET", "/api/projects").get("projects", []):
-                weddings.append((project_summary["id"], project_summary["name"]))
-                items["Wedding"].AddItem(project_summary["name"])
-            status("Signed in. Choose the wedding, then Send this timeline.")
+                shoots.append((project_summary["id"], project_summary["name"]))
+                items["Shoot"].AddItem(project_summary["name"])
+            status("Signed in. Choose the shoot, then Send this timeline.")
         except ApiError as error:
             status(str(error))
 
@@ -445,7 +445,7 @@ def run_window(resolve, ui, dispatcher):
     def on_sign_in(_event):
         try:
             sign_in(items["Email"].Text.strip(), items["Code"].Text)
-            load_weddings()
+            load_shoots()
         except (ApiError, KeyError, RuntimeError) as error:
             status(str(error) or "Could not sign in.")
 
@@ -457,13 +457,13 @@ def run_window(resolve, ui, dispatcher):
         if not timeline:
             return status("Open a timeline first.")
         try:
-            choice, name = weddings[items["Wedding"].CurrentIndex]
+            choice, name = shoots[items["Shoot"].CurrentIndex]
             project_id = choice
             if choice == "new":
-                project_id = call("POST", "/api/projects", {"name": name or "Wedding from Resolve"})["project"]["id"]
+                project_id = call("POST", "/api/projects", {"name": name or "Shoot from Resolve"})["project"]["id"]
             clips, stills = send_timeline(project, timeline, project_id, status)
-            status("Sent %d clips and %d stills. Open the wedding in Creative Companion." % (clips, stills))
-            load_weddings()
+            status("Sent %d clips and %d stills. Open the shoot in Creative Companion." % (clips, stills))
+            load_shoots()
         except (ApiError, RuntimeError, IndexError) as error:
             status(str(error) or "Could not send the timeline.")
 
@@ -474,7 +474,7 @@ def run_window(resolve, ui, dispatcher):
     window.On.Send.Clicked = on_send
 
     if not is_hosted() or token():
-        load_weddings()
+        load_shoots()
     else:
         status("Sign in with the email you were invited with: press Email me a code, then enter the code.")
     window.Show()

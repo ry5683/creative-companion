@@ -25,7 +25,7 @@ const COMMON = new Set(
   no nor not now of off old on one only or other our out over own people put said same saw say see she should so some
   still such take tan than that the their them then there these they thing think this those time to too two under up
   us use very want was way we well went were what when where which while who why will with would year yes yet you
-  your bride groom wedding ring rings dance danced dress cake vows love family mom dad mother father sister brother
+  your shoot session client bride groom wedding ring rings dance danced dress cake vows love family mom dad mother father sister brother
   aunt uncle friend friends party night morning day toast music band floor table guests photo photos along noon
   moon soon room door poor floor sang song long among around between hand hands head heart`.split(/\s+/),
 );
