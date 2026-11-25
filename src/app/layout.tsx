@@ -21,7 +21,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   const hosted = isHosted();
   return (
     <html lang="en">
-      <body className="min-h-screen bg-stone-50 text-stone-900 antialiased">
+      <body className="min-h-screen text-stone-900 antialiased">
         <HostedProvider hosted={hosted}>
           {hosted && <AccountBar />}
           {children}

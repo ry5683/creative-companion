@@ -18,7 +18,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 export default function Privacy() {
   return (
-    <main className="mx-auto max-w-2xl px-4 py-10">
+    <main className="mx-auto max-w-2xl px-4 py-6 sm:py-10">
+      <div className="glass rounded-3xl p-5 sm:p-8">
       <Link href="/" className="text-sm text-stone-500 underline">
         Back to your projects
       </Link>
@@ -88,6 +89,7 @@ export default function Privacy() {
           with them allows sharing them with service providers such as these.
         </p>
       </Section>
+      </div>
     </main>
   );
 }

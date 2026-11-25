@@ -106,7 +106,7 @@ function LessonEditor({
         <div className="flex flex-wrap items-center gap-2 text-sm text-stone-700">
           <span>This applies to:</span>
           <select
-            className="min-h-11 rounded-md border border-stone-300 bg-white px-2 text-sm sm:min-h-8"
+            className="min-h-11 rounded-lg border border-stone-300 bg-white px-2 text-sm sm:min-h-8"
             aria-label="Where this applies"
             value={lesson.scope}
             onChange={(event) => onChange({ ...lesson, scope: event.target.value as FeedbackScope, chosen: true })}
@@ -121,7 +121,7 @@ function LessonEditor({
             <>
               <span>for</span>
               <select
-                className="min-h-11 rounded-md border border-stone-300 bg-white px-2 text-sm sm:min-h-8"
+                className="min-h-11 rounded-lg border border-stone-300 bg-white px-2 text-sm sm:min-h-8"
                 aria-label="Which writing"
                 value={lesson.appliesTo}
                 onChange={(event) => onChange({ ...lesson, appliesTo: event.target.value as PreferenceTarget, chosen: true })}
@@ -162,7 +162,20 @@ function PartText({ text }: { text: string }) {
   );
 }
 
-export function FeedbackPanel({ project, actions, kind }: { project: Project; actions: WorkspaceActions; kind: DraftKind }) {
+export function FeedbackPanel({
+  project,
+  actions,
+  kind,
+  open: openProp,
+  onOpenChange,
+}: {
+  project: Project;
+  actions: WorkspaceActions;
+  kind: DraftKind;
+  /** When given, the panel is opened and closed from outside (by a No button). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const draft = project[kind];
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [lesson, setLesson] = useState<Lesson>(emptyLesson(kind));
@@ -182,8 +195,11 @@ export function FeedbackPanel({ project, actions, kind }: { project: Project; ac
   const local = (project.instructions ?? []).filter((i) => i.scope === "project" || i.kind === kind);
   const busy = actions.busy !== null;
   // Folded away until wanted, but open while there is something waiting to be revised.
-  const open = openChosen ?? canRevise;
+  const controlled = onOpenChange !== undefined;
+  const open = controlled ? !!openProp : (openChosen ?? canRevise);
+  const close = () => (controlled ? onOpenChange(false) : setOpen(false));
 
+  if (!open && controlled) return null;
   if (!open) {
     return (
       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stone-200 pt-4">
@@ -222,10 +238,10 @@ export function FeedbackPanel({ project, actions, kind }: { project: Project; ac
       : { reason: l.facts ? "facts" : undefined };
 
   return (
-    <div className="mt-5 rounded-lg border border-stone-200 bg-stone-50 p-3 sm:p-4">
+    <div className="glass-inner mt-4 rounded-2xl p-3 sm:p-4">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-stone-900">Suggest changes</h3>
-        <Button variant="quiet" aria-expanded onClick={() => setOpen(false)}>
+        <h3 className="text-sm font-semibold text-stone-900">What should change?</h3>
+        <Button variant="quiet" aria-expanded onClick={close}>
           Close
         </Button>
       </div>
@@ -238,7 +254,7 @@ export function FeedbackPanel({ project, actions, kind }: { project: Project; ac
         {parts.map((part) => {
           const mark = marks[part.id];
           return (
-            <li key={part.id} className="rounded-md border border-stone-200 bg-white p-3">
+            <li key={part.id} className="rounded-lg border border-stone-200 bg-white p-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-medium text-stone-500">{part.label}</p>
@@ -325,7 +341,7 @@ export function FeedbackPanel({ project, actions, kind }: { project: Project; ac
       </div>
 
       {notice && (
-        <p role="status" className="mt-3 rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-900">
+        <p role="status" className="mt-3 rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-900">
           {notice}
         </p>
       )}

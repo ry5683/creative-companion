@@ -28,9 +28,9 @@ export function SignInForm({ linkError = false }: { linkError?: boolean }) {
 
   if (sent) {
     return (
-      <div className="rounded-md border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+      <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
         <p>{sent}</p>
-        <p className="mt-2">Open the link on this device, in this browser.</p>
+        <p className="mt-2">You can open it on this device or another one, such as your phone.</p>
       </div>
     );
   }

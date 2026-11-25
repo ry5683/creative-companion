@@ -39,6 +39,13 @@ function photoPrefix(projectId: string): string {
   return `uploads/${projectId}`;
 }
 
+function stageOf(project: Project): ProjectSummary["stage"] {
+  if (!project.narrative) return "start";
+  if (!project.narrative.approved) return "story";
+  const drafts = [project.carousel, project.blog];
+  return drafts.every((d) => d?.approved) ? "done" : "drafts";
+}
+
 export async function listProjects(): Promise<ProjectSummary[]> {
   const summaries: ProjectSummary[] = [];
   for (const project of await getStorage().listJson<Project>("projects")) {
@@ -49,6 +56,9 @@ export async function listProjects(): Promise<ProjectSummary[]> {
         updatedAt: project.updatedAt,
         photoCount: project.photos.length,
         creatorId: project.creatorId ?? "studio",
+        ...(project.photos[0] ? { coverPhotoId: project.photos[0].id } : {}),
+        stage: stageOf(project),
+        draftCount: [project.carousel, project.blog].filter(Boolean).length,
       });
     } catch {
       // Skip malformed documents so one bad project cannot hide the others.

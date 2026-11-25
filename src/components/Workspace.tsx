@@ -6,17 +6,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, jsonRequest } from "@/lib/client";
 import { isEdited } from "@/lib/drafts";
 import type { Creator, DraftKind, NoteTranscription, Preference, Project } from "@/lib/types";
-import {
-  BlogSection,
-  CarouselSection,
-  ContextSection,
-  ExportSection,
-  NarrativeSection,
-  PhotosSection,
-} from "./sections";
-import { QuestionPanel } from "./QuestionPanel";
-import { StepBar } from "./StepBar";
+import { ChevronLeftIcon, PhotoStackIcon } from "./icons";
+import { DraftTabs, ExportBar, StoryCard } from "./sections";
 import { Hint } from "./ui";
+import { WeddingSheet } from "./WeddingSheet";
 
 /** A partial update sent to the server. Mirrors the PATCH route. */
 export type Patch = {
@@ -76,6 +69,8 @@ export function Workspace() {
   const [saveState, setSaveState] = useState<"saved" | "saving" | "failed">("saved");
   const [creator, setCreator] = useState<Creator | null>(null);
   const [preferences, setPreferences] = useState<Preference[]>([]);
+  /** The photos-and-notes sheet: null until opened or closed, so a new, empty wedding starts with it open. */
+  const [sheet, setSheet] = useState<boolean | null>(null);
 
   const pending = useRef<Patch | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -226,52 +221,64 @@ export function Workspace() {
   if (loadError) {
     return (
       <div className="space-y-4">
-        <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+        <p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
           {loadError}
         </p>
         <Link href="/" className="text-sm font-medium text-stone-700 underline">
-          Back to projects
+          Back to weddings
         </Link>
       </div>
     );
   }
-  if (!project) return <Hint>Loading project…</Hint>;
+  if (!project) return <Hint>Loading…</Hint>;
 
   const actions: WorkspaceActions = { edit, run, generate, setApproved, busy, transcription, preferences, refreshLearning };
 
+  /** Yes to the story approves it and writes each draft that is not written yet, one after another. */
+  const approveStory = async () => {
+    await setApproved("narrative", true);
+    for (const kind of ["carousel", "blog"] as const) {
+      if (!project[kind]) await generate(kind);
+    }
+  };
+
+  const empty = project.photos.length === 0 && !project.notes.some((n) => n.text.trim());
+  const sheetOpen = sheet ?? (empty && !project.narrative);
+  const notes = project.notes.filter((n) => n.text.trim()).length;
+
   return (
-    <div className="space-y-6">
-      <header className="space-y-3">
-        <div className="flex items-center justify-between text-sm">
-          <span className="flex flex-wrap items-center gap-3">
-            <Link href="/" className="inline-flex min-h-11 items-center font-medium text-stone-600 hover:text-stone-900 sm:min-h-0">
-              ← All projects
-            </Link>
-            {/* Only shown when there is more than the one studio, as in testing. */}
-            {creator && (creator.fictional || creator.id !== "studio") && (
-              <Link
-                href={`/learning?creator=${creator.id}`}
-                className="text-stone-500 hover:text-stone-900"
-                title="What the companion has learned about this creator"
-              >
-                {creator.name}
-                {creator.fictional ? " (fictional)" : ""}
-              </Link>
-            )}
-          </span>
-          <span
-            aria-live="polite"
-            className={saveState === "failed" ? "font-medium text-red-700" : "text-stone-500"}
+    <div className="space-y-3 sm:space-y-4">
+      <header className="glass rounded-2xl p-3 sm:p-4">
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <Link
+            href="/"
+            className="inline-flex min-h-11 items-center gap-1 rounded-full pr-2 font-medium text-stone-600 hover:text-stone-900 sm:min-h-8"
           >
-            {saveState === "saved" && "All changes saved"}
-            {saveState === "saving" && "Saving…"}
-            {saveState === "failed" && "Not saved"}
+            <ChevronLeftIcon /> Weddings
+          </Link>
+          <span className="flex items-center gap-2">
+            <span aria-live="polite" className={saveState === "failed" ? "font-medium text-red-700" : "text-xs text-stone-500"}>
+              {saveState === "saved" && "Saved"}
+              {saveState === "saving" && "Saving…"}
+              {saveState === "failed" && "Not saved"}
+            </span>
+            <Link
+              href={`/learning?creator=${creator?.id ?? "studio"}`}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-violet-200 bg-violet-50/80 px-3 text-xs font-medium text-violet-800 hover:bg-violet-100"
+              title="What the companion has learned from your feedback"
+            >
+              <span aria-hidden className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-violet-400 opacity-60" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-violet-500" />
+              </span>
+              Learning your voice
+            </Link>
           </span>
         </div>
-        <label className="block">
-          <span className="sr-only">Project name</span>
+        <label className="mt-2 block">
+          <span className="sr-only">Wedding name</span>
           <input
-            className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-xl font-semibold text-stone-900 focus:border-stone-500 focus:outline-none focus:ring-2 focus:ring-stone-200"
+            className="w-full rounded-xl border border-transparent bg-transparent px-2 py-1 text-xl font-semibold text-stone-900 hover:border-stone-200 focus:border-violet-300 focus:bg-white/80 focus:outline-none focus:ring-2 focus:ring-violet-200"
             value={project.name}
             maxLength={120}
             onChange={(event) => {
@@ -286,8 +293,27 @@ export function Workspace() {
             }}
           />
         </label>
+        <div className="mt-2 flex flex-wrap items-center gap-2 px-1">
+          <button
+            type="button"
+            onClick={() => setSheet(true)}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-stone-200 bg-white/80 px-3 text-sm font-medium text-stone-800 hover:bg-white sm:min-h-9"
+          >
+            <PhotoStackIcon />
+            Photos and notes
+            <span className="text-stone-500">
+              · {project.photos.length} {project.photos.length === 1 ? "photo" : "photos"}, {notes} {notes === 1 ? "note" : "notes"}
+            </span>
+          </button>
+          {creator && (creator.fictional || creator.id !== "studio") && (
+            <span className="text-xs text-stone-500">
+              {creator.name}
+              {creator.fictional ? " (fictional)" : ""}
+            </span>
+          )}
+        </div>
         {provider === "mock" && (
-          <p className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             <strong>Demo mode.</strong> No AI key is configured, so drafts come from a built-in placeholder writer
             that only rearranges what you typed. Add <code>ANTHROPIC_API_KEY</code> to <code>.env.local</code> and
             restart for real drafts.
@@ -298,7 +324,7 @@ export function Workspace() {
       {error && (
         <div
           role="alert"
-          className="flex items-start justify-between gap-3 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
+          className="flex items-start justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
         >
           <span>{error}</span>
           <button type="button" className="shrink-0 font-medium underline" onClick={() => setError(null)}>
@@ -307,14 +333,17 @@ export function Workspace() {
         </div>
       )}
 
-      <StepBar project={project} />
-      <PhotosSection project={project} actions={actions} onError={setError} />
-      <ContextSection project={project} actions={actions} />
-      <QuestionPanel project={project} actions={actions} />
-      <NarrativeSection project={project} actions={actions} />
-      <CarouselSection project={project} actions={actions} />
-      <BlogSection project={project} actions={actions} />
-      <ExportSection project={project} actions={actions} />
+      <StoryCard project={project} actions={actions} onOpenSheet={() => setSheet(true)} onApprove={approveStory} />
+      <DraftTabs project={project} actions={actions} />
+      <ExportBar project={project} actions={actions} />
+
+      <WeddingSheet
+        open={sheetOpen}
+        onClose={() => setSheet(false)}
+        project={project}
+        actions={actions}
+        onError={setError}
+      />
     </div>
   );
 }

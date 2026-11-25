@@ -217,7 +217,7 @@ export function VoiceNote({
   };
 
   return (
-    <div className="mt-4 rounded-lg border border-stone-200 bg-stone-50 p-4" data-voice-stage={stage.name}>
+    <div className="glass-inner mt-4 rounded-2xl p-4" data-voice-stage={stage.name}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-medium text-stone-900">Or say it out loud</h4>
         {provider === "mock" && <span className="text-xs text-stone-500">Demo transcriber: returns placeholder text</span>}
