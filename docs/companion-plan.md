@@ -4,8 +4,12 @@ Plan approved by the founder on 2026-11-24, with the decisions recorded
 below. **Phase 1 is built and live** (PRs #41 look and layout, #42 writing
 and photo verdicts with photo re-picks and blog photos, #43 TikTok Reel
 script, #44 voice commands and privacy page), checked on the live site and
-by the 25 live checks. Phase 2 started on 2026-11-25. No secrets in this
-file.
+by the 25 live checks. **Phase 2 is built and deployed** (PR #45, live
+checks 35/35 including 10 for the plugin), with sign-in by emailed code
+instead of a pairing code, so the website still never holds the secret key
+(founder's choice, 2026-11-25; see `docs/lightroom-plugin.md`). The plugin
+has not yet run inside Lightroom Classic, and the Supabase Magic Link
+template still needs the `{{ .Token }}` line. No secrets in this file.
 
 ## The vision, in one paragraph
 
