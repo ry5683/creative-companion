@@ -51,3 +51,13 @@ body {
 @utility accent-gradient {
   background-image: linear-gradient(135deg, #a855f7 0%, #7c3aed 50%, #6366f1 100%);
 }
+
+/* The undo countdown under a heard command. */
+@keyframes shrink {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}

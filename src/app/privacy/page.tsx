@@ -26,7 +26,7 @@ export default function Privacy() {
       <h1 className="mt-4 text-3xl font-semibold tracking-tight text-stone-900">How your data is handled</h1>
       <p className="mt-2 text-sm text-stone-600">
         Creative Companion is in a small, invite-only trial. This page explains what happens to the weddings you add.
-        Updated 24 November 2026.
+        Updated 25 November 2026.
       </p>
 
       <Section title="What is stored, and who can see it">
@@ -56,9 +56,11 @@ export default function Privacy() {
         </p>
       </Section>
 
-      <Section title="Voice notes: ElevenLabs">
+      <Section title="Voice notes and spoken commands: ElevenLabs">
         <p>
-          When you transcribe a voice note, the recording is sent to ElevenLabs. Straight after, the app asks
+          When you transcribe a voice note or speak a command (such as &ldquo;yes to the writing, no to the
+          photos&rdquo;), the recording is sent to ElevenLabs. The microphone is only on after you tap it, and a red
+          dot shows while it listens. Straight after, the app asks
           ElevenLabs to delete the transcript, which ElevenLabs says removes the audio and text from its database. Its
           backups can keep copies for up to 30 days, and its debugging and moderation logs may keep data about the
           request for a period it does not state. This is not zero retention. The app&apos;s ElevenLabs account is set

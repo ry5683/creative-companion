@@ -283,7 +283,7 @@ export function ContextSection({ project, actions }: SectionProps) {
 
 /* ------------------------------------------------------- shared draft UI */
 
-type OutputKind = "carousel" | "blog" | "reel";
+export type OutputKind = "carousel" | "blog" | "reel";
 
 export const DRAFT_TABS: { kind: OutputKind; label: string; noun: string; Icon: typeof SocialIcon; tint: string }[] = [
   { kind: "carousel", label: "Social Post", noun: "social post", Icon: SocialIcon, tint: "bg-pink-100 text-pink-600" },
@@ -410,6 +410,47 @@ function Writing({ what }: { what: string }) {
 
 const QUICK_CHANGES = ["Too long", "Too polished", "Too sentimental", "Not how we talk"];
 
+export interface Decision {
+  writing?: "yes" | "no";
+  photos?: "yes" | "no";
+  /** What should change in the writing, when it is a no. */
+  reason?: string;
+}
+
+/**
+ * Carries out a yes or no to a draft's writing and photos, the same way for a
+ * tap and a spoken command: yeses first, then any no is recorded and the
+ * draft rewritten once (only the parts said no to). When both are yes, the
+ * draft is approved.
+ */
+export async function decide(
+  project: Project,
+  actions: WorkspaceActions,
+  kind: DraftKind,
+  decision: Decision,
+  onYes?: () => Promise<void>,
+): Promise<void> {
+  const v = verdicts(project, kind);
+  const photos = v.photos === null ? undefined : decision.photos;
+  const feedback = (group: "writing" | "photos", verdict: "approve" | "reject", text = "") =>
+    actions.run(`feedback:${kind}`, () =>
+      api<{ project: Project }>(`/api/projects/${project.id}/feedback`, jsonRequest("POST", { kind, component: group, verdict, text })),
+    );
+  if (decision.writing === "yes") await feedback("writing", "approve");
+  if (photos === "yes") await feedback("photos", "approve");
+  if (decision.writing === "no") await feedback("writing", "reject", decision.reason ?? "");
+  if (photos === "no") await feedback("photos", "reject");
+  if (decision.writing === "no" || photos === "no") {
+    await actions.run(`revise:${kind}`, () =>
+      api<{ project: Project }>(`/api/projects/${project.id}/revise`, jsonRequest("POST", { kind })),
+    );
+    return;
+  }
+  const writingYes = decision.writing === "yes" || v.writing === "yes";
+  const photosYes = v.photos === null || photos === "yes" || v.photos === "yes";
+  if (writingYes && photosYes) await (onYes ? onYes() : actions.setApproved(kind, true));
+}
+
 const VERDICT_TEXT: Record<GroupVerdict, string> = { yes: "Approved", no: "Being changed", waiting: "Waiting for you" };
 const VERDICT_DOT: Record<GroupVerdict, "approved" | "review" | "none"> = { yes: "approved", no: "review", waiting: "none" };
 
@@ -444,29 +485,16 @@ function ReviewCard({
   const v = verdicts(project, kind);
   const busy = actions.busy !== null;
 
-  const feedback = (group: "writing" | "photos", verdict: "approve" | "reject", text = "") =>
-    actions.run(`feedback:${kind}`, () =>
-      api<{ project: Project }>(`/api/projects/${project.id}/feedback`, jsonRequest("POST", { kind, component: group, verdict, text })),
-    );
-  const rewrite = () =>
-    actions.run(`revise:${kind}`, () => api<{ project: Project }>(`/api/projects/${project.id}/revise`, jsonRequest("POST", { kind })));
-
   const yesAll = () => (onYes ? onYes() : actions.setApproved(kind, true));
-  const yesTo = async (group: "writing" | "photos") => {
-    await feedback(group, "approve");
-    const other = group === "writing" ? v.photos : v.writing;
-    if (other === null || other === "yes") await yesAll();
-  };
+  const yesTo = (group: "writing" | "photos") => decide(project, actions, kind, { [group]: "yes" }, onYes);
   const noToPhotos = async () => {
     setWorking("photos");
-    await feedback("photos", "reject");
-    await rewrite();
+    await decide(project, actions, kind, { photos: "no" }, onYes);
     setWorking(null);
   };
   const noToWriting = async () => {
     setWorking("writing");
-    await feedback("writing", "reject", reason.trim());
-    await rewrite();
+    await decide(project, actions, kind, { writing: "no", reason: reason.trim() }, onYes);
     setWorking(null);
     setWritingNo(false);
     setAsking(false);
@@ -1188,11 +1216,20 @@ function DraftBody({ project, actions, kind }: SectionProps & { kind: OutputKind
  * The drafts, one tab each, with a dot for where each one stands. Locked
  * until the story is approved, since they are written from it.
  */
-export function DraftTabs({ project, actions }: SectionProps) {
+/** The tab to show when the photographer has not chosen one: the first draft waiting for them. */
+export function defaultTab(project: Project): OutputKind {
+  return DRAFT_TABS.find((t) => statusOf(project, t.kind) === "review")?.kind ?? "carousel";
+}
+
+export function DraftTabs({
+  project,
+  actions,
+  chosen,
+  onChoose,
+}: SectionProps & { chosen: OutputKind | null; onChoose: (kind: OutputKind) => void }) {
   const ready = DRAFT_TABS.filter((t) => project[t.kind]).length;
-  const firstWaiting = DRAFT_TABS.find((t) => statusOf(project, t.kind) === "review")?.kind;
-  const [chosen, setChosen] = useState<OutputKind | null>(null);
-  const active = chosen ?? firstWaiting ?? "carousel";
+  const active = chosen ?? defaultTab(project);
+  const setChosen = onChoose;
   const locked = !project.narrative?.approved;
 
   return (
