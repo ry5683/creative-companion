@@ -83,9 +83,17 @@ export interface LightroomPhoto {
   seconds: number;
 }
 
-/** One editing session in Lightroom Classic, started and stopped by the photographer. */
+/**
+ * One editing session, started and stopped by the photographer: in Lightroom
+ * Classic (photos), or a timeline sent from DaVinci Resolve Studio (video,
+ * where each entry is a clip and its "caption" holds the marker notes).
+ */
 export interface LightroomSession {
   id: string;
+  /** Missing on sessions from before Resolve was supported: those are Lightroom. */
+  source?: "lightroom" | "resolve";
+  /** For Resolve: the timeline's name. */
+  timeline?: string;
   startedAt: string;
   updatedAt: string;
   endedAt?: string;

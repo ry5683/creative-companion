@@ -5,15 +5,16 @@ import { startSession, stopSession, updateSession } from "@/lib/lightroom";
 type Context = { params: Promise<{ id: string }> };
 
 /**
- * Used by the Lightroom Classic plugin: start a session on this wedding,
- * send what the photographer has done since the last update, and stop it.
+ * Used by the Lightroom Classic plugin and the DaVinci Resolve script: start a
+ * session on this wedding (`source: "resolve"` for a Resolve timeline), send
+ * what the photographer has done since the last update, and stop it.
  */
 export const POST = handle(async (request: Request, { params }: Context) => {
   const { id } = await params;
   const body = await readJson(request);
   const sessionId = typeof body.sessionId === "string" ? body.sessionId : "";
   if (body.action === "start") {
-    const { session } = await startSession(id);
+    const { session } = await startSession(id, { source: body.source, timeline: body.timeline });
     return Response.json({ session: { id: session.id, startedAt: session.startedAt } }, { status: 201 });
   }
   if (!sessionId) throw badRequest("Which session?");

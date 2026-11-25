@@ -1,4 +1,4 @@
-import type { LightroomPhoto, Project } from "./types";
+import type { LightroomPhoto, LightroomSession, Project } from "./types";
 
 /**
  * Builds the text sent to the AI. Short labels (D1, N1, P1) stand in for
@@ -8,7 +8,7 @@ import type { LightroomPhoto, Project } from "./types";
 export const SYSTEM_PROMPT = `You help a wedding photographer draft marketing content. The photographer reviews and edits everything before it is used.
 
 Rules you must follow:
-1. State only facts found in CONFIRMED DETAILS, PHOTOGRAPHER'S NOTES, photo descriptions, the photographer's own Lightroom captions, titles and keywords, or the approved narrative when one is supplied. Ratings, picks and colour labels show which photos the photographer valued; they are not facts about the day. Never invent names, places, venues, vendors, dates, times, numbers, weather, quotes or events.
+1. State only facts found in CONFIRMED DETAILS, PHOTOGRAPHER'S NOTES, photo descriptions, the photographer's own Lightroom captions, titles and keywords, their Resolve marker notes and names, or the approved narrative when one is supplied. Ratings, picks and colour labels show which photos the photographer valued; they are not facts about the day. Never invent names, places, venues, vendors, dates, times, numbers, weather, quotes or events.
 2. You may describe what is plainly visible in an attached photo. When a photo plainly shows the two people being married, you may refer to them by the couple's names from CONFIRMED DETAILS. Do not name or guess the identity or relationship of anyone else unless a photo description says who they are, and do not guess where a photo was taken.
 3. If something you would normally include is missing, leave it out. Do not use placeholders such as "[venue]" and do not ask questions.
 4. Write in first person as the photographer ("I"), in plain, warm language. No hashtags and no emoji.
@@ -94,9 +94,39 @@ const describeLightroom = (p: LightroomPhoto): string =>
  * time spent are left out: they invite the AI to imagine moods.
  */
 export function buildSessionContext(project: Project): string {
+  const lightroom = (project.sessions ?? []).filter((s) => s.source !== "resolve");
+  const resolve = (project.sessions ?? []).filter((s) => s.source === "resolve");
+  return [buildLightroomContext(project, lightroom), buildResolveContext(project, resolve)].filter(Boolean).join("\n\n");
+}
+
+/**
+ * A Resolve timeline: the clips in order with the photographer's marker notes
+ * and names, flags and keywords. The attached stills come from these clips.
+ */
+function buildResolveContext(project: Project, sessions: LightroomSession[]): string {
+  const latest = sessions.at(-1);
+  if (!latest || latest.photos.length === 0) return "";
+  const labels = new Map(project.photos.map((photo, index) => [photo.lrId, `P${index + 1}`]));
+  const lines = [
+    `DAVINCI RESOLVE TIMELINE (the video the photographer edited${latest.timeline ? `: "${latest.timeline}"` : ""}; clips in order, with their own marker notes)`,
+    ...latest.photos.map((clip, index) => {
+      const still = labels.get(clip.lrId);
+      const notes = [
+        clip.pick === "pick" ? "flagged" : "",
+        clip.title ? `marker names: ${clip.title}` : "",
+        clip.caption ? `marker notes: ${clip.caption}` : "",
+        clip.keywords.length ? `keywords: ${clip.keywords.join(", ")}` : "",
+      ].filter(Boolean);
+      return `${index + 1}. ${clip.seconds} s${still ? ` (still attached as ${still})` : ""}${notes.length ? `; ${notes.join("; ")}` : ""}`;
+    }),
+  ];
+  return lines.join("\n");
+}
+
+function buildLightroomContext(project: Project, sessions: LightroomSession[]): string {
   const byId = new Map<string, LightroomPhoto>();
   let seen = 0;
-  for (const session of project.sessions ?? []) {
+  for (const session of sessions) {
     seen += session.seen;
     for (const photo of session.photos) byId.set(photo.lrId, photo);
   }

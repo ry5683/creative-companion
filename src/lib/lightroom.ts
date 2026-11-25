@@ -15,7 +15,11 @@ export { activeSession } from "./sessionView";
 
 const MAX_SESSIONS = 20;
 const MAX_SESSION_PHOTOS = 500;
-const LABELS = new Set(["red", "yellow", "green", "blue", "purple"]);
+/** Lightroom's colour labels and Resolve's clip colours. */
+const LABELS = new Set([
+  "red", "yellow", "green", "blue", "purple",
+  "orange", "apricot", "lime", "olive", "teal", "navy", "violet", "pink", "tan", "beige", "brown", "chocolate",
+]);
 
 const text = (value: unknown, max: number): string => (typeof value === "string" ? value.trim().slice(0, max) : "");
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -54,9 +58,19 @@ export function isTelling(photo: LightroomPhoto): boolean {
 }
 
 /** Starts a session, ending any that was left open. */
-export async function startSession(projectId: string): Promise<{ project: Project; session: LightroomSession }> {
+export async function startSession(
+  projectId: string,
+  from: { source?: unknown; timeline?: unknown } = {},
+): Promise<{ project: Project; session: LightroomSession }> {
   const now = new Date().toISOString();
-  const session: LightroomSession = { id: randomUUID(), startedAt: now, updatedAt: now, seen: 0, photos: [] };
+  const session: LightroomSession = {
+    id: randomUUID(),
+    ...(from.source === "resolve" ? { source: "resolve" as const, timeline: text(from.timeline, 200) } : { source: "lightroom" as const }),
+    startedAt: now,
+    updatedAt: now,
+    seen: 0,
+    photos: [],
+  };
   const project = await updateProject(projectId, (p) => {
     p.sessions = (p.sessions ?? []).map((s) => (s.endedAt ? s : { ...s, endedAt: now }));
     p.sessions.push(session);

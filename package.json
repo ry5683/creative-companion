@@ -15,6 +15,7 @@
     "tester:start": "bash scripts/tester-start.sh",
     "tester:package": "bash scripts/tester-package.sh",
     "plugin:package": "bash scripts/plugin-package.sh",
+    "resolve:install": "bash scripts/resolve-install.sh",
     "accounts": "node --env-file=.env.local scripts/accounts.mjs",
     "e2e:hosted": "node --env-file=.env.local scripts/e2e-hosted.mjs",
     "compare:voice": "vitest run --config experiments/brand-voice/vitest.config.mts",

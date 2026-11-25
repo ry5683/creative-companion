@@ -54,3 +54,5 @@ next-env.d.ts
 creative-companion-*.zip
 
 creative-companion-lightroom-*.zip
+
+__pycache__/

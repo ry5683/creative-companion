@@ -88,6 +88,20 @@ export default function Privacy() {
         </p>
       </Section>
 
+      <Section title="The DaVinci Resolve script">
+        <p>
+          If you add the Creative Companion script to DaVinci Resolve Studio, it sends nothing until you press Send
+          this timeline. Then it sends the clips on the timeline in order, with their length, your marker names and
+          notes, flags, clip colours and keywords, and up to 12 still frames taken at your markers or from the middle of
+          the longest clips, made small before sending. The video itself is never sent. Sending again updates the same
+          wedding.
+        </p>
+        <p>
+          It signs in with the same emailed code as the website and keeps that login in the Mac&apos;s keychain. Your
+          marker notes are used like your own notes when writing drafts.
+        </p>
+      </Section>
+
       <Section title="Running the app">
         <p>
           The app runs on Vercel. When something goes wrong, the server records which page failed and the kind of
