@@ -46,7 +46,7 @@ function PreferenceRow({ preference, onChange }: { preference: Preference; onCha
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <Badge tone={status.tone}>{status.label}</Badge>
         <select
-          className="rounded-md border border-stone-300 bg-white px-2 py-0.5 text-xs"
+          className="rounded-md border border-stone-300 bg-surface px-2 py-0.5 text-xs"
           aria-label="Which writing it applies to"
           value={preference.appliesTo}
           onChange={(event) => void onChange({ appliesTo: event.target.value })}

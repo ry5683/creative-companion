@@ -192,7 +192,7 @@ export function VoiceBar({
             listening ? "bg-red-600 shadow-red-500/40" : "accent-gradient shadow-violet-500/30"
           }`}
         >
-          {listening ? <span className="h-3.5 w-3.5 rounded-sm bg-white" /> : <MicIcon className="h-5 w-5" />}
+          {listening ? <span className="h-3.5 w-3.5 rounded-sm bg-surface" /> : <MicIcon className="h-5 w-5" />}
         </button>
         {listening ? (
           <p className="flex flex-1 items-center gap-2 text-sm text-stone-800" role="status">

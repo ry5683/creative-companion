@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { SparkleIcon } from "./icons";
+import { ThemeToggle } from "./ThemeToggle";
 import { Button } from "./ui";
 
 /**
@@ -32,7 +33,7 @@ export function AccountBar() {
   }
 
   return (
-    <div className="sticky top-0 z-20 border-b border-white/60 bg-white/55 backdrop-blur-xl">
+    <div className="sticky top-0 z-20 border-b border-surface/60 bg-surface/55 backdrop-blur-xl">
       <div className="mx-auto flex h-14 max-w-xl items-center justify-between gap-3 px-4 text-sm">
         <Link href="/" className="flex shrink-0 items-center gap-2 font-semibold text-stone-900">
           <span className="accent-gradient flex h-7 w-7 items-center justify-center rounded-lg text-white shadow-sm">
@@ -40,7 +41,9 @@ export function AccountBar() {
           </span>
           Creative Companion
         </Link>
-        {email && (
+        <div className="flex min-w-0 items-center gap-1">
+          <ThemeToggle />
+          {email && (
           <div className="flex min-w-0 items-center gap-1">
             <span className="hidden min-w-0 truncate text-stone-600 sm:inline" title={email}>
               {email}
@@ -49,7 +52,8 @@ export function AccountBar() {
               Sign out
             </Button>
           </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

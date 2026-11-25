@@ -174,7 +174,7 @@ export function ProjectList() {
             </label>
             <select
               id="creator"
-              className="min-h-11 rounded-md border border-stone-300 bg-white px-2 text-sm sm:min-h-9"
+              className="min-h-11 rounded-md border border-stone-300 bg-surface px-2 text-sm sm:min-h-9"
               value={creatorId}
               onChange={(event) => choose(event.target.value)}
             >
@@ -254,7 +254,7 @@ export function ProjectList() {
         <ul className="space-y-2">
           {shown?.map((project) => (
             <li key={project.id} className="glass flex items-center gap-1 rounded-2xl p-2">
-              <Link href={`/projects/${project.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 hover:bg-white/50">
+              <Link href={`/projects/${project.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 hover:bg-surface/50">
                 {project.coverPhotoId ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -264,7 +264,7 @@ export function ProjectList() {
                     className="h-14 w-14 shrink-0 rounded-xl object-cover ring-1 ring-black/5"
                   />
                 ) : (
-                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white/70 text-stone-400 ring-1 ring-black/5">
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-surface/70 text-stone-400 ring-1 ring-black/5">
                     <PhotoStackIcon className="h-6 w-6" />
                   </span>
                 )}
@@ -294,7 +294,7 @@ export function ProjectList() {
             </label>
             <select
               id="transcription"
-              className="rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm"
+              className="rounded-md border border-stone-300 bg-surface px-2 py-1.5 text-sm"
               value={transcription.settings.transcription}
               onChange={(event) => void chooseTranscription(event.target.value)}
             >

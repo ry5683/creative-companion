@@ -107,7 +107,7 @@ function LessonEditor({
         <div className="flex flex-wrap items-center gap-2 text-sm text-stone-700">
           <span>This applies to:</span>
           <select
-            className="min-h-11 rounded-lg border border-stone-300 bg-white px-2 text-sm sm:min-h-8"
+            className="min-h-11 rounded-lg border border-stone-300 bg-surface px-2 text-sm sm:min-h-8"
             aria-label="Where this applies"
             value={lesson.scope}
             onChange={(event) => onChange({ ...lesson, scope: event.target.value as FeedbackScope, chosen: true })}
@@ -122,7 +122,7 @@ function LessonEditor({
             <>
               <span>for</span>
               <select
-                className="min-h-11 rounded-lg border border-stone-300 bg-white px-2 text-sm sm:min-h-8"
+                className="min-h-11 rounded-lg border border-stone-300 bg-surface px-2 text-sm sm:min-h-8"
                 aria-label="Which writing"
                 value={lesson.appliesTo}
                 onChange={(event) => onChange({ ...lesson, appliesTo: event.target.value as PreferenceTarget, chosen: true })}
@@ -255,7 +255,7 @@ export function FeedbackPanel({
         {parts.map((part) => {
           const mark = marks[part.id];
           return (
-            <li key={part.id} className="rounded-lg border border-stone-200 bg-white p-3">
+            <li key={part.id} className="rounded-lg border border-stone-200 bg-surface p-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-medium text-stone-500">{part.label}</p>
