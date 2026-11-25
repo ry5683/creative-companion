@@ -225,7 +225,7 @@ export function StudioVoice() {
             <li key={sample.id} className="rounded-lg border border-stone-200 p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <select
-                  className="rounded-md border border-stone-300 bg-white px-2 py-1 text-sm"
+                  className="rounded-md border border-stone-300 bg-surface px-2 py-1 text-sm"
                   aria-label={`Sample ${index + 1} type`}
                   value={sample.kind}
                   onChange={(event) => setSample(sample.id, { kind: event.target.value === "caption" ? "caption" : "blog" })}

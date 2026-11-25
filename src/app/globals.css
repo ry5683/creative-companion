@@ -4,6 +4,12 @@
  * The companion's look: a warm sunset gradient behind soft frosted-glass
  * panels, rounded cards and the system font, like a Mac app sitting beside
  * the photographer's editor.
+ *
+ * Dark mode: the <html> element gets the class "dark" (from the Mac's
+ * setting, or the switch in the top bar). It swaps the palette below rather
+ * than restyling each component: the stone greys turn inside out, the light
+ * tints of each colour become dark tints and its dark text becomes light,
+ * while the strong middle shades (buttons, accents) stay as they are.
  */
 
 @theme {
@@ -12,39 +18,124 @@
   --color-accent-500: #8b5cf6;
   --color-accent-600: #7c3aed;
   --color-accent-700: #6d28d9;
+  /* Cards, inputs and buttons: white by day. */
+  --color-surface: #ffffff;
 }
 
 :root {
   color-scheme: light;
+  --page: #f6f2f4;
+  --glow-1: #fde2d0;
+  --glow-2: #e9defc;
+  --glow-3: #dbe7fb;
+  --glass-bg: rgb(255 255 255 / 0.62);
+  --glass-border: rgb(255 255 255 / 0.7);
+  --glass-highlight: rgb(255 255 255 / 0.8);
+  --glass-shadow: rgb(76 29 149 / 0.18);
+  --glass-inner-bg: rgb(255 255 255 / 0.75);
+  --glass-inner-border: rgb(231 229 228 / 0.8);
+}
+
+:root.dark {
+  color-scheme: dark;
+  --page: #141218;
+  --glow-1: #3a2330;
+  --glow-2: #2a2145;
+  --glow-3: #18263d;
+  --glass-bg: rgb(32 29 40 / 0.66);
+  --glass-border: rgb(255 255 255 / 0.07);
+  --glass-highlight: rgb(255 255 255 / 0.05);
+  --glass-shadow: rgb(0 0 0 / 0.45);
+  --glass-inner-bg: rgb(40 36 50 / 0.8);
+  --glass-inner-border: rgb(255 255 255 / 0.08);
+
+  --color-surface: #24212c;
+
+  /* Greys, inside out: dark text becomes light, light fills become dark. */
+  --color-stone-50: #121015;
+  --color-stone-100: #1d1a22;
+  --color-stone-200: #34303b;
+  --color-stone-300: #4a4552;
+  --color-stone-400: #77717f;
+  --color-stone-500: #9a95a0;
+  --color-stone-600: #b3aeb8;
+  --color-stone-700: #cbc7cf;
+  --color-stone-800: #e0dde3;
+  --color-stone-900: #f1eff3;
+  --color-stone-950: #faf9fb;
+
+  /* Colours: light tints become dark tints, dark text becomes light. */
+  --color-emerald-50: #0b2a20;
+  --color-emerald-100: #0f3529;
+  --color-emerald-200: #1c5442;
+  --color-emerald-300: #2e7a5f;
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-800: #a7f3d0;
+  --color-emerald-900: #d1fae5;
+
+  --color-violet-50: #221a3a;
+  --color-violet-100: #2b2148;
+  --color-violet-200: #3d2f66;
+  --color-violet-300: #5b46a0;
+  --color-violet-700: #c4b5fd;
+  --color-violet-800: #ddd6fe;
+  --color-violet-900: #ede9fe;
+
+  --color-amber-50: #2e2108;
+  --color-amber-100: #3a2a0a;
+  --color-amber-200: #5a4212;
+  --color-amber-300: #7c5c18;
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fde68a;
+  --color-amber-900: #fef3c7;
+  --color-amber-950: #fffbeb;
+
+  --color-sky-50: #0b2233;
+  --color-sky-100: #0e2b40;
+  --color-sky-200: #174566;
+  --color-sky-300: #22618f;
+  --color-sky-700: #7dd3fc;
+  --color-sky-800: #bae6fd;
+  --color-sky-900: #e0f2fe;
+
+  --color-red-50: #34151a;
+  --color-red-200: #6b2730;
+  --color-red-300: #8f3440;
+  --color-red-700: #fca5a5;
+  --color-red-800: #fecaca;
+  --color-red-900: #fee2e2;
+
+  --color-pink-100: #3b1830;
+  --color-orange-700: #fdba74;
 }
 
 body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", ui-sans-serif, system-ui, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
   background:
-    radial-gradient(60rem 40rem at 10% -10%, #fde2d0 0%, transparent 60%),
-    radial-gradient(50rem 40rem at 100% 0%, #e9defc 0%, transparent 55%),
-    radial-gradient(60rem 50rem at 50% 110%, #dbe7fb 0%, transparent 60%),
-    #f6f2f4;
+    radial-gradient(60rem 40rem at 10% -10%, var(--glow-1) 0%, transparent 60%),
+    radial-gradient(50rem 40rem at 100% 0%, var(--glow-2) 0%, transparent 55%),
+    radial-gradient(60rem 50rem at 50% 110%, var(--glow-3) 0%, transparent 60%),
+    var(--page);
   background-attachment: fixed;
 }
 
 /* A frosted-glass panel. */
 @utility glass {
-  background-color: rgb(255 255 255 / 0.62);
+  background-color: var(--glass-bg);
   backdrop-filter: blur(24px) saturate(1.4);
   -webkit-backdrop-filter: blur(24px) saturate(1.4);
-  border: 1px solid rgb(255 255 255 / 0.7);
+  border: 1px solid var(--glass-border);
   box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.8) inset,
-    0 10px 30px -12px rgb(76 29 149 / 0.18),
-    0 2px 6px -2px rgb(28 25 23 / 0.06);
+    0 1px 0 var(--glass-highlight) inset,
+    0 10px 30px -12px var(--glass-shadow),
+    0 2px 6px -2px rgb(0 0 0 / 0.06);
 }
 
 /* A softer card inside a glass panel. */
 @utility glass-inner {
-  background-color: rgb(255 255 255 / 0.75);
-  border: 1px solid rgb(231 229 228 / 0.8);
+  background-color: var(--glass-inner-bg);
+  border: 1px solid var(--glass-inner-border);
 }
 
 /* The companion's own colour, for its icon and the main action. */

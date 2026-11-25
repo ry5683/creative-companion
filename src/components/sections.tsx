@@ -288,7 +288,7 @@ export type OutputKind = "carousel" | "blog" | "reel";
 export const DRAFT_TABS: { kind: OutputKind; label: string; noun: string; Icon: typeof SocialIcon; tint: string }[] = [
   { kind: "carousel", label: "Social Post", noun: "social post", Icon: SocialIcon, tint: "bg-pink-100 text-pink-600" },
   { kind: "blog", label: "Blog Post", noun: "blog post", Icon: BlogIcon, tint: "bg-sky-100 text-sky-600" },
-  { kind: "reel", label: "TikTok Reel Script", noun: "reel script", Icon: ReelIcon, tint: "bg-stone-900 text-white" },
+  { kind: "reel", label: "TikTok Reel Script", noun: "reel script", Icon: ReelIcon, tint: "bg-neutral-900 text-white" },
 ];
 
 /** Grey: not written. Amber: waiting for the photographer. Green: approved. */
@@ -337,7 +337,7 @@ function UnconfirmedList({ project, actions, flags }: SectionProps & { flags: Fl
         {flags.map((flag) => (
           <li
             key={`${flag.kind}:${flag.phrase}`}
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 text-sm"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-amber-200 bg-surface px-2.5 py-1.5 text-sm"
           >
             <span className="font-medium text-stone-900">{flag.phrase}</span>
             <button
@@ -377,7 +377,7 @@ function UnconfirmedList({ project, actions, flags }: SectionProps & { flags: Fl
 function StaleNotice({ project, kind }: { project: Project; kind: OutputKind }) {
   if (!isStale(project, kind)) return null;
   return (
-    <p className="mb-3 rounded-xl border border-stone-200 bg-white/70 px-3 py-2 text-sm text-stone-700">
+    <p className="mb-3 rounded-xl border border-stone-200 bg-surface/70 px-3 py-2 text-sm text-stone-700">
       The story has changed since this was written. Write it again to pick up the changes, or keep this version.
     </p>
   );
@@ -526,7 +526,7 @@ function ReviewCard({
   const row = (group: "writing" | "photos") => {
     const verdict = (group === "writing" ? v.writing : v.photos) ?? "waiting";
     return (
-      <div className="flex items-center gap-2 rounded-xl bg-white/70 px-3 py-2">
+      <div className="flex items-center gap-2 rounded-xl bg-surface/70 px-3 py-2">
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium text-stone-900">{group === "writing" ? "Writing" : "Photos"}</span>
           <span className="flex items-center gap-1.5 text-xs text-stone-500">
@@ -556,7 +556,7 @@ function ReviewCard({
   };
 
   return (
-    <div className="mt-4 rounded-2xl border border-violet-200 bg-gradient-to-b from-white to-violet-50/70 p-4 shadow-[0_0_0_4px_rgb(237_233_254/0.6)]">
+    <div className="mt-4 rounded-2xl border border-violet-200 bg-gradient-to-b from-surface to-violet-50/70 p-4 ring-4 ring-violet-100/60">
       <p className="text-sm font-semibold text-stone-900">Ready for your review</p>
       <p className="mt-0.5 flex items-center gap-1.5 text-xs text-stone-500">
         <MicIcon className="h-3.5 w-3.5" /> Just say yes or no
@@ -585,7 +585,7 @@ function ReviewCard({
       )}
 
       {writingNo && (
-        <div className="mt-3 space-y-2 rounded-xl bg-white/80 p-3">
+        <div className="mt-3 space-y-2 rounded-xl bg-surface/80 p-3">
           <label className="block text-sm font-medium text-stone-900" htmlFor={`why-${kind}`}>
             What should change in the writing? <span className="font-normal text-stone-500">(optional)</span>
           </label>
@@ -602,7 +602,7 @@ function ReviewCard({
               <button
                 key={quick}
                 type="button"
-                className="min-h-11 rounded-full border border-stone-300 bg-white px-3 text-sm text-stone-700 hover:bg-stone-50 sm:min-h-8 sm:text-xs"
+                className="min-h-11 rounded-full border border-stone-300 bg-surface px-3 text-sm text-stone-700 hover:bg-stone-50 sm:min-h-8 sm:text-xs"
                 onClick={() => setReason((r) => (r.trim() ? `${r.replace(/\.?\s*$/, ".")} ${quick}.` : `${quick}.`))}
               >
                 {quick}
@@ -841,7 +841,7 @@ function CarouselFields({ project, actions }: SectionProps) {
           }}
         />
       </Field>
-      <details className="rounded-xl border border-stone-200 bg-white/60 p-3">
+      <details className="rounded-xl border border-stone-200 bg-surface/60 p-3">
         <summary className="min-h-8 cursor-pointer text-sm font-medium text-stone-800 sm:min-h-0">
           Edit the slides ({draft.slides.length})
         </summary>
@@ -864,7 +864,7 @@ function CarouselFields({ project, actions }: SectionProps) {
           </Field>
           <ol className="space-y-3">
             {draft.slides.map((slide, index) => (
-              <li key={index} className="flex gap-3 rounded-xl border border-stone-200 bg-white/80 p-3">
+              <li key={index} className="flex gap-3 rounded-xl border border-stone-200 bg-surface/80 p-3">
                 <div className="w-20 shrink-0 space-y-1 sm:w-24">
                   {slide.photoId ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -881,7 +881,7 @@ function CarouselFields({ project, actions }: SectionProps) {
                     </div>
                   )}
                   <select
-                    className="min-h-11 w-full rounded-lg border border-stone-300 bg-white px-1 text-sm sm:min-h-8 sm:text-xs"
+                    className="min-h-11 w-full rounded-lg border border-stone-300 bg-surface px-1 text-sm sm:min-h-8 sm:text-xs"
                     aria-label={`Photo for slide ${index + 1}`}
                     value={slide.photoId ?? ""}
                     onChange={(event) =>
@@ -1019,7 +1019,7 @@ function ReelFields({ project, actions }: SectionProps) {
           }}
         />
       </Field>
-      <details className="rounded-xl border border-stone-200 bg-white/60 p-3">
+      <details className="rounded-xl border border-stone-200 bg-surface/60 p-3">
         <summary className="min-h-8 cursor-pointer text-sm font-medium text-stone-800 sm:min-h-0">
           Edit the shots ({draft.shots.length}, about {Math.round(total)} seconds)
         </summary>
@@ -1028,7 +1028,7 @@ function ReelFields({ project, actions }: SectionProps) {
             const setShot = (next: Partial<ReelShot>) =>
               setShots(draft.shots.map((s, i) => (i === index ? { ...s, ...next } : s)));
             return (
-              <li key={index} className="flex gap-3 rounded-xl border border-stone-200 bg-white/80 p-3">
+              <li key={index} className="flex gap-3 rounded-xl border border-stone-200 bg-surface/80 p-3">
                 <div className="w-20 shrink-0 space-y-1">
                   {shot.photoId ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -1045,7 +1045,7 @@ function ReelFields({ project, actions }: SectionProps) {
                     </div>
                   )}
                   <select
-                    className="min-h-11 w-full rounded-lg border border-stone-300 bg-white px-1 text-sm sm:min-h-8 sm:text-xs"
+                    className="min-h-11 w-full rounded-lg border border-stone-300 bg-surface px-1 text-sm sm:min-h-8 sm:text-xs"
                     aria-label={`Photo for shot ${index + 1}`}
                     value={shot.photoId ?? ""}
                     onChange={(event) => setShot({ photoId: event.target.value || null })}
@@ -1248,8 +1248,8 @@ export function DraftTabs({
               onClick={() => setChosen(kind)}
               className={`relative flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-xs font-medium leading-tight transition disabled:opacity-50 sm:min-h-12 sm:flex-row sm:justify-start sm:gap-2 sm:px-2.5 sm:text-left sm:text-sm ${
                 selected && !locked
-                  ? "border-violet-300 bg-white text-stone-900 shadow-sm ring-2 ring-violet-200"
-                  : "border-transparent bg-white/50 text-stone-700 hover:bg-white/80"
+                  ? "border-violet-300 bg-surface text-stone-900 shadow-sm ring-2 ring-violet-200"
+                  : "border-transparent bg-surface/50 text-stone-700 hover:bg-surface/80"
               }`}
             >
               <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${tint}`}>

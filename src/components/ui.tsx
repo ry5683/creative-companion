@@ -5,7 +5,7 @@ const TONES = {
   confirmed: "bg-emerald-50 text-emerald-800 border-emerald-200",
   yours: "bg-sky-50 text-sky-800 border-sky-200",
   ai: "bg-amber-50 text-amber-800 border-amber-200",
-  neutral: "bg-white/70 text-stone-600 border-stone-200",
+  neutral: "bg-surface/70 text-stone-600 border-stone-200",
   approved: "bg-emerald-600 text-white border-emerald-600",
 } as const;
 
@@ -19,8 +19,8 @@ export function Badge({ tone, children }: { tone: keyof typeof TONES; children: 
 
 const VARIANTS = {
   primary: "accent-gradient text-white shadow-sm shadow-violet-500/30 hover:brightness-110 disabled:opacity-50 disabled:shadow-none",
-  secondary: "border border-stone-200 bg-white/80 text-stone-800 hover:bg-white disabled:text-stone-400",
-  quiet: "text-stone-600 hover:bg-white/60 disabled:text-stone-300",
+  secondary: "border border-stone-200 bg-surface/80 text-stone-800 hover:bg-surface disabled:text-stone-400",
+  quiet: "text-stone-600 hover:bg-surface/60 disabled:text-stone-300",
   yes: "bg-emerald-600 text-white shadow-sm shadow-emerald-600/30 hover:bg-emerald-500 disabled:opacity-50",
 } as const;
 
@@ -72,7 +72,7 @@ export function Card({
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-3 text-base font-semibold text-stone-900">
           {step !== undefined && (
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-stone-900 text-xs text-white">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-neutral-900 text-xs text-white">
               {step}
             </span>
           )}
@@ -86,7 +86,7 @@ export function Card({
 }
 
 export const inputClass =
-  "w-full rounded-xl border border-stone-200 bg-white/85 px-3 py-2 text-base text-stone-900 sm:text-sm placeholder:text-stone-400 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-200";
+  "w-full rounded-xl border border-stone-200 bg-surface/85 px-3 py-2 text-base text-stone-900 sm:text-sm placeholder:text-stone-400 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-200";
 
 export function Hint({ children }: { children: ReactNode }) {
   return <p className="text-sm text-stone-600">{children}</p>;
