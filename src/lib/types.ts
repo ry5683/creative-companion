@@ -59,6 +59,40 @@ export interface Photo {
   addedAt: string;
   /** True when a small thumbnail was stored with it, for showing on screen. */
   hasThumb?: boolean;
+  /** Lightroom Classic's id for the photo, when the plugin uploaded it. */
+  lrId?: string;
+}
+
+/** What the photographer did with one photo in Lightroom Classic during a session. */
+export interface LightroomPhoto {
+  /** Lightroom's id for the photo in its catalog. */
+  lrId: string;
+  /** The file name, for the photographer's eyes only. */
+  name: string;
+  /** Star rating, 0 to 5. */
+  rating: number;
+  pick: "pick" | "reject" | null;
+  /** The colour label, if any (red, yellow, green, blue, purple). */
+  label: string;
+  keywords: string[];
+  caption: string;
+  title: string;
+  /** A short summary of the edit, such as "warmer, brighter, cropped". */
+  edits: string;
+  /** Seconds it was selected while the session ran. */
+  seconds: number;
+}
+
+/** One editing session in Lightroom Classic, started and stopped by the photographer. */
+export interface LightroomSession {
+  id: string;
+  startedAt: string;
+  updatedAt: string;
+  endedAt?: string;
+  /** How many photos were looked at, including ones not kept. */
+  seen: number;
+  /** Photos with something to say: rated, picked, rejected, labelled, keyworded or captioned. */
+  photos: LightroomPhoto[];
 }
 
 interface DraftMeta {
@@ -182,6 +216,8 @@ export interface Project {
   questions?: CompanionQuestion[];
   /** Creator preferences the creator said do not fit this wedding. */
   excludedPreferences?: string[];
+  /** Editing sessions recorded by the Lightroom Classic plugin. */
+  sessions?: LightroomSession[];
 }
 
 export type DraftKind = "narrative" | "carousel" | "blog" | "reel";

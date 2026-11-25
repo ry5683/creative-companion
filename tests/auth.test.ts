@@ -186,6 +186,10 @@ describe("no route can skip the check", () => {
       "app/api/auth/me/route.ts",
       "app/api/auth/sign-in/route.ts",
       "app/api/auth/sign-out/route.ts",
+      // The Lightroom plugin's sign-in: checking the emailed code, renewing and ending its login.
+      "app/api/plugin/refresh/route.ts",
+      "app/api/plugin/sign-out/route.ts",
+      "app/api/plugin/verify/route.ts",
     ]);
   });
 

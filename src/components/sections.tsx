@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { api, copyText, downloadText, jsonRequest, resizeImage } from "@/lib/client";
 import { verdicts, type GroupVerdict } from "@/lib/components";
-import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, isStale, reelToText } from "@/lib/drafts";
+import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, hasMaterial, isStale, reelToText } from "@/lib/drafts";
 import { minutesBetween } from "@/lib/recording";
 import type { DraftKind, NoteTranscription, Project, ReelContent, ReelShot } from "@/lib/types";
 import { findUnconfirmedInProject, type Flag } from "@/lib/verify";
@@ -649,7 +649,7 @@ export function StoryCard({
   const [open, setOpen] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const flags = useMemo(() => (draft ? findUnconfirmedInProject(project, draft.text) : []), [project, draft]);
-  const hasContext = project.details.some((d) => d.value.trim()) || project.notes.some((n) => n.text.trim());
+  const hasContext = hasMaterial(project);
   const generating = actions.busy === "generate:narrative";
   const approved = !!draft?.approved;
   const expanded = !approved || open;

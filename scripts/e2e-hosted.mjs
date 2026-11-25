@@ -101,6 +101,38 @@ try {
   const privacy = await new Browser().fetch("/privacy");
   const privacyText = privacy.status === 200 ? await privacy.text() : "";
   check("privacy page loads and does not claim zero retention", privacyText.includes("How your data is handled") && privacyText.includes("This is not zero retention"));
+  // The Lightroom plugin: signs in with the emailed code and sends its login as a Bearer token.
+  const otp = await admin.auth.admin.generateLink({ type: "magiclink", email: b.email });
+  const plugin = new Browser();
+  const verify = await plugin.json("/api/plugin/verify", "POST", { email: b.email, code: otp.data.properties.email_otp });
+  const login = (await verify.json()).login;
+  check("plugin: the emailed code signs in and returns a login", verify.status === 200 && !!login?.accessToken && login.email === b.email);
+  const bearer = (token) => ({ authorization: `Bearer ${token}`, "content-type": "application/json" });
+  const asPlugin = (path, init = {}, token = login.accessToken) => fetch(new URL(path, BASE), { ...init, headers: { ...bearer(token), ...(init.headers ?? {}) } });
+  check("plugin: a wrong code is refused", (await plugin.json("/api/plugin/verify", "POST", { email: b.email, code: "000000" })).status === 400);
+  check("plugin: its token reaches only its own account", (await asPlugin("/api/projects")).status === 200);
+  check("plugin: a bogus or tampered token is refused", (await asPlugin("/api/projects", {}, "eyJhbGciOiJIUzI1NiJ9.e30.bogus-signature")).status === 401 && (await asPlugin("/api/projects", {}, `${login.accessToken.slice(0, -4)}AAAA`)).status === 401);
+  const wedding = (await (await asPlugin("/api/projects", { method: "POST", body: JSON.stringify({ name: "From Lightroom" }) })).json()).project.id;
+  const started = await asPlugin(`/api/projects/${wedding}/lightroom`, { method: "POST", body: JSON.stringify({ action: "start" }) });
+  const sessionId = (await started.json()).session?.id;
+  const updated = await asPlugin(`/api/projects/${wedding}/lightroom`, { method: "POST", body: JSON.stringify({ action: "update", sessionId, seen: 4, photos: [{ lrId: "e2e-1", rating: 5, pick: "pick", caption: "Vows" }] }) });
+  check("plugin: starts and updates a session", started.status === 201 && updated.status === 200 && (await updated.json()).session?.photos === 1);
+  const lrUpload = () => {
+    const f = new FormData();
+    f.append("photo", new Blob([Buffer.from([0xff, 0xd8, 0xff, 0xd9])], { type: "image/jpeg" }), "IMG_1.jpg");
+    f.append("lrId", "e2e-1");
+    return fetch(new URL(`/api/projects/${wedding}/photos`, BASE), { method: "POST", body: f, headers: { authorization: `Bearer ${login.accessToken}` } });
+  };
+  await lrUpload();
+  const twice = await (await lrUpload()).json();
+  check("plugin: the same Lightroom photo is added once", twice.project?.photos?.length === 1);
+  check("plugin: the other account cannot see the session's wedding", (await a.fetch(`/api/projects/${wedding}`)).status === 401 || (await a.fetch(`/api/projects/${wedding}`)).status === 404);
+  const renewed = (await (await plugin.json("/api/plugin/refresh", "POST", { refreshToken: login.refreshToken })).json()).login;
+  check("plugin: its login renews", !!renewed?.accessToken && (await asPlugin("/api/projects", {}, renewed.accessToken)).status === 200);
+  await fetch(new URL("/api/plugin/sign-out", BASE), { method: "POST", headers: bearer(renewed.accessToken), body: JSON.stringify({ refreshToken: renewed.refreshToken }) });
+  check("plugin: after signing out, its token is refused", (await asPlugin("/api/projects", {}, renewed.accessToken)).status === 401);
+  check("plugin: signing out the plugin leaves the browser signed in", (await b.fetch("/api/projects")).status === 200);
+
   const page = await new Browser().fetch("/sign-in");
   check("sign-in page loads", page.status === 200 && (await page.text()).includes("Email me a sign-in link"));
 } finally {
