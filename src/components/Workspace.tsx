@@ -20,6 +20,13 @@ export type Patch = {
   ignoredFlags?: string[];
   exported?: true;
   narrative?: { text?: string; approved?: boolean };
+  reel?: {
+    hook?: string;
+    shots?: { photoId: string | null; seconds: number; text: string; voiceover: string }[];
+    caption?: string;
+    music?: string;
+    approved?: boolean;
+  };
   carousel?: {
     concept?: string;
     slides?: { photoId: string | null; caption: string }[];
@@ -31,7 +38,7 @@ export type Patch = {
 
 function mergePatch(base: Patch | null, next: Patch): Patch {
   const merged: Patch = { ...(base ?? {}), ...next };
-  for (const key of ["narrative", "carousel", "blog"] as const) {
+  for (const key of ["narrative", "carousel", "blog", "reel"] as const) {
     if (base?.[key] && next[key]) {
       (merged[key] as object) = { ...base[key], ...next[key] };
     }
@@ -237,7 +244,7 @@ export function Workspace() {
   /** Yes to the story approves it and writes each draft that is not written yet, one after another. */
   const approveStory = async () => {
     await setApproved("narrative", true);
-    for (const kind of ["carousel", "blog"] as const) {
+    for (const kind of ["carousel", "blog", "reel"] as const) {
       if (!project[kind]) await generate(kind);
     }
   };

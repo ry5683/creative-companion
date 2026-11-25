@@ -23,6 +23,7 @@ export function suggestScope(text: string, kind: DraftKind | null): { scope: Fee
 }
 
 function targetFrom(text: string, kind: DraftKind | null): PreferenceTarget {
+  if (/\b(tiktok|reels?|videos?|shots?|hook|music|sound)\b/i.test(text)) return "reel";
   if (/\b(captions?|instagram|carousel|slides?|social)\b/i.test(text)) return "carousel";
   if (/\b(blogs?|posts?|articles?)\b/i.test(text)) return "blog";
   if (/\b(narratives?)\b/i.test(text)) return "narrative";

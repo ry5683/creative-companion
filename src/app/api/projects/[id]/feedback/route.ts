@@ -5,9 +5,9 @@ import type { DraftKind, FeedbackScope, PreferenceTarget } from "@/lib/types";
 
 type Context = { params: Promise<{ id: string }> };
 
-const KINDS: DraftKind[] = ["narrative", "carousel", "blog"];
+const KINDS: DraftKind[] = ["narrative", "carousel", "blog", "reel"];
 const SCOPES: FeedbackScope[] = ["draft", "project", "creator", "fact"];
-const TARGETS: PreferenceTarget[] = ["all", "narrative", "carousel", "blog"];
+const TARGETS: PreferenceTarget[] = ["all", "narrative", "carousel", "blog", "reel"];
 
 /**
  * One yes, no or comment on a draft or part of one, or "this preference

@@ -14,6 +14,7 @@ import {
 import {
   SYSTEM_PROMPT,
   buildBlogPrompt,
+  buildReelPrompt,
   buildCarouselPrompt,
   buildLabels,
   buildNarrativePrompt,
@@ -21,6 +22,8 @@ import {
 import { getProject, readPhoto, updateProject } from "./store";
 import type {
   BlogContent,
+  ReelContent,
+  ReelShot,
   CarouselContent,
   DraftKind,
   NarrativeParagraph,
@@ -123,6 +126,40 @@ export function readPhotoLabels(project: Project, value: unknown, max = 12): str
   return ids.slice(0, max);
 }
 
+/** Reads reel shots, keeping only real photos and sensible hold times. */
+export function readShots(project: Project, value: unknown): ReelShot[] {
+  if (!Array.isArray(value)) return [];
+  const labels = buildLabels(project);
+  return value
+    .map((item) => {
+      const entry = (item ?? {}) as Record<string, unknown>;
+      const label = typeof entry.photo === "string" ? entry.photo.trim() : "";
+      const seconds = typeof entry.seconds === "number" && Number.isFinite(entry.seconds) ? entry.seconds : 2.5;
+      return {
+        photoId: labels.photos.get(label) ?? null,
+        seconds: Math.round(Math.min(6, Math.max(1, seconds)) * 2) / 2,
+        text: text(entry.text, 120).trim(),
+        voiceover: text(entry.voiceover, 400).trim(),
+      };
+    })
+    .filter((shot) => shot.photoId)
+    .slice(0, 12);
+}
+
+export function parseReel(project: Project, raw: string): ReelContent {
+  const parsed = parseJson(raw);
+  const content: ReelContent = {
+    hook: text(parsed.hook, 200).trim(),
+    shots: readShots(project, parsed.shots),
+    caption: text(parsed.caption, 2200).trim(),
+    music: text(parsed.music, 600).trim(),
+  };
+  if (content.shots.length === 0) {
+    throw new AppError(502, "AI_UNREADABLE", "The AI returned a reel without shots. Try generating again.");
+  }
+  return content;
+}
+
 export function parseBlog(project: Project, raw: string): BlogContent {
   const parsed = parseJson(raw);
   const photoIds = readPhotoLabels(project, parsed.photos, 6);
@@ -156,8 +193,8 @@ function checkPreconditions(project: Project, kind: DraftKind, force: boolean): 
     if (!project.narrative?.approved) {
       throw badRequest("Approve the narrative before generating content from it.", "NARRATIVE_NOT_APPROVED");
     }
-    if (kind === "carousel" && project.photos.length === 0) {
-      throw badRequest("Add at least one photo before generating a carousel.", "NO_PHOTOS");
+    if ((kind === "carousel" || kind === "reel") && project.photos.length === 0) {
+      throw badRequest("Add at least one photo first.", "NO_PHOTOS");
     }
   }
   const existing = project[kind];
@@ -187,7 +224,9 @@ export async function requestDraft(
       ? buildNarrativePrompt(project)
       : kind === "carousel"
         ? buildCarouselPrompt(project, narrative)
-        : buildBlogPrompt(project, narrative);
+        : kind === "reel"
+          ? buildReelPrompt(project, narrative)
+          : buildBlogPrompt(project, narrative);
   return provider.complete({
     kind,
     system: SYSTEM_PROMPT,
@@ -245,6 +284,9 @@ export async function generateDraft(
         generated: content,
         narrativeSnapshot: narrative,
       };
+    } else if (kind === "reel") {
+      const content = parseReel(project, raw);
+      current.reel = { ...meta, ...structuredClone(content), generated: content, narrativeSnapshot: narrative };
     } else {
       const content = parseBlog(project, raw);
       current.blog = { ...meta, ...content, generated: { ...content }, narrativeSnapshot: narrative };
@@ -262,6 +304,7 @@ export interface ProjectPatch {
   narrative?: unknown;
   carousel?: unknown;
   blog?: unknown;
+  reel?: unknown;
 }
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -296,7 +339,7 @@ function parseTranscription(value: unknown): NoteTranscription | undefined {
   };
 }
 
-const KINDS: DraftKind[] = ["narrative", "carousel", "blog"];
+const KINDS: DraftKind[] = ["narrative", "carousel", "blog", "reel"];
 
 /**
  * Applies the photographer's edits. Editing a draft withdraws its approval.
@@ -422,6 +465,33 @@ async function applyPatchOnly(projectId: string, patch: ProjectPatch): Promise<P
         });
       }
       if (before !== JSON.stringify([draft.concept, draft.slides, draft.postCaption])) {
+        draft.approved = false;
+      }
+      if (change.approved !== undefined) draft.approved = change.approved === true;
+    }
+
+    if (patch.reel !== undefined) {
+      const draft = project.reel;
+      if (!draft) throw badRequest("Generate the reel first.");
+      const change = asRecord(patch.reel);
+      const before = JSON.stringify([draft.hook, draft.shots, draft.caption, draft.music]);
+      if (change.hook !== undefined) draft.hook = text(change.hook, 200);
+      if (change.caption !== undefined) draft.caption = text(change.caption, 2200);
+      if (change.music !== undefined) draft.music = text(change.music, 600);
+      if (change.shots !== undefined) {
+        if (!Array.isArray(change.shots)) throw badRequest("Shots must be a list.");
+        draft.shots = change.shots.slice(0, 12).map((item) => {
+          const entry = asRecord(item);
+          const seconds = typeof entry.seconds === "number" && Number.isFinite(entry.seconds) ? entry.seconds : 2.5;
+          return {
+            photoId: project.photos.some((p) => p.id === entry.photoId) ? (entry.photoId as string) : null,
+            seconds: Math.round(Math.min(6, Math.max(1, seconds)) * 2) / 2,
+            text: text(entry.text, 120),
+            voiceover: text(entry.voiceover, 400),
+          };
+        });
+      }
+      if (before !== JSON.stringify([draft.hook, draft.shots, draft.caption, draft.music])) {
         draft.approved = false;
       }
       if (change.approved !== undefined) draft.approved = change.approved === true;

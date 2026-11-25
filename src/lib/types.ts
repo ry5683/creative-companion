@@ -130,6 +130,30 @@ export interface BlogDraft extends DraftMeta, BlogContent {
   narrativeSnapshot: string;
 }
 
+/** One photo in a short vertical video, held for a few seconds. */
+export interface ReelShot {
+  photoId: string | null;
+  seconds: number;
+  /** On-screen text, or empty. */
+  text: string;
+  /** What the photographer could say over it, or empty. */
+  voiceover: string;
+}
+
+export interface ReelContent {
+  /** The opening line, on screen in the first seconds. */
+  hook: string;
+  shots: ReelShot[];
+  caption: string;
+  /** The kind of sound to look for (mood, tempo, genre). Never a named song. */
+  music: string;
+}
+
+export interface ReelDraft extends DraftMeta, ReelContent {
+  generated: ReelContent;
+  narrativeSnapshot: string;
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -148,6 +172,8 @@ export interface Project {
   narrative: NarrativeDraft | null;
   carousel: CarouselDraft | null;
   blog: BlogDraft | null;
+  /** The TikTok Reel script. Missing on weddings created before it existed. */
+  reel?: ReelDraft | null;
   /** Who this wedding belongs to. Missing means the default creator. */
   creatorId?: string;
   /** Instructions that apply only inside this project. */
@@ -158,7 +184,7 @@ export interface Project {
   excludedPreferences?: string[];
 }
 
-export type DraftKind = "narrative" | "carousel" | "blog";
+export type DraftKind = "narrative" | "carousel" | "blog" | "reel";
 
 /* ------------------------------------------------------------ brand voice */
 

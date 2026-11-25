@@ -42,7 +42,7 @@ function photoPrefix(projectId: string): string {
 function stageOf(project: Project): ProjectSummary["stage"] {
   if (!project.narrative) return "start";
   if (!project.narrative.approved) return "story";
-  const drafts = [project.carousel, project.blog];
+  const drafts = [project.carousel, project.blog, project.reel];
   return drafts.every((d) => d?.approved) ? "done" : "drafts";
 }
 
@@ -58,7 +58,7 @@ export async function listProjects(): Promise<ProjectSummary[]> {
         creatorId: project.creatorId ?? "studio",
         ...(project.photos[0] ? { coverPhotoId: project.photos[0].id } : {}),
         stage: stageOf(project),
-        draftCount: [project.carousel, project.blog].filter(Boolean).length,
+        draftCount: [project.carousel, project.blog, project.reel].filter(Boolean).length,
       });
     } catch {
       // Skip malformed documents so one bad project cannot hide the others.
@@ -88,6 +88,7 @@ export async function createProject(name: string, creatorId?: string): Promise<P
     narrative: null,
     carousel: null,
     blog: null,
+    reel: null,
     ...(creatorId && creatorId !== "studio" ? { creatorId } : {}),
   };
   await getStorage().writeJson(projectKey(project.id), project);
