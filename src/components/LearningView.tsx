@@ -182,7 +182,7 @@ export function LearningView() {
         )}
       </Card>
 
-      <details className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
+      <details className="glass rounded-2xl p-4 sm:p-5">
         <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold text-stone-900 sm:min-h-0">
           How your feedback is adding up
         </summary>

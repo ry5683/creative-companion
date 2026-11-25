@@ -2,20 +2,13 @@
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { api, copyText, downloadText, jsonRequest, resizeImage } from "@/lib/client";
-import {
-  approvedCount,
-  blogToMarkdown,
-  buildExportMarkdown,
-  carouselToText,
-  isEdited,
-  isStale,
-} from "@/lib/drafts";
+import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, isStale } from "@/lib/drafts";
 import { minutesBetween } from "@/lib/recording";
 import type { DraftKind, NoteTranscription, Project } from "@/lib/types";
 import { findUnconfirmedInProject, type Flag } from "@/lib/verify";
 import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
-import { STEP_IDS } from "./StepBar";
+import { BlogIcon, CheckIcon, MicIcon, PhotoStackIcon, SocialIcon, SparkleIcon, StoryIcon } from "./icons";
 import { StoredWhere } from "./PrivacyNote";
 import { Badge, Button, Card, GrowingTextarea, Hint, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
@@ -66,7 +59,7 @@ export function PhotosSection({
   }
 
   return (
-    <Card id={STEP_IDS.photos} step={1} title="Photos" aside={<Badge tone="neutral">{project.photos.length} of {MAX_PHOTOS}</Badge>}>
+    <Card title="Photos" aside={<Badge tone="neutral">{project.photos.length} of {MAX_PHOTOS}</Badge>}>
       <Hint>
         Add a small selection of finished photos that covers the whole day, not only the start. Say who is in each
         one so drafts can name people correctly. Photos are resized in your browser, which also removes location
@@ -164,7 +157,7 @@ export function ContextSection({ project, actions }: SectionProps) {
   const used = new Set(project.details.map((d) => d.label.trim().toLowerCase()));
 
   return (
-    <Card id={STEP_IDS.details} step={2} title="Wedding details and your notes">
+    <Card title="Details and your notes">
       <div className="space-y-6">
         <div>
           <div className="mb-2 flex items-center gap-2">
@@ -289,25 +282,25 @@ export function ContextSection({ project, actions }: SectionProps) {
 
 /* ------------------------------------------------------- shared draft UI */
 
-function DraftStatus({ project, kind }: { project: Project; kind: DraftKind }) {
+export const DRAFT_TABS: { kind: "carousel" | "blog"; label: string; noun: string; Icon: typeof SocialIcon }[] = [
+  { kind: "carousel", label: "Social Post", noun: "social post", Icon: SocialIcon },
+  { kind: "blog", label: "Blog Post", noun: "blog post", Icon: BlogIcon },
+];
+
+/** Grey: not written. Amber: waiting for the photographer. Green: approved. */
+export function statusOf(project: Project, kind: DraftKind): "none" | "review" | "approved" {
   const draft = project[kind];
-  if (!draft) return null;
-  return (
-    <>
-      {draft.approved ? (
-        <Badge tone="approved">Approved by you</Badge>
-      ) : isEdited(project, kind) ? (
-        <Badge tone="yours">Edited by you</Badge>
-      ) : (
-        <Badge tone="ai">AI draft, not yet reviewed</Badge>
-      )}
-      {draft.provider === "mock" && <Badge tone="neutral">Placeholder writer</Badge>}
-      {draft.usedVoice && <Badge tone="neutral">Brand voice</Badge>}
-    </>
-  );
+  if (!draft) return "none";
+  return draft.approved ? "approved" : "review";
 }
 
-function CopyButton({ getText, onCopied }: { getText: () => string; onCopied?: () => void }) {
+const DOT = { none: "bg-stone-300", review: "bg-amber-400", approved: "bg-emerald-500" } as const;
+
+export function StatusDot({ status }: { status: keyof typeof DOT }) {
+  return <span aria-hidden className={`inline-block h-2 w-2 shrink-0 rounded-full ${DOT[status]}`} />;
+}
+
+export function CopyButton({ getText, onCopied }: { getText: () => string; onCopied?: () => void }) {
   const [copied, setCopied] = useState(false);
   return (
     <Button
@@ -327,78 +320,40 @@ function CopyButton({ getText, onCopied }: { getText: () => string; onCopied?: (
   );
 }
 
-function DraftActions({
-  project,
-  actions,
-  kind,
-  getText,
-}: SectionProps & { kind: DraftKind; getText: () => string }) {
-  const draft = project[kind];
-  if (!draft) return null;
-  const generating = actions.busy === `generate:${kind}`;
-  return (
-    <div className="mt-4 flex flex-wrap items-center gap-2">
-      {draft.approved ? (
-        <Button disabled={actions.busy !== null} onClick={() => actions.setApproved(kind, false)}>
-          Withdraw approval
-        </Button>
-      ) : (
-        <Button variant="primary" disabled={actions.busy !== null} onClick={() => actions.setApproved(kind, true)}>
-          Approve
-        </Button>
-      )}
-      <CopyButton getText={getText} />
-      <Button variant="quiet" disabled={actions.busy !== null} onClick={() => actions.generate(kind)}>
-        {generating ? "Writing…" : "Write again"}
-      </Button>
-    </div>
-  );
-}
-
 function UnconfirmedList({ project, actions, flags }: SectionProps & { flags: Flag[] }) {
   if (flags.length === 0) return null;
   return (
-    <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3">
-      <p className="text-sm font-medium text-amber-900">
-        Not in your confirmed details or notes ({flags.length})
-      </p>
+    <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/90 p-3">
+      <p className="text-sm font-medium text-amber-900">Check these ({flags.length})</p>
       <p className="mt-1 text-sm text-amber-900">
-        Check these names and numbers. If the AI made one up, edit it out of the draft. If it is true, confirm it.
-        If it is not a fact at all, ignore it.
+        These names and numbers are not in your details or notes. If one is made up, edit it out. If it is true, confirm
+        it. If it is not a fact, ignore it.
       </p>
       <ul className="mt-2 flex flex-wrap gap-2">
         {flags.map((flag) => (
           <li
             key={`${flag.kind}:${flag.phrase}`}
-            className="flex items-center gap-2 rounded-md border border-amber-300 bg-white px-2 py-1 text-sm"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 text-sm"
           >
             <span className="font-medium text-stone-900">{flag.phrase}</span>
             <button
               type="button"
-              className="text-xs font-medium text-emerald-800 underline"
+              className="min-h-8 text-sm font-medium text-emerald-800 underline sm:min-h-0 sm:text-xs"
               onClick={() => {
                 const details = [
                   ...project.details,
-                  {
-                    id: crypto.randomUUID(),
-                    label: "Confirmed in review",
-                    value: flag.phrase,
-                    source: "manual" as const,
-                  },
+                  { id: crypto.randomUUID(), label: "Confirmed in review", value: flag.phrase, source: "manual" as const },
                 ];
-                actions.edit(
-                  { details: details.map(({ id, label, value }) => ({ id, label, value })) },
-                  (draft) => {
-                    draft.details = details;
-                  },
-                );
+                actions.edit({ details: details.map(({ id, label, value }) => ({ id, label, value })) }, (draft) => {
+                  draft.details = details;
+                });
               }}
             >
-              True: add to confirmed details
+              It&apos;s true
             </button>
             <button
               type="button"
-              className="text-xs font-medium text-stone-600 underline"
+              className="min-h-8 text-sm font-medium text-stone-600 underline sm:min-h-0 sm:text-xs"
               onClick={() => {
                 const ignoredFlags = [...(project.ignoredFlags ?? []), flag.phrase];
                 actions.edit({ ignoredFlags }, (draft) => {
@@ -406,7 +361,7 @@ function UnconfirmedList({ project, actions, flags }: SectionProps & { flags: Fl
                 });
               }}
             >
-              Not a fact: ignore
+              Not a fact
             </button>
           </li>
         ))}
@@ -418,131 +373,277 @@ function UnconfirmedList({ project, actions, flags }: SectionProps & { flags: Fl
 function StaleNotice({ project, kind }: { project: Project; kind: "carousel" | "blog" }) {
   if (!isStale(project, kind)) return null;
   return (
-    <p className="mb-3 rounded-md border border-stone-300 bg-stone-100 px-3 py-2 text-sm text-stone-700">
+    <p className="mb-3 rounded-xl border border-stone-200 bg-white/70 px-3 py-2 text-sm text-stone-700">
       The story has changed since this was written. Write it again to pick up the changes, or keep this version.
     </p>
-  );
-}
-
-function GenerateBlock({
-  actions,
-  kind,
-  label,
-  blocked,
-}: {
-  actions: WorkspaceActions;
-  kind: DraftKind;
-  label: string;
-  blocked: string | null;
-}) {
-  const generating = actions.busy === `generate:${kind}`;
-  return (
-    <div className="space-y-2">
-      {blocked && <Hint>{blocked}</Hint>}
-      <Button
-        variant="primary"
-        disabled={blocked !== null || actions.busy !== null}
-        onClick={() => actions.generate(kind)}
-      >
-        {generating ? "Writing… this takes about a minute" : label}
-      </Button>
-    </div>
   );
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-medium text-stone-700">{label}</span>
+      <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-stone-500">{label}</span>
       {children}
     </label>
   );
 }
 
-/* ------------------------------------------------------------- narrative */
-
-export function NarrativeSection({ project, actions }: SectionProps) {
-  const draft = project.narrative;
-  const flags = useMemo(
-    () => (draft ? findUnconfirmedInProject(project, draft.text) : []),
-    [project, draft],
+/** Shown while the AI writes, so the wait reads as progress, not a frozen page. */
+function Writing({ what }: { what: string }) {
+  return (
+    <div className="glass-inner flex items-center gap-3 rounded-xl p-4" role="status">
+      <span className="relative flex h-8 w-8 items-center justify-center">
+        <span className="absolute inset-0 animate-ping rounded-full bg-violet-300/50" />
+        <SparkleIcon className="relative h-5 w-5 text-violet-600" />
+      </span>
+      <div>
+        <p className="text-sm font-medium text-stone-900">Writing your {what}…</p>
+        <p className="text-xs text-stone-500">This takes about a minute. Your work is saved if you leave the page.</p>
+      </div>
+    </div>
   );
-  const hasContext =
-    project.details.some((d) => d.value.trim()) || project.notes.some((n) => n.text.trim());
+}
+
+/**
+ * "Ready for your review: just say yes or no". Yes approves. No opens the
+ * place to say what should change.
+ */
+function ReviewCard({
+  project,
+  actions,
+  kind,
+  onNo,
+  onYes,
+  yesLabel = "Yes",
+  getText,
+}: SectionProps & {
+  kind: DraftKind;
+  onNo: () => void;
+  onYes?: () => Promise<void>;
+  yesLabel?: string;
+  getText: () => string;
+}) {
+  const draft = project[kind];
+  if (!draft) return null;
+  const busy = actions.busy !== null;
+  if (draft.approved) {
+    return (
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-800">
+          <CheckIcon className="h-4 w-4" /> Approved
+        </span>
+        <CopyButton getText={getText} />
+        <Button variant="quiet" disabled={busy} onClick={() => actions.setApproved(kind, false)}>
+          Undo approval
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-4 rounded-2xl border border-violet-200 bg-gradient-to-b from-white to-violet-50/70 p-4 shadow-[0_0_0_4px_rgb(237_233_254/0.6)]">
+      <p className="text-sm font-semibold text-stone-900">Ready for your review</p>
+      <p className="mt-0.5 flex items-center gap-1.5 text-xs text-stone-500">
+        <MicIcon className="h-3.5 w-3.5" /> Just say yes or no
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Button variant="yes" className="min-h-12 text-base sm:min-h-11" disabled={busy} onClick={() => (onYes ? onYes() : actions.setApproved(kind, true))}>
+          {yesLabel}
+        </Button>
+        <Button className="min-h-12 text-base sm:min-h-11" disabled={busy} onClick={onNo}>
+          No
+        </Button>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-1">
+        <CopyButton getText={getText} />
+        <Button variant="quiet" disabled={busy} onClick={() => actions.generate(kind)}>
+          {actions.busy === `generate:${kind}` ? "Writing…" : "Write again"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------------- story */
+
+/**
+ * The short story of the day. Everything else is written from it, so it is
+ * checked first; saying yes writes the drafts.
+ */
+export function StoryCard({
+  project,
+  actions,
+  onOpenSheet,
+  onApprove,
+}: SectionProps & { onOpenSheet: () => void; onApprove: () => Promise<void> }) {
+  const draft = project.narrative;
+  const [open, setOpen] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const flags = useMemo(() => (draft ? findUnconfirmedInProject(project, draft.text) : []), [project, draft]);
+  const hasContext = project.details.some((d) => d.value.trim()) || project.notes.some((n) => n.text.trim());
+  const generating = actions.busy === "generate:narrative";
+  const approved = !!draft?.approved;
+  const expanded = !approved || open;
 
   return (
-    <Card id={STEP_IDS.narrative} step={3} title="Wedding story" aside={<DraftStatus project={project} kind="narrative" />}>
-      {!draft ? (
-        <GenerateBlock
-          actions={actions}
-          kind="narrative"
-          label="Write the story"
-          blocked={hasContext ? null : "Add at least one confirmed detail or creative note in step 2 first."}
-        />
-      ) : (
-        <>
+    <section className="glass rounded-2xl p-4 sm:p-5" aria-label="The story">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-base font-semibold text-stone-900">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+            <StoryIcon />
+          </span>
+          The story
+        </h2>
+        {draft && (
+          <span className="flex items-center gap-1.5 text-xs text-stone-500">
+            <StatusDot status={statusOf(project, "narrative")} />
+            {approved ? "Approved" : "Waiting for you"}
+          </span>
+        )}
+      </div>
+
+      {!draft && !generating && (
+        <div className="mt-3 space-y-3">
           <Hint>
-            The carousel and blog post are written from this story. Edit it until it is right, then approve it.
+            Everything is written from a short story of the day, built from your photos and notes. You check it once,
+            then the social post and blog post are written from it.
           </Hint>
-          <GrowingTextarea
-            className={`${inputClass} mt-3 min-h-56 leading-relaxed`}
-            aria-label="Wedding story"
-            value={draft.text}
-            maxLength={20000}
-            onChange={(event) => {
-              const text = event.target.value;
-              actions.edit({ narrative: { text } }, (next) => {
-                if (next.narrative) {
-                  next.narrative.text = text;
-                  next.narrative.approved = false;
-                }
-              });
-            }}
+          {!hasContext && (
+            <p className="text-sm text-stone-700">
+              Start by adding photos and a note or two about the day.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {!hasContext ? (
+              <Button variant="primary" onClick={onOpenSheet}>
+                <PhotoStackIcon /> Add photos and notes
+              </Button>
+            ) : (
+              <Button variant="primary" disabled={actions.busy !== null} onClick={() => actions.generate("narrative")}>
+                <SparkleIcon /> Write the story
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {generating && (
+        <div className="mt-3">
+          <Writing what="story" />
+        </div>
+      )}
+
+      {draft && !generating && (
+        <>
+          {approved && !open ? (
+            <button
+              type="button"
+              className="mt-2 block w-full text-left text-sm text-stone-600"
+              aria-expanded={false}
+              onClick={() => setOpen(true)}
+            >
+              <span className="line-clamp-2">{draft.text}</span>
+              <span className="mt-1 inline-block min-h-8 font-medium text-violet-700 underline sm:min-h-0">Show the story</span>
+            </button>
+          ) : (
+            <>
+              {!approved && (
+                <p className="mt-2 text-sm text-stone-600">
+                  Check it reads right. Saying yes writes your social post and blog post from it.
+                </p>
+              )}
+              <GrowingTextarea
+                className={`${inputClass} mt-3 min-h-40 leading-relaxed`}
+                aria-label="The story"
+                value={draft.text}
+                maxLength={20000}
+                onChange={(event) => {
+                  const text = event.target.value;
+                  actions.edit({ narrative: { text } }, (next) => {
+                    if (next.narrative) {
+                      next.narrative.text = text;
+                      next.narrative.approved = false;
+                    }
+                  });
+                }}
+              />
+              <UnconfirmedList project={project} actions={actions} flags={flags} />
+              <details className="mt-3 text-sm text-stone-700">
+                <summary className="min-h-8 cursor-pointer font-medium sm:min-h-0">What the AI wrote, and what it drew on</summary>
+                <ul className="mt-2 space-y-3 border-l-2 border-amber-300 pl-3">
+                  {draft.generated.paragraphs.map((paragraph, index) => (
+                    <li key={index}>
+                      <p>{paragraph.text}</p>
+                      <p className="mt-1 text-xs text-stone-500">
+                        {paragraph.basis.length > 0
+                          ? `Drew on: ${paragraph.basis.join(", ")}`
+                          : "The AI did not say what this was based on."}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+              {approved && (
+                <Button variant="quiet" className="mt-2" onClick={() => setOpen(false)}>
+                  Hide the story
+                </Button>
+              )}
+            </>
+          )}
+          {expanded && (
+            <ReviewCard
+              project={project}
+              actions={actions}
+              kind="narrative"
+              yesLabel={approved ? "Yes" : "Yes, write the drafts"}
+              onYes={approved ? undefined : onApprove}
+              onNo={() => setSuggesting(true)}
+              getText={() => draft.text}
+            />
+          )}
+          <FeedbackPanel
+            project={project}
+            actions={actions}
+            kind="narrative"
+            open={suggesting}
+            onOpenChange={setSuggesting}
           />
-          <UnconfirmedList project={project} actions={actions} flags={flags} />
-          <details className="mt-3 text-sm text-stone-700">
-            <summary className="cursor-pointer font-medium">What the AI originally wrote, and what it drew on</summary>
-            <ul className="mt-2 space-y-3 border-l-2 border-amber-300 pl-3">
-              {draft.generated.paragraphs.map((paragraph, index) => (
-                <li key={index}>
-                  <p>{paragraph.text}</p>
-                  <p className="mt-1 text-xs text-stone-500">
-                    {paragraph.basis.length > 0
-                      ? `Drew on: ${paragraph.basis.join(", ")}`
-                      : "The AI did not say what this was based on."}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </details>
-          <DraftActions project={project} actions={actions} kind="narrative" getText={() => draft.text} />
-          <FeedbackPanel project={project} actions={actions} kind="narrative" />
         </>
       )}
-    </Card>
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------------- photos */
+
+/** The photos chosen for a draft, in order, as a strip. */
+function PhotoStrip({ project, photoIds }: { project: Project; photoIds: string[] }) {
+  if (photoIds.length === 0) return null;
+  return (
+    <ol className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]" aria-label="Chosen photos">
+      {photoIds.map((id, index) => (
+        <li key={`${id}:${index}`} className="relative shrink-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={thumbUrl(project, id)}
+            alt={`Photo ${project.photos.findIndex((p) => p.id === id) + 1}`}
+            loading="lazy"
+            decoding="async"
+            className="h-24 w-24 rounded-xl object-cover shadow-sm ring-1 ring-black/5 sm:h-28 sm:w-28"
+          />
+          <span className="absolute left-1.5 top-1.5 rounded-full bg-black/55 px-1.5 text-[11px] font-medium text-white">
+            {index + 1}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
 /* -------------------------------------------------------------- carousel */
 
-export function CarouselSection({ project, actions }: SectionProps) {
+function CarouselFields({ project, actions }: SectionProps) {
   const draft = project.carousel;
-  const flags = useMemo(
-    () =>
-      draft
-        ? findUnconfirmedInProject(
-            project,
-            [draft.concept, ...draft.slides.map((s) => s.caption), draft.postCaption].join("\n"),
-          )
-        : [],
-    [project, draft],
-  );
-  const blocked = !project.narrative?.approved
-    ? "Approve the story in step 3 first."
-    : project.photos.length === 0
-      ? "Add at least one photo in step 1 first."
-      : null;
-
+  if (!draft) return null;
   const setSlides = (slides: { photoId: string | null; caption: string }[]) =>
     actions.edit({ carousel: { slides } }, (next) => {
       if (next.carousel) {
@@ -552,216 +653,282 @@ export function CarouselSection({ project, actions }: SectionProps) {
     });
 
   return (
-    <Card id={STEP_IDS.carousel} step={4} title="Instagram carousel" aside={<DraftStatus project={project} kind="carousel" />}>
-      {!draft ? (
-        <GenerateBlock actions={actions} kind="carousel" label="Write the carousel" blocked={blocked} />
-      ) : (
-        <>
-          <StaleNotice project={project} kind="carousel" />
-          <div className="space-y-4">
-            <Field label="Concept">
-              <GrowingTextarea
-                className={`${inputClass} min-h-16`}
-                value={draft.concept}
-                maxLength={1000}
-                onChange={(event) => {
-                  const concept = event.target.value;
-                  actions.edit({ carousel: { concept } }, (next) => {
-                    if (next.carousel) {
-                      next.carousel.concept = concept;
-                      next.carousel.approved = false;
-                    }
-                  });
-                }}
-              />
-            </Field>
-
-            <div>
-              <span className="mb-1 block text-sm font-medium text-stone-700">Slides, in posting order</span>
-              <ol className="space-y-3">
-                {draft.slides.map((slide, index) => (
-                  <li key={index} className="flex gap-3 rounded-md border border-stone-200 p-3">
-                    <div className="w-24 shrink-0 space-y-1">
-                      {slide.photoId ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={thumbUrl(project, slide.photoId)}
-                          alt={`Slide ${index + 1}`}
-                          loading="lazy"
-                          decoding="async"
-                          className="aspect-square w-full rounded border border-stone-200 object-cover"
-                        />
-                      ) : (
-                        <div className="flex aspect-square w-full items-center justify-center rounded border border-dashed border-stone-300 text-xs text-stone-500">
-                          No photo
-                        </div>
-                      )}
-                      <select
-                        className="min-h-11 w-full rounded border border-stone-300 bg-white px-1 text-sm sm:min-h-8 sm:text-xs"
-                        aria-label={`Photo for slide ${index + 1}`}
-                        value={slide.photoId ?? ""}
-                        onChange={(event) =>
-                          setSlides(
-                            draft.slides.map((s, i) =>
-                              i === index ? { ...s, photoId: event.target.value || null } : s,
-                            ),
-                          )
-                        }
-                      >
-                        <option value="">No photo</option>
-                        {project.photos.map((photo, photoIndex) => (
-                          <option key={photo.id} value={photo.id}>
-                            Photo {photoIndex + 1}
-                          </option>
-                        ))}
-                      </select>
+    <div className="space-y-4">
+      <PhotoStrip project={project} photoIds={draft.slides.map((s) => s.photoId).filter((id): id is string => !!id)} />
+      <Field label="Caption">
+        <GrowingTextarea
+          className={`${inputClass} min-h-32 leading-relaxed`}
+          value={draft.postCaption}
+          maxLength={4000}
+          onChange={(event) => {
+            const postCaption = event.target.value;
+            actions.edit({ carousel: { postCaption } }, (next) => {
+              if (next.carousel) {
+                next.carousel.postCaption = postCaption;
+                next.carousel.approved = false;
+              }
+            });
+          }}
+        />
+      </Field>
+      <details className="rounded-xl border border-stone-200 bg-white/60 p-3">
+        <summary className="min-h-8 cursor-pointer text-sm font-medium text-stone-800 sm:min-h-0">
+          Edit the slides ({draft.slides.length})
+        </summary>
+        <div className="mt-3 space-y-3">
+          <Field label="Idea behind the post">
+            <GrowingTextarea
+              className={`${inputClass} min-h-16`}
+              value={draft.concept}
+              maxLength={1000}
+              onChange={(event) => {
+                const concept = event.target.value;
+                actions.edit({ carousel: { concept } }, (next) => {
+                  if (next.carousel) {
+                    next.carousel.concept = concept;
+                    next.carousel.approved = false;
+                  }
+                });
+              }}
+            />
+          </Field>
+          <ol className="space-y-3">
+            {draft.slides.map((slide, index) => (
+              <li key={index} className="flex gap-3 rounded-xl border border-stone-200 bg-white/80 p-3">
+                <div className="w-20 shrink-0 space-y-1 sm:w-24">
+                  {slide.photoId ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={thumbUrl(project, slide.photoId)}
+                      alt={`Slide ${index + 1}`}
+                      loading="lazy"
+                      decoding="async"
+                      className="aspect-square w-full rounded-lg object-cover"
+                    />
+                  ) : (
+                    <div className="flex aspect-square w-full items-center justify-center rounded-lg border border-dashed border-stone-300 text-xs text-stone-500">
+                      No photo
                     </div>
-                    <div className="flex-1 space-y-2">
-                      <GrowingTextarea
-                        className={`${inputClass} min-h-20`}
-                        aria-label={`Caption for slide ${index + 1}`}
-                        value={slide.caption}
-                        maxLength={600}
-                        onChange={(event) =>
-                          setSlides(
-                            draft.slides.map((s, i) => (i === index ? { ...s, caption: event.target.value } : s)),
-                          )
-                        }
-                      />
-                      <div className="flex flex-wrap gap-1">
-                        <Button
-                          variant="quiet"
-                          disabled={index === 0}
-                          onClick={() => {
-                            const slides = [...draft.slides];
-                            [slides[index - 1], slides[index]] = [slides[index], slides[index - 1]];
-                            setSlides(slides);
-                          }}
-                        >
-                          Move up
-                        </Button>
-                        <Button
-                          variant="quiet"
-                          disabled={index === draft.slides.length - 1}
-                          onClick={() => {
-                            const slides = [...draft.slides];
-                            [slides[index + 1], slides[index]] = [slides[index], slides[index + 1]];
-                            setSlides(slides);
-                          }}
-                        >
-                          Move down
-                        </Button>
-                        <Button variant="quiet" onClick={() => setSlides(draft.slides.filter((_, i) => i !== index))}>
-                          Remove
-                        </Button>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-              <Button
-                className="mt-3"
-                disabled={draft.slides.length >= 12}
-                onClick={() => setSlides([...draft.slides, { photoId: null, caption: "" }])}
-              >
-                Add a slide
-              </Button>
-            </div>
-
-            <Field label="Post caption">
-              <GrowingTextarea
-                className={`${inputClass} min-h-32 leading-relaxed`}
-                value={draft.postCaption}
-                maxLength={4000}
-                onChange={(event) => {
-                  const postCaption = event.target.value;
-                  actions.edit({ carousel: { postCaption } }, (next) => {
-                    if (next.carousel) {
-                      next.carousel.postCaption = postCaption;
-                      next.carousel.approved = false;
+                  )}
+                  <select
+                    className="min-h-11 w-full rounded-lg border border-stone-300 bg-white px-1 text-sm sm:min-h-8 sm:text-xs"
+                    aria-label={`Photo for slide ${index + 1}`}
+                    value={slide.photoId ?? ""}
+                    onChange={(event) =>
+                      setSlides(draft.slides.map((s, i) => (i === index ? { ...s, photoId: event.target.value || null } : s)))
                     }
-                  });
-                }}
-              />
-            </Field>
-          </div>
-          <UnconfirmedList project={project} actions={actions} flags={flags} />
-          <DraftActions project={project} actions={actions} kind="carousel" getText={() => carouselToText(project)} />
-          <FeedbackPanel project={project} actions={actions} kind="carousel" />
-        </>
-      )}
-    </Card>
+                  >
+                    <option value="">No photo</option>
+                    {project.photos.map((photo, photoIndex) => (
+                      <option key={photo.id} value={photo.id}>
+                        Photo {photoIndex + 1}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <GrowingTextarea
+                    className={`${inputClass} min-h-20`}
+                    aria-label={`Caption for slide ${index + 1}`}
+                    value={slide.caption}
+                    maxLength={600}
+                    onChange={(event) =>
+                      setSlides(draft.slides.map((s, i) => (i === index ? { ...s, caption: event.target.value } : s)))
+                    }
+                  />
+                  <div className="flex flex-wrap gap-1">
+                    <Button
+                      variant="quiet"
+                      disabled={index === 0}
+                      onClick={() => {
+                        const slides = [...draft.slides];
+                        [slides[index - 1], slides[index]] = [slides[index], slides[index - 1]];
+                        setSlides(slides);
+                      }}
+                    >
+                      Move up
+                    </Button>
+                    <Button
+                      variant="quiet"
+                      disabled={index === draft.slides.length - 1}
+                      onClick={() => {
+                        const slides = [...draft.slides];
+                        [slides[index + 1], slides[index]] = [slides[index], slides[index + 1]];
+                        setSlides(slides);
+                      }}
+                    >
+                      Move down
+                    </Button>
+                    <Button variant="quiet" onClick={() => setSlides(draft.slides.filter((_, i) => i !== index))}>
+                      Remove
+                    </Button>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <Button disabled={draft.slides.length >= 12} onClick={() => setSlides([...draft.slides, { photoId: null, caption: "" }])}>
+            Add a slide
+          </Button>
+        </div>
+      </details>
+    </div>
   );
 }
 
 /* ------------------------------------------------------------------ blog */
 
-export function BlogSection({ project, actions }: SectionProps) {
+function BlogFields({ project, actions }: SectionProps) {
   const draft = project.blog;
-  const flags = useMemo(
-    () => (draft ? findUnconfirmedInProject(project, `# ${draft.title}\n${draft.body}`) : []),
-    [project, draft],
+  if (!draft) return null;
+  return (
+    <div className="space-y-4">
+      <Field label="Title">
+        <input
+          className={`${inputClass} font-medium`}
+          value={draft.title}
+          maxLength={300}
+          onChange={(event) => {
+            const title = event.target.value;
+            actions.edit({ blog: { title } }, (next) => {
+              if (next.blog) {
+                next.blog.title = title;
+                next.blog.approved = false;
+              }
+            });
+          }}
+        />
+      </Field>
+      <Field label="Post text">
+        <GrowingTextarea
+          className={`${inputClass} min-h-72 leading-relaxed`}
+          value={draft.body}
+          maxLength={20000}
+          onChange={(event) => {
+            const body = event.target.value;
+            actions.edit({ blog: { body } }, (next) => {
+              if (next.blog) {
+                next.blog.body = body;
+                next.blog.approved = false;
+              }
+            });
+          }}
+        />
+      </Field>
+    </div>
   );
+}
+
+/* ----------------------------------------------------------------- tabs */
+
+function DraftBody({ project, actions, kind }: SectionProps & { kind: "carousel" | "blog" }) {
+  const draft = project[kind];
+  const [suggesting, setSuggesting] = useState(false);
+  const tab = DRAFT_TABS.find((t) => t.kind === kind)!;
+  const flags = useMemo(() => {
+    if (kind === "carousel" && project.carousel) {
+      const c = project.carousel;
+      return findUnconfirmedInProject(project, [c.concept, ...c.slides.map((s) => s.caption), c.postCaption].join("\n"));
+    }
+    if (kind === "blog" && project.blog) return findUnconfirmedInProject(project, `# ${project.blog.title}\n${project.blog.body}`);
+    return [];
+  }, [project, kind]);
+
+  if (actions.busy === `generate:${kind}`) return <Writing what={tab.noun} />;
+  if (!draft) {
+    return (
+      <div className="space-y-3">
+        <Hint>Not written yet.</Hint>
+        <Button
+          variant="primary"
+          disabled={actions.busy !== null || !project.narrative?.approved || (kind === "carousel" && project.photos.length === 0)}
+          onClick={() => actions.generate(kind)}
+        >
+          <SparkleIcon /> Write the {tab.noun}
+        </Button>
+        {kind === "carousel" && project.photos.length === 0 && <Hint>Add at least one photo first.</Hint>}
+      </div>
+    );
+  }
+  const getText = () => (kind === "carousel" ? carouselToText(project) : blogToMarkdown(project));
+  return (
+    <>
+      <StaleNotice project={project} kind={kind} />
+      {kind === "carousel" ? <CarouselFields project={project} actions={actions} /> : <BlogFields project={project} actions={actions} />}
+      <UnconfirmedList project={project} actions={actions} flags={flags} />
+      <ReviewCard project={project} actions={actions} kind={kind} onNo={() => setSuggesting(true)} getText={getText} />
+      <FeedbackPanel project={project} actions={actions} kind={kind} open={suggesting} onOpenChange={setSuggesting} />
+    </>
+  );
+}
+
+/**
+ * The drafts, one tab each, with a dot for where each one stands. Locked
+ * until the story is approved, since they are written from it.
+ */
+export function DraftTabs({ project, actions }: SectionProps) {
+  const ready = DRAFT_TABS.filter((t) => project[t.kind]).length;
+  const firstWaiting = DRAFT_TABS.find((t) => statusOf(project, t.kind) === "review")?.kind;
+  const [chosen, setChosen] = useState<"carousel" | "blog" | null>(null);
+  const active = chosen ?? firstWaiting ?? "carousel";
+  const locked = !project.narrative?.approved;
 
   return (
-    <Card id={STEP_IDS.blog} step={5} title="Blog post" aside={<DraftStatus project={project} kind="blog" />}>
-      {!draft ? (
-        <GenerateBlock
-          actions={actions}
-          kind="blog"
-          label="Write the blog post"
-          blocked={project.narrative?.approved ? null : "Approve the story in step 3 first."}
-        />
+    <section className="glass rounded-2xl p-3 sm:p-4" aria-label="Drafts">
+      <div role="tablist" aria-label="Drafts" className="grid grid-cols-2 gap-2">
+        {DRAFT_TABS.map(({ kind, label, Icon }) => {
+          const selected = kind === active;
+          return (
+            <button
+              key={kind}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              aria-controls={`panel-${kind}`}
+              disabled={locked}
+              onClick={() => setChosen(kind)}
+              className={`flex min-h-12 items-center gap-2 rounded-xl border px-3 text-left text-sm font-medium transition disabled:opacity-50 ${
+                selected && !locked
+                  ? "border-violet-300 bg-white text-stone-900 shadow-sm ring-2 ring-violet-200"
+                  : "border-transparent bg-white/50 text-stone-700 hover:bg-white/80"
+              }`}
+            >
+              <span
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                  kind === "carousel" ? "bg-pink-100 text-pink-600" : "bg-sky-100 text-sky-600"
+                }`}
+              >
+                <Icon />
+              </span>
+              <span className="min-w-0 flex-1 truncate">{label}</span>
+              <StatusDot status={statusOf(project, kind)} />
+            </button>
+          );
+        })}
+      </div>
+
+      {locked ? (
+        <p className="mt-3 px-1 text-sm text-stone-600">Your drafts are written once you say yes to the story.</p>
       ) : (
         <>
-          <StaleNotice project={project} kind="blog" />
-          <div className="space-y-4">
-            <Field label="Title">
-              <input
-                className={inputClass}
-                value={draft.title}
-                maxLength={300}
-                onChange={(event) => {
-                  const title = event.target.value;
-                  actions.edit({ blog: { title } }, (next) => {
-                    if (next.blog) {
-                      next.blog.title = title;
-                      next.blog.approved = false;
-                    }
-                  });
-                }}
-              />
-            </Field>
-            <Field label="Post text">
-              <GrowingTextarea
-                className={`${inputClass} min-h-96 leading-relaxed`}
-                value={draft.body}
-                maxLength={20000}
-                onChange={(event) => {
-                  const body = event.target.value;
-                  actions.edit({ blog: { body } }, (next) => {
-                    if (next.blog) {
-                      next.blog.body = body;
-                      next.blog.approved = false;
-                    }
-                  });
-                }}
-              />
-            </Field>
+          <p className="my-3 flex items-center gap-3 px-1 text-xs text-stone-500">
+            <span className="h-px flex-1 bg-stone-200" />
+            {ready === 0 ? "No drafts yet" : `${ready} ${ready === 1 ? "draft" : "drafts"} ready`}
+            <span className="h-px flex-1 bg-stone-200" />
+          </p>
+          <div id={`panel-${active}`} role="tabpanel" className="px-1 pb-1">
+            <DraftBody key={active} project={project} actions={actions} kind={active} />
           </div>
-          <UnconfirmedList project={project} actions={actions} flags={flags} />
-          <DraftActions project={project} actions={actions} kind="blog" getText={() => blogToMarkdown(project)} />
-          <FeedbackPanel project={project} actions={actions} kind="blog" />
         </>
       )}
-    </Card>
+    </section>
   );
 }
 
 /* ---------------------------------------------------------------- export */
 
-export function ExportSection({ project, actions }: SectionProps) {
-  // Record the first export once, to time the whole session.
+export function ExportBar({ project, actions }: SectionProps) {
+  // Record the first export once, to time the whole session for the trial.
   const markExported = () => {
     if (project.firstExportedAt) return;
     const now = new Date().toISOString();
@@ -771,29 +938,26 @@ export function ExportSection({ project, actions }: SectionProps) {
   };
   const minutes = minutesBetween(project.createdAt, project.firstExportedAt);
   const count = approvedCount(project);
+  if (count === 0) return null;
   const fileName = `${project.name.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "drafts"}.txt`;
   return (
-    <Card id={STEP_IDS.export} step={6} title="Export" aside={<Badge tone="neutral">{count} of 3 approved</Badge>}>
-      <Hint>
-        Download everything you have approved as one text file, or copy it to paste somewhere else. Nothing is
-        published or sent anywhere; you decide where it goes.
-      </Hint>
-      <div className="mt-4 flex flex-wrap gap-2">
+    <section className="glass flex flex-wrap items-center justify-between gap-2 rounded-2xl p-3 sm:p-4" aria-label="Take your drafts">
+      <p className="text-sm text-stone-700">
+        {count} approved. Nothing is posted for you.
+      </p>
+      <div className="flex flex-wrap gap-2">
         <Button
           variant="primary"
-          disabled={count === 0}
           onClick={() => {
             downloadText(fileName, buildExportMarkdown(project));
             markExported();
           }}
         >
-          Download approved drafts
+          Download
         </Button>
-        {count > 0 && <CopyButton getText={() => buildExportMarkdown(project)} onCopied={markExported} />}
+        <CopyButton getText={() => buildExportMarkdown(project)} onCopied={markExported} />
       </div>
-      {/* Kept for measuring the trial; not shown, since it means nothing to the photographer. */}
       {minutes !== null && <span hidden data-elapsed-minutes={minutes} />}
-      {count === 0 && <p className="mt-2 text-sm text-stone-500">Approve at least one draft to export it.</p>}
-    </Card>
+    </section>
   );
 }

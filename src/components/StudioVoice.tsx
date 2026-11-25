@@ -214,7 +214,7 @@ export function StudioVoice() {
         </div>
       )}
 
-      <Card step={1} title="Writing samples" aside={<Badge tone="neutral">{samples.length} of {MAX_SAMPLES}</Badge>}>
+      <Card title="Writing samples" aside={<Badge tone="neutral">{samples.length} of {MAX_SAMPLES}</Badge>}>
         <Hint>
           Paste three to five pieces your studio has published and is proud of: whole blog posts and Instagram
           captions. They are stored only <StoredWhere />. They are sent to the AI once, to write the profile, and are
@@ -262,7 +262,7 @@ export function StudioVoice() {
       </Card>
 
       <Card
-        step={2}
+
         title="Voice profile"
         aside={
           profile && (

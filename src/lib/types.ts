@@ -211,6 +211,12 @@ export interface ProjectSummary {
   updatedAt: string;
   photoCount: number;
   creatorId: string;
+  /** The first photo, shown as the wedding's cover. */
+  coverPhotoId?: string;
+  /** Where the wedding stands, for the list: no story yet, story waiting, drafts waiting, or all approved. */
+  stage: "start" | "story" | "drafts" | "done";
+  /** How many of the drafts (social post, blog post) are written. */
+  draftCount: number;
 }
 
 /* --------------------------------------------------------------- learning */

@@ -5,7 +5,16 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import type { Creator, Project, ProjectSummary } from "@/lib/types";
+import { PhotoStackIcon } from "./icons";
+import { StatusDot } from "./sections";
 import { Button, Hint, LinkButton, inputClass } from "./ui";
+
+const STAGE: Record<ProjectSummary["stage"], { dot: "none" | "review" | "approved"; text: (p: ProjectSummary) => string }> = {
+  start: { dot: "none", text: (p) => (p.photoCount === 0 ? "Waiting for photos" : `${p.photoCount} photos · story not written`) },
+  story: { dot: "review", text: () => "Story ready for your review" },
+  drafts: { dot: "review", text: (p) => (p.draftCount === 0 ? "Drafts not written yet" : `${p.draftCount} ${p.draftCount === 1 ? "draft" : "drafts"} ready`) },
+  done: { dot: "approved", text: () => "All approved" },
+};
 
 const CREATOR_KEY = "cc-creator";
 
@@ -152,7 +161,7 @@ export function ProjectList() {
   const shown = projects?.filter((p) => p.creatorId === creatorId) ?? null;
 
   const studioLinks = (
-    <section className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
+    <section className="glass rounded-2xl p-4 sm:p-5">
       <h2 className="text-base font-semibold text-stone-900">Make drafts sound like you</h2>
       <p className="mt-1 text-sm text-stone-600">
         Optional. Show the companion how your studio writes, and see what it has picked up from your feedback.
@@ -212,9 +221,9 @@ export function ProjectList() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <form onSubmit={create} className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
-        <label htmlFor="project-name" className="mb-1 block text-lg font-semibold text-stone-900">
-          Start a wedding project
+      <form onSubmit={create} className="glass rounded-2xl p-4 sm:p-5">
+        <label htmlFor="project-name" className="mb-1 block text-base font-semibold text-stone-900">
+          New wedding
         </label>
         <p className="mb-3 text-sm text-stone-600">Name it after the couple, so you can find it later.</p>
         <div className="flex flex-col gap-2 sm:flex-row">
@@ -227,32 +236,44 @@ export function ProjectList() {
             maxLength={120}
           />
           <Button type="submit" variant="primary" disabled={!name.trim() || busy} className="shrink-0">
-            {busy ? "Creating…" : "Create project"}
+            {busy ? "Creating…" : "Start"}
           </Button>
         </div>
       </form>
 
       {error && (
-        <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+        <p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
           {error}
         </p>
       )}
 
       <div>
-        <h2 className="mb-3 text-lg font-semibold text-stone-900">Your projects</h2>
-        {shown === null && !error && <Hint>Loading projects…</Hint>}
-        {shown?.length === 0 && <Hint>No projects yet. Start one above.</Hint>}
+        <h2 className="sr-only">Your weddings</h2>
+        {shown === null && !error && <Hint>Loading…</Hint>}
+        {shown?.length === 0 && <Hint>No weddings yet. Start one above.</Hint>}
         <ul className="space-y-2">
           {shown?.map((project) => (
-            <li key={project.id} className="flex items-stretch gap-1">
-              <Link
-                href={`/projects/${project.id}`}
-                className="flex min-h-14 min-w-0 flex-1 flex-col justify-center rounded-lg border border-stone-200 bg-white px-4 py-3 hover:border-stone-400 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
-              >
-                <span className="truncate font-medium text-stone-900">{project.name}</span>
-                <span className="shrink-0 text-sm text-stone-500">
-                  {project.photoCount} {project.photoCount === 1 ? "photo" : "photos"} · updated{" "}
-                  {new Date(project.updatedAt).toLocaleDateString()}
+            <li key={project.id} className="glass flex items-center gap-1 rounded-2xl p-2">
+              <Link href={`/projects/${project.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 hover:bg-white/50">
+                {project.coverPhotoId ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`/api/projects/${project.id}/photos/${project.coverPhotoId}?size=thumb`}
+                    alt=""
+                    decoding="async"
+                    className="h-14 w-14 shrink-0 rounded-xl object-cover ring-1 ring-black/5"
+                  />
+                ) : (
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white/70 text-stone-400 ring-1 ring-black/5">
+                    <PhotoStackIcon className="h-6 w-6" />
+                  </span>
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium text-stone-900">{project.name}</span>
+                  <span className="mt-0.5 flex items-center gap-1.5 text-sm text-stone-600">
+                    <StatusDot status={STAGE[project.stage].dot} />
+                    {STAGE[project.stage].text(project)}
+                  </span>
                 </span>
               </Link>
               <Button variant="quiet" aria-label={`Delete ${project.name}`} onClick={() => void removeProject(project)}>
@@ -266,7 +287,7 @@ export function ProjectList() {
       {studioLinks}
 
       {transcription && !transcription.hosted && (
-        <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
+        <section className="glass rounded-2xl p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="transcription" className="text-sm font-medium text-stone-800">
               Voice notes are transcribed

@@ -129,6 +129,39 @@ describe("store", () => {
     expect((await getProject(project.id)).photos).toHaveLength(0);
   });
 
+  it("summarises where each wedding stands for the list", async () => {
+    const project = await createProject("Test");
+    const summary = async () => (await listProjects()).find((p) => p.id === project.id)!;
+    expect(await summary()).toMatchObject({ stage: "start", draftCount: 0 });
+    expect((await summary()).coverPhotoId).toBeUndefined();
+    const photo = (await addPhoto(project.id, { bytes: PHOTO_BYTES, mimeType: "image/jpeg", originalName: "a.jpg" })).photos[0];
+    expect((await summary()).coverPhotoId).toBe(photo.id);
+
+    const meta = { approved: false, generatedAt: "", provider: "mock" };
+    await updateProject(project.id, (p) => {
+      p.narrative = { ...meta, text: "Story", generated: { text: "Story", paragraphs: [] } };
+    });
+    expect((await summary()).stage).toBe("story");
+    await updateProject(project.id, (p) => {
+      p.narrative!.approved = true;
+      p.blog = { ...meta, title: "T", body: "B", generated: { title: "T", body: "B" }, narrativeSnapshot: "Story" };
+    });
+    expect(await summary()).toMatchObject({ stage: "drafts", draftCount: 1 });
+    await updateProject(project.id, (p) => {
+      p.blog!.approved = true;
+      p.carousel = {
+        ...meta,
+        approved: true,
+        concept: "C",
+        slides: [],
+        postCaption: "P",
+        generated: { concept: "C", slides: [], postCaption: "P" },
+        narrativeSnapshot: "Story",
+      };
+    });
+    expect(await summary()).toMatchObject({ stage: "done", draftCount: 2 });
+  });
+
   it("deletes a project and its photos", async () => {
     const project = await createProject("Test");
     await addPhoto(project.id, { bytes: PHOTO_BYTES, mimeType: "image/jpeg", originalName: "a.jpg" });

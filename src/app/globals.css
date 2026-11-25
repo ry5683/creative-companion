@@ -1,9 +1,53 @@
 @import "tailwindcss";
 
+/*
+ * The companion's look: a warm sunset gradient behind soft frosted-glass
+ * panels, rounded cards and the system font, like a Mac app sitting beside
+ * the photographer's editor.
+ */
+
+@theme {
+  --color-accent-50: #f5f3ff;
+  --color-accent-100: #ede9fe;
+  --color-accent-500: #8b5cf6;
+  --color-accent-600: #7c3aed;
+  --color-accent-700: #6d28d9;
+}
+
 :root {
   color-scheme: light;
 }
 
 body {
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", ui-sans-serif, system-ui, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  background:
+    radial-gradient(60rem 40rem at 10% -10%, #fde2d0 0%, transparent 60%),
+    radial-gradient(50rem 40rem at 100% 0%, #e9defc 0%, transparent 55%),
+    radial-gradient(60rem 50rem at 50% 110%, #dbe7fb 0%, transparent 60%),
+    #f6f2f4;
+  background-attachment: fixed;
+}
+
+/* A frosted-glass panel. */
+@utility glass {
+  background-color: rgb(255 255 255 / 0.62);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  border: 1px solid rgb(255 255 255 / 0.7);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.8) inset,
+    0 10px 30px -12px rgb(76 29 149 / 0.18),
+    0 2px 6px -2px rgb(28 25 23 / 0.06);
+}
+
+/* A softer card inside a glass panel. */
+@utility glass-inner {
+  background-color: rgb(255 255 255 / 0.75);
+  border: 1px solid rgb(231 229 228 / 0.8);
+}
+
+/* The companion's own colour, for its icon and the main action. */
+@utility accent-gradient {
+  background-image: linear-gradient(135deg, #a855f7 0%, #7c3aed 50%, #6366f1 100%);
 }
