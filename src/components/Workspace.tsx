@@ -7,8 +7,11 @@ import { ApiError, api, jsonRequest } from "@/lib/client";
 import { isEdited } from "@/lib/drafts";
 import type { Creator, DraftKind, NoteTranscription, Preference, Project } from "@/lib/types";
 import { ChevronLeftIcon, PhotoStackIcon } from "./icons";
-import { DraftTabs, ExportBar, StoryCard } from "./sections";
-import { Hint } from "./ui";
+import { describeCommand, parseCommand } from "@/lib/commands";
+import { verdicts } from "@/lib/components";
+import { DraftTabs, ExportBar, StoryCard, decide, defaultTab, type Decision, type OutputKind } from "./sections";
+import { VoiceBar } from "./VoiceBar";
+import { Button, Hint } from "./ui";
 import { WeddingSheet } from "./WeddingSheet";
 
 /** A partial update sent to the server. Mirrors the PATCH route. */
@@ -64,6 +67,8 @@ export interface WorkspaceActions {
 }
 
 const SAVE_DELAY_MS = 700;
+/** How long a heard command waits, so it can be undone. */
+const UNDO_MS = 4000;
 
 export function Workspace() {
   const { id } = useParams<{ id: string }>();
@@ -78,6 +83,11 @@ export function Workspace() {
   const [preferences, setPreferences] = useState<Preference[]>([]);
   /** The photos-and-notes sheet: null until opened or closed, so a new, empty wedding starts with it open. */
   const [sheet, setSheet] = useState<boolean | null>(null);
+  /** The draft tab on screen; null until chosen, which shows the first draft waiting. */
+  const [tab, setTab] = useState<OutputKind | null>(null);
+  /** A command that was heard, shown with a moment to undo before it acts. */
+  const [heard, setHeard] = useState<{ text: string; line: string; run: (() => Promise<void>) | null } | null>(null);
+  const heardTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const pending = useRef<Patch | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -140,6 +150,14 @@ export function Workspace() {
     });
     return inFlight.current;
   }, [id]);
+
+  // A heard command never acts after the page is left.
+  useEffect(
+    () => () => {
+      if (heardTimer.current) clearTimeout(heardTimer.current);
+    },
+    [],
+  );
 
   // Save waiting edits when the tab is hidden or the page is left.
   useEffect(() => {
@@ -249,6 +267,52 @@ export function Workspace() {
     }
   };
 
+  const clearHeard = () => {
+    if (heardTimer.current) clearTimeout(heardTimer.current);
+    heardTimer.current = null;
+    setHeard(null);
+  };
+
+  /** Turns "yes to the writing, no to the photos" into the same actions as the buttons. */
+  const handleCommand = (text: string) => {
+    clearHeard();
+    const command = parseCommand(text);
+    if (!command) {
+      setHeard({ text, line: "I didn't catch a yes or no. Try “yes to the writing, no to the photos”.", run: null });
+      return;
+    }
+    const target =
+      command.target ?? (project.narrative && !project.narrative.approved ? "narrative" : (tab ?? defaultTab(project)));
+    if (target !== "narrative") setTab(target);
+    const hasPhotos = verdicts(project, target).photos !== null;
+    const line = describeCommand(command, target, hasPhotos);
+    if (command.show) return setHeard({ text, line, run: null });
+    if (!project[target]) {
+      return setHeard({ text, line: target === "narrative" ? "Write the story first." : "That draft isn't written yet.", run: null });
+    }
+    if (command.all === "no" && hasPhotos) {
+      return setHeard({ text, line: "What isn't right: the writing or the photos? Say “no to the writing” or “no to the photos”.", run: null });
+    }
+    if (!command.rewrite && hasPhotos === false && command.photos && !command.writing && !command.all) {
+      return setHeard({ text, line, run: null });
+    }
+    const decision: Decision =
+      command.all === "yes"
+        ? { writing: "yes", photos: "yes" }
+        : command.all === "no"
+          ? { writing: "no", reason: command.reason }
+          : { writing: command.writing, photos: command.photos, reason: command.reason };
+    const run = command.rewrite
+      ? () => generate(target)
+      : () => decide(project, actions, target, decision, target === "narrative" ? approveStory : undefined);
+    setHeard({ text, line, run });
+    heardTimer.current = setTimeout(() => {
+      heardTimer.current = null;
+      setHeard(null);
+      void run();
+    }, UNDO_MS);
+  };
+
   const empty = project.photos.length === 0 && !project.notes.some((n) => n.text.trim());
   const sheetOpen = sheet ?? (empty && !project.narrative);
   const notes = project.notes.filter((n) => n.text.trim()).length;
@@ -341,8 +405,41 @@ export function Workspace() {
       )}
 
       <StoryCard project={project} actions={actions} onOpenSheet={() => setSheet(true)} onApprove={approveStory} />
-      <DraftTabs project={project} actions={actions} />
+      <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} />
       <ExportBar project={project} actions={actions} />
+
+      {heard && (
+        <div className="glass sticky bottom-20 z-10 rounded-2xl p-3 sm:p-4" role="status" aria-live="polite">
+          <p className="text-xs text-stone-500">Heard: “{heard.text}”</p>
+          <p className="mt-1 text-sm font-medium text-stone-900">{heard.line}</p>
+          {heard.run ? (
+            <>
+              <div className="mt-2 h-1 overflow-hidden rounded-full bg-violet-100">
+                <div className="h-full origin-left animate-[shrink_4s_linear_forwards] rounded-full bg-violet-500" />
+              </div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button onClick={clearHeard}>Undo</Button>
+                <Button
+                  variant="quiet"
+                  onClick={() => {
+                    const run = heard.run;
+                    clearHeard();
+                    void run?.();
+                  }}
+                >
+                  Do it now
+                </Button>
+              </div>
+            </>
+          ) : (
+            <Button variant="quiet" className="mt-1" onClick={clearHeard}>
+              OK
+            </Button>
+          )}
+        </div>
+      )}
+
+      <VoiceBar projectId={project.id} provider={transcription} disabled={busy !== null} onCommand={handleCommand} />
 
       <WeddingSheet
         open={sheetOpen}

@@ -1,0 +1,142 @@
+/**
+ * Understands short spoken or typed commands such as "yes to the writing,
+ * no to the photos" without an AI request, so a command costs only its
+ * transcription. Pure: used by the browser and tested on its own.
+ */
+
+export type CommandTarget = "narrative" | "carousel" | "blog" | "reel";
+export type Answer = "yes" | "no";
+
+export interface Command {
+  /** The draft named in the command, if any ("the blog post"). */
+  target?: CommandTarget;
+  writing?: Answer;
+  photos?: Answer;
+  /** Yes or no to the whole draft, when neither writing nor photos was named. */
+  all?: Answer;
+  /** What should change in the writing, in the photographer's words. */
+  reason?: string;
+  /** "Show me the blog post": switch tabs only. */
+  show?: boolean;
+  /** "Write it again". */
+  rewrite?: boolean;
+}
+
+const TARGETS: [RegExp, CommandTarget][] = [
+  [/\b(tik ?tok|reels?|video|script)\b/, "reel"],
+  [/\b(blog|article)\b/, "blog"],
+  [/\b(social|instagram|insta|carousel|slides?)\b/, "carousel"],
+  [/\b(story|narrative)\b/, "narrative"],
+];
+
+const YES = /\b(yes|yeah|yep|yup|approve[sd]?|approved|looks? (good|great|right)|love|like|perfect|good|great|keep|that'?s (good|great|right|perfect)|fine|ok(ay)?|sure)\b/;
+const NO =
+  /\b(no|nope|nah|don'?t like|not (right|good|great|it|quite)|change|redo|different|replace|swap|other|new|wrong|try again)\b/;
+const WRITING = /\b(writing|written|words?|text|caption|copy|wording|hook|title)\b/;
+const PHOTOS = /\b(photos?|pictures?|pics?|images?|shots?|frames?)\b/;
+const SHOW = /\b(show( me)?|open|go to|switch to|look at)\b/;
+const REWRITE = /\b(write (it|that|this|them) again|start (over|again)|rewrite (it|everything|the whole thing)|from scratch)\b/;
+/** Words that carry no instruction once the yes, no and subject are taken out. */
+const FILLER =
+  /\b(yes|yeah|yep|yup|no|nope|nah|to|the|a|an|and|but|for|on|of|it|its|it's|that|this|them|please|thanks|thank you|i|i'm|im|think|just|so|ok|okay|um|uh|writing|written|words?|text|caption|copy|wording|photos?|pictures?|pics?|images?|shots?|frames?|social|post|instagram|insta|carousel|blog|tiktok|tik tok|reels?|video|script|story|narrative|change|different|new|other)\b/g;
+
+function clean(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[“”"]/g, "")
+    .replace(/[.!?]+$/g, "")
+    .trim();
+}
+
+/** Splits "yes to the writing, no to the photos" into its clauses. */
+function clauses(text: string): string[] {
+  return text
+    .split(/[,;.!?]+|\s+(?:and|but|then)\s+(?=(?:yes|yeah|yep|no|nope|nah|keep|change|the|swap|replace|redo|love|approve)\b)/)
+    .map((c) => c.trim().replace(/^(and|but|then|so)\s+/, ""))
+    .filter(Boolean);
+}
+
+/** True when a clause is only a yes or no to something, with nothing else to act on. */
+function isBare(clause: string): boolean {
+  return clause.replace(FILLER, "").replace(/\s+/g, " ").trim().length === 0;
+}
+
+/**
+ * Reads a command. Returns null when it says nothing the app can act on;
+ * a phrase like "make it shorter" is read as no to the writing, with that
+ * phrase as the reason.
+ */
+export function parseCommand(input: string): Command | null {
+  const text = clean(input);
+  if (!text) return null;
+  const command: Command = {};
+
+  for (const [pattern, target] of TARGETS) {
+    if (pattern.test(text)) {
+      command.target = target;
+      break;
+    }
+  }
+  if (REWRITE.test(text)) {
+    command.rewrite = true;
+    return command;
+  }
+
+  const reasons: string[] = [];
+  for (const clause of clauses(text)) {
+    const no = NO.test(clause) && !/\bno (problem|worries)\b/.test(clause);
+    // A yes counts only when nothing else is asked for: "I'd like it shorter" is a change, not a yes.
+    const yes = !no && YES.test(clause) && isBare(clause.replace(new RegExp(YES.source, "g"), " "));
+    const writing = WRITING.test(clause);
+    const photos = PHOTOS.test(clause);
+    if (yes || no) {
+      const answer: Answer = yes ? "yes" : "no";
+      if (writing) command.writing = answer;
+      if (photos) command.photos = answer;
+      if (!writing && !photos) command.all = answer;
+      // "No to the writing, it's too long": the rest of the clause is the reason.
+      if (no && !photos && !isBare(clause)) reasons.push(clause);
+    } else if (!SHOW.test(clause) && !isBare(clause)) {
+      // An instruction with no yes or no ("make it shorter") asks for a change to the writing.
+      reasons.push(clause);
+    }
+  }
+
+  if (reasons.length > 0) {
+    command.reason = reasons.join(". ").replace(/^\w/, (c) => c.toUpperCase());
+    if (!command.writing && command.all !== "yes") command.writing = "no";
+    if (command.all === "no") delete command.all;
+  }
+
+  const answered = command.writing || command.photos || command.all;
+  if (!answered) {
+    if (command.target && SHOW.test(text)) return { target: command.target, show: true };
+    if (command.target) return { target: command.target, show: true };
+    return null;
+  }
+  return command;
+}
+
+const NAME: Record<CommandTarget, string> = {
+  narrative: "the story",
+  carousel: "the social post",
+  blog: "the blog post",
+  reel: "the reel script",
+};
+
+/** A short line saying what the app is about to do, shown before it acts. */
+export function describeCommand(command: Command, target: CommandTarget, hasPhotos: boolean): string {
+  const name = NAME[target];
+  const Name = name[0].toUpperCase() + name.slice(1);
+  if (command.show) return `Showing ${name}.`;
+  if (command.rewrite) return `${Name}: write it again from the start.`;
+  const bits: string[] = [];
+  if (command.all === "yes") bits.push("approve it");
+  if (command.all === "no") bits.push(hasPhotos ? "ask what isn't right" : "rewrite it");
+  if (command.writing === "yes") bits.push("yes to the writing");
+  if (command.writing === "no") bits.push(command.reason ? `rewrite the writing (“${command.reason}”)` : "rewrite the writing");
+  if (command.photos === "yes" && hasPhotos) bits.push("yes to the photos");
+  if (command.photos === "no" && hasPhotos) bits.push("choose new photos");
+  if (bits.length === 0) return `${Name} has no photos to change.`;
+  return `${Name}: ${bits.join(", ")}.`;
+}
