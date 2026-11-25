@@ -15,7 +15,8 @@ import {
   PhotosSection,
 } from "./sections";
 import { QuestionPanel } from "./QuestionPanel";
-import { Hint, inputClass } from "./ui";
+import { StepBar } from "./StepBar";
+import { Hint } from "./ui";
 
 /** A partial update sent to the server. Mirrors the PATCH route. */
 export type Patch = {
@@ -190,7 +191,7 @@ export function Workspace() {
       let force = false;
       if (existing && (isEdited(project, kind) || existing.approved)) {
         force = window.confirm(
-          "Generating again will replace this draft, including your edits and approval. Continue?",
+          "Writing it again will replace this draft, including your edits and approval. Continue?",
         );
         if (!force) return;
       }
@@ -243,10 +244,11 @@ export function Workspace() {
       <header className="space-y-3">
         <div className="flex items-center justify-between text-sm">
           <span className="flex flex-wrap items-center gap-3">
-            <Link href="/" className="font-medium text-stone-600 hover:text-stone-900">
+            <Link href="/" className="inline-flex min-h-11 items-center font-medium text-stone-600 hover:text-stone-900 sm:min-h-0">
               ← All projects
             </Link>
-            {creator && (
+            {/* Only shown when there is more than the one studio, as in testing. */}
+            {creator && (creator.fictional || creator.id !== "studio") && (
               <Link
                 href={`/learning?creator=${creator.id}`}
                 className="text-stone-500 hover:text-stone-900"
@@ -269,7 +271,7 @@ export function Workspace() {
         <label className="block">
           <span className="sr-only">Project name</span>
           <input
-            className={`${inputClass} text-xl font-semibold`}
+            className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-xl font-semibold text-stone-900 focus:border-stone-500 focus:outline-none focus:ring-2 focus:ring-stone-200"
             value={project.name}
             maxLength={120}
             onChange={(event) => {
@@ -305,6 +307,7 @@ export function Workspace() {
         </div>
       )}
 
+      <StepBar project={project} />
       <PhotosSection project={project} actions={actions} onError={setError} />
       <ContextSection project={project} actions={actions} />
       <QuestionPanel project={project} actions={actions} />

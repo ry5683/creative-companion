@@ -15,6 +15,7 @@ import type { DraftKind, NoteTranscription, Project } from "@/lib/types";
 import { findUnconfirmedInProject, type Flag } from "@/lib/verify";
 import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
+import { STEP_IDS } from "./StepBar";
 import { StoredWhere } from "./PrivacyNote";
 import { Badge, Button, Card, GrowingTextarea, Hint, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
@@ -27,6 +28,12 @@ interface SectionProps {
 }
 
 const photoUrl = (project: Project, photoId: string) => `/api/projects/${project.id}/photos/${photoId}`;
+/** The small on-screen version; the server falls back to the full photo for older uploads. */
+const thumbUrl = (project: Project, photoId: string) => `${photoUrl(project, photoId)}?size=thumb`;
+
+/** Must stay under MAX_THUMB_BYTES in lib/store. */
+const THUMB_EDGE = 640;
+const THUMB_LIMIT = 300 * 1024;
 
 /* ---------------------------------------------------------------- photos */
 
@@ -47,7 +54,11 @@ export function PhotosSection({
     for (const file of chosen) {
       await actions.run("upload", async () => {
         const form = new FormData();
-        form.append("photo", await resizeImage(file), file.name);
+        const resized = await resizeImage(file);
+        form.append("photo", resized, file.name);
+        // A small copy for the screen. If it cannot be made, the full photo is shown instead.
+        const thumb = await resizeImage(resized, THUMB_EDGE, 0.8).catch(() => null);
+        if (thumb && thumb.size <= THUMB_LIMIT) form.append("thumb", thumb, "thumb.jpg");
         return api<{ project: Project }>(`/api/projects/${project.id}/photos`, { method: "POST", body: form });
       });
     }
@@ -55,7 +66,7 @@ export function PhotosSection({
   }
 
   return (
-    <Card step={1} title="Photos" aside={<Badge tone="neutral">{project.photos.length} of {MAX_PHOTOS}</Badge>}>
+    <Card id={STEP_IDS.photos} step={1} title="Photos" aside={<Badge tone="neutral">{project.photos.length} of {MAX_PHOTOS}</Badge>}>
       <Hint>
         Add a small selection of finished photos that covers the whole day, not only the start. Say who is in each
         one so drafts can name people correctly. Photos are resized in your browser, which also removes location
@@ -68,14 +79,16 @@ export function PhotosSection({
               {/* Local, user-uploaded images served by this app's own API. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={photoUrl(project, photo.id)}
+                src={thumbUrl(project, photo.id)}
                 alt={photo.description || `Photo ${index + 1}: ${photo.originalName}`}
+                loading="lazy"
+                decoding="async"
                 className="aspect-[4/3] w-full rounded-md border border-stone-200 object-cover"
               />
               <input
                 className={inputClass}
                 aria-label={`Description for photo ${index + 1}`}
-                placeholder={`Photo ${index + 1}: who or what is this?`}
+                placeholder={`Who is in photo ${index + 1}?`}
                 value={photo.description}
                 maxLength={500}
                 onChange={(event) => {
@@ -151,7 +164,7 @@ export function ContextSection({ project, actions }: SectionProps) {
   const used = new Set(project.details.map((d) => d.label.trim().toLowerCase()));
 
   return (
-    <Card step={2} title="Wedding details and your notes">
+    <Card id={STEP_IDS.details} step={2} title="Wedding details and your notes">
       <div className="space-y-6">
         <div>
           <div className="mb-2 flex items-center gap-2">
@@ -161,9 +174,10 @@ export function ContextSection({ project, actions }: SectionProps) {
           <Hint>Facts you are sure of. Drafts may state these and nothing else as fact.</Hint>
           <ul className="mt-3 space-y-2">
             {project.details.map((detail, index) => (
-              <li key={detail.id} className="flex gap-2">
+              <li key={detail.id} className="flex items-start gap-1 sm:gap-2">
+                <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row">
                 <input
-                  className={`${inputClass} w-1/3`}
+                  className={`${inputClass} sm:w-1/3`}
                   aria-label={`Detail ${index + 1} name`}
                   placeholder="What (e.g. Venue)"
                   value={detail.label}
@@ -182,6 +196,7 @@ export function ContextSection({ project, actions }: SectionProps) {
                     setDetails(project.details.map((d) => (d.id === detail.id ? { ...d, value: event.target.value } : d)))
                   }
                 />
+                </div>
                 <Button
                   variant="quiet"
                   aria-label={`Remove detail ${index + 1}`}
@@ -228,7 +243,7 @@ export function ContextSection({ project, actions }: SectionProps) {
                     Spoken
                   </span>
                 )}
-                <textarea
+                <GrowingTextarea
                   className={`${inputClass} min-h-20`}
                   aria-label={`Creative note ${index + 1}`}
                   placeholder="Write it the way you would tell a friend."
@@ -334,7 +349,7 @@ function DraftActions({
       )}
       <CopyButton getText={getText} />
       <Button variant="quiet" disabled={actions.busy !== null} onClick={() => actions.generate(kind)}>
-        {generating ? "Writing…" : "Generate again"}
+        {generating ? "Writing…" : "Write again"}
       </Button>
     </div>
   );
@@ -404,7 +419,7 @@ function StaleNotice({ project, kind }: { project: Project; kind: "carousel" | "
   if (!isStale(project, kind)) return null;
   return (
     <p className="mb-3 rounded-md border border-stone-300 bg-stone-100 px-3 py-2 text-sm text-stone-700">
-      The narrative has changed since this was generated. Generate again to pick up the changes, or keep this version.
+      The story has changed since this was written. Write it again to pick up the changes, or keep this version.
     </p>
   );
 }
@@ -429,7 +444,7 @@ function GenerateBlock({
         disabled={blocked !== null || actions.busy !== null}
         onClick={() => actions.generate(kind)}
       >
-        {generating ? "Writing… this can take a minute" : label}
+        {generating ? "Writing… this takes about a minute" : label}
       </Button>
     </div>
   );
@@ -456,23 +471,22 @@ export function NarrativeSection({ project, actions }: SectionProps) {
     project.details.some((d) => d.value.trim()) || project.notes.some((n) => n.text.trim());
 
   return (
-    <Card step={3} title="Wedding narrative" aside={<DraftStatus project={project} kind="narrative" />}>
+    <Card id={STEP_IDS.narrative} step={3} title="Wedding story" aside={<DraftStatus project={project} kind="narrative" />}>
       {!draft ? (
         <GenerateBlock
           actions={actions}
           kind="narrative"
-          label="Generate a proposed narrative"
+          label="Write the story"
           blocked={hasContext ? null : "Add at least one confirmed detail or creative note in step 2 first."}
         />
       ) : (
         <>
           <Hint>
-            This is the shared story the carousel and blog are written from. Edit it until it is right, then approve
-            it.
+            The carousel and blog post are written from this story. Edit it until it is right, then approve it.
           </Hint>
           <GrowingTextarea
             className={`${inputClass} mt-3 min-h-56 leading-relaxed`}
-            aria-label="Wedding narrative"
+            aria-label="Wedding story"
             value={draft.text}
             maxLength={20000}
             onChange={(event) => {
@@ -524,7 +538,7 @@ export function CarouselSection({ project, actions }: SectionProps) {
     [project, draft],
   );
   const blocked = !project.narrative?.approved
-    ? "Approve the narrative in step 3 first."
+    ? "Approve the story in step 3 first."
     : project.photos.length === 0
       ? "Add at least one photo in step 1 first."
       : null;
@@ -538,9 +552,9 @@ export function CarouselSection({ project, actions }: SectionProps) {
     });
 
   return (
-    <Card step={4} title="Instagram carousel" aside={<DraftStatus project={project} kind="carousel" />}>
+    <Card id={STEP_IDS.carousel} step={4} title="Instagram carousel" aside={<DraftStatus project={project} kind="carousel" />}>
       {!draft ? (
-        <GenerateBlock actions={actions} kind="carousel" label="Generate a carousel concept" blocked={blocked} />
+        <GenerateBlock actions={actions} kind="carousel" label="Write the carousel" blocked={blocked} />
       ) : (
         <>
           <StaleNotice project={project} kind="carousel" />
@@ -571,8 +585,10 @@ export function CarouselSection({ project, actions }: SectionProps) {
                       {slide.photoId ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
-                          src={photoUrl(project, slide.photoId)}
+                          src={thumbUrl(project, slide.photoId)}
                           alt={`Slide ${index + 1}`}
+                          loading="lazy"
+                          decoding="async"
                           className="aspect-square w-full rounded border border-stone-200 object-cover"
                         />
                       ) : (
@@ -581,7 +597,7 @@ export function CarouselSection({ project, actions }: SectionProps) {
                         </div>
                       )}
                       <select
-                        className="w-full rounded border border-stone-300 bg-white px-1 py-1 text-xs"
+                        className="min-h-11 w-full rounded border border-stone-300 bg-white px-1 text-sm sm:min-h-8 sm:text-xs"
                         aria-label={`Photo for slide ${index + 1}`}
                         value={slide.photoId ?? ""}
                         onChange={(event) =>
@@ -612,7 +628,7 @@ export function CarouselSection({ project, actions }: SectionProps) {
                           )
                         }
                       />
-                      <div className="flex gap-1">
+                      <div className="flex flex-wrap gap-1">
                         <Button
                           variant="quiet"
                           disabled={index === 0}
@@ -688,13 +704,13 @@ export function BlogSection({ project, actions }: SectionProps) {
   );
 
   return (
-    <Card step={5} title="Blog draft" aside={<DraftStatus project={project} kind="blog" />}>
+    <Card id={STEP_IDS.blog} step={5} title="Blog post" aside={<DraftStatus project={project} kind="blog" />}>
       {!draft ? (
         <GenerateBlock
           actions={actions}
           kind="blog"
-          label="Generate a blog draft"
-          blocked={project.narrative?.approved ? null : "Approve the narrative in step 3 first."}
+          label="Write the blog post"
+          blocked={project.narrative?.approved ? null : "Approve the story in step 3 first."}
         />
       ) : (
         <>
@@ -716,9 +732,9 @@ export function BlogSection({ project, actions }: SectionProps) {
                 }}
               />
             </Field>
-            <Field label="Body (Markdown)">
+            <Field label="Post text">
               <GrowingTextarea
-                className={`${inputClass} min-h-96 font-mono leading-relaxed`}
+                className={`${inputClass} min-h-96 leading-relaxed`}
                 value={draft.body}
                 maxLength={20000}
                 onChange={(event) => {
@@ -755,12 +771,12 @@ export function ExportSection({ project, actions }: SectionProps) {
   };
   const minutes = minutesBetween(project.createdAt, project.firstExportedAt);
   const count = approvedCount(project);
-  const fileName = `${project.name.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "drafts"}.md`;
+  const fileName = `${project.name.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "drafts"}.txt`;
   return (
-    <Card step={6} title="Export" aside={<Badge tone="neutral">{count} of 3 approved</Badge>}>
+    <Card id={STEP_IDS.export} step={6} title="Export" aside={<Badge tone="neutral">{count} of 3 approved</Badge>}>
       <Hint>
-        Download one Markdown file containing every draft you have approved. Nothing is published or sent anywhere;
-        you decide where it goes.
+        Download everything you have approved as one text file, or copy it to paste somewhere else. Nothing is
+        published or sent anywhere; you decide where it goes.
       </Hint>
       <div className="mt-4 flex flex-wrap gap-2">
         <Button
@@ -775,12 +791,8 @@ export function ExportSection({ project, actions }: SectionProps) {
         </Button>
         {count > 0 && <CopyButton getText={() => buildExportMarkdown(project)} onCopied={markExported} />}
       </div>
-      {minutes !== null && (
-        <p className="mt-2 text-sm text-stone-500" data-elapsed-minutes={minutes}>
-          About {minutes} {minutes === 1 ? "minute" : "minutes"} from creating this project to its first export.
-          This is clock time, including any breaks.
-        </p>
-      )}
+      {/* Kept for measuring the trial; not shown, since it means nothing to the photographer. */}
+      {minutes !== null && <span hidden data-elapsed-minutes={minutes} />}
       {count === 0 && <p className="mt-2 text-sm text-stone-500">Approve at least one draft to export it.</p>}
     </Card>
   );

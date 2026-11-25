@@ -5,7 +5,7 @@ import { api, jsonRequest } from "@/lib/client";
 import { activeMarks, listComponents } from "@/lib/components";
 import { suggestScope } from "@/lib/scope";
 import type { DraftKind, FeedbackScope, Preference, PreferenceTarget, Project } from "@/lib/types";
-import { Badge, Button, inputClass } from "./ui";
+import { Button, GrowingTextarea, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
 import type { WorkspaceActions } from "./Workspace";
 
@@ -28,9 +28,12 @@ const TARGETS: { value: PreferenceTarget; label: string }[] = [
   { value: "blog", label: "blog posts" },
 ];
 
+const CHOSEN_KEEP = "border-emerald-700! bg-emerald-50! text-emerald-900!";
+const CHOSEN_CHANGE = "border-amber-600! bg-amber-50! text-amber-900!";
+
 const QUICK = ["Too polished", "Too long", "Too sentimental", "Not how we talk"];
 
-const KIND_NAME: Record<DraftKind, string> = { narrative: "narrative", carousel: "carousel", blog: "blog post" };
+const KIND_NAME: Record<DraftKind, string> = { narrative: "story", carousel: "carousel", blog: "blog post" };
 
 interface Lesson {
   text: string;
@@ -67,7 +70,7 @@ function LessonEditor({
 }) {
   return (
     <div className="space-y-2">
-      <textarea
+      <GrowingTextarea
         className={`${inputClass} min-h-14`}
         aria-label="What should change"
         placeholder={placeholder}
@@ -80,13 +83,13 @@ function LessonEditor({
           <button
             key={quick}
             type="button"
-            className="rounded-full border border-stone-300 px-2.5 py-0.5 text-xs text-stone-700 hover:bg-stone-100"
+            className="min-h-11 rounded-full border border-stone-300 px-3 text-sm text-stone-700 hover:bg-stone-100 sm:min-h-8 sm:text-xs"
             onClick={() => onChange(withText(lesson, lesson.text ? `${lesson.text.replace(/\.?\s*$/, ".")} ${quick}.` : `${quick}.`, kind))}
           >
             {quick}
           </button>
         ))}
-        <label className="flex items-center gap-1 rounded-full border border-stone-300 px-2.5 py-0.5 text-xs text-stone-700">
+        <label className="flex min-h-11 items-center gap-1.5 rounded-full border border-stone-300 px-3 text-sm text-stone-700 sm:min-h-8 sm:text-xs">
           <input type="checkbox" checked={lesson.facts} onChange={(event) => onChange({ ...lesson, facts: event.target.checked })} />
           Something is wrong or made up
         </label>
@@ -103,7 +106,7 @@ function LessonEditor({
         <div className="flex flex-wrap items-center gap-2 text-sm text-stone-700">
           <span>This applies to:</span>
           <select
-            className="rounded-md border border-stone-300 bg-white px-2 py-1 text-sm"
+            className="min-h-11 rounded-md border border-stone-300 bg-white px-2 text-sm sm:min-h-8"
             aria-label="Where this applies"
             value={lesson.scope}
             onChange={(event) => onChange({ ...lesson, scope: event.target.value as FeedbackScope, chosen: true })}
@@ -118,7 +121,7 @@ function LessonEditor({
             <>
               <span>for</span>
               <select
-                className="rounded-md border border-stone-300 bg-white px-2 py-1 text-sm"
+                className="min-h-11 rounded-md border border-stone-300 bg-white px-2 text-sm sm:min-h-8"
                 aria-label="Which writing"
                 value={lesson.appliesTo}
                 onChange={(event) => onChange({ ...lesson, appliesTo: event.target.value as PreferenceTarget, chosen: true })}
@@ -148,7 +151,7 @@ function PartText({ text }: { text: string }) {
       {long && (
         <button
           type="button"
-          className="mt-0.5 text-xs font-medium text-stone-600 underline hover:text-stone-900"
+          className="mt-0.5 min-h-8 text-sm font-medium text-stone-600 underline hover:text-stone-900 sm:min-h-0 sm:text-xs"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
@@ -165,6 +168,7 @@ export function FeedbackPanel({ project, actions, kind }: { project: Project; ac
   const [lesson, setLesson] = useState<Lesson>(emptyLesson(kind));
   const [comment, setComment] = useState<Lesson>(emptyLesson(kind));
   const [notice, setNotice] = useState<string | null>(null);
+  const [openChosen, setOpen] = useState<boolean | null>(null);
   if (!draft) return null;
 
   const parts = listComponents(project, kind);
@@ -177,6 +181,19 @@ export function FeedbackPanel({ project, actions, kind }: { project: Project; ac
     .filter((p): p is Preference => !!p && !(project.excludedPreferences ?? []).includes(p.id));
   const local = (project.instructions ?? []).filter((i) => i.scope === "project" || i.kind === kind);
   const busy = actions.busy !== null;
+  // Folded away until wanted, but open while there is something waiting to be revised.
+  const open = openChosen ?? canRevise;
+
+  if (!open) {
+    return (
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stone-200 pt-4">
+        <span className="text-sm text-stone-600">Want something changed?</span>
+        <Button onClick={() => setOpen(true)} aria-expanded={false}>
+          Suggest changes
+        </Button>
+      </div>
+    );
+  }
 
   async function send(body: Record<string, unknown>) {
     let taught: Preference | null = null;
@@ -205,11 +222,16 @@ export function FeedbackPanel({ project, actions, kind }: { project: Project; ac
       : { reason: l.facts ? "facts" : undefined };
 
   return (
-    <div className="mt-5 rounded-lg border border-stone-200 bg-stone-50 p-4">
-      <h3 className="text-sm font-semibold text-stone-900">What works? (version {draft.version ?? 1})</h3>
-      <p className="mt-1 text-xs text-stone-600">
-        Say yes or no to each part. Parts you approve are kept word for word when the rest is revised. A plain no is fine;
-        a reason helps it learn.
+    <div className="mt-5 rounded-lg border border-stone-200 bg-stone-50 p-3 sm:p-4">
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="text-sm font-semibold text-stone-900">Suggest changes</h3>
+        <Button variant="quiet" aria-expanded onClick={() => setOpen(false)}>
+          Close
+        </Button>
+      </div>
+      <p className="text-sm text-stone-600">
+        Mark each part to keep or change, then rewrite. Parts you keep stay word for word. Saying why helps it learn,
+        but is optional.
       </p>
 
       <ul className="mt-3 space-y-2">
@@ -223,25 +245,27 @@ export function FeedbackPanel({ project, actions, kind }: { project: Project; ac
                   <PartText text={part.text} />
                   {mark?.verdict === "rejected" && mark.note && <p className="mt-1 text-xs text-red-800">You said: {mark.note}</p>}
                 </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {mark?.verdict === "approved" && <Badge tone="confirmed">Keep</Badge>}
-                  {mark?.verdict === "rejected" && <Badge tone="ai">Change</Badge>}
+                <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label={part.label}>
                   <Button
-                    disabled={busy || mark?.verdict === "approved"}
-                    aria-label={`Yes to ${part.label}`}
-                    onClick={() => send({ component: part.id, verdict: "approve" })}
+                    className={mark?.verdict === "approved" ? CHOSEN_KEEP : ""}
+                    disabled={busy}
+                    aria-pressed={mark?.verdict === "approved"}
+                    aria-label={`Keep ${part.label}`}
+                    onClick={() => mark?.verdict !== "approved" && send({ component: part.id, verdict: "approve" })}
                   >
-                    Yes
+                    {mark?.verdict === "approved" ? "✓ Keep" : "Keep"}
                   </Button>
                   <Button
+                    className={mark?.verdict === "rejected" ? CHOSEN_CHANGE : ""}
                     disabled={busy}
-                    aria-label={`No to ${part.label}`}
+                    aria-pressed={mark?.verdict === "rejected"}
+                    aria-label={`Change ${part.label}`}
                     onClick={() => {
                       setRejecting(part.id);
                       setLesson(emptyLesson(kind));
                     }}
                   >
-                    No
+                    {mark?.verdict === "rejected" ? "✓ Change" : "Change"}
                   </Button>
                 </div>
               </div>
@@ -264,7 +288,7 @@ export function FeedbackPanel({ project, actions, kind }: { project: Project; ac
                         setRejecting(null);
                       }}
                     >
-                      {lesson.text.trim() ? "Save" : "Just no"}
+                      {lesson.text.trim() ? "Save" : "Change it, no reason"}
                     </Button>
                     <Button variant="quiet" onClick={() => setRejecting(null)}>
                       Cancel
@@ -317,12 +341,12 @@ export function FeedbackPanel({ project, actions, kind }: { project: Project; ac
           }
         >
           {actions.busy === `revise:${kind}`
-            ? "Revising…"
+            ? "Rewriting…"
             : rejected.length > 0
-              ? `Revise ${rejected.length === 1 ? "the part" : `the ${rejected.length} parts`} marked no`
-              : "Revise with your instructions"}
+              ? `Rewrite ${rejected.length === 1 ? "the part" : `the ${rejected.length} parts`} marked change`
+              : "Rewrite with your instructions"}
         </Button>
-        {!canRevise && <span className="text-xs text-stone-500">Say no to a part, or say what should change, to revise.</span>}
+        {!canRevise && <span className="text-sm text-stone-500">Mark a part to change, or say what should change, first.</span>}
       </div>
 
       {(used.length > 0 || local.length > 0) && (

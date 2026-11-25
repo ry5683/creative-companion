@@ -1,6 +1,10 @@
+import { readdir } from "node:fs/promises";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { GET as getPhotoRoute } from "@/app/api/projects/[id]/photos/[photoId]/route";
 import {
   MAX_PHOTOS,
+  MAX_THUMB_BYTES,
   addPhoto,
   createProject,
   deleteProject,
@@ -71,6 +75,58 @@ describe("store", () => {
       ),
     );
     expect((await getProject(project.id)).notes).toHaveLength(10);
+  });
+
+  it("stores a thumbnail with a photo, serves it on request and removes it with the photo", async () => {
+    const project = await createProject("Test");
+    const thumbBytes = Buffer.from([0xff, 0xd8, 0x01, 0xff, 0xd9]);
+    const photo = (
+      await addPhoto(
+        project.id,
+        { bytes: PHOTO_BYTES, mimeType: "image/png", originalName: "a.png" },
+        { bytes: thumbBytes, mimeType: "image/jpeg" },
+      )
+    ).photos[0];
+    expect(photo.hasThumb).toBe(true);
+    const thumb = await readPhoto(project.id, photo.id, "thumb");
+    expect(thumb.bytes.equals(thumbBytes)).toBe(true);
+    expect(thumb.mimeType).toBe("image/jpeg");
+    const full = await readPhoto(project.id, photo.id);
+    expect(full.bytes.equals(PHOTO_BYTES)).toBe(true);
+    expect(full.mimeType).toBe("image/png");
+
+    // Through the route: ?size=thumb gets the thumbnail, anything else the full photo.
+    const url = `http://localhost/api/projects/${project.id}/photos/${photo.id}`;
+    const ctx = { params: Promise.resolve({ id: project.id, photoId: photo.id }) };
+    const viaThumb = await getPhotoRoute(new Request(`${url}?size=thumb`), ctx);
+    expect(viaThumb.headers.get("content-type")).toBe("image/jpeg");
+    expect(Buffer.from(await viaThumb.arrayBuffer()).equals(thumbBytes)).toBe(true);
+    const viaOther = await getPhotoRoute(new Request(`${url}?size=../../x`), ctx);
+    expect(Buffer.from(await viaOther.arrayBuffer()).equals(PHOTO_BYTES)).toBe(true);
+
+    await removePhoto(project.id, photo.id);
+    expect(await readdir(path.join(process.env.CC_DATA_DIR!, "uploads", project.id))).toEqual([]);
+  });
+
+  it("serves the full photo as the thumbnail for photos added without one", async () => {
+    const project = await createProject("Test");
+    const photo = (await addPhoto(project.id, { bytes: PHOTO_BYTES, mimeType: "image/jpeg", originalName: "a.jpg" }))
+      .photos[0];
+    expect(photo.hasThumb).toBeUndefined();
+    expect((await readPhoto(project.id, photo.id, "thumb")).bytes.equals(PHOTO_BYTES)).toBe(true);
+  });
+
+  it("refuses thumbnails that are not JPEG, empty or too large, and stores nothing", async () => {
+    const project = await createProject("Test");
+    const file = { bytes: PHOTO_BYTES, mimeType: "image/jpeg", originalName: "a.jpg" };
+    for (const thumb of [
+      { bytes: PHOTO_BYTES, mimeType: "image/png" },
+      { bytes: Buffer.alloc(0), mimeType: "image/jpeg" },
+      { bytes: Buffer.alloc(MAX_THUMB_BYTES + 1), mimeType: "image/jpeg" },
+    ]) {
+      await expect(addPhoto(project.id, file, thumb)).rejects.toMatchObject({ status: 400 });
+    }
+    expect((await getProject(project.id)).photos).toHaveLength(0);
   });
 
   it("deletes a project and its photos", async () => {

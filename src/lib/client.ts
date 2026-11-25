@@ -51,7 +51,7 @@ export const jsonRequest = (method: string, body: unknown): RequestInit => ({
  * Re-encoding through a canvas also drops embedded metadata such as GPS
  * location and camera serial numbers.
  */
-export async function resizeImage(file: File, maxEdge = 1568): Promise<Blob> {
+export async function resizeImage(file: Blob, maxEdge = 1568, quality = 0.85): Promise<Blob> {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
@@ -65,7 +65,7 @@ export async function resizeImage(file: File, maxEdge = 1568): Promise<Blob> {
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error("Could not prepare that photo."))),
       "image/jpeg",
-      0.85,
+      quality,
     );
   });
 }
@@ -75,7 +75,7 @@ export async function copyText(value: string): Promise<void> {
 }
 
 export function downloadText(fileName: string, value: string): void {
-  const url = URL.createObjectURL(new Blob([value], { type: "text/markdown" }));
+  const url = URL.createObjectURL(new Blob([value], { type: "text/plain;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;
   link.download = fileName;

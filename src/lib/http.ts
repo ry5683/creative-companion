@@ -45,7 +45,7 @@ export function checkRequestSource(request: Request): AppError | null {
   const host = request.headers.get("host") ?? new URL(request.url).host;
   const name = hostname(host);
   if (!name || !allowedHosts().has(name)) {
-    return forbidden("This app only answers requests addressed to it on this computer.");
+    return forbidden("This page only works at the app's own address. Open it from there instead.");
   }
   const site = request.headers.get("sec-fetch-site");
   if (site === "cross-site" || site === "same-site") {

@@ -191,10 +191,10 @@ export function StudioVoice() {
           </span>
         </div>
         <h1 className="text-2xl font-semibold tracking-tight text-stone-900">Brand voice</h1>
-        {creatorName && <p className="text-sm text-stone-600">For {creatorName}</p>}
+        {creatorName && creatorId !== "studio" && <p className="text-sm text-stone-600">For {creatorName}</p>}
         <p className="text-stone-600">
-          Optional. Teach the app how your studio writes, once, and every project&apos;s drafts follow it. Without an
-          approved profile, drafts are written in the default voice exactly as before.
+          Optional. Show the companion how your studio writes, once, and every project&apos;s drafts follow it. Until
+          you approve a profile, drafts are written in a plain, neutral voice.
         </p>
         <p className="text-sm font-medium text-stone-800" data-voice-status={voice.approved ? "on" : "off"}>
           {voice.approved
