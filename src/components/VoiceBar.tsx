@@ -181,15 +181,15 @@ export function VoiceBar({
           </button>
         </p>
       )}
-      <form onSubmit={submit} className="glass flex items-center gap-2 rounded-full p-1.5 pl-1.5">
+      <form onSubmit={submit} className="glass flex items-center gap-2 rounded-2xl p-1.5 pl-1.5">
         <button
           type="button"
           onClick={tapMic}
           disabled={disabled || busy}
           aria-pressed={listening}
           aria-label={listening ? "Stop listening" : "Speak a command"}
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white shadow-sm transition disabled:opacity-50 ${
-            listening ? "bg-red-600 shadow-red-500/40" : "accent-gradient shadow-violet-500/30"
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-md transition disabled:opacity-50 ${
+            listening ? "bg-red-600 text-stone-50" : "accent-gradient"
           }`}
         >
           {listening ? <span className="h-3.5 w-3.5 rounded-sm bg-surface" /> : <MicIcon className="h-5 w-5" />}

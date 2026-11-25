@@ -1,146 +1,291 @@
 @import "tailwindcss";
 
 /*
- * The companion's look: a warm sunset gradient behind soft frosted-glass
- * panels, rounded cards and the system font, like a Mac app sitting beside
- * the photographer's editor.
+ * The Framed Words brand (see the brand guide): neutral greys, one
+ * periwinkle accent that always means the companion, precise corners, and
+ * depth only where something floats. Albert Sans for everything, Geist Mono
+ * for key hints and camera details (both self-hosted by next/font).
  *
- * Dark mode: the <html> element gets the class "dark" (from the Mac's
- * setting, or the switch in the top bar). It swaps the palette below rather
- * than restyling each component: the stone greys turn inside out, the light
- * tints of each colour become dark tints and its dark text becomes light,
- * while the strong middle shades (buttons, accents) stay as they are.
+ * The app's components use Tailwind's stone, violet, emerald, amber and sky
+ * classes. Rather than restyle each component, those palettes are mapped
+ * onto the brand here, once for light and once for dark (the <html> element
+ * gets the class "dark" from the Mac's setting or the switch in the top bar):
+ * - stone: the neutral greys (ground, surfaces, lines, text);
+ * - violet, emerald: periwinkle (the companion, approved, Yes);
+ * - amber: periwinkle too, so "check these" reads as the companion asking;
+ * - sky: neutral (things you wrote yourself);
+ * - red: the danger colour, only for errors and deleting.
  */
 
 @theme {
-  --color-accent-50: #f5f3ff;
-  --color-accent-100: #ede9fe;
-  --color-accent-500: #8b5cf6;
-  --color-accent-600: #7c3aed;
-  --color-accent-700: #6d28d9;
-  /* Cards, inputs and buttons: white by day. */
-  --color-surface: #ffffff;
+  --font-sans: var(--font-albert), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, Menlo, monospace;
+
+  /* Precise corners: the 3px viewfinder bend stays the sharpest on screen. */
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
+  --radius-2xl: 8px;
+  --radius-3xl: 8px;
+
+  --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 :root {
   color-scheme: light;
-  --page: #f6f2f4;
-  --glow-1: #fde2d0;
-  --glow-2: #e9defc;
-  --glow-3: #dbe7fb;
-  --glass-bg: rgb(255 255 255 / 0.62);
-  --glass-border: rgb(255 255 255 / 0.7);
-  --glass-highlight: rgb(255 255 255 / 0.8);
-  --glass-shadow: rgb(76 29 149 / 0.18);
-  --glass-inner-bg: rgb(255 255 255 / 0.75);
-  --glass-inner-border: rgb(231 229 228 / 0.8);
+
+  /* Brand tokens. */
+  --ground: #f7f7f5;
+  --surface-color: #ffffff;
+  --raised: #f0f0ee;
+  --line: #e2e2df;
+  --line-strong: #c9c9c5;
+  --ink: #141414;
+  --ink-muted: #5f5f5b;
+  --peri: #4f5fd6;
+  --peri-ink: #3d4bbf;
+  --peri-tint: #eceeff;
+  --on-peri: #ffffff;
+  --input-ground: #f4f4f2;
+  --photo-mat: #e9e9e6;
+  --danger: #c62828;
+  --shadow-float: 0 1px 2px rgb(20 20 20 / 0.08), 0 10px 28px rgb(20 20 20 / 0.1);
+  --shadow-menu: 0 12px 30px rgb(20 20 20 / 0.14);
+  --shadow-edge: 0 0 #0000;
+  --shadow-inset: inset 0 1px 3px rgb(20 20 20 / 0.12);
+
+  --color-surface: var(--surface-color);
+  --color-accent-50: var(--peri-tint);
+  --color-accent-100: #e0e4ff;
+  --color-accent-500: var(--peri);
+  --color-accent-600: var(--peri);
+  --color-accent-700: var(--peri-ink);
+
+  --color-stone-50: #f7f7f5;
+  --color-stone-100: #f0f0ee;
+  --color-stone-200: #e2e2df;
+  --color-stone-300: #c9c9c5;
+  --color-stone-400: #8f8f8a;
+  --color-stone-500: #6f6f6a;
+  --color-stone-600: #5f5f5b;
+  --color-stone-700: #3f3f3c;
+  --color-stone-800: #262624;
+  --color-stone-900: #141414;
+  --color-stone-950: #0a0a0a;
+  --color-neutral-900: #141414;
+
+  --color-violet-50: #eceeff;
+  --color-violet-100: #e0e4ff;
+  --color-violet-200: #c9d0ff;
+  --color-violet-300: #a7b4ff;
+  --color-violet-400: #8291f0;
+  --color-violet-500: #6271e3;
+  --color-violet-600: #4f5fd6;
+  --color-violet-700: #3d4bbf;
+  --color-violet-800: #313c9a;
+  --color-violet-900: #252d73;
+
+  --color-emerald-50: #eceeff;
+  --color-emerald-100: #e0e4ff;
+  --color-emerald-200: #c9d0ff;
+  --color-emerald-300: #a7b4ff;
+  --color-emerald-400: #8291f0;
+  --color-emerald-500: #6271e3;
+  --color-emerald-600: #4f5fd6;
+  --color-emerald-700: #3d4bbf;
+  --color-emerald-800: #313c9a;
+  --color-emerald-900: #252d73;
+
+  --color-amber-50: #eceeff;
+  --color-amber-100: #e0e4ff;
+  --color-amber-200: #c9d0ff;
+  --color-amber-300: #a7b4ff;
+  --color-amber-400: #8291f0;
+  --color-amber-500: #6271e3;
+  --color-amber-600: #4f5fd6;
+  --color-amber-700: #3d4bbf;
+  --color-amber-800: #313c9a;
+  --color-amber-900: #252d73;
+  --color-amber-950: #1b2156;
+
+  --color-sky-50: #f0f0ee;
+  --color-sky-100: #e2e2df;
+  --color-sky-200: #c9c9c5;
+  --color-sky-300: #8f8f8a;
+  --color-sky-600: #3f3f3c;
+  --color-sky-700: #262624;
+  --color-sky-800: #262624;
+  --color-sky-900: #141414;
+
+  --color-pink-100: #eceeff;
+  --color-pink-600: #3d4bbf;
+  --color-orange-700: #3d4bbf;
+
+  --color-red-50: #fdecec;
+  --color-red-200: #f3b9b9;
+  --color-red-300: #e88f8f;
+  --color-red-500: #c62828;
+  --color-red-600: #c62828;
+  --color-red-700: #b42323;
+  --color-red-800: #8e1b1b;
+  --color-red-900: #6b1414;
 }
 
 :root.dark {
   color-scheme: dark;
-  --page: #141218;
-  --glow-1: #3a2330;
-  --glow-2: #2a2145;
-  --glow-3: #18263d;
-  --glass-bg: rgb(32 29 40 / 0.66);
-  --glass-border: rgb(255 255 255 / 0.07);
-  --glass-highlight: rgb(255 255 255 / 0.05);
-  --glass-shadow: rgb(0 0 0 / 0.45);
-  --glass-inner-bg: rgb(40 36 50 / 0.8);
-  --glass-inner-border: rgb(255 255 255 / 0.08);
 
-  --color-surface: #24212c;
+  --ground: #121212;
+  --surface-color: #1b1b1b;
+  --raised: #232323;
+  --line: #2c2c2b;
+  --line-strong: #3a3a39;
+  --ink: #f4f4f2;
+  --ink-muted: #a3a39f;
+  --peri: #a7b4ff;
+  --peri-ink: #c1caff;
+  --peri-tint: #20233a;
+  --on-peri: #141a3d;
+  --input-ground: #151515;
+  --photo-mat: #1f1f1f;
+  --danger: #ff8a80;
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px rgb(0 0 0 / 0.3);
+  --shadow-menu: 0 12px 30px rgb(0 0 0 / 0.35);
+  --shadow-edge: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --shadow-inset: inset 0 1px 3px rgb(0 0 0 / 0.45);
+
+  --color-accent-100: #262a46;
 
   /* Greys, inside out: dark text becomes light, light fills become dark. */
-  --color-stone-50: #121015;
-  --color-stone-100: #1d1a22;
-  --color-stone-200: #34303b;
-  --color-stone-300: #4a4552;
-  --color-stone-400: #77717f;
-  --color-stone-500: #9a95a0;
-  --color-stone-600: #b3aeb8;
-  --color-stone-700: #cbc7cf;
-  --color-stone-800: #e0dde3;
-  --color-stone-900: #f1eff3;
-  --color-stone-950: #faf9fb;
+  --color-stone-50: #161616;
+  --color-stone-100: #232323;
+  --color-stone-200: #2c2c2b;
+  --color-stone-300: #3a3a39;
+  --color-stone-400: #6b6b68;
+  --color-stone-500: #8a8a86;
+  --color-stone-600: #a3a39f;
+  --color-stone-700: #c8c8c4;
+  --color-stone-800: #e2e2df;
+  --color-stone-900: #f4f4f2;
+  --color-stone-950: #fafafa;
+  --color-neutral-900: #f4f4f2;
 
-  /* Colours: light tints become dark tints, dark text becomes light. */
-  --color-emerald-50: #0b2a20;
-  --color-emerald-100: #0f3529;
-  --color-emerald-200: #1c5442;
-  --color-emerald-300: #2e7a5f;
-  --color-emerald-700: #6ee7b7;
-  --color-emerald-800: #a7f3d0;
-  --color-emerald-900: #d1fae5;
+  /* Periwinkle: light tints become dark tints, dark text becomes light. */
+  --color-violet-50: #20233a;
+  --color-violet-100: #262a46;
+  --color-violet-200: #333a63;
+  --color-violet-300: #4b5590;
+  --color-violet-400: #7a87d6;
+  --color-violet-500: #93a0f0;
+  --color-violet-600: #a7b4ff;
+  --color-violet-700: #c1caff;
+  --color-violet-800: #d6dcff;
+  --color-violet-900: #e9ecff;
 
-  --color-violet-50: #221a3a;
-  --color-violet-100: #2b2148;
-  --color-violet-200: #3d2f66;
-  --color-violet-300: #5b46a0;
-  --color-violet-700: #c4b5fd;
-  --color-violet-800: #ddd6fe;
-  --color-violet-900: #ede9fe;
+  --color-emerald-50: #20233a;
+  --color-emerald-100: #262a46;
+  --color-emerald-200: #333a63;
+  --color-emerald-300: #4b5590;
+  --color-emerald-400: #7a87d6;
+  --color-emerald-500: #93a0f0;
+  --color-emerald-600: #a7b4ff;
+  --color-emerald-700: #c1caff;
+  --color-emerald-800: #d6dcff;
+  --color-emerald-900: #e9ecff;
 
-  --color-amber-50: #2e2108;
-  --color-amber-100: #3a2a0a;
-  --color-amber-200: #5a4212;
-  --color-amber-300: #7c5c18;
-  --color-amber-700: #fcd34d;
-  --color-amber-800: #fde68a;
-  --color-amber-900: #fef3c7;
-  --color-amber-950: #fffbeb;
+  --color-amber-50: #20233a;
+  --color-amber-100: #262a46;
+  --color-amber-200: #333a63;
+  --color-amber-300: #4b5590;
+  --color-amber-400: #7a87d6;
+  --color-amber-500: #93a0f0;
+  --color-amber-600: #a7b4ff;
+  --color-amber-700: #c1caff;
+  --color-amber-800: #d6dcff;
+  --color-amber-900: #e9ecff;
+  --color-amber-950: #f4f5ff;
 
-  --color-sky-50: #0b2233;
-  --color-sky-100: #0e2b40;
-  --color-sky-200: #174566;
-  --color-sky-300: #22618f;
-  --color-sky-700: #7dd3fc;
-  --color-sky-800: #bae6fd;
-  --color-sky-900: #e0f2fe;
+  --color-sky-50: #232323;
+  --color-sky-100: #2c2c2b;
+  --color-sky-200: #3a3a39;
+  --color-sky-300: #6b6b68;
+  --color-sky-600: #c8c8c4;
+  --color-sky-700: #e2e2df;
+  --color-sky-800: #e2e2df;
+  --color-sky-900: #f4f4f2;
+
+  --color-pink-100: #20233a;
+  --color-pink-600: #c1caff;
+  --color-orange-700: #c1caff;
 
   --color-red-50: #34151a;
   --color-red-200: #6b2730;
   --color-red-300: #8f3440;
-  --color-red-700: #fca5a5;
-  --color-red-800: #fecaca;
-  --color-red-900: #fee2e2;
-
-  --color-pink-100: #3b1830;
-  --color-orange-700: #fdba74;
+  --color-red-500: #ff8a80;
+  --color-red-600: #ff8a80;
+  --color-red-700: #ffb3ab;
+  --color-red-800: #ffd0cb;
+  --color-red-900: #ffe4e1;
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", ui-sans-serif, system-ui, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
-  background:
-    radial-gradient(60rem 40rem at 10% -10%, var(--glow-1) 0%, transparent 60%),
-    radial-gradient(50rem 40rem at 100% 0%, var(--glow-2) 0%, transparent 55%),
-    radial-gradient(60rem 50rem at 50% 110%, var(--glow-3) 0%, transparent 60%),
-    var(--page);
-  background-attachment: fixed;
+  font-family: var(--font-sans);
+  background: var(--ground);
 }
 
-/* A frosted-glass panel. */
+/*
+ * A panel: the companion's surface. It floats, so it is the one place with
+ * a soft shadow (and a faint top edge in dark mode).
+ */
 @utility glass {
-  background-color: var(--glass-bg);
-  backdrop-filter: blur(24px) saturate(1.4);
-  -webkit-backdrop-filter: blur(24px) saturate(1.4);
-  border: 1px solid var(--glass-border);
-  box-shadow:
-    0 1px 0 var(--glass-highlight) inset,
-    0 10px 30px -12px var(--glass-shadow),
-    0 2px 6px -2px rgb(0 0 0 / 0.06);
+  background-color: var(--surface-color);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-float), var(--shadow-edge);
 }
 
-/* A softer card inside a glass panel. */
+/* A card inside a panel: a tonal step and a hairline, no shadow. */
 @utility glass-inner {
-  background-color: var(--glass-inner-bg);
-  border: 1px solid var(--glass-inner-border);
+  background-color: var(--raised);
+  border: 1px solid var(--line);
 }
 
-/* The companion's own colour, for its icon and the main action. */
+/* The companion's colour, for its main action: solid, never a gradient. */
 @utility accent-gradient {
-  background-image: linear-gradient(135deg, #a855f7 0%, #7c3aed 50%, #6366f1 100%);
+  background-color: var(--peri);
+  color: var(--on-peri);
+}
+
+/* Text on a periwinkle fill. */
+@utility text-on-accent {
+  color: var(--on-peri);
+}
+
+/* Menus and popovers. */
+@utility shadow-menu {
+  box-shadow: var(--shadow-menu), var(--shadow-edge);
+}
+
+/* A recessed text field. */
+@utility recessed {
+  background-color: var(--input-ground);
+  box-shadow: var(--shadow-inset);
+}
+
+/* Visible keyboard focus everywhere. */
+:where(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--peri);
+  outline-offset: 2px;
+}
+
+.cc-trace {
+  stroke-dasharray: 22 98;
+  animation: cc-trace 2.4s linear infinite;
+}
+@keyframes cc-trace {
+  to {
+    stroke-dashoffset: -120;
+  }
 }
 
 /* The undo countdown under a heard command. */
@@ -150,5 +295,20 @@ body {
   }
   to {
     transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+  .cc-trace {
+    animation: none;
+    stroke-dasharray: none;
+    opacity: 0.5;
   }
 }

@@ -346,7 +346,7 @@ export function Workspace() {
         <div className="flex items-center justify-between gap-2 text-sm">
           <Link
             href="/"
-            className="inline-flex min-h-11 items-center gap-1 rounded-full pr-2 font-medium text-stone-600 hover:text-stone-900 sm:min-h-8"
+            className="inline-flex min-h-11 items-center gap-1 rounded-md pr-2 font-medium text-stone-600 hover:text-stone-900 sm:min-h-8"
           >
             <ChevronLeftIcon /> Shoots
           </Link>
@@ -358,7 +358,7 @@ export function Workspace() {
             </span>
             <Link
               href={`/learning?creator=${creator?.id ?? "studio"}`}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-violet-200 bg-violet-50/80 px-3 text-xs font-medium text-violet-800 hover:bg-violet-100"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-violet-200 bg-violet-50 px-3 text-xs font-medium text-violet-800 hover:bg-violet-100"
               title="What the companion has learned from your feedback"
             >
               <span aria-hidden className="relative flex h-2 w-2">
@@ -372,7 +372,7 @@ export function Workspace() {
         <label className="mt-2 block">
           <span className="sr-only">Shoot name</span>
           <input
-            className="w-full rounded-xl border border-transparent bg-transparent px-2 py-1 text-xl font-semibold text-stone-900 hover:border-stone-200 focus:border-violet-300 focus:bg-surface/80 focus:outline-none focus:ring-2 focus:ring-violet-200"
+            className="w-full rounded-xl border border-transparent bg-transparent px-2 py-1 text-xl font-semibold text-stone-900 hover:border-stone-200 focus:border-violet-300 focus:bg-surface focus:outline-none focus:ring-2 focus:ring-violet-200"
             value={project.name}
             maxLength={120}
             onChange={(event) => {
@@ -391,7 +391,7 @@ export function Workspace() {
           <button
             type="button"
             onClick={() => setSheet(true)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-stone-200 bg-surface/80 px-3 text-sm font-medium text-stone-800 hover:bg-surface sm:min-h-9"
+            className="inline-flex min-h-11 items-center gap-2 rounded-md border border-stone-200 bg-surface px-3 text-sm font-medium text-stone-800 hover:bg-surface sm:min-h-9"
           >
             <PhotoStackIcon />
             Photos and notes
@@ -487,7 +487,7 @@ function LightroomBanner({ project }: { project: Project }) {
     const clips = session.photos.length;
     return (
       <section className="glass flex items-center gap-3 rounded-2xl p-3 sm:p-4" aria-label="Resolve timeline">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface/80 text-xs font-bold text-orange-700">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface text-xs font-bold text-orange-700">
           Rv
         </span>
         <div className="min-w-0 text-sm">
@@ -503,9 +503,9 @@ function LightroomBanner({ project }: { project: Project }) {
   }
   return (
     <section className="glass flex items-center gap-3 rounded-2xl p-3 sm:p-4" aria-label="Lightroom session">
-      <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${live ? "bg-sky-600 text-white" : "bg-surface/80 text-sky-700"}`}>
+      <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${live ? "accent-gradient" : "bg-stone-100 text-stone-700"}`}>
         Lr
-        {live && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500 ring-2 ring-surface" />}
+        {live && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-violet-600 ring-2 ring-surface" />}
       </span>
       <div className="min-w-0 text-sm">
         <p className="font-medium text-stone-900">{live ? "Following your Lightroom session" : "From your Lightroom session"}</p>

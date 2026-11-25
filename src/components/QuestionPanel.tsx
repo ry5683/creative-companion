@@ -56,7 +56,7 @@ export function QuestionPanel({ project, actions }: { project: Project; actions:
               <img
                 src={`/api/projects/${project.id}/photos/${open.photoId}`}
                 alt={`Photo ${photoIndex + 1}`}
-                className="h-24 w-24 shrink-0 rounded-md object-cover"
+                className="h-24 w-24 shrink-0 rounded-xs object-cover"
               />
             )}
             <div>

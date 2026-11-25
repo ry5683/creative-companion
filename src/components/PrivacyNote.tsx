@@ -4,7 +4,7 @@ import Link from "next/link";
 import type React from "react";
 import { useHosted, whereStored } from "@/lib/useHosted";
 
-const box = "mt-3 rounded-xl border border-surface/70 bg-surface/50 px-3 py-2 text-sm text-stone-600 backdrop-blur";
+const box = "mt-3 rounded-xl border border-surface/70 bg-surface px-3 py-2 text-sm text-stone-600 ";
 
 export function PrivacyNote() {
   if (!useHosted()) {

@@ -9,7 +9,7 @@ import type { DraftKind, NoteTranscription, Project, ReelContent, ReelShot } fro
 import { findUnconfirmedInProject, type Flag } from "@/lib/verify";
 import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
-import { BlogIcon, CheckIcon, MicIcon, PhotoStackIcon, ReelIcon, SocialIcon, SparkleIcon, StoryIcon } from "./icons";
+import { BlogIcon, CheckIcon, MicIcon, PhotoStackIcon, ReelIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
 import { StoredWhere } from "./PrivacyNote";
 import { Badge, Button, Card, GrowingTextarea, Hint, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
@@ -77,7 +77,7 @@ export function PhotosSection({
                 alt={photo.description || `Photo ${index + 1}: ${photo.originalName}`}
                 loading="lazy"
                 decoding="async"
-                className="aspect-[4/3] w-full rounded-md border border-stone-200 object-cover"
+                className="aspect-[4/3] w-full rounded-xs object-cover"
               />
               <input
                 className={inputClass}
@@ -286,12 +286,12 @@ export function ContextSection({ project, actions }: SectionProps) {
 export type OutputKind = "carousel" | "blog" | "reel";
 
 export const DRAFT_TABS: { kind: OutputKind; label: string; noun: string; Icon: typeof SocialIcon; tint: string }[] = [
-  { kind: "carousel", label: "Social Post", noun: "social post", Icon: SocialIcon, tint: "bg-pink-100 text-pink-600" },
-  { kind: "blog", label: "Blog Post", noun: "blog post", Icon: BlogIcon, tint: "bg-sky-100 text-sky-600" },
-  { kind: "reel", label: "TikTok Reel Script", noun: "reel script", Icon: ReelIcon, tint: "bg-neutral-900 text-white" },
+  { kind: "carousel", label: "Social Post", noun: "social post", Icon: SocialIcon, tint: "bg-stone-100 text-stone-700" },
+  { kind: "blog", label: "Blog Post", noun: "blog post", Icon: BlogIcon, tint: "bg-stone-100 text-stone-700" },
+  { kind: "reel", label: "TikTok Reel Script", noun: "reel script", Icon: ReelIcon, tint: "bg-stone-100 text-stone-700" },
 ];
 
-/** Grey: not written. Amber: waiting for the photographer. Green: approved. */
+/** Grey: not written. Half-framed: waiting for the photographer. Periwinkle: approved. */
 export function statusOf(project: Project, kind: DraftKind): "none" | "review" | "approved" {
   const draft = project[kind];
   if (!draft) return "none";
@@ -327,7 +327,7 @@ export function CopyButton({ getText, onCopied }: { getText: () => string; onCop
 function UnconfirmedList({ project, actions, flags }: SectionProps & { flags: Flag[] }) {
   if (flags.length === 0) return null;
   return (
-    <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/90 p-3">
+    <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
       <p className="text-sm font-medium text-amber-900">Check these ({flags.length})</p>
       <p className="mt-1 text-sm text-amber-900">
         These names and numbers are not in your details or notes. If one is made up, edit it out. If it is true, confirm
@@ -377,7 +377,7 @@ function UnconfirmedList({ project, actions, flags }: SectionProps & { flags: Fl
 function StaleNotice({ project, kind }: { project: Project; kind: OutputKind }) {
   if (!isStale(project, kind)) return null;
   return (
-    <p className="mb-3 rounded-xl border border-stone-200 bg-surface/70 px-3 py-2 text-sm text-stone-700">
+    <p className="mb-3 rounded-xl border border-stone-200 bg-surface px-3 py-2 text-sm text-stone-700">
       The story has changed since this was written. Write it again to pick up the changes, or keep this version.
     </p>
   );
@@ -396,10 +396,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 function Writing({ what }: { what: string }) {
   return (
     <div className="glass-inner flex items-center gap-3 rounded-xl p-4" role="status">
-      <span className="relative flex h-8 w-8 items-center justify-center">
-        <span className="absolute inset-0 animate-ping rounded-full bg-violet-300/50" />
-        <SparkleIcon className="relative h-5 w-5 text-violet-600" />
-      </span>
+      <ThinkingFrame className="h-9 w-9 shrink-0" />
       <div>
         <p className="text-sm font-medium text-stone-900">Writing your {what}…</p>
         <p className="text-xs text-stone-500">This takes about a minute. Your work is saved if you leave the page.</p>
@@ -504,7 +501,7 @@ function ReviewCard({
   if (draft.approved) {
     return (
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-800">
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-800">
           <CheckIcon className="h-4 w-4" /> Approved
         </span>
         <CopyButton getText={getText} />
@@ -526,7 +523,7 @@ function ReviewCard({
   const row = (group: "writing" | "photos") => {
     const verdict = (group === "writing" ? v.writing : v.photos) ?? "waiting";
     return (
-      <div className="flex items-center gap-2 rounded-xl bg-surface/70 px-3 py-2">
+      <div className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2">
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium text-stone-900">{group === "writing" ? "Writing" : "Photos"}</span>
           <span className="flex items-center gap-1.5 text-xs text-stone-500">
@@ -585,7 +582,7 @@ function ReviewCard({
       )}
 
       {writingNo && (
-        <div className="mt-3 space-y-2 rounded-xl bg-surface/80 p-3">
+        <div className="mt-3 space-y-2 rounded-xl bg-surface p-3">
           <label className="block text-sm font-medium text-stone-900" htmlFor={`why-${kind}`}>
             What should change in the writing? <span className="font-normal text-stone-500">(optional)</span>
           </label>
@@ -602,7 +599,7 @@ function ReviewCard({
               <button
                 key={quick}
                 type="button"
-                className="min-h-11 rounded-full border border-stone-300 bg-surface px-3 text-sm text-stone-700 hover:bg-stone-50 sm:min-h-8 sm:text-xs"
+                className="min-h-11 rounded-md border border-stone-300 bg-surface px-3 text-sm text-stone-700 hover:bg-stone-50 sm:min-h-8 sm:text-xs"
                 onClick={() => setReason((r) => (r.trim() ? `${r.replace(/\.?\s*$/, ".")} ${quick}.` : `${quick}.`))}
               >
                 {quick}
@@ -689,7 +686,7 @@ export function StoryCard({
               </Button>
             ) : (
               <Button variant="primary" disabled={actions.busy !== null} onClick={() => actions.generate("narrative")}>
-                <SparkleIcon /> Write the story
+                Write the story
               </Button>
             )}
           </div>
@@ -798,9 +795,9 @@ function PhotoStrip({ project, photoIds }: { project: Project; photoIds: string[
             alt={`Photo ${project.photos.findIndex((p) => p.id === id) + 1}`}
             loading="lazy"
             decoding="async"
-            className="h-24 w-24 rounded-xl object-cover shadow-sm ring-1 ring-black/5 sm:h-28 sm:w-28"
+            className="h-24 w-24 rounded-xs bg-[var(--photo-mat)] object-cover sm:h-28 sm:w-28"
           />
-          <span className="absolute left-1.5 top-1.5 rounded-full bg-black/55 px-1.5 text-[11px] font-medium text-white">
+          <span className="absolute left-1.5 top-1.5 rounded-sm bg-black/55 px-1.5 text-[11px] font-medium text-white">
             {index + 1}
           </span>
         </li>
@@ -841,7 +838,7 @@ function CarouselFields({ project, actions }: SectionProps) {
           }}
         />
       </Field>
-      <details className="rounded-xl border border-stone-200 bg-surface/60 p-3">
+      <details className="rounded-xl border border-stone-200 bg-surface p-3">
         <summary className="min-h-8 cursor-pointer text-sm font-medium text-stone-800 sm:min-h-0">
           Edit the slides ({draft.slides.length})
         </summary>
@@ -864,7 +861,7 @@ function CarouselFields({ project, actions }: SectionProps) {
           </Field>
           <ol className="space-y-3">
             {draft.slides.map((slide, index) => (
-              <li key={index} className="flex gap-3 rounded-xl border border-stone-200 bg-surface/80 p-3">
+              <li key={index} className="flex gap-3 rounded-xl border border-stone-200 bg-surface p-3">
                 <div className="w-20 shrink-0 space-y-1 sm:w-24">
                   {slide.photoId ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -873,7 +870,7 @@ function CarouselFields({ project, actions }: SectionProps) {
                       alt={`Slide ${index + 1}`}
                       loading="lazy"
                       decoding="async"
-                      className="aspect-square w-full rounded-lg object-cover"
+                      className="aspect-square w-full rounded-xs object-cover"
                     />
                   ) : (
                     <div className="flex aspect-square w-full items-center justify-center rounded-lg border border-dashed border-stone-300 text-xs text-stone-500">
@@ -1019,7 +1016,7 @@ function ReelFields({ project, actions }: SectionProps) {
           }}
         />
       </Field>
-      <details className="rounded-xl border border-stone-200 bg-surface/60 p-3">
+      <details className="rounded-xl border border-stone-200 bg-surface p-3">
         <summary className="min-h-8 cursor-pointer text-sm font-medium text-stone-800 sm:min-h-0">
           Edit the shots ({draft.shots.length}, about {Math.round(total)} seconds)
         </summary>
@@ -1028,7 +1025,7 @@ function ReelFields({ project, actions }: SectionProps) {
             const setShot = (next: Partial<ReelShot>) =>
               setShots(draft.shots.map((s, i) => (i === index ? { ...s, ...next } : s)));
             return (
-              <li key={index} className="flex gap-3 rounded-xl border border-stone-200 bg-surface/80 p-3">
+              <li key={index} className="flex gap-3 rounded-xl border border-stone-200 bg-surface p-3">
                 <div className="w-20 shrink-0 space-y-1">
                   {shot.photoId ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -1037,7 +1034,7 @@ function ReelFields({ project, actions }: SectionProps) {
                       alt={`Shot ${index + 1}`}
                       loading="lazy"
                       decoding="async"
-                      className="aspect-[9/16] w-full rounded-lg object-cover"
+                      className="aspect-[9/16] w-full rounded-xs object-cover"
                     />
                   ) : (
                     <div className="flex aspect-[9/16] w-full items-center justify-center rounded-lg border border-dashed border-stone-300 text-xs text-stone-500">
@@ -1187,7 +1184,7 @@ function DraftBody({ project, actions, kind }: SectionProps & { kind: OutputKind
           disabled={actions.busy !== null || !project.narrative?.approved || (kind !== "blog" && project.photos.length === 0)}
           onClick={() => actions.generate(kind)}
         >
-          <SparkleIcon /> Write the {tab.noun}
+          Write the {tab.noun}
         </Button>
         {kind !== "blog" && project.photos.length === 0 && <Hint>Add at least one photo first.</Hint>}
       </div>
@@ -1248,8 +1245,8 @@ export function DraftTabs({
               onClick={() => setChosen(kind)}
               className={`relative flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-xs font-medium leading-tight transition disabled:opacity-50 sm:min-h-12 sm:flex-row sm:justify-start sm:gap-2 sm:px-2.5 sm:text-left sm:text-sm ${
                 selected && !locked
-                  ? "border-violet-300 bg-surface text-stone-900 shadow-sm ring-2 ring-violet-200"
-                  : "border-transparent bg-surface/50 text-stone-700 hover:bg-surface/80"
+                  ? "border-violet-300 bg-surface text-stone-900 ring-2 ring-violet-200"
+                  : "border-transparent bg-surface text-stone-700 hover:bg-stone-100"
               }`}
             >
               <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${tint}`}>
