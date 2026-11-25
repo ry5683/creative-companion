@@ -159,7 +159,13 @@ describe("store", () => {
         narrativeSnapshot: "Story",
       };
     });
-    expect(await summary()).toMatchObject({ stage: "done", draftCount: 2 });
+    // The reel is the third draft: until it is approved too, the wedding is not done.
+    expect(await summary()).toMatchObject({ stage: "drafts", draftCount: 2 });
+    await updateProject(project.id, (p) => {
+      const reel = { hook: "H", shots: [], caption: "C", music: "M" };
+      p.reel = { ...meta, approved: true, ...reel, generated: reel, narrativeSnapshot: "Story" };
+    });
+    expect(await summary()).toMatchObject({ stage: "done", draftCount: 3 });
   });
 
   it("deletes a project and its photos", async () => {

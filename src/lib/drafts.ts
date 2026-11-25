@@ -1,4 +1,4 @@
-import type { BlogContent, CarouselContent, DraftKind, Project } from "./types";
+import type { BlogContent, CarouselContent, DraftKind, Project, ReelContent } from "./types";
 
 /** Pure helpers shared by the server and the browser. */
 
@@ -7,6 +7,15 @@ export function carouselContent(c: CarouselContent): CarouselContent {
     concept: c.concept,
     slides: c.slides.map((s) => ({ photoId: s.photoId, caption: s.caption })),
     postCaption: c.postCaption,
+  };
+}
+
+export function reelContent(r: ReelContent): ReelContent {
+  return {
+    hook: r.hook,
+    shots: r.shots.map((s) => ({ photoId: s.photoId, seconds: s.seconds, text: s.text, voiceover: s.voiceover })),
+    caption: r.caption,
+    music: r.music,
   };
 }
 
@@ -24,14 +33,34 @@ export function isEdited(project: Project, kind: DraftKind): boolean {
     const c = project.carousel;
     return !!c && JSON.stringify(carouselContent(c)) !== JSON.stringify(carouselContent(c.generated));
   }
+  if (kind === "reel") {
+    const r = project.reel;
+    return !!r && JSON.stringify(reelContent(r)) !== JSON.stringify(reelContent(r.generated));
+  }
   const b = project.blog;
   return !!b && JSON.stringify(blogContent(b)) !== JSON.stringify(blogContent(b.generated));
 }
 
 /** True when the narrative changed after this draft was generated from it. */
-export function isStale(project: Project, kind: "carousel" | "blog"): boolean {
+export function isStale(project: Project, kind: "carousel" | "blog" | "reel"): boolean {
   const draft = project[kind];
   return !!draft && !!project.narrative && draft.narrativeSnapshot !== project.narrative.text;
+}
+
+/** The reel script as plain text, ready to follow while editing the video. */
+export function reelToText(project: Project): string {
+  const r = project.reel;
+  if (!r) return "";
+  const total = r.shots.reduce((sum, s) => sum + s.seconds, 0);
+  const lines = [`Hook (on screen first): ${r.hook}`, "", `Shots (about ${Math.round(total)} seconds):`];
+  r.shots.forEach((shot, index) => {
+    const photo = project.photos.find((p) => p.id === shot.photoId);
+    lines.push(`${index + 1}. ${photo ? photo.originalName : "No photo"}, ${shot.seconds} s`);
+    if (shot.text) lines.push(`   On screen: ${shot.text}`);
+    if (shot.voiceover) lines.push(`   Voiceover: ${shot.voiceover}`);
+  });
+  lines.push("", "Sound to look for:", r.music, "", "Caption:", r.caption);
+  return lines.join("\n");
 }
 
 export function carouselToText(project: Project): string {
@@ -61,10 +90,11 @@ export function buildExportMarkdown(project: Project): string {
   const parts: string[] = [`<!-- ${project.name}: approved drafts exported from Creative Companion -->`];
   if (project.blog?.approved) parts.push(blogToMarkdown(project));
   if (project.carousel?.approved) parts.push(`## Instagram carousel\n\n${carouselToText(project)}`);
+  if (project.reel?.approved) parts.push(`## TikTok Reel script\n\n${reelToText(project)}`);
   if (project.narrative?.approved) parts.push(`## Wedding narrative\n\n${project.narrative.text}`);
   return parts.join("\n\n---\n\n") + "\n";
 }
 
 export function approvedCount(project: Project): number {
-  return [project.narrative, project.carousel, project.blog].filter((d) => d?.approved).length;
+  return [project.narrative, project.carousel, project.blog, project.reel].filter((d) => d?.approved).length;
 }

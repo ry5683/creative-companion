@@ -102,6 +102,25 @@ FORMAT
 {"concept":"...","slides":[{"photo":"P1","caption":"..."}],"postCaption":"..."}`;
 }
 
+export function buildReelPrompt(project: Project, narrative: string): string {
+  const fewest = Math.min(4, project.photos.length);
+  const most = Math.min(10, project.photos.length);
+  return `${buildContext(project)}
+
+APPROVED NARRATIVE (approved by the photographer)
+${narrative}
+
+TASK
+Write a script for a short vertical video (a TikTok or Instagram Reel) made from these photos, following the day as the approved narrative tells it.
+- "hook": the opening line shown on screen in the first two seconds, at most 10 words, specific to this wedding and using only supplied facts. No clickbait and no questions to the viewer.
+- "shots": between ${fewest} and ${most} shots, one per chosen photo, in the order they should play. "photo" is the photo's label. "seconds" is how long to hold it, from 1.5 to 4. "text" is on-screen text of at most 8 words, or "" for none; most shots need none. "voiceover" is what the photographer could say over that shot, at most 20 words, or "" for none. Keep the whole video between 12 and 30 seconds.
+- "caption": the post caption, 20 to 60 words. Do not walk through the shots one by one.
+- "music": one or two sentences on the sound to look for in TikTok's sound library: the mood, the tempo (slow, mid-tempo, upbeat, or a BPM range) and the genre or instruments. Never name a song, artist or album.
+
+FORMAT
+{"hook":"...","shots":[{"photo":"P1","seconds":2.5,"text":"","voiceover":""}],"caption":"...","music":"..."}`;
+}
+
 export function buildBlogPrompt(project: Project, narrative: string): string {
   return `${buildContext(project)}
 

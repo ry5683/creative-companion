@@ -66,7 +66,7 @@ export function blogPhotosText(project: Project): string {
 }
 
 /** Which parts of a draft are its photos; everything else is its writing. */
-export const PHOTO_PARTS = new Set(["slides", "photos"]);
+export const PHOTO_PARTS = new Set(["slides", "photos", "shots"]);
 export type PartGroup = "writing" | "photos";
 
 export function groupOf(partId: string): PartGroup {
@@ -94,6 +94,22 @@ export function verdicts(project: Project, kind: DraftKind): { writing: GroupVer
   return { writing: of("writing") ?? "waiting", photos: of("photos") };
 }
 
+export function shotsText(project: Project): string {
+  const r = project.reel;
+  if (!r) return "";
+  return r.shots
+    .map((shot, index) => {
+      const photoIndex = project.photos.findIndex((p) => p.id === shot.photoId);
+      const parts = [
+        `Shot ${index + 1} (${photoIndex >= 0 ? `photo ${photoIndex + 1}` : "no photo"}, ${shot.seconds} s)`,
+        shot.text ? `on screen: ${shot.text}` : "",
+        shot.voiceover ? `voiceover: ${shot.voiceover}` : "",
+      ].filter(Boolean);
+      return parts.join(", ");
+    })
+    .join("\n");
+}
+
 export function listComponents(project: Project, kind: DraftKind): DraftComponent[] {
   if (kind === "narrative") {
     const n = project.narrative;
@@ -108,6 +124,16 @@ export function listComponents(project: Project, kind: DraftKind): DraftComponen
       { id: "title", label: "Title", text: b.title },
       ...sections.map((text, i) => ({ id: `s${i + 1}`, label: sectionLabel(text, i, sections.length), text })),
       ...(b.photoIds?.length ? [{ id: "photos", label: "Photos", text: blogPhotosText(project) }] : []),
+    ];
+  }
+  if (kind === "reel") {
+    const r = project.reel;
+    if (!r) return [];
+    return [
+      { id: "hook", label: "Hook", text: r.hook },
+      { id: "shots", label: "Shots", text: shotsText(project) },
+      { id: "caption", label: "Caption", text: r.caption },
+      { id: "music", label: "Music", text: r.music },
     ];
   }
   const c = project.carousel;

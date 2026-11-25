@@ -39,6 +39,13 @@ export class MockProvider implements AIProvider {
             photo: `P${project.photos.length - index}`,
             caption: photo.description.trim() || "A frame I chose from this day.",
           }));
+        } else if (id === "shots") {
+          revisions.shots = [...project.photos].reverse().slice(0, 6).map((photo, index) => ({
+            photo: `P${project.photos.length - index}`,
+            seconds: 2.5,
+            text: "",
+            voiceover: photo.description.trim(),
+          }));
         } else if (id === "photos") {
           revisions.photos = project.photos.map((_, i) => `P${project.photos.length - i}`).slice(0, 4);
         } else {
@@ -83,6 +90,20 @@ export class MockProvider implements AIProvider {
           caption: photo.description.trim() || "A frame I chose from this day.",
         })),
         postCaption: narrative.split(/\n+/)[0] ?? "",
+      });
+    }
+
+    if (request.kind === "reel") {
+      return JSON.stringify({
+        hook: project.name,
+        shots: project.photos.slice(0, 6).map((photo, index) => ({
+          photo: `P${index + 1}`,
+          seconds: 2.5,
+          text: index === 0 ? project.name : "",
+          voiceover: photo.description.trim(),
+        })),
+        caption: narrative.split(/\n+/)[0] ?? "",
+        music: "Placeholder: a warm, mid-tempo acoustic track.",
       });
     }
 

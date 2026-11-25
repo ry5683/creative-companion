@@ -3,13 +3,13 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { api, copyText, downloadText, jsonRequest, resizeImage } from "@/lib/client";
 import { verdicts, type GroupVerdict } from "@/lib/components";
-import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, isStale } from "@/lib/drafts";
+import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, isStale, reelToText } from "@/lib/drafts";
 import { minutesBetween } from "@/lib/recording";
-import type { DraftKind, NoteTranscription, Project } from "@/lib/types";
+import type { DraftKind, NoteTranscription, Project, ReelContent, ReelShot } from "@/lib/types";
 import { findUnconfirmedInProject, type Flag } from "@/lib/verify";
 import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
-import { BlogIcon, CheckIcon, MicIcon, PhotoStackIcon, SocialIcon, SparkleIcon, StoryIcon } from "./icons";
+import { BlogIcon, CheckIcon, MicIcon, PhotoStackIcon, ReelIcon, SocialIcon, SparkleIcon, StoryIcon } from "./icons";
 import { StoredWhere } from "./PrivacyNote";
 import { Badge, Button, Card, GrowingTextarea, Hint, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
@@ -283,9 +283,12 @@ export function ContextSection({ project, actions }: SectionProps) {
 
 /* ------------------------------------------------------- shared draft UI */
 
-export const DRAFT_TABS: { kind: "carousel" | "blog"; label: string; noun: string; Icon: typeof SocialIcon }[] = [
-  { kind: "carousel", label: "Social Post", noun: "social post", Icon: SocialIcon },
-  { kind: "blog", label: "Blog Post", noun: "blog post", Icon: BlogIcon },
+type OutputKind = "carousel" | "blog" | "reel";
+
+export const DRAFT_TABS: { kind: OutputKind; label: string; noun: string; Icon: typeof SocialIcon; tint: string }[] = [
+  { kind: "carousel", label: "Social Post", noun: "social post", Icon: SocialIcon, tint: "bg-pink-100 text-pink-600" },
+  { kind: "blog", label: "Blog Post", noun: "blog post", Icon: BlogIcon, tint: "bg-sky-100 text-sky-600" },
+  { kind: "reel", label: "TikTok Reel Script", noun: "reel script", Icon: ReelIcon, tint: "bg-stone-900 text-white" },
 ];
 
 /** Grey: not written. Amber: waiting for the photographer. Green: approved. */
@@ -371,7 +374,7 @@ function UnconfirmedList({ project, actions, flags }: SectionProps & { flags: Fl
   );
 }
 
-function StaleNotice({ project, kind }: { project: Project; kind: "carousel" | "blog" }) {
+function StaleNotice({ project, kind }: { project: Project; kind: OutputKind }) {
   if (!isStale(project, kind)) return null;
   return (
     <p className="mb-3 rounded-xl border border-stone-200 bg-white/70 px-3 py-2 text-sm text-stone-700">
@@ -644,7 +647,7 @@ export function StoryCard({
         <div className="mt-3 space-y-3">
           <Hint>
             Everything is written from a short story of the day, built from your photos and notes. You check it once,
-            then the social post and blog post are written from it.
+            then the social post, blog post and reel script are written from it.
           </Hint>
           {!hasContext && (
             <p className="text-sm text-stone-700">
@@ -687,7 +690,7 @@ export function StoryCard({
             <>
               {!approved && (
                 <p className="mt-2 text-sm text-stone-600">
-                  Check it reads right. Saying yes writes your social post and blog post from it.
+                  Check it reads right. Saying yes writes your social post, blog post and reel script from it.
                 </p>
               )}
               <GrowingTextarea
@@ -959,9 +962,177 @@ function BlogFields({ project, actions }: SectionProps) {
   );
 }
 
+/* ------------------------------------------------------------------ reel */
+
+function ReelFields({ project, actions }: SectionProps) {
+  const draft = project.reel;
+  if (!draft) return null;
+  const change = (patch: Partial<ReelContent>, apply: (r: NonNullable<Project["reel"]>) => void) =>
+    actions.edit({ reel: patch }, (next) => {
+      if (next.reel) {
+        apply(next.reel);
+        next.reel.approved = false;
+      }
+    });
+  const setShots = (shots: ReelShot[]) => change({ shots }, (r) => (r.shots = shots));
+  const total = draft.shots.reduce((sum, s) => sum + s.seconds, 0);
+
+  return (
+    <div className="space-y-4">
+      <PhotoStrip project={project} photoIds={draft.shots.map((s) => s.photoId).filter((id): id is string => !!id)} />
+      <Field label="Hook: on screen first">
+        <input
+          className={`${inputClass} font-medium`}
+          value={draft.hook}
+          maxLength={200}
+          onChange={(event) => {
+            const hook = event.target.value;
+            change({ hook }, (r) => (r.hook = hook));
+          }}
+        />
+      </Field>
+      <details className="rounded-xl border border-stone-200 bg-white/60 p-3">
+        <summary className="min-h-8 cursor-pointer text-sm font-medium text-stone-800 sm:min-h-0">
+          Edit the shots ({draft.shots.length}, about {Math.round(total)} seconds)
+        </summary>
+        <ol className="mt-3 space-y-3">
+          {draft.shots.map((shot, index) => {
+            const setShot = (next: Partial<ReelShot>) =>
+              setShots(draft.shots.map((s, i) => (i === index ? { ...s, ...next } : s)));
+            return (
+              <li key={index} className="flex gap-3 rounded-xl border border-stone-200 bg-white/80 p-3">
+                <div className="w-20 shrink-0 space-y-1">
+                  {shot.photoId ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={thumbUrl(project, shot.photoId)}
+                      alt={`Shot ${index + 1}`}
+                      loading="lazy"
+                      decoding="async"
+                      className="aspect-[9/16] w-full rounded-lg object-cover"
+                    />
+                  ) : (
+                    <div className="flex aspect-[9/16] w-full items-center justify-center rounded-lg border border-dashed border-stone-300 text-xs text-stone-500">
+                      No photo
+                    </div>
+                  )}
+                  <select
+                    className="min-h-11 w-full rounded-lg border border-stone-300 bg-white px-1 text-sm sm:min-h-8 sm:text-xs"
+                    aria-label={`Photo for shot ${index + 1}`}
+                    value={shot.photoId ?? ""}
+                    onChange={(event) => setShot({ photoId: event.target.value || null })}
+                  >
+                    <option value="">No photo</option>
+                    {project.photos.map((photo, photoIndex) => (
+                      <option key={photo.id} value={photo.id}>
+                        Photo {photoIndex + 1}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <label className="flex items-center gap-2 text-xs text-stone-600">
+                    Hold for
+                    <input
+                      type="number"
+                      min={1}
+                      max={6}
+                      step={0.5}
+                      className={`${inputClass} w-20`}
+                      aria-label={`Seconds for shot ${index + 1}`}
+                      value={shot.seconds}
+                      onChange={(event) => {
+                        const seconds = Number(event.target.value);
+                        if (Number.isFinite(seconds)) setShot({ seconds: Math.min(6, Math.max(1, seconds)) });
+                      }}
+                    />
+                    seconds
+                  </label>
+                  <input
+                    className={inputClass}
+                    aria-label={`On-screen text for shot ${index + 1}`}
+                    placeholder="On-screen text (optional)"
+                    value={shot.text}
+                    maxLength={120}
+                    onChange={(event) => setShot({ text: event.target.value })}
+                  />
+                  <GrowingTextarea
+                    className={`${inputClass} min-h-11`}
+                    aria-label={`Voiceover for shot ${index + 1}`}
+                    placeholder="What you could say over it (optional)"
+                    value={shot.voiceover}
+                    maxLength={400}
+                    onChange={(event) => setShot({ voiceover: event.target.value })}
+                  />
+                  <div className="flex flex-wrap gap-1">
+                    <Button
+                      variant="quiet"
+                      disabled={index === 0}
+                      onClick={() => {
+                        const shots = [...draft.shots];
+                        [shots[index - 1], shots[index]] = [shots[index], shots[index - 1]];
+                        setShots(shots);
+                      }}
+                    >
+                      Move up
+                    </Button>
+                    <Button
+                      variant="quiet"
+                      disabled={index === draft.shots.length - 1}
+                      onClick={() => {
+                        const shots = [...draft.shots];
+                        [shots[index + 1], shots[index]] = [shots[index], shots[index + 1]];
+                        setShots(shots);
+                      }}
+                    >
+                      Move down
+                    </Button>
+                    <Button variant="quiet" onClick={() => setShots(draft.shots.filter((_, i) => i !== index))}>
+                      Remove
+                    </Button>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <Button
+          className="mt-3"
+          disabled={draft.shots.length >= 12}
+          onClick={() => setShots([...draft.shots, { photoId: null, seconds: 2.5, text: "", voiceover: "" }])}
+        >
+          Add a shot
+        </Button>
+      </details>
+      <Field label="Sound to look for">
+        <GrowingTextarea
+          className={`${inputClass} min-h-14`}
+          value={draft.music}
+          maxLength={600}
+          onChange={(event) => {
+            const music = event.target.value;
+            change({ music }, (r) => (r.music = music));
+          }}
+        />
+      </Field>
+      <Field label="Caption">
+        <GrowingTextarea
+          className={`${inputClass} min-h-24 leading-relaxed`}
+          value={draft.caption}
+          maxLength={2200}
+          onChange={(event) => {
+            const caption = event.target.value;
+            change({ caption }, (r) => (r.caption = caption));
+          }}
+        />
+      </Field>
+    </div>
+  );
+}
+
 /* ----------------------------------------------------------------- tabs */
 
-function DraftBody({ project, actions, kind }: SectionProps & { kind: "carousel" | "blog" }) {
+function DraftBody({ project, actions, kind }: SectionProps & { kind: OutputKind }) {
   const draft = project[kind];
   const [suggesting, setSuggesting] = useState(false);
   const tab = DRAFT_TABS.find((t) => t.kind === kind)!;
@@ -971,6 +1142,10 @@ function DraftBody({ project, actions, kind }: SectionProps & { kind: "carousel"
       return findUnconfirmedInProject(project, [c.concept, ...c.slides.map((s) => s.caption), c.postCaption].join("\n"));
     }
     if (kind === "blog" && project.blog) return findUnconfirmedInProject(project, `# ${project.blog.title}\n${project.blog.body}`);
+    if (kind === "reel" && project.reel) {
+      const r = project.reel;
+      return findUnconfirmedInProject(project, [r.hook, ...r.shots.flatMap((s) => [s.text, s.voiceover]), r.caption].join("\n"));
+    }
     return [];
   }, [project, kind]);
 
@@ -981,20 +1156,27 @@ function DraftBody({ project, actions, kind }: SectionProps & { kind: "carousel"
         <Hint>Not written yet.</Hint>
         <Button
           variant="primary"
-          disabled={actions.busy !== null || !project.narrative?.approved || (kind === "carousel" && project.photos.length === 0)}
+          disabled={actions.busy !== null || !project.narrative?.approved || (kind !== "blog" && project.photos.length === 0)}
           onClick={() => actions.generate(kind)}
         >
           <SparkleIcon /> Write the {tab.noun}
         </Button>
-        {kind === "carousel" && project.photos.length === 0 && <Hint>Add at least one photo first.</Hint>}
+        {kind !== "blog" && project.photos.length === 0 && <Hint>Add at least one photo first.</Hint>}
       </div>
     );
   }
-  const getText = () => (kind === "carousel" ? carouselToText(project) : blogToMarkdown(project));
+  const getText = () =>
+    kind === "carousel" ? carouselToText(project) : kind === "reel" ? reelToText(project) : blogToMarkdown(project);
   return (
     <>
       <StaleNotice project={project} kind={kind} />
-      {kind === "carousel" ? <CarouselFields project={project} actions={actions} /> : <BlogFields project={project} actions={actions} />}
+      {kind === "carousel" ? (
+        <CarouselFields project={project} actions={actions} />
+      ) : kind === "reel" ? (
+        <ReelFields project={project} actions={actions} />
+      ) : (
+        <BlogFields project={project} actions={actions} />
+      )}
       <UnconfirmedList project={project} actions={actions} flags={flags} />
       <ReviewCard project={project} actions={actions} kind={kind} onMore={() => setSuggesting(true)} getText={getText} />
       <FeedbackPanel project={project} actions={actions} kind={kind} open={suggesting} onOpenChange={setSuggesting} />
@@ -1009,14 +1191,14 @@ function DraftBody({ project, actions, kind }: SectionProps & { kind: "carousel"
 export function DraftTabs({ project, actions }: SectionProps) {
   const ready = DRAFT_TABS.filter((t) => project[t.kind]).length;
   const firstWaiting = DRAFT_TABS.find((t) => statusOf(project, t.kind) === "review")?.kind;
-  const [chosen, setChosen] = useState<"carousel" | "blog" | null>(null);
+  const [chosen, setChosen] = useState<OutputKind | null>(null);
   const active = chosen ?? firstWaiting ?? "carousel";
   const locked = !project.narrative?.approved;
 
   return (
     <section className="glass rounded-2xl p-3 sm:p-4" aria-label="Drafts">
-      <div role="tablist" aria-label="Drafts" className="grid grid-cols-2 gap-2">
-        {DRAFT_TABS.map(({ kind, label, Icon }) => {
+      <div role="tablist" aria-label="Drafts" className="grid grid-cols-3 gap-1.5 sm:gap-2">
+        {DRAFT_TABS.map(({ kind, label, Icon, tint }) => {
           const selected = kind === active;
           return (
             <button
@@ -1027,21 +1209,19 @@ export function DraftTabs({ project, actions }: SectionProps) {
               aria-controls={`panel-${kind}`}
               disabled={locked}
               onClick={() => setChosen(kind)}
-              className={`flex min-h-12 items-center gap-2 rounded-xl border px-3 text-left text-sm font-medium transition disabled:opacity-50 ${
+              className={`relative flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-xs font-medium leading-tight transition disabled:opacity-50 sm:min-h-12 sm:flex-row sm:justify-start sm:gap-2 sm:px-2.5 sm:text-left sm:text-sm ${
                 selected && !locked
                   ? "border-violet-300 bg-white text-stone-900 shadow-sm ring-2 ring-violet-200"
                   : "border-transparent bg-white/50 text-stone-700 hover:bg-white/80"
               }`}
             >
-              <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-                  kind === "carousel" ? "bg-pink-100 text-pink-600" : "bg-sky-100 text-sky-600"
-                }`}
-              >
+              <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${tint}`}>
                 <Icon />
               </span>
-              <span className="min-w-0 flex-1 truncate">{label}</span>
-              <StatusDot status={statusOf(project, kind)} />
+              <span className="min-w-0 sm:flex-1">{label}</span>
+              <span className="absolute right-1.5 top-1.5 sm:static">
+                <StatusDot status={statusOf(project, kind)} />
+              </span>
             </button>
           );
         })}

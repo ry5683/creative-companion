@@ -304,7 +304,11 @@ function line(label: string, value: string): string | null {
  */
 export function buildVoiceSection(profile: VoiceProfile, kind: DraftKind): string {
   const format: [string, FormatVoice] | null =
-    kind === "blog" ? ["Blog posts", profile.blog] : kind === "carousel" ? ["Instagram captions", profile.caption] : null;
+    kind === "blog"
+      ? ["Blog posts", profile.blog]
+      : kind === "carousel" || kind === "reel"
+        ? ["Instagram captions", profile.caption]
+        : null;
   const lines = [
     line("Tone", profile.tone),
     line("Vocabulary", profile.vocabulary),

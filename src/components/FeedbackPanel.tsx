@@ -26,6 +26,7 @@ const TARGETS: { value: PreferenceTarget; label: string }[] = [
   { value: "narrative", label: "narratives" },
   { value: "carousel", label: "Instagram captions" },
   { value: "blog", label: "blog posts" },
+  { value: "reel", label: "TikTok Reel scripts" },
 ];
 
 const CHOSEN_KEEP = "border-emerald-700! bg-emerald-50! text-emerald-900!";
@@ -33,7 +34,7 @@ const CHOSEN_CHANGE = "border-amber-600! bg-amber-50! text-amber-900!";
 
 const QUICK = ["Too polished", "Too long", "Too sentimental", "Not how we talk"];
 
-const KIND_NAME: Record<DraftKind, string> = { narrative: "story", carousel: "carousel", blog: "blog post" };
+const KIND_NAME: Record<DraftKind, string> = { narrative: "story", carousel: "social post", blog: "blog post", reel: "reel script" };
 
 interface Lesson {
   text: string;

@@ -8,7 +8,7 @@ export const maxDuration = 300;
 
 type Context = { params: Promise<{ id: string }> };
 
-const KINDS: DraftKind[] = ["narrative", "carousel", "blog"];
+const KINDS: DraftKind[] = ["narrative", "carousel", "blog", "reel"];
 
 /** Rewrites only the rejected parts of a draft; approved parts are kept word for word. */
 export const POST = handle(async (request: Request, { params }: Context) => {

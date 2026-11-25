@@ -349,7 +349,7 @@ export interface PreferencePatch {
   restore?: unknown;
 }
 
-const TARGETS: PreferenceTarget[] = ["all", "narrative", "carousel", "blog"];
+const TARGETS: PreferenceTarget[] = ["all", "narrative", "carousel", "blog", "reel"];
 
 export async function editPreference(creatorId: string, id: string, patch: PreferencePatch): Promise<Preference> {
   await getCreator(creatorId);

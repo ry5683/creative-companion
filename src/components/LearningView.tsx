@@ -20,6 +20,7 @@ const TARGET_LABEL: Record<PreferenceTarget, string> = {
   narrative: "Narratives",
   carousel: "Instagram captions",
   blog: "Blog posts",
+  reel: "TikTok Reel scripts",
 };
 
 const EVIDENCE_LABEL: Record<string, string> = {
