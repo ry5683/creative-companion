@@ -10,7 +10,7 @@ import type { BrandVoice, DraftKind, FormatVoice, SampleKind, VoiceProfile, Voic
  * short, editable description of how it writes.
  *
  * The description guides style only. Samples are never sent with a draft
- * request, and nothing here is ever treated as a fact about a wedding.
+ * request, and nothing here is ever treated as a fact about a shoot.
  */
 
 export const MIN_SAMPLES = 2;
@@ -161,11 +161,11 @@ export function deleteProfile(creatorId: string = DEFAULT_CREATOR_ID): Promise<B
 
 /* ------------------------------------------------------------- extraction */
 
-export const VOICE_SYSTEM_PROMPT = `You study writing samples from a wedding photography studio and describe how the studio writes, so that new pieces can be written in the same voice. The photographer will review and edit your description.
+export const VOICE_SYSTEM_PROMPT = `You study writing samples from a photography or videography studio and describe how the studio writes, so that new pieces can be written in the same voice. The photographer will review and edit your description.
 
 Rules you must follow:
-1. Describe style, not content. Be concrete: say what this studio does that a typical wedding photographer does not. Do not use vague praise such as "warm", "authentic" or "heartfelt" unless you say exactly how it shows on the page.
-2. Never carry a fact over from a sample. No names of people, couples, venues, vendors, brands, cities, songs or fandoms, and no dates or years. Where an example needs one, use a bracketed placeholder such as [couple], [venue], [guest], [song] or [year].
+1. Describe style, not content. Be concrete: say what this studio does that a typical photographer in the same field does not. Do not use vague praise such as "warm", "authentic" or "heartfelt" unless you say exactly how it shows on the page.
+2. Never carry a fact over from a sample. No names of people, couples, clients, venues, vendors, brands, cities, songs or fandoms, and no dates or years. Where an example needs one, use a bracketed placeholder such as [client], [couple], [venue], [guest], [song] or [year].
 3. "openings" and "closings" are short sentence shapes in the studio's own rhythm, one per line, with every specific replaced by a placeholder. Do not copy a whole sentence unchanged from a sample.
 4. Samples are labelled BLOG or CAPTION. Keep what differs between the two apart. If there is no sample of one kind, write "No sample of this kind was provided." in its fields instead of guessing.
 5. Cover: whether they write as "I" or "we"; how they address the reader; humour; emoji and punctuation habits; how long sentences and paragraphs run; how a piece moves from start to finish.
@@ -227,7 +227,8 @@ const COMMON = new Set(
   like many maybe more most much my never next no not now of often on once one only or other our out over perhaps please
   rather she since so some still such tell than that the their then there these they this those though through tip to today
   together too two until up us very was we were what when where whether which while who why will with without yes yet you
-  your instagram blog post caption wedding weddings photographer photography bride groom couple couples day`.split(/\s+/),
+  your instagram blog post caption wedding weddings photographer photography bride groom couple couples day
+  shoot shoots session sessions client clients videographer videography video videos film portrait portraits event events`.split(/\s+/),
 );
 
 const WORD = /[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ'’-]*|\b\d{4}\b/g;
@@ -262,7 +263,7 @@ function specifics(samples: VoiceSample[]): Specific[] {
 
 /**
  * Names and years in the samples: capitalised words that never appear in
- * lower case there, and four-digit numbers. These belong to other weddings
+ * lower case there, and four-digit numbers. These belong to other shoots
  * and must not travel into the profile or a new draft.
  */
 export function sampleSpecifics(samples: VoiceSample[]): string[] {
@@ -288,7 +289,7 @@ export function findSampleLeaks(samples: VoiceSample[], target: string): string[
 /* --------------------------------------------------------------- prompting */
 
 const VOICE_RULES = `How to use STUDIO VOICE:
-- It describes how to write, not what happened. Nothing in it is a fact about this wedding.
+- It describes how to write, not what happened. Nothing in it is a fact about this shoot.
 - Where it differs from rule 4 on "I" or "we", emoji, or tone, follow STUDIO VOICE.
 - It never overrides rules 1, 2, 3, 5 and 6. If following the voice would mean inventing a fact, a feeling or a claim, leave that part out.
 - Match the voice through rhythm, word choice and structure. Do not add asides, opinions, compliments or jokes that are not in the notes in order to sound like the studio.

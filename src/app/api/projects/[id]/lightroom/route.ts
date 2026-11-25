@@ -6,7 +6,7 @@ type Context = { params: Promise<{ id: string }> };
 
 /**
  * Used by the Lightroom Classic plugin and the DaVinci Resolve script: start a
- * session on this wedding (`source: "resolve"` for a Resolve timeline), send
+ * session on this shoot (`source: "resolve"` for a Resolve timeline), send
  * what the photographer has done since the last update, and stop it.
  */
 export const POST = handle(async (request: Request, { params }: Context) => {

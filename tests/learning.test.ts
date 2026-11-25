@@ -78,6 +78,7 @@ describe("knowledge kinds", () => {
     expect(suggestScope("I don't use sentimental language", "blog").scope).toBe("creator");
     expect(suggestScope("Make this one more playful", "carousel").scope).toBe("draft");
     expect(suggestScope("Use this approach for this wedding only", "blog").scope).toBe("project");
+    expect(suggestScope("Use this approach for this shoot only", "blog").scope).toBe("project");
     expect(suggestScope("Remember this for future captions: no exclamation marks", "blog")).toEqual({
       scope: "creator",
       appliesTo: "carousel",
@@ -123,7 +124,7 @@ describe("learning loop", () => {
     const seen: AIRequest[] = [];
     await generateDraft(a.id, "narrative", { provider: recording(seen), force: true });
     expect(lastPrompt(seen)).toContain("INSTRUCTIONS FOR THIS DRAFT ONLY\n- Make this one more playful");
-    expect(lastPrompt(seen)).toContain("INSTRUCTIONS FOR THIS WEDDING ONLY\n- Lead with the ring bearer story");
+    expect(lastPrompt(seen)).toContain("INSTRUCTIONS FOR THIS SHOOT ONLY\n- Lead with the ring bearer story");
 
     await applyPatch(a.id, { narrative: { approved: true } });
     await generateDraft(a.id, "blog", { provider: recording(seen) });
@@ -344,11 +345,11 @@ describe("learning loop", () => {
     await applyPatch(b.id, { narrative: { approved: true } });
 
     const metrics = await creatorMetrics("studio");
-    expect(metrics.weddings.map((w) => [w.name, w.corrections, w.repeatedCorrections, w.factFlags])).toEqual([
+    expect(metrics.shoots.map((w) => [w.name, w.corrections, w.repeatedCorrections, w.factFlags])).toEqual([
       ["Ana and Theo", 2, 0, 1],
       ["Ivy and Sam", 1, 1, 0],
     ]);
-    expect(metrics.weddings[0].approvals[0]).toMatchObject({ kind: "narrative", version: 2, feedbackBefore: 2 });
+    expect(metrics.shoots[0].approvals[0]).toMatchObject({ kind: "narrative", version: 2, feedbackBefore: 2 });
     expect(metrics.totals).toMatchObject({ approvals: 2, firstDraftApproved: 0, repeatedCorrections: 1, factFlags: 1 });
   });
 });

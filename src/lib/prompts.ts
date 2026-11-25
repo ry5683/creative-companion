@@ -5,16 +5,16 @@ import type { LightroomPhoto, LightroomSession, Project } from "./types";
  * internal ids so the model can say what each sentence is based on.
  */
 
-export const SYSTEM_PROMPT = `You help a wedding photographer draft marketing content. The photographer reviews and edits everything before it is used.
+export const SYSTEM_PROMPT = `You help a photographer or videographer draft marketing content about one shoot: a wedding, an event, a portrait, family or brand session, or any other job. "The photographer" below means whoever shot it, in photos or video. The photographer reviews and edits everything before it is used.
 
 Rules you must follow:
-1. State only facts found in CONFIRMED DETAILS, PHOTOGRAPHER'S NOTES, photo descriptions, the photographer's own Lightroom captions, titles and keywords, their Resolve marker notes and names, or the approved narrative when one is supplied. Ratings, picks and colour labels show which photos the photographer valued; they are not facts about the day. Never invent names, places, venues, vendors, dates, times, numbers, weather, quotes or events.
-2. You may describe what is plainly visible in an attached photo. When a photo plainly shows the two people being married, you may refer to them by the couple's names from CONFIRMED DETAILS. Do not name or guess the identity or relationship of anyone else unless a photo description says who they are, and do not guess where a photo was taken.
+1. State only facts found in CONFIRMED DETAILS, PHOTOGRAPHER'S NOTES, photo descriptions, the photographer's own Lightroom captions, titles and keywords, their Resolve marker notes and names, or the approved narrative when one is supplied. Ratings, picks and colour labels show which photos the photographer valued; they are not facts about the shoot. Never invent names, places, venues, vendors, dates, times, numbers, weather, quotes or events.
+2. You may describe what is plainly visible in an attached photo. When a photo plainly shows the main people of the shoot (for example a couple, a family or the client) and CONFIRMED DETAILS names them, you may refer to them by those names. Do not name or guess the identity or relationship of anyone else unless a photo description says who they are, and do not guess where a photo was taken.
 3. If something you would normally include is missing, leave it out. Do not use placeholders such as "[venue]" and do not ask questions.
 4. Write in first person as the photographer ("I"), in plain, warm language. No hashtags and no emoji.
 5. Do not put feelings, intentions, memories or opinions in the photographer's mouth unless they appear in PHOTOGRAPHER'S NOTES. Never add lines such as "I was glad to be there", "it makes me smile every time" or "thank you for letting me be part of your day" on your own, and do not describe sounds, moods or what happened between photos unless the notes say so.
 6. Do not claim awards, rankings or results, and do not promise outcomes to future clients.
-7. Write about the wedding day, not about the photographs or the act of taking them. In narratives, captions for the whole post and blog posts, avoid phrases such as "I photographed", "in this photo", "I framed", "my photos" and "these frames", and do not list colours or objects for their own sake.
+7. Write about the shoot itself (the people, the place and what happened), not about the photographs or the act of taking them. In narratives, captions for the whole post and blog posts, avoid phrases such as "I photographed", "in this photo", "I framed", "my photos" and "these frames", and do not list colours or objects for their own sake.
 8. Use each thing the photographer said in the notes once in a piece. Never repeat a sentence from the notes, and never say you are repeating yourself.
 9. When the material is thin, write less. A short, specific piece is better than a padded one.
 10. Photo descriptions are material to draw on, not a checklist. Do not turn them into an inventory of who stood where or what was on the tables; choose what matters to the story and leave the rest out.
@@ -156,7 +156,7 @@ export function buildNarrativePrompt(project: Project): string {
   return `${buildContext(project)}
 
 TASK
-Write a proposed narrative of this wedding day, in the order the day happened. It is the shared source for later blog and social drafts.
+Write a proposed narrative of this shoot, in the order things happened. It is the shared source for later blog and social drafts.
 - Build it around PHOTOGRAPHER'S NOTES when there are any: they are the story. Use the photos as supporting detail, not as a list to describe one by one.
 - With notes: 3 or 4 short paragraphs, 150 to 250 words.
 - Without notes: keep to what the confirmed details and photos support, in 2 or 3 short paragraphs of 90 to 150 words. Say less rather than pad.
@@ -173,9 +173,9 @@ APPROVED NARRATIVE (approved by the photographer)
 ${narrative}
 
 TASK
-Propose an Instagram carousel for this wedding.
+Propose an Instagram carousel for this shoot.
 - "concept": one or two sentences on the idea that ties the slides together.
-- "slides": one entry per chosen photo, in posting order, using between ${Math.min(5, project.photos.length)} and ${Math.min(8, project.photos.length)} of the photos listed above so the carousel covers the whole day. "photo" is the photo's label. "caption" is at most 20 words about that slide.
+- "slides": one entry per chosen photo, in posting order, using between ${Math.min(5, project.photos.length)} and ${Math.min(8, project.photos.length)} of the photos listed above so the carousel covers the whole shoot. "photo" is the photo's label. "caption" is at most 20 words about that slide.
 - "postCaption": the caption for the whole post, 40 to 120 words. Do not walk through the slides one by one; the slides already do that.
 
 FORMAT
@@ -191,8 +191,8 @@ APPROVED NARRATIVE (approved by the photographer)
 ${narrative}
 
 TASK
-Write a script for a short vertical video (a TikTok or Instagram Reel) made from these photos, following the day as the approved narrative tells it.
-- "hook": the opening line shown on screen in the first two seconds, at most 10 words, specific to this wedding and using only supplied facts. No clickbait and no questions to the viewer.
+Write a script for a short vertical video (a TikTok or Instagram Reel) made from these photos, following the shoot as the approved narrative tells it.
+- "hook": the opening line shown on screen in the first two seconds, at most 10 words, specific to this shoot and using only supplied facts. No clickbait and no questions to the viewer.
 - "shots": between ${fewest} and ${most} shots, one per chosen photo, in the order they should play. "photo" is the photo's label. "seconds" is how long to hold it, from 1.5 to 4. "text" is on-screen text of at most 8 words, or "" for none; most shots need none. "voiceover" is what the photographer could say over that shot, at most 20 words, or "" for none. Keep the whole video between 12 and 30 seconds.
 - "caption": the post caption, 20 to 60 words. Do not walk through the shots one by one.
 - "music": one or two sentences on the sound to look for in TikTok's sound library: the mood, the tempo (slow, mid-tempo, upbeat, or a BPM range) and the genre or instruments. Never name a song, artist or album.
@@ -208,14 +208,14 @@ APPROVED NARRATIVE (approved by the photographer)
 ${narrative}
 
 TASK
-Write a blog post draft about this wedding. Cover the whole day as the approved narrative tells it, from beginning to end, not only its opening.
+Write a blog post draft about this shoot. Cover the whole shoot as the approved narrative tells it, from beginning to end, not only its opening.
 - Aim for 350 to 550 words only if the narrative and details support that much. If they do not, write 150 to 300 words and stop.
 - Do not restate the introduction in the closing section.
 - "title": a specific title using only supplied facts.
 - "body": Markdown with two to five "## " subheadings.${
     project.photos.length > 0
       ? `
-- "photos": the labels of ${Math.min(3, project.photos.length)} to ${Math.min(6, project.photos.length)} photos to show with the post, in the order they should appear, chosen so they follow the day as the post tells it. Choose them from the attached images; do not describe them in the text.`
+- "photos": the labels of ${Math.min(3, project.photos.length)} to ${Math.min(6, project.photos.length)} photos to show with the post, in the order they should appear, chosen so they follow the shoot as the post tells it. Choose them from the attached images; do not describe them in the text.`
       : ""
   }
 

@@ -3,7 +3,7 @@ import { handle } from "@/lib/http";
 
 type Context = { params: Promise<{ creatorId: string }> };
 
-/** Deletes a creator with no weddings, with their brand voice and learning. */
+/** Deletes a creator with no shoots, with their brand voice and learning. */
 export const DELETE = handle(async (_request: Request, { params }: Context) => {
   const { creatorId } = await params;
   await deleteCreator(creatorId);

@@ -25,7 +25,7 @@ const TARGET_LABEL: Record<PreferenceTarget, string> = {
 
 const EVIDENCE_LABEL: Record<string, string> = {
   stated: "You said",
-  repeated: "Asked for on a wedding",
+  repeated: "Asked for on a shoot",
   contradicted: "Did not fit",
   edited: "Edited",
   confirmed: "Confirmed",
@@ -140,14 +140,14 @@ export function LearningView() {
         <h1 className="text-2xl font-semibold tracking-tight text-stone-900">What it has learned</h1>
         {data.creator.id === "studio" && !data.creator.fictional ? (
           <p className="text-stone-600">
-            What the companion has picked up from your feedback, used for your future weddings. Facts about one wedding
-            stay on that wedding and are not listed here.
+            What the companion has picked up from your feedback, used for your future shoots. Facts about one shoot
+            stay on that shoot and are not listed here.
           </p>
         ) : (
           <p className="text-stone-600">
             For {data.creator.name}
             {data.creator.fictional ? " (fictional)" : ""}. Only this creator&apos;s feedback is here, and it is used only
-            for this creator&apos;s weddings. Facts about a wedding stay on that wedding and are not listed here.
+            for this creator&apos;s shoots. Facts about a shoot stay on that shoot and are not listed here.
           </p>
         )}
       </header>
@@ -161,8 +161,8 @@ export function LearningView() {
       <Card title="Preferences" aside={<Badge tone="neutral">{active.length} in use</Badge>}>
         {active.length === 0 ? (
           <Hint>
-            Nothing yet. When you give feedback on a draft, choose “Remember for future weddings”. Instructions you repeat on
-            different weddings also show up here as tentative, for you to confirm or forget.
+            Nothing yet. When you give feedback on a draft, choose “Remember for future shoots”. Instructions you repeat on
+            different shoots also show up here as tentative, for you to confirm or forget.
           </Hint>
         ) : (
           <ul className="space-y-3">
@@ -189,7 +189,7 @@ export function LearningView() {
         </summary>
         <div className="mt-3">
         <Hint>
-          Saving feedback is not the same as improving. These counts show whether later weddings need fewer of the same
+          Saving feedback is not the same as improving. These counts show whether later shoots need fewer of the same
           corrections. With fictional creators or a single person judging, treat them as provisional.
         </Hint>
         <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
@@ -210,7 +210,7 @@ export function LearningView() {
             <dd className="text-lg font-semibold">{t.corrections}</dd>
           </div>
           <div>
-            <dt className="text-stone-500">Repeated from an earlier wedding</dt>
+            <dt className="text-stone-500">Repeated from an earlier shoot</dt>
             <dd className="text-lg font-semibold">{t.repeatedCorrections}</dd>
           </div>
           <div>
@@ -218,12 +218,12 @@ export function LearningView() {
             <dd className="text-lg font-semibold">{t.factFlags}</dd>
           </div>
         </dl>
-        {data.metrics.weddings.length > 0 && (
+        {data.metrics.shoots.length > 0 && (
           <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[32rem] text-left text-sm">
             <thead className="text-xs text-stone-500">
               <tr>
-                <th className="py-1 font-medium">Wedding (oldest first)</th>
+                <th className="py-1 font-medium">Shoot (oldest first)</th>
                 <th className="py-1 font-medium">Approved</th>
                 <th className="py-1 font-medium">Corrections</th>
                 <th className="py-1 font-medium">Repeated</th>
@@ -231,7 +231,7 @@ export function LearningView() {
               </tr>
             </thead>
             <tbody>
-              {data.metrics.weddings.map((w) => (
+              {data.metrics.shoots.map((w) => (
                 <tr key={w.projectId} className="border-t border-stone-100">
                   <td className="py-1.5">
                     <Link href={`/projects/${w.projectId}`} className="underline">

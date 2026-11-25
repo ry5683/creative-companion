@@ -5,9 +5,9 @@ import { getStorage } from "./storage";
 import { deleteProject, getProject, listProjects } from "./store";
 
 /**
- * Deleting things completely. A wedding's words live in two places: its
+ * Deleting things completely. A shoot's words live in two places: its
  * own project file and the creator's learning file (feedback events keep
- * the creator's comments and a snapshot of the draft). Deleting a wedding
+ * the creator's comments and a snapshot of the draft). Deleting a shoot
  * has to clear both.
  */
 
@@ -22,11 +22,11 @@ async function projectExists(id: string): Promise<boolean> {
 }
 
 /**
- * Deletes a wedding and everything learned from it.
+ * Deletes a shoot and everything learned from it.
  *
  * The learning is cleared first and the project file second, so a failure
  * part-way leaves the project in place to delete again; the clearing is
- * safe to repeat. Each deletion also clears leftovers from weddings that
+ * safe to repeat. Each deletion also clears leftovers from shoots that
  * were deleted before this cleanup existed.
  */
 export async function deleteProjectCompletely(id: string): Promise<void> {
@@ -43,13 +43,13 @@ export async function deleteProjectCompletely(id: string): Promise<void> {
 /**
  * Deletes a creator: their brand voice, samples and everything learned.
  * The default studio cannot be deleted, and a creator who still has
- * weddings cannot be deleted, so no wedding is ever left without an owner
+ * shoots cannot be deleted, so no shoot is ever left without an owner
  * or removed as a side effect.
  */
 export async function deleteCreator(id: string): Promise<void> {
   assertCreatorId(id);
   if (id === DEFAULT_CREATOR_ID) {
-    throw badRequest("The studio itself cannot be deleted. Delete its weddings and forget its preferences instead.");
+    throw badRequest("The studio itself cannot be deleted. Delete its shoots and forget its preferences instead.");
   }
   await getCreator(id);
   const owned = (await listProjects()).filter((p) => p.creatorId === id).length;
@@ -57,7 +57,7 @@ export async function deleteCreator(id: string): Promise<void> {
     throw new AppError(
       409,
       "CREATOR_HAS_PROJECTS",
-      `Delete this creator's ${owned === 1 ? "wedding" : `${owned} weddings`} first.`,
+      `Delete this creator's ${owned === 1 ? "shoot" : `${owned} shoots`} first.`,
     );
   }
   // Files first, then the list entry: if removing the files fails, the

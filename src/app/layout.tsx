@@ -8,7 +8,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Creative Companion",
-  description: "Turn a wedding you photographed into reviewed marketing drafts.",
+  description: "Turn a shoot into reviewed marketing drafts.",
 };
 
 export const viewport: Viewport = {

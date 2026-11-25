@@ -1,4 +1,4 @@
---[[ Starts a session on a wedding: an existing one, or a new one named after the folder or collection. ]]
+--[[ Starts a session on a shoot: an existing one, or a new one named after the folder or collection. ]]
 
 local LrApplication = import "LrApplication"
 local LrBinding = import "LrBinding"
@@ -33,7 +33,7 @@ LrTasks.startAsyncTask(function()
   LrFunctionContext.callWithContext("Creative Companion start", function(context)
     local f = LrView.osFactory()
     local props = LrBinding.makePropertyTable(context)
-    local items = { { title = "A new wedding", value = "new" } }
+    local items = { { title = "A new shoot", value = "new" } }
     for _, project in ipairs(list.projects or {}) do items[#items + 1] = { title = project.name, value = project.id } end
     props.choice = "new"
     props.name = sourceName()
@@ -42,10 +42,10 @@ LrTasks.startAsyncTask(function()
       contents = f:column({
         bind_to_object = props,
         spacing = f:control_spacing(),
-        f:static_text({ title = "Which wedding are you editing?" }),
+        f:static_text({ title = "Which shoot are you editing?" }),
         f:popup_menu({ value = LrView.bind("choice"), items = items }),
         f:row({
-          f:static_text({ title = "New wedding name:" }),
+          f:static_text({ title = "New shoot name:" }),
           f:edit_field({
             value = LrView.bind("name"),
             width_in_chars = 28,
@@ -69,10 +69,10 @@ LrTasks.startAsyncTask(function()
   local projectId = chosen
   if chosen == "new" then
     local name = (newName or ""):gsub("^%s+", ""):gsub("%s+$", "")
-    if name == "" then name = "Wedding from Lightroom" end
+    if name == "" then name = "Shoot from Lightroom" end
     local created, failure = Api.post("/api/projects", { name = name })
     if not created then
-      LrDialogs.message("Could not create the wedding", failure, "critical")
+      LrDialogs.message("Could not create the shoot", failure, "critical")
       return
     end
     projectId = created.project.id

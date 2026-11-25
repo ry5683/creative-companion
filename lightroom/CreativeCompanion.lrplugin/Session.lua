@@ -17,7 +17,7 @@ local Settings = require "Settings"
 local Session = {}
 
 local SEND_EVERY = 10
---- The companion keeps up to this many photos per wedding.
+--- The companion keeps up to this many photos per shoot.
 local MAX_UPLOADS = 12
 
 --- True while a session loop is alive (it beats every second).
@@ -44,7 +44,7 @@ function Session.run(projectId, sessionId)
     local ok, problem = Api.post("/api/projects/" .. projectId .. "/lightroom",
       { action = "update", sessionId = sessionId, seen = seen, photos = photos })
     if not ok then return problem end
-    -- Copies of new picks and 4-star photos, until the wedding is full.
+    -- Copies of new picks and 4-star photos, until the shoot is full.
     for id, photo in pairs(changed) do
       if not full and not sent[id] and uploads < MAX_UPLOADS and Collect.worthSending(photo) then
         local uploaded, failure = require("Upload").send(projectId, photo)

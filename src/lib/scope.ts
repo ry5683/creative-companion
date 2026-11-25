@@ -7,7 +7,7 @@ import type { DraftKind, FeedbackScope, PreferenceTarget } from "./types";
 const FACT = /^(that'?s|that is|this is|those are|these are|she'?s|he'?s|they'?re|she is|he is|they are|her name|his name|their name|it was|it's actually|actually,? (it|she|he|they))\b/i;
 const REMEMBER = /\b(remember|from now on|in (the )?future|going forward|every time|for all (my|our|future)|always|never)\b/i;
 const HABIT = /^(i|we) (don'?t|do not|never|always|usually|prefer|like to|love to|avoid|hate|rarely)\b/i;
-const PROJECT = /\b(this wedding|this couple|this one only|for them|this project|this (whole )?day)\b/i;
+const PROJECT = /\b(this shoot|this session|this wedding|this event|this client|this couple|this one only|for them|this project|this (whole )?day)\b/i;
 
 /**
  * A first guess at where feedback belongs. The creator sees it and can change

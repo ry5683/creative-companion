@@ -218,7 +218,7 @@ export function StudioVoice() {
         <Hint>
           Paste three to five pieces your studio has published and is proud of: whole blog posts and Instagram
           captions. They are stored only <StoredWhere />. They are sent to the AI once, to write the profile, and are
-          never sent when drafting a wedding.
+          never sent when drafting a shoot.
         </Hint>
         <ul className="mt-3 space-y-3">
           {samples.map((sample, index) => (
@@ -303,7 +303,7 @@ export function StudioVoice() {
           <div className="space-y-5">
             <Hint>
               This is a description of style only. Edit anything that does not sound like you. It is never treated as
-              a fact about a wedding.
+              a fact about a shoot.
             </Hint>
 
             {leaks.length > 0 && (
@@ -311,7 +311,7 @@ export function StudioVoice() {
                 <p className="text-sm font-medium text-amber-900">Taken from your samples ({leaks.length})</p>
                 <p className="mt-1 text-sm text-amber-900">
                   These names or years appear in a sample and in the profile. Remove them unless they are part of how
-                  your studio always writes, so they cannot turn up in another couple&apos;s story.
+                  your studio always writes, so they cannot turn up in another client&apos;s story.
                 </p>
                 <p className="mt-2 text-sm font-medium text-amber-900">{leaks.join(" · ")}</p>
               </div>

@@ -78,7 +78,7 @@ const EXTENSIONS: Record<string, string> = {
 
 /** Whisper reads the prompt as text said just before, so naming the people nudges spelling. */
 export function whisperPrompt(keyterms: string[]): string {
-  return keyterms.length ? `Notes about a wedding with ${keyterms.slice(0, 40).join(", ")}.` : "";
+  return keyterms.length ? `Notes about a shoot with ${keyterms.slice(0, 40).join(", ")}.` : "";
 }
 
 export class WhisperProvider implements TranscriptionProvider {

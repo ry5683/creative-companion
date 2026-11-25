@@ -118,7 +118,7 @@ export function ProjectList() {
 
   async function removeProject(project: ProjectSummary) {
     const ok = window.confirm(
-      `Delete "${project.name}"? Its photos, drafts and notes are deleted, and so is everything the companion learned from this wedding. This cannot be undone.`,
+      `Delete "${project.name}"? Its photos, drafts and notes are deleted, and so is everything the companion learned from this shoot. This cannot be undone.`,
     );
     if (!ok) return;
     setError(null);
@@ -223,9 +223,9 @@ export function ProjectList() {
     <div className="space-y-6 sm:space-y-8">
       <form onSubmit={create} className="glass rounded-2xl p-4 sm:p-5">
         <label htmlFor="project-name" className="mb-1 block text-base font-semibold text-stone-900">
-          New wedding
+          New shoot
         </label>
-        <p className="mb-3 text-sm text-stone-600">Name it after the couple, so you can find it later.</p>
+        <p className="mb-3 text-sm text-stone-600">Name it after the client or event, so you can find it later.</p>
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
             id="project-name"
@@ -248,9 +248,9 @@ export function ProjectList() {
       )}
 
       <div>
-        <h2 className="sr-only">Your weddings</h2>
+        <h2 className="sr-only">Your shoots</h2>
         {shown === null && !error && <Hint>Loading…</Hint>}
-        {shown?.length === 0 && <Hint>No weddings yet. Start one above.</Hint>}
+        {shown?.length === 0 && <Hint>No shoots yet. Start one above.</Hint>}
         <ul className="space-y-2">
           {shown?.map((project) => (
             <li key={project.id} className="glass flex items-center gap-1 rounded-2xl p-2">

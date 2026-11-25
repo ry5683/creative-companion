@@ -16,9 +16,9 @@ import type { WorkspaceActions } from "./Workspace";
 
 const SCOPES: { value: FeedbackScope; label: string }[] = [
   { value: "draft", label: "Only this draft" },
-  { value: "project", label: "Everything for this wedding" },
-  { value: "creator", label: "Remember for future weddings" },
-  { value: "fact", label: "A fact about this wedding" },
+  { value: "project", label: "Everything for this shoot" },
+  { value: "creator", label: "Remember for future shoots" },
+  { value: "fact", label: "A fact about this shoot" },
 ];
 
 const TARGETS: { value: PreferenceTarget; label: string }[] = [
@@ -227,8 +227,8 @@ export function FeedbackPanel({
     setNotice(
       learned
         ? learned.origin === "inferred"
-          ? `You have asked for this on another wedding too, so it is now a tentative preference: “${learned.text}”. Confirm or forget it on the learning page.`
-          : `Remembered for future weddings: “${learned.text}”.`
+          ? `You have asked for this on another shoot too, so it is now a tentative preference: “${learned.text}”. Confirm or forget it on the learning page.`
+          : `Remembered for future shoots: “${learned.text}”.`
         : null,
     );
   }
@@ -326,7 +326,7 @@ export function FeedbackPanel({
           projectId={project.id}
           actions={actions}
           onChange={setComment}
-          placeholder="For example: “Make this one more playful”, “That’s the bride’s sister”, or “Remember: we never use exclamation marks”."
+          placeholder="For example: “Make this one more playful”, “That’s Sam’s sister”, or “Remember: we never use exclamation marks”."
         />
         <div className="mt-2">
           <Button
@@ -384,7 +384,7 @@ export function FeedbackPanel({
                     disabled={busy}
                     onClick={() => send({ contradict: p.id })}
                   >
-                    Does not fit this wedding
+                    Does not fit this shoot
                   </Button>
                 </li>
               ))}
@@ -394,7 +394,7 @@ export function FeedbackPanel({
             <ul className="mt-2 list-disc space-y-1 pl-5">
               {local.map((i) => (
                 <li key={i.id}>
-                  {i.text} <span className="text-xs text-stone-500">({i.scope === "project" ? "this wedding" : "this draft"})</span>
+                  {i.text} <span className="text-xs text-stone-500">({i.scope === "project" ? "this shoot" : "this draft"})</span>
                 </li>
               ))}
             </ul>

@@ -13,7 +13,7 @@ import { DraftTabs, ExportBar, StoryCard, decide, defaultTab, type Decision, typ
 import { activeSession, sessionCounts } from "@/lib/sessionView";
 import { VoiceBar } from "./VoiceBar";
 import { Button, Hint } from "./ui";
-import { WeddingSheet } from "./WeddingSheet";
+import { ShootSheet } from "./ShootSheet";
 
 /** A partial update sent to the server. Mirrors the PATCH route. */
 export type Patch = {
@@ -84,7 +84,7 @@ export function Workspace() {
   const [saveState, setSaveState] = useState<"saved" | "saving" | "failed">("saved");
   const [creator, setCreator] = useState<Creator | null>(null);
   const [preferences, setPreferences] = useState<Preference[]>([]);
-  /** The photos-and-notes sheet: null until opened or closed, so a new, empty wedding starts with it open. */
+  /** The photos-and-notes sheet: null until opened or closed, so a new, empty shoot starts with it open. */
   const [sheet, setSheet] = useState<boolean | null>(null);
   /** The draft tab on screen; null until chosen, which shows the first draft waiting. */
   const [tab, setTab] = useState<OutputKind | null>(null);
@@ -273,7 +273,7 @@ export function Workspace() {
           {loadError}
         </p>
         <Link href="/" className="text-sm font-medium text-stone-700 underline">
-          Back to weddings
+          Back to shoots
         </Link>
       </div>
     );
@@ -348,7 +348,7 @@ export function Workspace() {
             href="/"
             className="inline-flex min-h-11 items-center gap-1 rounded-full pr-2 font-medium text-stone-600 hover:text-stone-900 sm:min-h-8"
           >
-            <ChevronLeftIcon /> Weddings
+            <ChevronLeftIcon /> Shoots
           </Link>
           <span className="flex items-center gap-2">
             <span aria-live="polite" className={saveState === "failed" ? "font-medium text-red-700" : "text-xs text-stone-500"}>
@@ -370,7 +370,7 @@ export function Workspace() {
           </span>
         </div>
         <label className="mt-2 block">
-          <span className="sr-only">Wedding name</span>
+          <span className="sr-only">Shoot name</span>
           <input
             className="w-full rounded-xl border border-transparent bg-transparent px-2 py-1 text-xl font-semibold text-stone-900 hover:border-stone-200 focus:border-violet-300 focus:bg-surface/80 focus:outline-none focus:ring-2 focus:ring-violet-200"
             value={project.name}
@@ -466,7 +466,7 @@ export function Workspace() {
 
       <VoiceBar projectId={project.id} provider={transcription} disabled={busy !== null} onCommand={handleCommand} />
 
-      <WeddingSheet
+      <ShootSheet
         open={sheetOpen}
         onClose={() => setSheet(false)}
         project={project}
