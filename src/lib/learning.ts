@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { listComponents } from "./components";
+import { groupOf, listComponents } from "./components";
 import { SIMILAR, similarity, suggestScope } from "./scope";
 import { creatorKey, creatorOf, getCreator } from "./creators";
 import { badRequest, notFound } from "./errors";
@@ -176,8 +176,12 @@ export async function recordFeedback(projectId: string, input: FeedbackInput): P
   const draft = before[input.kind];
   if (!draft) throw badRequest("Generate this draft first.");
   const components = listComponents(before, input.kind);
-  const component = input.component === "whole" ? null : components.find((c) => c.id === input.component);
-  if (input.component !== "whole" && !component) throw badRequest("That part of the draft no longer exists.");
+  // "writing" and "photos" are groups of parts: a yes or no to all of the draft's writing, or all of its photos.
+  const group = input.component === "writing" || input.component === "photos" ? input.component : null;
+  const inGroup = group ? components.filter((c) => groupOf(c.id) === group) : [];
+  if (group && inGroup.length === 0) throw badRequest("This draft has no photos to say yes or no to.");
+  const component = input.component === "whole" || group ? null : components.find((c) => c.id === input.component);
+  if (input.component !== "whole" && !group && !component) throw badRequest("That part of the draft no longer exists.");
 
   const text = (input.text ?? "").trim().slice(0, MAX_TEXT);
   if (input.verdict === "comment" && !text) throw badRequest("Say what should change.");
@@ -196,7 +200,7 @@ export async function recordFeedback(projectId: string, input: FeedbackInput): P
     text,
     scope,
     source,
-    snapshot: component ? component.text : components.map((c) => c.text).join("\n\n"),
+    snapshot: component ? component.text : (group ? inGroup : components).map((c) => c.text).join("\n\n"),
     ...(input.reason === "facts" ? { reason: "facts" } : {}),
   };
 
@@ -209,12 +213,16 @@ export async function recordFeedback(projectId: string, input: FeedbackInput): P
       const approvedNow = (id: string, text: string) =>
         target.marks?.[id]?.verdict === "approved" && target.marks[id].text === text;
       // A whole-draft "no" leaves parts already approved alone.
+      const scoped = group ? parts.filter((p) => groupOf(p.id) === group) : parts;
       const marked =
-        input.component !== "whole"
+        input.component !== "whole" && !group
           ? parts.filter((p) => p.id === input.component)
           : input.verdict === "approve"
-            ? parts
-            : parts.filter((p) => !approvedNow(p.id, p.text));
+            ? scoped
+            : // A "no" to a group or the whole draft turns down every part in it, even one said yes to before.
+              group
+              ? scoped
+              : scoped.filter((p) => !approvedNow(p.id, p.text));
       for (const part of marked) {
         target.marks[part.id] = {
           verdict: input.verdict === "approve" ? "approved" : "rejected",

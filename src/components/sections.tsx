@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { api, copyText, downloadText, jsonRequest, resizeImage } from "@/lib/client";
+import { verdicts, type GroupVerdict } from "@/lib/components";
 import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, isStale } from "@/lib/drafts";
 import { minutesBetween } from "@/lib/recording";
 import type { DraftKind, NoteTranscription, Project } from "@/lib/types";
@@ -404,28 +405,71 @@ function Writing({ what }: { what: string }) {
   );
 }
 
+const QUICK_CHANGES = ["Too long", "Too polished", "Too sentimental", "Not how we talk"];
+
+const VERDICT_TEXT: Record<GroupVerdict, string> = { yes: "Approved", no: "Being changed", waiting: "Waiting for you" };
+const VERDICT_DOT: Record<GroupVerdict, "approved" | "review" | "none"> = { yes: "approved", no: "review", waiting: "none" };
+
 /**
- * "Ready for your review: just say yes or no". Yes approves. No opens the
- * place to say what should change.
+ * "Ready for your review: just say yes or no". One big Yes or No for the
+ * whole draft, and for a draft with photos, a separate yes or no for the
+ * writing and for the photos. No to the photos chooses new ones straight
+ * away and keeps the writing; no to the writing asks what should change.
  */
 function ReviewCard({
   project,
   actions,
   kind,
-  onNo,
   onYes,
+  onMore,
   yesLabel = "Yes",
   getText,
 }: SectionProps & {
   kind: DraftKind;
-  onNo: () => void;
   onYes?: () => Promise<void>;
+  /** Opens the part-by-part panel. */
+  onMore: () => void;
   yesLabel?: string;
   getText: () => string;
 }) {
   const draft = project[kind];
+  const [writingNo, setWritingNo] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState("");
+  const [working, setWorking] = useState<"photos" | "writing" | null>(null);
   if (!draft) return null;
+  const v = verdicts(project, kind);
   const busy = actions.busy !== null;
+
+  const feedback = (group: "writing" | "photos", verdict: "approve" | "reject", text = "") =>
+    actions.run(`feedback:${kind}`, () =>
+      api<{ project: Project }>(`/api/projects/${project.id}/feedback`, jsonRequest("POST", { kind, component: group, verdict, text })),
+    );
+  const rewrite = () =>
+    actions.run(`revise:${kind}`, () => api<{ project: Project }>(`/api/projects/${project.id}/revise`, jsonRequest("POST", { kind })));
+
+  const yesAll = () => (onYes ? onYes() : actions.setApproved(kind, true));
+  const yesTo = async (group: "writing" | "photos") => {
+    await feedback(group, "approve");
+    const other = group === "writing" ? v.photos : v.writing;
+    if (other === null || other === "yes") await yesAll();
+  };
+  const noToPhotos = async () => {
+    setWorking("photos");
+    await feedback("photos", "reject");
+    await rewrite();
+    setWorking(null);
+  };
+  const noToWriting = async () => {
+    setWorking("writing");
+    await feedback("writing", "reject", reason.trim());
+    await rewrite();
+    setWorking(null);
+    setWritingNo(false);
+    setAsking(false);
+    setReason("");
+  };
+
   if (draft.approved) {
     return (
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -439,6 +483,47 @@ function ReviewCard({
       </div>
     );
   }
+
+  if (working) {
+    return (
+      <div className="mt-4">
+        <Writing what={working === "photos" ? "new photo choice" : "changes"} />
+      </div>
+    );
+  }
+
+  const row = (group: "writing" | "photos") => {
+    const verdict = (group === "writing" ? v.writing : v.photos) ?? "waiting";
+    return (
+      <div className="flex items-center gap-2 rounded-xl bg-white/70 px-3 py-2">
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium text-stone-900">{group === "writing" ? "Writing" : "Photos"}</span>
+          <span className="flex items-center gap-1.5 text-xs text-stone-500">
+            <StatusDot status={VERDICT_DOT[verdict]} />
+            {VERDICT_TEXT[verdict]}
+          </span>
+        </span>
+        <Button
+          variant={verdict === "yes" ? "yes" : "secondary"}
+          className={verdict === "yes" ? "disabled:opacity-100" : ""}
+          aria-pressed={verdict === "yes"}
+          aria-label={`Yes to the ${group}`}
+          disabled={busy || verdict === "yes"}
+          onClick={() => void yesTo(group)}
+        >
+          {verdict === "yes" ? <CheckIcon /> : "Yes"}
+        </Button>
+        <Button
+          aria-label={`No to the ${group}`}
+          disabled={busy}
+          onClick={() => (group === "photos" ? void noToPhotos() : setWritingNo(true))}
+        >
+          No
+        </Button>
+      </div>
+    );
+  };
+
   return (
     <div className="mt-4 rounded-2xl border border-violet-200 bg-gradient-to-b from-white to-violet-50/70 p-4 shadow-[0_0_0_4px_rgb(237_233_254/0.6)]">
       <p className="text-sm font-semibold text-stone-900">Ready for your review</p>
@@ -446,17 +531,71 @@ function ReviewCard({
         <MicIcon className="h-3.5 w-3.5" /> Just say yes or no
       </p>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <Button variant="yes" className="min-h-12 text-base sm:min-h-11" disabled={busy} onClick={() => (onYes ? onYes() : actions.setApproved(kind, true))}>
+        <Button variant="yes" className="min-h-12 text-base sm:min-h-11" disabled={busy} onClick={() => void yesAll()}>
           {yesLabel}
         </Button>
-        <Button className="min-h-12 text-base sm:min-h-11" disabled={busy} onClick={onNo}>
+        <Button
+          className="min-h-12 text-base sm:min-h-11"
+          disabled={busy}
+          onClick={() => (v.photos === null ? setWritingNo(true) : setAsking(true))}
+        >
           No
         </Button>
       </div>
+
+      {v.photos !== null && (
+        <div className="mt-3 space-y-2">
+          <p className={`text-xs ${asking ? "font-medium text-violet-800" : "text-stone-500"}`}>
+            {asking ? "What isn't right: the writing or the photos?" : "Or answer each one:"}
+          </p>
+          {row("writing")}
+          {row("photos")}
+        </div>
+      )}
+
+      {writingNo && (
+        <div className="mt-3 space-y-2 rounded-xl bg-white/80 p-3">
+          <label className="block text-sm font-medium text-stone-900" htmlFor={`why-${kind}`}>
+            What should change in the writing? <span className="font-normal text-stone-500">(optional)</span>
+          </label>
+          <GrowingTextarea
+            id={`why-${kind}`}
+            className={`${inputClass} min-h-14`}
+            placeholder="For example: shorter, and mention the vows."
+            value={reason}
+            maxLength={1000}
+            onChange={(event) => setReason(event.target.value)}
+          />
+          <div className="flex flex-wrap gap-1.5">
+            {QUICK_CHANGES.map((quick) => (
+              <button
+                key={quick}
+                type="button"
+                className="min-h-11 rounded-full border border-stone-300 bg-white px-3 text-sm text-stone-700 hover:bg-stone-50 sm:min-h-8 sm:text-xs"
+                onClick={() => setReason((r) => (r.trim() ? `${r.replace(/\.?\s*$/, ".")} ${quick}.` : `${quick}.`))}
+              >
+                {quick}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Button variant="primary" disabled={busy} onClick={() => void noToWriting()}>
+              Rewrite the writing
+            </Button>
+            <Button variant="quiet" onClick={() => setWritingNo(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+
       <div className="mt-2 flex flex-wrap items-center gap-1">
         <CopyButton getText={getText} />
         <Button variant="quiet" disabled={busy} onClick={() => actions.generate(kind)}>
           {actions.busy === `generate:${kind}` ? "Writing…" : "Write again"}
+        </Button>
+        <Button variant="quiet" disabled={busy} onClick={onMore}>
+          Part by part
         </Button>
       </div>
     </div>
@@ -596,7 +735,7 @@ export function StoryCard({
               kind="narrative"
               yesLabel={approved ? "Yes" : "Yes, write the drafts"}
               onYes={approved ? undefined : onApprove}
-              onNo={() => setSuggesting(true)}
+              onMore={() => setSuggesting(true)}
               getText={() => draft.text}
             />
           )}
@@ -783,6 +922,7 @@ function BlogFields({ project, actions }: SectionProps) {
   if (!draft) return null;
   return (
     <div className="space-y-4">
+      <PhotoStrip project={project} photoIds={draft.photoIds ?? []} />
       <Field label="Title">
         <input
           className={`${inputClass} font-medium`}
@@ -856,7 +996,7 @@ function DraftBody({ project, actions, kind }: SectionProps & { kind: "carousel"
       <StaleNotice project={project} kind={kind} />
       {kind === "carousel" ? <CarouselFields project={project} actions={actions} /> : <BlogFields project={project} actions={actions} />}
       <UnconfirmedList project={project} actions={actions} flags={flags} />
-      <ReviewCard project={project} actions={actions} kind={kind} onNo={() => setSuggesting(true)} getText={getText} />
+      <ReviewCard project={project} actions={actions} kind={kind} onMore={() => setSuggesting(true)} getText={getText} />
       <FeedbackPanel project={project} actions={actions} kind={kind} open={suggesting} onOpenChange={setSuggesting} />
     </>
   );

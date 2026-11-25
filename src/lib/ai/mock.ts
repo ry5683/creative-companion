@@ -39,6 +39,8 @@ export class MockProvider implements AIProvider {
             photo: `P${project.photos.length - index}`,
             caption: photo.description.trim() || "A frame I chose from this day.",
           }));
+        } else if (id === "photos") {
+          revisions.photos = project.photos.map((_, i) => `P${project.photos.length - i}`).slice(0, 4);
         } else {
           revisions[id] = `${parts.get(id) ?? ""} (placeholder revision)`.trim();
         }
@@ -88,6 +90,7 @@ export class MockProvider implements AIProvider {
     const headings = ["## The day", "## What I noticed", "## Looking back", "## One more thing"];
     return JSON.stringify({
       title: project.name,
+      ...(project.photos.length ? { photos: project.photos.slice(0, 4).map((_, i) => `P${i + 1}`) } : {}),
       body: paragraphs
         .map((paragraph, index) => `${headings[Math.min(index, headings.length - 1)]}\n\n${paragraph}`)
         .join("\n\n"),

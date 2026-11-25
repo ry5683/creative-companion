@@ -5,7 +5,7 @@ import { activeMarks, listComponents, splitParagraphs, splitSections, type Draft
 import { creatorOf } from "./creators";
 import { applicablePreferences, buildLearningSection, getLearning, localInstructions, logEvent } from "./learning";
 import { SYSTEM_PROMPT, buildContext, buildLabels } from "./prompts";
-import { loadImages, parseJson } from "./service";
+import { loadImages, parseJson, readPhotoLabels } from "./service";
 import { getProject, updateProject } from "./store";
 import type { CarouselSlide, DraftKind, Project } from "./types";
 
@@ -52,11 +52,20 @@ export function buildRevisionPrompt(project: Project, kind: DraftKind, plan: Rev
   });
   const narrative =
     kind === "narrative" ? "" : `APPROVED NARRATIVE (approved by the photographer)\n${project.narrative?.text ?? ""}\n\n`;
-  const slideFormat = targetIds.has("slides")
-    ? `"slides" is a list of {"photo":"P1","caption":"at most 20 words"} using between ${Math.min(5, project.photos.length)} and ${Math.min(8, project.photos.length)} of the photos.`
-    : "";
+  const slideFormat = [
+    targetIds.has("slides")
+      ? `"slides" is a list of {"photo":"P1","caption":"at most 20 words"} using between ${Math.min(5, project.photos.length)} and ${Math.min(8, project.photos.length)} of the photos. Choose photos again from the attached images: a different set or order, not the same one.`
+      : "",
+    targetIds.has("photos")
+      ? `"photos" is a list of ${Math.min(3, project.photos.length)} to ${Math.min(6, project.photos.length)} photo labels to show with the post, in order. Choose again from the attached images: a different set or order, not the same one.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
   const example = plan.targets
-    .map((t) => (t.id === "slides" ? `"slides":[{"photo":"P1","caption":"..."}]` : `"${t.id}":"..."`))
+    .map((t) =>
+      t.id === "slides" ? `"slides":[{"photo":"P1","caption":"..."}]` : t.id === "photos" ? `"photos":["P1"]` : `"${t.id}":"..."`,
+    )
     .join(",");
   return `${buildContext(project)}
 
@@ -128,7 +137,14 @@ export function applyRevisions(project: Project, kind: DraftKind, plan: Revision
       .join("\n\n");
     next.blog.title = title;
     next.blog.body = body;
-    next.blog.generated = { title, body };
+    if (targetIds.has("photos")) {
+      const photoIds = readPhotoLabels(project, revisions.photos, 6);
+      if (photoIds.length) {
+        next.blog.photoIds = photoIds;
+        changed += 1;
+      }
+    }
+    next.blog.generated = { title, body, ...(next.blog.photoIds ? { photoIds: [...next.blog.photoIds] } : {}) };
   } else if (kind === "carousel" && next.carousel) {
     const c = next.carousel;
     const concept = revised("concept", c.concept);
@@ -171,7 +187,8 @@ export async function reviseDraft(
     kind,
     system: SYSTEM_PROMPT,
     user: buildRevisionPrompt(project, kind, plan, style),
-    images: kind === "blog" ? [] : await loadImages(project),
+    // The blog's writing is revised from the story alone; its photos need the images.
+    images: kind === "blog" && !plan.targets.some((t) => t.id === "photos") ? [] : await loadImages(project),
     project,
     narrative: project.narrative?.text,
     revise: plan.targets.map((t) => t.id),
