@@ -7,9 +7,7 @@ import { useHosted, whereStored } from "@/lib/useHosted";
 const box = "mt-3 rounded-md border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-600";
 
 export function PrivacyNote() {
-  const hosted = useHosted();
-  if (hosted === null) return <p className={box}>&nbsp;</p>;
-  if (!hosted) {
+  if (!useHosted()) {
     return (
       <p className={box}>
         Your projects are stored on this computer. To write drafts, the photos, details and notes you add to a
@@ -19,9 +17,9 @@ export function PrivacyNote() {
   }
   return (
     <p className={box}>
-      Your projects are stored in your account, and only you can open them. To write drafts, a project&apos;s photos,
-      details and notes are sent to Anthropic&apos;s Claude; voice recordings are sent to ElevenLabs to be transcribed.{" "}
-      <Link href="/privacy" className="underline">
+      Only you can open your projects. To write drafts, a project&apos;s photos, details and notes are sent to
+      Anthropic&apos;s Claude, and voice notes to ElevenLabs.{" "}
+      <Link href="/privacy" className="font-medium underline">
         How your data is handled
       </Link>
     </p>
@@ -35,6 +33,5 @@ export function StoredWhere() {
 
 /** Shows its children only in the hosted version, or only in the local one. */
 export function OnlyWhen({ hosted, children }: { hosted: boolean; children: React.ReactNode }) {
-  const value = useHosted();
-  return value === hosted ? <>{children}</> : null;
+  return useHosted() === hosted ? <>{children}</> : null;
 }

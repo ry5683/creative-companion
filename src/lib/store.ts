@@ -22,6 +22,8 @@ const EXTENSIONS: Record<string, string> = {
 
 export const MAX_PHOTOS = 12;
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+/** Thumbnails are small JPEGs made in the browser, for showing photos on screen. */
+export const MAX_THUMB_BYTES = 300 * 1024;
 
 function assertId(id: string, what: string): void {
   if (!ID_PATTERN.test(id)) throw notFound(what);
@@ -116,12 +118,19 @@ export async function deleteProject(id: string): Promise<void> {
 export async function addPhoto(
   projectId: string,
   file: { bytes: Buffer; mimeType: string; originalName: string },
+  thumb?: { bytes: Buffer; mimeType: string },
 ): Promise<Project> {
   const extension = EXTENSIONS[file.mimeType];
   if (!extension) throw badRequest("Photos must be JPEG, PNG or WebP.");
   if (file.bytes.length === 0) throw badRequest("That file is empty.");
   if (file.bytes.length > MAX_PHOTO_BYTES) {
     throw badRequest("That photo is larger than 5 MB after resizing.");
+  }
+  if (thumb) {
+    if (thumb.mimeType !== "image/jpeg") throw badRequest("Thumbnails must be JPEG.");
+    if (thumb.bytes.length === 0 || thumb.bytes.length > MAX_THUMB_BYTES) {
+      throw badRequest("That thumbnail is too large.");
+    }
   }
   const id = randomUUID();
   const fileName = `${id}.${extension}`;
@@ -130,6 +139,7 @@ export async function addPhoto(
       throw badRequest(`A project can hold up to ${MAX_PHOTOS} photos.`);
     }
     await getStorage().writeBlob(`${photoPrefix(projectId)}/${fileName}`, file.bytes, file.mimeType);
+    if (thumb) await getStorage().writeBlob(thumbKey(projectId, id), thumb.bytes, thumb.mimeType);
     const photo: Photo = {
       id,
       fileName,
@@ -138,21 +148,40 @@ export async function addPhoto(
       description: "",
       source: "manual",
       addedAt: new Date().toISOString(),
+      ...(thumb ? { hasThumb: true } : {}),
     };
     project.photos.push(photo);
   });
 }
 
+/**
+ * The thumbnail's name comes from the photo id, never from the document, so
+ * an edited document cannot point it at another file.
+ */
+function thumbKey(projectId: string, photoId: string): string {
+  assertId(photoId, "Photo");
+  return `${photoPrefix(projectId)}/${photoId}-thumb.jpg`;
+}
+
+/**
+ * Reads a photo. With size "thumb", returns its thumbnail when it has one
+ * (photos added before thumbnails existed do not) and the full photo otherwise.
+ */
 export async function readPhoto(
   projectId: string,
   photoId: string,
-): Promise<{ bytes: Buffer; photo: Photo }> {
+  size: "full" | "thumb" = "full",
+): Promise<{ bytes: Buffer; photo: Photo; mimeType: string }> {
   const project = await getProject(projectId);
   const photo = project.photos.find((p) => p.id === photoId);
   if (!photo) throw notFound("Photo");
+  if (size === "thumb" && photo.hasThumb) {
+    const thumb = await getStorage().readBlob(thumbKey(projectId, photo.id));
+    if (thumb) return { bytes: thumb, photo, mimeType: "image/jpeg" };
+  }
   const bytes = await getStorage().readBlob(`${photoPrefix(projectId)}/${photo.fileName}`);
   if (!bytes) throw notFound("Photo");
-  return { bytes, photo };
+  return { bytes, photo, mimeType: photo.mimeType };
 }
 
 export async function removePhoto(
@@ -169,5 +198,6 @@ export async function removePhoto(
       }
     }
     await getStorage().remove(`${photoPrefix(projectId)}/${photo.fileName}`);
+    if (photo.hasThumb) await getStorage().remove(thumbKey(projectId, photo.id));
   });
 }

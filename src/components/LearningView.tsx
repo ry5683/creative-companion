@@ -137,11 +137,18 @@ export function LearningView() {
           ← All projects
         </Link>
         <h1 className="text-2xl font-semibold tracking-tight text-stone-900">What it has learned</h1>
-        <p className="text-stone-600">
-          For {data.creator.name}
-          {data.creator.fictional ? " (fictional)" : ""}. Only this creator&apos;s feedback is here, and it is used only for
-          this creator&apos;s weddings. Facts about a wedding stay on that wedding and are not listed here.
-        </p>
+        {data.creator.id === "studio" && !data.creator.fictional ? (
+          <p className="text-stone-600">
+            What the companion has picked up from your feedback, used for your future weddings. Facts about one wedding
+            stay on that wedding and are not listed here.
+          </p>
+        ) : (
+          <p className="text-stone-600">
+            For {data.creator.name}
+            {data.creator.fictional ? " (fictional)" : ""}. Only this creator&apos;s feedback is here, and it is used only
+            for this creator&apos;s weddings. Facts about a wedding stay on that wedding and are not listed here.
+          </p>
+        )}
       </header>
 
       {error && (
@@ -175,7 +182,11 @@ export function LearningView() {
         )}
       </Card>
 
-      <Card title="Is it improving?">
+      <details className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
+        <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold text-stone-900 sm:min-h-0">
+          How your feedback is adding up
+        </summary>
+        <div className="mt-3">
         <Hint>
           Saving feedback is not the same as improving. These counts show whether later weddings need fewer of the same
           corrections. With fictional creators or a single person judging, treat them as provisional.
@@ -207,7 +218,8 @@ export function LearningView() {
           </div>
         </dl>
         {data.metrics.weddings.length > 0 && (
-          <table className="mt-4 w-full text-left text-sm">
+          <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[32rem] text-left text-sm">
             <thead className="text-xs text-stone-500">
               <tr>
                 <th className="py-1 font-medium">Wedding (oldest first)</th>
@@ -235,8 +247,10 @@ export function LearningView() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
-      </Card>
+        </div>
+      </details>
     </div>
   );
 }

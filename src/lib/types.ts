@@ -57,6 +57,8 @@ export interface Photo {
   description: string;
   source: ContextSource;
   addedAt: string;
+  /** True when a small thumbnail was stored with it, for showing on screen. */
+  hasThumb?: boolean;
 }
 
 interface DraftMeta {

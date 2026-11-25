@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import type { Creator, Project, ProjectSummary } from "@/lib/types";
-import { Button, Hint, inputClass } from "./ui";
+import { Button, Hint, LinkButton, inputClass } from "./ui";
 
 const CREATOR_KEY = "cc-creator";
 
@@ -151,47 +151,48 @@ export function ProjectList() {
   const cloudAllowed = transcription?.transcription.cloudAllowed ?? false;
   const shown = projects?.filter((p) => p.creatorId === creatorId) ?? null;
 
-  return (
-    <div className="space-y-8">
-      <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="creator" className="text-sm font-medium text-stone-800">
-            Working as
-          </label>
-          {(testingTools || creators.length > 1) && (
-          <select
-            id="creator"
-            className="rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm"
-            value={creatorId}
-            onChange={(event) => choose(event.target.value)}
-          >
-            {creators.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-                {c.fictional ? " (fictional)" : ""}
-              </option>
-            ))}
-          </select>
-          )}
-          <Link href={`/studio?creator=${creatorId}`} className="text-sm font-medium text-stone-800 underline">
-            Brand voice
-          </Link>
-          <Link href={`/learning?creator=${creatorId}`} className="text-sm font-medium text-stone-800 underline">
-            What it has learned
-          </Link>
-          {testingTools && creatorId !== "studio" && (
-            <Button variant="quiet" onClick={() => void removeCreator()}>
-              Delete this creator
-            </Button>
-          )}
-        </div>
-        {testingTools && (
+  const studioLinks = (
+    <section className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
+      <h2 className="text-base font-semibold text-stone-900">Make drafts sound like you</h2>
+      <p className="mt-1 text-sm text-stone-600">
+        Optional. Show the companion how your studio writes, and see what it has picked up from your feedback.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {(testingTools || creators.length > 1) && (
+          <>
+            <label htmlFor="creator" className="text-sm font-medium text-stone-800">
+              Working as
+            </label>
+            <select
+              id="creator"
+              className="min-h-11 rounded-md border border-stone-300 bg-white px-2 text-sm sm:min-h-9"
+              value={creatorId}
+              onChange={(event) => choose(event.target.value)}
+            >
+              {creators.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                  {c.fictional ? " (fictional)" : ""}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+        <LinkButton href={`/studio?creator=${creatorId}`}>Brand voice</LinkButton>
+        <LinkButton href={`/learning?creator=${creatorId}`}>What it has learned</LinkButton>
+        {testingTools && creatorId !== "studio" && (
+          <Button variant="quiet" onClick={() => void removeCreator()}>
+            Delete this creator
+          </Button>
+        )}
+      </div>
+      {testingTools && (
         <p className="mt-2 text-xs text-stone-500">
           Each creator has their own brand voice and learned preferences; nothing is shared between creators.
           {creator?.fictional && " This is an invented profile for testing: results with it are provisional."}
         </p>
-        )}
-        {testingTools && (
+      )}
+      {testingTools && (
         <form onSubmit={addCreator} className="mt-3 flex flex-col gap-2 sm:flex-row">
           <input
             className={inputClass}
@@ -205,19 +206,64 @@ export function ProjectList() {
             Add fictional creator
           </Button>
         </form>
-        )}
-      </section>
-
-      {transcription?.hosted && (
-        <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
-          <p className="text-sm font-medium text-stone-800">Voice notes</p>
-          <p className="mt-1 text-xs text-stone-500">
-            {transcription.transcription.active === "elevenlabs"
-              ? "Recordings are transcribed by ElevenLabs, a cloud service. The app asks ElevenLabs to delete each one straight away; copies can stay in its backups for up to 30 days. Keep each recording to about three minutes."
-              : "Voice notes are not available right now. You can type your notes instead."}
-          </p>
-        </section>
       )}
+    </section>
+  );
+
+  return (
+    <div className="space-y-6 sm:space-y-8">
+      <form onSubmit={create} className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
+        <label htmlFor="project-name" className="mb-1 block text-lg font-semibold text-stone-900">
+          Start a wedding project
+        </label>
+        <p className="mb-3 text-sm text-stone-600">Name it after the couple, so you can find it later.</p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            id="project-name"
+            className={inputClass}
+            placeholder="For example: Maya and Jordan, October 2026"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={120}
+          />
+          <Button type="submit" variant="primary" disabled={!name.trim() || busy} className="shrink-0">
+            {busy ? "Creating…" : "Create project"}
+          </Button>
+        </div>
+      </form>
+
+      {error && (
+        <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+          {error}
+        </p>
+      )}
+
+      <div>
+        <h2 className="mb-3 text-lg font-semibold text-stone-900">Your projects</h2>
+        {shown === null && !error && <Hint>Loading projects…</Hint>}
+        {shown?.length === 0 && <Hint>No projects yet. Start one above.</Hint>}
+        <ul className="space-y-2">
+          {shown?.map((project) => (
+            <li key={project.id} className="flex items-stretch gap-1">
+              <Link
+                href={`/projects/${project.id}`}
+                className="flex min-h-14 min-w-0 flex-1 flex-col justify-center rounded-lg border border-stone-200 bg-white px-4 py-3 hover:border-stone-400 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+              >
+                <span className="truncate font-medium text-stone-900">{project.name}</span>
+                <span className="shrink-0 text-sm text-stone-500">
+                  {project.photoCount} {project.photoCount === 1 ? "photo" : "photos"} · updated{" "}
+                  {new Date(project.updatedAt).toLocaleDateString()}
+                </span>
+              </Link>
+              <Button variant="quiet" aria-label={`Delete ${project.name}`} onClick={() => void removeProject(project)}>
+                Delete
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {studioLinks}
 
       {transcription && !transcription.hosted && (
         <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
@@ -255,56 +301,6 @@ export function ProjectList() {
           </p>
         </section>
       )}
-
-      <form onSubmit={create} className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
-        <label htmlFor="project-name" className="mb-2 block text-lg font-semibold text-stone-900">
-          Start a wedding project
-        </label>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            id="project-name"
-            className={inputClass}
-            placeholder="For example: Maya and Jordan, October 2026"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            maxLength={120}
-          />
-          <Button type="submit" variant="primary" disabled={!name.trim() || busy} className="shrink-0">
-            {busy ? "Creating…" : "Create project"}
-          </Button>
-        </div>
-      </form>
-
-      {error && (
-        <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
-          {error}
-        </p>
-      )}
-
-      <div>
-        <h2 className="mb-3 text-lg font-semibold text-stone-900">Your projects</h2>
-        {shown === null && !error && <Hint>Loading projects…</Hint>}
-        {shown?.length === 0 && <Hint>No projects for this creator yet. Create one above to begin.</Hint>}
-        <ul className="space-y-2">
-          {shown?.map((project) => (
-            <li key={project.id} className="flex items-stretch gap-2">
-              <Link
-                href={`/projects/${project.id}`}
-                className="flex flex-1 items-center justify-between rounded-lg border border-stone-200 bg-white px-4 py-3 hover:border-stone-400"
-              >
-                <span className="font-medium text-stone-900">{project.name}</span>
-                <span className="text-sm text-stone-500">
-                  {project.photoCount} {project.photoCount === 1 ? "photo" : "photos"} · updated{" "}
-                  {new Date(project.updatedAt).toLocaleDateString()}
-                </span>
-              </Link>
-              <Button variant="quiet" aria-label={`Delete ${project.name}`} onClick={() => void removeProject(project)}>
-                Delete
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </div>
     </div>
   );
 }

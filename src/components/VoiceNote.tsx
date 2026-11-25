@@ -257,6 +257,9 @@ export function VoiceNote({
             </li>
             <li>The ElevenLabs account for this app is set so recordings are not used to train its models.</li>
             <li>Avoid saying anything you would not want a third party to hold. You can always type instead.</li>
+            <OnlyWhen hosted>
+              <li>Keep each recording to about three minutes. Longer ones are too large to send.</li>
+            </OnlyWhen>
           </ul>
           <div className="flex flex-wrap gap-2 pt-1">
             <Button variant="primary" onClick={acceptNotice}>

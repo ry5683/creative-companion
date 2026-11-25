@@ -3,11 +3,13 @@ import { readPhoto, removePhoto } from "@/lib/store";
 
 type Context = { params: Promise<{ id: string; photoId: string }> };
 
-export const GET = handle(async (_request: Request, { params }: Context) => {
+/** ?size=thumb returns the small on-screen version when the photo has one. */
+export const GET = handle(async (request: Request, { params }: Context) => {
   const { id, photoId } = await params;
-  const { bytes, photo } = await readPhoto(id, photoId);
+  const size = new URL(request.url).searchParams.get("size") === "thumb" ? "thumb" : "full";
+  const { bytes, mimeType } = await readPhoto(id, photoId, size);
   return new Response(new Uint8Array(bytes), {
-    headers: { "Content-Type": photo.mimeType, "Cache-Control": "private, max-age=3600" },
+    headers: { "Content-Type": mimeType, "Cache-Control": "private, max-age=3600" },
   });
 });
 
