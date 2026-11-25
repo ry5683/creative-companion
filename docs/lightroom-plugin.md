@@ -38,7 +38,8 @@ For a local tester build, set the companion address in Plug-in Manager to
 ## Before the first use (founder, once)
 
 The sign-in email must include the code. In Supabase: Authentication >
-Emails > Templates > Magic Link, add this line under the link:
+Emails > Templates > Magic Link, add this line under the link (done on
+the live project, 2026-11-25):
 
     Or enter this code in Lightroom: {{ .Token }}
 

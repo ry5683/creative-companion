@@ -3,7 +3,7 @@
 The working record for finishing V1. Update it at each milestone so the next
 session can continue from here. No secrets in this file.
 
-Last updated: 2026-11-24
+Last updated: 2026-11-25
 
 ## Plan
 
@@ -93,7 +93,7 @@ Set up by the founder, checked from here where possible:
 | Domain `creative-companion.app` | Bought at Hostinger; DNS at Hostinger | Public DNS lookup |
 | Email: Resend with custom SMTP in Supabase | Domain verified (DKIM, SPF via `send`/`rsend`, DMARC `p=none`) | A real sign-in email reached the founder's inbox (not spam) |
 | Supabase: new sign-ups off | Done | `/auth/v1/settings` reports `disable_signup: true` |
-| Supabase: magic-link template (`token_hash` style) | Saved | Not checkable from outside; used by the first real sign-in |
+| Supabase: magic-link template (`token_hash` style, plus the Lightroom code line `{{ .Token }}`) | Saved; code line added 2026-11-25 | Founder received a real email showing the code, and its link signed in (2026-11-25) |
 | Supabase: Site URL and `/auth/confirm` redirect | Saved | `e2e:hosted` sign-in links work |
 | Anthropic: Hosted ($50/month) and Testers ($20/month) workspaces, one key each | Done | Founder's screenshots |
 | ElevenLabs: plan, key, training opt-out | Done | Screenshot: "Improve the models" is off |

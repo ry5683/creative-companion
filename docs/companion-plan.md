@@ -8,8 +8,8 @@ by the 25 live checks. **Phase 2 is built and deployed** (PR #45, live
 checks 35/35 including 10 for the plugin), with sign-in by emailed code
 instead of a pairing code, so the website still never holds the secret key
 (founder's choice, 2026-11-25; see `docs/lightroom-plugin.md`). The plugin
-has not yet run inside Lightroom Classic, and the Supabase Magic Link
-template still needs the `{{ .Token }}` line. **Phase 3 is built and
+has not yet run inside Lightroom Classic. The Supabase Magic Link template
+now includes the code (checked with a real email, 2026-11-25). **Phase 3 is built and
 deployed** (PR #46): a DaVinci Resolve Studio script that sends a timeline
 (clips, marker notes, up to 12 stills) to a wedding; tested against a fake
 Resolve, not yet run inside Resolve (see `docs/resolve-script.md`). No
