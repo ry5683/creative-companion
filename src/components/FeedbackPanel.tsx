@@ -223,7 +223,7 @@ export function FeedbackPanel({ project, actions, kind }: { project: Project; ac
 
   return (
     <div className="mt-5 rounded-lg border border-stone-200 bg-stone-50 p-3 sm:p-4">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-stone-900">Suggest changes</h3>
         <Button variant="quiet" aria-expanded onClick={() => setOpen(false)}>
           Close

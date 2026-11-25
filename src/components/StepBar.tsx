@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import type { Project } from "@/lib/types";
 import { useHosted } from "@/lib/useHosted";
 
@@ -34,15 +35,28 @@ function steps(project: Project): Step[] {
  */
 export function StepBar({ project }: { project: Project }) {
   const hosted = useHosted();
-  const list = steps(project);
-  const next = list.find((step) => !step.done)?.id;
+  const all = steps(project);
+  const next = all.find((step) => !step.done)?.id;
+  const list = useRef<HTMLOListElement>(null);
+
+  // Bring the next step into view, so on a phone it is never hidden off the edge.
+  useEffect(() => {
+    const target = list.current?.querySelector<HTMLElement>('[aria-current="step"]');
+    const box = list.current;
+    if (!target || !box) return;
+    box.scrollTo({ left: Math.max(0, target.offsetLeft - box.clientWidth / 3), behavior: "smooth" });
+  }, [next]);
   return (
     <nav
       aria-label="Steps"
       className={`sticky ${hosted ? "top-14" : "top-0"} z-[5] -mx-4 border-b border-stone-200 bg-stone-50/95 px-4 py-2 backdrop-blur`}
     >
-      <ol className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
-        {list.map((step, index) => (
+      {/* On a phone the steps scroll sideways; the fade on the right shows there is more. */}
+      <ol
+        ref={list}
+        className="flex gap-1 overflow-x-auto [mask-image:linear-gradient(to_right,black_85%,transparent)] [scrollbar-width:none] sm:[mask-image:none]"
+      >
+        {all.map((step, index) => (
           <li key={step.id} className="shrink-0">
             <a
               href={`#${step.id}`}
