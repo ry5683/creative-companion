@@ -483,6 +483,24 @@ function LightroomBanner({ project }: { project: Project }) {
   if (!session) return null;
   const live = !session.endedAt && activeSession(project) !== null;
   const { seen, picks, uploaded } = sessionCounts(project, session);
+  if (session.source === "resolve") {
+    const clips = session.photos.length;
+    return (
+      <section className="glass flex items-center gap-3 rounded-2xl p-3 sm:p-4" aria-label="Resolve timeline">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/80 text-xs font-bold text-orange-700">
+          Rv
+        </span>
+        <div className="min-w-0 text-sm">
+          <p className="truncate font-medium text-stone-900">
+            From your Resolve timeline{session.timeline ? ` “${session.timeline}”` : ""}
+          </p>
+          <p className="text-stone-600">
+            {clips} {clips === 1 ? "clip" : "clips"} · {uploaded} {uploaded === 1 ? "still" : "stills"} here
+          </p>
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="glass flex items-center gap-3 rounded-2xl p-3 sm:p-4" aria-label="Lightroom session">
       <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${live ? "bg-sky-600 text-white" : "bg-white/80 text-sky-700"}`}>

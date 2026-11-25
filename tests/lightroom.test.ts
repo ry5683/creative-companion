@@ -15,7 +15,7 @@ describe("Lightroom sessions", () => {
   it("keeps only what each photo says, within limits", () => {
     expect(readLightroomPhoto({ lrId: "../etc" })).toBeNull();
     expect(
-      readLightroomPhoto({ lrId: "A1-b2", rating: 9, pick: "maybe", label: "Pink", keywords: ["vows", 3, ""], seconds: -4, caption: " Vows " }),
+      readLightroomPhoto({ lrId: "A1-b2", rating: 9, pick: "maybe", label: "Plaid", keywords: ["vows", 3, ""], seconds: -4, caption: " Vows " }),
     ).toEqual({
       lrId: "A1-b2",
       name: "",
@@ -92,6 +92,26 @@ describe("Lightroom sessions", () => {
     expect(buildContext(current)).toContain("LIGHTROOM SESSION");
     // The photographer's own words in Lightroom are enough to write from.
     expect(hasMaterial(current)).toBe(true);
+  });
+
+  it("a Resolve timeline gives the AI its clips in order with the marker notes, and marks which still came from which clip", async () => {
+    const project = await createProject("Ana and Theo");
+    await addPhoto(project.id, { bytes: PHOTO_BYTES, mimeType: "image/jpeg", originalName: "rv.jpg" }, undefined, "rv-m-2-86640");
+    const { session } = await startSession(project.id, { source: "resolve", timeline: "Highlight" });
+    expect(session.source).toBe("resolve");
+    await updateSession(project.id, session.id, {
+      seen: 2,
+      photos: [
+        photo("rv-m-1-86400", { pick: "pick", label: "orange", caption: "Theo laughs mid-vow", title: "Vows", seconds: 10 }),
+        photo("rv-m-2-86640", { caption: "First dance", seconds: 20 }),
+      ],
+    });
+    const text = buildSessionContext(await getProject(project.id));
+    expect(text).toContain('DAVINCI RESOLVE TIMELINE (the video the photographer edited: "Highlight"');
+    expect(text).toContain("1. 10 s; flagged; marker names: Vows; marker notes: Theo laughs mid-vow");
+    expect(text).toContain("2. 20 s (still attached as P1); marker notes: First dance");
+    expect(text).not.toContain("LIGHTROOM SESSION");
+    expect(text).not.toContain("orange");
   });
 
   it("the route starts, updates and stops a session", async () => {
