@@ -88,7 +88,7 @@ export function PhotosSection({
               <input
                 className={inputClass}
                 aria-label={`Description for photo ${index + 1}`}
-                placeholder={`Who is in photo ${index + 1}?`}
+                placeholder="Who is in it?"
                 value={photo.description}
                 maxLength={500}
                 onChange={(event) => {
