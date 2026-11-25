@@ -1,7 +1,11 @@
 # Creative Companion V1: the companion beside Lightroom
 
 Plan approved by the founder on 2026-11-24, with the decisions recorded
-below. Phase 1 is being built. No secrets in this file.
+below. **Phase 1 is built and live** (PRs #41 look and layout, #42 writing
+and photo verdicts with photo re-picks and blog photos, #43 TikTok Reel
+script, #44 voice commands and privacy page), checked on the live site and
+by the 25 live checks. Phase 2 started on 2026-11-25. No secrets in this
+file.
 
 ## The vision, in one paragraph
 
@@ -214,8 +218,10 @@ version 21.1. Options:
    requests per wedding low: the story then one request per draft, photo
    re-picks only on "no", and spoken commands parsed without an extra AI
    request where the wording is simple (yes/no/writing/photos).
-5. **Video in V1: yes.** Which editor is still to be confirmed (Resolve
-   Studio, Resolve free, Premiere).
+5. **Video in V1: yes, in DaVinci Resolve Studio** (the paid edition),
+   the major version before the current one. Its scripting interface is
+   available in Studio, so phase 3 can read the timeline the same way phase 2
+   reads Lightroom.
 6. **Phase 2 privacy change: approved.** The plug-in may record editing
    activity during a session the photographer starts, and upload small copies
    of picked photos. The privacy page is updated before it ships.
