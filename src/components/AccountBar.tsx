@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { Button } from "./ui";
@@ -13,13 +13,12 @@ import { Button } from "./ui";
 export function AccountBar() {
   const [email, setEmail] = useState<string | null>(null);
   const router = useRouter();
-  const pathname = usePathname();
 
   useEffect(() => {
     api<{ hosted: boolean; email?: string | null }>("/api/auth/me")
       .then((me) => setEmail(me.email ?? null))
       .catch(() => setEmail(null));
-  }, [pathname]);
+  }, []);
 
   async function signOut() {
     try {
