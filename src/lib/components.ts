@@ -53,6 +53,47 @@ export function slidesText(project: Project): string {
     .join("\n");
 }
 
+/** The blog post's chosen photos, as text, so a yes or no can be recorded against them. */
+export function blogPhotosText(project: Project): string {
+  const ids = project.blog?.photoIds ?? [];
+  return ids
+    .map((id, index) => {
+      const photoIndex = project.photos.findIndex((p) => p.id === id);
+      const description = project.photos[photoIndex]?.description.trim();
+      return `${index + 1}. ${photoIndex >= 0 ? `photo ${photoIndex + 1}` : "a removed photo"}${description ? `: ${description}` : ""}`;
+    })
+    .join("\n");
+}
+
+/** Which parts of a draft are its photos; everything else is its writing. */
+export const PHOTO_PARTS = new Set(["slides", "photos"]);
+export type PartGroup = "writing" | "photos";
+
+export function groupOf(partId: string): PartGroup {
+  return PHOTO_PARTS.has(partId) ? "photos" : "writing";
+}
+
+export type GroupVerdict = "yes" | "no" | "waiting";
+
+/**
+ * Where the writing and the photos of a draft stand: yes when every part in
+ * the group is approved (or the whole draft is), no when any part was turned
+ * down, waiting otherwise. Photos are null for a draft that has none.
+ */
+export function verdicts(project: Project, kind: DraftKind): { writing: GroupVerdict; photos: GroupVerdict | null } {
+  const parts = listComponents(project, kind);
+  const marks = activeMarks(project, kind);
+  const approved = !!project[kind]?.approved;
+  const of = (group: PartGroup): GroupVerdict | null => {
+    const inGroup = parts.filter((p) => groupOf(p.id) === group);
+    if (inGroup.length === 0) return null;
+    if (approved || inGroup.every((p) => marks[p.id]?.verdict === "approved")) return "yes";
+    if (inGroup.some((p) => marks[p.id]?.verdict === "rejected")) return "no";
+    return "waiting";
+  };
+  return { writing: of("writing") ?? "waiting", photos: of("photos") };
+}
+
 export function listComponents(project: Project, kind: DraftKind): DraftComponent[] {
   if (kind === "narrative") {
     const n = project.narrative;
@@ -66,6 +107,7 @@ export function listComponents(project: Project, kind: DraftKind): DraftComponen
     return [
       { id: "title", label: "Title", text: b.title },
       ...sections.map((text, i) => ({ id: `s${i + 1}`, label: sectionLabel(text, i, sections.length), text })),
+      ...(b.photoIds?.length ? [{ id: "photos", label: "Photos", text: blogPhotosText(project) }] : []),
     ];
   }
   const c = project.carousel;

@@ -11,7 +11,7 @@ export function carouselContent(c: CarouselContent): CarouselContent {
 }
 
 export function blogContent(b: BlogContent): BlogContent {
-  return { title: b.title, body: b.body };
+  return { title: b.title, body: b.body, ...(b.photoIds ? { photoIds: b.photoIds } : {}) };
 }
 
 /** True when the photographer has changed the AI's original text. */
@@ -48,7 +48,12 @@ export function carouselToText(project: Project): string {
 
 export function blogToMarkdown(project: Project): string {
   const b = project.blog;
-  return b ? `# ${b.title}\n\n${b.body}` : "";
+  if (!b) return "";
+  const photos = (b.photoIds ?? [])
+    .map((id) => project.photos.find((p) => p.id === id))
+    .filter((p) => !!p)
+    .map((p, i) => `${i + 1}. ${p.originalName}${p.description.trim() ? ` (${p.description.trim()})` : ""}`);
+  return `# ${b.title}\n\n${b.body}${photos.length ? `\n\nPhotos to use, in order:\n${photos.join("\n")}` : ""}`;
 }
 
 /** One Markdown file containing every approved draft. */

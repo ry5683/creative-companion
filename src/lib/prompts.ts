@@ -113,8 +113,13 @@ Write a blog post draft about this wedding. Cover the whole day as the approved 
 - Aim for 350 to 550 words only if the narrative and details support that much. If they do not, write 150 to 300 words and stop.
 - Do not restate the introduction in the closing section.
 - "title": a specific title using only supplied facts.
-- "body": Markdown with two to five "## " subheadings.
+- "body": Markdown with two to five "## " subheadings.${
+    project.photos.length > 0
+      ? `
+- "photos": the labels of ${Math.min(3, project.photos.length)} to ${Math.min(6, project.photos.length)} photos to show with the post, in the order they should appear, chosen so they follow the day as the post tells it. Choose them from the attached images; do not describe them in the text.`
+      : ""
+  }
 
 FORMAT
-{"title":"...","body":"markdown text"}`;
+{"title":"...","body":"markdown text"${project.photos.length > 0 ? ',"photos":["P1"]' : ""}}`;
 }

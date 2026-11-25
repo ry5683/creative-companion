@@ -121,6 +121,8 @@ export interface CarouselDraft extends DraftMeta, CarouselContent {
 export interface BlogContent {
   title: string;
   body: string;
+  /** Photos chosen to go with the post, in order. Older drafts have none. */
+  photoIds?: string[];
 }
 
 export interface BlogDraft extends DraftMeta, BlogContent {

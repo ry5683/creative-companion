@@ -88,7 +88,7 @@ export async function runComparison(options: { projectId: string; provider: AIPr
       const raw = await requestDraft(project, kind, options.provider, styles[arm]);
       const draftText =
         kind === "blog"
-          ? blogToMarkdown({ ...project, blog: { ...parseBlog(raw) } as Project["blog"] })
+          ? blogToMarkdown({ ...project, blog: { ...parseBlog(project, raw) } as Project["blog"] })
           : carouselToText({ ...project, carousel: { ...parseCarousel(project, raw) } as Project["carousel"] });
       const name = `${kind}-${index + 1}`;
       await writeFile(path.join(out, `${name}.md`), `${draftText.trim()}\n`);

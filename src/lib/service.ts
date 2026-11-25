@@ -111,9 +111,26 @@ export function parseCarousel(project: Project, raw: string): CarouselContent {
   return content;
 }
 
-export function parseBlog(raw: string): BlogContent {
+/** Photo labels ("P3") to photo ids, keeping order, dropping unknown and repeated ones. */
+export function readPhotoLabels(project: Project, value: unknown, max = 12): string[] {
+  if (!Array.isArray(value)) return [];
+  const labels = buildLabels(project);
+  const ids: string[] = [];
+  for (const label of value) {
+    const id = typeof label === "string" ? labels.photos.get(label.trim()) : undefined;
+    if (id && !ids.includes(id)) ids.push(id);
+  }
+  return ids.slice(0, max);
+}
+
+export function parseBlog(project: Project, raw: string): BlogContent {
   const parsed = parseJson(raw);
-  const content = { title: text(parsed.title, 300).trim(), body: text(parsed.body, 20000).trim() };
+  const photoIds = readPhotoLabels(project, parsed.photos, 6);
+  const content: BlogContent = {
+    title: text(parsed.title, 300).trim(),
+    body: text(parsed.body, 20000).trim(),
+    ...(photoIds.length ? { photoIds } : {}),
+  };
   if (!content.body) {
     throw new AppError(502, "AI_UNREADABLE", "The AI returned an empty blog draft. Try generating again.");
   }
@@ -175,8 +192,8 @@ export async function requestDraft(
     kind,
     system: SYSTEM_PROMPT,
     user: style ? `${base}\n\n${style}` : base,
-    // The blog is written from the approved narrative, so it needs no images.
-    images: kind === "blog" ? [] : await loadImages(project),
+    // Every draft sees the photos: the blog post chooses some to go with it.
+    images: await loadImages(project),
     project,
     narrative: kind === "narrative" ? undefined : narrative,
   });
@@ -229,7 +246,7 @@ export async function generateDraft(
         narrativeSnapshot: narrative,
       };
     } else {
-      const content = parseBlog(raw);
+      const content = parseBlog(project, raw);
       current.blog = { ...meta, ...content, generated: { ...content }, narrativeSnapshot: narrative };
     }
   });
