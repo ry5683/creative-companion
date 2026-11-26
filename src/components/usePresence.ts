@@ -10,17 +10,17 @@ import { useEffect, useState } from "react";
  */
 export function usePresence(show: boolean, exitMs: number): { mounted: boolean; leaving: boolean } {
   const [rendered, setRendered] = useState(show);
-  const [previous, setPrevious] = useState(show);
-  if (show !== previous) {
-    setPrevious(show);
-    if (show) setRendered(true);
-  }
+  if (show && !rendered) setRendered(true);
+  // Only hide something that is actually on screen. Setting `rendered` to
+  // false when it already is leaves a no-op update queued in React, which a
+  // later render replays after the open above and unmounts the thing at
+  // once, so it can never animate out.
   useEffect(() => {
-    if (show) return;
-    const still = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (show || !rendered) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const timer = setTimeout(() => setRendered(false), still ? 0 : exitMs);
     return () => clearTimeout(timer);
-  }, [show, exitMs]);
+  }, [show, rendered, exitMs]);
   return { mounted: show || rendered, leaving: !show && rendered };
 }
 

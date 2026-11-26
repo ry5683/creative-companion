@@ -338,9 +338,20 @@ body {
 .cc-rise {
   animation: cc-rise-in 450ms var(--ease-arrive) both;
 }
-/* …and leaves the same way, a little faster. */
+/*
+ * …and leaves the same way, a little faster. Each close has its own
+ * keyframes rather than its open played in reverse: swapping a class that
+ * keeps the same animation name doesn't restart the animation, so a
+ * reversed open would jump straight to its end and snap shut.
+ */
 .cc-sink {
-  animation: cc-rise-in 280ms var(--ease-leave) reverse both;
+  animation: cc-sink-out 280ms var(--ease-leave) both;
+}
+@keyframes cc-sink-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 @keyframes cc-rise-in {
   from {
@@ -367,7 +378,17 @@ body {
   animation: cc-unfold 550ms var(--ease-move) both;
 }
 .cc-fold {
-  animation: cc-unfold 400ms var(--ease-move) reverse both;
+  animation: cc-fold 400ms var(--ease-move) both;
+}
+@keyframes cc-fold {
+  from {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
 }
 @keyframes cc-unfold {
   from {
@@ -385,7 +406,13 @@ body {
   animation: cc-pop 450ms var(--ease-arrive) both;
 }
 .cc-pop-out {
-  animation: cc-pop 250ms var(--ease-leave) reverse both;
+  animation: cc-pop-away 250ms var(--ease-leave) both;
+}
+@keyframes cc-pop-away {
+  to {
+    opacity: 0;
+    transform: scale(0.6);
+  }
 }
 @keyframes cc-pop {
   from {
@@ -429,7 +456,13 @@ body {
   animation: cc-menu 160ms var(--ease-arrive) both;
 }
 .cc-menu-out {
-  animation: cc-menu 120ms var(--ease-leave) reverse both;
+  animation: cc-menu-close 120ms var(--ease-leave) both;
+}
+@keyframes cc-menu-close {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
 }
 @keyframes cc-menu {
   from {
@@ -447,7 +480,12 @@ body {
   animation: cc-sheet 450ms var(--ease-arrive) both;
 }
 .cc-sheet-out {
-  animation: cc-sheet 300ms var(--ease-leave) reverse both;
+  animation: cc-sheet-away 300ms var(--ease-leave) both;
+}
+@keyframes cc-sheet-away {
+  to {
+    transform: translateX(100%);
+  }
 }
 @keyframes cc-sheet {
   from {
@@ -461,7 +499,12 @@ body {
   animation: cc-appear 450ms var(--ease-arrive) both;
 }
 .cc-shade-out {
-  animation: cc-appear 300ms var(--ease-leave) reverse both;
+  animation: cc-fade-away 300ms var(--ease-leave) both;
+}
+@keyframes cc-fade-away {
+  to {
+    opacity: 0;
+  }
 }
 
 /* A new pick just arrived from your editor. */
