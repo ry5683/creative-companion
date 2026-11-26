@@ -5,6 +5,7 @@ import { api } from "@/lib/client";
 import { describeMicrophoneError, pickRecordingType } from "@/lib/recording";
 import { MicIcon } from "./icons";
 import { Button } from "./ui";
+import { usePresence } from "./usePresence";
 
 /** Commands are short; recording stops by itself after this long. */
 const MAX_COMMAND_SECONDS = 15;
@@ -42,6 +43,11 @@ export function VoiceBar({
   const [stage, setStage] = useState<Stage>("idle");
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // The notice and any error rise in and sink away; a leaving error keeps its words.
+  const noticeBox = usePresence(stage === "notice", 280);
+  const errorBox = usePresence(error !== null, 280);
+  const [shownError, setShownError] = useState(error);
+  if (error !== null && error !== shownError) setShownError(error);
   const [seconds, setSeconds] = useState(0);
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -155,8 +161,12 @@ export function VoiceBar({
 
   return (
     <div className="sticky bottom-3 z-10 space-y-2">
-      {stage === "notice" && (
-        <div className="glass space-y-2 rounded-2xl p-4 text-sm text-stone-800" role="group" aria-label="Before you speak">
+      {noticeBox.mounted && (
+        <div
+          className={`${noticeBox.leaving ? "cc-sink pointer-events-none" : "cc-rise"} glass space-y-2 rounded-2xl p-4 text-sm text-stone-800`}
+          role="group"
+          aria-label="Before you speak"
+        >
           <p className="font-medium">Before you speak</p>
           <p>
             What you say is sent to ElevenLabs to be turned into text, then the app asks ElevenLabs to delete it. Its
@@ -173,9 +183,12 @@ export function VoiceBar({
           </div>
         </div>
       )}
-      {error && (
-        <p role="alert" className="flex items-start justify-between gap-2 rounded-xl border border-red-200 bg-red-50/95 px-3 py-2 text-sm text-red-900">
-          <span>{error}</span>
+      {errorBox.mounted && shownError && (
+        <p
+          role="alert"
+          className={`${errorBox.leaving ? "cc-sink" : "cc-rise"} flex items-start justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900`}
+        >
+          <span>{shownError}</span>
           <button type="button" className="shrink-0 font-medium underline" onClick={() => setError(null)}>
             Dismiss
           </button>
@@ -188,19 +201,26 @@ export function VoiceBar({
           disabled={disabled || busy}
           aria-pressed={listening}
           aria-label={listening ? "Stop listening" : "Speak a command"}
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-md transition disabled:opacity-50 ${
-            listening ? "bg-red-600 text-stone-50" : "accent-gradient"
+          className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-md border transition-colors duration-300 disabled:opacity-50 ${
+            listening ? "border-stone-300 bg-stone-100 text-stone-700" : "accent-gradient border-transparent"
           }`}
         >
-          {listening ? <span className="h-3.5 w-3.5 rounded-sm bg-surface" /> : <MicIcon className="h-5 w-5" />}
+          {/* While listening, a small red stop square sits inside a quiet button. */}
+          {listening ? (
+            <span key="stop" className="cc-pop-in h-3 w-3 rounded-xs bg-red-600" aria-hidden />
+          ) : (
+            <span key="mic" className="cc-pop-in">
+              <MicIcon className="h-5 w-5" />
+            </span>
+          )}
         </button>
         {listening ? (
-          <p className="flex flex-1 items-center gap-2 text-sm text-stone-800" role="status">
+          <p key="listening" className="cc-rise flex flex-1 items-center gap-2 text-sm text-stone-800" role="status">
             <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-red-600" aria-hidden />
             Listening… tap to stop ({MAX_COMMAND_SECONDS - seconds}s)
           </p>
         ) : busy ? (
-          <p className="flex-1 text-sm text-stone-600" role="status">
+          <p key={stage} className="cc-rise flex-1 text-sm text-stone-600" role="status">
             {stage === "starting" ? "Waiting for the microphone…" : "Turning that into text…"}
           </p>
         ) : (
@@ -210,7 +230,8 @@ export function VoiceBar({
             </label>
             <input
               id="command"
-              className="min-w-0 flex-1 bg-transparent px-1 text-base text-stone-900 placeholder:text-stone-500 focus:outline-none sm:text-sm"
+              key="command"
+              className="cc-appear-now min-w-0 flex-1 bg-transparent px-1 text-base text-stone-900 placeholder:text-stone-500 focus:outline-none sm:text-sm"
               placeholder="Say or type: yes to the writing, no to the photos"
               value={typed}
               maxLength={300}
@@ -218,7 +239,7 @@ export function VoiceBar({
               onChange={(event) => setTyped(event.target.value)}
             />
             {typed.trim() && (
-              <Button type="submit" variant="primary" disabled={disabled} className="shrink-0">
+              <Button type="submit" variant="primary" disabled={disabled} className="cc-pop-in shrink-0">
                 Go
               </Button>
             )}

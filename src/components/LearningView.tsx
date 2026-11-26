@@ -140,12 +140,12 @@ export function LearningView() {
         </Link>
         <h1 className="text-2xl font-semibold tracking-tight text-stone-900">What it has learned</h1>
         {data.creator.id === "studio" && !data.creator.fictional ? (
-          <p className="text-stone-600">
+          <p className="cc-rise text-stone-600">
             What the companion has picked up from your feedback, used for your future shoots. Facts about one shoot
             stay on that shoot and are not listed here.
           </p>
         ) : (
-          <p className="text-stone-600">
+          <p className="cc-rise text-stone-600">
             For {data.creator.name}
             {data.creator.fictional ? " (fictional)" : ""}. Only this creator&apos;s feedback is here, and it is used only
             for this creator&apos;s shoots. Facts about a shoot stay on that shoot and are not listed here.
@@ -154,7 +154,7 @@ export function LearningView() {
       </header>
 
       {error && (
-        <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+        <p role="alert" className="cc-rise rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
           {error}
         </p>
       )}
@@ -166,14 +166,14 @@ export function LearningView() {
             different shoots also show up here as tentative, for you to confirm or forget.
           </Hint>
         ) : (
-          <ul className="space-y-3">
+          <ul className="cc-rise space-y-3">
             {active.map((p) => (
               <PreferenceRow key={`${p.id}:${p.updatedAt}`} preference={p} onChange={(body) => change(p.id, body)} />
             ))}
           </ul>
         )}
         {retired.length > 0 && (
-          <details className="mt-4">
+          <details className="cc-rise mt-4">
             <summary className="cursor-pointer text-sm font-medium text-stone-700">Not in use ({retired.length})</summary>
             <ul className="mt-3 space-y-3">
               {retired.map((p) => (
@@ -220,7 +220,7 @@ export function LearningView() {
           </div>
         </dl>
         {data.metrics.shoots.length > 0 && (
-          <div className="mt-4 overflow-x-auto">
+          <div className="cc-rise mt-4 overflow-x-auto">
           <table className="w-full min-w-[32rem] text-left text-sm">
             <thead className="text-xs text-stone-500">
               <tr>

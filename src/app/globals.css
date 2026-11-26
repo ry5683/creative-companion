@@ -18,6 +18,8 @@
  */
 
 @theme {
+  /* Panels, cards, menus and the top bar: solid, never see-through. */
+  --color-surface: var(--surface-color);
   --font-sans: var(--font-albert), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, Menlo, monospace;
 
@@ -56,7 +58,6 @@
   --shadow-edge: 0 0 #0000;
   --shadow-inset: inset 0 1px 3px rgb(20 20 20 / 0.12);
 
-  --color-surface: var(--surface-color);
   --color-accent-50: var(--peri-tint);
   --color-accent-100: #e0e4ff;
   --color-accent-500: var(--peri);
@@ -397,6 +398,15 @@ body {
   }
 }
 
+/* A small control swaps in place (mic and stop, a Go button). */
+.cc-pop-in {
+  animation: cc-pop 300ms var(--ease-arrive) both;
+}
+/* Something swaps in place right after you act (a field coming back). */
+.cc-appear-now {
+  animation: cc-appear 300ms var(--ease-arrive) both;
+}
+
 /* Something new replaces something else in place (a finished draft after "Writing…"). */
 [data-settled] .cc-appear {
   animation: cc-appear 400ms var(--ease-arrive) both;
@@ -657,6 +667,20 @@ body {
   to {
     translate: 0;
   }
+}
+
+/*
+ * Every control responds smoothly: colours, borders and shadows ease
+ * instead of flipping, and a button gives a small press when tapped, so you
+ * know it registered.
+ */
+:where(a, button, input, textarea, select, summary, label, [role="tab"], [role="menuitem"]) {
+  transition-property: color, background-color, border-color, opacity, box-shadow, transform, outline-color;
+  transition-duration: 180ms;
+  transition-timing-function: var(--ease-move);
+}
+:where(button, [role="tab"], [role="menuitem"]):not(:disabled):active {
+  transform: scale(0.97);
 }
 
 /*

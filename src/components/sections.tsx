@@ -12,7 +12,7 @@ import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
 import { BlogIcon, CheckIcon, CopyIcon, MicIcon, PartsIcon, PhotoStackIcon, ReelIcon, RetryIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
 import { Collapsible, CompanionLine, Disclosure, Menu } from "./brand";
-import { usePresence } from "./usePresence";
+import { useLeavingList, usePresence } from "./usePresence";
 import { StoredWhere } from "./PrivacyNote";
 import { Badge, Button, Card, GrowingTextarea, Hint, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
@@ -39,6 +39,8 @@ export function PhotosSection({
   actions,
   onError,
 }: SectionProps & { onError: (message: string) => void }) {
+  // Photos you remove fade out instead of vanishing.
+  const photoRows = useLeavingList(project.photos, (photo) => photo.id);
   const input = useRef<HTMLInputElement>(null);
   const remaining = MAX_PHOTOS - project.photos.length;
 
@@ -70,9 +72,13 @@ export function PhotosSection({
         data, and stored only <StoredWhere />.
       </Hint>
       {project.photos.length > 0 && (
-        <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {project.photos.map((photo, index) => (
-            <li key={photo.id} className="cc-slide-in space-y-2" style={{ animationDelay: `${Math.min(index % 8, 7) * 140}ms` }}>
+        <ul className="cc-rise mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {photoRows.map(({ item: photo, key, leaving }, index) => (
+            <li
+              key={key}
+              className={`${leaving ? "cc-sink pointer-events-none" : "cc-slide-in"} space-y-2`}
+              style={{ animationDelay: leaving ? undefined : `${Math.min(index % 8, 7) * 140}ms` }}
+            >
               {/* Local, user-uploaded images served by this app's own API. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -136,6 +142,9 @@ export function PhotosSection({
 const SUGGESTED_LABELS = ["Client", "Date", "Location", "Venue", "Event", "Planner"];
 
 export function ContextSection({ project, actions }: SectionProps) {
+  // Details and notes you remove fade out; new ones rise in.
+  const detailRows = useLeavingList(project.details, (detail) => detail.id);
+  const noteRows = useLeavingList(project.notes, (note) => note.id);
   const setDetails = (details: Project["details"]) =>
     actions.edit({ details: details.map(({ id, label, value }) => ({ id, label, value })) }, (draft) => {
       draft.details = details;
@@ -170,8 +179,8 @@ export function ContextSection({ project, actions }: SectionProps) {
           </div>
           <Hint>Facts you are sure of. Drafts may state these and nothing else as fact.</Hint>
           <ul className="mt-3 space-y-2">
-            {project.details.map((detail, index) => (
-              <li key={detail.id} className="flex items-start gap-1 sm:gap-2">
+            {detailRows.map(({ item: detail, key, leaving }, index) => (
+              <li key={key} className={`${leaving ? "cc-sink pointer-events-none" : "cc-rise"} flex items-start gap-1 sm:gap-2`}>
                 <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row">
                 <input
                   className={`${inputClass} sm:w-1/3`}
@@ -233,10 +242,10 @@ export function ContextSection({ project, actions }: SectionProps) {
           </div>
           <Hint>What you remember, why you chose these frames, what the photos alone do not show.</Hint>
           <ul className="mt-3 space-y-2">
-            {project.notes.map((note, index) => (
-              <li key={note.id} className="flex gap-2">
+            {noteRows.map(({ item: note, key, leaving }, index) => (
+              <li key={key} className={`${leaving ? "cc-sink pointer-events-none" : "cc-rise"} flex gap-2`}>
                 {note.source === "voice" && (
-                  <span className="mt-2 shrink-0 text-xs font-medium text-sky-800" title="Transcribed from your voice note">
+                  <span className="cc-rise mt-2 shrink-0 text-xs font-medium text-sky-800" title="Transcribed from your voice note">
                     Spoken
                   </span>
                 )}
@@ -261,7 +270,7 @@ export function ContextSection({ project, actions }: SectionProps) {
             ))}
           </ul>
           {!project.notes.some((n) => n.text.trim()) && (
-            <p className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <p className="cc-rise mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
               Without a note in your own words, drafts can only describe what is visible in the photos. Two or three
               sentences here make the biggest difference.
             </p>
@@ -330,13 +339,17 @@ export function CopyButton({ getText, onCopied }: { getText: () => string; onCop
         }
       }}
     >
-      {copied ? "Copied" : "Copy"}
+      <span key={copied ? "copied" : "copy"} className="cc-appear-now">
+        {copied ? "Copied" : "Copy"}
+      </span>
     </Button>
   );
 }
 
 function UnconfirmedList({ project, actions, flags }: SectionProps & { flags: Flag[] }) {
-  if (flags.length === 0) return null;
+  // Names you confirm or dismiss fade out of the list.
+  const rows = useLeavingList(flags, (flag) => `${flag.kind}:${flag.phrase}`);
+  if (rows.length === 0) return null;
   return (
     <div className="mt-3 space-y-2">
       <CompanionLine>
@@ -347,10 +360,10 @@ function UnconfirmedList({ project, actions, flags }: SectionProps & { flags: Fl
         If one is made up, edit it out. If it is true, confirm it. If it is not a fact, ignore it.
       </p>
       <ul className="flex flex-wrap gap-2">
-        {flags.map((flag) => (
+        {rows.map(({ item: flag, key, leaving }) => (
           <li
-            key={`${flag.kind}:${flag.phrase}`}
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-stone-200 bg-surface px-2.5 py-1.5 text-sm"
+            key={key}
+            className={`${leaving ? "cc-sink pointer-events-none" : "cc-rise"} flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-stone-200 bg-surface px-2.5 py-1.5 text-sm`}
           >
             <span className="font-medium text-stone-900">{flag.phrase}</span>
             <button
@@ -647,7 +660,7 @@ function ReviewCard({
       </div>
 
       {v.photos !== null && (
-        <div className="space-y-2">
+        <div className="cc-rise space-y-2">
           {v.photos === "yes" || v.photos === "no" ? (
             answered("photos", v.photos)
           ) : (
@@ -738,7 +751,7 @@ export function StoryCard({
           The story
         </h2>
         {draft && (
-          <span className="flex items-center gap-1.5 text-xs text-stone-500">
+          <span key={approved ? "approved" : "waiting"} className="cc-rise flex items-center gap-1.5 text-xs text-stone-500">
             <StatusDot status={statusOf(project, "narrative")} />
             {approved ? "Approved" : "Waiting for you"}
           </span>
@@ -746,13 +759,13 @@ export function StoryCard({
       </div>
 
       {!draft && !generating && (
-        <div className="mt-3 space-y-3">
+        <div className="cc-rise mt-3 space-y-3">
           <Hint>
             Everything is written from a short story of the shoot, built from your photos and notes. You check it once,
             then the social post, blog post and reel script are written from it.
           </Hint>
           {!hasContext && (
-            <p className="text-sm text-stone-700">
+            <p className="cc-rise text-sm text-stone-700">
               Start by adding photos and a note or two about the shoot.
             </p>
           )}
@@ -771,7 +784,7 @@ export function StoryCard({
       )}
 
       {generating && (
-        <div className="mt-3">
+        <div className="cc-rise mt-3">
           <Writing what="story" />
         </div>
       )}
@@ -791,10 +804,10 @@ export function StoryCard({
               <span className="font-medium text-violet-700">View</span>
             </button>
           ) : (
-            <div className={story.leaving ? "cc-fold" : quietOpen ? undefined : "cc-unfold"} aria-hidden={story.leaving || undefined}>
+            <div className={story.leaving ? "cc-fold" : quietOpen ? "cc-rise" : "cc-unfold"} aria-hidden={story.leaving || undefined}>
               <div>
               {!approved && (
-                <p className="mt-2 text-sm text-stone-600">
+                <p className="cc-rise mt-2 text-sm text-stone-600">
                   Check it reads right. Saying yes writes your social post, blog post and reel script from it.
                 </p>
               )}
@@ -829,7 +842,7 @@ export function StoryCard({
                 </ul>
               </Disclosure>
               {approved && (
-                <Button variant="quiet" className="mt-2" onClick={() => setOpen(false)}>
+                <Button variant="quiet" className="cc-rise mt-2" onClick={() => setOpen(false)}>
                   Hide the story
                 </Button>
               )}
@@ -947,7 +960,7 @@ function CarouselFields({ project, actions }: SectionProps) {
                       className="aspect-square w-full rounded-xs object-cover"
                     />
                   ) : (
-                    <div className="flex aspect-square w-full items-center justify-center rounded-lg border border-dashed border-stone-300 text-xs text-stone-500">
+                    <div className="cc-rise flex aspect-square w-full items-center justify-center rounded-lg border border-dashed border-stone-300 text-xs text-stone-500">
                       No photo
                     </div>
                   )}
@@ -1111,7 +1124,7 @@ function ReelFields({ project, actions }: SectionProps) {
                       className="aspect-[9/16] w-full rounded-xs object-cover"
                     />
                   ) : (
-                    <div className="flex aspect-[9/16] w-full items-center justify-center rounded-lg border border-dashed border-stone-300 text-xs text-stone-500">
+                    <div className="cc-rise flex aspect-[9/16] w-full items-center justify-center rounded-lg border border-dashed border-stone-300 text-xs text-stone-500">
                       No photo
                     </div>
                   )}
@@ -1365,9 +1378,9 @@ export function DraftTabs({
       </div>
 
       {locked ? (
-        <p className="mt-3 px-1 text-sm text-stone-600">Your drafts are written once you say yes to the story.</p>
+        <p className="cc-rise mt-3 px-1 text-sm text-stone-600">Your drafts are written once you say yes to the story.</p>
       ) : (
-        <div id={`panel-${active}`} role="tabpanel" className="mt-3 px-1 pb-1">
+        <div id={`panel-${active}`} role="tabpanel" className="cc-rise mt-3 px-1 pb-1">
           {/* The old draft fades out as the new one slides in after the highlight. */}
           <ViewTransition key={active} enter="cc-pane" exit="cc-pane" default="none">
             <div>

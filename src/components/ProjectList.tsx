@@ -198,13 +198,13 @@ export function ProjectList() {
         )}
       </div>
       {testingTools && (
-        <p className="mt-2 text-xs text-stone-500">
+        <p className="cc-rise mt-2 text-xs text-stone-500">
           Each creator has their own brand voice and learned preferences; nothing is shared between creators.
           {creator?.fictional && " This is an invented profile for testing: results with it are provisional."}
         </p>
       )}
       {testingTools && (
-        <form onSubmit={addCreator} className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <form onSubmit={addCreator} className="cc-rise mt-3 flex flex-col gap-2 sm:flex-row">
           <input
             className={inputClass}
             aria-label="New fictional creator name"
@@ -244,7 +244,7 @@ export function ProjectList() {
       </form>
 
       {error && (
-        <p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+        <p role="alert" className="cc-rise rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
           {error}
         </p>
       )}
@@ -275,7 +275,7 @@ export function ProjectList() {
                     className="h-14 w-14 shrink-0 rounded-xs object-cover"
                   />
                 ) : (
-                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-surface text-stone-400 ring-1 ring-black/5">
+                  <span className="cc-rise flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-surface text-stone-400 ring-1 ring-black/5">
                     <PhotoStackIcon className="h-6 w-6" />
                   </span>
                 )}
@@ -299,7 +299,7 @@ export function ProjectList() {
       {studioLinks}
 
       {transcription && !transcription.hosted && (
-        <section className="glass rounded-2xl p-4 sm:p-5">
+        <section className="cc-rise glass rounded-2xl p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="transcription" className="text-sm font-medium text-stone-800">
               Voice notes are transcribed

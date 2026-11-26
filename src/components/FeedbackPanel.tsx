@@ -104,7 +104,7 @@ function LessonEditor({
         onSave={async (text) => onChange({ ...withText(lesson, text, kind), source: "voice" })}
       />
       {lesson.text.trim() && (
-        <div className="flex flex-wrap items-center gap-2 text-sm text-stone-700">
+        <div className="cc-rise flex flex-wrap items-center gap-2 text-sm text-stone-700">
           <span>This applies to:</span>
           <select
             className="min-h-11 rounded-lg border border-stone-300 bg-surface px-2 text-sm sm:min-h-8"
@@ -152,7 +152,7 @@ function PartText({ text }: { text: string }) {
       {long && (
         <button
           type="button"
-          className="mt-0.5 min-h-8 text-sm font-medium text-stone-600 underline hover:text-stone-900 sm:min-h-0 sm:text-xs"
+          className="cc-rise mt-0.5 min-h-8 text-sm font-medium text-stone-600 underline hover:text-stone-900 sm:min-h-0 sm:text-xs"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
@@ -287,7 +287,7 @@ export function FeedbackPanel({
                 </div>
               </div>
               {rejecting === part.id && (
-                <div className="mt-3 border-t border-stone-200 pt-3">
+                <div className="cc-rise mt-3 border-t border-stone-200 pt-3">
                   <LessonEditor
                     lesson={lesson}
                     kind={kind}
@@ -342,7 +342,7 @@ export function FeedbackPanel({
       </div>
 
       {notice && (
-        <p role="status" className="mt-3 rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-900">
+        <p role="status" className="cc-rise mt-3 rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-900">
           {notice}
         </p>
       )}
@@ -367,10 +367,10 @@ export function FeedbackPanel({
       </div>
 
       {(used.length > 0 || local.length > 0) && (
-        <details className="mt-4 text-sm text-stone-700">
+        <details className="cc-rise mt-4 text-sm text-stone-700">
           <summary className="cursor-pointer font-medium">What guided this version</summary>
           {used.length > 0 && (
-            <ul className="mt-2 space-y-1.5">
+            <ul className="cc-rise mt-2 space-y-1.5">
               {used.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center justify-between gap-2">
                   <span>
@@ -391,7 +391,7 @@ export function FeedbackPanel({
             </ul>
           )}
           {local.length > 0 && (
-            <ul className="mt-2 list-disc space-y-1 pl-5">
+            <ul className="cc-rise mt-2 list-disc space-y-1 pl-5">
               {local.map((i) => (
                 <li key={i.id}>
                   {i.text} <span className="text-xs text-stone-500">({i.scope === "project" ? "this shoot" : "this draft"})</span>

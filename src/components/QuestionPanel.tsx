@@ -49,7 +49,7 @@ export function QuestionPanel({ project, actions }: { project: Project; actions:
           </div>
         </>
       ) : (
-        <div className="space-y-3">
+        <div className="cc-rise space-y-3">
           <div className="flex gap-3">
             {photoIndex >= 0 && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -107,7 +107,7 @@ export function QuestionPanel({ project, actions }: { project: Project; actions:
         </div>
       )}
       {answered.length > 0 && (
-        <details className="mt-4 text-sm text-stone-700">
+        <details className="cc-rise mt-4 text-sm text-stone-700">
           <summary className="cursor-pointer font-medium">Answered ({answered.length})</summary>
           <ul className="mt-2 space-y-2">
             {answered.map((q) => (

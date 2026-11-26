@@ -386,7 +386,11 @@ export function Workspace() {
             <ChevronLeftIcon /> Shoots
           </Link>
           <span className="flex items-center gap-2">
-            <span aria-live="polite" className={saveState === "failed" ? "font-medium text-red-700" : "text-xs text-stone-500"}>
+            <span
+              key={saveState}
+              aria-live="polite"
+              className={`cc-appear-now ${saveState === "failed" ? "font-medium text-red-700" : "text-xs text-stone-500"}`}
+            >
               {saveState === "saved" && "Saved"}
               {saveState === "saving" && "Saving…"}
               {saveState === "failed" && "Not saved"}
@@ -437,14 +441,14 @@ export function Workspace() {
             </span>
           </button>
           {creator && (creator.fictional || creator.id !== "studio") && (
-            <span className="text-xs text-stone-500">
+            <span className="cc-rise text-xs text-stone-500">
               {creator.name}
               {creator.fictional ? " (fictional)" : ""}
             </span>
           )}
         </div>
         {provider === "mock" && (
-          <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="cc-rise mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             <strong>Demo mode.</strong> No AI key is configured, so drafts come from a built-in placeholder writer
             that only rearranges what you typed. Add <code>ANTHROPIC_API_KEY</code> to <code>.env.local</code> and
             restart for real drafts.
@@ -498,7 +502,7 @@ export function Workspace() {
               </div>
             </>
           ) : (
-            <Button variant="quiet" className="mt-1" onClick={clearHeard}>
+            <Button variant="quiet" className="cc-rise mt-1" onClick={clearHeard}>
               OK
             </Button>
           )}
