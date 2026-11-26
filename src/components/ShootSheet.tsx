@@ -44,11 +44,19 @@ export function ShootSheet({
     };
   }, [open, onClose]);
 
+  // Photos already here show at once; ones arriving while the sheet is open slide in.
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const timer = setTimeout(() => sheetRef.current?.setAttribute("data-sheet-settled", ""), 700);
+    return () => clearTimeout(timer);
+  }, [open]);
+
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-30 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-      <button type="button" aria-label="Close" className="absolute inset-0 bg-black/30 -[2px]" onClick={onClose} />
+    <div ref={sheetRef} className="fixed inset-0 z-30 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <button type="button" aria-label="Close" className="absolute inset-0 bg-black/30" onClick={onClose} />
       <div className="relative flex h-full w-full flex-col bg-surface shadow-[var(--shadow-float)] sm:max-w-xl sm:rounded-l-2xl">
         <div className="flex items-center justify-between gap-2 border-b border-surface/70 px-4 py-3">
           <div>

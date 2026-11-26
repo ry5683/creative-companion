@@ -16,15 +16,28 @@ const base = {
   "aria-hidden": true,
 };
 
+/** The logo's two corners: yours leads (bolder, reaching forward), the companion's follows. */
+export const MARK_YOU = "M7 23V9.5A2.5 2.5 0 0 1 9.5 7H29";
+export const MARK_COMPANION = "M37 25v9.5a2.5 2.5 0 0 1-2.5 2.5H25";
+
 /**
- * The logo: two viewfinder corners, you (top-left, in ink) and the
- * companion (bottom-right, in periwinkle). A frame and a pair of quotes.
+ * The logo: two viewfinder corners, a frame and a pair of quotes. Yours
+ * (top-left, in ink) is bolder and its top arm reaches forward; the
+ * companion's (bottom-right, in periwinkle) is thinner and follows.
+ * "small" draws heavier lines so the thin one never disappears (top bar,
+ * menus). "draw" plays the draw-in, used only on the sign-in page.
  */
-export function CompanionMark({ className = "h-6 w-6" }: IconProps) {
+export function CompanionMark({
+  className = "h-6 w-6",
+  size = "small",
+  draw = false,
+}: IconProps & { size?: "small" | "large"; draw?: boolean }) {
+  const you = size === "small" ? 6 : 4.5;
+  const companion = size === "small" ? 4 : 2.25;
   return (
-    <svg viewBox="0 0 44 44" fill="none" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={className}>
-      <path d="M8 22V10.5A2.5 2.5 0 0 1 10.5 8H22" stroke="var(--ink)" />
-      <path d="M36 22v11.5a2.5 2.5 0 0 1-2.5 2.5H22" stroke="var(--peri)" />
+    <svg viewBox="0 0 44 44" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={className}>
+      <path className={draw ? "cc-mark-you" : undefined} pathLength={40} d={MARK_YOU} stroke="var(--ink)" strokeWidth={you} />
+      <path className={draw ? "cc-mark-companion" : undefined} pathLength={30} d={MARK_COMPANION} stroke="var(--peri)" strokeWidth={companion} />
     </svg>
   );
 }

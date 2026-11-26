@@ -3,6 +3,11 @@
 import Link from "next/link";
 import { Children, cloneElement, isValidElement, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { learningStage } from "@/lib/learningStage";
+import { MARK_COMPANION, MARK_YOU } from "./icons";
+
+/** The two corners the learning mark adds, in the companion's line, as it learns. */
+const LEARN_TOP = "M35 7A2 2 0 0 1 37 9V16";
+const LEARN_BOTTOM = "M16 37H9.5A2.5 2.5 0 0 1 7 34.5V28";
 import type { Preference, Project } from "@/lib/types";
 
 /**
@@ -18,7 +23,7 @@ function speak(node: ReactNode, counter: { n: number }): ReactNode {
   if (typeof node === "string") {
     return node.split(/(\s+)/).map((part, index) => {
       if (!part.trim()) return part;
-      const delay = counter.n++ * 45;
+      const delay = counter.n++ * 130;
       return (
         <span key={index} className="cc-word" style={{ animationDelay: `${delay}ms` }}>
           {part}
@@ -89,24 +94,19 @@ export function FramedSteps({ project }: { project: Project }) {
  */
 export function LearningMark({ preferences, href }: { preferences: Preference[]; href: string }) {
   const stage = learningStage(preferences);
-  const on = (level: number) => (stage.level >= level ? "var(--peri)" : "var(--line-strong)");
   return (
     <Link
       href={href}
       className="inline-flex min-h-9 items-center gap-2 rounded-md px-2 text-xs font-medium text-violet-700 hover:bg-stone-100"
       title="What the companion has learned from your feedback"
     >
-      <svg viewBox="0 0 44 44" fill="none" strokeWidth={3} strokeLinecap="round" aria-hidden className="h-6 w-6">
-        <path d="M8 22V10.5A2.5 2.5 0 0 1 10.5 8H22" stroke="var(--ink)" />
-        <path d="M36 22v11.5a2.5 2.5 0 0 1-2.5 2.5H22" stroke="var(--peri)" />
-        <path d="M28 8h5.5A2.5 2.5 0 0 1 36 10.5V16" stroke="var(--line-strong)" />
-        <path d="M16 36h-5.5A2.5 2.5 0 0 1 8 33.5V28" stroke="var(--line-strong)" />
-        {stage.level >= 2 && (
-          <path key={`tr${stage.level === 2 ? "-new" : ""}`} className={stage.level === 2 ? "cc-draw" : undefined} d="M28 8h5.5A2.5 2.5 0 0 1 36 10.5V16" stroke={on(2)} pathLength={20} />
-        )}
-        {stage.level >= 3 && (
-          <path key="bl-new" className="cc-draw" d="M16 36h-5.5A2.5 2.5 0 0 1 8 33.5V28" stroke={on(3)} pathLength={20} />
-        )}
+      <svg viewBox="0 0 44 44" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="h-6 w-6">
+        <path d={MARK_YOU} stroke="var(--ink)" strokeWidth={6} />
+        <path d={MARK_COMPANION} stroke="var(--peri)" strokeWidth={4} />
+        <path d={LEARN_TOP} stroke="var(--line-strong)" strokeWidth={4} />
+        <path d={LEARN_BOTTOM} stroke="var(--line-strong)" strokeWidth={4} />
+        {stage.level >= 2 && <path className="cc-draw" d={LEARN_TOP} stroke="var(--peri)" strokeWidth={4} pathLength={20} />}
+        {stage.level >= 3 && <path className="cc-draw" d={LEARN_BOTTOM} stroke="var(--peri)" strokeWidth={4} pathLength={20} />}
       </svg>
       <span>{stage.label}</span>
     </Link>
@@ -191,7 +191,7 @@ export function Menu({ label, items, trigger, align = "right" }: { label: string
           id={menuId}
           role="menu"
           aria-label={label}
-          className={`shadow-menu absolute z-30 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-stone-200 bg-surface p-1.5 motion-safe:animate-[cc-menu-in_120ms_var(--ease-settle)_both] ${
+          className={`shadow-menu absolute z-30 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-stone-200 bg-surface p-1.5 motion-safe:animate-[cc-menu-in_200ms_var(--ease-arrive)_both] ${
             align === "right" ? "right-0" : "left-0"
           }`}
         >

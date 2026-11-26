@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, copyText, downloadText, jsonRequest, resizeImage } from "@/lib/client";
 import { verdicts } from "@/lib/components";
 import { keyContextFromEvent, verdictKey } from "@/lib/verdictKeys";
@@ -71,7 +71,7 @@ export function PhotosSection({
       {project.photos.length > 0 && (
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {project.photos.map((photo, index) => (
-            <li key={photo.id} className="cc-slide-in space-y-2" style={{ animationDelay: `${Math.min(index, 8) * 70}ms` }}>
+            <li key={photo.id} className="cc-slide-in space-y-2" style={{ animationDelay: `${Math.min(index % 8, 7) * 180}ms` }}>
               {/* Local, user-uploaded images served by this app's own API. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -785,7 +785,8 @@ export function StoryCard({
               <span className="font-medium text-violet-700">View</span>
             </button>
           ) : (
-            <>
+            <div className={approved ? "cc-unfold" : undefined}>
+              <div>
               {!approved && (
                 <p className="mt-2 text-sm text-stone-600">
                   Check it reads right. Saying yes writes your social post, blog post and reel script from it.
@@ -827,7 +828,8 @@ export function StoryCard({
                   Hide the story
                 </Button>
               )}
-            </>
+              </div>
+            </div>
           )}
           {expanded && (
             <ReviewCard
@@ -1300,10 +1302,39 @@ export function DraftTabs({
   const active = chosen ?? defaultTab(project);
   const setChosen = onChoose;
   const locked = !project.narrative?.approved;
+  const tabList = useRef<HTMLDivElement>(null);
+  const pill = useRef<HTMLSpanElement>(null);
+
+  // The highlight sits under the chosen tab and glides when you switch. It
+  // jumps into place the first time, so nothing moves when the page opens.
+  useLayoutEffect(() => {
+    const list = tabList.current;
+    const highlight = pill.current;
+    if (!list || !highlight || locked) return;
+    const place = () => {
+      const tab = list.querySelector<HTMLElement>(`[data-kind="${active}"]`);
+      if (!tab) return;
+      highlight.style.width = `${tab.offsetWidth}px`;
+      highlight.style.transform = `translateX(${tab.offsetLeft}px)`;
+    };
+    place();
+    const glide = setTimeout(() => highlight.setAttribute("data-glide", ""), 50);
+    window.addEventListener("resize", place);
+    return () => {
+      clearTimeout(glide);
+      window.removeEventListener("resize", place);
+    };
+  }, [active, locked]);
 
   return (
     <section className="glass rounded-2xl p-3 sm:p-4" aria-label="Drafts">
-      <div role="tablist" aria-label="Drafts" className="flex gap-1">
+      <div ref={tabList} role="tablist" aria-label="Drafts" className="relative flex gap-1">
+        <span
+          ref={pill}
+          aria-hidden
+          className={`absolute top-0 bottom-0 left-0 rounded-md bg-violet-50 ${locked ? "hidden" : ""}`}
+          style={{ width: 0 }}
+        />
         {DRAFT_TABS.map(({ kind, label, Icon }) => {
           const selected = kind === active;
           const status = statusOf(project, kind);
@@ -1312,12 +1343,13 @@ export function DraftTabs({
               key={kind}
               type="button"
               role="tab"
+              data-kind={kind}
               aria-selected={selected}
               aria-controls={`panel-${kind}`}
               disabled={locked}
               onClick={() => setChosen(kind)}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm transition duration-200 ease-settle disabled:opacity-50 sm:min-h-9 ${
-                selected && !locked ? "bg-violet-50 font-semibold text-violet-700" : "font-medium text-stone-600 hover:bg-stone-100"
+              className={`relative inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm transition-colors duration-500 disabled:opacity-50 sm:min-h-9 ${
+                selected && !locked ? "font-semibold text-violet-700" : "font-medium text-stone-600 hover:bg-stone-100"
               }`}
             >
               <Icon className="h-[17px] w-[17px]" />

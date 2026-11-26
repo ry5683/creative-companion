@@ -86,15 +86,15 @@ export function Card({
 }
 
 export const inputClass =
-  "recessed w-full rounded-md border border-stone-300 px-3 py-2 text-base text-stone-900 sm:text-sm placeholder:text-stone-500 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-200";
+  "recessed w-full rounded-md border border-stone-300 px-3 py-2 text-base text-stone-900 sm:text-sm placeholder:text-stone-500 focus:border-violet-600";
 
 export function Hint({ children }: { children: ReactNode }) {
   return <p className="text-sm text-stone-600">{children}</p>;
 }
 
 /**
- * A text box that grows to fit everything in it, so long drafts can be read
- * in full instead of scrolling inside a small box.
+ * A text box that grows to fit everything in it, so the story and long
+ * drafts are read in full, never scrolled inside a small box.
  */
 export function GrowingTextarea({
   className = "",
@@ -110,9 +110,25 @@ export function GrowingTextarea({
       box.style.height = `${box.scrollHeight + 2}px`;
     };
     fit();
-    // The box gets taller or shorter when the window width changes.
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
+    // Re-measure whenever the text could wrap differently: when the box gets
+    // wider or narrower (window, panel, a sheet opening) and once the app's
+    // font has loaded, so the last lines are never cut off.
+    let width = box.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (box.clientWidth !== width) {
+        width = box.clientWidth;
+        fit();
+      }
+    });
+    observer.observe(box);
+    let cancelled = false;
+    void document.fonts?.ready.then(() => {
+      if (!cancelled) fit();
+    });
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
   }, [value]);
   return <textarea ref={ref} value={value} className={`${className} resize-y overflow-hidden`} {...props} />;
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError, api, jsonRequest } from "@/lib/client";
 import { isEdited } from "@/lib/drafts";
 import type { Creator, DraftKind, NoteTranscription, Preference, Project } from "@/lib/types";
@@ -93,6 +93,27 @@ export function Workspace() {
   const [heard, setHeard] = useState<{ text: string; line: string; run: (() => Promise<void>) | null } | null>(null);
   const heardTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nameInput = useRef<HTMLInputElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const loaded = project !== null;
+  // Opened from the list: the panel's parts arrive one after another. A
+  // refresh or a link shows the panel at once.
+  useLayoutEffect(() => {
+    if (!loaded || !root.current) return;
+    try {
+      if (sessionStorage.getItem("cc-arrive") === id) {
+        sessionStorage.removeItem("cc-arrive");
+        root.current.setAttribute("data-arrive", "");
+      }
+    } catch {
+      // Motion only.
+    }
+  }, [loaded, id]);
+  // A moment after opening, the screen is settled: from then on, changes animate.
+  useEffect(() => {
+    if (!loaded) return;
+    const timer = setTimeout(() => root.current?.setAttribute("data-settled", ""), 1700);
+    return () => clearTimeout(timer);
+  }, [loaded]);
   const router = useRouter();
 
   const pending = useRef<Patch | null>(null);
@@ -358,7 +379,7 @@ export function Workspace() {
   const notes = project.notes.filter((n) => n.text.trim()).length;
 
   return (
-    <div className="cc-arrive space-y-3 sm:space-y-4">
+    <div ref={root} className="space-y-3 sm:space-y-4">
       <header className="glass rounded-2xl p-3 sm:p-4">
         <div className="flex items-center justify-between gap-2 text-sm">
           <Link
@@ -388,7 +409,7 @@ export function Workspace() {
           <span className="sr-only">Shoot name</span>
           <input
             ref={nameInput}
-            className="w-full rounded-md border border-transparent bg-transparent px-2 py-1 text-xl font-medium tracking-tight text-stone-900 hover:border-stone-200 focus:border-violet-300 focus:bg-surface focus:outline-none focus:ring-2 focus:ring-violet-200"
+            className="w-full rounded-md border border-transparent bg-transparent px-2 py-1 text-xl font-medium tracking-tight text-stone-900 hover:border-stone-200 focus:border-violet-600 focus:bg-surface"
             value={project.name}
             maxLength={120}
             onChange={(event) => {
@@ -525,7 +546,11 @@ function LightroomBanner({ project }: { project: Project }) {
           state === "following" ? "bg-violet-50 text-violet-700" : "bg-stone-100 text-stone-600"
         }`}
       >
-        {resolve ? <TimelineIcon className="h-[18px] w-[18px]" /> : <FollowIcon className="h-[18px] w-[18px]" />}
+        {resolve ? (
+          <TimelineIcon className="h-[18px] w-[18px]" />
+        ) : (
+          <FollowIcon className={`h-[18px] w-[18px] ${state === "following" ? "cc-drift" : ""}`} />
+        )}
       </span>
       <div className="min-w-0 text-sm" role="status">
         <p className="truncate font-medium text-stone-900">{title}</p>
