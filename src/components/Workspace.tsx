@@ -358,7 +358,7 @@ export function Workspace() {
   const notes = project.notes.filter((n) => n.text.trim()).length;
 
   return (
-    <div className="space-y-3 sm:space-y-4">
+    <div className="cc-arrive space-y-3 sm:space-y-4">
       <header className="glass rounded-2xl p-3 sm:p-4">
         <div className="flex items-center justify-between gap-2 text-sm">
           <Link
