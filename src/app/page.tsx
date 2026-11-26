@@ -1,8 +1,10 @@
 import { PrivacyNote } from "@/components/PrivacyNote";
 import { ProjectList } from "@/components/ProjectList";
+import { PageMotion } from "@/components/PageMotion";
 
 export default function Home() {
   return (
+    <PageMotion>
     <main className="mx-auto max-w-xl px-4 py-6 sm:py-10">
       <header className="mb-6 sm:mb-8">
         <h1 className="text-2xl font-semibold tracking-tight text-stone-900 sm:text-3xl">Your shoots</h1>
@@ -14,5 +16,6 @@ export default function Home() {
       </header>
       <ProjectList />
     </main>
+    </PageMotion>
   );
 }

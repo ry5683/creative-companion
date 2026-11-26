@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { ViewTransition, startTransition, useEffect, useState, type FormEvent } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import type { Creator, Project, ProjectSummary } from "@/lib/types";
 import { PhotoStackIcon } from "./icons";
 import { StatusDot } from "./sections";
 import { Button, Hint, LinkButton, inputClass } from "./ui";
+import { FORWARD } from "./PageMotion";
 
 const STAGE: Record<ProjectSummary["stage"], { dot: "none" | "review" | "approved"; text: (p: ProjectSummary) => string }> = {
   start: { dot: "none", text: (p) => (p.photoCount === 0 ? "Waiting for photos" : `${p.photoCount} photos · story not written`) },
@@ -87,7 +88,7 @@ export function ProjectList() {
     setError(null);
     try {
       const { project } = await api<{ project: Project }>("/api/projects", jsonRequest("POST", { name, creatorId }));
-      router.push(`/projects/${project.id}`);
+      router.push(`/projects/${project.id}`, { transitionTypes: FORWARD });
     } catch (cause) {
       setError((cause as Error).message);
       setBusy(false);
@@ -124,7 +125,8 @@ export function ProjectList() {
     setError(null);
     try {
       await api(`/api/projects/${project.id}`, { method: "DELETE" });
-      setProjects((list) => list?.filter((p) => p.id !== project.id) ?? list);
+      // The deleted shoot fades out and the list closes up behind it.
+      startTransition(() => setProjects((list) => list?.filter((p) => p.id !== project.id) ?? list));
     } catch (cause) {
       setError((cause as Error).message);
     }
@@ -187,8 +189,8 @@ export function ProjectList() {
             </select>
           </>
         )}
-        <LinkButton href={`/studio?creator=${creatorId}`}>Brand voice</LinkButton>
-        <LinkButton href={`/learning?creator=${creatorId}`}>What it has learned</LinkButton>
+        <LinkButton href={`/studio?creator=${creatorId}`} transitionTypes={FORWARD}>Brand voice</LinkButton>
+        <LinkButton href={`/learning?creator=${creatorId}`} transitionTypes={FORWARD}>What it has learned</LinkButton>
         {testingTools && creatorId !== "studio" && (
           <Button variant="quiet" onClick={() => void removeCreator()}>
             Delete this creator
@@ -250,19 +252,18 @@ export function ProjectList() {
       <div>
         <h2 className="sr-only">Your shoots</h2>
         {shown === null && !error && <Hint>Loading…</Hint>}
-        {shown?.length === 0 && <Hint>No shoots yet. Start one above.</Hint>}
+        {shown?.length === 0 && (
+          <div className="cc-loaded">
+            <Hint>No shoots yet. Start one above.</Hint>
+          </div>
+        )}
         <ul className="space-y-2">
           {shown?.map((project) => (
-            <li key={project.id} className="glass flex items-center gap-1 rounded-2xl p-2">
+            <ViewTransition key={project.id} enter="cc-item" exit="cc-item" default="none">
+            <li className="cc-loaded glass flex items-center gap-1 rounded-2xl p-2">
               <Link
                 href={`/projects/${project.id}`}
-                onClick={() => {
-                  try {
-                    sessionStorage.setItem("cc-arrive", project.id);
-                  } catch {
-                    // Motion only; nothing breaks without it.
-                  }
-                }}
+                transitionTypes={FORWARD}
                 className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 hover:bg-stone-100"
               >
                 {project.coverPhotoId ? (
@@ -290,6 +291,7 @@ export function ProjectList() {
                 Delete
               </Button>
             </li>
+            </ViewTransition>
           ))}
         </ul>
       </div>

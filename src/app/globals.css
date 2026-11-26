@@ -313,66 +313,35 @@ body {
   border-color: var(--peri);
 }
 
-/* Menus open with a short slide from the button. */
-@keyframes cc-menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 /*
- * Motion (see the brand guide). Every animation tells you something: that
- * something changed, where it came from, what to do next, or that the
- * companion is working or following you. The rule: animate a change when it
- * happens, never just because a page opened. A screen counts as settled a
- * moment after it opens ([data-settled], set by the screen); the change
- * animations below only play inside a settled screen. Things arriving land
- * softly (--ease-arrive); things moving across the screen ease in and out
- * (--ease-move). Nothing bounces. All of it stills for people who turn off
- * motion (below).
+ * Motion (see the brand guide). Every animation tells you something, and
+ * nothing snaps: whatever opens also closes, whatever appears also leaves.
+ * Things arriving land softly (--ease-arrive); things moving across the
+ * screen ease in and out (--ease-move); things leaving go a little faster
+ * than they came. Change animations ([data-settled]) play only once a screen
+ * has settled, never just because it opened. All of it stills for people
+ * who turn off motion (below).
  */
 :root {
   --ease-arrive: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-leave: cubic-bezier(0.55, 0, 1, 0.45);
 }
 
-/* Opening a shoot from your list: the panel's parts arrive one after another. */
-[data-arrive] > * {
-  animation: cc-arrive 900ms var(--ease-arrive) both;
-}
-[data-arrive] > :nth-child(2) {
-  animation-delay: 180ms;
-}
-[data-arrive] > :nth-child(3) {
-  animation-delay: 360ms;
-}
-[data-arrive] > :nth-child(4) {
-  animation-delay: 540ms;
-}
-[data-arrive] > :nth-child(n + 5) {
-  animation-delay: 720ms;
-}
-@keyframes cc-arrive {
-  from {
-    opacity: 0;
-    transform: translateX(28px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+/* Content that was loading: it fades up into place instead of popping in. */
+.cc-loaded {
+  animation: cc-rise-in 450ms var(--ease-arrive) both;
 }
 
-/* Your next step appears: "What should change?" and your answers. */
+/* Something appears in place (a reply box, a banner, your answer)… */
 .cc-rise {
-  animation: cc-rise 600ms var(--ease-arrive) both;
+  animation: cc-rise-in 450ms var(--ease-arrive) both;
 }
-@keyframes cc-rise {
+/* …and leaves the same way, a little faster. */
+.cc-sink {
+  animation: cc-rise-in 280ms var(--ease-leave) reverse both;
+}
+@keyframes cc-rise-in {
   from {
     opacity: 0;
     transform: translateY(8px);
@@ -383,9 +352,39 @@ body {
   }
 }
 
-/* Your Yes worked. */
+/* A part of the page opens and closes (the story, what it drew on, part by part). */
+.cc-unfold,
+.cc-fold {
+  display: grid;
+}
+.cc-unfold > *,
+.cc-fold > * {
+  min-height: 0;
+  overflow: hidden;
+}
+.cc-unfold {
+  animation: cc-unfold 550ms var(--ease-move) both;
+}
+.cc-fold {
+  animation: cc-unfold 400ms var(--ease-move) reverse both;
+}
+@keyframes cc-unfold {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+
+/* Your Yes worked; undoing it takes the mark away the same way. */
 [data-settled] .cc-pop {
-  animation: cc-pop 600ms var(--ease-arrive) both;
+  animation: cc-pop 450ms var(--ease-arrive) both;
+}
+.cc-pop-out {
+  animation: cc-pop 250ms var(--ease-leave) reverse both;
 }
 @keyframes cc-pop {
   from {
@@ -398,14 +397,34 @@ body {
   }
 }
 
-/* The draft you switched to follows the tab highlight. */
-[data-settled] .cc-pane-in {
-  animation: cc-pane-in 650ms var(--ease-arrive) both;
+/* Something new replaces something else in place (a finished draft after "Writing…"). */
+[data-settled] .cc-appear {
+  animation: cc-appear 400ms var(--ease-arrive) both;
 }
-@keyframes cc-pane-in {
+@keyframes cc-appear {
   from {
     opacity: 0;
-    transform: translateX(14px);
+  }
+}
+
+/* The tab highlight glides to the tab you chose. */
+[data-glide] {
+  transition:
+    transform 500ms var(--ease-move),
+    width 500ms var(--ease-move);
+}
+
+/* Menus open from their button and close back into it. */
+.cc-menu-in {
+  animation: cc-menu 160ms var(--ease-arrive) both;
+}
+.cc-menu-out {
+  animation: cc-menu 120ms var(--ease-leave) reverse both;
+}
+@keyframes cc-menu {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
   }
   to {
     opacity: 1;
@@ -413,16 +432,31 @@ body {
   }
 }
 
-/* The tab highlight glides to the tab you chose. */
-[data-glide] {
-  transition:
-    transform 650ms var(--ease-move),
-    width 650ms var(--ease-move);
+/* The photos-and-notes sheet slides in from the side and back out. */
+.cc-sheet-in {
+  animation: cc-sheet 450ms var(--ease-arrive) both;
+}
+.cc-sheet-out {
+  animation: cc-sheet 300ms var(--ease-leave) reverse both;
+}
+@keyframes cc-sheet {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+.cc-shade-in {
+  animation: cc-appear 450ms var(--ease-arrive) both;
+}
+.cc-shade-out {
+  animation: cc-appear 300ms var(--ease-leave) reverse both;
 }
 
 /* A new pick just arrived from your editor. */
 [data-sheet-settled] .cc-slide-in {
-  animation: cc-slide-in 900ms var(--ease-arrive) both;
+  animation: cc-slide-in 700ms var(--ease-arrive) both;
 }
 @keyframes cc-slide-in {
   from {
@@ -438,7 +472,7 @@ body {
 /* The companion asks something new: its words arrive one at a time. */
 [data-settled] .cc-word {
   display: inline-block;
-  animation: cc-word 700ms var(--ease-arrive) both;
+  animation: cc-word 550ms var(--ease-arrive) both;
 }
 @keyframes cc-word {
   from {
@@ -453,10 +487,10 @@ body {
 
 /* You just finished a step: its corners close in. */
 [data-settled] .cc-just-framed::before {
-  animation: cc-close-tl 1000ms var(--ease-move) both;
+  animation: cc-close-tl 800ms var(--ease-move) both;
 }
 [data-settled] .cc-just-framed::after {
-  animation: cc-close-br 1000ms var(--ease-move) 180ms both;
+  animation: cc-close-br 800ms var(--ease-move) 140ms both;
 }
 @keyframes cc-close-tl {
   from {
@@ -474,7 +508,7 @@ body {
 /* The companion learned something: the next corner of the mark draws in. */
 [data-settled] .cc-draw {
   stroke-dasharray: 20 30;
-  animation: cc-draw 1000ms var(--ease-move) 200ms both;
+  animation: cc-draw 800ms var(--ease-move) 150ms both;
 }
 @keyframes cc-draw {
   0% {
@@ -486,26 +520,6 @@ body {
   }
   100% {
     stroke-dashoffset: 0;
-    opacity: 1;
-  }
-}
-
-/* Opening the approved story: it unfolds, so the page doesn't jump. */
-.cc-unfold {
-  display: grid;
-  animation: cc-unfold 750ms var(--ease-move) both;
-}
-.cc-unfold > * {
-  min-height: 0;
-  overflow: hidden;
-}
-@keyframes cc-unfold {
-  from {
-    grid-template-rows: 0fr;
-    opacity: 0;
-  }
-  to {
-    grid-template-rows: 1fr;
     opacity: 1;
   }
 }
@@ -527,11 +541,11 @@ body {
 /* Sign-in: the logo draws itself, your corner first, then the companion's. */
 .cc-mark-you {
   stroke-dasharray: 40 60;
-  animation: cc-mark-you 1400ms var(--ease-move) 200ms both;
+  animation: cc-mark-you 1100ms var(--ease-move) 150ms both;
 }
 .cc-mark-companion {
   stroke-dasharray: 30 50;
-  animation: cc-mark-companion 1200ms var(--ease-move) 1100ms both;
+  animation: cc-mark-companion 950ms var(--ease-move) 850ms both;
 }
 @keyframes cc-mark-you {
   0% {
@@ -557,6 +571,91 @@ body {
   100% {
     stroke-dashoffset: 0;
     opacity: 1;
+  }
+}
+
+/*
+ * Moving between screens (React view transitions). Forward slides the new
+ * screen in from the right; back slides it in from the left; anything else
+ * crossfades. The top bar stays put.
+ */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(.nav-forward) {
+  --cc-slide: -48px;
+  animation:
+    160ms var(--ease-leave) both cc-vt-fade reverse,
+    450ms var(--ease-move) both cc-vt-slide reverse;
+}
+::view-transition-new(.nav-forward) {
+  --cc-slide: 48px;
+  animation:
+    260ms var(--ease-arrive) 120ms both cc-vt-fade,
+    450ms var(--ease-move) both cc-vt-slide;
+}
+::view-transition-old(.nav-back) {
+  --cc-slide: 48px;
+  animation:
+    160ms var(--ease-leave) both cc-vt-fade reverse,
+    450ms var(--ease-move) both cc-vt-slide reverse;
+}
+::view-transition-new(.nav-back) {
+  --cc-slide: -48px;
+  animation:
+    260ms var(--ease-arrive) 120ms both cc-vt-fade,
+    450ms var(--ease-move) both cc-vt-slide;
+}
+::view-transition-old(.page-fade) {
+  animation: 200ms var(--ease-leave) both cc-vt-fade reverse;
+}
+::view-transition-new(.page-fade) {
+  animation: 300ms var(--ease-arrive) 80ms both cc-vt-fade;
+}
+/* Switching drafts: the old draft fades out as the new one slides in. */
+::view-transition-old(.cc-pane) {
+  animation: 180ms var(--ease-leave) both cc-vt-fade reverse;
+}
+::view-transition-new(.cc-pane) {
+  --cc-slide: 14px;
+  animation:
+    300ms var(--ease-arrive) 80ms both cc-vt-fade,
+    500ms var(--ease-arrive) both cc-vt-slide;
+}
+/* A shoot added to or removed from your list. */
+::view-transition-old(.cc-item) {
+  animation: 250ms var(--ease-leave) both cc-vt-fade reverse;
+}
+::view-transition-new(.cc-item) {
+  animation: 400ms var(--ease-arrive) both cc-vt-fade;
+}
+::view-transition-group(site-header) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(site-header) {
+  display: none;
+}
+::view-transition-new(site-header) {
+  animation: none;
+}
+/* Switching light and dark crossfades the whole page. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 350ms;
+  animation-timing-function: var(--ease-move);
+}
+@keyframes cc-vt-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cc-vt-slide {
+  from {
+    translate: var(--cc-slide);
+  }
+  to {
+    translate: 0;
   }
 }
 
@@ -608,5 +707,11 @@ body {
     animation: none;
     stroke-dasharray: none;
     opacity: 0.5;
+  }
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }

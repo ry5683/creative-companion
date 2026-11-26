@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { PageMotion } from "@/components/PageMotion";
 
 /**
  * How the hosted version handles data. Every statement about a provider
@@ -18,9 +19,10 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 export default function Privacy() {
   return (
+    <PageMotion>
     <main className="mx-auto max-w-2xl px-4 py-6 sm:py-10">
       <div className="glass rounded-3xl p-5 sm:p-8">
-      <Link href="/" className="text-sm text-stone-500 underline">
+      <Link href="/" transitionTypes={["nav-back"]} className="text-sm text-stone-500 underline">
         Back to your projects
       </Link>
       <h1 className="mt-4 text-3xl font-semibold tracking-tight text-stone-900">How your data is handled</h1>
@@ -127,5 +129,6 @@ export default function Privacy() {
       </Section>
       </div>
     </main>
+    </PageMotion>
   );
 }

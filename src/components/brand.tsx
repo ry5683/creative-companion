@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Children, cloneElement, isValidElement, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { Children, Fragment, cloneElement, isValidElement, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { learningStage } from "@/lib/learningStage";
 import { MARK_COMPANION, MARK_YOU } from "./icons";
 
@@ -9,6 +9,8 @@ import { MARK_COMPANION, MARK_YOU } from "./icons";
 const LEARN_TOP = "M35 7A2 2 0 0 1 37 9V16";
 const LEARN_BOTTOM = "M16 37H9.5A2.5 2.5 0 0 1 7 34.5V28";
 import type { Preference, Project } from "@/lib/types";
+import { FORWARD } from "./PageMotion";
+import { usePresence } from "./usePresence";
 
 /**
  * The brand's own pieces (see the brand guide): the companion's line, the
@@ -23,7 +25,7 @@ function speak(node: ReactNode, counter: { n: number }): ReactNode {
   if (typeof node === "string") {
     return node.split(/(\s+)/).map((part, index) => {
       if (!part.trim()) return part;
-      const delay = counter.n++ * 130;
+      const delay = counter.n++ * 100;
       return (
         <span key={index} className="cc-word" style={{ animationDelay: `${delay}ms` }}>
           {part}
@@ -31,7 +33,7 @@ function speak(node: ReactNode, counter: { n: number }): ReactNode {
       );
     });
   }
-  if (Array.isArray(node)) return node.map((child) => speak(child, counter));
+  if (Array.isArray(node)) return node.map((child, index) => <Fragment key={index}>{speak(child, counter)}</Fragment>);
   if (isValidElement<{ children?: ReactNode }>(node) && node.props.children !== undefined) {
     return cloneElement(node as ReactElement<{ children?: ReactNode }>, undefined, speak(node.props.children, counter));
   }
@@ -97,6 +99,7 @@ export function LearningMark({ preferences, href }: { preferences: Preference[];
   return (
     <Link
       href={href}
+      transitionTypes={FORWARD}
       className="inline-flex min-h-9 items-center gap-2 rounded-md px-2 text-xs font-medium text-violet-700 hover:bg-stone-100"
       title="What the companion has learned from your feedback"
     >
@@ -132,6 +135,7 @@ export interface MenuItem {
  */
 export function Menu({ label, items, trigger, align = "right" }: { label: string; items: MenuItem[]; trigger?: ReactNode; align?: "left" | "right" }) {
   const [open, setOpen] = useState(false);
+  const presence = usePresence(open, 120);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -186,12 +190,12 @@ export function Menu({ label, items, trigger, align = "right" }: { label: string
       >
         {trigger ?? <MoreIcon />}
       </button>
-      {open && (
+      {presence.mounted && (
         <div
           id={menuId}
-          role="menu"
+          role={presence.leaving ? undefined : "menu"}
           aria-label={label}
-          className={`shadow-menu absolute z-30 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-stone-200 bg-surface p-1.5 motion-safe:animate-[cc-menu-in_200ms_var(--ease-arrive)_both] ${
+          className={`shadow-menu absolute z-30 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-stone-200 bg-surface p-1.5 ${presence.leaving ? "cc-menu-out pointer-events-none" : "cc-menu-in"} ${
             align === "right" ? "right-0" : "left-0"
           }`}
         >
@@ -199,7 +203,7 @@ export function Menu({ label, items, trigger, align = "right" }: { label: string
             <div key={item.label}>
               {item.separated && <div className="mx-1.5 my-1 h-px bg-stone-200" role="separator" />}
               {item.href ? (
-                <Link role="menuitem" href={item.href} className={itemClass(item)} onClick={close}>
+                <Link role="menuitem" href={item.href} transitionTypes={FORWARD} className={itemClass(item)} onClick={close}>
                   <ItemBody item={item} />
                 </Link>
               ) : (
@@ -240,5 +244,52 @@ function MoreIcon() {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden className="h-5 w-5">
       <path d="M6 12h.01M12 12h.01M18 12h.01" />
     </svg>
+  );
+}
+
+/**
+ * Something that opens and closes in place: it unfolds when opened and folds
+ * away when closed. Already open when the page loads, it simply shows.
+ */
+export function Collapsible({ open, children }: { open: boolean; children: ReactNode }) {
+  const presence = usePresence(open, 400);
+  const [quiet, setQuiet] = useState(open);
+  if (!open && quiet) setQuiet(false);
+  if (!presence.mounted) return null;
+  return (
+    <div className={presence.leaving ? "cc-fold" : quiet ? undefined : "cc-unfold"} aria-hidden={presence.leaving || undefined}>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+/** A labelled section that unfolds and folds when you tap its label. */
+export function Disclosure({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-3 text-sm text-stone-700">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex min-h-8 items-center gap-1.5 text-left font-medium text-stone-700 hover:text-stone-900 sm:min-h-0"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+          className={`h-4 w-4 transition-transform duration-500 ${open ? "rotate-90" : ""}`}
+          style={{ transitionTimingFunction: "var(--ease-move)" }}
+        >
+          <path d="M9 6l6 6-6 6" />
+        </svg>
+        {label}
+      </button>
+      <Collapsible open={open}>{children}</Collapsible>
+    </div>
   );
 }

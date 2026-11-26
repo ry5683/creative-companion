@@ -7,6 +7,7 @@ import { api, jsonRequest } from "@/lib/client";
 import type { CreatorMetrics } from "@/lib/learning";
 import type { Creator, FeedbackEvent, Preference, PreferenceTarget } from "@/lib/types";
 import { Badge, Button, Card, Hint, inputClass } from "./ui";
+import { BACK, FORWARD } from "./PageMotion";
 
 interface Reply {
   creator: Creator;
@@ -132,9 +133,9 @@ export function LearningView() {
   const t = data.metrics.totals;
 
   return (
-    <div className="space-y-6">
+    <div className="cc-loaded space-y-6">
       <header className="space-y-2">
-        <Link href="/" className="text-sm font-medium text-stone-600 hover:text-stone-900">
+        <Link href="/" transitionTypes={BACK} className="text-sm font-medium text-stone-600 hover:text-stone-900">
           ← All projects
         </Link>
         <h1 className="text-2xl font-semibold tracking-tight text-stone-900">What it has learned</h1>
@@ -234,7 +235,7 @@ export function LearningView() {
               {data.metrics.shoots.map((w) => (
                 <tr key={w.projectId} className="border-t border-stone-100">
                   <td className="py-1.5">
-                    <Link href={`/projects/${w.projectId}`} className="underline">
+                    <Link href={`/projects/${w.projectId}`} transitionTypes={FORWARD} className="underline">
                       {w.name}
                     </Link>
                   </td>

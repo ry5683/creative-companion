@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, jsonRequest } from "@/lib/client";
 import { isEdited } from "@/lib/drafts";
 import type { Creator, DraftKind, NoteTranscription, Preference, Project } from "@/lib/types";
@@ -15,6 +15,8 @@ import { activeSession, sessionCounts, sessionState } from "@/lib/sessionView";
 import { VoiceBar } from "./VoiceBar";
 import { Button, Hint } from "./ui";
 import { ShootSheet } from "./ShootSheet";
+import { BACK } from "./PageMotion";
+import { usePresence } from "./usePresence";
 
 /** A partial update sent to the server. Mirrors the PATCH route. */
 export type Patch = {
@@ -92,26 +94,20 @@ export function Workspace() {
   /** A command that was heard, shown with a moment to undo before it acts. */
   const [heard, setHeard] = useState<{ text: string; line: string; run: (() => Promise<void>) | null } | null>(null);
   const heardTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Messages rise in and sink away; while one leaves, its last words stay on it.
+  const errorBox = usePresence(error !== null, 280);
+  const [shownError, setShownError] = useState(error);
+  if (error !== null && error !== shownError) setShownError(error);
+  const heardBox = usePresence(heard !== null, 280);
+  const [shownHeard, setShownHeard] = useState(heard);
+  if (heard !== null && heard !== shownHeard) setShownHeard(heard);
   const nameInput = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const loaded = project !== null;
-  // Opened from the list: the panel's parts arrive one after another. A
-  // refresh or a link shows the panel at once.
-  useLayoutEffect(() => {
-    if (!loaded || !root.current) return;
-    try {
-      if (sessionStorage.getItem("cc-arrive") === id) {
-        sessionStorage.removeItem("cc-arrive");
-        root.current.setAttribute("data-arrive", "");
-      }
-    } catch {
-      // Motion only.
-    }
-  }, [loaded, id]);
   // A moment after opening, the screen is settled: from then on, changes animate.
   useEffect(() => {
     if (!loaded) return;
-    const timer = setTimeout(() => root.current?.setAttribute("data-settled", ""), 1700);
+    const timer = setTimeout(() => root.current?.setAttribute("data-settled", ""), 1000);
     return () => clearTimeout(timer);
   }, [loaded]);
   const router = useRouter();
@@ -296,7 +292,7 @@ export function Workspace() {
         <p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
           {loadError}
         </p>
-        <Link href="/" className="text-sm font-medium text-stone-700 underline">
+        <Link href="/" transitionTypes={BACK} className="text-sm font-medium text-stone-700 underline">
           Back to shoots
         </Link>
       </div>
@@ -368,7 +364,7 @@ export function Workspace() {
     if (!ok) return;
     try {
       await api(`/api/projects/${project.id}`, { method: "DELETE" });
-      router.push("/");
+      router.push("/", { transitionTypes: BACK });
     } catch (cause) {
       setError((cause as Error).message);
     }
@@ -379,11 +375,12 @@ export function Workspace() {
   const notes = project.notes.filter((n) => n.text.trim()).length;
 
   return (
-    <div ref={root} className="space-y-3 sm:space-y-4">
+    <div ref={root} className="cc-loaded space-y-3 sm:space-y-4">
       <header className="glass rounded-2xl p-3 sm:p-4">
         <div className="flex items-center justify-between gap-2 text-sm">
           <Link
             href="/"
+            transitionTypes={BACK}
             className="inline-flex min-h-11 items-center gap-1 rounded-md pr-2 font-medium text-stone-600 hover:text-stone-900 sm:min-h-8"
           >
             <ChevronLeftIcon /> Shoots
@@ -455,12 +452,12 @@ export function Workspace() {
         )}
       </header>
 
-      {error && (
+      {errorBox.mounted && shownError && (
         <div
           role="alert"
-          className="flex items-start justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
+          className={`${errorBox.leaving ? "cc-sink" : "cc-rise"} flex items-start justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900`}
         >
-          <span>{error}</span>
+          <span>{shownError}</span>
           <button type="button" className="shrink-0 font-medium underline" onClick={() => setError(null)}>
             Dismiss
           </button>
@@ -473,11 +470,15 @@ export function Workspace() {
       <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} />
       <ExportBar project={project} actions={actions} />
 
-      {heard && (
-        <div className="glass sticky bottom-20 z-10 rounded-2xl p-3 sm:p-4" role="status" aria-live="polite">
-          <p className="text-xs text-stone-500">Heard: “{heard.text}”</p>
-          <p className="mt-1 text-sm font-medium text-stone-900">{heard.line}</p>
-          {heard.run ? (
+      {heardBox.mounted && shownHeard && (
+        <div
+          className={`${heardBox.leaving ? "cc-sink pointer-events-none" : "cc-rise"} glass sticky bottom-20 z-10 rounded-2xl p-3 sm:p-4`}
+          role="status"
+          aria-live="polite"
+        >
+          <p className="text-xs text-stone-500">Heard: “{shownHeard.text}”</p>
+          <p className="mt-1 text-sm font-medium text-stone-900">{shownHeard.line}</p>
+          {shownHeard.run ? (
             <>
               <div className="mt-2 h-1 overflow-hidden rounded-full bg-violet-100">
                 <div className="h-full origin-left animate-[shrink_4s_linear_forwards] rounded-full bg-violet-500" />
@@ -487,7 +488,7 @@ export function Workspace() {
                 <Button
                   variant="quiet"
                   onClick={() => {
-                    const run = heard.run;
+                    const run = shownHeard.run;
                     clearHeard();
                     void run?.();
                   }}

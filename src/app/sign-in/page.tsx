@@ -2,11 +2,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CompanionMark } from "@/components/icons";
 import { SignInForm } from "@/components/SignInForm";
+import { PageMotion } from "@/components/PageMotion";
 
 type Props = { searchParams: Promise<{ error?: string }> };
 
 export default function SignIn({ searchParams }: Props) {
   return (
+    <PageMotion>
     <main className="mx-auto max-w-md px-4 py-10 sm:py-16">
       <div className="glass rounded-2xl p-6 sm:p-8">
         <CompanionMark className="h-14 w-14" size="large" draw />
@@ -20,11 +22,12 @@ export default function SignIn({ searchParams }: Props) {
         </Suspense>
       </div>
       <p className="mt-6 px-2 text-xs text-stone-500">
-        <Link href="/privacy" className="underline">
+        <Link href="/privacy" transitionTypes={["nav-forward"]} className="underline">
           How your data is handled
         </Link>
       </p>
     </main>
+    </PageMotion>
   );
 }
 
