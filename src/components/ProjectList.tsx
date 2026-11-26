@@ -254,17 +254,17 @@ export function ProjectList() {
         <ul className="space-y-2">
           {shown?.map((project) => (
             <li key={project.id} className="glass flex items-center gap-1 rounded-2xl p-2">
-              <Link href={`/projects/${project.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 hover:bg-surface/50">
+              <Link href={`/projects/${project.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 hover:bg-stone-100">
                 {project.coverPhotoId ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={`/api/projects/${project.id}/photos/${project.coverPhotoId}?size=thumb`}
                     alt=""
                     decoding="async"
-                    className="h-14 w-14 shrink-0 rounded-xl object-cover ring-1 ring-black/5"
+                    className="h-14 w-14 shrink-0 rounded-xs object-cover"
                   />
                 ) : (
-                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-surface/70 text-stone-400 ring-1 ring-black/5">
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-surface text-stone-400 ring-1 ring-black/5">
                     <PhotoStackIcon className="h-6 w-6" />
                   </span>
                 )}

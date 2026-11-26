@@ -2,26 +2,26 @@ import Link from "next/link";
 import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 
 const TONES = {
-  confirmed: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  yours: "bg-sky-50 text-sky-800 border-sky-200",
-  ai: "bg-amber-50 text-amber-800 border-amber-200",
-  neutral: "bg-surface/70 text-stone-600 border-stone-200",
-  approved: "bg-emerald-600 text-white border-emerald-600",
+  confirmed: "bg-violet-50 text-violet-700 border-violet-200",
+  yours: "bg-stone-100 text-stone-800 border-stone-200",
+  ai: "bg-surface text-violet-700 border-violet-300 border-dashed",
+  neutral: "bg-surface text-stone-600 border-stone-200",
+  approved: "accent-gradient border-transparent",
 } as const;
 
 export function Badge({ tone, children }: { tone: keyof typeof TONES; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${TONES[tone]}`}>
+    <span className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-xs font-medium ${TONES[tone]}`}>
       {children}
     </span>
   );
 }
 
 const VARIANTS = {
-  primary: "accent-gradient text-white shadow-sm shadow-violet-500/30 hover:brightness-110 disabled:opacity-50 disabled:shadow-none",
-  secondary: "border border-stone-200 bg-surface/80 text-stone-800 hover:bg-surface disabled:text-stone-400",
-  quiet: "text-stone-600 hover:bg-surface/60 disabled:text-stone-300",
-  yes: "bg-emerald-600 text-white shadow-sm shadow-emerald-600/30 hover:bg-emerald-500 disabled:opacity-50",
+  primary: "accent-gradient border border-transparent font-semibold hover:brightness-110 disabled:opacity-50",
+  secondary: "border border-stone-200 bg-transparent text-stone-900 hover:bg-stone-100 disabled:text-stone-400",
+  quiet: "text-stone-600 hover:bg-stone-100 disabled:text-stone-300",
+  yes: "accent-gradient border border-transparent font-semibold hover:brightness-110 disabled:opacity-50",
 } as const;
 
 export function Button({
@@ -43,7 +43,7 @@ export function Button({
  * and a little smaller where there is a mouse.
  */
 const BUTTON_BASE =
-  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed sm:min-h-9";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-3.5 py-1.5 text-sm font-medium transition duration-150 ease-settle disabled:cursor-not-allowed sm:min-h-9";
 
 /** A link that looks like a secondary button. */
 export function LinkButton({ href, children }: { href: string; children: ReactNode }) {
@@ -70,9 +70,9 @@ export function Card({
   return (
     <section id={id} className="glass scroll-mt-24 rounded-2xl p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-3 text-base font-semibold text-stone-900">
+        <h2 className="flex items-center gap-3 text-base font-medium text-stone-900">
           {step !== undefined && (
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-neutral-900 text-xs text-white">
+            <span className="flex h-6 w-6 items-center justify-center rounded-sm border border-stone-300 text-xs text-stone-700">
               {step}
             </span>
           )}
@@ -86,7 +86,7 @@ export function Card({
 }
 
 export const inputClass =
-  "w-full rounded-xl border border-stone-200 bg-surface/85 px-3 py-2 text-base text-stone-900 sm:text-sm placeholder:text-stone-400 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-200";
+  "recessed w-full rounded-md border border-stone-300 px-3 py-2 text-base text-stone-900 sm:text-sm placeholder:text-stone-500 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-200";
 
 export function Hint({ children }: { children: ReactNode }) {
   return <p className="text-sm text-stone-600">{children}</p>;

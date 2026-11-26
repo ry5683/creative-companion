@@ -84,13 +84,13 @@ function LessonEditor({
           <button
             key={quick}
             type="button"
-            className="min-h-11 rounded-full border border-stone-300 px-3 text-sm text-stone-700 hover:bg-stone-100 sm:min-h-8 sm:text-xs"
+            className="min-h-11 rounded-md border border-stone-300 px-3 text-sm text-stone-700 hover:bg-stone-100 sm:min-h-8 sm:text-xs"
             onClick={() => onChange(withText(lesson, lesson.text ? `${lesson.text.replace(/\.?\s*$/, ".")} ${quick}.` : `${quick}.`, kind))}
           >
             {quick}
           </button>
         ))}
-        <label className="flex min-h-11 items-center gap-1.5 rounded-full border border-stone-300 px-3 text-sm text-stone-700 sm:min-h-8 sm:text-xs">
+        <label className="flex min-h-11 items-center gap-1.5 rounded-md border border-stone-300 px-3 text-sm text-stone-700 sm:min-h-8 sm:text-xs">
           <input type="checkbox" checked={lesson.facts} onChange={(event) => onChange({ ...lesson, facts: event.target.checked })} />
           Something is wrong or made up
         </label>

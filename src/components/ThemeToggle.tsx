@@ -38,7 +38,7 @@ export function ThemeToggle() {
       }}
       title={`Appearance: ${LABEL[choice]}. Switch to ${LABEL[next]}.`}
       aria-label={`Appearance: ${LABEL[choice]}. Switch to ${LABEL[next]}.`}
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-stone-600 hover:bg-surface/60 sm:min-h-9"
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-xs font-medium text-stone-600 hover:bg-stone-100 sm:min-h-9"
     >
       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
         {choice === "dark" ? (

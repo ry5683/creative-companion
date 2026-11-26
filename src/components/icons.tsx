@@ -1,6 +1,7 @@
 /**
- * The few icons the companion uses, drawn here rather than taken from an
- * icon package. Generic shapes only: no platform logos.
+ * The brand's icon set (see the brand guide): a 24px grid, 1.5px outline,
+ * round ends, corners bent at 1.5px like the logo. Drawn here, not taken
+ * from an icon package, and never another company's logo.
  */
 
 type IconProps = { className?: string };
@@ -8,29 +9,32 @@ type IconProps = { className?: string };
 const base = {
   fill: "none",
   stroke: "currentColor",
-  strokeWidth: 1.8,
+  strokeWidth: 1.5,
   strokeLinecap: "round" as const,
   strokeLinejoin: "round" as const,
   viewBox: "0 0 24 24",
   "aria-hidden": true,
 };
 
-export function SparkleIcon({ className = "h-4 w-4" }: IconProps) {
+/**
+ * The logo: two viewfinder corners, you (top-left, in ink) and the
+ * companion (bottom-right, in periwinkle). A frame and a pair of quotes.
+ */
+export function CompanionMark({ className = "h-6 w-6" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" fill="currentColor" stroke="none" />
-      <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" fill="currentColor" stroke="none" />
+    <svg viewBox="0 0 44 44" fill="none" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={className}>
+      <path d="M8 22V10.5A2.5 2.5 0 0 1 10.5 8H22" stroke="var(--ink)" />
+      <path d="M36 22v11.5a2.5 2.5 0 0 1-2.5 2.5H22" stroke="var(--peri)" />
     </svg>
   );
 }
 
-/** A square photo post. */
+/** A carousel post: a square with another behind it. */
 export function SocialIcon({ className = "h-4 w-4" }: IconProps) {
   return (
     <svg {...base} className={className}>
-      <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="17.2" cy="6.8" r="0.6" fill="currentColor" />
+      <rect x="8" y="4" width="12" height="12" rx="1.5" />
+      <path d="M4 8v10.5A1.5 1.5 0 0 0 5.5 20H16" />
     </svg>
   );
 }
@@ -39,28 +43,29 @@ export function SocialIcon({ className = "h-4 w-4" }: IconProps) {
 export function BlogIcon({ className = "h-4 w-4" }: IconProps) {
   return (
     <svg {...base} className={className}>
-      <path d="M6 3.5h8l4 4V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20z" />
-      <path d="M14 3.5V8h4M9 12h6M9 15.5h6" />
+      <rect x="5" y="3" width="14" height="18" rx="1.5" />
+      <path d="M9 8h6M9 12h6M9 16h3.5" />
     </svg>
   );
 }
 
-/** A short vertical video with a music note. */
+/** A tall video frame with a play mark. */
 export function ReelIcon({ className = "h-4 w-4" }: IconProps) {
   return (
     <svg {...base} className={className}>
-      <rect x="5" y="2.5" width="14" height="19" rx="3" />
-      <path d="M13.5 8v6.2a1.8 1.8 0 1 1-1.2-1.7M13.5 8l2.5 1" />
+      <rect x="7" y="3" width="10" height="18" rx="1.5" />
+      <path d="M11 9.5l3.5 2.5-3.5 2.5z" />
     </svg>
   );
 }
 
-/** The story everything is written from. */
+/** The story: the companion's corners around lines of text. */
 export function StoryIcon({ className = "h-4 w-4" }: IconProps) {
   return (
     <svg {...base} className={className}>
-      <path d="M4 5.5c2.5-1 5-1 8 .5 3-1.5 5.5-1.5 8-.5v13c-2.5-1-5-1-8 .5-3-1.5-5.5-1.5-8-.5z" />
-      <path d="M12 6v13" />
+      <path d="M4 10V5.5A1.5 1.5 0 0 1 5.5 4H10" />
+      <path d="M20 14v4.5a1.5 1.5 0 0 1-1.5 1.5H14" />
+      <path d="M8 10.5h8M8 14h5" />
     </svg>
   );
 }
@@ -85,17 +90,18 @@ export function CheckIcon({ className = "h-4 w-4" }: IconProps) {
 export function ChevronLeftIcon({ className = "h-4 w-4" }: IconProps) {
   return (
     <svg {...base} className={className}>
-      <path d="M14.5 5.5L8 12l6.5 6.5" />
+      <path d="M15 5l-7 7 7 7" />
     </svg>
   );
 }
 
+/** Photos. */
 export function PhotoStackIcon({ className = "h-4 w-4" }: IconProps) {
   return (
     <svg {...base} className={className}>
-      <rect x="3.5" y="6" width="14" height="12" rx="2.5" />
-      <path d="M7 3.5h11a2.5 2.5 0 0 1 2.5 2.5v9" />
-      <path d="M5 16l3.5-3.5 3 3L14 13l3.5 3.5" />
+      <rect x="3" y="5" width="18" height="14" rx="1.5" />
+      <path d="M3 16l5-5 4.5 4.5 3-3L21 18" />
+      <path d="M16 9h.01" />
     </svg>
   );
 }
@@ -104,6 +110,22 @@ export function CloseIcon({ className = "h-4 w-4" }: IconProps) {
   return (
     <svg {...base} className={className}>
       <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  );
+}
+
+/**
+ * Shown while the companion writes: a short stretch of periwinkle travels
+ * around the frame. The only animation that loops; it stops for people who
+ * turn off motion.
+ */
+export function ThinkingFrame({ className = "h-9 w-9" }: IconProps) {
+  return (
+    <svg viewBox="0 0 44 44" fill="none" strokeLinecap="round" aria-hidden className={className}>
+      <rect x="8" y="8" width="28" height="28" rx="2.5" stroke="var(--line)" strokeWidth={1} />
+      <rect className="cc-trace" x="8" y="8" width="28" height="28" rx="2.5" stroke="var(--peri)" strokeWidth={1.6} pathLength={120} />
+      <path d="M8 22V10.5A2.5 2.5 0 0 1 10.5 8H22" stroke="var(--ink)" strokeWidth={3} />
+      <path d="M36 22v11.5a2.5 2.5 0 0 1-2.5 2.5H22" stroke="var(--peri)" strokeWidth={3} />
     </svg>
   );
 }

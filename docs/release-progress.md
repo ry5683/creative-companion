@@ -3,7 +3,7 @@
 The working record for finishing V1. Update it at each milestone so the next
 session can continue from here. No secrets in this file.
 
-Last updated: 2026-11-25
+Last updated: 2026-11-25 (brand)
 
 ## Plan
 
@@ -17,6 +17,15 @@ Last updated: 2026-11-25
   - B3: auth
   - B4: usage limits and reliability
   - B5: deployment
+
+## Since deploy (2026-11-25)
+
+- PR #49 merged and deployed: "wedding" became "shoot" across the app, the Lightroom plugin and the Resolve script, and the AI prompts now fit any photo or video shoot. `e2e:hosted` 35/35 live afterwards.
+- Brand: the founder chose **Framed Words** (neutral greys, one periwinkle accent for the companion, the corner-pair logo, Albert Sans) and the "middle ground" refinements. The brand guide is a Design System artifact kept outside the repo. It is being applied in three PRs:
+  1. foundations (fonts, colours, corners, depth, buttons, logo, icons) — `release/brand-foundations`;
+  2. the panel layout and wording (framed steps, folded story, companion line, tabs, menus, photo wording, session states, learning stages);
+  3. interaction and motion (P/X keys, the motion moments).
+  No backend, AI, auth, storage or privacy changes. Fonts are self-hosted by `next/font`, so visitors' browsers never contact Google.
 
 ## Branches and PRs
 

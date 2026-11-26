@@ -48,8 +48,8 @@ export function ShootSheet({
 
   return (
     <div className="fixed inset-0 z-30 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-      <button type="button" aria-label="Close" className="absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="relative flex h-full w-full flex-col bg-stone-50/95 shadow-2xl backdrop-blur-xl sm:max-w-xl sm:rounded-l-3xl">
+      <button type="button" aria-label="Close" className="absolute inset-0 bg-black/30 -[2px]" onClick={onClose} />
+      <div className="relative flex h-full w-full flex-col bg-surface shadow-[var(--shadow-float)] sm:max-w-xl sm:rounded-l-2xl">
         <div className="flex items-center justify-between gap-2 border-b border-surface/70 px-4 py-3">
           <div>
             <h2 id="sheet-title" className="text-base font-semibold text-stone-900">
@@ -62,7 +62,7 @@ export function ShootSheet({
             type="button"
             onClick={onClose}
             aria-label="Close photos and notes"
-            className="flex h-11 w-11 items-center justify-center rounded-full text-stone-600 hover:bg-surface/70 sm:h-9 sm:w-9"
+            className="flex h-11 w-11 items-center justify-center rounded-md text-stone-600 hover:bg-stone-100 sm:h-9 sm:w-9"
           >
             <CloseIcon className="h-5 w-5" />
           </button>
