@@ -254,7 +254,17 @@ export function ProjectList() {
         <ul className="space-y-2">
           {shown?.map((project) => (
             <li key={project.id} className="glass flex items-center gap-1 rounded-2xl p-2">
-              <Link href={`/projects/${project.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 hover:bg-stone-100">
+              <Link
+                href={`/projects/${project.id}`}
+                onClick={() => {
+                  try {
+                    sessionStorage.setItem("cc-arrive", project.id);
+                  } catch {
+                    // Motion only; nothing breaks without it.
+                  }
+                }}
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 hover:bg-stone-100"
+              >
                 {project.coverPhotoId ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img

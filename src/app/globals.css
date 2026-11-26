@@ -326,126 +326,253 @@ body {
 }
 
 /*
- * Motion (see the brand guide): things arrive from beside you, settle and
- * never bounce, corners close in around what you approved, and everything
- * plays once except the thinking frame. All of it stills for people who turn
- * off motion (below).
+ * Motion (see the brand guide). Every animation tells you something: that
+ * something changed, where it came from, what to do next, or that the
+ * companion is working or following you. The rule: animate a change when it
+ * happens, never just because a page opened. A screen counts as settled a
+ * moment after it opens ([data-settled], set by the screen); the change
+ * animations below only play inside a settled screen. Things arriving land
+ * softly (--ease-arrive); things moving across the screen ease in and out
+ * (--ease-move). Nothing bounces. All of it stills for people who turn off
+ * motion (below).
  */
-.cc-arrive {
-  animation: cc-arrive 420ms var(--ease-settle) both;
+:root {
+  --ease-arrive: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* Opening a shoot from your list: the panel's parts arrive one after another. */
+[data-arrive] > * {
+  animation: cc-arrive 900ms var(--ease-arrive) both;
+}
+[data-arrive] > :nth-child(2) {
+  animation-delay: 180ms;
+}
+[data-arrive] > :nth-child(3) {
+  animation-delay: 360ms;
+}
+[data-arrive] > :nth-child(4) {
+  animation-delay: 540ms;
+}
+[data-arrive] > :nth-child(n + 5) {
+  animation-delay: 720ms;
 }
 @keyframes cc-arrive {
   from {
     opacity: 0;
-    transform: translateX(24px);
+    transform: translateX(28px);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
+
+/* Your next step appears: "What should change?" and your answers. */
 .cc-rise {
-  animation: cc-rise 220ms var(--ease-settle) both;
+  animation: cc-rise 600ms var(--ease-arrive) both;
 }
 @keyframes cc-rise {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
-.cc-pop {
-  animation: cc-pop 220ms var(--ease-settle) both;
+
+/* Your Yes worked. */
+[data-settled] .cc-pop {
+  animation: cc-pop 600ms var(--ease-arrive) both;
 }
 @keyframes cc-pop {
   from {
     opacity: 0;
-    transform: scale(0.5);
+    transform: scale(0.6);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
-.cc-pane-in {
-  animation: cc-pane-in 220ms var(--ease-settle) both;
+
+/* The draft you switched to follows the tab highlight. */
+[data-settled] .cc-pane-in {
+  animation: cc-pane-in 650ms var(--ease-arrive) both;
 }
 @keyframes cc-pane-in {
   from {
     opacity: 0;
-    transform: translateX(10px);
+    transform: translateX(14px);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
-.cc-slide-in {
-  animation: cc-slide-in 420ms var(--ease-settle) both;
+
+/* The tab highlight glides to the tab you chose. */
+[data-glide] {
+  transition:
+    transform 650ms var(--ease-move),
+    width 650ms var(--ease-move);
+}
+
+/* A new pick just arrived from your editor. */
+[data-sheet-settled] .cc-slide-in {
+  animation: cc-slide-in 900ms var(--ease-arrive) both;
 }
 @keyframes cc-slide-in {
   from {
     opacity: 0;
-    transform: translateX(-18px);
+    transform: translateX(-22px);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
-.cc-word {
+
+/* The companion asks something new: its words arrive one at a time. */
+[data-settled] .cc-word {
   display: inline-block;
-  animation: cc-word 260ms var(--ease-settle) both;
+  animation: cc-word 700ms var(--ease-arrive) both;
 }
 @keyframes cc-word {
   from {
     opacity: 0;
-    transform: translateY(3px);
+    transform: translateY(5px);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
-/* A step that was just finished: its corners close in from outside. */
-.cc-just-framed::before {
-  animation: cc-close-tl 420ms var(--ease-settle) both;
+
+/* You just finished a step: its corners close in. */
+[data-settled] .cc-just-framed::before {
+  animation: cc-close-tl 1000ms var(--ease-move) both;
 }
-.cc-just-framed::after {
-  animation: cc-close-br 420ms var(--ease-settle) both;
+[data-settled] .cc-just-framed::after {
+  animation: cc-close-br 1000ms var(--ease-move) 180ms both;
 }
 @keyframes cc-close-tl {
   from {
-    transform: translate(-5px, -5px);
+    transform: translate(-6px, -6px);
     border-color: var(--line-strong);
   }
 }
 @keyframes cc-close-br {
   from {
-    transform: translate(5px, 5px);
+    transform: translate(6px, 6px);
     border-color: var(--line-strong);
   }
 }
-.cc-draw {
-  stroke-dasharray: 20;
-  animation: cc-draw 420ms var(--ease-settle) 200ms both;
+
+/* The companion learned something: the next corner of the mark draws in. */
+[data-settled] .cc-draw {
+  stroke-dasharray: 20 30;
+  animation: cc-draw 1000ms var(--ease-move) 200ms both;
 }
 @keyframes cc-draw {
-  from {
-    stroke-dashoffset: 20;
+  0% {
+    stroke-dashoffset: 24;
+    opacity: 0;
   }
-  to {
+  20% {
+    opacity: 1;
+  }
+  100% {
     stroke-dashoffset: 0;
+    opacity: 1;
   }
 }
 
-/* Visible keyboard focus everywhere. */
-:where(a, button, input, textarea, select, [tabindex]):focus-visible {
+/* Opening the approved story: it unfolds, so the page doesn't jump. */
+.cc-unfold {
+  display: grid;
+  animation: cc-unfold 750ms var(--ease-move) both;
+}
+.cc-unfold > * {
+  min-height: 0;
+  overflow: hidden;
+}
+@keyframes cc-unfold {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+
+/* Following your editor: the arrow drifts while the connection is live. */
+.cc-drift {
+  animation: cc-drift 2.4s var(--ease-move) infinite;
+}
+@keyframes cc-drift {
+  0%,
+  100% {
+    transform: translateX(-2px);
+  }
+  50% {
+    transform: translateX(3px);
+  }
+}
+
+/* Sign-in: the logo draws itself, your corner first, then the companion's. */
+.cc-mark-you {
+  stroke-dasharray: 40 60;
+  animation: cc-mark-you 1400ms var(--ease-move) 200ms both;
+}
+.cc-mark-companion {
+  stroke-dasharray: 30 50;
+  animation: cc-mark-companion 1200ms var(--ease-move) 1100ms both;
+}
+@keyframes cc-mark-you {
+  0% {
+    stroke-dashoffset: 46;
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+@keyframes cc-mark-companion {
+  0% {
+    stroke-dashoffset: 36;
+    opacity: 0;
+  }
+  22% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+/*
+ * Focus. Buttons, links and other controls get a clear periwinkle outline
+ * when reached with the keyboard. Text boxes get no outline or glow: only
+ * their border turns periwinkle, which is enough to show where you type.
+ */
+:where(a, button, select, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--peri);
   outline-offset: 2px;
+}
+:where(input, textarea):focus,
+:where(input, textarea):focus-visible {
+  outline: none;
+  border-color: var(--peri);
 }
 
 .cc-trace {

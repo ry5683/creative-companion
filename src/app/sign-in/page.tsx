@@ -9,7 +9,7 @@ export default function SignIn({ searchParams }: Props) {
   return (
     <main className="mx-auto max-w-md px-4 py-10 sm:py-16">
       <div className="glass rounded-2xl p-6 sm:p-8">
-        <CompanionMark className="h-12 w-12" />
+        <CompanionMark className="h-14 w-14" size="large" draw />
         <h1 className="mt-4 text-2xl font-medium tracking-tight text-stone-900">Sign in to Creative Companion</h1>
         <p className="mt-1 text-sm text-stone-600">Right beside you, every shoot.</p>
         <p className="mt-2 mb-6 text-sm text-stone-600">

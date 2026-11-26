@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <style>.you{stroke:#141414}.companion{stroke:#4f5fd6}@media (prefers-color-scheme:dark){.you{stroke:#f4f4f2}.companion{stroke:#a7b4ff}}</style>
+  <path class="you" d="M7 23V9.5A2.5 2.5 0 0 1 9.5 7H29" stroke-width="6"/>
+  <path class="companion" d="M37 25v9.5a2.5 2.5 0 0 1-2.5 2.5H25" stroke-width="4"/>
+</svg>
