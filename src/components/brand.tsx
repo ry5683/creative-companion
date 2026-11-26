@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Children, cloneElement, isValidElement, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { learningStage } from "@/lib/learningStage";
 import type { Preference, Project } from "@/lib/types";
 
@@ -10,9 +10,45 @@ import type { Preference, Project } from "@/lib/types";
  * framed steps of a shoot, the learning mark and the menus.
  */
 
-/** The companion speaking: one or two short sentences between its corners. */
+/** Short lines only: anything longer than this appears at once, never word by word. */
+const SPEAK_MAX_WORDS = 24;
+
+/** Wraps each word in a span that fades up, a few hundredths of a second after the last. */
+function speak(node: ReactNode, counter: { n: number }): ReactNode {
+  if (typeof node === "string") {
+    return node.split(/(\s+)/).map((part, index) => {
+      if (!part.trim()) return part;
+      const delay = counter.n++ * 45;
+      return (
+        <span key={index} className="cc-word" style={{ animationDelay: `${delay}ms` }}>
+          {part}
+        </span>
+      );
+    });
+  }
+  if (Array.isArray(node)) return node.map((child) => speak(child, counter));
+  if (isValidElement<{ children?: ReactNode }>(node) && node.props.children !== undefined) {
+    return cloneElement(node as ReactElement<{ children?: ReactNode }>, undefined, speak(node.props.children, counter));
+  }
+  return node;
+}
+
+function wordCount(node: ReactNode): number {
+  let count = 0;
+  Children.forEach(node, (child) => {
+    if (typeof child === "string") count += child.trim() ? child.trim().split(/\s+/).length : 0;
+    else if (isValidElement<{ children?: ReactNode }>(child)) count += wordCount(child.props.children);
+  });
+  return count;
+}
+
+/**
+ * The companion speaking: one or two short sentences between its corners.
+ * Short lines arrive a word at a time, like someone talking.
+ */
 export function CompanionLine({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <p className={`cc-framed w-fit max-w-full px-4 py-2.5 text-[15px] leading-[22px] text-stone-900 ${className}`}>{children}</p>;
+  const body = wordCount(children) <= SPEAK_MAX_WORDS ? speak(children, { n: 0 }) : children;
+  return <p className={`cc-framed w-fit max-w-full px-4 py-2.5 text-[15px] leading-[22px] text-stone-900 ${className}`}>{body}</p>;
 }
 
 type StepState = "done" | "now" | "todo";
@@ -34,10 +70,10 @@ export function FramedSteps({ project }: { project: Project }) {
     <ol className="flex flex-wrap gap-3 text-[13px] leading-[18px]" aria-label="Where this shoot is">
       {steps.map((step) => (
         <li
-          key={step.label}
+          key={`${step.label}:${step.state}`}
           data-state={step.state}
           aria-current={step.state === "now" ? "step" : undefined}
-          className={`cc-framed cc-step px-3 py-1.5 ${step.state === "todo" ? "text-stone-600" : "text-stone-900"} ${step.state === "now" ? "font-medium" : ""}`}
+          className={`cc-framed cc-step px-3 py-1.5 ${step.state === "todo" ? "text-stone-600" : "text-stone-900"} ${step.state === "now" ? "font-medium" : ""} ${step.state === "done" ? "cc-just-framed" : ""}`}
         >
           {step.label}
           <span className="sr-only">{step.state === "done" ? " (done)" : step.state === "now" ? " (now)" : ""}</span>
@@ -63,8 +99,14 @@ export function LearningMark({ preferences, href }: { preferences: Preference[];
       <svg viewBox="0 0 44 44" fill="none" strokeWidth={3} strokeLinecap="round" aria-hidden className="h-6 w-6">
         <path d="M8 22V10.5A2.5 2.5 0 0 1 10.5 8H22" stroke="var(--ink)" />
         <path d="M36 22v11.5a2.5 2.5 0 0 1-2.5 2.5H22" stroke="var(--peri)" />
-        <path d="M28 8h5.5A2.5 2.5 0 0 1 36 10.5V16" stroke={on(2)} />
-        <path d="M16 36h-5.5A2.5 2.5 0 0 1 8 33.5V28" stroke={on(3)} />
+        <path d="M28 8h5.5A2.5 2.5 0 0 1 36 10.5V16" stroke="var(--line-strong)" />
+        <path d="M16 36h-5.5A2.5 2.5 0 0 1 8 33.5V28" stroke="var(--line-strong)" />
+        {stage.level >= 2 && (
+          <path key={`tr${stage.level === 2 ? "-new" : ""}`} className={stage.level === 2 ? "cc-draw" : undefined} d="M28 8h5.5A2.5 2.5 0 0 1 36 10.5V16" stroke={on(2)} pathLength={20} />
+        )}
+        {stage.level >= 3 && (
+          <path key="bl-new" className="cc-draw" d="M16 36h-5.5A2.5 2.5 0 0 1 8 33.5V28" stroke={on(3)} pathLength={20} />
+        )}
       </svg>
       <span>{stage.label}</span>
     </Link>

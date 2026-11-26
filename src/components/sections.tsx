@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, copyText, downloadText, jsonRequest, resizeImage } from "@/lib/client";
 import { verdicts } from "@/lib/components";
+import { keyContextFromEvent, verdictKey } from "@/lib/verdictKeys";
 import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, hasMaterial, isStale, reelToText } from "@/lib/drafts";
 import { minutesBetween } from "@/lib/recording";
 import type { DraftKind, NoteTranscription, Project, ReelContent, ReelShot } from "@/lib/types";
@@ -70,7 +71,7 @@ export function PhotosSection({
       {project.photos.length > 0 && (
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {project.photos.map((photo, index) => (
-            <li key={photo.id} className="space-y-2">
+            <li key={photo.id} className="cc-slide-in space-y-2" style={{ animationDelay: `${Math.min(index, 8) * 70}ms` }}>
               {/* Local, user-uploaded images served by this app's own API. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -460,6 +461,15 @@ export async function decide(
 }
 
 
+/** The P or X hint on a review button. Desktop only: phones have no keys. */
+function KeyChip({ children }: { children: ReactNode }) {
+  return (
+    <kbd aria-hidden className="hidden rounded-xs border border-current px-1.5 font-mono text-xs leading-4 font-medium opacity-75 sm:inline">
+      {children}
+    </kbd>
+  );
+}
+
 /**
  * The review: the companion asks about the writing ("Does this sound like
  * you?") and, for a draft with photos, about the photos ("Do these photos
@@ -487,10 +497,8 @@ function ReviewCard({
   const [writingNo, setWritingNo] = useState(false);
   const [reason, setReason] = useState("");
   const [working, setWorking] = useState<"photos" | "writing" | null>(null);
-  if (!draft) return null;
   const v = verdicts(project, kind);
   const busy = actions.busy !== null;
-
   const yesAll = () => (onYes ? onYes() : actions.setApproved(kind, true));
   const yesTo = (group: "writing" | "photos") => decide(project, actions, kind, { [group]: "yes" }, onYes);
   const noToPhotos = async () => {
@@ -505,11 +513,35 @@ function ReviewCard({
     setWritingNo(false);
     setReason("");
   };
+  /** Which question P and X answer: the writing first, then the photos. */
+  const keyTarget: "writing" | "photos" | null =
+    v.writing === "waiting" ? "writing" : v.photos === "waiting" ? "photos" : null;
+  const reviewActive = !!draft && !draft.approved && !working && !writingNo && !busy && keyTarget !== null;
+
+  // P and X, re-attached on every render so they always act on what is on screen.
+  useEffect(() => {
+    if (!reviewActive) return;
+    const onKey = (event: KeyboardEvent) => {
+      const intent = verdictKey(keyContextFromEvent(event, true));
+      if (!intent) return;
+      event.preventDefault();
+      if (keyTarget === "writing") {
+        if (intent === "yes") void (v.photos === null ? yesAll() : yesTo("writing"));
+        else setWritingNo(true);
+      } else if (intent === "yes") void yesTo("photos");
+      else void noToPhotos();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  if (!draft) return null;
+
 
   if (draft.approved) {
     return (
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-md bg-violet-50 px-3 py-1.5 text-sm font-medium text-violet-700">
+        <span className="cc-pop inline-flex items-center gap-1.5 rounded-md bg-violet-50 px-3 py-1.5 text-sm font-medium text-violet-700">
           <CheckIcon className="h-4 w-4" /> Approved
         </span>
         <CopyButton getText={getText} />
@@ -531,7 +563,7 @@ function ReviewCard({
   const narrative = kind === "narrative";
   const writingOnly = v.photos === null;
   const answered = (group: "writing" | "photos", verdict: "yes" | "no") => (
-    <p className="flex items-center gap-1.5 px-1 text-sm text-stone-700" role="status">
+    <p className="cc-rise flex items-center gap-1.5 px-1 text-sm text-stone-700" role="status">
       {verdict === "yes" ? <CheckIcon className="h-4 w-4 text-violet-600" /> : <RetryIcon className="h-4 w-4 text-stone-500" />}
       {verdict === "yes"
         ? group === "writing"
@@ -542,12 +574,21 @@ function ReviewCard({
           : "Other photos are being chosen."}
     </p>
   );
-  const pair = (yes: string, no: string, onYesClick: () => void, onNoClick: () => void, what: string) => (
+  const pair = (yes: string, no: string, onYesClick: () => void, onNoClick: () => void, what: string, keys: boolean) => (
     <div className="flex flex-wrap gap-2">
-      <Button variant="yes" className="min-h-11" disabled={busy} aria-label={`${yes} (${what})`} onClick={onYesClick}>
+      <Button
+        variant="yes"
+        className="min-h-11"
+        disabled={busy}
+        aria-label={`${yes} (${what})`}
+        aria-keyshortcuts={keys ? "P" : undefined}
+        onClick={onYesClick}
+      >
+        {keys && <KeyChip>P</KeyChip>}
         {yes}
       </Button>
-      <Button className="min-h-11" disabled={busy} aria-label={`${no} (${what})`} onClick={onNoClick}>
+      <Button className="min-h-11" disabled={busy} aria-label={`${no} (${what})`} aria-keyshortcuts={keys ? "X" : undefined} onClick={onNoClick}>
+        {keys && <KeyChip>X</KeyChip>}
         {no}
       </Button>
     </div>
@@ -557,7 +598,10 @@ function ReviewCard({
     <div className="mt-4 space-y-4 rounded-xl border border-stone-200 bg-stone-50 p-3 sm:p-4">
       <div className="flex items-start justify-between gap-2">
         <p className="flex items-center gap-1.5 pt-2 text-xs text-stone-600">
-          <MicIcon className="h-3.5 w-3.5" /> Tap, or just say yes or no
+          <MicIcon className="h-3.5 w-3.5" />
+          <span>
+            Tap, say yes or no<span className="hidden sm:inline">, or press P or X</span>
+          </span>
         </p>
         <Menu
           label="More options for this draft"
@@ -594,6 +638,7 @@ function ReviewCard({
               () => void (writingOnly ? yesAll() : yesTo("writing")),
               () => setWritingNo(true),
               "the writing",
+              reviewActive && keyTarget === "writing",
             )}
           </>
         )}
@@ -608,14 +653,14 @@ function ReviewCard({
               <CompanionLine>
                 <b className="font-medium text-violet-700">Do these photos tell the story?</b>
               </CompanionLine>
-              {pair("Yes, keep them", "Try other photos", () => void yesTo("photos"), () => void noToPhotos(), "the photos")}
+              {pair("Yes, keep them", "Try other photos", () => void yesTo("photos"), () => void noToPhotos(), "the photos", reviewActive && keyTarget === "photos")}
             </>
           )}
         </div>
       )}
 
       {writingNo && (
-        <div className="space-y-2 rounded-md border border-stone-200 bg-surface p-3">
+        <div className="cc-rise space-y-2 rounded-md border border-stone-200 bg-surface p-3">
           <label className="block" htmlFor={`why-${kind}`}>
             <CompanionLine className="text-sm">
               What should change? <span className="text-stone-600">(optional)</span>
@@ -623,6 +668,7 @@ function ReviewCard({
           </label>
           <GrowingTextarea
             id={`why-${kind}`}
+            autoFocus
             className={`${inputClass} min-h-14`}
             placeholder="Say it or type it. For example: shorter, and mention the vows."
             value={reason}
@@ -1276,7 +1322,7 @@ export function DraftTabs({
             >
               <Icon className="h-[17px] w-[17px]" />
               {label}
-              {status === "approved" && <CheckIcon className="h-3.5 w-3.5 text-violet-600" />}
+              {status === "approved" && <CheckIcon className="cc-pop h-3.5 w-3.5 text-violet-600" />}
               <span className="sr-only">
                 {status === "approved" ? " (approved)" : status === "review" ? " (waiting for you)" : " (not written yet)"}
               </span>
@@ -1288,7 +1334,7 @@ export function DraftTabs({
       {locked ? (
         <p className="mt-3 px-1 text-sm text-stone-600">Your drafts are written once you say yes to the story.</p>
       ) : (
-        <div id={`panel-${active}`} role="tabpanel" className="mt-3 px-1 pb-1">
+        <div key={active} id={`panel-${active}`} role="tabpanel" className="cc-pane-in mt-3 px-1 pb-1">
           <DraftBody key={active} project={project} actions={actions} kind={active} />
         </div>
       )}

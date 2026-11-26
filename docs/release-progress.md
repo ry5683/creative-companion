@@ -25,6 +25,7 @@ Last updated: 2026-11-25 (brand)
   1. foundations (fonts, colours, corners, depth, buttons, logo, icons) — `release/brand-foundations`;
   2. the panel layout and wording (framed steps, folded story, companion line, tabs, menus, photo wording, session states, learning stages);
   3. interaction and motion (P/X keys, the motion moments).
+  #50 and #51 (via #52) are merged and live (e2e:hosted 35/35, 2026-11-26). PR 3 is `release/brand-motion`.
   No backend, AI, auth, storage or privacy changes. Fonts are self-hosted by `next/font`, so visitors' browsers never contact Google.
 
 ## Branches and PRs
