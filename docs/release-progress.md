@@ -3,7 +3,7 @@
 The working record for finishing V1. Update it at each milestone so the next
 session can continue from here. No secrets in this file.
 
-Last updated: 2026-11-25 (brand)
+Last updated: 2026-11-26 (brand and motion, #53–#58)
 
 ## Plan
 
@@ -25,7 +25,15 @@ Last updated: 2026-11-25 (brand)
   1. foundations (fonts, colours, corners, depth, buttons, logo, icons) — `release/brand-foundations`;
   2. the panel layout and wording (framed steps, folded story, companion line, tabs, menus, photo wording, session states, learning stages);
   3. interaction and motion (P/X keys, the motion moments).
-  #50 and #51 (via #52) are merged and live (e2e:hosted 35/35, 2026-11-26). PR 3 is `release/brand-motion`.
+  All three are merged and live: #50, #51 (carried to `main` by #52) and #53 (P/X keys and the motion moments), each followed by `e2e:hosted` 35/35 on 2026-11-26.
+- Polish after the brand PRs, each merged, deployed and followed by `e2e:hosted` 35/35 live on 2026-11-26:
+  - #54: the logo's F, focus shown by a border only, the story box re-measured, change animations slowed and played only once a screen has settled, tabs glide, the story unfolds.
+  - #55: wording for one photographer working alone.
+  - #56: motion everywhere. Page transitions (React view transitions), and things that open also close.
+  - #57: solid surfaces again (the `surface` colour class had been missing since #50, so the top bar and menus were see-through), a quiet recording button, and nothing appearing or changing instantly.
+  - #58: closing animations actually play. Each close now has its own keyframes, because switching to a reversed copy of the open's animation snapped shut. The `usePresence` hook no longer removes things the moment they close.
+- Not yet checked by hand: reduced motion through the system setting, VoiceOver with lines split into words, and the account menu's open and close on the live site.
+- Running `e2e:hosted` against the live site needs `CC_E2E_BASE=https://creative-companion.app`; without it the script targets a local server on port 3921.
   No backend, AI, auth, storage or privacy changes. Fonts are self-hosted by `next/font`, so visitors' browsers never contact Google.
 
 ## Branches and PRs
