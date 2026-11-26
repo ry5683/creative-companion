@@ -226,7 +226,7 @@ export function VoiceNote({
       </div>
 
       {error && (
-        <p role="alert" className="mt-2 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900">
+        <p role="alert" className="cc-rise mt-2 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900">
           {error}
         </p>
       )}
@@ -243,7 +243,7 @@ export function VoiceNote({
       )}
 
       {stage.name === "notice" && (
-        <div className="mt-2 space-y-2 text-sm text-stone-800" role="group" aria-label="Before you record">
+        <div className="cc-rise mt-2 space-y-2 text-sm text-stone-800" role="group" aria-label="Before you record">
           <p className="font-medium">Before you record</p>
           <ul className="list-disc space-y-1 pl-5">
             <li>
@@ -275,13 +275,13 @@ export function VoiceNote({
       {stage.name === "starting" && <p className="mt-2 text-sm text-stone-600">Waiting for the microphone…</p>}
 
       {stage.name === "recording" && (
-        <div className="mt-2">
+        <div className="cc-rise mt-2">
           <p className="flex items-center gap-2 text-sm font-medium text-red-700" role="status">
             <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-red-600" aria-hidden />
             Recording {formatClock(seconds)} of {formatClock(MAX_RECORDING_SECONDS)}
           </p>
           {cues.length > 0 && (
-            <p className="mt-2 text-xs text-stone-500">If you are stuck, try: {cues.join(" · ")}</p>
+            <p className="cc-rise mt-2 text-xs text-stone-500">If you are stuck, try: {cues.join(" · ")}</p>
           )}
           <div className="mt-3 flex flex-wrap gap-2">
             <Button variant="primary" onClick={() => stop({ keepAudio: true })}>
@@ -295,7 +295,7 @@ export function VoiceNote({
       )}
 
       {stage.name === "recorded" && (
-        <div className="mt-2">
+        <div className="cc-rise mt-2">
           <p className="text-sm text-stone-800">
             {stage.note ? `${stage.note} ` : ""}
             {formatClock(stage.seconds)} recorded. It has not been sent anywhere yet.
@@ -312,7 +312,7 @@ export function VoiceNote({
       )}
 
       {stage.name === "transcribing" && (
-        <div className="mt-2 flex flex-wrap items-center gap-3">
+        <div className="cc-rise mt-2 flex flex-wrap items-center gap-3">
           <p className="text-sm text-stone-600" role="status">
             Transcribing…
           </p>
@@ -323,13 +323,13 @@ export function VoiceNote({
       )}
 
       {stage.name === "review" && (
-        <div className="mt-2">
+        <div className="cc-rise mt-2">
           <p className="text-sm text-stone-800">Read this through and fix anything that was misheard, especially names.</p>
           {stage.transcript.transcription.provider === "whisper" && (
-            <p className="mt-1 text-xs text-stone-500">Transcribed on this Mac. The recording was not sent anywhere.</p>
+            <p className="cc-rise mt-1 text-xs text-stone-500">Transcribed on this Mac. The recording was not sent anywhere.</p>
           )}
           {stage.transcript.remoteTranscriptDeleted === false && (
-            <p className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <p className="cc-rise mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
               ElevenLabs did not confirm deleting its copy of this transcript.{" "}
               <OnlyWhen hosted={false}>You can remove it from the history in your ElevenLabs account.</OnlyWhen>
               <OnlyWhen hosted>Tell the person who invited you, so it can be removed.</OnlyWhen>

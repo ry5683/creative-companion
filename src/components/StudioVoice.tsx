@@ -163,11 +163,11 @@ export function StudioVoice() {
 
   if (!voice) {
     return error ? (
-      <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+      <p role="alert" className="cc-rise rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
         {error}
       </p>
     ) : (
-      <p className="text-stone-600">Loading…</p>
+      <p className="cc-rise text-stone-600">Loading…</p>
     );
   }
 
@@ -207,7 +207,7 @@ export function StudioVoice() {
       </header>
 
       {error && (
-        <div role="alert" className="flex items-start justify-between gap-3 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+        <div role="alert" className="cc-rise flex items-start justify-between gap-3 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
           <span>{error}</span>
           <button type="button" className="shrink-0 font-medium underline" onClick={() => setError(null)}>
             Dismiss
@@ -287,10 +287,10 @@ export function StudioVoice() {
               open and close, and what you avoid. You then edit it until it is right.
             </Hint>
             {usable < MIN_SAMPLES && (
-              <p className="mt-2 text-sm text-stone-500">Add at least {MIN_SAMPLES} samples of a few sentences each first.</p>
+              <p className="cc-rise mt-2 text-sm text-stone-500">Add at least {MIN_SAMPLES} samples of a few sentences each first.</p>
             )}
             {usable >= MIN_SAMPLES && usable < 3 && (
-              <p className="mt-2 text-sm text-stone-500">
+              <p className="cc-rise mt-2 text-sm text-stone-500">
                 Two samples will work, but the profile will lean heavily on them. Three to five is better.
               </p>
             )}
@@ -301,14 +301,14 @@ export function StudioVoice() {
         )}
 
         {profile && (
-          <div className="space-y-5">
+          <div className="cc-rise space-y-5">
             <Hint>
               This is a description of style only. Edit anything that does not sound like you. It is never treated as
               a fact about a shoot.
             </Hint>
 
             {leaks.length > 0 && (
-              <div className="rounded-md border border-amber-300 bg-amber-50 p-3" data-leaks={leaks.length}>
+              <div className="cc-rise rounded-md border border-amber-300 bg-amber-50 p-3" data-leaks={leaks.length}>
                 <p className="text-sm font-medium text-amber-900">Taken from your samples ({leaks.length})</p>
                 <p className="mt-1 text-sm text-amber-900">
                   These names or years appear in a sample and in the profile. Remove them unless they are part of how
