@@ -164,7 +164,7 @@ export function ProjectList() {
     <section className="glass rounded-2xl p-4 sm:p-5">
       <h2 className="text-base font-semibold text-stone-900">Make drafts sound like you</h2>
       <p className="mt-1 text-sm text-stone-600">
-        Optional. Show the companion how your studio writes, and see what it has picked up from your feedback.
+        Optional. Show the companion how you write, and see what it has picked up from your feedback.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {(testingTools || creators.length > 1) && (

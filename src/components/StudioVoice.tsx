@@ -193,7 +193,7 @@ export function StudioVoice() {
         <h1 className="text-2xl font-semibold tracking-tight text-stone-900">Brand voice</h1>
         {creatorName && creatorId !== "studio" && <p className="text-sm text-stone-600">For {creatorName}</p>}
         <p className="text-stone-600">
-          Optional. Show the companion how your studio writes, once, and every project&apos;s drafts follow it. Until
+          Optional. Show the companion how you write, once, and every shoot&apos;s drafts follow it. Until
           you approve a profile, drafts are written in a plain, neutral voice.
         </p>
         <p className="text-sm font-medium text-stone-800" data-voice-status={voice.approved ? "on" : "off"}>
@@ -216,7 +216,7 @@ export function StudioVoice() {
 
       <Card title="Writing samples" aside={<Badge tone="neutral">{samples.length} of {MAX_SAMPLES}</Badge>}>
         <Hint>
-          Paste three to five pieces your studio has published and is proud of: whole blog posts and Instagram
+          Paste three to five pieces you have published and are proud of: whole blog posts and Instagram
           captions. They are stored only <StoredWhere />. They are sent to the AI once, to write the profile, and are
           never sent when drafting a shoot.
         </Hint>
@@ -311,7 +311,7 @@ export function StudioVoice() {
                 <p className="text-sm font-medium text-amber-900">Taken from your samples ({leaks.length})</p>
                 <p className="mt-1 text-sm text-amber-900">
                   These names or years appear in a sample and in the profile. Remove them unless they are part of how
-                  your studio always writes, so they cannot turn up in another client&apos;s story.
+                  you always write, so they cannot turn up in another client&apos;s story.
                 </p>
                 <p className="mt-2 text-sm font-medium text-amber-900">{leaks.join(" · ")}</p>
               </div>

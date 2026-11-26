@@ -13,7 +13,7 @@ export default function SignIn({ searchParams }: Props) {
         <h1 className="mt-4 text-2xl font-medium tracking-tight text-stone-900">Sign in to Creative Companion</h1>
         <p className="mt-1 text-sm text-stone-600">Right beside you, every shoot.</p>
         <p className="mt-2 mb-6 text-sm text-stone-600">
-          We email you a link; there is no password. Creative Companion is invite-only while it is in trial.
+          You&apos;ll get a sign-in link by email; there is no password. Creative Companion is invite-only while it is in trial.
         </p>
         <Suspense fallback={<SignInForm />}>
           <Form searchParams={searchParams} />

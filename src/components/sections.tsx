@@ -417,7 +417,7 @@ function Writing({ what }: { what: string }) {
   );
 }
 
-const QUICK_CHANGES = ["Too long", "Too polished", "Too sentimental", "Not how we talk"];
+const QUICK_CHANGES = ["Too long", "Too polished", "Too sentimental", "Not how I talk"];
 
 export interface Decision {
   writing?: "yes" | "no";
@@ -633,7 +633,7 @@ function ReviewCard({
               )}
             </CompanionLine>
             {pair(
-              narrative ? yesLabel : "Yes, that's us",
+              narrative ? yesLabel : "Yes, sounds like me",
               "Not quite",
               () => void (writingOnly ? yesAll() : yesTo("writing")),
               () => setWritingNo(true),

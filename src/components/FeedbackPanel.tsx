@@ -32,7 +32,7 @@ const TARGETS: { value: PreferenceTarget; label: string }[] = [
 const CHOSEN_KEEP = "border-emerald-700! bg-emerald-50! text-emerald-900!";
 const CHOSEN_CHANGE = "border-amber-600! bg-amber-50! text-amber-900!";
 
-const QUICK = ["Too polished", "Too long", "Too sentimental", "Not how we talk"];
+const QUICK = ["Too polished", "Too long", "Too sentimental", "Not how I talk"];
 
 const KIND_NAME: Record<DraftKind, string> = { narrative: "story", carousel: "social post", blog: "blog post", reel: "reel script" };
 
@@ -326,7 +326,7 @@ export function FeedbackPanel({
           projectId={project.id}
           actions={actions}
           onChange={setComment}
-          placeholder="For example: “Make this one more playful”, “That’s Sam’s sister”, or “Remember: we never use exclamation marks”."
+          placeholder="For example: “Make this one more playful”, “That’s Sam’s sister”, or “Remember: I never use exclamation marks”."
         />
         <div className="mt-2">
           <Button
