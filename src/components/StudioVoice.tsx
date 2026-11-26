@@ -7,6 +7,7 @@ import { ApiError, api, jsonRequest } from "@/lib/client";
 import type { BrandVoice, FormatVoice, VoiceProfile, VoiceSample } from "@/lib/types";
 import { StoredWhere } from "./PrivacyNote";
 import { Badge, Button, Card, Hint, inputClass } from "./ui";
+import { BACK } from "./PageMotion";
 
 interface Reply {
   voice: BrandVoice;
@@ -178,10 +179,10 @@ export function StudioVoice() {
   const setProfile = (change: Partial<VoiceProfile>) => profile && edit({ profile: { ...profile, ...change } });
 
   return (
-    <div className="space-y-6">
+    <div className="cc-loaded space-y-6">
       <header className="space-y-2">
         <div className="flex items-center justify-between text-sm">
-          <Link href="/" className="text-stone-600 hover:underline">
+          <Link href="/" transitionTypes={BACK} className="text-stone-600 hover:underline">
             ← All projects
           </Link>
           <span aria-live="polite" className={saveState === "failed" ? "font-medium text-red-700" : "text-stone-500"}>

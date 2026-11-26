@@ -33,8 +33,14 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={() => {
-        applyTheme(next);
-        window.dispatchEvent(new Event(CHANGED));
+        const apply = () => {
+          applyTheme(next);
+          window.dispatchEvent(new Event(CHANGED));
+        };
+        // Light and dark crossfade instead of flipping.
+        const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (!still && typeof document.startViewTransition === "function") document.startViewTransition(apply);
+        else apply();
       }}
       title={`Appearance: ${LABEL[choice]}. Switch to ${LABEL[next]}.`}
       aria-label={`Appearance: ${LABEL[choice]}. Switch to ${LABEL[next]}.`}

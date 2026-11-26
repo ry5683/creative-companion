@@ -7,6 +7,7 @@ import { api } from "@/lib/client";
 import { AccountIcon, BrandVoiceIcon, CompanionMark, LearnIcon, PrivacyIcon, SignOutIcon } from "./icons";
 import { Menu } from "./brand";
 import { ThemeToggle } from "./ThemeToggle";
+import { BACK } from "./PageMotion";
 
 /**
  * The bar at the top of the hosted version: the app's name, who is signed in
@@ -33,9 +34,9 @@ export function AccountBar() {
   }
 
   return (
-    <div className="sticky top-0 z-20 border-b border-stone-200 bg-surface">
+    <div className="sticky top-0 z-20 border-b border-stone-200 bg-surface" style={{ viewTransitionName: "site-header" }}>
       <div className="mx-auto flex h-14 max-w-xl items-center justify-between gap-3 px-4 text-sm">
-        <Link href="/" className="flex shrink-0 items-center gap-2 font-medium text-stone-900">
+        <Link href="/" transitionTypes={BACK} className="flex shrink-0 items-center gap-2 font-medium text-stone-900">
           <CompanionMark className="h-7 w-7" />
           Creative Companion
         </Link>

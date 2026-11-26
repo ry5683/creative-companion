@@ -46,9 +46,9 @@ const BUTTON_BASE =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-3.5 py-1.5 text-sm font-medium transition duration-150 ease-settle disabled:cursor-not-allowed sm:min-h-9";
 
 /** A link that looks like a secondary button. */
-export function LinkButton({ href, children }: { href: string; children: ReactNode }) {
+export function LinkButton({ href, children, transitionTypes }: { href: string; children: ReactNode; transitionTypes?: string[] }) {
   return (
-    <Link href={href} className={`${BUTTON_BASE} ${VARIANTS.secondary}`}>
+    <Link href={href} transitionTypes={transitionTypes} className={`${BUTTON_BASE} ${VARIANTS.secondary}`}>
       {children}
     </Link>
   );

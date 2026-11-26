@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ViewTransition, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, copyText, downloadText, jsonRequest, resizeImage } from "@/lib/client";
 import { verdicts } from "@/lib/components";
 import { keyContextFromEvent, verdictKey } from "@/lib/verdictKeys";
@@ -11,7 +11,8 @@ import { findUnconfirmedInProject, type Flag } from "@/lib/verify";
 import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
 import { BlogIcon, CheckIcon, CopyIcon, MicIcon, PartsIcon, PhotoStackIcon, ReelIcon, RetryIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
-import { CompanionLine, Menu } from "./brand";
+import { Collapsible, CompanionLine, Disclosure, Menu } from "./brand";
+import { usePresence } from "./usePresence";
 import { StoredWhere } from "./PrivacyNote";
 import { Badge, Button, Card, GrowingTextarea, Hint, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
@@ -71,7 +72,7 @@ export function PhotosSection({
       {project.photos.length > 0 && (
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {project.photos.map((photo, index) => (
-            <li key={photo.id} className="cc-slide-in space-y-2" style={{ animationDelay: `${Math.min(index % 8, 7) * 180}ms` }}>
+            <li key={photo.id} className="cc-slide-in space-y-2" style={{ animationDelay: `${Math.min(index % 8, 7) * 140}ms` }}>
               {/* Local, user-uploaded images served by this app's own API. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -407,7 +408,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 /** Shown while the AI writes, so the wait reads as progress, not a frozen page. */
 function Writing({ what }: { what: string }) {
   return (
-    <div className="glass-inner flex items-center gap-3 rounded-xl p-4" role="status">
+    <div className="cc-appear glass-inner flex items-center gap-3 rounded-xl p-4" role="status">
       <ThinkingFrame className="h-9 w-9 shrink-0" />
       <div>
         <p className="text-sm font-medium text-stone-900">Writing your {what}…</p>
@@ -495,6 +496,7 @@ function ReviewCard({
 }) {
   const draft = project[kind];
   const [writingNo, setWritingNo] = useState(false);
+  const askBox = usePresence(writingNo, 280);
   const [reason, setReason] = useState("");
   const [working, setWorking] = useState<"photos" | "writing" | null>(null);
   const v = verdicts(project, kind);
@@ -540,7 +542,7 @@ function ReviewCard({
 
   if (draft.approved) {
     return (
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="cc-appear mt-4 flex flex-wrap items-center gap-2">
         <span className="cc-pop inline-flex items-center gap-1.5 rounded-md bg-violet-50 px-3 py-1.5 text-sm font-medium text-violet-700">
           <CheckIcon className="h-4 w-4" /> Approved
         </span>
@@ -595,7 +597,7 @@ function ReviewCard({
   );
 
   return (
-    <div className="mt-4 space-y-4 rounded-xl border border-stone-200 bg-stone-50 p-3 sm:p-4">
+    <div className="cc-appear mt-4 space-y-4 rounded-xl border border-stone-200 bg-stone-50 p-3 sm:p-4">
       <div className="flex items-start justify-between gap-2">
         <p className="flex items-center gap-1.5 pt-2 text-xs text-stone-600">
           <MicIcon className="h-3.5 w-3.5" />
@@ -659,8 +661,8 @@ function ReviewCard({
         </div>
       )}
 
-      {writingNo && (
-        <div className="cc-rise space-y-2 rounded-md border border-stone-200 bg-surface p-3">
+      {askBox.mounted && (
+        <div className={`${askBox.leaving ? "cc-sink" : "cc-rise"} space-y-2 rounded-md border border-stone-200 bg-surface p-3`}>
           <label className="block" htmlFor={`why-${kind}`}>
             <CompanionLine className="text-sm">
               What should change? <span className="text-stone-600">(optional)</span>
@@ -721,6 +723,10 @@ export function StoryCard({
   const generating = actions.busy === "generate:narrative";
   const approved = !!draft?.approved;
   const expanded = !approved || open;
+  // The story folds away (when approved, or on Hide) and unfolds (on View) instead of snapping.
+  const story = usePresence(expanded, 400);
+  const [quietOpen, setQuietOpen] = useState(expanded);
+  if (!expanded && quietOpen) setQuietOpen(false);
 
   return (
     <section className="glass rounded-2xl p-4 sm:p-5" aria-label="The story">
@@ -772,10 +778,10 @@ export function StoryCard({
 
       {draft && !generating && (
         <>
-          {approved && !open ? (
+          {!story.mounted ? (
             <button
               type="button"
-              className="mt-3 flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border border-stone-200 bg-stone-50 px-3 text-left text-sm text-stone-600 hover:bg-stone-100 sm:min-h-10"
+              className="cc-appear mt-3 flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border border-stone-200 bg-stone-50 px-3 text-left text-sm text-stone-600 hover:bg-stone-100 sm:min-h-10"
               aria-expanded={false}
               onClick={() => setOpen(true)}
             >
@@ -785,7 +791,7 @@ export function StoryCard({
               <span className="font-medium text-violet-700">View</span>
             </button>
           ) : (
-            <div className={approved ? "cc-unfold" : undefined}>
+            <div className={story.leaving ? "cc-fold" : quietOpen ? undefined : "cc-unfold"} aria-hidden={story.leaving || undefined}>
               <div>
               {!approved && (
                 <p className="mt-2 text-sm text-stone-600">
@@ -808,8 +814,7 @@ export function StoryCard({
                 }}
               />
               <UnconfirmedList project={project} actions={actions} flags={flags} />
-              <details className="mt-3 text-sm text-stone-700">
-                <summary className="min-h-8 cursor-pointer font-medium sm:min-h-0">What the companion first wrote, and what it drew on</summary>
+              <Disclosure label="What the companion first wrote, and what it drew on">
                 <ul className="mt-2 space-y-3 border-l-2 border-stone-200 pl-3">
                   {draft.generated.paragraphs.map((paragraph, index) => (
                     <li key={index}>
@@ -822,33 +827,27 @@ export function StoryCard({
                     </li>
                   ))}
                 </ul>
-              </details>
+              </Disclosure>
               {approved && (
                 <Button variant="quiet" className="mt-2" onClick={() => setOpen(false)}>
                   Hide the story
                 </Button>
               )}
+              <ReviewCard
+                project={project}
+                actions={actions}
+                kind="narrative"
+                yesLabel={approved ? "Yes" : "Yes, write the drafts"}
+                onYes={approved ? undefined : onApprove}
+                onMore={() => setSuggesting(true)}
+                getText={() => draft.text}
+              />
               </div>
             </div>
           )}
-          {expanded && (
-            <ReviewCard
-              project={project}
-              actions={actions}
-              kind="narrative"
-              yesLabel={approved ? "Yes" : "Yes, write the drafts"}
-              onYes={approved ? undefined : onApprove}
-              onMore={() => setSuggesting(true)}
-              getText={() => draft.text}
-            />
-          )}
-          <FeedbackPanel
-            project={project}
-            actions={actions}
-            kind="narrative"
-            open={suggesting}
-            onOpenChange={setSuggesting}
-          />
+          <Collapsible open={suggesting}>
+            <FeedbackPanel project={project} actions={actions} kind="narrative" open onOpenChange={setSuggesting} />
+          </Collapsible>
         </>
       )}
     </section>
@@ -1268,7 +1267,7 @@ function DraftBody({ project, actions, kind }: SectionProps & { kind: OutputKind
   const getText = () =>
     kind === "carousel" ? carouselToText(project) : kind === "reel" ? reelToText(project) : blogToMarkdown(project);
   return (
-    <>
+    <div className="cc-appear">
       <StaleNotice project={project} kind={kind} />
       {kind === "carousel" ? (
         <CarouselFields project={project} actions={actions} />
@@ -1279,8 +1278,10 @@ function DraftBody({ project, actions, kind }: SectionProps & { kind: OutputKind
       )}
       <UnconfirmedList project={project} actions={actions} flags={flags} />
       <ReviewCard project={project} actions={actions} kind={kind} onMore={() => setSuggesting(true)} getText={getText} />
-      <FeedbackPanel project={project} actions={actions} kind={kind} open={suggesting} onOpenChange={setSuggesting} />
-    </>
+      <Collapsible open={suggesting}>
+        <FeedbackPanel project={project} actions={actions} kind={kind} open onOpenChange={setSuggesting} />
+      </Collapsible>
+    </div>
   );
 }
 
@@ -1347,7 +1348,7 @@ export function DraftTabs({
               aria-selected={selected}
               aria-controls={`panel-${kind}`}
               disabled={locked}
-              onClick={() => setChosen(kind)}
+              onClick={() => startTransition(() => setChosen(kind))}
               className={`relative inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm transition-colors duration-500 disabled:opacity-50 sm:min-h-9 ${
                 selected && !locked ? "font-semibold text-violet-700" : "font-medium text-stone-600 hover:bg-stone-100"
               }`}
@@ -1366,8 +1367,13 @@ export function DraftTabs({
       {locked ? (
         <p className="mt-3 px-1 text-sm text-stone-600">Your drafts are written once you say yes to the story.</p>
       ) : (
-        <div key={active} id={`panel-${active}`} role="tabpanel" className="cc-pane-in mt-3 px-1 pb-1">
-          <DraftBody key={active} project={project} actions={actions} kind={active} />
+        <div id={`panel-${active}`} role="tabpanel" className="mt-3 px-1 pb-1">
+          {/* The old draft fades out as the new one slides in after the highlight. */}
+          <ViewTransition key={active} enter="cc-pane" exit="cc-pane" default="none">
+            <div>
+              <DraftBody project={project} actions={actions} kind={active} />
+            </div>
+          </ViewTransition>
         </div>
       )}
     </section>

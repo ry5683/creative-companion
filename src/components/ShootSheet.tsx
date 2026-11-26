@@ -6,6 +6,7 @@ import { CloseIcon } from "./icons";
 import { QuestionPanel } from "./QuestionPanel";
 import { ContextSection, PhotosSection } from "./sections";
 import { Button } from "./ui";
+import { usePresence } from "./usePresence";
 import type { WorkspaceActions } from "./Workspace";
 
 /**
@@ -52,12 +53,30 @@ export function ShootSheet({
     return () => clearTimeout(timer);
   }, [open]);
 
-  if (!open) return null;
+  // It slides in from the side and back out, with the shade fading behind it.
+  const presence = usePresence(open, 300);
+  if (!presence.mounted) return null;
+  const leaving = presence.leaving;
 
   return (
-    <div ref={sheetRef} className="fixed inset-0 z-30 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-      <button type="button" aria-label="Close" className="absolute inset-0 bg-black/30" onClick={onClose} />
-      <div className="relative flex h-full w-full flex-col bg-surface shadow-[var(--shadow-float)] sm:max-w-xl sm:rounded-l-2xl">
+    <div
+      ref={sheetRef}
+      className={`fixed inset-0 z-30 flex justify-end ${leaving ? "pointer-events-none" : ""}`}
+      role={leaving ? undefined : "dialog"}
+      aria-modal={leaving ? undefined : true}
+      aria-labelledby="sheet-title"
+    >
+      <button
+        type="button"
+        aria-label="Close"
+        className={`absolute inset-0 bg-black/30 ${leaving ? "cc-shade-out" : "cc-shade-in"}`}
+        onClick={onClose}
+      />
+      <div
+        className={`relative flex h-full w-full flex-col bg-surface shadow-[var(--shadow-float)] sm:max-w-xl sm:rounded-l-2xl ${
+          leaving ? "cc-sheet-out" : "cc-sheet-in"
+        }`}
+      >
         <div className="flex items-center justify-between gap-2 border-b border-surface/70 px-4 py-3">
           <div>
             <h2 id="sheet-title" className="text-base font-semibold text-stone-900">

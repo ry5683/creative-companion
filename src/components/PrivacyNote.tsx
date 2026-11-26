@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type React from "react";
 import { useHosted, whereStored } from "@/lib/useHosted";
+import { FORWARD } from "./PageMotion";
 
 const box = "mt-3 rounded-xl border border-surface/70 bg-surface px-3 py-2 text-sm text-stone-600 ";
 
@@ -19,7 +20,7 @@ export function PrivacyNote() {
     <p className={box}>
       Only you can open your projects. To write drafts, a project&apos;s photos, details and notes are sent to
       Anthropic&apos;s Claude, and voice notes to ElevenLabs.{" "}
-      <Link href="/privacy" className="font-medium underline">
+      <Link href="/privacy" transitionTypes={FORWARD} className="font-medium underline">
         How your data is handled
       </Link>
     </p>
