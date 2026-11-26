@@ -272,6 +272,59 @@ body {
   box-shadow: var(--shadow-inset);
 }
 
+/*
+ * The corner pair: a viewfinder corner top-left and bottom-right, around the
+ * companion's words and around each step of a shoot.
+ */
+.cc-framed {
+  position: relative;
+}
+.cc-framed::before,
+.cc-framed::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-style: solid;
+  border-color: var(--peri);
+  pointer-events: none;
+}
+.cc-framed::before {
+  left: 0;
+  top: 0;
+  border-width: 2px 0 0 2px;
+  border-top-left-radius: 3px;
+}
+.cc-framed::after {
+  right: 0;
+  bottom: 0;
+  border-width: 0 2px 2px 0;
+  border-bottom-right-radius: 3px;
+}
+.cc-step::before,
+.cc-step::after {
+  width: 9px;
+  height: 9px;
+  border-color: var(--line-strong);
+}
+.cc-step[data-state="done"]::before,
+.cc-step[data-state="done"]::after,
+.cc-step[data-state="now"]::before {
+  border-color: var(--peri);
+}
+
+/* Menus open with a short slide from the button. */
+@keyframes cc-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* Visible keyboard focus everywhere. */
 :where(a, button, input, textarea, select, [tabindex]):focus-visible {
   outline: 2px solid var(--peri);

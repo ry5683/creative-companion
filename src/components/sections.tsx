@@ -2,14 +2,15 @@
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { api, copyText, downloadText, jsonRequest, resizeImage } from "@/lib/client";
-import { verdicts, type GroupVerdict } from "@/lib/components";
+import { verdicts } from "@/lib/components";
 import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, hasMaterial, isStale, reelToText } from "@/lib/drafts";
 import { minutesBetween } from "@/lib/recording";
 import type { DraftKind, NoteTranscription, Project, ReelContent, ReelShot } from "@/lib/types";
 import { findUnconfirmedInProject, type Flag } from "@/lib/verify";
 import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
-import { BlogIcon, CheckIcon, MicIcon, PhotoStackIcon, ReelIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
+import { BlogIcon, CheckIcon, CopyIcon, MicIcon, PartsIcon, PhotoStackIcon, ReelIcon, RetryIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
+import { CompanionLine, Menu } from "./brand";
 import { StoredWhere } from "./PrivacyNote";
 import { Badge, Button, Card, GrowingTextarea, Hint, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
@@ -286,9 +287,9 @@ export function ContextSection({ project, actions }: SectionProps) {
 export type OutputKind = "carousel" | "blog" | "reel";
 
 export const DRAFT_TABS: { kind: OutputKind; label: string; noun: string; Icon: typeof SocialIcon; tint: string }[] = [
-  { kind: "carousel", label: "Social Post", noun: "social post", Icon: SocialIcon, tint: "bg-stone-100 text-stone-700" },
-  { kind: "blog", label: "Blog Post", noun: "blog post", Icon: BlogIcon, tint: "bg-stone-100 text-stone-700" },
-  { kind: "reel", label: "TikTok Reel Script", noun: "reel script", Icon: ReelIcon, tint: "bg-stone-100 text-stone-700" },
+  { kind: "carousel", label: "Post", noun: "social post", Icon: SocialIcon, tint: "bg-stone-100 text-stone-700" },
+  { kind: "blog", label: "Blog", noun: "blog post", Icon: BlogIcon, tint: "bg-stone-100 text-stone-700" },
+  { kind: "reel", label: "Reel", noun: "reel script", Icon: ReelIcon, tint: "bg-stone-100 text-stone-700" },
 ];
 
 /** Grey: not written. Half-framed: waiting for the photographer. Periwinkle: approved. */
@@ -298,13 +299,21 @@ export function statusOf(project: Project, kind: DraftKind): "none" | "review" |
   return draft.approved ? "approved" : "review";
 }
 
-const DOT = { none: "bg-stone-300", review: "bg-amber-400", approved: "bg-emerald-500" } as const;
+const DOT = { none: 0, review: 1, approved: 2 } as const;
 
+/** A tiny corner pair: grey when nothing is written, half framed when waiting, fully framed when approved. */
 export function StatusDot({ status }: { status: keyof typeof DOT }) {
-  return <span aria-hidden className={`inline-block h-2 w-2 shrink-0 rounded-full ${DOT[status]}`} />;
+  const n = DOT[status];
+  return (
+    <svg viewBox="0 0 12 12" fill="none" strokeWidth={1.6} strokeLinecap="round" aria-hidden className="h-3 w-3 shrink-0">
+      <path d="M1.5 6V2.5a1 1 0 0 1 1-1H6" stroke={n >= 1 ? "var(--peri)" : "var(--line-strong)"} />
+      <path d="M10.5 6v3.5a1 1 0 0 1-1 1H6" stroke={n >= 2 ? "var(--peri)" : "var(--line-strong)"} />
+    </svg>
+  );
 }
 
 export function CopyButton({ getText, onCopied }: { getText: () => string; onCopied?: () => void }) {
+  // Used beside approved drafts and the export bar; drafts under review copy from their menu.
   const [copied, setCopied] = useState(false);
   return (
     <Button
@@ -327,22 +336,24 @@ export function CopyButton({ getText, onCopied }: { getText: () => string; onCop
 function UnconfirmedList({ project, actions, flags }: SectionProps & { flags: Flag[] }) {
   if (flags.length === 0) return null;
   return (
-    <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
-      <p className="text-sm font-medium text-amber-900">Check these ({flags.length})</p>
-      <p className="mt-1 text-sm text-amber-900">
-        These names and numbers are not in your details or notes. If one is made up, edit it out. If it is true, confirm
-        it. If it is not a fact, ignore it.
+    <div className="mt-3 space-y-2">
+      <CompanionLine>
+        I couldn&apos;t find {flags.length === 1 ? "this" : `these ${flags.length}`} in your details or notes.{" "}
+        <b className="font-medium text-violet-700">Can you check?</b>
+      </CompanionLine>
+      <p className="px-1 text-xs text-stone-600">
+        If one is made up, edit it out. If it is true, confirm it. If it is not a fact, ignore it.
       </p>
-      <ul className="mt-2 flex flex-wrap gap-2">
+      <ul className="flex flex-wrap gap-2">
         {flags.map((flag) => (
           <li
             key={`${flag.kind}:${flag.phrase}`}
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-amber-200 bg-surface px-2.5 py-1.5 text-sm"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-stone-200 bg-surface px-2.5 py-1.5 text-sm"
           >
             <span className="font-medium text-stone-900">{flag.phrase}</span>
             <button
               type="button"
-              className="min-h-8 text-sm font-medium text-emerald-800 underline sm:min-h-0 sm:text-xs"
+              className="min-h-8 text-sm font-medium text-violet-700 underline sm:min-h-0 sm:text-xs"
               onClick={() => {
                 const details = [
                   ...project.details,
@@ -377,7 +388,7 @@ function UnconfirmedList({ project, actions, flags }: SectionProps & { flags: Fl
 function StaleNotice({ project, kind }: { project: Project; kind: OutputKind }) {
   if (!isStale(project, kind)) return null;
   return (
-    <p className="mb-3 rounded-xl border border-stone-200 bg-surface px-3 py-2 text-sm text-stone-700">
+    <p className="mb-3 rounded-md border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-700">
       The story has changed since this was written. Write it again to pick up the changes, or keep this version.
     </p>
   );
@@ -386,7 +397,7 @@ function StaleNotice({ project, kind }: { project: Project; kind: OutputKind }) 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-stone-500">{label}</span>
+      <span className="mb-1 block text-xs font-medium text-stone-600">{label}</span>
       {children}
     </label>
   );
@@ -448,14 +459,13 @@ export async function decide(
   if (writingYes && photosYes) await (onYes ? onYes() : actions.setApproved(kind, true));
 }
 
-const VERDICT_TEXT: Record<GroupVerdict, string> = { yes: "Approved", no: "Being changed", waiting: "Waiting for you" };
-const VERDICT_DOT: Record<GroupVerdict, "approved" | "review" | "none"> = { yes: "approved", no: "review", waiting: "none" };
 
 /**
- * "Ready for your review: just say yes or no". One big Yes or No for the
- * whole draft, and for a draft with photos, a separate yes or no for the
- * writing and for the photos. No to the photos chooses new ones straight
- * away and keeps the writing; no to the writing asks what should change.
+ * The review: the companion asks about the writing ("Does this sound like
+ * you?") and, for a draft with photos, about the photos ("Do these photos
+ * tell the story?"), each with its own Yes and No. No to the photos chooses
+ * new ones straight away and keeps the writing; no to the writing asks what
+ * should change. Copy, write again and part-by-part review are in the menu.
  */
 function ReviewCard({
   project,
@@ -475,7 +485,6 @@ function ReviewCard({
 }) {
   const draft = project[kind];
   const [writingNo, setWritingNo] = useState(false);
-  const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState("");
   const [working, setWorking] = useState<"photos" | "writing" | null>(null);
   if (!draft) return null;
@@ -494,14 +503,13 @@ function ReviewCard({
     await decide(project, actions, kind, { writing: "no", reason: reason.trim() }, onYes);
     setWorking(null);
     setWritingNo(false);
-    setAsking(false);
     setReason("");
   };
 
   if (draft.approved) {
     return (
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-800">
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-violet-50 px-3 py-1.5 text-sm font-medium text-violet-700">
           <CheckIcon className="h-4 w-4" /> Approved
         </span>
         <CopyButton getText={getText} />
@@ -520,76 +528,103 @@ function ReviewCard({
     );
   }
 
-  const row = (group: "writing" | "photos") => {
-    const verdict = (group === "writing" ? v.writing : v.photos) ?? "waiting";
-    return (
-      <div className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2">
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium text-stone-900">{group === "writing" ? "Writing" : "Photos"}</span>
-          <span className="flex items-center gap-1.5 text-xs text-stone-500">
-            <StatusDot status={VERDICT_DOT[verdict]} />
-            {VERDICT_TEXT[verdict]}
-          </span>
-        </span>
-        <Button
-          variant={verdict === "yes" ? "yes" : "secondary"}
-          className={verdict === "yes" ? "disabled:opacity-100" : ""}
-          aria-pressed={verdict === "yes"}
-          aria-label={`Yes to the ${group}`}
-          disabled={busy || verdict === "yes"}
-          onClick={() => void yesTo(group)}
-        >
-          {verdict === "yes" ? <CheckIcon /> : "Yes"}
-        </Button>
-        <Button
-          aria-label={`No to the ${group}`}
-          disabled={busy}
-          onClick={() => (group === "photos" ? void noToPhotos() : setWritingNo(true))}
-        >
-          No
-        </Button>
-      </div>
-    );
-  };
+  const narrative = kind === "narrative";
+  const writingOnly = v.photos === null;
+  const answered = (group: "writing" | "photos", verdict: "yes" | "no") => (
+    <p className="flex items-center gap-1.5 px-1 text-sm text-stone-700" role="status">
+      {verdict === "yes" ? <CheckIcon className="h-4 w-4 text-violet-600" /> : <RetryIcon className="h-4 w-4 text-stone-500" />}
+      {verdict === "yes"
+        ? group === "writing"
+          ? "You said yes to the writing."
+          : "You kept these photos."
+        : group === "writing"
+          ? "The writing is being changed."
+          : "Other photos are being chosen."}
+    </p>
+  );
+  const pair = (yes: string, no: string, onYesClick: () => void, onNoClick: () => void, what: string) => (
+    <div className="flex flex-wrap gap-2">
+      <Button variant="yes" className="min-h-11" disabled={busy} aria-label={`${yes} (${what})`} onClick={onYesClick}>
+        {yes}
+      </Button>
+      <Button className="min-h-11" disabled={busy} aria-label={`${no} (${what})`} onClick={onNoClick}>
+        {no}
+      </Button>
+    </div>
+  );
 
   return (
-    <div className="mt-4 rounded-2xl border border-violet-200 bg-gradient-to-b from-surface to-violet-50/70 p-4 ring-4 ring-violet-100/60">
-      <p className="text-sm font-semibold text-stone-900">Ready for your review</p>
-      <p className="mt-0.5 flex items-center gap-1.5 text-xs text-stone-500">
-        <MicIcon className="h-3.5 w-3.5" /> Just say yes or no
-      </p>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <Button variant="yes" className="min-h-12 text-base sm:min-h-11" disabled={busy} onClick={() => void yesAll()}>
-          {yesLabel}
-        </Button>
-        <Button
-          className="min-h-12 text-base sm:min-h-11"
-          disabled={busy}
-          onClick={() => (v.photos === null ? setWritingNo(true) : setAsking(true))}
-        >
-          No
-        </Button>
+    <div className="mt-4 space-y-4 rounded-xl border border-stone-200 bg-stone-50 p-3 sm:p-4">
+      <div className="flex items-start justify-between gap-2">
+        <p className="flex items-center gap-1.5 pt-2 text-xs text-stone-600">
+          <MicIcon className="h-3.5 w-3.5" /> Tap, or just say yes or no
+        </p>
+        <Menu
+          label="More options for this draft"
+          items={[
+            { label: "Copy", icon: <CopyIcon />, onSelect: () => void copyText(getText()).catch(() => undefined) },
+            {
+              label: actions.busy === `generate:${kind}` ? "Writing…" : "Write it again",
+              icon: <RetryIcon />,
+              disabled: busy,
+              onSelect: () => void actions.generate(kind),
+            },
+            { label: "Review part by part", icon: <PartsIcon />, disabled: busy, onSelect: onMore },
+          ]}
+        />
+      </div>
+
+      <div className="space-y-2">
+        {v.writing === "yes" || v.writing === "no" ? (
+          answered("writing", v.writing)
+        ) : (
+          <>
+            <CompanionLine>
+              {narrative ? (
+                <>
+                  Here&apos;s the story. <b className="font-medium text-violet-700">Does it read right?</b>
+                </>
+              ) : (
+                <b className="font-medium text-violet-700">Does this sound like you?</b>
+              )}
+            </CompanionLine>
+            {pair(
+              narrative ? yesLabel : "Yes, that's us",
+              "Not quite",
+              () => void (writingOnly ? yesAll() : yesTo("writing")),
+              () => setWritingNo(true),
+              "the writing",
+            )}
+          </>
+        )}
       </div>
 
       {v.photos !== null && (
-        <div className="mt-3 space-y-2">
-          <p className={`text-xs ${asking ? "font-medium text-violet-800" : "text-stone-500"}`}>
-            {asking ? "What isn't right: the writing or the photos?" : "Or answer each one:"}
-          </p>
-          {row("writing")}
-          {row("photos")}
+        <div className="space-y-2">
+          {v.photos === "yes" || v.photos === "no" ? (
+            answered("photos", v.photos)
+          ) : (
+            <>
+              <CompanionLine>
+                <b className="font-medium text-violet-700">Do these photos tell the story?</b>
+              </CompanionLine>
+              {pair("Yes, keep them", "Try other photos", () => void yesTo("photos"), () => void noToPhotos(), "the photos")}
+            </>
+          )}
         </div>
       )}
 
       {writingNo && (
-        <div className="mt-3 space-y-2 rounded-xl bg-surface p-3">
-          <label className="block text-sm font-medium text-stone-900" htmlFor={`why-${kind}`}>
-            What should change in the writing? <span className="font-normal text-stone-500">(optional)</span>
+        <div className="space-y-2 rounded-md border border-stone-200 bg-surface p-3">
+          <label className="block" htmlFor={`why-${kind}`}>
+            <CompanionLine className="text-sm">
+              What should change? <span className="text-stone-600">(optional)</span>
+            </CompanionLine>
           </label>
           <GrowingTextarea
             id={`why-${kind}`}
             className={`${inputClass} min-h-14`}
-            placeholder="For example: shorter, and mention the vows."
+            placeholder="Say it or type it. For example: shorter, and mention the vows."
             value={reason}
             maxLength={1000}
             onChange={(event) => setReason(event.target.value)}
@@ -599,7 +634,7 @@ function ReviewCard({
               <button
                 key={quick}
                 type="button"
-                className="min-h-11 rounded-md border border-stone-300 bg-surface px-3 text-sm text-stone-700 hover:bg-stone-50 sm:min-h-8 sm:text-xs"
+                className="min-h-11 rounded-md border border-stone-300 bg-surface px-3 text-sm text-stone-700 hover:bg-stone-100 sm:min-h-8 sm:text-xs"
                 onClick={() => setReason((r) => (r.trim() ? `${r.replace(/\.?\s*$/, ".")} ${quick}.` : `${quick}.`))}
               >
                 {quick}
@@ -616,16 +651,6 @@ function ReviewCard({
           </div>
         </div>
       )}
-
-      <div className="mt-2 flex flex-wrap items-center gap-1">
-        <CopyButton getText={getText} />
-        <Button variant="quiet" disabled={busy} onClick={() => actions.generate(kind)}>
-          {actions.busy === `generate:${kind}` ? "Writing…" : "Write again"}
-        </Button>
-        <Button variant="quiet" disabled={busy} onClick={onMore}>
-          Part by part
-        </Button>
-      </div>
     </div>
   );
 }
@@ -654,8 +679,8 @@ export function StoryCard({
   return (
     <section className="glass rounded-2xl p-4 sm:p-5" aria-label="The story">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-base font-semibold text-stone-900">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+        <h2 className="flex items-center gap-2 text-base font-medium text-stone-900">
+          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-violet-50 text-violet-700">
             <StoryIcon />
           </span>
           The story
@@ -704,12 +729,14 @@ export function StoryCard({
           {approved && !open ? (
             <button
               type="button"
-              className="mt-2 block w-full text-left text-sm text-stone-600"
+              className="mt-3 flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border border-stone-200 bg-stone-50 px-3 text-left text-sm text-stone-600 hover:bg-stone-100 sm:min-h-10"
               aria-expanded={false}
               onClick={() => setOpen(true)}
             >
-              <span className="line-clamp-2">{draft.text}</span>
-              <span className="mt-1 inline-block min-h-8 font-medium text-violet-700 underline sm:min-h-0">Show the story</span>
+              <span>
+                <span className="font-medium text-stone-900">Story</span> · approved
+              </span>
+              <span className="font-medium text-violet-700">View</span>
             </button>
           ) : (
             <>
@@ -719,7 +746,7 @@ export function StoryCard({
                 </p>
               )}
               <GrowingTextarea
-                className={`${inputClass} mt-3 min-h-40 leading-relaxed`}
+                className={`${inputClass} mt-3 min-h-40 text-base leading-[26px] sm:text-base`}
                 aria-label="The story"
                 value={draft.text}
                 maxLength={20000}
@@ -735,8 +762,8 @@ export function StoryCard({
               />
               <UnconfirmedList project={project} actions={actions} flags={flags} />
               <details className="mt-3 text-sm text-stone-700">
-                <summary className="min-h-8 cursor-pointer font-medium sm:min-h-0">What the AI wrote, and what it drew on</summary>
-                <ul className="mt-2 space-y-3 border-l-2 border-amber-300 pl-3">
+                <summary className="min-h-8 cursor-pointer font-medium sm:min-h-0">What the companion first wrote, and what it drew on</summary>
+                <ul className="mt-2 space-y-3 border-l-2 border-stone-200 pl-3">
                   {draft.generated.paragraphs.map((paragraph, index) => (
                     <li key={index}>
                       <p>{paragraph.text}</p>
@@ -1224,16 +1251,16 @@ export function DraftTabs({
   chosen,
   onChoose,
 }: SectionProps & { chosen: OutputKind | null; onChoose: (kind: OutputKind) => void }) {
-  const ready = DRAFT_TABS.filter((t) => project[t.kind]).length;
   const active = chosen ?? defaultTab(project);
   const setChosen = onChoose;
   const locked = !project.narrative?.approved;
 
   return (
     <section className="glass rounded-2xl p-3 sm:p-4" aria-label="Drafts">
-      <div role="tablist" aria-label="Drafts" className="grid grid-cols-3 gap-1.5 sm:gap-2">
-        {DRAFT_TABS.map(({ kind, label, Icon, tint }) => {
+      <div role="tablist" aria-label="Drafts" className="flex gap-1">
+        {DRAFT_TABS.map(({ kind, label, Icon }) => {
           const selected = kind === active;
+          const status = statusOf(project, kind);
           return (
             <button
               key={kind}
@@ -1243,18 +1270,15 @@ export function DraftTabs({
               aria-controls={`panel-${kind}`}
               disabled={locked}
               onClick={() => setChosen(kind)}
-              className={`relative flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-xs font-medium leading-tight transition disabled:opacity-50 sm:min-h-12 sm:flex-row sm:justify-start sm:gap-2 sm:px-2.5 sm:text-left sm:text-sm ${
-                selected && !locked
-                  ? "border-violet-300 bg-surface text-stone-900 ring-2 ring-violet-200"
-                  : "border-transparent bg-surface text-stone-700 hover:bg-stone-100"
+              className={`inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm transition duration-200 ease-settle disabled:opacity-50 sm:min-h-9 ${
+                selected && !locked ? "bg-violet-50 font-semibold text-violet-700" : "font-medium text-stone-600 hover:bg-stone-100"
               }`}
             >
-              <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${tint}`}>
-                <Icon />
-              </span>
-              <span className="min-w-0 sm:flex-1">{label}</span>
-              <span className="absolute right-1.5 top-1.5 sm:static">
-                <StatusDot status={statusOf(project, kind)} />
+              <Icon className="h-[17px] w-[17px]" />
+              {label}
+              {status === "approved" && <CheckIcon className="h-3.5 w-3.5 text-violet-600" />}
+              <span className="sr-only">
+                {status === "approved" ? " (approved)" : status === "review" ? " (waiting for you)" : " (not written yet)"}
               </span>
             </button>
           );
@@ -1264,16 +1288,9 @@ export function DraftTabs({
       {locked ? (
         <p className="mt-3 px-1 text-sm text-stone-600">Your drafts are written once you say yes to the story.</p>
       ) : (
-        <>
-          <p className="my-3 flex items-center gap-3 px-1 text-xs text-stone-500">
-            <span className="h-px flex-1 bg-stone-200" />
-            {ready === 0 ? "No drafts yet" : `${ready} ${ready === 1 ? "draft" : "drafts"} ready`}
-            <span className="h-px flex-1 bg-stone-200" />
-          </p>
-          <div id={`panel-${active}`} role="tabpanel" className="px-1 pb-1">
-            <DraftBody key={active} project={project} actions={actions} kind={active} />
-          </div>
-        </>
+        <div id={`panel-${active}`} role="tabpanel" className="mt-3 px-1 pb-1">
+          <DraftBody key={active} project={project} actions={actions} kind={active} />
+        </div>
       )}
     </section>
   );

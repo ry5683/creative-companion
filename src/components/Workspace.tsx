@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, jsonRequest } from "@/lib/client";
 import { isEdited } from "@/lib/drafts";
 import type { Creator, DraftKind, NoteTranscription, Preference, Project } from "@/lib/types";
-import { ChevronLeftIcon, PhotoStackIcon } from "./icons";
+import { ChevronLeftIcon, DeleteIcon, EditIcon, FollowIcon, PhotoStackIcon, TimelineIcon } from "./icons";
+import { FramedSteps, LearningMark, Menu } from "./brand";
 import { describeCommand, parseCommand } from "@/lib/commands";
 import { verdicts } from "@/lib/components";
 import { DraftTabs, ExportBar, StoryCard, decide, defaultTab, type Decision, type OutputKind } from "./sections";
-import { activeSession, sessionCounts } from "@/lib/sessionView";
+import { activeSession, sessionCounts, sessionState } from "@/lib/sessionView";
 import { VoiceBar } from "./VoiceBar";
 import { Button, Hint } from "./ui";
 import { ShootSheet } from "./ShootSheet";
@@ -91,6 +92,8 @@ export function Workspace() {
   /** A command that was heard, shown with a moment to undo before it acts. */
   const [heard, setHeard] = useState<{ text: string; line: string; run: (() => Promise<void>) | null } | null>(null);
   const heardTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const router = useRouter();
 
   const pending = useRef<Patch | null>(null);
   const busyRef = useRef<string | null>(null);
@@ -336,6 +339,20 @@ export function Workspace() {
     }, UNDO_MS);
   };
 
+  async function deleteShoot() {
+    if (!project) return;
+    const ok = window.confirm(
+      `Delete "${project.name}"? Its photos, drafts and notes are deleted, and so is everything the companion learned from this shoot. This cannot be undone.`,
+    );
+    if (!ok) return;
+    try {
+      await api(`/api/projects/${project.id}`, { method: "DELETE" });
+      router.push("/");
+    } catch (cause) {
+      setError((cause as Error).message);
+    }
+  }
+
   const empty = project.photos.length === 0 && !project.notes.some((n) => n.text.trim());
   const sheetOpen = sheet ?? (empty && !project.narrative);
   const notes = project.notes.filter((n) => n.text.trim()).length;
@@ -356,23 +373,22 @@ export function Workspace() {
               {saveState === "saving" && "Saving…"}
               {saveState === "failed" && "Not saved"}
             </span>
-            <Link
-              href={`/learning?creator=${creator?.id ?? "studio"}`}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-violet-200 bg-violet-50 px-3 text-xs font-medium text-violet-800 hover:bg-violet-100"
-              title="What the companion has learned from your feedback"
-            >
-              <span aria-hidden className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-violet-400 opacity-60" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-violet-500" />
-              </span>
-              Learning your voice
-            </Link>
+            <LearningMark preferences={preferences} href={`/learning?creator=${creator?.id ?? "studio"}`} />
+            <Menu
+              label="More options for this shoot"
+              items={[
+                { label: "Rename shoot", icon: <EditIcon />, onSelect: () => nameInput.current?.focus() },
+                { label: "Photos and notes", icon: <PhotoStackIcon />, onSelect: () => setSheet(true) },
+                { label: "Delete shoot", icon: <DeleteIcon />, danger: true, separated: true, onSelect: () => void deleteShoot() },
+              ]}
+            />
           </span>
         </div>
         <label className="mt-2 block">
           <span className="sr-only">Shoot name</span>
           <input
-            className="w-full rounded-xl border border-transparent bg-transparent px-2 py-1 text-xl font-semibold text-stone-900 hover:border-stone-200 focus:border-violet-300 focus:bg-surface focus:outline-none focus:ring-2 focus:ring-violet-200"
+            ref={nameInput}
+            className="w-full rounded-md border border-transparent bg-transparent px-2 py-1 text-xl font-medium tracking-tight text-stone-900 hover:border-stone-200 focus:border-violet-300 focus:bg-surface focus:outline-none focus:ring-2 focus:ring-violet-200"
             value={project.name}
             maxLength={120}
             onChange={(event) => {
@@ -387,7 +403,10 @@ export function Workspace() {
             }}
           />
         </label>
-        <div className="mt-2 flex flex-wrap items-center gap-2 px-1">
+        <div className="mt-2 px-1">
+          <FramedSteps project={project} />
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 px-1">
           <button
             type="button"
             onClick={() => setSheet(true)}
@@ -477,41 +496,41 @@ export function Workspace() {
   );
 }
 
-/** "Following your Lightroom session", while one runs, or what the last one brought in. */
+/** The latest editing session, in words: following it now, quiet for a while, or ended. */
 function LightroomBanner({ project }: { project: Project }) {
   const session = activeSession(project) ?? project.sessions?.at(-1) ?? null;
-  if (!session) return null;
-  const live = !session.endedAt && activeSession(project) !== null;
+  const state = sessionState(project);
+  if (!session || !state) return null;
   const { seen, picks, uploaded } = sessionCounts(project, session);
-  if (session.source === "resolve") {
-    const clips = session.photos.length;
-    return (
-      <section className="glass flex items-center gap-3 rounded-2xl p-3 sm:p-4" aria-label="Resolve timeline">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface text-xs font-bold text-orange-700">
-          Rv
-        </span>
-        <div className="min-w-0 text-sm">
-          <p className="truncate font-medium text-stone-900">
-            From your Resolve timeline{session.timeline ? ` “${session.timeline}”` : ""}
-          </p>
-          <p className="text-stone-600">
-            {clips} {clips === 1 ? "clip" : "clips"} · {uploaded} {uploaded === 1 ? "still" : "stills"} here
-          </p>
-        </div>
-      </section>
-    );
-  }
+  const resolve = session.source === "resolve";
+  const title = resolve
+    ? `Sent from your Resolve timeline${session.timeline ? ` “${session.timeline}”` : ""}`
+    : state === "following"
+      ? "Following Lightroom"
+      : state === "quiet"
+        ? "Lightroom hasn't sent anything for a while"
+        : "Lightroom session ended";
+  const detail = resolve
+    ? `${session.photos.length} ${session.photos.length === 1 ? "clip" : "clips"} · ${uploaded} ${uploaded === 1 ? "still" : "stills"} here`
+    : `${seen} looked at · ${picks} ${picks === 1 ? "pick" : "picks"} · ${uploaded} ${uploaded === 1 ? "photo" : "photos"} here`;
+  const hint =
+    !resolve && state === "quiet" ? "If you're still editing, check the Creative Companion plug-in is running in Lightroom." : null;
   return (
-    <section className="glass flex items-center gap-3 rounded-2xl p-3 sm:p-4" aria-label="Lightroom session">
-      <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${live ? "accent-gradient" : "bg-stone-100 text-stone-700"}`}>
-        Lr
-        {live && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-violet-600 ring-2 ring-surface" />}
+    <section
+      className="glass flex items-start gap-3 rounded-2xl p-3 sm:p-4"
+      aria-label={resolve ? "Resolve timeline" : "Lightroom session"}
+    >
+      <span
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${
+          state === "following" ? "bg-violet-50 text-violet-700" : "bg-stone-100 text-stone-600"
+        }`}
+      >
+        {resolve ? <TimelineIcon className="h-[18px] w-[18px]" /> : <FollowIcon className="h-[18px] w-[18px]" />}
       </span>
-      <div className="min-w-0 text-sm">
-        <p className="font-medium text-stone-900">{live ? "Following your Lightroom session" : "From your Lightroom session"}</p>
-        <p className="text-stone-600">
-          {seen} looked at · {picks} {picks === 1 ? "pick" : "picks"} · {uploaded} {uploaded === 1 ? "photo" : "photos"} here
-        </p>
+      <div className="min-w-0 text-sm" role="status">
+        <p className="truncate font-medium text-stone-900">{title}</p>
+        <p className="text-stone-600">{detail}</p>
+        {hint && <p className="mt-1 text-xs text-stone-600">{hint}</p>}
       </div>
     </section>
   );
