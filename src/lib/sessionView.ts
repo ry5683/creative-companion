@@ -18,3 +18,20 @@ export function sessionCounts(project: Project, session: LightroomSession): { se
     uploaded: project.photos.filter((p) => p.lrId && ids.has(p.lrId)).length,
   };
 }
+
+/**
+ * Where the latest editing session stands, in words the panel can show:
+ * - following: running and heard from in the last ten minutes;
+ * - quiet: never stopped, but nothing heard for over ten minutes;
+ * - ended: stopped in Lightroom (Resolve timelines are sent once, so they
+ *   count as ended).
+ * Null when the shoot has no session.
+ */
+export type SessionState = "following" | "quiet" | "ended";
+
+export function sessionState(project: Project, now = Date.now()): SessionState | null {
+  const last = project.sessions?.at(-1);
+  if (!last) return null;
+  if (last.source === "resolve" || last.endedAt) return "ended";
+  return activeSession(project, now) ? "following" : "quiet";
+}

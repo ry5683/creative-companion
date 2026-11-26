@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
-import { CompanionMark } from "./icons";
+import { AccountIcon, BrandVoiceIcon, CompanionMark, LearnIcon, PrivacyIcon, SignOutIcon } from "./icons";
+import { Menu } from "./brand";
 import { ThemeToggle } from "./ThemeToggle";
-import { Button } from "./ui";
 
 /**
  * The bar at the top of the hosted version: the app's name, who is signed in
@@ -42,14 +42,17 @@ export function AccountBar() {
         <div className="flex min-w-0 items-center gap-1">
           <ThemeToggle />
           {email && (
-          <div className="flex min-w-0 items-center gap-1">
-            <span className="hidden min-w-0 truncate text-stone-600 sm:inline" title={email}>
-              {email}
-            </span>
-            <Button variant="quiet" className="shrink-0 whitespace-nowrap" onClick={signOut}>
-              Sign out
-            </Button>
-          </div>
+            <Menu
+              label={`Your account (${email})`}
+              trigger={<AccountIcon className="h-5 w-5" />}
+              items={[
+                { label: email, disabled: true },
+                { label: "Brand voice", icon: <BrandVoiceIcon />, href: "/studio", separated: true },
+                { label: "What it has learned", icon: <LearnIcon />, href: "/learning" },
+                { label: "Privacy", icon: <PrivacyIcon />, href: "/privacy" },
+                { label: "Sign out", icon: <SignOutIcon />, separated: true, onSelect: () => void signOut() },
+              ]}
+            />
           )}
         </div>
       </div>
