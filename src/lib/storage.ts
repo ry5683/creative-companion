@@ -29,6 +29,8 @@ export interface Storage {
   remove(key: string): Promise<void>;
   /** Removes every key under a prefix such as "uploads/<projectId>". */
   removeAll(prefix: string): Promise<void>;
+  /** Removes a shoot's post kit (hosted only; there are none locally). */
+  removeKit(projectId: string): Promise<void>;
 }
 
 const KEY = /^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/;
@@ -116,6 +118,9 @@ export class LocalStorage implements Storage {
   async removeAll(prefix: string): Promise<void> {
     await fs.rm(this.file(prefix), { recursive: true, force: true });
   }
+
+  /** Kits are hosted only: a phone cannot reach this computer's private server. */
+  async removeKit(): Promise<void> {}
 }
 
 const local = new LocalStorage();

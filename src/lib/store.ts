@@ -130,6 +130,7 @@ export async function deleteProject(id: string): Promise<void> {
   await getProject(id);
   await getStorage().remove(projectKey(id));
   await getStorage().removeAll(photoPrefix(id));
+  await getStorage().removeKit(id);
 }
 
 export async function addPhoto(
@@ -191,6 +192,11 @@ function thumbKey(projectId: string, photoId: string): string {
  * Reads a photo. With size "thumb", returns its thumbnail when it has one
  * (photos added before thumbnails existed do not) and the full photo otherwise.
  */
+/** Where a photo's full-size file is stored. */
+export function photoKey(projectId: string, photo: Photo): string {
+  return `${photoPrefix(projectId)}/${photo.fileName}`;
+}
+
 export async function readPhoto(
   projectId: string,
   photoId: string,
@@ -203,7 +209,7 @@ export async function readPhoto(
     const thumb = await getStorage().readBlob(thumbKey(projectId, photo.id));
     if (thumb) return { bytes: thumb, photo, mimeType: "image/jpeg" };
   }
-  const bytes = await getStorage().readBlob(`${photoPrefix(projectId)}/${photo.fileName}`);
+  const bytes = await getStorage().readBlob(photoKey(projectId, photo));
   if (!bytes) throw notFound("Photo");
   return { bytes, photo, mimeType: photo.mimeType };
 }

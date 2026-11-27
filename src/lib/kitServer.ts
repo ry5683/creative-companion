@@ -1,0 +1,40 @@
+import { badRequest } from "./errors";
+import { KIT_HOURS, kitPagePath, type PostKit } from "./kit";
+import { getSettings } from "./settings";
+import { getStorage } from "./storage";
+import { getProject, photoKey } from "./store";
+import { SupabaseStorage } from "./supabaseStorage";
+
+/**
+ * Makes (or remakes) a shoot's post kit and returns the kit page's address.
+ * Hosted only: the kit and its photo links are made with the signed-in
+ * user's own token, never the secret key, and stop working after
+ * KIT_HOURS. Locally there is no kit to make (a phone can't reach this
+ * computer's private server), so the page opens the shoot directly.
+ */
+export async function makeKit(projectId: string): Promise<{ path: string; expiresAt: string | null }> {
+  const project = await getProject(projectId);
+  const post = project.carousel;
+  if (!post) throw badRequest("Write the social post first.", "NO_POST");
+  const storage = getStorage();
+  if (!(storage instanceof SupabaseStorage)) {
+    return { path: `/kit?project=${encodeURIComponent(project.id)}`, expiresAt: null };
+  }
+  const seconds = KIT_HOURS * 60 * 60;
+  const expiresAt = new Date(Date.now() + seconds * 1000).toISOString();
+  const photos: string[] = [];
+  for (const slide of post.slides) {
+    const photo = project.photos.find((p) => p.id === slide.photoId);
+    if (photo) photos.push(await storage.shareBlob(photoKey(project.id, photo), seconds));
+  }
+  const kit: PostKit = {
+    v: 1,
+    name: project.name,
+    caption: post.postCaption,
+    platforms: (await getSettings()).platforms,
+    photos,
+    expiresAt,
+  };
+  const { path, token } = await storage.saveKit(project.id, kit, seconds);
+  return { path: kitPagePath(path, token), expiresAt };
+}
