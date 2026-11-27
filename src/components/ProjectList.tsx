@@ -11,9 +11,8 @@ import { Button, Hint, LinkButton, inputClass } from "./ui";
 import { FORWARD } from "./PageMotion";
 
 const STAGE: Record<ProjectSummary["stage"], { dot: "none" | "review" | "approved"; text: (p: ProjectSummary) => string }> = {
-  start: { dot: "none", text: (p) => (p.photoCount === 0 ? "Waiting for photos" : `${p.photoCount} photos · story not written`) },
-  story: { dot: "review", text: () => "Story ready for your review" },
-  drafts: { dot: "review", text: (p) => (p.draftCount === 0 ? "Drafts not written yet" : `${p.draftCount} ${p.draftCount === 1 ? "draft" : "drafts"} ready`) },
+  start: { dot: "none", text: (p) => (p.photoCount === 0 ? "Waiting for photos" : `${p.photoCount} photos · posts not written yet`) },
+  drafts: { dot: "review", text: (p) => `${p.draftCount} ${p.draftCount === 1 ? "draft" : "drafts"} ready to check` },
   done: { dot: "approved", text: () => "All approved" },
 };
 

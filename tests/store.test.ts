@@ -141,9 +141,9 @@ describe("store", () => {
     await updateProject(project.id, (p) => {
       p.narrative = { ...meta, text: "Story", generated: { text: "Story", paragraphs: [] } };
     });
-    expect((await summary()).stage).toBe("story");
+    // A story alone is not a post yet.
+    expect((await summary()).stage).toBe("start");
     await updateProject(project.id, (p) => {
-      p.narrative!.approved = true;
       p.blog = { ...meta, title: "T", body: "B", generated: { title: "T", body: "B" }, narrativeSnapshot: "Story" };
     });
     expect(await summary()).toMatchObject({ stage: "drafts", draftCount: 1 });
@@ -159,11 +159,16 @@ describe("store", () => {
         narrativeSnapshot: "Story",
       };
     });
-    // The reel is the third draft: until it is approved too, the wedding is not done.
-    expect(await summary()).toMatchObject({ stage: "drafts", draftCount: 2 });
+    // The post and blog post approved: done. The reel script is optional.
+    expect(await summary()).toMatchObject({ stage: "done", draftCount: 2 });
+    // Once a reel script is written, it needs approving too.
+    const reel = { hook: "H", shots: [], caption: "C", music: "M" };
     await updateProject(project.id, (p) => {
-      const reel = { hook: "H", shots: [], caption: "C", music: "M" };
-      p.reel = { ...meta, approved: true, ...reel, generated: reel, narrativeSnapshot: "Story" };
+      p.reel = { ...meta, ...reel, generated: reel, narrativeSnapshot: "Story" };
+    });
+    expect(await summary()).toMatchObject({ stage: "drafts", draftCount: 3 });
+    await updateProject(project.id, (p) => {
+      p.reel!.approved = true;
     });
     expect(await summary()).toMatchObject({ stage: "done", draftCount: 3 });
   });

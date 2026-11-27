@@ -286,7 +286,7 @@ export interface ProjectSummary {
   /** The first photo, shown as the shoot's cover. */
   coverPhotoId?: string;
   /** Where the shoot stands, for the list: no story yet, story waiting, drafts waiting, or all approved. */
-  stage: "start" | "story" | "drafts" | "done";
+  stage: "start" | "drafts" | "done";
   /** How many of the drafts (social post, blog post) are written. */
   draftCount: number;
 }

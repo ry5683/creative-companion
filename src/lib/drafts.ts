@@ -107,6 +107,7 @@ export function buildExportMarkdown(project: Project): string {
   return parts.join("\n\n---\n\n") + "\n";
 }
 
+/** How many drafts (social post, blog post, reel script) are approved. The story is not a draft. */
 export function approvedCount(project: Project): number {
-  return [project.narrative, project.carousel, project.blog, project.reel].filter((d) => d?.approved).length;
+  return [project.carousel, project.blog, project.reel].filter((d) => d?.approved).length;
 }

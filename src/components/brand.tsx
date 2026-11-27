@@ -60,17 +60,20 @@ export function CompanionLine({ children, className = "" }: { children: ReactNod
 
 type StepState = "done" | "now" | "todo";
 
-/** Where a shoot stands, as steps framed by corners: Photos, Story, Drafts. */
+/** Where a shoot stands, as steps framed by corners: Photos, Posts written, Approved. */
 export function FramedSteps({ project }: { project: Project }) {
   const hasMaterial = project.photos.length > 0 || project.notes.some((n) => n.text.trim());
-  const storyApproved = !!project.narrative?.approved;
-  const approvedDrafts = (["carousel", "blog", "reel"] as const).filter((k) => project[k]?.approved).length;
+  // The reel script is optional: it counts once it has been written.
+  const written = (["carousel", "blog", "reel"] as const).filter((k) => project[k]);
+  const approved = written.filter((k) => project[k]?.approved).length;
+  // A social post needs photos; without them only the blog post is expected.
+  const total = Math.max(project.photos.length > 0 ? 2 : 1, written.length);
   const steps: { label: string; state: StepState }[] = [
     { label: "Photos", state: hasMaterial ? "done" : "now" },
-    { label: "Story", state: storyApproved ? "done" : hasMaterial ? "now" : "todo" },
+    { label: "Posts written", state: written.length > 0 ? "done" : hasMaterial ? "now" : "todo" },
     {
-      label: storyApproved ? `Drafts · ${approvedDrafts} of 3` : "Drafts",
-      state: approvedDrafts === 3 ? "done" : storyApproved ? "now" : "todo",
+      label: written.length > 0 ? `Approved · ${approved} of ${total}` : "Approved",
+      state: written.length > 0 && approved === total ? "done" : written.length > 0 ? "now" : "todo",
     },
   ];
   return (
