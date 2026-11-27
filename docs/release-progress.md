@@ -3,7 +3,7 @@
 The working record for finishing V1. Update it at each milestone so the next
 session can continue from here. No secrets in this file.
 
-Last updated: 2026-11-26 (brand and motion, #53–#58)
+Last updated: 2026-11-27 (post previews, #60–#61)
 
 ## Plan
 
@@ -32,7 +32,11 @@ Last updated: 2026-11-26 (brand and motion, #53–#58)
   - #56: motion everywhere. Page transitions (React view transitions), and things that open also close.
   - #57: solid surfaces again (the `surface` colour class had been missing since #50, so the top bar and menus were see-through), a quiet recording button, and nothing appearing or changing instantly.
   - #58: closing animations actually play. Each close now has its own keyframes, because switching to a reversed copy of the open's animation snapped shut. The `usePresence` hook no longer removes things the moment they close.
-- Not yet checked by hand: reduced motion through the system setting, VoiceOver with lines split into words, and the account menu's open and close on the live site.
+- Post previews, each merged, deployed and followed by `e2e:hosted` 35/35 live on 2026-11-27:
+  - #60: the Post tab shows the social post as it would look once posted. The photographer picks Instagram, Facebook, X, Threads and/or LinkedIn; the choice is saved in their settings (`platforms`, per account when hosted). One preview shows at a time, with arrows and dots between them, and warnings when a caption is too long or X would drop photos beyond 4.
+  - #61: each preview matches its platform more closely: the platform's own action icons, the ⋯ menu, the public globe, usernames where the platform shows them, LinkedIn's 4-tile photo grid and "…more", and Facebook's cut-off at about 477 characters.
+  - Where each platform cuts a caption is an estimate (`src/lib/platforms.ts`); the platforms don't publish it and change it over time.
+- Not yet checked by hand: reduced motion through the system setting, VoiceOver with lines split into words, the account menu's open and close on the live site, and saving the post platforms while signed in on the live site (`e2e:hosted` doesn't cover it).
 - Running `e2e:hosted` against the live site needs `CC_E2E_BASE=https://creative-companion.app`; without it the script targets a local server on port 3921.
   No backend, AI, auth, storage or privacy changes. Fonts are self-hosted by `next/font`, so visitors' browsers never contact Google.
 
