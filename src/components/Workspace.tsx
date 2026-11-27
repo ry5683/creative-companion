@@ -10,7 +10,7 @@ import { ChevronLeftIcon, DeleteIcon, EditIcon, FollowIcon, PhotoStackIcon, Time
 import { FramedSteps, LearningMark, Menu } from "./brand";
 import { describeCommand, parseCommand } from "@/lib/commands";
 import { verdicts } from "@/lib/components";
-import { DraftTabs, ExportBar, StoryCard, decide, defaultTab, type Decision, type OutputKind } from "./sections";
+import { DraftTabs, ExportBar, StartCard, StoryCard, decide, defaultTab, type Decision, type OutputKind } from "./sections";
 import { activeSession, sessionCounts, sessionState } from "@/lib/sessionView";
 import { VoiceBar } from "./VoiceBar";
 import { Button, Hint } from "./ui";
@@ -58,8 +58,13 @@ export interface WorkspaceActions {
   /** Change the project on screen now and save it shortly afterwards. */
   edit: (patch: Patch, apply: (draft: Project) => void) => void;
   /** Run a server action that returns the updated project. */
-  run: (label: string, action: () => Promise<{ project: Project }>) => Promise<void>;
-  generate: (kind: DraftKind) => Promise<void>;
+  run: (label: string, action: () => Promise<{ project: Project }>) => Promise<boolean>;
+  /** Writes one draft (the story first, if there isn't one yet). True when it was written. */
+  generate: (kind: DraftKind) => Promise<boolean>;
+  /** Writes the social post and blog post, and the story they come from, in one go. */
+  writePosts: () => Promise<void>;
+  /** True while writePosts is working through its drafts. */
+  writingPosts: boolean;
   setApproved: (kind: DraftKind, approved: boolean) => Promise<void>;
   busy: string | null;
   /** Which transcriber is active: "elevenlabs", "mock", or null while unknown. */
@@ -115,6 +120,11 @@ export function Workspace() {
   const router = useRouter();
 
   const pending = useRef<Patch | null>(null);
+  /** The project as last saved or edited, for actions that run several steps in a row. */
+  const latest = useRef<Project | null>(null);
+  useEffect(() => {
+    latest.current = project;
+  }, [project]);
   const busyRef = useRef<string | null>(null);
   useEffect(() => {
     busyRef.current = busy;
@@ -239,9 +249,12 @@ export function Workspace() {
       try {
         await flush();
         const result = await action();
+        latest.current = result.project;
         setProject(result.project);
+        return true;
       } catch (cause) {
         setError((cause as Error).message);
+        return false;
       } finally {
         setBusy(null);
       }
@@ -249,18 +262,20 @@ export function Workspace() {
     [flush],
   );
 
-  const generate = useCallback<WorkspaceActions["generate"]>(
-    async (kind) => {
-      if (!project) return;
-      const existing = project[kind];
+  /** Writes one draft, asking first if it would replace edits or an approval. */
+  const writeOne = useCallback(
+    async (kind: DraftKind): Promise<boolean> => {
+      const current = latest.current;
+      if (!current) return false;
+      const existing = current[kind];
       let force = false;
-      if (existing && (isEdited(project, kind) || existing.approved)) {
+      if (existing && (isEdited(current, kind) || existing.approved)) {
         force = window.confirm(
           "Writing it again will replace this draft, including your edits and approval. Continue?",
         );
-        if (!force) return;
+        if (!force) return false;
       }
-      await run(`generate:${kind}`, async () => {
+      return run(`generate:${kind}`, async () => {
         const request = (withForce: boolean) =>
           api<{ project: Project }>(
             `/api/projects/${id}/generate`,
@@ -277,14 +292,41 @@ export function Workspace() {
         }
       });
     },
-    [id, project, run],
+    [id, run],
   );
 
+  const generate = useCallback<WorkspaceActions["generate"]>(
+    async (kind) => {
+      // Drafts are written from the story, so write it first when there isn't one.
+      if (kind !== "narrative" && !latest.current?.narrative?.text.trim()) {
+        if (!(await writeOne("narrative"))) return false;
+      }
+      return writeOne(kind);
+    },
+    [writeOne],
+  );
+
+  const [writingPosts, setWritingPosts] = useState(false);
+  const writePosts = useCallback(async () => {
+    setWritingPosts(true);
+    try {
+      for (const kind of ["carousel", "blog"] as const) {
+        const current = latest.current;
+        if (!current || current[kind]) continue;
+        if (kind === "carousel" && current.photos.length === 0) continue;
+        if (!(await generate(kind))) return;
+      }
+    } finally {
+      setWritingPosts(false);
+    }
+  }, [generate]);
+
   const setApproved = useCallback<WorkspaceActions["setApproved"]>(
-    (kind, approved) =>
-      run(`approve:${kind}`, () =>
+    async (kind, approved) => {
+      await run(`approve:${kind}`, () =>
         api<{ project: Project }>(`/api/projects/${id}`, jsonRequest("PATCH", { [kind]: { approved } })),
-      ),
+      );
+    },
     [id, run],
   );
 
@@ -306,20 +348,14 @@ export function Workspace() {
     edit,
     run,
     generate,
+    writePosts,
+    writingPosts,
     setApproved,
     busy,
     transcription,
     preferences,
     refreshLearning,
     creatorName: creator?.name ?? null,
-  };
-
-  /** Yes to the story approves it and writes each draft that is not written yet, one after another. */
-  const approveStory = async () => {
-    await setApproved("narrative", true);
-    for (const kind of ["carousel", "blog", "reel"] as const) {
-      if (!project[kind]) await generate(kind);
-    }
   };
 
   const clearHeard = () => {
@@ -337,7 +373,7 @@ export function Workspace() {
       return;
     }
     const target =
-      command.target ?? (project.narrative && !project.narrative.approved ? "narrative" : (tab ?? defaultTab(project)));
+      command.target ?? tab ?? defaultTab(project);
     if (target !== "narrative") setTab(target);
     const hasPhotos = verdicts(project, target).photos !== null;
     const line = describeCommand(command, target, hasPhotos);
@@ -358,8 +394,10 @@ export function Workspace() {
           ? { writing: "no", reason: command.reason }
           : { writing: command.writing, photos: command.photos, reason: command.reason };
     const run = command.rewrite
-      ? () => generate(target)
-      : () => decide(project, actions, target, decision, target === "narrative" ? approveStory : undefined);
+      ? async () => {
+          await generate(target);
+        }
+      : () => decide(project, actions, target, decision);
     setHeard({ text, line, run });
     heardTimer.current = setTimeout(() => {
       heardTimer.current = null;
@@ -482,8 +520,14 @@ export function Workspace() {
 
       <LightroomBanner project={project} />
 
-      <StoryCard project={project} actions={actions} onOpenSheet={() => setSheet(true)} onApprove={approveStory} />
-      <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} />
+      {project.carousel || project.blog ? (
+        <>
+          <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} />
+          <StoryCard project={project} actions={actions} />
+        </>
+      ) : (
+        <StartCard project={project} actions={actions} onOpenSheet={() => setSheet(true)} />
+      )}
       <ExportBar project={project} actions={actions} />
 
       {heardBox.mounted && shownHeard && (

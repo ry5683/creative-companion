@@ -41,11 +41,15 @@ function photoPrefix(projectId: string): string {
   return `uploads/${projectId}`;
 }
 
+/**
+ * Where a shoot stands: no posts yet, posts to check, or done. Done means the
+ * social post and blog post are approved; the reel script is optional, but
+ * once written it must be approved too.
+ */
 function stageOf(project: Project): ProjectSummary["stage"] {
-  if (!project.narrative) return "start";
-  if (!project.narrative.approved) return "story";
-  const drafts = [project.carousel, project.blog, project.reel];
-  return drafts.every((d) => d?.approved) ? "done" : "drafts";
+  if (!project.carousel && !project.blog) return "start";
+  const written = [project.carousel, project.blog, project.reel].filter((d) => d != null);
+  return project.carousel?.approved && project.blog?.approved && written.every((d) => d.approved) ? "done" : "drafts";
 }
 
 export async function listProjects(): Promise<ProjectSummary[]> {

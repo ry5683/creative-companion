@@ -53,13 +53,10 @@ describe("workflow", () => {
     expect(isEdited(current, "narrative")).toBe(true);
     expect((await getProject(project.id)).narrative?.text).toBe(edited);
 
-    // Content cannot be generated until the narrative is approved.
-    await expect(generateDraft(project.id, "blog", { provider: mock })).rejects.toMatchObject({
-      code: "NARRATIVE_NOT_APPROVED",
-    });
-    current = await applyPatch(project.id, { narrative: { approved: true } });
+    // Drafts are written straight from the story: no approval needed first.
+    expect(current.narrative?.approved).toBe(false);
 
-    // Generate both pieces from the approved narrative.
+    // Generate both pieces from the story.
     current = await generateDraft(project.id, "carousel", { provider: mock });
     current = await generateDraft(project.id, "blog", { provider: mock });
     expect(current.carousel?.slides).toHaveLength(2);
@@ -74,7 +71,7 @@ describe("workflow", () => {
     });
     expect(current.carousel).toMatchObject({ postCaption: "My caption.", approved: true });
     expect(current.blog).toMatchObject({ title: "A morning at Rosewood Barn", approved: true });
-    expect(approvedCount(current)).toBe(3);
+    expect(approvedCount(current)).toBe(2);
 
     // Export contains the edited, approved text.
     const exported = buildExportMarkdown(current);

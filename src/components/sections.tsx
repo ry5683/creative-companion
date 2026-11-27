@@ -156,8 +156,8 @@ export function ContextSection({ project, actions }: SectionProps) {
     });
   // A confirmed transcript is saved at once, with its timing data, rather
   // than through the debounced autosave used for typing.
-  const saveVoiceNote = (text: string, transcription: NoteTranscription) =>
-    actions.run("voice:save", () =>
+  const saveVoiceNote = async (text: string, transcription: NoteTranscription) => {
+    await actions.run("voice:save", () =>
       api<{ project: Project }>(
         `/api/projects/${project.id}`,
         jsonRequest("PATCH", {
@@ -168,6 +168,7 @@ export function ContextSection({ project, actions }: SectionProps) {
         }),
       ),
     );
+  };
   const used = new Set(project.details.map((d) => d.label.trim().toLowerCase()));
 
   return (
@@ -401,12 +402,15 @@ function UnconfirmedList({ project, actions, flags }: SectionProps & { flags: Fl
   );
 }
 
-function StaleNotice({ project, kind }: { project: Project; kind: OutputKind }) {
+function StaleNotice({ project, actions, kind }: SectionProps & { kind: OutputKind }) {
   if (!isStale(project, kind)) return null;
   return (
-    <p className="mb-3 rounded-md border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-700">
-      The story has changed since this was written. Write it again to pick up the changes, or keep this version.
-    </p>
+    <div className="cc-rise mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-700">
+      <span>You changed the story since this was written.</span>
+      <Button variant="quiet" disabled={actions.busy !== null} onClick={() => void actions.generate(kind)}>
+        <RetryIcon /> Rewrite from it
+      </Button>
+    </div>
   );
 }
 
@@ -486,53 +490,48 @@ function KeyChip({ children }: { children: ReactNode }) {
 }
 
 /**
- * The review: the companion asks about the writing ("Does this sound like
- * you?") and, for a draft with photos, about the photos ("Do these photos
- * tell the story?"), each with its own Yes and No. No to the photos chooses
- * new ones straight away and keeps the writing; no to the writing asks what
- * should change. Copy, write again and part-by-part review are in the menu.
+ * The review: one question, "Happy with this?", with Looks good and Change
+ * something. Change something asks what should change and offers to rewrite
+ * the writing or to try other photos. Copy, write again and part-by-part
+ * review are in the menu. Spoken commands ("yes to the writing, no to the
+ * photos") still answer the writing and photos separately, through decide().
  */
 function ReviewCard({
   project,
   actions,
   kind,
-  onYes,
   onMore,
-  yesLabel = "Yes",
   getText,
 }: SectionProps & {
   kind: DraftKind;
-  onYes?: () => Promise<void>;
   /** Opens the part-by-part panel. */
   onMore: () => void;
-  yesLabel?: string;
   getText: () => string;
 }) {
   const draft = project[kind];
-  const [writingNo, setWritingNo] = useState(false);
-  const askBox = usePresence(writingNo, 280);
+  const [changing, setChanging] = useState(false);
+  const askBox = usePresence(changing, 280);
   const [reason, setReason] = useState("");
   const [working, setWorking] = useState<"photos" | "writing" | null>(null);
   const v = verdicts(project, kind);
   const busy = actions.busy !== null;
-  const yesAll = () => (onYes ? onYes() : actions.setApproved(kind, true));
-  const yesTo = (group: "writing" | "photos") => decide(project, actions, kind, { [group]: "yes" }, onYes);
-  const noToPhotos = async () => {
+  const hasPhotos = v.photos !== null;
+  const looksGood = () =>
+    decide(project, actions, kind, { writing: v.writing === "yes" ? undefined : "yes", photos: hasPhotos && v.photos !== "yes" ? "yes" : undefined });
+  const otherPhotos = async () => {
     setWorking("photos");
-    await decide(project, actions, kind, { photos: "no" }, onYes);
+    setChanging(false);
+    await decide(project, actions, kind, { photos: "no" });
     setWorking(null);
   };
-  const noToWriting = async () => {
+  const rewriteWriting = async () => {
     setWorking("writing");
-    await decide(project, actions, kind, { writing: "no", reason: reason.trim() }, onYes);
+    await decide(project, actions, kind, { writing: "no", reason: reason.trim() });
     setWorking(null);
-    setWritingNo(false);
+    setChanging(false);
     setReason("");
   };
-  /** Which question P and X answer: the writing first, then the photos. */
-  const keyTarget: "writing" | "photos" | null =
-    v.writing === "waiting" ? "writing" : v.photos === "waiting" ? "photos" : null;
-  const reviewActive = !!draft && !draft.approved && !working && !writingNo && !busy && keyTarget !== null;
+  const reviewActive = !!draft && !draft.approved && !working && !changing && !busy;
 
   // P and X, re-attached on every render so they always act on what is on screen.
   useEffect(() => {
@@ -541,18 +540,14 @@ function ReviewCard({
       const intent = verdictKey(keyContextFromEvent(event, true));
       if (!intent) return;
       event.preventDefault();
-      if (keyTarget === "writing") {
-        if (intent === "yes") void (v.photos === null ? yesAll() : yesTo("writing"));
-        else setWritingNo(true);
-      } else if (intent === "yes") void yesTo("photos");
-      else void noToPhotos();
+      if (intent === "yes") void looksGood();
+      else setChanging(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
 
   if (!draft) return null;
-
 
   if (draft.approved) {
     return (
@@ -576,49 +571,12 @@ function ReviewCard({
     );
   }
 
-  const narrative = kind === "narrative";
-  const writingOnly = v.photos === null;
-  const answered = (group: "writing" | "photos", verdict: "yes" | "no") => (
-    <p className="cc-rise flex items-center gap-1.5 px-1 text-sm text-stone-700" role="status">
-      {verdict === "yes" ? <CheckIcon className="h-4 w-4 text-violet-600" /> : <RetryIcon className="h-4 w-4 text-stone-500" />}
-      {verdict === "yes"
-        ? group === "writing"
-          ? "You said yes to the writing."
-          : "You kept these photos."
-        : group === "writing"
-          ? "The writing is being changed."
-          : "Other photos are being chosen."}
-    </p>
-  );
-  const pair = (yes: string, no: string, onYesClick: () => void, onNoClick: () => void, what: string, keys: boolean) => (
-    <div className="flex flex-wrap gap-2">
-      <Button
-        variant="yes"
-        className="min-h-11"
-        disabled={busy}
-        aria-label={`${yes} (${what})`}
-        aria-keyshortcuts={keys ? "P" : undefined}
-        onClick={onYesClick}
-      >
-        {keys && <KeyChip>P</KeyChip>}
-        {yes}
-      </Button>
-      <Button className="min-h-11" disabled={busy} aria-label={`${no} (${what})`} aria-keyshortcuts={keys ? "X" : undefined} onClick={onNoClick}>
-        {keys && <KeyChip>X</KeyChip>}
-        {no}
-      </Button>
-    </div>
-  );
-
   return (
-    <div className="cc-appear mt-4 space-y-4 rounded-xl border border-stone-200 bg-stone-50 p-3 sm:p-4">
+    <div className="cc-appear mt-4 space-y-3 rounded-xl border border-stone-200 bg-stone-50 p-3 sm:p-4">
       <div className="flex items-start justify-between gap-2">
-        <p className="flex items-center gap-1.5 pt-2 text-xs text-stone-600">
-          <MicIcon className="h-3.5 w-3.5" />
-          <span>
-            Tap, say yes or no<span className="hidden sm:inline">, or press P or X</span>
-          </span>
-        </p>
+        <CompanionLine>
+          <b className="font-medium text-violet-700">Happy with this?</b>
+        </CompanionLine>
         <Menu
           label="More options for this draft"
           items={[
@@ -634,53 +592,36 @@ function ReviewCard({
         />
       </div>
 
-      <div className="space-y-2">
-        {v.writing === "yes" || v.writing === "no" ? (
-          answered("writing", v.writing)
-        ) : (
-          <>
-            <CompanionLine>
-              {narrative ? (
-                <>
-                  Here&apos;s the story. <b className="font-medium text-violet-700">Does it read right?</b>
-                </>
-              ) : (
-                <b className="font-medium text-violet-700">Does this sound like you?</b>
-              )}
-            </CompanionLine>
-            {pair(
-              narrative ? yesLabel : "Yes, sounds like me",
-              "Not quite",
-              () => void (writingOnly ? yesAll() : yesTo("writing")),
-              () => setWritingNo(true),
-              "the writing",
-              reviewActive && keyTarget === "writing",
-            )}
-          </>
-        )}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="yes"
+          className="min-h-11"
+          disabled={busy}
+          aria-keyshortcuts={reviewActive ? "P" : undefined}
+          onClick={() => void looksGood()}
+        >
+          {reviewActive && <KeyChip>P</KeyChip>}
+          Looks good
+        </Button>
+        <Button
+          className="min-h-11"
+          disabled={busy}
+          aria-expanded={changing}
+          aria-keyshortcuts={reviewActive ? "X" : undefined}
+          onClick={() => setChanging(!changing)}
+        >
+          {reviewActive && <KeyChip>X</KeyChip>}
+          Change something
+        </Button>
       </div>
-
-      {v.photos !== null && (
-        <div className="cc-rise space-y-2">
-          {v.photos === "yes" || v.photos === "no" ? (
-            answered("photos", v.photos)
-          ) : (
-            <>
-              <CompanionLine>
-                <b className="font-medium text-violet-700">Do these photos tell the story?</b>
-              </CompanionLine>
-              {pair("Yes, keep them", "Try other photos", () => void yesTo("photos"), () => void noToPhotos(), "the photos", reviewActive && keyTarget === "photos")}
-            </>
-          )}
-        </div>
-      )}
+      <p className="flex items-center gap-1.5 px-1 text-xs text-stone-500">
+        <MicIcon className="h-3.5 w-3.5" /> Or just say it.
+      </p>
 
       {askBox.mounted && (
         <div className={`${askBox.leaving ? "cc-sink" : "cc-rise"} space-y-2 rounded-md border border-stone-200 bg-surface p-3`}>
           <label className="block" htmlFor={`why-${kind}`}>
-            <CompanionLine className="text-sm">
-              What should change? <span className="text-stone-600">(optional)</span>
-            </CompanionLine>
+            <CompanionLine className="text-sm">What should change?</CompanionLine>
           </label>
           <GrowingTextarea
             id={`why-${kind}`}
@@ -704,10 +645,15 @@ function ReviewCard({
             ))}
           </div>
           <div className="flex flex-wrap gap-2 pt-1">
-            <Button variant="primary" disabled={busy} onClick={() => void noToWriting()}>
-              Rewrite the writing
+            <Button variant="primary" disabled={busy} onClick={() => void rewriteWriting()}>
+              Rewrite the words
             </Button>
-            <Button variant="quiet" onClick={() => setWritingNo(false)}>
+            {hasPhotos && (
+              <Button disabled={busy} onClick={() => void otherPhotos()}>
+                Try other photos
+              </Button>
+            )}
+            <Button variant="quiet" onClick={() => setChanging(false)}>
               Cancel
             </Button>
           </div>
@@ -717,152 +663,140 @@ function ReviewCard({
   );
 }
 
+/* ----------------------------------------------------------------- start */
+
+/** What the companion is doing right now, while it writes the posts. */
+function writingStep(actions: WorkspaceActions): { what: string; step: number } {
+  if (actions.busy === "generate:narrative") return { what: "notes on the shoot", step: 1 };
+  if (actions.busy === "generate:carousel") return { what: "social post", step: 2 };
+  return { what: "blog post", step: 3 };
+}
+
+/**
+ * The start of every shoot: add photos, then one button writes the social
+ * post and blog post. No story to approve first; the photographer checks the
+ * finished posts instead.
+ */
+export function StartCard({ project, actions, onOpenSheet }: SectionProps & { onOpenSheet: () => void }) {
+  const ready = hasMaterial(project);
+  const writing = actions.writingPosts || (actions.busy?.startsWith("generate:") ?? false);
+  const { what, step } = writingStep(actions);
+  return (
+    <section className="glass rounded-2xl p-4 sm:p-5" aria-label="Your posts">
+      {writing ? (
+        <div className="cc-rise space-y-2">
+          <Writing what={what} />
+          <p className="px-1 text-xs text-stone-500" aria-live="polite">
+            Step {step} of 3. Your social post shows here as soon as it&apos;s ready.
+          </p>
+        </div>
+      ) : ready ? (
+        <div className="cc-rise space-y-3">
+          <CompanionLine>
+            <b className="font-medium text-violet-700">Ready when you are.</b> I&apos;ll write your social post and blog
+            post from your photos and notes.
+          </CompanionLine>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="primary" disabled={actions.busy !== null} onClick={() => void actions.writePosts()}>
+              Write my posts
+            </Button>
+            <Button variant="quiet" onClick={onOpenSheet}>
+              <PhotoStackIcon /> Add more first
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="cc-rise space-y-3">
+          <CompanionLine>
+            Add your photos and a line or two about the shoot. I&apos;ll write your social post and blog post from them.
+          </CompanionLine>
+          <Button variant="primary" onClick={onOpenSheet}>
+            <PhotoStackIcon /> Add photos and notes
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /* ----------------------------------------------------------------- story */
 
 /**
- * The short story of the shoot. Everything else is written from it, so it is
- * checked first; saying yes writes the drafts.
+ * The story the posts were written from: the facts and moments the companion
+ * understood. Folded away under the drafts; open it to check or correct a
+ * fact, then rewrite the posts from it.
  */
-export function StoryCard({
-  project,
-  actions,
-  onOpenSheet,
-  onApprove,
-}: SectionProps & { onOpenSheet: () => void; onApprove: () => Promise<void> }) {
+export function StoryCard({ project, actions }: SectionProps) {
   const draft = project.narrative;
   const [open, setOpen] = useState(false);
-  const [suggesting, setSuggesting] = useState(false);
   const flags = useMemo(() => (draft ? findUnconfirmedInProject(project, draft.text) : []), [project, draft]);
-  const hasContext = hasMaterial(project);
-  const generating = actions.busy === "generate:narrative";
-  const approved = !!draft?.approved;
-  const expanded = !approved || open;
-  // The story folds away (when approved, or on Hide) and unfolds (on View) instead of snapping.
-  const story = usePresence(expanded, 400);
-  const [quietOpen, setQuietOpen] = useState(expanded);
-  if (!expanded && quietOpen) setQuietOpen(false);
+  const body = usePresence(open, 400);
+  if (!draft) return null;
+  const stale = (["carousel", "blog", "reel"] as const).filter((kind) => project[kind] && isStale(project, kind));
+  const busy = actions.busy !== null;
+  const rewrite = async () => {
+    for (const kind of stale) {
+      if (!(await actions.generate(kind))) return;
+    }
+  };
 
   return (
-    <section className="glass rounded-2xl p-4 sm:p-5" aria-label="The story">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-base font-medium text-stone-900">
-          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-violet-50 text-violet-700">
-            <StoryIcon />
+    <section className="glass rounded-2xl p-3 sm:p-4" aria-label="The story behind these posts">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-1 text-left text-sm sm:min-h-9"
+      >
+        <span className="flex items-center gap-2 text-stone-700">
+          <StoryIcon className="h-4 w-4 text-violet-700" />
+          <span>
+            <span className="font-medium text-stone-900">The story behind these posts</span>
+            {flags.length > 0 && <span className="text-stone-500"> · {flags.length} to check</span>}
           </span>
-          The story
-        </h2>
-        {draft && (
-          <span key={approved ? "approved" : "waiting"} className="cc-rise flex items-center gap-1.5 text-xs text-stone-500">
-            <StatusDot status={statusOf(project, "narrative")} />
-            {approved ? "Approved" : "Waiting for you"}
-          </span>
-        )}
-      </div>
-
-      {!draft && !generating && (
-        <div className="cc-rise mt-3 space-y-3">
-          <Hint>
-            Everything is written from a short story of the shoot, built from your photos and notes. You check it once,
-            then the social post, blog post and reel script are written from it.
-          </Hint>
-          {!hasContext && (
-            <p className="cc-rise text-sm text-stone-700">
-              Start by adding photos and a note or two about the shoot.
+        </span>
+        <span className="font-medium text-violet-700">{open ? "Hide" : "View"}</span>
+      </button>
+      {body.mounted && (
+        <div className={body.leaving ? "cc-fold" : "cc-unfold"} aria-hidden={body.leaving || undefined}>
+          <div>
+            <p className="mt-2 px-1 text-sm text-stone-600">
+              What I understood about the shoot. Fix anything wrong here, then rewrite the posts.
             </p>
-          )}
-          <div className="flex flex-wrap gap-2">
-            {!hasContext ? (
-              <Button variant="primary" onClick={onOpenSheet}>
-                <PhotoStackIcon /> Add photos and notes
-              </Button>
-            ) : (
-              <Button variant="primary" disabled={actions.busy !== null} onClick={() => actions.generate("narrative")}>
-                Write the story
-              </Button>
+            <GrowingTextarea
+              className={`${inputClass} mt-2 min-h-40 text-base leading-[26px] sm:text-base`}
+              aria-label="The story behind these posts"
+              value={draft.text}
+              maxLength={20000}
+              onChange={(event) => {
+                const text = event.target.value;
+                actions.edit({ narrative: { text } }, (next) => {
+                  if (next.narrative) next.narrative.text = text;
+                });
+              }}
+            />
+            <UnconfirmedList project={project} actions={actions} flags={flags} />
+            {stale.length > 0 && (
+              <div className="cc-rise mt-3 flex flex-wrap items-center gap-2">
+                <Button variant="primary" disabled={busy} onClick={() => void rewrite()}>
+                  <RetryIcon /> Rewrite the posts from this
+                </Button>
+              </div>
             )}
+            <Disclosure label="What I drew on">
+              <ul className="mt-2 space-y-3 border-l-2 border-stone-200 pl-3">
+                {draft.generated.paragraphs.map((paragraph, index) => (
+                  <li key={index}>
+                    <p>{paragraph.text}</p>
+                    <p className="mt-1 text-xs text-stone-500">
+                      {paragraph.basis.length > 0 ? `Drew on: ${paragraph.basis.join(", ")}` : "No source given for this part."}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </Disclosure>
           </div>
         </div>
-      )}
-
-      {generating && (
-        <div className="cc-rise mt-3">
-          <Writing what="story" />
-        </div>
-      )}
-
-      {draft && !generating && (
-        <>
-          {!story.mounted ? (
-            <button
-              type="button"
-              className="cc-appear mt-3 flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border border-stone-200 bg-stone-50 px-3 text-left text-sm text-stone-600 hover:bg-stone-100 sm:min-h-10"
-              aria-expanded={false}
-              onClick={() => setOpen(true)}
-            >
-              <span>
-                <span className="font-medium text-stone-900">Story</span> · approved
-              </span>
-              <span className="font-medium text-violet-700">View</span>
-            </button>
-          ) : (
-            <div className={story.leaving ? "cc-fold" : quietOpen ? "cc-rise" : "cc-unfold"} aria-hidden={story.leaving || undefined}>
-              <div>
-              {!approved && (
-                <p className="cc-rise mt-2 text-sm text-stone-600">
-                  Check it reads right. Saying yes writes your social post, blog post and reel script from it.
-                </p>
-              )}
-              <GrowingTextarea
-                className={`${inputClass} mt-3 min-h-40 text-base leading-[26px] sm:text-base`}
-                aria-label="The story"
-                value={draft.text}
-                maxLength={20000}
-                onChange={(event) => {
-                  const text = event.target.value;
-                  actions.edit({ narrative: { text } }, (next) => {
-                    if (next.narrative) {
-                      next.narrative.text = text;
-                      next.narrative.approved = false;
-                    }
-                  });
-                }}
-              />
-              <UnconfirmedList project={project} actions={actions} flags={flags} />
-              <Disclosure label="What the companion first wrote, and what it drew on">
-                <ul className="mt-2 space-y-3 border-l-2 border-stone-200 pl-3">
-                  {draft.generated.paragraphs.map((paragraph, index) => (
-                    <li key={index}>
-                      <p>{paragraph.text}</p>
-                      <p className="mt-1 text-xs text-stone-500">
-                        {paragraph.basis.length > 0
-                          ? `Drew on: ${paragraph.basis.join(", ")}`
-                          : "The AI did not say what this was based on."}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              </Disclosure>
-              {approved && (
-                <Button variant="quiet" className="cc-rise mt-2" onClick={() => setOpen(false)}>
-                  Hide the story
-                </Button>
-              )}
-              <ReviewCard
-                project={project}
-                actions={actions}
-                kind="narrative"
-                yesLabel={approved ? "Yes" : "Yes, write the drafts"}
-                onYes={approved ? undefined : onApprove}
-                onMore={() => setSuggesting(true)}
-                getText={() => draft.text}
-              />
-              </div>
-            </div>
-          )}
-          <Collapsible open={suggesting}>
-            <FeedbackPanel project={project} actions={actions} kind="narrative" open onOpenChange={setSuggesting} />
-          </Collapsible>
-        </>
       )}
     </section>
   );
@@ -1274,7 +1208,7 @@ function DraftBody({ project, actions, kind }: SectionProps & { kind: OutputKind
         <Hint>Not written yet.</Hint>
         <Button
           variant="primary"
-          disabled={actions.busy !== null || !project.narrative?.approved || (kind !== "blog" && project.photos.length === 0)}
+          disabled={actions.busy !== null || !hasMaterial(project) || (kind !== "blog" && project.photos.length === 0)}
           onClick={() => actions.generate(kind)}
         >
           Write the {tab.noun}
@@ -1287,7 +1221,7 @@ function DraftBody({ project, actions, kind }: SectionProps & { kind: OutputKind
     kind === "carousel" ? carouselToText(project) : kind === "reel" ? reelToText(project) : blogToMarkdown(project);
   return (
     <div className="cc-appear">
-      <StaleNotice project={project} kind={kind} />
+      <StaleNotice project={project} actions={actions} kind={kind} />
       {kind === "carousel" ? (
         <CarouselFields project={project} actions={actions} />
       ) : kind === "reel" ? (
@@ -1321,7 +1255,6 @@ export function DraftTabs({
 }: SectionProps & { chosen: OutputKind | null; onChoose: (kind: OutputKind) => void }) {
   const active = chosen ?? defaultTab(project);
   const setChosen = onChoose;
-  const locked = !project.narrative?.approved;
   const tabList = useRef<HTMLDivElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
 
@@ -1330,7 +1263,7 @@ export function DraftTabs({
   useLayoutEffect(() => {
     const list = tabList.current;
     const highlight = pill.current;
-    if (!list || !highlight || locked) return;
+    if (!list || !highlight) return;
     const place = () => {
       const tab = list.querySelector<HTMLElement>(`[data-kind="${active}"]`);
       if (!tab) return;
@@ -1344,7 +1277,7 @@ export function DraftTabs({
       clearTimeout(glide);
       window.removeEventListener("resize", place);
     };
-  }, [active, locked]);
+  }, [active]);
 
   return (
     <section className="glass rounded-2xl p-3 sm:p-4" aria-label="Drafts">
@@ -1352,7 +1285,7 @@ export function DraftTabs({
         <span
           ref={pill}
           aria-hidden
-          className={`absolute top-0 bottom-0 left-0 rounded-md bg-violet-50 ${locked ? "hidden" : ""}`}
+          className="absolute top-0 bottom-0 left-0 rounded-md bg-violet-50"
           style={{ width: 0 }}
         />
         {DRAFT_TABS.map(({ kind, label, Icon }) => {
@@ -1366,10 +1299,9 @@ export function DraftTabs({
               data-kind={kind}
               aria-selected={selected}
               aria-controls={`panel-${kind}`}
-              disabled={locked}
               onClick={() => startTransition(() => setChosen(kind))}
               className={`relative inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm transition-colors duration-500 disabled:opacity-50 sm:min-h-9 ${
-                selected && !locked ? "font-semibold text-violet-700" : "font-medium text-stone-600 hover:bg-stone-100"
+                selected ? "font-semibold text-violet-700" : "font-medium text-stone-600 hover:bg-stone-100"
               }`}
             >
               <Icon className="h-[17px] w-[17px]" />
@@ -1383,18 +1315,14 @@ export function DraftTabs({
         })}
       </div>
 
-      {locked ? (
-        <p className="cc-rise mt-3 px-1 text-sm text-stone-600">Your drafts are written once you say yes to the story.</p>
-      ) : (
-        <div id={`panel-${active}`} role="tabpanel" className="cc-rise mt-3 px-1 pb-1">
-          {/* The old draft fades out as the new one slides in after the highlight. */}
-          <ViewTransition key={active} enter="cc-pane" exit="cc-pane" default="none">
-            <div>
-              <DraftBody project={project} actions={actions} kind={active} />
-            </div>
-          </ViewTransition>
-        </div>
-      )}
+      <div id={`panel-${active}`} role="tabpanel" className="cc-rise mt-3 px-1 pb-1">
+        {/* The old draft fades out as the new one slides in after the highlight. */}
+        <ViewTransition key={active} enter="cc-pane" exit="cc-pane" default="none">
+          <div>
+            <DraftBody project={project} actions={actions} kind={active} />
+          </div>
+        </ViewTransition>
+      </div>
     </section>
   );
 }

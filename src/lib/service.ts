@@ -189,8 +189,10 @@ function checkPreconditions(project: Project, kind: DraftKind, force: boolean): 
     throw badRequest("Add at least one confirmed detail or creative note first.", "NO_CONTEXT");
   }
   if (kind !== "narrative") {
-    if (!project.narrative?.approved) {
-      throw badRequest("Approve the narrative before generating content from it.", "NARRATIVE_NOT_APPROVED");
+    // Drafts are written straight from the story; the photographer checks the
+    // finished drafts rather than approving the story first.
+    if (!project.narrative?.text.trim()) {
+      throw badRequest("Write the story of the shoot first.", "NO_NARRATIVE");
     }
     if ((kind === "carousel" || kind === "reel") && project.photos.length === 0) {
       throw badRequest("Add at least one photo first.", "NO_PHOTOS");
