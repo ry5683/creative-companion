@@ -109,8 +109,8 @@ export function PhoneHandoff({ projectId }: { projectId: string }) {
             <div className="space-y-2 text-sm text-stone-700">
               <>
                 <p>
-                  Scan it with your phone&apos;s camera. On your phone, one tap
-                  copies the caption and opens your apps with the photos.
+                  Scan it with your phone&apos;s camera. On your phone, copy the
+                  caption, then share the photos to Instagram or any app.
                 </p>
                 <p className="text-xs text-stone-500">
                   Anyone with this link can see the kit until{" "}
