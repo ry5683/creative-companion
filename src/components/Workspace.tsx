@@ -68,6 +68,8 @@ export interface WorkspaceActions {
   preferences: Preference[];
   /** Reload preferences after feedback that may have taught something. */
   refreshLearning: () => Promise<void>;
+  /** The creator's name, as it would show on a social post; null while loading. */
+  creatorName: string | null;
 }
 
 const SAVE_DELAY_MS = 700;
@@ -300,7 +302,17 @@ export function Workspace() {
   }
   if (!project) return <Hint>Loading…</Hint>;
 
-  const actions: WorkspaceActions = { edit, run, generate, setApproved, busy, transcription, preferences, refreshLearning };
+  const actions: WorkspaceActions = {
+    edit,
+    run,
+    generate,
+    setApproved,
+    busy,
+    transcription,
+    preferences,
+    refreshLearning,
+    creatorName: creator?.name ?? null,
+  };
 
   /** Yes to the story approves it and writes each draft that is not written yet, one after another. */
   const approveStory = async () => {

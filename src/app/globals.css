@@ -675,6 +675,31 @@ body {
     300ms var(--ease-arrive) 80ms both cc-vt-fade,
     500ms var(--ease-arrive) both cc-vt-slide;
 }
+/* Post previews: the arrows slide the next platform in from the side it's on. */
+::view-transition-old(.cc-swipe-next),
+::view-transition-old(.cc-swipe-back) {
+  animation:
+    160ms var(--ease-leave) both cc-vt-fade reverse,
+    400ms var(--ease-move) both cc-vt-slide reverse;
+}
+::view-transition-new(.cc-swipe-next),
+::view-transition-new(.cc-swipe-back) {
+  animation:
+    260ms var(--ease-arrive) 100ms both cc-vt-fade,
+    400ms var(--ease-move) both cc-vt-slide;
+}
+::view-transition-old(.cc-swipe-next) {
+  --cc-slide: -40px;
+}
+::view-transition-new(.cc-swipe-next) {
+  --cc-slide: 40px;
+}
+::view-transition-old(.cc-swipe-back) {
+  --cc-slide: 40px;
+}
+::view-transition-new(.cc-swipe-back) {
+  --cc-slide: -40px;
+}
 /* A shoot added to or removed from your list. */
 ::view-transition-old(.cc-item) {
   animation: 250ms var(--ease-leave) both cc-vt-fade reverse;

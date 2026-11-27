@@ -12,6 +12,7 @@ import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
 import { BlogIcon, CheckIcon, CopyIcon, MicIcon, PartsIcon, PhotoStackIcon, ReelIcon, RetryIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
 import { Collapsible, CompanionLine, Disclosure, Menu } from "./brand";
+import { PostPreview } from "./PostPreview";
 import { useLeavingList, usePresence } from "./usePresence";
 import { StoredWhere } from "./PrivacyNote";
 import { Badge, Button, Card, GrowingTextarea, Hint, inputClass } from "./ui";
@@ -908,7 +909,12 @@ function CarouselFields({ project, actions }: SectionProps) {
 
   return (
     <div className="space-y-4">
-      <PhotoStrip project={project} photoIds={draft.slides.map((s) => s.photoId).filter((id): id is string => !!id)} />
+      <PostPreview
+        caption={draft.postCaption}
+        photoIds={draft.slides.map((s) => s.photoId).filter((id): id is string => !!id)}
+        photoSrc={(id) => thumbUrl(project, id)}
+        author={actions.creatorName ?? "You"}
+      />
       <Field label="Caption">
         <GrowingTextarea
           className={`${inputClass} min-h-32 leading-relaxed`}
