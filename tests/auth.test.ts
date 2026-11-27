@@ -55,6 +55,10 @@ class MemoryStorage implements Storage {
     this.docs.delete(key);
     this.blobs.delete(key);
   }
+  kits = new Set<string>();
+  async removeKit(projectId: string) {
+    this.kits.delete(projectId);
+  }
   async removeAll(prefix: string) {
     for (const map of [this.docs, this.blobs] as Map<string, unknown>[]) {
       for (const k of [...map.keys()]) if (k === prefix || k.startsWith(`${prefix}/`)) map.delete(k);

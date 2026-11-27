@@ -17,6 +17,8 @@ import { assertKey, type Storage } from "./storage";
  */
 
 export const PHOTO_BUCKET = "photos";
+/** Post kits, one JSON file per shoot (see supabase/migrations/*_post_kits.sql). */
+export const KIT_BUCKET = "kits";
 const TABLE = "documents";
 const PAGE = 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -111,6 +113,46 @@ export class SupabaseStorage implements Storage {
       .from(PHOTO_BUCKET)
       .upload(this.objectPath(key), bytes, { contentType: mimeType, upsert: true });
     if (error) throw failure("upload", error);
+  }
+
+  /**
+   * A link to one stored photo that opens without signing in, until it
+   * expires. Made with the user's own token, so it can only ever point at
+   * their own photos.
+   */
+  async shareBlob(key: string, seconds: number): Promise<string> {
+    if (!isBlobKey(key)) throw new Error("Only photos can be shared.");
+    const { data, error } = await this.db.storage.from(PHOTO_BUCKET).createSignedUrl(this.objectPath(key), seconds);
+    if (error || !data) throw failure("share", error ?? {});
+    return data.signedUrl;
+  }
+
+  /**
+   * Saves a shoot's post kit, replacing any earlier one, and returns where it
+   * is and the token of a link to it that expires after `seconds`.
+   */
+  async saveKit(projectId: string, kit: unknown, seconds: number): Promise<{ path: string; token: string }> {
+    const path = this.kitPath(projectId);
+    const bytes = Buffer.from(JSON.stringify(kit));
+    const upload = await this.db.storage
+      .from(KIT_BUCKET)
+      .upload(path, bytes, { contentType: "application/json", upsert: true });
+    if (upload.error) throw failure("kit upload", upload.error);
+    const { data, error } = await this.db.storage.from(KIT_BUCKET).createSignedUrl(path, seconds);
+    if (error || !data) throw failure("kit link", error ?? {});
+    const token = new URL(data.signedUrl).searchParams.get("token");
+    if (!token) throw new Error("Storage kit link had no token.");
+    return { path, token };
+  }
+
+  async removeKit(projectId: string): Promise<void> {
+    const { error } = await this.db.storage.from(KIT_BUCKET).remove([this.kitPath(projectId)]);
+    if (error && !isNotFound(error)) throw failure("kit delete", error);
+  }
+
+  private kitPath(projectId: string): string {
+    if (!UUID.test(projectId)) throw new Error("A kit belongs to a project id.");
+    return `${this.userId}/${projectId}.json`;
   }
 
   async remove(key: string): Promise<void> {

@@ -187,6 +187,32 @@ describe("photos bucket", () => {
   });
 });
 
+describe("kits bucket", () => {
+  it("is private and limited to small JSON files", async () => {
+    const bucket = await db.query(`select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'kits'`);
+    expect(bucket.rows).toEqual([{ public: false, file_size_limit: 65536, allowed_mime_types: ["application/json"] }]);
+  });
+
+  it("lets a user keep kits only in their own folder, and nobody else see them", async () => {
+    await as(alice, `insert into storage.objects (bucket_id, name) values ('kits', $1)`, [`${ALICE}/p1.json`]);
+    await expect(
+      as(bob, `insert into storage.objects (bucket_id, name) values ('kits', $1)`, [`${ALICE}/p2.json`]),
+    ).rejects.toThrow(/row-level security/);
+    await expect(
+      as(anon, `insert into storage.objects (bucket_id, name) values ('kits', $1)`, [`${ALICE}/p3.json`]),
+    ).rejects.toThrow(/row-level security/);
+    await expect(as(alice, `insert into storage.objects (bucket_id, name) values ('kits', 'loose.json')`)).rejects.toThrow(
+      /row-level security/,
+    );
+    const kits = `select name from storage.objects where bucket_id = 'kits'`;
+    expect((await as(alice, kits)).rows).toEqual([{ name: `${ALICE}/p1.json` }]);
+    expect((await as(bob, kits)).rows).toEqual([]);
+    expect((await as(anon, kits)).rows).toEqual([]);
+    expect((await as(bob, `delete from storage.objects where bucket_id = 'kits'`)).affectedRows).toBe(0);
+    expect((await as(alice, `delete from storage.objects where bucket_id = 'kits'`)).affectedRows).toBe(1);
+  });
+});
+
 describe("AI usage limits", () => {
   const start = (caller: Caller, kind = "narrative") =>
     as<{ id: string }>(caller, `select public.start_ai_call($1) as id`, [kind]).then((r) => r.rows[0].id);

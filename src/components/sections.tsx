@@ -12,6 +12,7 @@ import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
 import { BlogIcon, CheckIcon, CopyIcon, MicIcon, PartsIcon, PhotoStackIcon, ReelIcon, RetryIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
 import { Collapsible, CompanionLine, Disclosure, Menu } from "./brand";
+import { PhoneHandoff } from "./PhoneHandoff";
 import { PostPreview } from "./PostPreview";
 import { useLeavingList, usePresence } from "./usePresence";
 import { StoredWhere } from "./PrivacyNote";
@@ -849,6 +850,7 @@ function CarouselFields({ project, actions }: SectionProps) {
         photoSrc={(id) => thumbUrl(project, id)}
         author={actions.creatorName ?? "You"}
       />
+      <PhoneHandoff projectId={project.id} />
       <Field label="Caption">
         <GrowingTextarea
           className={`${inputClass} min-h-32 leading-relaxed`}

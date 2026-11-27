@@ -43,6 +43,12 @@ export default function Privacy() {
           your work otherwise.
         </p>
         <p>
+          The one exception is a post kit, which you make yourself with <b>Post from your phone</b>. Its QR code holds a
+          private link to one shoot&apos;s social post: its caption, its chosen photos and the shoot&apos;s name.
+          The link opens without signing in, so anyone you give it to can see that kit, and it stops working after 48
+          hours. Nothing else in your account is reachable through it.
+        </p>
+        <p>
           Photos are resized in your browser before upload, which also removes location data from them. Audio from
           voice notes is never stored; only the transcript you approve is.
         </p>
@@ -115,8 +121,9 @@ export default function Privacy() {
 
       <Section title="Deleting your work">
         <p>
-          Deleting a shoot removes its details, notes, drafts and photos from the app straight away, along with
-          anything the companion learned from it. To have your whole account deleted, ask the person who invited you
+          Deleting a shoot removes its details, notes, drafts, photos and post kit from the app straight away, along
+          with anything the companion learned from it. A kit link made before then may still show its photos from a
+          cache for a while, never beyond its 48 hours. To have your whole account deleted, ask the person who invited you
           to the trial. Supabase may keep copies in its backups for a limited time after deletion.
         </p>
       </Section>
