@@ -4,6 +4,24 @@ import { ViewTransition, addTransitionType, startTransition, useEffect, useState
 import { api, jsonRequest } from "@/lib/client";
 import { PLATFORMS, PLATFORM_RULES, foldCaption, platformWarnings, type Platform } from "@/lib/platforms";
 import { ChevronLeftIcon } from "./icons";
+import {
+  BookmarkGlyph,
+  FacebookCommentGlyph,
+  FacebookShareGlyph,
+  GlobeGlyph,
+  HeartGlyph,
+  InstagramCommentGlyph,
+  LinkedInCommentGlyph,
+  MoreGlyph,
+  PaperPlaneGlyph,
+  RoundRepostGlyph,
+  ThreadsReplyGlyph,
+  ThumbsUpGlyph,
+  XReplyGlyph,
+  XRepostGlyph,
+  XShareGlyph,
+  XViewsGlyph,
+} from "./platformIcons";
 
 /**
  * The social post as it would look once posted, on each platform the
@@ -211,9 +229,9 @@ function PlatformPost({ platform, ...props }: PostProps & { platform: Platform }
     case "instagram":
       return <InstagramPost {...props} />;
     case "facebook":
-      return <GridPost {...props} platform="facebook" />;
+      return <FacebookPost {...props} />;
     case "linkedin":
-      return <GridPost {...props} platform="linkedin" />;
+      return <LinkedInPost {...props} />;
     case "x":
       return <XPost {...props} />;
     case "threads":
@@ -232,7 +250,17 @@ function Avatar({ name, size = "h-9 w-9" }: { name: string; size?: string }) {
   );
 }
 
-const handleOf = (name: string) => `@${name.toLowerCase().replace(/[^a-z0-9_]/g, "") || "you"}`;
+/** A username made from the photographer's name, as Instagram, Threads and X show one. */
+const usernameOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9_.]/g, "") || "you";
+
+/** The "⋯" menu at the top right of every post. */
+function MoreMenu() {
+  return (
+    <span className="ml-auto shrink-0 text-stone-600" aria-hidden>
+      <MoreGlyph />
+    </span>
+  );
+}
 
 /** The caption, cut where the platform cuts it, with its "more" to open the rest. */
 function Caption({ platform, text, lead }: { platform: Platform; text: string; lead?: ReactNode }) {
@@ -247,7 +275,7 @@ function Caption({ platform, text, lead }: { platform: Platform; text: string; l
       {cut && !open && (
         <>
           {"… "}
-          <button type="button" onClick={() => setOpen(true)} className="text-stone-500 hover:underline">
+          <button type="button" onClick={() => setOpen(true)} className="font-medium text-stone-500 hover:underline">
             {more}
           </button>
         </>
@@ -265,14 +293,18 @@ function NoPhotos() {
   return <div className="flex aspect-[4/5] items-center justify-center bg-stone-100 text-sm text-stone-500">No photos chosen</div>;
 }
 
+/* ---------------------------------------------------------- Instagram */
+
 function InstagramPost({ caption, photoIds, photoSrc, author }: PostProps) {
   const [slide, setSlide] = useState(0);
   const at = Math.min(slide, Math.max(0, photoIds.length - 1));
+  const username = usernameOf(author);
   return (
     <div>
       <div className="flex items-center gap-2.5 px-3 py-2.5">
         <Avatar name={author} size="h-8 w-8" />
-        <span className="text-sm font-semibold">{author}</span>
+        <span className="text-sm font-semibold">{username}</span>
+        <MoreMenu />
       </div>
       {photoIds.length === 0 ? (
         <NoPhotos />
@@ -292,23 +324,25 @@ function InstagramPost({ caption, photoIds, photoSrc, author }: PostProps) {
           )}
         </div>
       )}
-      <div className="flex items-center gap-3.5 px-3 pt-2.5 text-stone-800">
-        <HeartIcon />
-        <CommentIcon />
-        <SendIcon />
-        {photoIds.length > 1 && (
-          <span className="flex flex-1 justify-center gap-1" aria-hidden>
-            {photoIds.map((id, i) => (
-              <span key={`${id}:${i}`} className={`h-1.5 w-1.5 rounded-full ${i === at ? "bg-[var(--peri)]" : "bg-stone-300"}`} />
-            ))}
-          </span>
-        )}
-        <span className={photoIds.length > 1 ? "" : "ml-auto"}>
-          <SaveIcon />
+      {photoIds.length > 1 && (
+        <div className="flex justify-center gap-1 pt-2.5" aria-hidden>
+          {photoIds.map((id, i) => (
+            <span key={`${id}:${i}`} className={`h-1.5 w-1.5 rounded-full ${i === at ? "bg-[var(--peri)]" : "bg-stone-300"}`} />
+          ))}
+        </div>
+      )}
+      <div className={`flex items-center gap-4 px-3 text-stone-900 ${photoIds.length > 1 ? "pt-1" : "pt-3"}`}>
+        <HeartGlyph />
+        <InstagramCommentGlyph />
+        <RoundRepostGlyph />
+        <PaperPlaneGlyph />
+        <span className="ml-auto">
+          <BookmarkGlyph />
         </span>
       </div>
-      <div className="px-3 pb-3 pt-2 text-sm">
-        <Caption platform="instagram" text={caption} lead={<span className="font-semibold">{author} </span>} />
+      <div className="space-y-1 px-3 pb-3 pt-2.5 text-sm">
+        <Caption platform="instagram" text={caption} lead={<span className="font-semibold">{username} </span>} />
+        <p className="text-xs text-stone-500">Just now</p>
       </div>
     </div>
   );
@@ -320,7 +354,7 @@ function PhotoArrow({ next, label, onClick }: { next?: boolean; label: string; o
       type="button"
       aria-label={label}
       onClick={onClick}
-      className={`absolute top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#1a1a1a] shadow ${
+      className={`absolute top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#1a1a1a] shadow ${
         next ? "right-2" : "left-2"
       }`}
     >
@@ -329,91 +363,122 @@ function PhotoArrow({ next, label, onClick }: { next?: boolean; label: string; o
   );
 }
 
-/** Facebook and LinkedIn: words first, then the photos as a grid. */
-function GridPost({ caption, photoIds, photoSrc, author, platform }: PostProps & { platform: "facebook" | "linkedin" }) {
+/* --------------------------------------------- Facebook and LinkedIn */
+
+function FacebookPost({ caption, photoIds, photoSrc, author }: PostProps) {
   return (
     <div>
       <div className="flex items-center gap-2.5 px-3 pt-3">
         <Avatar name={author} size="h-10 w-10" />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{author}</p>
-          <p className="text-xs text-stone-500">{platform === "facebook" ? "Just now" : "Now"}</p>
+          <p className="flex items-center gap-1 text-xs text-stone-500">
+            Just now · <GlobeGlyph />
+          </p>
         </div>
+        <MoreMenu />
       </div>
       <div className="px-3 py-2.5 text-sm">
-        <Caption platform={platform} text={caption} />
+        <Caption platform="facebook" text={caption} />
       </div>
-      {photoIds.length === 0 ? <NoPhotos /> : <PhotoGrid photoIds={photoIds} photoSrc={photoSrc} />}
-      <div className="flex justify-around border-t border-stone-200 px-2 py-2 text-xs font-medium text-stone-600">
-        {(platform === "facebook" ? ["Like", "Comment", "Share"] : ["Like", "Comment", "Repost", "Send"]).map((label) => (
-          <span key={label}>{label}</span>
-        ))}
+      {photoIds.length === 0 ? <NoPhotos /> : <PhotoGrid photoIds={photoIds} photoSrc={photoSrc} tiles={5} />}
+      <ActionBar
+        actions={[
+          ["Like", <ThumbsUpGlyph key="like" />],
+          ["Comment", <FacebookCommentGlyph key="comment" />],
+          ["Share", <FacebookShareGlyph key="share" />],
+        ]}
+      />
+    </div>
+  );
+}
+
+function LinkedInPost({ caption, photoIds, photoSrc, author }: PostProps) {
+  return (
+    <div>
+      <div className="flex items-start gap-2.5 px-3 pt-3">
+        <Avatar name={author} size="h-12 w-12" />
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold">{author}</p>
+          <p className="flex items-center gap-1 text-xs text-stone-500">
+            Now · <GlobeGlyph />
+          </p>
+        </div>
+        <MoreMenu />
+      </div>
+      <div className="px-3 py-2.5 text-sm">
+        <Caption platform="linkedin" text={caption} />
+      </div>
+      {photoIds.length === 0 ? <NoPhotos /> : <PhotoGrid photoIds={photoIds} photoSrc={photoSrc} tiles={4} />}
+      <ActionBar
+        actions={[
+          ["Like", <ThumbsUpGlyph key="like" />],
+          ["Comment", <LinkedInCommentGlyph key="comment" />],
+          ["Repost", <RoundRepostGlyph key="repost" className="h-5 w-5" />],
+          ["Send", <PaperPlaneGlyph key="send" className="h-5 w-5" />],
+        ]}
+      />
+    </div>
+  );
+}
+
+/** The row of labelled buttons under a Facebook or LinkedIn post. */
+function ActionBar({ actions }: { actions: [string, ReactNode][] }) {
+  return (
+    <div className="mx-3 flex justify-around border-t border-stone-200 py-1.5 text-stone-600">
+      {actions.map(([label, icon]) => (
+        <span key={label} className="flex items-center gap-1.5 px-1 py-1 text-xs font-semibold sm:text-[13px]">
+          {icon}
+          {label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Several photos as the feed lays them out: one large photo with smaller
+ * ones beneath, and "+N" on the last tile when there are more than fit.
+ * Facebook fits five (two over three); LinkedIn fits four (one over three).
+ */
+function PhotoGrid({ photoIds, photoSrc, tiles }: { photoIds: string[]; photoSrc: (id: string) => string; tiles: 4 | 5 }) {
+  const n = photoIds.length;
+  const tile = (id: string, i: number, className: string, extra = 0) => (
+    <div key={`${id}:${i}`} className={`relative ${className}`}>
+      <Photo src={photoSrc(id)} />
+      {extra > 0 && (
+        <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-2xl font-semibold text-white">+{extra}</span>
+      )}
+    </div>
+  );
+  if (n === 1) return tile(photoIds[0], 0, "aspect-[4/5]");
+  if (n === 2) {
+    return <div className="grid grid-cols-2 gap-0.5">{photoIds.map((id, i) => tile(id, i, "aspect-[1/1.3]"))}</div>;
+  }
+  if (tiles === 5 && n >= 5) {
+    const extra = n - 5;
+    return (
+      <div className="space-y-0.5">
+        <div className="grid grid-cols-2 gap-0.5">{photoIds.slice(0, 2).map((id, i) => tile(id, i, "aspect-square"))}</div>
+        <div className="grid grid-cols-3 gap-0.5">
+          {photoIds.slice(2, 5).map((id, i) => tile(id, i + 2, "aspect-square", i === 2 ? extra : 0))}
+        </div>
+      </div>
+    );
+  }
+  const rest = photoIds.slice(1, 4);
+  const extra = n - 4;
+  return (
+    <div className="space-y-0.5">
+      {tile(photoIds[0], 0, "aspect-[4/3]")}
+      <div className={`grid gap-0.5 ${rest.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
+        {rest.map((id, i) => tile(id, i + 1, "aspect-square", i === 2 ? extra : 0))}
       </div>
     </div>
   );
 }
 
-/** Up to five photos in the grid, with "+N" on the last when there are more. */
-function PhotoGrid({ photoIds, photoSrc }: { photoIds: string[]; photoSrc: (id: string) => string }) {
-  const n = photoIds.length;
-  if (n === 1) {
-    return (
-      <div className="aspect-[4/5]">
-        <Photo src={photoSrc(photoIds[0])} />
-      </div>
-    );
-  }
-  if (n === 2) {
-    return (
-      <div className="grid grid-cols-2 gap-0.5">
-        {photoIds.map((id, i) => (
-          <div key={`${id}:${i}`} className="aspect-[1/1.3]">
-            <Photo src={photoSrc(id)} />
-          </div>
-        ))}
-      </div>
-    );
-  }
-  if (n <= 4) {
-    const rest = photoIds.slice(1);
-    return (
-      <div className="space-y-0.5">
-        <div className="aspect-[4/3]">
-          <Photo src={photoSrc(photoIds[0])} />
-        </div>
-        <div className={`grid gap-0.5 ${rest.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
-          {rest.map((id, i) => (
-            <div key={`${id}:${i}`} className="aspect-square">
-              <Photo src={photoSrc(id)} />
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-  const extra = n - 5;
-  return (
-    <div className="space-y-0.5">
-      <div className="grid grid-cols-2 gap-0.5">
-        {photoIds.slice(0, 2).map((id, i) => (
-          <div key={`${id}:${i}`} className="aspect-square">
-            <Photo src={photoSrc(id)} />
-          </div>
-        ))}
-      </div>
-      <div className="grid grid-cols-3 gap-0.5">
-        {photoIds.slice(2, 5).map((id, i) => (
-          <div key={`${id}:${i}`} className="relative aspect-square">
-            <Photo src={photoSrc(id)} />
-            {i === 2 && extra > 0 && (
-              <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-2xl font-semibold text-white">+{extra}</span>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
+/* ------------------------------------------------------------------ X */
 
 function XPost({ caption, photoIds, photoSrc, author }: PostProps) {
   const n = photoIds.length;
@@ -421,15 +486,18 @@ function XPost({ caption, photoIds, photoSrc, author }: PostProps) {
     <div className="flex gap-2.5 p-3">
       <Avatar name={author} size="h-10 w-10" />
       <div className="min-w-0 flex-1 space-y-2">
-        <p className="truncate text-sm">
-          <span className="font-semibold">{author}</span> <span className="text-stone-500">{handleOf(author)} · now</span>
-        </p>
-        <div className="text-sm">
+        <div className="flex items-center gap-1 text-sm">
+          <p className="min-w-0 truncate">
+            <span className="font-bold">{author}</span> <span className="text-stone-500">@{usernameOf(author)} · now</span>
+          </p>
+          <MoreMenu />
+        </div>
+        <div className="text-[15px]">
           <Caption platform="x" text={caption} />
         </div>
         {n > 0 && (
           <div
-            className={`grid overflow-hidden rounded-2xl border border-stone-200 gap-0.5 ${
+            className={`grid gap-0.5 overflow-hidden rounded-2xl border border-stone-200 ${
               n === 1 ? "aspect-[4/5]" : "aspect-[16/10] grid-cols-2"
             } ${n >= 3 ? "grid-rows-2" : ""}`}
           >
@@ -440,93 +508,55 @@ function XPost({ caption, photoIds, photoSrc, author }: PostProps) {
             ))}
           </div>
         )}
-        <div className="flex justify-between pr-6 pt-0.5 text-stone-500">
-          <CommentIcon small />
-          <RepostIcon />
-          <HeartIcon small />
-          <SaveIcon small />
+        <div className="flex items-center justify-between pt-0.5 text-stone-500">
+          <XReplyGlyph />
+          <XRepostGlyph />
+          <HeartGlyph className="h-[18px] w-[18px]" />
+          <XViewsGlyph />
+          <span className="flex gap-3">
+            <BookmarkGlyph className="h-[18px] w-[18px]" />
+            <XShareGlyph />
+          </span>
         </div>
       </div>
     </div>
   );
 }
+
+/* ------------------------------------------------------------ Threads */
 
 function ThreadsPost({ caption, photoIds, photoSrc, author }: PostProps) {
   return (
     <div className="flex gap-2.5 p-3">
       <Avatar name={author} />
-      <div className="min-w-0 flex-1 space-y-2">
-        <p className="text-sm">
-          <span className="font-semibold">{handleOf(author).slice(1)}</span> <span className="text-stone-500">now</span>
-        </p>
-        <div className="text-sm">
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="flex items-center gap-1.5 text-sm">
+          <span className="font-semibold">{usernameOf(author)}</span>
+          <span className="text-stone-500">now</span>
+          <MoreMenu />
+        </div>
+        <div className="text-[15px]">
           <Caption platform="threads" text={caption} />
         </div>
         {photoIds.length > 0 && (
-          <div className="-mr-3 flex gap-1.5 overflow-x-auto pb-1 pr-3 [scrollbar-width:none]" tabIndex={0} aria-label="Photos, scroll sideways">
+          <div className="-mr-3 flex gap-1.5 overflow-x-auto pb-1 pr-3 pt-1 [scrollbar-width:none]" tabIndex={0} aria-label="Photos, scroll sideways">
             {photoIds.map((id, i) => (
-              <div key={`${id}:${i}`} className={`shrink-0 overflow-hidden rounded-lg ${photoIds.length === 1 ? "aspect-[4/5] w-full" : "aspect-[4/5] w-[62%]"}`}>
+              <div
+                key={`${id}:${i}`}
+                className={`shrink-0 overflow-hidden rounded-lg ${photoIds.length === 1 ? "aspect-[4/5] w-full" : "aspect-[4/5] w-[62%]"}`}
+              >
                 <Photo src={photoSrc(id)} />
               </div>
             ))}
           </div>
         )}
-        <div className="flex gap-4 text-stone-700">
-          <HeartIcon small />
-          <CommentIcon small />
-          <RepostIcon />
-          <SendIcon small />
+        <div className="-ml-0.5 flex gap-5 pt-1 text-stone-800">
+          <HeartGlyph className="h-5 w-5" />
+          <ThreadsReplyGlyph />
+          <RoundRepostGlyph className="h-5 w-5" />
+          <PaperPlaneGlyph className="h-5 w-5" />
         </div>
       </div>
     </div>
-  );
-}
-
-/* ----------------------------------------------------- reaction glyphs */
-
-const glyph = (small?: boolean) => ({
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 1.6,
-  strokeLinecap: "round" as const,
-  strokeLinejoin: "round" as const,
-  viewBox: "0 0 24 24",
-  "aria-hidden": true,
-  className: small ? "h-[18px] w-[18px]" : "h-6 w-6",
-});
-
-function HeartIcon({ small }: { small?: boolean }) {
-  return (
-    <svg {...glyph(small)}>
-      <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
-    </svg>
-  );
-}
-function CommentIcon({ small }: { small?: boolean }) {
-  return (
-    <svg {...glyph(small)}>
-      <path d="M20 12a8 8 0 1 1-3.2-6.4A8 8 0 0 1 20 12zM20 20l-2.6-1.6" />
-    </svg>
-  );
-}
-function SendIcon({ small }: { small?: boolean }) {
-  return (
-    <svg {...glyph(small)}>
-      <path d="M21 4L10 14M21 4l-6.5 16-4.5-6-6-4.5L21 4z" />
-    </svg>
-  );
-}
-function SaveIcon({ small }: { small?: boolean }) {
-  return (
-    <svg {...glyph(small)}>
-      <path d="M6 4h12v16l-6-4-6 4V4z" />
-    </svg>
-  );
-}
-function RepostIcon() {
-  return (
-    <svg {...glyph(true)}>
-      <path d="M7 7h10l-2.5-2.5M17 17H7l2.5 2.5M17 7v4M7 17v-4" />
-    </svg>
   );
 }

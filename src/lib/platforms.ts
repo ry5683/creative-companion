@@ -23,10 +23,10 @@ export interface PlatformRules {
 
 export const PLATFORM_RULES: Record<Platform, PlatformRules> = {
   instagram: { name: "Instagram", limit: 2200, fold: { chars: 125, lines: 2 }, more: "more", maxPhotos: 20 },
-  facebook: { name: "Facebook", limit: 63206, fold: { chars: 250, lines: 5 }, more: "See more", maxPhotos: 80 },
+  facebook: { name: "Facebook", limit: 63206, fold: { chars: 477, lines: 5 }, more: "See more", maxPhotos: 80 },
   x: { name: "X", limit: 280, fold: null, more: "", maxPhotos: 4 },
   threads: { name: "Threads", limit: 500, fold: null, more: "", maxPhotos: 20 },
-  linkedin: { name: "LinkedIn", limit: 3000, fold: { chars: 210, lines: 3 }, more: "see more", maxPhotos: 20 },
+  linkedin: { name: "LinkedIn", limit: 3000, fold: { chars: 210, lines: 3 }, more: "more", maxPhotos: 20 },
 };
 
 export const DEFAULT_PLATFORMS: Platform[] = ["instagram"];
