@@ -6,7 +6,7 @@ import { parseKit, readKitParams, type PostKit } from "@/lib/kit";
 import { PLATFORM_RULES, cleanPlatforms } from "@/lib/platforms";
 import type { Project } from "@/lib/types";
 import { CompanionLine } from "./brand";
-import { CopyIcon } from "./icons";
+import { CheckIcon, CopyIcon } from "./icons";
 import { Button } from "./ui";
 
 type Loaded = { state: "loading" } | { state: "ready"; kit: PostKit } | { state: "expired" } | { state: "broken" };
@@ -58,16 +58,47 @@ async function loadFiles(urls: string[]): Promise<File[]> {
 }
 
 /**
+ * Copies text from inside a tap. The modern clipboard first; if the browser
+ * refuses it, the older select-and-copy, which phones still honour in a tap.
+ */
+async function copyFromTap(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    area.setSelectionRange(0, text.length);
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch {
+      ok = false;
+    }
+    area.remove();
+    return ok;
+  }
+}
+
+/**
  * The post kit on the phone: the post's photos in order and its caption,
- * with one button that copies the caption and opens the phone's share
- * sheet with the photos. Instagram and most apps drop text passed in, so
- * the caption travels on the clipboard and is pasted in the app.
+ * in two taps. Copy the caption first, then share the photos. They are
+ * separate on purpose: the share sheet takes the page's focus, and phones
+ * refuse a clipboard write made in the same tap as opening it. Instagram and
+ * most apps drop text passed in anyway, so the caption travels on the
+ * clipboard and is pasted in the app.
  */
 export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t: string | null; project: string | null; storageUrl: string }) {
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
   const [files, setFiles] = useState<File[] | null>(null);
   const [shareable, setShareable] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -108,24 +139,19 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
 
   const { kit } = loaded;
   const copyCaption = async () => {
-    try {
-      await navigator.clipboard.writeText(kit.caption);
-      setStatus("Caption copied. Paste it when the app asks for a caption.");
-    } catch {
-      setStatus("Couldn't copy. Press and hold the caption below to copy it.");
-    }
+    const ok = await copyFromTap(kit.caption);
+    setCopied(ok);
+    setStatus(ok ? null : "Couldn't copy here. Press and hold the caption below, then choose Copy.");
   };
   const shareAll = () => {
     if (!files) return;
-    // Both start inside the tap: Safari refuses either one after a wait.
-    const copied = navigator.clipboard?.writeText(kit.caption);
+    // Straight from the tap, with nothing awaited first: Safari refuses a share after a wait.
     navigator
       .share({ files })
-      .then(() => setStatus("Shared. Paste the caption in the app; it's on your clipboard."))
+      .then(() => setStatus(copied ? "Shared. In the app, paste the caption." : "Shared. Copy the caption next, then paste it in the app."))
       .catch((error: Error) => {
         if (error.name !== "AbortError") setStatus("Sharing didn't work here. Press and hold each photo to save it, then post from the app.");
       });
-    copied?.catch(() => setStatus("Photos shared, but the caption couldn't be copied. Copy it below."));
   };
   const textOnly = kit.platforms.filter((p) => p === "threads" || p === "x");
   const until = kit.expiresAt
@@ -158,32 +184,47 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
       )}
 
       <div className="space-y-2">
-        {kit.photos.length > 0 && shareable ? (
-          <Button variant="primary" className="min-h-12 w-full justify-center text-base" disabled={!files} onClick={shareAll}>
-            Copy caption & share photos
-          </Button>
-        ) : kit.photos.length > 0 && !files ? (
-          <Button variant="primary" className="min-h-12 w-full justify-center text-base" disabled>
-            Getting your photos ready…
-          </Button>
-        ) : (
-          kit.photos.length > 0 && (
+        <Button
+          variant={copied ? "secondary" : "primary"}
+          className="min-h-12 w-full justify-center text-base"
+          onClick={() => void copyCaption()}
+        >
+          {copied ? (
+            <>
+              <CheckIcon className="h-5 w-5" /> Caption copied
+            </>
+          ) : (
+            "1. Copy the caption"
+          )}
+        </Button>
+        {kit.photos.length > 0 &&
+          (shareable ? (
+            <Button
+              variant={copied ? "primary" : "secondary"}
+              className="min-h-12 w-full justify-center text-base"
+              disabled={!files}
+              onClick={shareAll}
+            >
+              2. Share the photos
+            </Button>
+          ) : !files ? (
+            <Button variant="secondary" className="min-h-12 w-full justify-center text-base" disabled>
+              Getting your photos ready…
+            </Button>
+          ) : (
             <CompanionLine className="text-sm">
               This browser can&apos;t hand photos to apps. Press and hold each photo to save it, then post from the app.
             </CompanionLine>
-          )
-        )}
+          ))}
         {status && (
           <p className="cc-rise text-sm text-stone-700" role="status">
             {status}
           </p>
         )}
         {shareable && (
-          <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-600">
-            <li>Tap the button, then pick Instagram (or another app).</li>
-            <li>Keep the photos in this order.</li>
-            <li>When it asks for a caption, paste.</li>
-          </ol>
+          <p className="text-sm text-stone-600">
+            Pick Instagram (or another app) and keep the photos in this order. When it asks for a caption, tap and paste.
+          </p>
         )}
       </div>
 
@@ -191,7 +232,7 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-medium text-stone-900">Caption</h2>
           <Button variant="quiet" onClick={() => void copyCaption()}>
-            <CopyIcon /> Copy
+            <CopyIcon /> {copied ? "Copied" : "Copy"}
           </Button>
         </div>
         <p className="select-all whitespace-pre-line rounded-xl border border-stone-200 bg-surface p-3 text-[15px] leading-relaxed text-stone-900">
