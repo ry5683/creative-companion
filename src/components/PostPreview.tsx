@@ -3,6 +3,7 @@
 import { ViewTransition, addTransitionType, startTransition, useEffect, useState, type ReactNode } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import { PLATFORMS, PLATFORM_RULES, foldCaption, platformWarnings, type Platform } from "@/lib/platforms";
+import { Collapsible } from "./brand";
 import { ChevronLeftIcon } from "./icons";
 import {
   BookmarkGlyph,
@@ -44,6 +45,8 @@ export function PostPreview({
   const [platforms, setPlatforms] = useState<Platform[] | null>(null);
   const [active, setActive] = useState<Platform>("instagram");
   const [saveError, setSaveError] = useState<string | null>(null);
+  /** The platform choice is saved and rarely changes, so it stays folded away until asked for. */
+  const [choosing, setChoosing] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -104,10 +107,24 @@ export function PostPreview({
   return (
     <div className="space-y-3">
       <div role="group" aria-labelledby="post-to-label" className="space-y-1.5">
-        <p id="post-to-label" className="text-sm font-medium text-stone-800">
-          Post to
-        </p>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <p id="post-to-label" className="text-sm text-stone-700">
+            Posting to{" "}
+            <span className="font-medium text-stone-900">
+              {platforms.map((p) => PLATFORM_RULES[p].name).join(", ")}
+            </span>
+          </p>
+          <button
+            type="button"
+            aria-expanded={choosing}
+            onClick={() => setChoosing(!choosing)}
+            className="min-h-11 rounded-md px-2 text-sm font-medium text-violet-700 hover:bg-stone-100 sm:min-h-8"
+          >
+            {choosing ? "Done" : "Change"}
+          </button>
+        </div>
+        <Collapsible open={choosing}>
+        <div className="flex flex-wrap gap-1.5 pt-1">
           {PLATFORMS.map((platform) => {
             const on = platforms.includes(platform);
             const last = on && platforms.length === 1;
@@ -130,6 +147,7 @@ export function PostPreview({
             );
           })}
         </div>
+        </Collapsible>
         {saveError && (
           <p className="cc-rise text-sm text-red-700" role="alert">
             {saveError}

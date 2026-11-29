@@ -10,7 +10,7 @@ import type { DraftKind, NoteTranscription, Project, ReelContent, ReelShot } fro
 import { findUnconfirmedInProject, type Flag } from "@/lib/verify";
 import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
-import { BlogIcon, CheckIcon, CopyIcon, MicIcon, PartsIcon, PhotoStackIcon, ReelIcon, RetryIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
+import { BlogIcon, CheckIcon, CopyIcon, EditIcon, MicIcon, PartsIcon, PhotoStackIcon, ReelIcon, RetryIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
 import { Collapsible, CompanionLine, Disclosure, Menu } from "./brand";
 import { PhoneHandoff } from "./PhoneHandoff";
 import { PostPreview } from "./PostPreview";
@@ -481,6 +481,17 @@ export async function decide(
 }
 
 
+/** After approving: the next draft waiting for the photographer, if any. */
+function nextStep(
+  project: Project,
+  kind: OutputKind,
+  onChoose?: (kind: OutputKind) => void,
+): { label: string; go: () => void } | null {
+  if (!onChoose) return null;
+  const waiting = DRAFT_TABS.find((t) => t.kind !== kind && statusOf(project, t.kind) === "review");
+  return waiting ? { label: `Check the ${waiting.noun}`, go: () => onChoose(waiting.kind) } : null;
+}
+
 /** The P or X hint on a review button. Desktop only: phones have no keys. */
 function KeyChip({ children }: { children: ReactNode }) {
   return (
@@ -503,11 +514,14 @@ function ReviewCard({
   kind,
   onMore,
   getText,
+  next,
 }: SectionProps & {
   kind: DraftKind;
   /** Opens the part-by-part panel. */
   onMore: () => void;
   getText: () => string;
+  /** Where to go once this draft is approved. */
+  next: { label: string; go: () => void } | null;
 }) {
   const draft = project[kind];
   const [changing, setChanging] = useState(false);
@@ -556,6 +570,11 @@ function ReviewCard({
         <span className="cc-pop inline-flex items-center gap-1.5 rounded-md bg-violet-50 px-3 py-1.5 text-sm font-medium text-violet-700">
           <CheckIcon className="h-4 w-4" /> Approved
         </span>
+        {next && (
+          <Button variant="primary" onClick={next.go}>
+            {next.label} →
+          </Button>
+        )}
         <CopyButton getText={getText} />
         <Button variant="quiet" disabled={busy} onClick={() => actions.setApproved(kind, false)}>
           Undo approval
@@ -833,6 +852,8 @@ function PhotoStrip({ project, photoIds }: { project: Project; photoIds: string[
 
 function CarouselFields({ project, actions }: SectionProps) {
   const draft = project.carousel;
+  // The caption reads best in the preview; the box to change it opens on request.
+  const [editingCaption, setEditingCaption] = useState(false);
   if (!draft) return null;
   const setSlides = (slides: { photoId: string | null; caption: string }[]) =>
     actions.edit({ carousel: { slides } }, (next) => {
@@ -850,9 +871,15 @@ function CarouselFields({ project, actions }: SectionProps) {
         photoSrc={(id) => thumbUrl(project, id)}
         author={actions.creatorName ?? "You"}
       />
-      <PhoneHandoff projectId={project.id} />
+      {!editingCaption && (
+        <Button variant="quiet" onClick={() => setEditingCaption(true)}>
+          <EditIcon /> Edit the caption
+        </Button>
+      )}
+      <Collapsible open={editingCaption}>
       <Field label="Caption">
         <GrowingTextarea
+          autoFocus={editingCaption}
           className={`${inputClass} min-h-32 leading-relaxed`}
           value={draft.postCaption}
           maxLength={4000}
@@ -867,6 +894,12 @@ function CarouselFields({ project, actions }: SectionProps) {
           }}
         />
       </Field>
+      <div className="mt-1 flex justify-end">
+        <Button variant="quiet" onClick={() => setEditingCaption(false)}>
+          Done editing
+        </Button>
+      </div>
+      </Collapsible>
       <details className="rounded-xl border border-stone-200 bg-surface p-3">
         <summary className="min-h-8 cursor-pointer text-sm font-medium text-stone-800 sm:min-h-0">
           Edit the slides ({draft.slides.length})
@@ -1186,7 +1219,12 @@ function ReelFields({ project, actions }: SectionProps) {
 
 /* ----------------------------------------------------------------- tabs */
 
-function DraftBody({ project, actions, kind }: SectionProps & { kind: OutputKind }) {
+function DraftBody({
+  project,
+  actions,
+  kind,
+  onChoose,
+}: SectionProps & { kind: OutputKind; onChoose?: (kind: OutputKind) => void }) {
   const draft = project[kind];
   const [suggesting, setSuggesting] = useState(false);
   const tab = DRAFT_TABS.find((t) => t.kind === kind)!;
@@ -1232,7 +1270,22 @@ function DraftBody({ project, actions, kind }: SectionProps & { kind: OutputKind
         <BlogFields project={project} actions={actions} />
       )}
       <UnconfirmedList project={project} actions={actions} flags={flags} />
-      <ReviewCard project={project} actions={actions} kind={kind} onMore={() => setSuggesting(true)} getText={getText} />
+      <ReviewCard
+        project={project}
+        actions={actions}
+        kind={kind}
+        onMore={() => setSuggesting(true)}
+        getText={getText}
+        next={nextStep(project, kind, onChoose)}
+      />
+      {/* The post kit is the reward for approving: it comes after, not before. */}
+      <Collapsible open={kind === "carousel" && !!draft.approved}>
+        {kind === "carousel" && draft.approved && (
+          <div className="mt-4">
+            <PhoneHandoff projectId={project.id} />
+          </div>
+        )}
+      </Collapsible>
       <Collapsible open={suggesting}>
         <FeedbackPanel project={project} actions={actions} kind={kind} open onOpenChange={setSuggesting} />
       </Collapsible>
@@ -1259,6 +1312,15 @@ export function DraftTabs({
   const setChosen = onChoose;
   const tabList = useRef<HTMLDivElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
+  // Approving keeps this draft on screen, with a button to the next one,
+  // rather than jumping to whichever draft is waiting.
+  const stayHere: WorkspaceActions = {
+    ...actions,
+    setApproved: async (kind, approved) => {
+      if (chosen === null) setChosen(active);
+      await actions.setApproved(kind, approved);
+    },
+  };
 
   // The highlight sits under the chosen tab and glides when you switch. It
   // jumps into place the first time, so nothing moves when the page opens.
@@ -1321,7 +1383,12 @@ export function DraftTabs({
         {/* The old draft fades out as the new one slides in after the highlight. */}
         <ViewTransition key={active} enter="cc-pane" exit="cc-pane" default="none">
           <div>
-            <DraftBody project={project} actions={actions} kind={active} />
+            <DraftBody
+              project={project}
+              actions={stayHere}
+              kind={active}
+              onChoose={(kind) => startTransition(() => setChosen(kind))}
+            />
           </div>
         </ViewTransition>
       </div>
