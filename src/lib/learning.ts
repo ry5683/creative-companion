@@ -489,7 +489,7 @@ export function buildLearningSection(preferences: Preference[], local: { project
     parts.push(`CREATOR PREFERENCES (from this creator's own feedback)\n${stated.map((p) => `- ${p.text}`).join("\n")}`);
   }
   if (tentative.length) {
-    parts.push(`TENTATIVE PREFERENCES (inferred from choices repeated on other shoots)\n${tentative.map((p) => `- ${p.text}`).join("\n")}`);
+    parts.push(`TENTATIVE PREFERENCES (inferred from the creator's edits and repeated choices)\n${tentative.map((p) => `- ${p.text}`).join("\n")}`);
   }
   if (local.project.length) parts.push(`INSTRUCTIONS FOR THIS SHOOT ONLY\n${local.project.map((t) => `- ${t}`).join("\n")}`);
   if (local.draft.length) parts.push(`INSTRUCTIONS FOR THIS DRAFT ONLY\n${local.draft.map((t) => `- ${t}`).join("\n")}`);

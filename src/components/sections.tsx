@@ -8,9 +8,10 @@ import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, has
 import { minutesBetween } from "@/lib/recording";
 import type { DraftKind, NoteTranscription, Project, ReelContent, ReelShot } from "@/lib/types";
 import { findUnconfirmedInProject, type Flag } from "@/lib/verify";
+import { learnedFromEdits } from "@/lib/lessonView";
 import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
-import { BlogIcon, CheckIcon, CopyIcon, EditIcon, MicIcon, PartsIcon, PhotoStackIcon, ReelIcon, RetryIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
+import { BlogIcon, CheckIcon, CopyIcon, EditIcon, LearnIcon, MicIcon, PartsIcon, PhotoStackIcon, ReelIcon, RetryIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
 import { Collapsible, CompanionLine, Disclosure, Menu } from "./brand";
 import { PhoneHandoff } from "./PhoneHandoff";
 import { PostPreview } from "./PostPreview";
@@ -481,6 +482,70 @@ export async function decide(
 }
 
 
+/**
+ * Just after approving an edited draft: what the edits taught, in one line,
+ * with a way to forget it. It is already in use for the next draft.
+ */
+function LessonNote({ kind, actions }: { kind: DraftKind; actions: WorkspaceActions }) {
+  const lesson = actions.lessons[kind] ?? null;
+  const box = usePresence(lesson !== null, 280);
+  const [shown, setShown] = useState(lesson);
+  if (lesson && lesson !== shown) setShown(lesson);
+  if (!box.mounted || !shown) return null;
+  return (
+    <p
+      role="status"
+      className={`${box.leaving ? "cc-sink" : "cc-rise"} flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-violet-50 px-3 py-2 text-sm text-stone-800`}
+    >
+      <LearnIcon className="h-4 w-4 shrink-0 text-violet-700" />
+      <span>
+        Learned from your edits: <span className="font-medium">“{shown.text}”</span> I&apos;ll use it from now on.
+      </span>
+      <button
+        type="button"
+        className="min-h-11 font-medium text-violet-700 underline sm:min-h-0"
+        onClick={() => void actions.undoLesson(kind)}
+      >
+        Undo
+      </button>
+    </p>
+  );
+}
+
+/**
+ * On a draft written with lessons from earlier edits: says so quietly, with
+ * a way to stop using one for this shoot (a lesson still being tried is
+ * then dropped altogether).
+ */
+function UsingLessons({ project, actions, kind }: SectionProps & { kind: DraftKind }) {
+  const excluded = new Set(project.excludedPreferences ?? []);
+  const used = new Set(project[kind]?.usedPreferences ?? []);
+  const lessons = actions.preferences.filter((p) => used.has(p.id) && !excluded.has(p.id) && learnedFromEdits(p));
+  if (lessons.length === 0) return null;
+  const drop = (id: string) =>
+    actions.run(`feedback:${kind}`, () =>
+      api<{ project: Project }>(`/api/projects/${project.id}/feedback`, jsonRequest("POST", { kind, contradict: id })),
+    ).then(() => actions.refreshLearning());
+  return (
+    <ul className="cc-rise space-y-1 px-1 text-xs text-stone-600">
+      {lessons.map((p) => (
+        <li key={p.id} className="flex flex-wrap items-center gap-x-2">
+          <LearnIcon className="h-3.5 w-3.5 shrink-0 text-violet-700" />
+          <span>Using what I learned from your edits: “{p.text}”</span>
+          <button
+            type="button"
+            className="min-h-11 font-medium text-violet-700 underline sm:min-h-0"
+            disabled={actions.busy !== null}
+            onClick={() => void drop(p.id)}
+          >
+            Don&apos;t use this
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** After approving: the next draft waiting for the photographer, if any. */
 function nextStep(
   project: Project,
@@ -566,7 +631,8 @@ function ReviewCard({
 
   if (draft.approved) {
     return (
-      <div className="cc-appear mt-4 flex flex-wrap items-center gap-2">
+      <div className="mt-4 space-y-3">
+      <div className="cc-appear flex flex-wrap items-center gap-2">
         <span className="cc-pop inline-flex items-center gap-1.5 rounded-md bg-violet-50 px-3 py-1.5 text-sm font-medium text-violet-700">
           <CheckIcon className="h-4 w-4" /> Approved
         </span>
@@ -579,6 +645,8 @@ function ReviewCard({
         <Button variant="quiet" disabled={busy} onClick={() => actions.setApproved(kind, false)}>
           Undo approval
         </Button>
+      </div>
+      <LessonNote kind={kind} actions={actions} />
       </div>
     );
   }
@@ -637,6 +705,7 @@ function ReviewCard({
       <p className="flex items-center gap-1.5 px-1 text-xs text-stone-500">
         <MicIcon className="h-3.5 w-3.5" /> Or just say it.
       </p>
+      <UsingLessons project={project} actions={actions} kind={kind} />
 
       {askBox.mounted && (
         <div className={`${askBox.leaving ? "cc-sink" : "cc-rise"} space-y-2 rounded-md border border-stone-200 bg-surface p-3`}>

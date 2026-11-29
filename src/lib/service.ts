@@ -3,6 +3,7 @@ import { AppError, badRequest } from "./errors";
 import { getProvider, type AIImage, type AIProvider } from "./ai/provider";
 import { activeProfile, buildVoiceSection } from "./brandVoice";
 import { creatorOf } from "./creators";
+import { confirmUsedLessons } from "./editLessons";
 import { hasMaterial, isEdited } from "./drafts";
 import {
   applicablePreferences,
@@ -353,7 +354,11 @@ export async function applyPatch(projectId: string, patch: ProjectPatch): Promis
   for (const kind of KINDS) {
     const was = before[kind]?.approved === true;
     const now = after[kind]?.approved === true;
-    if (!was && now) await logEvent(after, kind, "approve", { edited: isEdited(after, kind) });
+    if (!was && now) {
+      await logEvent(after, kind, "approve", { edited: isEdited(after, kind) });
+      // Lessons from edits that were in use and kept count this shoot in their favour.
+      await confirmUsedLessons(after, kind);
+    }
     else if (was && !now && asRecord(patch[kind]).approved === false) await logEvent(after, kind, "unapprove");
   }
   return after;

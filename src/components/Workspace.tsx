@@ -76,6 +76,10 @@ export interface WorkspaceActions {
   refreshLearning: () => Promise<void>;
   /** The creator's name, as it would show on a social post; null while loading. */
   creatorName: string | null;
+  /** What the photographer's edits just taught, per draft, shown once after approving. */
+  lessons: Partial<Record<DraftKind, Preference>>;
+  /** Forgets a lesson just learned from edits. */
+  undoLesson: (kind: DraftKind) => Promise<void>;
 }
 
 const SAVE_DELAY_MS = 700;
@@ -327,13 +331,40 @@ export function Workspace() {
     }
   }, [generate]);
 
+  const [lessons, setLessons] = useState<Partial<Record<DraftKind, Preference>>>({});
+
   const setApproved = useCallback<WorkspaceActions["setApproved"]>(
     async (kind, approved) => {
-      await run(`approve:${kind}`, () =>
+      const ok = await run(`approve:${kind}`, () =>
         api<{ project: Project }>(`/api/projects/${id}`, jsonRequest("PATCH", { [kind]: { approved } })),
       );
+      setLessons((current) => ({ ...current, [kind]: undefined }));
+      if (!ok || !approved || kind === "narrative") return;
+      // Approving never waits for this: what the edits teach arrives a moment later, if anything.
+      void api<{ preference: Preference | null }>(`/api/projects/${id}/edit-lesson`, jsonRequest("POST", { kind }))
+        .then((result) => {
+          if (!result.preference) return;
+          setLessons((current) => ({ ...current, [kind]: result.preference ?? undefined }));
+          void refreshLearning();
+        })
+        .catch(() => undefined);
     },
-    [id, run],
+    [id, run, refreshLearning],
+  );
+
+  const undoLesson = useCallback<WorkspaceActions["undoLesson"]>(
+    async (kind) => {
+      const lesson = lessons[kind];
+      if (!lesson || !creator) return;
+      setLessons((current) => ({ ...current, [kind]: undefined }));
+      try {
+        await api(`/api/creators/${creator.id}/preferences/${lesson.id}`, { method: "DELETE" });
+      } catch (cause) {
+        setError((cause as Error).message);
+      }
+      await refreshLearning();
+    },
+    [lessons, creator, refreshLearning],
   );
 
   if (loadError) {
@@ -362,6 +393,8 @@ export function Workspace() {
     preferences,
     refreshLearning,
     creatorName: creator?.name ?? null,
+    lessons,
+    undoLesson,
   };
 
   const clearHeard = () => {
