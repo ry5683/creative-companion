@@ -222,7 +222,7 @@ export function ProjectList() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <form onSubmit={create} className="glass rounded-2xl p-4 sm:p-5">
+      <form onSubmit={create} data-guide="new-shoot" className="glass rounded-2xl p-4 sm:p-5">
         <label htmlFor="project-name" className="mb-1 block text-base font-semibold text-stone-900">
           New shoot
         </label>

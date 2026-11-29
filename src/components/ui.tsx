@@ -60,7 +60,10 @@ export function Card({
   title,
   aside,
   children,
+  guide,
 }: {
+  /** A name the walkthrough uses to point at this card. */
+  guide?: string;
   id?: string;
   step?: number;
   title: string;
@@ -68,7 +71,7 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    <section id={id} className="glass scroll-mt-24 rounded-2xl p-4 sm:p-5">
+    <section id={id} data-guide={guide} className="glass scroll-mt-24 rounded-2xl p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-3 text-base font-medium text-stone-900">
           {step !== undefined && (

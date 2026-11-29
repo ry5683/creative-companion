@@ -67,7 +67,7 @@ export function PhotosSection({
   }
 
   return (
-    <Card title="Photos" aside={<Badge tone="neutral">{project.photos.length} of {MAX_PHOTOS}</Badge>}>
+    <Card guide="photos-card" title="Photos" aside={<Badge tone="neutral">{project.photos.length} of {MAX_PHOTOS}</Badge>}>
       <Hint>
         Add a small selection of finished photos that covers the whole day, not only the start. Say who is in each
         one so drafts can name people correctly. Photos are resized in your browser, which also removes location
@@ -173,7 +173,7 @@ export function ContextSection({ project, actions }: SectionProps) {
   const used = new Set(project.details.map((d) => d.label.trim().toLowerCase()));
 
   return (
-    <Card title="Details and your notes">
+    <Card guide="notes-card" title="Details and your notes">
       <div className="space-y-6">
         <div>
           <div className="mb-2 flex items-center gap-2">
@@ -592,7 +592,7 @@ function ReviewCard({
   }
 
   return (
-    <div className="cc-appear mt-4 space-y-3 rounded-xl border border-stone-200 bg-stone-50 p-3 sm:p-4">
+    <div data-guide="review" className="cc-appear mt-4 space-y-3 rounded-xl border border-stone-200 bg-stone-50 p-3 sm:p-4">
       <div className="flex items-start justify-between gap-2">
         <CompanionLine>
           <b className="font-medium text-violet-700">Happy with this?</b>
@@ -702,7 +702,11 @@ export function StartCard({ project, actions, onOpenSheet }: SectionProps & { on
   const writing = actions.writingPosts || (actions.busy?.startsWith("generate:") ?? false);
   const { what, step } = writingStep(actions);
   return (
-    <section className="glass rounded-2xl p-4 sm:p-5" aria-label="Your posts">
+    <section
+      className="glass rounded-2xl p-4 sm:p-5"
+      aria-label="Your posts"
+      data-guide={ready || writing ? "write-posts" : undefined}
+    >
       {writing ? (
         <div className="cc-rise space-y-2">
           <Writing what={what} />
@@ -717,7 +721,11 @@ export function StartCard({ project, actions, onOpenSheet }: SectionProps & { on
             post from your photos and notes.
           </CompanionLine>
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="primary" disabled={actions.busy !== null} onClick={() => void actions.writePosts()}>
+            <Button
+              variant="primary"
+              disabled={actions.busy !== null}
+              onClick={() => void actions.writePosts()}
+            >
               Write my posts
             </Button>
             <Button variant="quiet" onClick={onOpenSheet}>
@@ -865,12 +873,14 @@ function CarouselFields({ project, actions }: SectionProps) {
 
   return (
     <div className="space-y-4">
+      <div data-guide="post-preview">
       <PostPreview
         caption={draft.postCaption}
         photoIds={draft.slides.map((s) => s.photoId).filter((id): id is string => !!id)}
         photoSrc={(id) => thumbUrl(project, id)}
         author={actions.creatorName ?? "You"}
       />
+      </div>
       {!editingCaption && (
         <Button variant="quiet" onClick={() => setEditingCaption(true)}>
           <EditIcon /> Edit the caption
@@ -1281,7 +1291,7 @@ function DraftBody({
       {/* The post kit is the reward for approving: it comes after, not before. */}
       <Collapsible open={kind === "carousel" && !!draft.approved}>
         {kind === "carousel" && draft.approved && (
-          <div className="mt-4">
+          <div className="mt-4" data-guide="post-kit">
             <PhoneHandoff projectId={project.id} />
           </div>
         )}

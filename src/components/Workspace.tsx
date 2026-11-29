@@ -487,6 +487,7 @@ export function Workspace() {
         <div className="mt-3 flex flex-wrap items-center gap-2 px-1">
           <button
             type="button"
+            data-guide="add-photos"
             onClick={() => setSheet(true)}
             className="inline-flex min-h-11 items-center gap-2 rounded-md border border-stone-200 bg-surface px-3 text-sm font-medium text-stone-800 hover:bg-surface sm:min-h-9"
           >

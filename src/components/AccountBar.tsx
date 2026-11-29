@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
-import { AccountIcon, BrandVoiceIcon, CompanionMark, FeedbackIcon, LearnIcon, PrivacyIcon, SignOutIcon } from "./icons";
+import { AccountIcon, BrandVoiceIcon, CompanionMark, FeedbackIcon, LearnIcon, PrivacyIcon, SignOutIcon, TourIcon } from "./icons";
 import { FeedbackDialog } from "./FeedbackDialog";
+import { WALKTHROUGH_EVENT, Walkthrough } from "./Walkthrough";
 import { Menu } from "./brand";
 import { IdleSignOut } from "./IdleSignOut";
 import { ThemeToggle } from "./ThemeToggle";
@@ -47,6 +48,7 @@ export function AccountBar() {
         <div className="flex min-w-0 items-center gap-1">
           <ThemeToggle />
           {email && <IdleSignOut />}
+          {email && <Walkthrough />}
           {email && <FeedbackDialog open={feedback} onClose={closeFeedback} />}
           {email && (
             <Menu
@@ -57,7 +59,13 @@ export function AccountBar() {
                 { label: "Brand voice", icon: <BrandVoiceIcon />, href: "/studio", separated: true },
                 { label: "What it has learned", icon: <LearnIcon />, href: "/learning" },
                 { label: "Privacy", icon: <PrivacyIcon />, href: "/privacy" },
-                { label: "Send feedback", icon: <FeedbackIcon />, separated: true, onSelect: () => setFeedback(true) },
+                {
+                  label: "Show me around",
+                  icon: <TourIcon />,
+                  separated: true,
+                  onSelect: () => window.dispatchEvent(new Event(WALKTHROUGH_EVENT)),
+                },
+                { label: "Send feedback", icon: <FeedbackIcon />, onSelect: () => setFeedback(true) },
                 { label: "Sign out", icon: <SignOutIcon />, separated: true, onSelect: () => void signOut() },
               ]}
             />

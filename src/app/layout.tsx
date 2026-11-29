@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Albert_Sans, Geist_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { AccountBar } from "@/components/AccountBar";
+import { Walkthrough } from "@/components/Walkthrough";
 import { isHosted } from "@/lib/storage";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { HostedProvider } from "@/lib/useHosted";
@@ -37,6 +38,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-screen text-stone-900 antialiased">
         <HostedProvider hosted={hosted}>
           {hosted && <AccountBar />}
+          {/* Hosted, the account bar shows it once someone is signed in. */}
+          {!hosted && <Walkthrough />}
           {children}
         </HostedProvider>
       </body>

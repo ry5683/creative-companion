@@ -61,6 +61,7 @@ export function ShootSheet({
   return (
     <div
       ref={sheetRef}
+      data-guide={leaving ? undefined : "sheet"}
       className={`fixed inset-0 z-30 flex justify-end ${leaving ? "pointer-events-none" : ""}`}
       role={leaving ? undefined : "dialog"}
       aria-modal={leaving ? undefined : true}
