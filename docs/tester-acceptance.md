@@ -17,7 +17,8 @@ fail (and what you saw), or skipped.
       committed code, with no keys or projects in it).
 - [ ] Chrome is installed.
 - [ ] Photos are exported from Lightroom as JPEG (PNG and WebP also work;
-      HEIC straight from an iPhone does not).
+      HEIC straight from an iPhone works only when the app is opened in
+      Safari; Chrome explains this and asks for a JPEG).
 
 ## 1. Install
 
