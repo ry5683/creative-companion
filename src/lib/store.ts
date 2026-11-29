@@ -133,6 +133,22 @@ export async function deleteProject(id: string): Promise<void> {
   await getStorage().removeKit(id);
 }
 
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/**
+ * What an image really is, read from its first bytes rather than from the
+ * type or name it was sent with, or null when it is not JPEG, PNG or WebP.
+ * Stops a page or script from being stored, and later served, as a "photo".
+ */
+export function imageTypeOf(bytes: Buffer): string | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(PNG_SIGNATURE)) return "image/png";
+  if (bytes.length >= 12 && bytes.toString("latin1", 0, 4) === "RIFF" && bytes.toString("latin1", 8, 12) === "WEBP") {
+    return "image/webp";
+  }
+  return null;
+}
+
 export async function addPhoto(
   projectId: string,
   file: { bytes: Buffer; mimeType: string; originalName: string },
@@ -146,11 +162,13 @@ export async function addPhoto(
   if (file.bytes.length > MAX_PHOTO_BYTES) {
     throw badRequest("That photo is larger than 5 MB after resizing.");
   }
+  if (imageTypeOf(file.bytes) !== file.mimeType) throw badRequest("That file is not a JPEG, PNG or WebP photo.");
   if (thumb) {
     if (thumb.mimeType !== "image/jpeg") throw badRequest("Thumbnails must be JPEG.");
     if (thumb.bytes.length === 0 || thumb.bytes.length > MAX_THUMB_BYTES) {
       throw badRequest("That thumbnail is too large.");
     }
+    if (imageTypeOf(thumb.bytes) !== "image/jpeg") throw badRequest("Thumbnails must be JPEG.");
   }
   const id = randomUUID();
   const fileName = `${id}.${extension}`;

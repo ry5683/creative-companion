@@ -1,6 +1,6 @@
 import { connection, NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
-import { safeNextPath, serverSupabase } from "@/lib/auth";
+import { markActive, safeNextPath, serverSupabase } from "@/lib/auth";
 import { allowedHosts } from "@/lib/http";
 import { isHosted } from "@/lib/storage";
 
@@ -39,5 +39,7 @@ export async function GET(request: NextRequest) {
   } else if (tokenHash && type) {
     ok = !(await supabase.auth.verifyOtp({ token_hash: tokenHash, type })).error;
   }
+  // A fresh sign-in starts the idle clock afresh (see lib/idle).
+  if (ok) await markActive();
   return to(ok ? safeNextPath(url.searchParams.get("next")) : "/sign-in?error=link");
 }

@@ -61,7 +61,7 @@ export function PhoneHandoff({ projectId }: { projectId: string }) {
           className="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-violet-700 hover:bg-stone-100 sm:min-h-9"
           href={`/kit?project=${encodeURIComponent(projectId)}`}
           target="_blank"
-          rel="noopener"
+          rel="noopener noreferrer"
         >
           Open the post kit
         </a>

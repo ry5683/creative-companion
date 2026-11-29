@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, jsonRequest } from "@/lib/client";
+import { BACKGROUND_HEADER, reportActivity } from "@/lib/idle";
 import { isEdited } from "@/lib/drafts";
 import type { Creator, DraftKind, NoteTranscription, Preference, Project } from "@/lib/types";
 import { ChevronLeftIcon, DeleteIcon, EditIcon, FollowIcon, PhotoStackIcon, TimelineIcon } from "./icons";
@@ -195,10 +196,15 @@ export function Workspace() {
   const following = project ? activeSession(project) !== null : false;
   useEffect(() => {
     if (!following) return;
+    let seen: string | null = null;
     const timer = setInterval(() => {
       if (pending.current || busyRef.current) return;
-      api<{ project: Project }>(`/api/projects/${id}`)
+      // A check the page makes on its own: it does not keep the sign-in alive…
+      api<{ project: Project }>(`/api/projects/${id}`, { headers: { [BACKGROUND_HEADER]: "1" } })
         .then((result) => {
+          // …but news from Lightroom or Resolve means the photographer is editing there.
+          if (seen !== null && seen !== result.project.updatedAt) reportActivity();
+          seen = result.project.updatedAt;
           if (!pending.current && !busyRef.current) setProject(result.project);
         })
         .catch(() => undefined);

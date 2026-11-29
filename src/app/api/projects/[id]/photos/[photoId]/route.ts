@@ -9,7 +9,13 @@ export const GET = handle(async (request: Request, { params }: Context) => {
   const size = new URL(request.url).searchParams.get("size") === "thumb" ? "thumb" : "full";
   const { bytes, mimeType } = await readPhoto(id, photoId, size);
   return new Response(new Uint8Array(bytes), {
-    headers: { "Content-Type": mimeType, "Cache-Control": "private, max-age=3600" },
+    headers: {
+      "Content-Type": mimeType,
+      "Cache-Control": "private, max-age=3600",
+      // Opened on its own, a photo can never run anything as this site.
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "X-Content-Type-Options": "nosniff",
+    },
   });
 });
 

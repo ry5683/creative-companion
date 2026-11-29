@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { serverSupabase } from "@/lib/auth";
+import { clearActivity, serverSupabase } from "@/lib/auth";
 import { handle } from "@/lib/http";
 import { isHosted } from "@/lib/storage";
 
@@ -10,6 +10,7 @@ export const POST = handle(
     if (isHosted()) {
       const supabase = await serverSupabase();
       await supabase.auth.signOut({ scope: "local" });
+      await clearActivity();
     }
     return Response.json({ signedOut: true });
   },
