@@ -24,6 +24,12 @@ export class MockProvider implements AIProvider {
         caption: { conventions: none, openings: "", closings: "" },
       });
     }
+    if (request.kind === "lesson") {
+      // Offline stand-in: notices only one thing, a noticeably shorter approved version.
+      const [, before = "", after = ""] = /<<<\n([\s\S]*?)\n>>>[\s\S]*<<<\n([\s\S]*?)\n>>>/.exec(request.user) ?? [];
+      const shorter = after.length > 0 && after.length < before.length - 40;
+      return JSON.stringify({ lesson: shorter ? "Keep it shorter than a first draft usually is." : null });
+    }
     if (request.kind === "question") {
       return JSON.stringify({ photo: "P1", question: "Who is in this photo, and what was happening just before it?", why: "Placeholder question." });
     }
