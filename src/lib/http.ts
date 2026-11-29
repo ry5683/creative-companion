@@ -97,6 +97,7 @@ export function handle<Rest extends unknown[]>(
     } catch (error) {
       if (error instanceof AppError) return errorResponse(error);
       logServerError(request, error);
+      await alertFounder(request, error);
       return Response.json(
         { error: { code: "INTERNAL", message: "Something went wrong on the server." } },
         { status: 500 },
@@ -116,6 +117,21 @@ export function logServerError(request: Request, error: unknown): void {
   const code = (error as { code?: unknown }).code;
   const where = `${request.method} ${new URL(request.url).pathname}`;
   console.error(`[server error] ${where} ${e.name}${typeof code === "string" ? ` ${code}` : ""}: ${e.message.slice(0, 300)}`);
+}
+
+/** Emails the founder about an unexpected error (hosted, when email is set up). Never throws. */
+async function alertFounder(request: Request, error: unknown): Promise<void> {
+  if (!isHosted()) return;
+  try {
+    const { alertServerError } = await import("./email");
+    const e = error instanceof Error ? error : new Error(String(error));
+    const code = (error as { code?: unknown }).code;
+    // Ids in the path are random; they say nothing about anyone.
+    const where = `${request.method} ${new URL(request.url).pathname}`;
+    await alertServerError(where, `${e.name}${typeof code === "string" ? ` ${code}` : ""}`);
+  } catch {
+    // An alert must never turn into a second error.
+  }
 }
 
 export const MAX_JSON_BYTES = 512 * 1024;

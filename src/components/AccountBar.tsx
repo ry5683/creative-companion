@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
-import { AccountIcon, BrandVoiceIcon, CompanionMark, LearnIcon, PrivacyIcon, SignOutIcon } from "./icons";
+import { AccountIcon, BrandVoiceIcon, CompanionMark, FeedbackIcon, LearnIcon, PrivacyIcon, SignOutIcon } from "./icons";
+import { FeedbackDialog } from "./FeedbackDialog";
 import { Menu } from "./brand";
 import { IdleSignOut } from "./IdleSignOut";
 import { ThemeToggle } from "./ThemeToggle";
@@ -17,6 +18,8 @@ import { BACK } from "./PageMotion";
 export function AccountBar() {
   const [email, setEmail] = useState<string | null>(null);
   const router = useRouter();
+  const [feedback, setFeedback] = useState(false);
+  const closeFeedback = useCallback(() => setFeedback(false), []);
 
   useEffect(() => {
     api<{ hosted: boolean; email?: string | null }>("/api/auth/me")
@@ -44,6 +47,7 @@ export function AccountBar() {
         <div className="flex min-w-0 items-center gap-1">
           <ThemeToggle />
           {email && <IdleSignOut />}
+          {email && <FeedbackDialog open={feedback} onClose={closeFeedback} />}
           {email && (
             <Menu
               label={`Your account (${email})`}
@@ -53,6 +57,7 @@ export function AccountBar() {
                 { label: "Brand voice", icon: <BrandVoiceIcon />, href: "/studio", separated: true },
                 { label: "What it has learned", icon: <LearnIcon />, href: "/learning" },
                 { label: "Privacy", icon: <PrivacyIcon />, href: "/privacy" },
+                { label: "Send feedback", icon: <FeedbackIcon />, separated: true, onSelect: () => setFeedback(true) },
                 { label: "Sign out", icon: <SignOutIcon />, separated: true, onSelect: () => void signOut() },
               ]}
             />

@@ -242,6 +242,15 @@ export function PrivacyIcon({ className = "h-4 w-4" }: IconProps) {
   );
 }
 
+/** Send feedback: a speech bubble. */
+export function FeedbackIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M5.5 5h13A1.5 1.5 0 0 1 20 6.5v8a1.5 1.5 0 0 1-1.5 1.5H11l-4 3.5V16H5.5A1.5 1.5 0 0 1 4 14.5v-8A1.5 1.5 0 0 1 5.5 5z" /><path d="M8 9.5h8M8 12.5h5" />
+    </svg>
+  );
+}
+
 /** Sign out. */
 export function SignOutIcon({ className = "h-4 w-4" }: IconProps) {
   return (
