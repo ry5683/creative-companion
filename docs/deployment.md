@@ -70,6 +70,9 @@ Environment variables (Production only):
 | `ELEVENLABS_API_KEY` | the ElevenLabs key |
 | `CC_ALLOWED_HOSTS` | the production domain, e.g. `creative-companion.vercel.app` (comma-separate a custom domain too) |
 | `CC_SITE_URL` | `https://<your domain>` |
+| `RESEND_API_KEY` | a Resend key with **Sending access** only, for feedback and error alerts (optional: without the three email settings nothing is sent) |
+| `CC_EMAIL_FROM` | the sender on the domain verified in Resend, e.g. `Creative Companion <app@your-domain>` |
+| `CC_FOUNDER_EMAIL` | where testers' feedback and server error alerts go |
 
 Do **not** set these on Vercel:
 - `SUPABASE_SECRET_KEY`: the hosted app never uses it. Keep it on your own
