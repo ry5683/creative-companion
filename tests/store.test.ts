@@ -14,7 +14,7 @@ import {
   removePhoto,
   updateProject,
 } from "@/lib/store";
-import { PHOTO_BYTES, useTempDataDir } from "./helpers";
+import { PHOTO_BYTES, PNG_BYTES, useTempDataDir } from "./helpers";
 
 describe("store", () => {
   useTempDataDir();
@@ -65,6 +65,17 @@ describe("store", () => {
     ).rejects.toMatchObject({ status: 400 });
   });
 
+  it("refuses files whose bytes are not the image type they claim", async () => {
+    const project = await createProject("Test");
+    const page = Buffer.from("<html><script>alert(1)</script></html>");
+    await expect(addPhoto(project.id, { bytes: page, mimeType: "image/jpeg", originalName: "a.jpg" })).rejects.toMatchObject({ status: 400 });
+    await expect(addPhoto(project.id, { bytes: PHOTO_BYTES, mimeType: "image/png", originalName: "a.png" })).rejects.toMatchObject({ status: 400 });
+    await expect(
+      addPhoto(project.id, { bytes: PHOTO_BYTES, mimeType: "image/jpeg", originalName: "a.jpg" }, { bytes: page, mimeType: "image/jpeg" }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect((await getProject(project.id)).photos).toHaveLength(0);
+  });
+
   it("keeps every change when saves overlap", async () => {
     const project = await createProject("Test");
     await Promise.all(
@@ -79,11 +90,11 @@ describe("store", () => {
 
   it("stores a thumbnail with a photo, serves it on request and removes it with the photo", async () => {
     const project = await createProject("Test");
-    const thumbBytes = Buffer.from([0xff, 0xd8, 0x01, 0xff, 0xd9]);
+    const thumbBytes = Buffer.from([0xff, 0xd8, 0xff, 0x01, 0xff, 0xd9]);
     const photo = (
       await addPhoto(
         project.id,
-        { bytes: PHOTO_BYTES, mimeType: "image/png", originalName: "a.png" },
+        { bytes: PNG_BYTES, mimeType: "image/png", originalName: "a.png" },
         { bytes: thumbBytes, mimeType: "image/jpeg" },
       )
     ).photos[0];
@@ -92,7 +103,7 @@ describe("store", () => {
     expect(thumb.bytes.equals(thumbBytes)).toBe(true);
     expect(thumb.mimeType).toBe("image/jpeg");
     const full = await readPhoto(project.id, photo.id);
-    expect(full.bytes.equals(PHOTO_BYTES)).toBe(true);
+    expect(full.bytes.equals(PNG_BYTES)).toBe(true);
     expect(full.mimeType).toBe("image/png");
 
     // Through the route: ?size=thumb gets the thumbnail, anything else the full photo.
@@ -102,7 +113,7 @@ describe("store", () => {
     expect(viaThumb.headers.get("content-type")).toBe("image/jpeg");
     expect(Buffer.from(await viaThumb.arrayBuffer()).equals(thumbBytes)).toBe(true);
     const viaOther = await getPhotoRoute(new Request(`${url}?size=../../x`), ctx);
-    expect(Buffer.from(await viaOther.arrayBuffer()).equals(PHOTO_BYTES)).toBe(true);
+    expect(Buffer.from(await viaOther.arrayBuffer()).equals(PNG_BYTES)).toBe(true);
 
     await removePhoto(project.id, photo.id);
     expect(await readdir(path.join(process.env.CC_DATA_DIR!, "uploads", project.id))).toEqual([]);

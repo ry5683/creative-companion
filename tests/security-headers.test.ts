@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { KIT_HEADERS, contentSecurityPolicy, securityHeaders, supabaseOrigin } from "@/lib/securityHeaders";
+
+const value = (headers: { key: string; value: string }[], key: string) => headers.find((h) => h.key === key)?.value;
+
+describe("security headers", () => {
+  const supabase = "https://abc.supabase.co";
+
+  it("lets pages load and contact only this site and the Supabase project", () => {
+    const csp = contentSecurityPolicy(supabase);
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain(`connect-src 'self' ${supabase}`);
+    expect(csp).toContain(`img-src 'self' data: blob: ${supabase}`);
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("form-action 'self'");
+    expect(csp).not.toContain("unsafe-eval");
+  });
+
+  it("keeps the app out of other sites' frames and stops type guessing", () => {
+    const headers = securityHeaders(true, supabase);
+    expect(value(headers, "X-Frame-Options")).toBe("DENY");
+    expect(value(headers, "X-Content-Type-Options")).toBe("nosniff");
+    expect(value(headers, "Permissions-Policy")).toContain("microphone=(self)");
+    expect(value(headers, "Permissions-Policy")).toContain("camera=()");
+  });
+
+  it("asks for HTTPS only on the hosted site, never on the local http://localhost version", () => {
+    expect(value(securityHeaders(true, supabase), "Strict-Transport-Security")).toMatch(/max-age=\d+/);
+    expect(value(securityHeaders(false, null), "Strict-Transport-Security")).toBeUndefined();
+  });
+
+  it("never passes the post kit's private link on to other sites", () => {
+    expect(value(KIT_HEADERS, "Referrer-Policy")).toBe("no-referrer");
+  });
+
+  it("reads only the origin of the Supabase address", () => {
+    expect(supabaseOrigin("https://abc.supabase.co/some/path")).toBe(supabase);
+    expect(supabaseOrigin("not a url")).toBeNull();
+    expect(supabaseOrigin(undefined)).toBeNull();
+  });
+});

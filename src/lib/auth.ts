@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { AppError } from "./errors";
+import { ACTIVITY_COOKIE, BACKGROUND_HEADER, REFRESH_MS, isIdle, parseActiveAt } from "./idle";
 import { SupabaseStorage } from "./supabaseStorage";
 
 /**
@@ -16,6 +17,8 @@ import { SupabaseStorage } from "./supabaseStorage";
  */
 
 export const signInRequired = () => new AppError(401, "SIGN_IN_REQUIRED", "Please sign in to continue.");
+export const signedOutIdle = () =>
+  new AppError(401, "SIGNED_OUT_IDLE", "You were signed out after 2 hours without activity. Sign in again to carry on.");
 
 function config(): { url: string; key: string } {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -28,6 +31,13 @@ function config(): { url: string; key: string } {
   return { url, key };
 }
 
+export const SESSION_COOKIE = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax",
+  path: "/",
+} as const;
+
 /** A Supabase client acting as whoever this request's cookies say. Refreshed tokens are written back as cookies. */
 export async function serverSupabase(): Promise<SupabaseClient> {
   const { url, key } = config();
@@ -36,7 +46,12 @@ export async function serverSupabase(): Promise<SupabaseClient> {
     cookies: {
       getAll: () => store.getAll(),
       setAll: (list) => {
-        for (const { name, value, options } of list) store.set(name, value, options);
+        // Page scripts never need the session, so it is kept out of their reach
+        // (httpOnly), sent only over HTTPS when hosted, and not sent along with
+        // requests other websites start (sameSite).
+        for (const { name, value, options } of list) {
+          store.set(name, value, { ...options, ...SESSION_COOKIE });
+        }
       },
     },
   });
@@ -73,6 +88,35 @@ export function bearerToken(request?: Request): string | null {
   return match ? match[1] : null;
 }
 
+/** Kept as long as the session cookies (400 days), so it is never missing while they are there. */
+const ACTIVITY_MAX_AGE = 400 * 24 * 60 * 60;
+
+/** Starts the idle clock afresh: on sign-in. */
+export async function markActive(now = Date.now()): Promise<void> {
+  (await cookies()).set(ACTIVITY_COOKIE, String(now), { ...SESSION_COOKIE, maxAge: ACTIVITY_MAX_AGE });
+}
+
+export async function clearActivity(): Promise<void> {
+  (await cookies()).delete({ name: ACTIVITY_COOKIE, path: "/" });
+}
+
+/**
+ * Signs a browser session out when it has gone too long without activity
+ * (see ./idle), and otherwise notes this request as activity, unless the
+ * page sent it on its own in the background. A session from before this
+ * check existed has no activity time yet and starts its clock now.
+ */
+export async function checkActivity(supabase: SupabaseClient, request?: Request, now = Date.now()): Promise<void> {
+  const last = parseActiveAt((await cookies()).get(ACTIVITY_COOKIE)?.value);
+  if (isIdle(last, now)) {
+    await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+    await clearActivity();
+    throw signedOutIdle();
+  }
+  const background = request?.headers.get(BACKGROUND_HEADER) === "1";
+  if (last === null || (!background && now - last >= REFRESH_MS)) await markActive(now);
+}
+
 /**
  * The storage of the signed-in user making this request. Refuses with 401
  * when nobody is signed in. The Lightroom plugin signs in with its own
@@ -91,6 +135,9 @@ export async function signedInStorage(request?: Request): Promise<SupabaseStorag
   const supabase = await serverSupabase();
   const user = await currentUser(supabase);
   if (!user) throw signInRequired();
+  // Only browser sessions time out: the Lightroom plugin and Resolve script
+  // keep their own sign-in, held in the Mac's keychain.
+  await checkActivity(supabase, request);
   return new SupabaseStorage(supabase, user.id);
 }
 

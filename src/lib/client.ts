@@ -26,10 +26,10 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     const error = (body as { error?: { code?: string; message?: string } } | null)?.error;
     // Hosted: the session ended (signed out elsewhere, expired). Go sign in again.
-    if (response.status === 401 && error?.code === "SIGN_IN_REQUIRED" && window.location.pathname !== "/sign-in") {
+    const ended = error?.code === "SIGN_IN_REQUIRED" || error?.code === "SIGNED_OUT_IDLE";
+    if (response.status === 401 && ended && window.location.pathname !== "/sign-in") {
       // A full page load on purpose, so nothing from the ended session stays in memory.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = "/sign-in";
+      window.location.href = error?.code === "SIGNED_OUT_IDLE" ? "/sign-in?reason=idle" : "/sign-in";
     }
     throw new ApiError(
       response.status,

@@ -4,7 +4,7 @@ import { CompanionMark } from "@/components/icons";
 import { SignInForm } from "@/components/SignInForm";
 import { PageMotion } from "@/components/PageMotion";
 
-type Props = { searchParams: Promise<{ error?: string }> };
+type Props = { searchParams: Promise<{ error?: string; reason?: string }> };
 
 export default function SignIn({ searchParams }: Props) {
   return (
@@ -32,6 +32,6 @@ export default function SignIn({ searchParams }: Props) {
 }
 
 async function Form({ searchParams }: Props) {
-  const { error } = await searchParams;
-  return <SignInForm linkError={error === "link"} />;
+  const { error, reason } = await searchParams;
+  return <SignInForm linkError={error === "link"} idle={reason === "idle"} />;
 }

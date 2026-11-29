@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { AccountIcon, BrandVoiceIcon, CompanionMark, LearnIcon, PrivacyIcon, SignOutIcon } from "./icons";
 import { Menu } from "./brand";
+import { IdleSignOut } from "./IdleSignOut";
 import { ThemeToggle } from "./ThemeToggle";
 import { BACK } from "./PageMotion";
 
@@ -42,6 +43,7 @@ export function AccountBar() {
         </Link>
         <div className="flex min-w-0 items-center gap-1">
           <ThemeToggle />
+          {email && <IdleSignOut />}
           {email && (
             <Menu
               label={`Your account (${email})`}

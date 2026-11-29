@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { api, ApiError, jsonRequest } from "@/lib/client";
 import { Button, inputClass } from "./ui";
 
-export function SignInForm({ linkError = false }: { linkError?: boolean }) {
+export function SignInForm({ linkError = false, idle = false }: { linkError?: boolean; idle?: boolean }) {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
@@ -37,6 +37,12 @@ export function SignInForm({ linkError = false }: { linkError?: boolean }) {
 
   return (
     <form onSubmit={submit} className="space-y-3">
+      {idle && !error && (
+        <p className="cc-rise rounded-xl border border-stone-200 bg-surface px-4 py-3 text-sm text-stone-700" role="status">
+          You were signed out after 2 hours without activity, so no one else can open your work on this computer. Sign in
+          again to carry on where you left off.
+        </p>
+      )}
       <label className="block text-sm font-medium text-stone-800" htmlFor="email">
         Email
       </label>
