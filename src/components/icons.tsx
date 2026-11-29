@@ -242,6 +242,15 @@ export function PrivacyIcon({ className = "h-4 w-4" }: IconProps) {
   );
 }
 
+/** Show me around: a signpost. */
+export function TourIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M12 3v18M12 5h6l2 2.5L18 10h-6M12 12H6l-2 2.5L6 17h6" />
+    </svg>
+  );
+}
+
 /** Send feedback: a speech bubble. */
 export function FeedbackIcon({ className = "h-4 w-4" }: IconProps) {
   return (

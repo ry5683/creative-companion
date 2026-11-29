@@ -807,3 +807,25 @@ body {
     animation-delay: 0s !important;
   }
 }
+
+/*
+ * The walkthrough points at one thing at a time: a periwinkle ring that
+ * breathes gently. Still for people who turn off motion.
+ */
+[data-guide-active] {
+  outline: 2px solid var(--peri);
+  outline-offset: 4px;
+  border-radius: 12px;
+  animation: cc-guide-pulse 1.8s ease-in-out infinite;
+}
+@keyframes cc-guide-pulse {
+  50% {
+    outline-offset: 7px;
+    outline-color: color-mix(in oklab, var(--peri) 55%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-guide-active] {
+    animation: none;
+  }
+}
