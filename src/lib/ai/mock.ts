@@ -30,6 +30,15 @@ export class MockProvider implements AIProvider {
       const shorter = after.length > 0 && after.length < before.length - 40;
       return JSON.stringify({ lesson: shorter ? "Keep it shorter than a first draft usually is." : null });
     }
+    if (request.kind === "people") {
+      // Offline stand-in: names said while a photo was selected, and capitalised keywords.
+      const photos = [...request.user.matchAll(/^(P\d+) \([^)]*\): (.*)$/gm)].map(([, id, tags]) => {
+        const said = /names said while it was selected: ([^;]*)/.exec(tags)?.[1] ?? "";
+        const keywords = (/keywords: ([^;]*)/.exec(tags)?.[1] ?? "").split(", ").filter((k) => /^[A-Z][a-z]+( [A-Z][a-z]+)?$/.test(k));
+        return { id, who: [...said.split(", ").filter(Boolean), ...keywords].join(", ") };
+      });
+      return JSON.stringify({ photos });
+    }
     if (request.kind === "question") {
       return JSON.stringify({ photo: "P1", question: "Who is in this photo, and what was happening just before it?", why: "Placeholder question." });
     }

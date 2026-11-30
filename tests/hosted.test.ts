@@ -39,6 +39,7 @@ describe("hosting limits", () => {
       "studio/extract/route.ts",
       "projects/[id]/transcribe/route.ts",
       "projects/[id]/edit-lesson/route.ts",
+      "projects/[id]/people/route.ts",
     ]) {
       expect(readFileSync(path.join(root, route), "utf8"), route).toMatch(/export const maxDuration = 300;/);
     }

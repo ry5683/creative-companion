@@ -66,6 +66,23 @@ function isBare(clause: string): boolean {
  * a phrase like "make it shorter" is read as no to the writing, with that
  * phrase as the reason.
  */
+/**
+ * "That's Priya", "This is Sam and Alex": a name for the photo selected in
+ * Lightroom. Null for anything else, including "that's good" or "that's
+ * not right", which are answers, not names.
+ */
+export function parseNaming(input: string): string | null {
+  const match = /^\s*(?:that'?s|that is|this is|it'?s|it is)\s+(.+?)[.!]*\s*$/i.exec(input.replace(/[“”"]/g, ""));
+  if (!match) return null;
+  const name = match[1].trim();
+  const words = name.split(/\s+/);
+  if (words.length > 6) return null;
+  if (YES.test(name.toLowerCase()) || NO.test(name.toLowerCase())) return null;
+  // Names start with a capital letter (the transcriber writes them that way).
+  if (!/^[A-ZÀ-Ö]/.test(name)) return null;
+  return name;
+}
+
 export function parseCommand(input: string): Command | null {
   const text = clean(input);
   if (!text) return null;
