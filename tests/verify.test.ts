@@ -68,3 +68,17 @@ describe("findUnconfirmed", () => {
     expect(phrases("## The day\n\nWe met **Priya** early. Later Priya gave a toast.")).toEqual(["Priya"]);
   });
 });
+
+describe("showing where a flagged phrase is", () => {
+  it("gives the sentence around the phrase, shortened at word boundaries", async () => {
+    const { contextOf } = await import("@/lib/verify");
+    const text = "First line here.\nA golden evening at Rosewood Barn with Priya. The end.";
+    expect(contextOf(text, "Priya")).toEqual({ before: "A golden evening at Rosewood Barn with ", after: "." });
+    expect(contextOf(text, "Nowhere")).toBeNull();
+    const long = `${"word ".repeat(30)}Priya${" more".repeat(30)}`;
+    const shown = contextOf(long, "Priya")!;
+    expect(shown.before.startsWith("…")).toBe(true);
+    expect(shown.after.endsWith("…")).toBe(true);
+    expect(shown.before.length).toBeLessThanOrEqual(61);
+  });
+});

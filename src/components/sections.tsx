@@ -7,7 +7,7 @@ import { keyContextFromEvent, verdictKey } from "@/lib/verdictKeys";
 import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, hasMaterial, isStale, reelToText } from "@/lib/drafts";
 import { minutesBetween } from "@/lib/recording";
 import type { DraftKind, NoteTranscription, Project, ReelContent, ReelShot } from "@/lib/types";
-import { findUnconfirmedInProject, type Flag } from "@/lib/verify";
+import { contextOf, findUnconfirmedInProject, type Flag } from "@/lib/verify";
 import { learnedFromEdits } from "@/lib/lessonView";
 import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
@@ -350,57 +350,84 @@ export function CopyButton({ getText, onCopied }: { getText: () => string; onCop
   );
 }
 
-function UnconfirmedList({ project, actions, flags }: SectionProps & { flags: Flag[] }) {
+/**
+ * Names and numbers in a draft that aren't in the photographer's details or
+ * notes, so the AI may have got them wrong. Shown as one clear box, each with
+ * the sentence it's in, to settle before approving.
+ */
+function UnconfirmedList({
+  project,
+  actions,
+  flags,
+  source,
+  id,
+}: SectionProps & { flags: Flag[]; source: string; id?: string }) {
   // Names you confirm or dismiss fade out of the list.
   const rows = useLeavingList(flags, (flag) => `${flag.kind}:${flag.phrase}`);
-  if (rows.length === 0) return null;
+  const box = usePresence(flags.length > 0, 280);
+  if (!box.mounted || rows.length === 0) return null;
+  const count = flags.length;
+  const confirm = (phrase: string) => {
+    const details = [
+      ...project.details,
+      { id: crypto.randomUUID(), label: "Confirmed in review", value: phrase, source: "manual" as const },
+    ];
+    actions.edit({ details: details.map(({ id: d, label, value }) => ({ id: d, label, value })) }, (draft) => {
+      draft.details = details;
+    });
+  };
+  const dismiss = (phrase: string) => {
+    const ignoredFlags = [...(project.ignoredFlags ?? []), phrase];
+    actions.edit({ ignoredFlags }, (draft) => {
+      draft.ignoredFlags = ignoredFlags;
+    });
+  };
   return (
-    <div className="mt-3 space-y-2">
-      <CompanionLine>
-        I couldn&apos;t find {flags.length === 1 ? "this" : `these ${flags.length}`} in your details or notes.{" "}
-        <b className="font-medium text-violet-700">Can you check?</b>
-      </CompanionLine>
-      <p className="px-1 text-xs text-stone-600">
-        If one is made up, edit it out. If it is true, confirm it. If it is not a fact, ignore it.
+    <section
+      id={id}
+      aria-label="Details to check"
+      className={`${box.leaving ? "cc-sink" : "cc-rise"} mt-4 scroll-mt-24 rounded-xl border-2 border-[var(--peri)] bg-[var(--peri-tint)] p-3 sm:p-4`}
+    >
+      <p className="text-sm font-semibold text-stone-900">
+        {count === 0 ? "All checked" : `Check ${count === 1 ? "this" : `these ${count}`} before you approve`}
       </p>
-      <ul className="flex flex-wrap gap-2">
-        {rows.map(({ item: flag, key, leaving }) => (
-          <li
-            key={key}
-            className={`${leaving ? "cc-sink pointer-events-none" : "cc-rise"} flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-stone-200 bg-surface px-2.5 py-1.5 text-sm`}
-          >
-            <span className="font-medium text-stone-900">{flag.phrase}</span>
-            <button
-              type="button"
-              className="min-h-8 text-sm font-medium text-violet-700 underline sm:min-h-0 sm:text-xs"
-              onClick={() => {
-                const details = [
-                  ...project.details,
-                  { id: crypto.randomUUID(), label: "Confirmed in review", value: flag.phrase, source: "manual" as const },
-                ];
-                actions.edit({ details: details.map(({ id, label, value }) => ({ id, label, value })) }, (draft) => {
-                  draft.details = details;
-                });
-              }}
+      <p className="mt-0.5 text-sm text-stone-700">
+        {count === 1 ? "It isn't" : "They aren't"} in your notes or details, so I may have got{" "}
+        {count === 1 ? "it" : "them"} wrong.
+      </p>
+      <ul className="mt-3 space-y-2">
+        {rows.map(({ item: flag, key, leaving }) => {
+          const context = contextOf(source, flag.phrase);
+          return (
+            <li
+              key={key}
+              className={`${leaving ? "cc-sink pointer-events-none" : "cc-rise"} rounded-lg border border-stone-200 bg-surface p-3`}
             >
-              It&apos;s true
-            </button>
-            <button
-              type="button"
-              className="min-h-8 text-sm font-medium text-stone-600 underline sm:min-h-0 sm:text-xs"
-              onClick={() => {
-                const ignoredFlags = [...(project.ignoredFlags ?? []), flag.phrase];
-                actions.edit({ ignoredFlags }, (draft) => {
-                  draft.ignoredFlags = ignoredFlags;
-                });
-              }}
-            >
-              Not a fact
-            </button>
-          </li>
-        ))}
+              <p className="text-sm text-stone-700">
+                {context ? (
+                  <>
+                    {context.before}
+                    <mark className="rounded-xs bg-amber-100 px-0.5 font-semibold text-stone-900">{flag.phrase}</mark>
+                    {context.after}
+                  </>
+                ) : (
+                  <mark className="rounded-xs bg-amber-100 px-0.5 font-semibold text-stone-900">{flag.phrase}</mark>
+                )}
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Button onClick={() => confirm(flag.phrase)}>
+                  <CheckIcon className="h-4 w-4" /> It&apos;s right
+                </Button>
+                <Button variant="quiet" onClick={() => dismiss(flag.phrase)}>
+                  Not a {flag.kind === "number" ? "fact" : "name"}
+                </Button>
+                <span className="text-xs text-stone-500">Wrong? Edit it out of the text above.</span>
+              </div>
+            </li>
+          );
+        })}
       </ul>
-    </div>
+    </section>
   );
 }
 
@@ -580,6 +607,7 @@ function ReviewCard({
   onMore,
   getText,
   next,
+  toCheck,
 }: SectionProps & {
   kind: DraftKind;
   /** Opens the part-by-part panel. */
@@ -587,6 +615,8 @@ function ReviewCard({
   getText: () => string;
   /** Where to go once this draft is approved. */
   next: { label: string; go: () => void } | null;
+  /** Names or numbers still to check in the box above. */
+  toCheck: number;
 }) {
   const draft = project[kind];
   const [changing, setChanging] = useState(false);
@@ -702,6 +732,14 @@ function ReviewCard({
           Change something
         </Button>
       </div>
+      {toCheck > 0 && (
+        <p className="cc-rise px-1 text-sm text-stone-700">
+          <a href={`#check-${kind}`} className="font-medium text-violet-700 underline">
+            {toCheck === 1 ? "1 detail" : `${toCheck} details`} to check
+          </a>{" "}
+          before you approve.
+        </p>
+      )}
       <p className="flex items-center gap-1.5 px-1 text-xs text-stone-500">
         <MicIcon className="h-3.5 w-3.5" /> Or just say it.
       </p>
@@ -913,7 +951,7 @@ export function StoryCard({ project, actions }: SectionProps) {
                 });
               }}
             />
-            <UnconfirmedList project={project} actions={actions} flags={flags} />
+            <UnconfirmedList project={project} actions={actions} flags={flags} source={draft.text} />
             {stale.length > 0 && (
               <div className="cc-rise mt-3 flex flex-wrap items-center gap-2">
                 <Button variant="primary" disabled={busy} onClick={() => void rewrite()}>
@@ -1348,18 +1386,19 @@ function DraftBody({
   const draft = project[kind];
   const [suggesting, setSuggesting] = useState(false);
   const tab = DRAFT_TABS.find((t) => t.kind === kind)!;
-  const flags = useMemo(() => {
+  const checkText = useMemo(() => {
     if (kind === "carousel" && project.carousel) {
       const c = project.carousel;
-      return findUnconfirmedInProject(project, [c.concept, ...c.slides.map((s) => s.caption), c.postCaption].join("\n"));
+      return [c.concept, ...c.slides.map((s) => s.caption), c.postCaption].join("\n");
     }
-    if (kind === "blog" && project.blog) return findUnconfirmedInProject(project, `# ${project.blog.title}\n${project.blog.body}`);
+    if (kind === "blog" && project.blog) return `# ${project.blog.title}\n${project.blog.body}`;
     if (kind === "reel" && project.reel) {
       const r = project.reel;
-      return findUnconfirmedInProject(project, [r.hook, ...r.shots.flatMap((s) => [s.text, s.voiceover]), r.caption].join("\n"));
+      return [r.hook, ...r.shots.flatMap((s) => [s.text, s.voiceover]), r.caption].join("\n");
     }
-    return [];
+    return "";
   }, [project, kind]);
+  const flags = useMemo(() => (checkText ? findUnconfirmedInProject(project, checkText) : []), [project, checkText]);
 
   if (actions.busy === `generate:${kind}`) return <Writing what={tab.noun} />;
   if (!draft) {
@@ -1389,7 +1428,7 @@ function DraftBody({
       ) : (
         <BlogFields project={project} actions={actions} />
       )}
-      <UnconfirmedList project={project} actions={actions} flags={flags} />
+      <UnconfirmedList project={project} actions={actions} flags={flags} source={checkText} id={`check-${kind}`} />
       <ReviewCard
         project={project}
         actions={actions}
@@ -1397,6 +1436,7 @@ function DraftBody({
         onMore={() => setSuggesting(true)}
         getText={getText}
         next={nextStep(project, kind, onChoose)}
+        toCheck={flags.length}
       />
       {/* The post kit is the reward for approving: it comes after, not before. */}
       <Collapsible open={kind === "carousel" && !!draft.approved}>
