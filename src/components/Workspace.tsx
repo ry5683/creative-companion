@@ -5,11 +5,13 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, jsonRequest } from "@/lib/client";
 import { BACKGROUND_HEADER, reportActivity } from "@/lib/idle";
-import { hasMaterial, isEdited } from "@/lib/drafts";
+import { blogToMarkdown, carouselToText, checkTextOf, hasMaterial, isEdited, reelToText } from "@/lib/drafts";
 import type { Creator, DraftKind, NoteTranscription, Preference, Project } from "@/lib/types";
 import { ChevronLeftIcon, DeleteIcon, EditIcon, FollowIcon, PhotoStackIcon, TimelineIcon } from "./icons";
 import { FramedSteps, LearningMark, Menu } from "./brand";
-import { describeCommand, parseCommand, parseNaming } from "@/lib/commands";
+import { describeCommand, parseAction, parseCommand, parseNaming, replaceOnce, type Action } from "@/lib/commands";
+import { findUnconfirmedInProject } from "@/lib/verify";
+import { SHOW_QR_EVENT } from "./PhoneHandoff";
 import { verdicts } from "@/lib/components";
 import { DraftTabs, ExportBar, StartCard, StoryCard, SuggestedDetails, decide, defaultTab, type Decision, type OutputKind } from "./sections";
 import { activeSession, sessionCounts, sessionState } from "@/lib/sessionView";
@@ -54,6 +56,48 @@ function mergePatch(base: Patch | null, next: Patch): Patch {
     }
   }
   return merged;
+}
+
+/**
+ * "Change 'golden' to 'warm'": the first place those words appear in the
+ * draft on screen, as an edit to save. Null when they aren't there.
+ */
+function replaceInDraft(project: Project, kind: DraftKind, from: string, to: string): { patch: Patch; apply: (p: Project) => void } | null {
+  if (kind === "carousel" && project.carousel) {
+    const c = project.carousel;
+    const caption = replaceOnce(c.postCaption, from, to);
+    if (caption !== null) return { patch: { carousel: { postCaption: caption } }, apply: (p) => { if (p.carousel) { p.carousel.postCaption = caption; p.carousel.approved = false; } } };
+    const concept = replaceOnce(c.concept, from, to);
+    if (concept !== null) return { patch: { carousel: { concept } }, apply: (p) => { if (p.carousel) { p.carousel.concept = concept; p.carousel.approved = false; } } };
+    const index = c.slides.findIndex((sl) => replaceOnce(sl.caption, from, to) !== null);
+    if (index >= 0) {
+      const slides = c.slides.map((sl, i) => (i === index ? { ...sl, caption: replaceOnce(sl.caption, from, to)! } : sl));
+      return { patch: { carousel: { slides } }, apply: (p) => { if (p.carousel) { p.carousel.slides = slides; p.carousel.approved = false; } } };
+    }
+  }
+  if (kind === "blog" && project.blog) {
+    const title = replaceOnce(project.blog.title, from, to);
+    if (title !== null) return { patch: { blog: { title } }, apply: (p) => { if (p.blog) { p.blog.title = title; p.blog.approved = false; } } };
+    const body = replaceOnce(project.blog.body, from, to);
+    if (body !== null) return { patch: { blog: { body } }, apply: (p) => { if (p.blog) { p.blog.body = body; p.blog.approved = false; } } };
+  }
+  if (kind === "reel" && project.reel) {
+    const r = project.reel;
+    const hook = replaceOnce(r.hook, from, to);
+    if (hook !== null) return { patch: { reel: { hook } }, apply: (p) => { if (p.reel) { p.reel.hook = hook; p.reel.approved = false; } } };
+    const caption = replaceOnce(r.caption, from, to);
+    if (caption !== null) return { patch: { reel: { caption } }, apply: (p) => { if (p.reel) { p.reel.caption = caption; p.reel.approved = false; } } };
+    const index = r.shots.findIndex((sh) => replaceOnce(sh.text, from, to) !== null || replaceOnce(sh.voiceover, from, to) !== null);
+    if (index >= 0) {
+      const shots = r.shots.map((sh, i) =>
+        i === index
+          ? { ...sh, text: replaceOnce(sh.text, from, to) ?? sh.text, voiceover: replaceOnce(sh.text, from, to) === null ? (replaceOnce(sh.voiceover, from, to) ?? sh.voiceover) : sh.voiceover }
+          : sh,
+      );
+      return { patch: { reel: { shots } }, apply: (p) => { if (p.reel) { p.reel.shots = shots; p.reel.approved = false; } } };
+    }
+  }
+  return null;
 }
 
 /** What each section needs from the workspace. */
@@ -481,6 +525,8 @@ export function Workspace() {
         .catch((cause) => setHeard({ text, line: (cause as Error).message, run: null }));
       return;
     }
+    const action = parseAction(text, "shoot");
+    if (action) return runAction(action, text);
     const command = parseCommand(text);
     if (!command) {
       setHeard({ text, line: "I didn't catch a yes or no. Try “yes to the writing, no to the photos”.", run: null });
@@ -519,6 +565,88 @@ export function Workspace() {
       void run();
     }, UNDO_MS);
   };
+
+  /** The rest of the app by voice: write, check details, edit words, post, copy, undo, feedback. */
+  function runAction(action: Action, text: string) {
+    if (!project) return;
+    const say = (line: string) => setHeard({ text, line, run: null });
+    const kind: DraftKind = tab ?? defaultTab(project);
+    const draft = project[kind];
+    switch (action.type) {
+      case "new":
+      case "open":
+        return say("Go back to your shoots to start or open another one.");
+      case "write":
+        if (project.carousel || project.blog) return say("Your posts are already written. Say “write it again” to start over.");
+        say("Writing your posts…");
+        return void writePosts();
+      case "confirm":
+      case "dismiss": {
+        const flags = findUnconfirmedInProject(project, checkTextOf(project, kind));
+        const wanted = action.phrase?.toLowerCase() ?? null;
+        const hits = flags.filter(
+          (f) => wanted === null || f.phrase.toLowerCase().includes(wanted) || wanted.includes(f.phrase.toLowerCase()),
+        );
+        if (hits.length === 0) return say(flags.length ? `I couldn't find “${action.phrase}” to check.` : "There's nothing to check here.");
+        if (action.type === "confirm") {
+          const details = [
+            ...project.details,
+            ...hits.map((f) => ({ id: crypto.randomUUID(), label: "Confirmed in review", value: f.phrase, source: "manual" as const })),
+          ];
+          edit({ details: details.map(({ id: d, label, value }) => ({ id: d, label, value })) }, (p) => {
+            p.details = details;
+          });
+          return say(`Confirmed: ${hits.map((f) => f.phrase).join(", ")}.`);
+        }
+        const ignoredFlags = [...(project.ignoredFlags ?? []), ...hits.map((f) => f.phrase)];
+        edit({ ignoredFlags }, (p) => {
+          p.ignoredFlags = ignoredFlags;
+        });
+        return say(`Got it, not a fact: ${hits.map((f) => f.phrase).join(", ")}.`);
+      }
+      case "add-suggestions": {
+        const list = project.suggestedDetails ?? [];
+        if (list.length === 0) return say("There are no details from your notes waiting.");
+        const details = [...project.details, ...list.map((d) => ({ id: crypto.randomUUID(), label: d.label, value: d.value, source: "conversation" as const }))];
+        edit({ details: details.map(({ id: d, label, value }) => ({ id: d, label, value })), suggestedDetails: [] }, (p) => {
+          p.details = details;
+          p.suggestedDetails = [];
+        });
+        return say(`Added: ${list.map((d) => `${d.label} ${d.value}`).join(", ")}.`);
+      }
+      case "replace": {
+        if (!draft) return say("That draft isn't written yet.");
+        const changed = replaceInDraft(project, kind, action.from, action.to);
+        if (!changed) return say(`I couldn't find “${action.from}” in the ${kind === "carousel" ? "post" : kind}.`);
+        edit(changed.patch, changed.apply);
+        return say(`Changed “${action.from}” to “${action.to}”.`);
+      }
+      case "qr":
+        if (!project.carousel?.approved) return say("Approve the social post first: say “looks good”.");
+        setTab("carousel");
+        setTimeout(() => window.dispatchEvent(new Event(SHOW_QR_EVENT)), 400);
+        return say("Making your QR code…");
+      case "copy": {
+        if (!draft) return say("That draft isn't written yet.");
+        const words = kind === "carousel" ? carouselToText(project) : kind === "blog" ? blogToMarkdown(project) : reelToText(project);
+        return void navigator.clipboard
+          .writeText(words)
+          .then(() => say("Copied."))
+          .catch(() => say("I couldn't copy without a tap here. Tap Copy instead."));
+      }
+      case "undo":
+        if (draft?.approved) {
+          say("Approval undone.");
+          return void setApproved(kind, false);
+        }
+        return say("There's nothing to undo.");
+      case "feedback":
+        say("Sending your feedback…");
+        return void api("/api/feedback", jsonRequest("POST", { message: action.text, page: window.location.pathname }))
+          .then(() => say("Sent. Thank you."))
+          .catch((cause) => say((cause as Error).message));
+    }
+  }
 
   async function deleteShoot() {
     if (!project) return;

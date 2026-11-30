@@ -1,7 +1,7 @@
 "use client";
 
 import QRCode from "qrcode";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, copyText, jsonRequest } from "@/lib/client";
 import { useHosted } from "@/lib/useHosted";
 import { Collapsible } from "./brand";
@@ -15,6 +15,9 @@ type Kit = { url: string; expiresAt: string | null; svg: string };
  * shows its link as a QR code to scan. The kit holds the caption and the
  * post's photos and works without signing in until it expires.
  */
+/** "Show the QR code", said or typed: makes the kit as if the button were pressed. */
+export const SHOW_QR_EVENT = "cc-show-qr";
+
 export function PhoneHandoff({ projectId }: { projectId: string }) {
   const hosted = useHosted();
   const [kit, setKit] = useState<Kit | null>(null);
@@ -45,6 +48,15 @@ export function PhoneHandoff({ projectId }: { projectId: string }) {
       setMaking(false);
     }
   };
+
+  useEffect(() => {
+    const onShow = () => {
+      if (!hosted) window.open(`/kit?project=${encodeURIComponent(projectId)}`, "_blank", "noopener,noreferrer");
+      else if (!making) void make();
+    };
+    window.addEventListener(SHOW_QR_EVENT, onShow);
+    return () => window.removeEventListener(SHOW_QR_EVENT, onShow);
+  });
 
   // Locally, a phone can't reach this computer's private server: open the kit here instead.
   if (!hosted) {

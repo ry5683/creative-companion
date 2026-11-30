@@ -41,6 +41,21 @@ export function hasMaterial(project: Project): boolean {
   );
 }
 
+/** A draft's words, as checked for names and numbers to confirm. */
+export function checkTextOf(project: Project, kind: DraftKind): string {
+  if (kind === "carousel" && project.carousel) {
+    const c = project.carousel;
+    return [c.concept, ...c.slides.map((s) => s.caption), c.postCaption].join("\n");
+  }
+  if (kind === "blog" && project.blog) return `# ${project.blog.title}\n${project.blog.body}`;
+  if (kind === "reel" && project.reel) {
+    const r = project.reel;
+    return [r.hook, ...r.shots.flatMap((s) => [s.text, s.voiceover]), r.caption].join("\n");
+  }
+  if (kind === "narrative" && project.narrative) return project.narrative.text;
+  return "";
+}
+
 /** True when the photographer has changed the AI's original text. */
 export function isEdited(project: Project, kind: DraftKind): boolean {
   if (kind === "narrative") {

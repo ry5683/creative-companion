@@ -157,3 +157,81 @@ export function describeCommand(command: Command, target: CommandTarget, hasPhot
   if (bits.length === 0) return `${Name} has no photos to change.`;
   return `${Name}: ${bits.join(", ")}.`;
 }
+
+/**
+ * Everything else the photographer can say, beyond yes and no: so the whole
+ * app works by voice. Checked before parseCommand. Pure, and tested on its own.
+ */
+export type Action =
+  | { type: "new"; name: string }
+  | { type: "open"; name: string }
+  | { type: "write" }
+  | { type: "confirm"; phrase: string | null }
+  | { type: "dismiss"; phrase: string }
+  | { type: "add-suggestions" }
+  | { type: "replace"; from: string; to: string }
+  | { type: "qr" }
+  | { type: "copy" }
+  | { type: "undo" }
+  | { type: "feedback"; text: string };
+
+const unquote = (text: string) => text.trim().replace(/^["“'‘]+|["”'’]+$/g, "").trim();
+
+export function parseAction(input: string, where: "home" | "shoot"): Action | null {
+  const raw = input.trim().replace(/[.!?]+$/, "");
+  const text = raw.toLowerCase();
+  if (!text) return null;
+
+  const feedback = /^(?:send )?feedback[:,]?\s+(.+)$/i.exec(raw);
+  if (feedback) return { type: "feedback", text: feedback[1].trim() };
+
+  if (where === "home") {
+    const created = /^(?:new shoot|start (?:a )?(?:new )?shoot|make (?:a )?(?:new )?shoot)[,:]?\s*(?:called |for |named )?(.+)$/i.exec(raw);
+    if (created) return { type: "new", name: unquote(created[1]) };
+    const opened = /^(?:open|go to|show me|show)\s+(?:the\s+)?(?:shoot\s+)?(?:for\s+)?(.+)$/i.exec(raw);
+    if (opened) return { type: "open", name: unquote(opened[1]) };
+    return null;
+  }
+
+  if (/^(?:write|start writing)\s+(?:my|the)\s+posts?$|^write them$/.test(text)) return { type: "write" };
+  if (/^(?:they'?re|those are|all of them are|all|both are|everything'?s?)\s+(?:right|correct|true|fine)$/.test(text)) return { type: "confirm", phrase: null };
+  const confirmed = /^(.+?)\s+(?:is|are)\s+(?:right|correct|true|a real (?:name|fact))$/i.exec(raw);
+  if (confirmed && !/^(?:that|this|it|the (?:writing|photos?|caption|post))$/i.test(confirmed[1].trim())) {
+    return { type: "confirm", phrase: unquote(confirmed[1]) };
+  }
+  const dismissed = /^(.+?)\s+(?:isn'?t|is not|aren'?t|are not)\s+(?:a\s+)?(?:fact|name|real|right|correct)s?$/i.exec(raw);
+  if (dismissed && !/^(?:that|this|it|the (?:writing|photos?))$/i.test(dismissed[1].trim())) {
+    return { type: "dismiss", phrase: unquote(dismissed[1]) };
+  }
+  if (/^add (?:them|those|it|that|the details?|all of them|the suggestions?)$/.test(text)) return { type: "add-suggestions" };
+  const replaced = /^(?:change|replace|swap)\s+(.+?)\s+(?:to|with|for)\s+(.+)$/i.exec(raw);
+  if (replaced) return { type: "replace", from: unquote(replaced[1]), to: unquote(replaced[2]) };
+  if (/\b(?:qr code|post kit|post (?:it )?from my phone|send (?:it )?to my phone)\b/.test(text)) return { type: "qr" };
+  if (/^copy(?: it| that| the (?:caption|post|blog(?: post)?|text|script))?$/.test(text)) return { type: "copy" };
+  if (/^undo(?: that| it| the approval)?$/.test(text)) return { type: "undo" };
+  return null;
+}
+
+/** The project whose name best matches what was said, or null. */
+export function matchProject<T extends { name: string }>(spoken: string, projects: T[]): T | null {
+  const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w.length > 1 && w !== "and");
+  const said = new Set(words(spoken));
+  let best: T | null = null;
+  let bestScore = 0;
+  for (const project of projects) {
+    const name = words(project.name);
+    const score = name.filter((w) => said.has(w)).length / Math.max(1, Math.min(name.length, said.size));
+    if (score > bestScore) {
+      best = project;
+      bestScore = score;
+    }
+  }
+  return bestScore >= 0.5 ? best : null;
+}
+
+/** The first case-insensitive match of `from` in `text` replaced by `to`, or null when it isn't there. */
+export function replaceOnce(text: string, from: string, to: string): string | null {
+  const at = text.toLowerCase().indexOf(from.toLowerCase());
+  if (at < 0 || !from) return null;
+  return text.slice(0, at) + to + text.slice(at + from.length);
+}

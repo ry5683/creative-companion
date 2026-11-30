@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { matchProject, parseAction } from "@/lib/commands";
+import { VoiceBar } from "./VoiceBar";
 import { ViewTransition, startTransition, useEffect, useState, type FormEvent } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import type { Creator, Project, ProjectSummary } from "@/lib/types";
@@ -91,6 +93,42 @@ export function ProjectList() {
     } catch (cause) {
       setError((cause as Error).message);
       setBusy(false);
+    }
+  }
+
+  // The home page by voice: "new shoot, Maya and Jordan", "open Maya and Jordan".
+  const [heard, setHeard] = useState<string | null>(null);
+  async function onCommand(text: string) {
+    const action = parseAction(text, "home");
+    if (!action) {
+      setHeard(`I heard “${text}”. Try “new shoot, Maya and Jordan” or “open Maya and Jordan”.`);
+      return;
+    }
+    if (action.type === "new") {
+      if (!action.name) return setHeard("Say the shoot's name too: “new shoot, Maya and Jordan”.");
+      setHeard(`Starting “${action.name}”…`);
+      try {
+        const { project } = await api<{ project: Project }>("/api/projects", jsonRequest("POST", { name: action.name, creatorId }));
+        router.push(`/projects/${project.id}`, { transitionTypes: FORWARD });
+      } catch (cause) {
+        setHeard((cause as Error).message);
+      }
+      return;
+    }
+    if (action.type === "open") {
+      const match = matchProject(action.name, projects ?? []);
+      if (!match) return setHeard(`I couldn't find a shoot called “${action.name}”.`);
+      setHeard(`Opening “${match.name}”…`);
+      router.push(`/projects/${match.id}`, { transitionTypes: FORWARD });
+      return;
+    }
+    if (action.type === "feedback") {
+      try {
+        await api("/api/feedback", jsonRequest("POST", { message: action.text, page: "/" }));
+        setHeard("Sent. Thank you.");
+      } catch (cause) {
+        setHeard((cause as Error).message);
+      }
     }
   }
 
@@ -333,6 +371,18 @@ export function ProjectList() {
           </p>
         </section>
       )}
+
+      {heard && (
+        <p role="status" className="cc-rise glass rounded-xl px-3 py-2 text-sm text-stone-800">
+          {heard}
+        </p>
+      )}
+      <VoiceBar
+        provider={transcription ? transcription.transcription.active : null}
+        disabled={busy}
+        onCommand={(text) => void onCommand(text)}
+        placeholder="Say or type: new shoot, Maya and Jordan"
+      />
     </div>
   );
 }
