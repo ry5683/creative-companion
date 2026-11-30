@@ -12,10 +12,11 @@ export interface AIImage {
 export interface AIRequest {
   /**
    * "voice" asks for a brand voice profile instead of a draft. "lesson"
-   * asks what the photographer's edits teach (see ../editLessons).
+   * asks what the photographer's edits teach (see ../editLessons). "people"
+   * fills in who is in photos from Lightroom or Resolve tags (see ../people).
    * "question" is used only by the question experiment, outside the app.
    */
-  kind: DraftKind | "voice" | "question" | "lesson";
+  kind: DraftKind | "voice" | "question" | "lesson" | "people";
   system: string;
   user: string;
   images: AIImage[];

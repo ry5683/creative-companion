@@ -19,7 +19,7 @@ export const POST = handle(async (request: Request, { params }: Context) => {
   }
   if (!sessionId) throw badRequest("Which session?");
   if (body.action === "update") {
-    const session = await updateSession(id, sessionId, { seen: body.seen, photos: body.photos });
+    const session = await updateSession(id, sessionId, { seen: body.seen, photos: body.photos, current: body.current });
     return Response.json({ session: { id: session.id, seen: session.seen, photos: session.photos.length } });
   }
   if (body.action === "stop") {

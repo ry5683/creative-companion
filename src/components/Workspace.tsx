@@ -9,7 +9,7 @@ import { isEdited } from "@/lib/drafts";
 import type { Creator, DraftKind, NoteTranscription, Preference, Project } from "@/lib/types";
 import { ChevronLeftIcon, DeleteIcon, EditIcon, FollowIcon, PhotoStackIcon, TimelineIcon } from "./icons";
 import { FramedSteps, LearningMark, Menu } from "./brand";
-import { describeCommand, parseCommand } from "@/lib/commands";
+import { describeCommand, parseCommand, parseNaming } from "@/lib/commands";
 import { verdicts } from "@/lib/components";
 import { DraftTabs, ExportBar, StartCard, StoryCard, decide, defaultTab, type Decision, type OutputKind } from "./sections";
 import { activeSession, sessionCounts, sessionState } from "@/lib/sessionView";
@@ -216,6 +216,32 @@ export function Workspace() {
     return () => clearInterval(timer);
   }, [following, id]);
 
+  // Who is in photos from Lightroom or Resolve: filled in when new names arrive.
+  // The server makes no AI call unless something changed, so this is cheap to repeat.
+  const peopleKey = project
+    ? JSON.stringify([
+        project.photos.filter((p) => p.lrId && (!p.description.trim() || p.descriptionFrom)).map((p) => p.id),
+        (project.sessions ?? []).map((s) => s.updatedAt),
+        project.notes.length,
+        project.details.length,
+      ])
+    : "";
+  const hasEditorPhotos = !!project?.photos.some((p) => p.lrId);
+  useEffect(() => {
+    if (!hasEditorPhotos) return;
+    const timer = setTimeout(() => {
+      api<{ project: Project }>(`/api/projects/${id}/people`, {
+        ...jsonRequest("POST", { action: "fill" }),
+        headers: { "Content-Type": "application/json", [BACKGROUND_HEADER]: "1" },
+      })
+        .then((result) => {
+          if (!pending.current && !busyRef.current) setProject(result.project);
+        })
+        .catch(() => undefined);
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [peopleKey, hasEditorPhotos, id]);
+
   // A heard command never acts after the page is left.
   useEffect(
     () => () => {
@@ -406,6 +432,18 @@ export function Workspace() {
   /** Turns "yes to the writing, no to the photos" into the same actions as the buttons. */
   const handleCommand = (text: string) => {
     clearHeard();
+    // "That's Priya": names the photo selected in Lightroom right now.
+    const name = parseNaming(text);
+    if (name && following) {
+      setHeard({ text, line: `Naming the photo you're on: ${name}…`, run: null });
+      void api<{ project: Project; photoName: string }>(`/api/projects/${id}/people`, jsonRequest("POST", { action: "name", name }))
+        .then((result) => {
+          if (!pending.current && !busyRef.current) setProject(result.project);
+          setHeard({ text, line: `Got it: ${name}${result.photoName ? `, on ${result.photoName}` : ""}.`, run: null });
+        })
+        .catch((cause) => setHeard({ text, line: (cause as Error).message, run: null }));
+      return;
+    }
     const command = parseCommand(text);
     if (!command) {
       setHeard({ text, line: "I didn't catch a yes or no. Try “yes to the writing, no to the photos”.", run: null });

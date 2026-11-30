@@ -61,6 +61,14 @@ export interface Photo {
   hasThumb?: boolean;
   /** Lightroom Classic's id for the photo, when the plugin uploaded it. */
   lrId?: string;
+  /**
+   * Where "who is in it" came from when the companion filled it in from the
+   * names tagged in Lightroom or Resolve (or said while editing). Cleared
+   * as soon as the photographer edits it themselves.
+   */
+  descriptionFrom?: "lightroom" | "resolve";
+  /** What the people step last looked at for this photo, so it isn't asked twice. */
+  peopleSeen?: string;
 }
 
 /** What the photographer did with one photo in Lightroom Classic during a session. */
@@ -99,6 +107,8 @@ export interface LightroomSession {
   endedAt?: string;
   /** How many photos were looked at, including ones not kept. */
   seen: number;
+  /** Lightroom's id for the photo selected at the last update, for "That's Priya". */
+  current?: string;
   /** Photos with something to say: rated, picked, rejected, labelled, keyworded or captioned. */
   photos: LightroomPhoto[];
 }
@@ -209,6 +219,8 @@ export interface Project {
    * They silence the flag but are never sent to the AI.
    */
   ignoredFlags?: string[];
+  /** Names the photographer said or typed while a photo was selected in Lightroom ("That's Priya"), by Lightroom's id. */
+  namedPeople?: Record<string, string[]>;
   /** When approved drafts were first downloaded or copied, for timing. */
   firstExportedAt?: string;
   narrative: NarrativeDraft | null;

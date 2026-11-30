@@ -34,6 +34,8 @@ function Session.run(projectId, sessionId)
   local catalog = LrApplication.activeCatalog()
   local seconds, changed, sent, seenIds = {}, {}, {}, {}
   local seen, uploads, full, tick = 0, 0, false, 0
+  --- The photo selected right now, so "That's Priya" in the companion names it.
+  local currentId = ""
 
   local function send()
     local photos = {}
@@ -42,7 +44,7 @@ function Session.run(projectId, sessionId)
     end
     if #photos == 0 then photos = Json.emptyArray() end
     local ok, problem = Api.post("/api/projects/" .. projectId .. "/lightroom",
-      { action = "update", sessionId = sessionId, seen = seen, photos = photos })
+      { action = "update", sessionId = sessionId, seen = seen, photos = photos, current = currentId })
     if not ok then return problem end
     -- Copies of new picks and 4-star photos, until the shoot is full.
     for id, photo in pairs(changed) do
@@ -62,6 +64,7 @@ function Session.run(projectId, sessionId)
   while prefs.running and prefs.sessionId == sessionId do
     prefs.heartbeat = os.time()
     local target = catalog:getTargetPhoto()
+    currentId = target and Collect.id(target) or ""
     if target then
       local id = Collect.id(target)
       seconds[id] = (seconds[id] or 0) + 1

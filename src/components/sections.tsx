@@ -105,9 +105,15 @@ export function PhotosSection({
                   }));
                   actions.edit({ photos }, (draft) => {
                     draft.photos[index].description = description;
+                    delete draft.photos[index].descriptionFrom;
                   });
                 }}
               />
+              {photo.descriptionFrom && photo.description && (
+                <p className="cc-rise text-xs text-stone-500">
+                  From your {photo.descriptionFrom === "resolve" ? "Resolve" : "Lightroom"} tags. Edit it if it&apos;s wrong.
+                </p>
+              )}
               <Button
                 variant="quiet"
                 disabled={actions.busy !== null}

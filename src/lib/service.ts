@@ -420,7 +420,10 @@ async function applyPatchOnly(projectId: string, patch: ProjectPatch): Promise<P
         const entry = asRecord(item);
         const photo = project.photos.find((p) => p.id === entry.id);
         if (photo && entry.description !== undefined) {
-          photo.description = text(entry.description, 500);
+          const description = text(entry.description, 500);
+          // The photographer's own words now: never replaced by names from Lightroom again.
+          if (description !== photo.description) delete photo.descriptionFrom;
+          photo.description = description;
         }
       }
     }

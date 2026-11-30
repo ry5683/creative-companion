@@ -83,7 +83,7 @@ export async function startSession(
 export async function updateSession(
   projectId: string,
   sessionId: string,
-  update: { seen?: unknown; photos?: unknown },
+  update: { seen?: unknown; photos?: unknown; current?: unknown },
 ): Promise<LightroomSession> {
   if (update.photos !== undefined && !Array.isArray(update.photos)) throw badRequest("Photos must be a list.");
   const incoming = ((update.photos as unknown[] | undefined) ?? []).slice(0, MAX_SESSION_PHOTOS).map(readLightroomPhoto);
@@ -101,6 +101,8 @@ export async function updateSession(
     if (typeof update.seen === "number" && Number.isFinite(update.seen)) {
       session.seen = Math.max(session.seen, Math.min(100000, Math.round(update.seen)));
     }
+    const current = text(update.current, 64);
+    if (/^[A-Za-z0-9-]{1,64}$/.test(current)) session.current = current;
     session.updatedAt = new Date().toISOString();
     result = session;
   });
