@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { matchProject, parseAction } from "@/lib/commands";
-import { VoiceBar, type VoiceSignal } from "./VoiceBar";
+import { type VoiceSignal } from "./VoiceBar";
+import { VoiceCommands } from "./VoiceContext";
 import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
 import { ViewTransition, startTransition, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, jsonRequest } from "@/lib/client";
@@ -397,12 +398,18 @@ export function ProjectList() {
         </section>
       )}
 
-      <VoiceBar
+      <VoiceCommands
         provider={transcription ? transcription.transcription.active : null}
         disabled={busy}
-        onCommand={(text) => void onCommand(text)}
         placeholder="Say or type: new shoot, Maya and Jordan"
         signal={signal}
+        onCommand={(text) => {
+          // Only the home page's own commands here; scrolling and buttons are app-wide.
+          const action = parseAction(text, "home");
+          if (!action || !["new", "open", "feedback"].includes(action.type)) return false;
+          void onCommand(text);
+          return true;
+        }}
       />
     </div>
   );

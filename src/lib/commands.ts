@@ -174,6 +174,7 @@ export type Action =
   | { type: "close" }
   | { type: "type"; text: string }
   | { type: "note"; text: string }
+  | { type: "add-photos" }
   | { type: "confirm"; phrase: string | null }
   | { type: "dismiss"; phrase: string }
   | { type: "add-suggestions" }
@@ -209,6 +210,7 @@ export function parseAction(input: string, where: "home" | "shoot"): Action | nu
   if (pressed) return { type: "press", label: unquote(pressed[1]) };
 
   if (where === "shoot") {
+    if (/^(?:add|upload|choose|pick|select)\s+(?:some |more |my |the )?(?:photos|pictures|pics|images)$/.test(text)) return { type: "add-photos" };
     if (/^(?:go )?back(?: to (?:my |the )?shoots)?$|^(?:go to|show me|open) (?:my |all )?shoots$/.test(text)) return { type: "back" };
     const note = /^(?:add (?:a )?note|note|new note)[:,]?\s+(.+)$/i.exec(raw);
     if (note) return { type: "note", text: note[1].trim() };

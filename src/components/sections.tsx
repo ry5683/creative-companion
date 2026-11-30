@@ -49,22 +49,7 @@ export function PhotosSection({
   const remaining = MAX_PHOTOS - project.photos.length;
 
   async function upload(files: FileList | null) {
-    if (!files || files.length === 0) return;
-    const chosen = [...files].slice(0, remaining);
-    if (files.length > remaining) {
-      onError(`Only ${remaining} more ${remaining === 1 ? "photo fits" : "photos fit"}; the rest were skipped.`);
-    }
-    for (const file of chosen) {
-      await actions.run("upload", async () => {
-        const form = new FormData();
-        const resized = await resizeImage(file);
-        form.append("photo", resized, file.name);
-        // A small copy for the screen. If it cannot be made, the full photo is shown instead.
-        const thumb = await resizeImage(resized, THUMB_EDGE, 0.8).catch(() => null);
-        if (thumb && thumb.size <= THUMB_LIMIT) form.append("thumb", thumb, "thumb.jpg");
-        return api<{ project: Project }>(`/api/projects/${project.id}/photos`, { method: "POST", body: form });
-      });
-    }
+    await uploadPhotos(project, actions, files, onError);
     if (input.current) input.current.value = "";
   }
 
@@ -134,7 +119,7 @@ export function PhotosSection({
         <input
           ref={input}
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
+          accept={PHOTO_ACCEPT}
           multiple
           className="hidden"
           onChange={(event) => void upload(event.target.files)}
@@ -862,6 +847,40 @@ export function SuggestedDetails({ project, actions }: SectionProps) {
   );
 }
 
+/** The kinds of photo the picker and drag-and-drop take. */
+export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
+
+/**
+ * Adds photos to a shoot: resized in the browser (which also removes
+ * location data), each with a small copy for the screen. Used by the
+ * picker, the start card and drag-and-drop anywhere on the page.
+ */
+export async function uploadPhotos(
+  project: Project,
+  actions: WorkspaceActions,
+  files: FileList | File[] | null,
+  onError: (message: string) => void,
+): Promise<void> {
+  const list = [...(files ?? [])].filter((f) => f.type.startsWith("image/") || /\.hei[cf]$/i.test(f.name));
+  if (list.length === 0) return;
+  const remaining = MAX_PHOTOS - project.photos.length;
+  if (remaining <= 0) return onError(`A shoot holds up to ${MAX_PHOTOS} photos.`);
+  if (list.length > remaining) {
+    onError(`Only ${remaining} more ${remaining === 1 ? "photo fits" : "photos fit"}; the rest were skipped.`);
+  }
+  for (const file of list.slice(0, remaining)) {
+    await actions.run("upload", async () => {
+      const form = new FormData();
+      const resized = await resizeImage(file);
+      form.append("photo", resized, file.name);
+      // A small copy for the screen. If it cannot be made, the full photo is shown instead.
+      const thumb = await resizeImage(resized, THUMB_EDGE, 0.8).catch(() => null);
+      if (thumb && thumb.size <= THUMB_LIMIT) form.append("thumb", thumb, "thumb.jpg");
+      return api<{ project: Project }>(`/api/projects/${project.id}/photos`, { method: "POST", body: form });
+    });
+  }
+}
+
 /* ----------------------------------------------------------------- start */
 
 /** What the companion is doing right now, while it writes the posts. */
@@ -876,8 +895,15 @@ function writingStep(actions: WorkspaceActions): { what: string; step: number } 
  * post and blog post. No story to approve first; the photographer checks the
  * finished posts instead.
  */
-export function StartCard({ project, actions, onOpenSheet }: SectionProps & { onOpenSheet: () => void }) {
+export function StartCard({
+  project,
+  actions,
+  onOpenSheet,
+  onError,
+}: SectionProps & { onOpenSheet: () => void; onError: (message: string) => void }) {
   const ready = hasMaterial(project);
+  // Photos go straight from here: no need to open Photos and notes first.
+  const picker = useRef<HTMLInputElement>(null);
   // Photos in, but none of the photographer's own words yet: ask for one line, right here.
   const [line, setLine] = useState("");
   const [lineId] = useState(() => crypto.randomUUID());
@@ -954,13 +980,28 @@ export function StartCard({ project, actions, onOpenSheet }: SectionProps & { on
           </div>
         </div>
       ) : (
-        <div className="cc-rise space-y-3">
+        <div className="cc-rise space-y-3" data-guide="start-photos">
           <CompanionLine>
             Add your photos and a line or two about the shoot. I&apos;ll write your social post and blog post from them.
           </CompanionLine>
-          <Button variant="primary" onClick={onOpenSheet}>
-            <PhotoStackIcon /> Add photos and notes
-          </Button>
+          <input
+            ref={picker}
+            type="file"
+            accept={PHOTO_ACCEPT}
+            multiple
+            className="hidden"
+            onChange={(event) => {
+              void uploadPhotos(project, actions, event.target.files, onError).then(() => {
+                if (picker.current) picker.current.value = "";
+              });
+            }}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="primary" disabled={actions.busy !== null} onClick={() => picker.current?.click()}>
+              <PhotoStackIcon /> {actions.busy === "upload" ? "Adding photos…" : "Add photos"}
+            </Button>
+            <span className="text-sm text-stone-500">or drop them anywhere on this page</span>
+          </div>
         </div>
       )}
     </section>

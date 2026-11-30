@@ -3,6 +3,7 @@ import { Albert_Sans, Geist_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { AccountBar } from "@/components/AccountBar";
 import { Walkthrough } from "@/components/Walkthrough";
+import { VoiceProvider } from "@/components/VoiceContext";
 import { isHosted } from "@/lib/storage";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { HostedProvider } from "@/lib/useHosted";
@@ -37,10 +38,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="min-h-screen text-stone-900 antialiased">
         <HostedProvider hosted={hosted}>
+          <VoiceProvider>
           {hosted && <AccountBar />}
           {/* Hosted, the account bar shows it once someone is signed in. */}
           {!hosted && <Walkthrough />}
           {children}
+          </VoiceProvider>
         </HostedProvider>
       </body>
     </html>
