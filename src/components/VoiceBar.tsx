@@ -80,6 +80,8 @@ export function VoiceBar({
   }, [keep]);
   /** Set when a recording was only silence, so it is dropped rather than sent. */
   const silentOnly = useRef(false);
+  /** Whether any speech was heard in the current recording. */
+  const spoke = useRef(true);
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const chunks = useRef<Blob[]>([]);
@@ -126,6 +128,7 @@ export function VoiceBar({
     } catch {
       return; // No level meter here: tap to stop, as before.
     }
+    spoke.current = false;
     const analyser = context.createAnalyser();
     analyser.fftSize = 1024;
     context.createMediaStreamSource(media).connect(analyser);
@@ -146,6 +149,7 @@ export function VoiceBar({
       const now = performance.now();
       if (level > SILENCE_LEVEL) {
         heard = true;
+        spoke.current = true;
         quietSince = now;
       } else if (heard && now - quietSince > PAUSE_MS) {
         active.stop();
@@ -177,7 +181,8 @@ export function VoiceBar({
         const audio = new Blob(chunks.current, { type: active.mimeType || type || "audio/webm" });
         chunks.current = [];
         release();
-        const dropped = silentOnly.current;
+        // Nothing said (or listening was switched off): drop it quietly, no error.
+        const dropped = silentOnly.current || !spoke.current;
         silentOnly.current = false;
         if (audio.size > 0 && !dropped) void transcribe(audio);
         else setStage("idle");
@@ -309,7 +314,11 @@ export function VoiceBar({
           onClick={() => {
             const next = !keep;
             setKeep(next);
-            if (!next) stop();
+            if (!next) {
+              // Switching off is not a command: whatever was being heard is dropped, without an error.
+              silentOnly.current = true;
+              stop();
+            }
             else if (provider === "elevenlabs" && !noticeAccepted()) setStage("notice");
           }}
           disabled={disabled}
