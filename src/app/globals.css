@@ -49,6 +49,8 @@
   --peri: #4f5fd6;
   --peri-ink: #3d4bbf;
   --peri-tint: #eceeff;
+  --signal-ok: #1f9d63;
+  --signal-miss: #d98a14;
   --on-peri: #ffffff;
   --input-ground: #f4f4f2;
   --photo-mat: #e9e9e6;
@@ -147,6 +149,8 @@
   --peri: #a7b4ff;
   --peri-ink: #c1caff;
   --peri-tint: #20233a;
+  --signal-ok: #4cc98d;
+  --signal-miss: #f0b54a;
   --on-peri: #141a3d;
   --input-ground: #151515;
   --photo-mat: #1f1f1f;
@@ -827,5 +831,96 @@ body {
 @media (prefers-reduced-motion: reduce) {
   [data-guide-active] {
     animation: none;
+  }
+}
+
+/*
+ * The voice bar answers in colour, not words: green when a command was
+ * done, amber when it couldn't be, a soft periwinkle pulse while working,
+ * and steady green with a shrinking line while a command waits to be undone.
+ */
+.cc-signal {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.cc-signal[data-tone="ok"] {
+  animation: cc-signal-ok 1.6s var(--ease-leave) forwards;
+}
+.cc-signal[data-tone="miss"] {
+  animation: cc-signal-miss 1.6s var(--ease-leave) forwards;
+}
+.cc-signal[data-tone="working"] {
+  animation: cc-signal-working 1.4s ease-in-out infinite;
+}
+.cc-signal[data-tone="pending"] {
+  box-shadow: 0 0 0 2px var(--signal-ok);
+}
+.cc-signal-line {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--signal-ok);
+  transform-origin: left;
+  animation: shrink var(--signal-ms, 4s) linear forwards;
+}
+@keyframes cc-signal-ok {
+  0% {
+    box-shadow: 0 0 0 0 var(--signal-ok);
+    background: transparent;
+  }
+  15% {
+    box-shadow: 0 0 0 3px var(--signal-ok);
+    background: color-mix(in oklab, var(--signal-ok) 14%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+    background: transparent;
+  }
+}
+@keyframes cc-signal-miss {
+  0% {
+    box-shadow: 0 0 0 0 var(--signal-miss);
+    transform: translateX(0);
+  }
+  10% {
+    box-shadow: 0 0 0 3px var(--signal-miss);
+    transform: translateX(-3px);
+  }
+  20% {
+    transform: translateX(3px);
+  }
+  30% {
+    transform: translateX(0);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+@keyframes cc-signal-working {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--peri) 40%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 3px var(--peri);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-signal[data-tone="working"] {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--peri);
+  }
+  .cc-signal[data-tone="miss"] {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--signal-miss);
+  }
+  .cc-signal[data-tone="ok"] {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--signal-ok);
   }
 }

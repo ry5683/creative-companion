@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { matchProject, parseAction } from "@/lib/commands";
-import { VoiceBar } from "./VoiceBar";
-import { ViewTransition, startTransition, useEffect, useState, type FormEvent } from "react";
+import { VoiceBar, type VoiceSignal } from "./VoiceBar";
+import { pressButton } from "@/lib/pressButton";
+import { ViewTransition, startTransition, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import type { Creator, Project, ProjectSummary } from "@/lib/types";
 import { PhotoStackIcon } from "./icons";
@@ -97,37 +98,46 @@ export function ProjectList() {
   }
 
   // The home page by voice: "new shoot, Maya and Jordan", "open Maya and Jordan".
-  const [heard, setHeard] = useState<string | null>(null);
+  // Shown as colour in the voice bar, not text (the words go to screen readers).
+  const [signal, setSignal] = useState<VoiceSignal | null>(null);
+  const signalKey = useRef(0);
+  const setHeard = (line: string, tone: VoiceSignal["tone"]) => {
+    signalKey.current += 1;
+    const key = signalKey.current;
+    setSignal({ key, tone, label: line });
+    if (tone !== "working") setTimeout(() => setSignal((s) => (s?.key === key ? null : s)), 2600);
+  };
   async function onCommand(text: string) {
     const action = parseAction(text, "home");
-    if (!action) {
-      setHeard(`I heard “${text}”. Try “new shoot, Maya and Jordan” or “open Maya and Jordan”.`);
-      return;
+    if (!action) return setHeard(`I heard “${text}”. Try “new shoot, Maya and Jordan” or “open Maya and Jordan”.`, "miss");
+    if (action.type === "press") {
+      const pressed = pressButton(action.label);
+      return setHeard(pressed.ok ? `Pressed ${pressed.label}.` : "I couldn't press that.", pressed.ok ? "ok" : "miss");
     }
     if (action.type === "new") {
-      if (!action.name) return setHeard("Say the shoot's name too: “new shoot, Maya and Jordan”.");
-      setHeard(`Starting “${action.name}”…`);
+      if (!action.name) return setHeard("Say the shoot's name too: “new shoot, Maya and Jordan”.", "miss");
+      setHeard(`Starting “${action.name}”…`, "working");
       try {
         const { project } = await api<{ project: Project }>("/api/projects", jsonRequest("POST", { name: action.name, creatorId }));
         router.push(`/projects/${project.id}`, { transitionTypes: FORWARD });
       } catch (cause) {
-        setHeard((cause as Error).message);
+        setHeard((cause as Error).message, "miss");
       }
       return;
     }
     if (action.type === "open") {
       const match = matchProject(action.name, projects ?? []);
-      if (!match) return setHeard(`I couldn't find a shoot called “${action.name}”.`);
-      setHeard(`Opening “${match.name}”…`);
+      if (!match) return setHeard(`I couldn't find a shoot called “${action.name}”.`, "miss");
+      setHeard(`Opening “${match.name}”…`, "working");
       router.push(`/projects/${match.id}`, { transitionTypes: FORWARD });
       return;
     }
     if (action.type === "feedback") {
       try {
         await api("/api/feedback", jsonRequest("POST", { message: action.text, page: "/" }));
-        setHeard("Sent. Thank you.");
+        setHeard("Sent. Thank you.", "ok");
       } catch (cause) {
-        setHeard((cause as Error).message);
+        setHeard((cause as Error).message, "miss");
       }
     }
   }
@@ -372,16 +382,12 @@ export function ProjectList() {
         </section>
       )}
 
-      {heard && (
-        <p role="status" className="cc-rise glass rounded-xl px-3 py-2 text-sm text-stone-800">
-          {heard}
-        </p>
-      )}
       <VoiceBar
         provider={transcription ? transcription.transcription.active : null}
         disabled={busy}
         onCommand={(text) => void onCommand(text)}
         placeholder="Say or type: new shoot, Maya and Jordan"
+        signal={signal}
       />
     </div>
   );

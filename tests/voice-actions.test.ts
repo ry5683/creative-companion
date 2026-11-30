@@ -11,6 +11,12 @@ describe("using the whole app by voice", () => {
 
   it("understands the shoot commands", () => {
     expect(parseAction("Write my posts", "shoot")).toEqual({ type: "write" });
+    expect(parseAction("Write the TikTok script", "shoot")).toEqual({ type: "write-one", kind: "reel" });
+    expect(parseAction("make the blog post", "shoot")).toEqual({ type: "write-one", kind: "blog" });
+    expect(parseAction("write the social post", "shoot")).toEqual({ type: "write-one", kind: "carousel" });
+    expect(parseAction("Press Looks good.", "shoot")).toEqual({ type: "press", label: "Looks good" });
+    expect(parseAction("tap the Edit the caption button", "home")).toEqual({ type: "press", label: "Edit the caption" });
+    expect(parseAction("write it again", "shoot")).toBeNull();
     expect(parseAction("Rosewood Barn is right", "shoot")).toEqual({ type: "confirm", phrase: "Rosewood Barn" });
     expect(parseAction("they're all right", "shoot")).toBeNull();
     expect(parseAction("They're right", "shoot")).toEqual({ type: "confirm", phrase: null });
