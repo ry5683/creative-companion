@@ -42,6 +42,14 @@ describe("parseKit", () => {
     expect(parseKit({ ...kit, v: 2 }, STORE)).toBeNull();
     expect(parseKit("nope", STORE)).toBeNull();
   });
+
+  it("carries the reel and blog post, with reel photos held to the same rule", () => {
+    const reel = { caption: "Reel caption", music: "Slow piano", photos: [photo], script: [{ text: "Hook", voiceover: "Say this", seconds: 2.5 }] };
+    const blog = { title: "A garden wedding", body: "## The vows\nShort." };
+    expect(parseKit({ ...kit, reel, blog }, STORE)).toMatchObject({ reel, blog });
+    expect(parseKit({ ...kit, reel: { ...reel, photos: ["https://evil.example/b.jpg"] } }, STORE)).toBeNull();
+    expect(parseKit(kit, STORE)?.reel).toBeUndefined();
+  });
 });
 
 describe("makeKit", () => {

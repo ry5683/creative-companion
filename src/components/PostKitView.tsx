@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
-import { parseKit, readKitParams, type PostKit } from "@/lib/kit";
+import { kitExtras, parseKit, readKitParams, type PostKit } from "@/lib/kit";
+import { blogPlain } from "@/lib/blogFormat";
 import { PLATFORM_RULES, cleanPlatforms } from "@/lib/platforms";
 import type { Project } from "@/lib/types";
 import { CompanionLine } from "./brand";
@@ -29,6 +30,7 @@ async function loadKit(k: string | null, t: string | null, project: string | nul
       platforms: cleanPlatforms(settings.platforms),
       photos,
       expiresAt: "",
+      ...(await kitExtras(p, async (photoId) => (p.photos.some((ph) => ph.id === photoId) ? `/api/projects/${p.id}/photos/${photoId}` : null))),
     };
     return { state: "ready", kit };
   }
@@ -240,6 +242,9 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
         </p>
       </div>
 
+      {kit.reel && <ReelKit reel={kit.reel} />}
+      {kit.blog && <BlogKit blog={kit.blog} />}
+
       {textOnly.length > 0 && (
         <div className="space-y-2">
           <h2 className="text-sm font-medium text-stone-900">Start with the words</h2>
@@ -264,5 +269,132 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
         </div>
       )}
     </div>
+  );
+}
+
+/** One tap to copy, with a short "Copied" after. */
+function CopyLine({ label, text }: { label: string; text: string }) {
+  const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
+  return (
+    <>
+      <Button
+        variant={copied ? "secondary" : "primary"}
+        className="min-h-12 w-full justify-center text-base"
+        onClick={() =>
+          void copyFromTap(text).then((ok) => {
+            setCopied(ok);
+            setFailed(!ok);
+          })
+        }
+      >
+        {copied ? (
+          <>
+            <CheckIcon className="h-5 w-5" /> Copied
+          </>
+        ) : (
+          label
+        )}
+      </Button>
+      {failed && <p className="text-sm text-stone-700">Couldn&apos;t copy here. Press and hold the text below, then choose Copy.</p>}
+    </>
+  );
+}
+
+/**
+ * The reel on the phone: its photos in shot order to share into TikTok,
+ * Instagram or CapCut, the caption, and what to say over each shot.
+ */
+function ReelKit({ reel }: { reel: NonNullable<PostKit["reel"]> }) {
+  const [files, setFiles] = useState<File[] | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    if (reel.photos.length === 0) return;
+    loadFiles(reel.photos)
+      .then((ready) => {
+        if (!cancelled) setFiles(ready);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [reel.photos]);
+  const shareable = !!files && typeof navigator.canShare === "function" && navigator.canShare({ files });
+  return (
+    <section className="space-y-3 border-t border-stone-200 pt-5" aria-label="Your reel">
+      <h2 className="text-lg font-medium text-stone-900">Your reel</h2>
+      {reel.photos.length > 0 && (
+        <ol className="grid grid-cols-4 gap-1.5" aria-label="Photos, in shot order">
+          {reel.photos.map((url, index) => (
+            <li key={`${url}:${index}`} className="relative aspect-[9/16] overflow-hidden rounded-md bg-stone-200">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={url} alt={`Shot ${index + 1}`} className="h-full w-full object-cover" />
+              <span className="absolute left-1 top-1 rounded-sm bg-black/55 px-1.5 text-[11px] font-medium text-white">{index + 1}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <CopyLine label="1. Copy the reel caption" text={reel.caption} />
+      {shareable && (
+        <Button
+          variant="secondary"
+          className="min-h-12 w-full justify-center text-base"
+          onClick={() =>
+            navigator
+              .share({ files: files! })
+              .then(() => setStatus("Shared. Keep the photos in this order, and paste the caption when asked."))
+              .catch((error: Error) => {
+                if (error.name !== "AbortError") setStatus("Sharing didn't work here. Press and hold each photo to save it.");
+              })
+          }
+        >
+          2. Share the photos in shot order
+        </Button>
+      )}
+      {status && (
+        <p className="text-sm text-stone-700" role="status">
+          {status}
+        </p>
+      )}
+      <ol className="space-y-2 text-sm">
+        {reel.script.map((line, index) => (
+          <li key={index} className="rounded-lg border border-stone-200 bg-surface p-2.5">
+            <p className="text-xs font-medium text-stone-500">
+              Shot {index + 1} · {line.seconds} s
+            </p>
+            {line.text && (
+              <p className="text-stone-900">
+                <span className="text-stone-500">On screen:</span> {line.text}
+              </p>
+            )}
+            {line.voiceover && (
+              <p className="text-stone-900">
+                <span className="text-stone-500">Say:</span> {line.voiceover}
+              </p>
+            )}
+          </li>
+        ))}
+      </ol>
+      {reel.music && (
+        <p className="text-sm text-stone-600">
+          <span className="font-medium">Sound to look for:</span> {reel.music}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** The blog post on the phone, ready to copy into the website's app. */
+function BlogKit({ blog }: { blog: NonNullable<PostKit["blog"]> }) {
+  const text = blogPlain(blog.title, blog.body);
+  return (
+    <section className="space-y-3 border-t border-stone-200 pt-5" aria-label="Your blog post">
+      <h2 className="text-lg font-medium text-stone-900">Your blog post</h2>
+      <CopyLine label="Copy the blog post" text={text} />
+      <p className="max-h-48 select-all overflow-y-auto whitespace-pre-line rounded-xl border border-stone-200 bg-surface p-3 text-sm leading-relaxed text-stone-800">
+        {text}
+      </p>
+    </section>
   );
 }
