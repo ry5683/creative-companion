@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "@/lib/client";
 import { describeMicrophoneError, pickRecordingType } from "@/lib/recording";
-import { MicIcon } from "./icons";
+import { MicIcon, UndoIcon } from "./icons";
 import { Button } from "./ui";
 import { usePresence } from "./usePresence";
 
@@ -28,6 +28,17 @@ type Stage = "idle" | "notice" | "starting" | "recording" | "transcribing";
  * nothing is recorded until the microphone is tapped, and a red dot shows
  * while it listens.
  */
+/** How a command was taken, shown as colour in the bar (the words go to screen readers only). */
+export type VoiceSignal = {
+  key: number;
+  tone: "ok" | "miss" | "working" | "pending";
+  label: string;
+  /** For "pending": how long until it acts. */
+  pendingMs?: number;
+  /** For "pending": stop it before it acts. */
+  onUndo?: () => void;
+};
+
 /** Quieter than this (0 to 1) counts as silence. */
 const SILENCE_LEVEL = 0.02;
 /** After speaking, this long a pause ends the command. */
@@ -41,7 +52,9 @@ export function VoiceBar({
   disabled,
   onCommand,
   placeholder = "Say or type: yes to the writing, no to the photos",
+  signal = null,
 }: {
+  signal?: VoiceSignal | null;
   /** The shoot the command is about; none on the home page. */
   projectId?: string;
   placeholder?: string;
@@ -233,7 +246,7 @@ export function VoiceBar({
   const busy = stage === "starting" || stage === "transcribing";
 
   return (
-    <div className="sticky bottom-3 z-10 space-y-2">
+    <div className="sticky bottom-3 z-10 space-y-2" data-voice-bar>
       {noticeBox.mounted && (
         <div
           className={`${noticeBox.leaving ? "cc-sink pointer-events-none" : "cc-rise"} glass space-y-2 rounded-2xl p-4 text-sm text-stone-800`}
@@ -267,7 +280,28 @@ export function VoiceBar({
           </button>
         </p>
       )}
-      <form onSubmit={submit} className="glass flex items-center gap-2 rounded-2xl p-1.5 pl-1.5">
+      <form onSubmit={submit} className="glass relative flex items-center gap-2 rounded-2xl p-1.5 pl-1.5">
+        {signal && (
+          <span key={signal.key} className="cc-signal" data-tone={signal.tone} aria-hidden>
+            {signal.tone === "pending" && (
+              <span className="cc-signal-line" style={{ ["--signal-ms" as string]: `${signal.pendingMs ?? 4000}ms` }} />
+            )}
+          </span>
+        )}
+        <span className="sr-only" role="status" aria-live="polite">
+          {signal?.label ?? ""}
+        </span>
+        {signal?.onUndo && (
+          <button
+            type="button"
+            onClick={signal.onUndo}
+            aria-label="Undo"
+            title="Undo"
+            className="cc-pop-in order-last flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[var(--signal-ok)] hover:bg-stone-100"
+          >
+            <UndoIcon className="h-5 w-5" />
+          </button>
+        )}
         <button
           type="button"
           role="switch"

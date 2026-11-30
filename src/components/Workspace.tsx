@@ -12,11 +12,12 @@ import { FramedSteps, LearningMark, Menu } from "./brand";
 import { describeCommand, parseAction, parseCommand, parseNaming, replaceOnce, type Action } from "@/lib/commands";
 import { findUnconfirmedInProject } from "@/lib/verify";
 import { SHOW_QR_EVENT } from "./PhoneHandoff";
+import { pressButton } from "@/lib/pressButton";
 import { verdicts } from "@/lib/components";
 import { DraftTabs, ExportBar, StartCard, StoryCard, SuggestedDetails, decide, defaultTab, type Decision, type OutputKind } from "./sections";
 import { activeSession, sessionCounts, sessionState } from "@/lib/sessionView";
 import { VoiceBar } from "./VoiceBar";
-import { Button, Hint } from "./ui";
+import { Hint } from "./ui";
 import { ShootSheet } from "./ShootSheet";
 import { BACK } from "./PageMotion";
 import { usePresence } from "./usePresence";
@@ -100,6 +101,16 @@ function replaceInDraft(project: Project, kind: DraftKind, from: string, to: str
   return null;
 }
 
+/**
+ * How a reply shows in the voice bar: working (…), not done (couldn't,
+ * isn't, first…), or done. The words themselves go to screen readers only.
+ */
+function toneOf(line: string): "ok" | "miss" | "working" {
+  if (/…$/.test(line)) return "working";
+  if (/\b(couldn't|can't|isn't|aren't|didn't|nothing|first|needs a tap|already|not written|which|what isn't|try)\b/i.test(line)) return "miss";
+  return "ok";
+}
+
 /** What each section needs from the workspace. */
 export interface WorkspaceActions {
   /** Change the project on screen now and save it shortly afterwards. */
@@ -150,15 +161,24 @@ export function Workspace() {
   /** The draft tab on screen; null until chosen, which shows the first draft waiting. */
   const [tab, setTab] = useState<OutputKind | null>(null);
   /** A command that was heard, shown with a moment to undo before it acts. */
-  const [heard, setHeard] = useState<{ text: string; line: string; run: (() => Promise<void>) | null } | null>(null);
+  const [heard, setHeardState] = useState<{ text: string; line: string; run: (() => Promise<void>) | null; key: number } | null>(null);
+  const heardKey = useRef(0);
+  /** Shown as a colour in the voice bar, not as text; the words go to screen readers. Clears itself. */
+  const setHeard = useCallback((value: { text: string; line: string; run: (() => Promise<void>) | null } | null) => {
+    heardKey.current += 1;
+    setHeardState(value ? { ...value, key: heardKey.current } : null);
+  }, []);
   const heardTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Messages rise in and sink away; while one leaves, its last words stay on it.
   const errorBox = usePresence(error !== null, 280);
   const [shownError, setShownError] = useState(error);
   if (error !== null && error !== shownError) setShownError(error);
-  const heardBox = usePresence(heard !== null, 280);
-  const [shownHeard, setShownHeard] = useState(heard);
-  if (heard !== null && heard !== shownHeard) setShownHeard(heard);
+  // A signal without anything waiting fades after a moment.
+  useEffect(() => {
+    if (!heard || heard.run) return;
+    const timer = setTimeout(() => setHeardState((h) => (h?.key === heard.key ? null : h)), 2600);
+    return () => clearTimeout(timer);
+  }, [heard]);
   const nameInput = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const loaded = project !== null;
@@ -576,6 +596,18 @@ export function Workspace() {
       case "new":
       case "open":
         return say("Go back to your shoots to start or open another one.");
+      case "write-one": {
+        const target = action.kind as DraftKind;
+        if (project[target]) return say(`That's already written. Say “write it again” to start over.`);
+        if (target !== "narrative") setTab(target);
+        say("Writing…");
+        return void generate(target);
+      }
+      case "press": {
+        const pressed = pressButton(action.label);
+        if (pressed.ok) return say(`Pressed ${pressed.label}.`);
+        return say(pressed.reason === "danger" ? "Deleting or removing needs a tap, to be safe." : `I couldn't find a “${action.label}” button.`);
+      }
       case "write":
         if (project.carousel || project.blog) return say("Your posts are already written. Say “write it again” to start over.");
         say("Writing your posts…");
@@ -774,42 +806,23 @@ export function Workspace() {
       )}
       <ExportBar project={project} actions={actions} />
 
-      {heardBox.mounted && shownHeard && (
-        <div
-          className={`${heardBox.leaving ? "cc-sink pointer-events-none" : "cc-rise"} glass sticky bottom-20 z-10 rounded-2xl p-3 sm:p-4`}
-          role="status"
-          aria-live="polite"
-        >
-          <p className="text-xs text-stone-500">Heard: “{shownHeard.text}”</p>
-          <p className="mt-1 text-sm font-medium text-stone-900">{shownHeard.line}</p>
-          {shownHeard.run ? (
-            <>
-              <div className="mt-2 h-1 overflow-hidden rounded-full bg-violet-100">
-                <div className="h-full origin-left animate-[shrink_4s_linear_forwards] rounded-full bg-violet-500" />
-              </div>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <Button onClick={clearHeard}>Undo</Button>
-                <Button
-                  variant="quiet"
-                  onClick={() => {
-                    const run = shownHeard.run;
-                    clearHeard();
-                    void run?.();
-                  }}
-                >
-                  Do it now
-                </Button>
-              </div>
-            </>
-          ) : (
-            <Button variant="quiet" className="cc-rise mt-1" onClick={clearHeard}>
-              OK
-            </Button>
-          )}
-        </div>
-      )}
-
-      <VoiceBar projectId={project.id} provider={transcription} disabled={busy !== null} onCommand={handleCommand} />
+      <VoiceBar
+        projectId={project.id}
+        provider={transcription}
+        disabled={busy !== null}
+        onCommand={handleCommand}
+        signal={
+          heard
+            ? {
+                key: heard.key,
+                tone: heard.run ? "pending" : toneOf(heard.line),
+                label: heard.line,
+                pendingMs: UNDO_MS,
+                onUndo: heard.run ? clearHeard : undefined,
+              }
+            : null
+        }
+      />
 
       <ShootSheet
         open={sheetOpen}

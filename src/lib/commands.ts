@@ -166,6 +166,8 @@ export type Action =
   | { type: "new"; name: string }
   | { type: "open"; name: string }
   | { type: "write" }
+  | { type: "write-one"; kind: CommandTarget }
+  | { type: "press"; label: string }
   | { type: "confirm"; phrase: string | null }
   | { type: "dismiss"; phrase: string }
   | { type: "add-suggestions" }
@@ -185,6 +187,10 @@ export function parseAction(input: string, where: "home" | "shoot"): Action | nu
   const feedback = /^(?:send )?feedback[:,]?\s+(.+)$/i.exec(raw);
   if (feedback) return { type: "feedback", text: feedback[1].trim() };
 
+  // "Press Looks good", "tap Edit the caption": any button on screen, by its name.
+  const pressed = /^(?:press|click|tap|hit|push|select|choose)\s+(?:on\s+)?(?:the\s+)?(.+?)(?:\s+button)?$/i.exec(raw);
+  if (pressed) return { type: "press", label: unquote(pressed[1]) };
+
   if (where === "home") {
     const created = /^(?:new shoot|start (?:a )?(?:new )?shoot|make (?:a )?(?:new )?shoot)[,:]?\s*(?:called |for |named )?(.+)$/i.exec(raw);
     if (created) return { type: "new", name: unquote(created[1]) };
@@ -194,6 +200,12 @@ export function parseAction(input: string, where: "home" | "shoot"): Action | nu
   }
 
   if (/^(?:write|start writing)\s+(?:my|the)\s+posts?$|^write them$/.test(text)) return { type: "write" };
+  const one = /^(?:please\s+)?(?:write|make|create|generate|do|draft)\s+(?:me\s+)?(?:the|a|my|an)?\s*(tik ?tok|reels?|video|script|blog|social|instagram|insta|carousel|caption|story|narrative)\b/.exec(text);
+  if (one) {
+    const word = one[1];
+    const kind: CommandTarget = /tik|reel|video|script/.test(word) ? "reel" : word === "blog" ? "blog" : /story|narrative/.test(word) ? "narrative" : "carousel";
+    return { type: "write-one", kind };
+  }
   if (/^(?:they'?re|those are|all of them are|all|both are|everything'?s?)\s+(?:right|correct|true|fine)$/.test(text)) return { type: "confirm", phrase: null };
   const confirmed = /^(.+?)\s+(?:is|are)\s+(?:right|correct|true|a real (?:name|fact))$/i.exec(raw);
   if (confirmed && !/^(?:that|this|it|the (?:writing|photos?|caption|post))$/i.test(confirmed[1].trim())) {
