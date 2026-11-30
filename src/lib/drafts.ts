@@ -27,10 +27,16 @@ export function blogContent(b: BlogContent): BlogContent {
  * Enough to write from: a confirmed detail, a note, or the photographer's own
  * words in Lightroom (a caption, title or keyword on a photo from a session).
  */
+/**
+ * Whether there are any of the photographer's own words to write from: a
+ * detail, a note, who is in a photo, or their Lightroom captions. Photos
+ * alone are not enough: posts would only describe what is visible.
+ */
 export function hasMaterial(project: Project): boolean {
   return (
     project.details.some((d) => d.value.trim()) ||
     project.notes.some((n) => n.text.trim()) ||
+    project.photos.some((p) => p.description.trim()) ||
     (project.sessions ?? []).some((s) => s.photos.some((p) => p.caption || p.title || p.keywords.length))
   );
 }

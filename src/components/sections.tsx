@@ -768,13 +768,26 @@ function writingStep(actions: WorkspaceActions): { what: string; step: number } 
  */
 export function StartCard({ project, actions, onOpenSheet }: SectionProps & { onOpenSheet: () => void }) {
   const ready = hasMaterial(project);
+  // Photos in, but none of the photographer's own words yet: ask for one line, right here.
+  const [line, setLine] = useState("");
+  const [lineId] = useState(() => crypto.randomUUID());
+  const photos = project.photos.length;
+  const writeWithLine = () => {
+    const text = line.trim();
+    if (!text) return;
+    const notes = [...project.notes.filter((n) => n.text.trim()), { id: lineId, text, source: "manual" as const }];
+    actions.edit({ notes: notes.map(({ id, text: t }) => ({ id, text: t })) }, (draft) => {
+      draft.notes = notes;
+    });
+    void actions.writePosts();
+  };
   const writing = actions.writingPosts || (actions.busy?.startsWith("generate:") ?? false);
   const { what, step } = writingStep(actions);
   return (
     <section
       className="glass rounded-2xl p-4 sm:p-5"
       aria-label="Your posts"
-      data-guide={ready || writing ? "write-posts" : undefined}
+      data-guide={ready || writing || photos > 0 ? "write-posts" : undefined}
     >
       {writing ? (
         <div className="cc-rise space-y-2">
@@ -799,6 +812,34 @@ export function StartCard({ project, actions, onOpenSheet }: SectionProps & { on
             </Button>
             <Button variant="quiet" onClick={onOpenSheet}>
               <PhotoStackIcon /> Add more first
+            </Button>
+          </div>
+        </div>
+      ) : photos > 0 ? (
+        <div className="cc-rise space-y-3">
+          <CompanionLine>
+            <b className="font-medium text-violet-700">
+              {photos} {photos === 1 ? "photo" : "photos"} in.
+            </b>{" "}
+            Now one line about the shoot, and I&apos;ll write your posts.
+          </CompanionLine>
+          <label htmlFor="start-line" className="sr-only">
+            One line about the shoot
+          </label>
+          <GrowingTextarea
+            id="start-line"
+            className={`${inputClass} min-h-14`}
+            placeholder="Who it was for, where, or a moment you loved. For example: Maya and Jordan's garden wedding; the rain stopped just in time for the vows."
+            value={line}
+            maxLength={4000}
+            onChange={(event) => setLine(event.target.value)}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="primary" disabled={actions.busy !== null || !line.trim()} onClick={writeWithLine}>
+              Write my posts
+            </Button>
+            <Button variant="quiet" onClick={onOpenSheet}>
+              <PhotoStackIcon /> Photos and notes
             </Button>
           </div>
         </div>

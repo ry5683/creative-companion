@@ -187,7 +187,7 @@ export async function loadImages(project: Project): Promise<AIImage[]> {
 function checkPreconditions(project: Project, kind: DraftKind, force: boolean): void {
   const hasContext = hasMaterial(project);
   if (!hasContext) {
-    throw badRequest("Add at least one confirmed detail or creative note first.", "NO_CONTEXT");
+    throw badRequest("Add a line about the shoot first: who it was for, where, or a moment you loved.", "NO_CONTEXT");
   }
   if (kind !== "narrative") {
     // Drafts are written straight from the story; the photographer checks the
