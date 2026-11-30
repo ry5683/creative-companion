@@ -104,8 +104,8 @@ export function ProjectList() {
   const setHeard = (line: string, tone: VoiceSignal["tone"]) => {
     signalKey.current += 1;
     const key = signalKey.current;
-    setSignal({ key, tone, label: line });
-    if (tone !== "working") setTimeout(() => setSignal((s) => (s?.key === key ? null : s)), 2600);
+    setSignal({ key, tone, label: line, onDismiss: () => setSignal((s) => (s?.key === key ? null : s)) });
+    if (tone !== "working") setTimeout(() => setSignal((s) => (s?.key === key ? null : s)), tone === "miss" ? 5000 : 2600);
   };
   async function onCommand(text: string) {
     const action = parseAction(text, "home");
@@ -124,7 +124,7 @@ export function ProjectList() {
     if (action?.type === "type") {
       return typeInto(action.text) ? setHeard("Typed.", "ok") : setHeard("Click into a box first, then say “type” and the words.", "miss");
     }
-    if (!action) return setHeard(`I heard “${text}”. Try “new shoot, Maya and Jordan” or “open Maya and Jordan”.`, "miss");
+    if (!action) return setHeard("Didn't catch that. Try “new shoot, …” or “open …”.", "miss");
     if (action.type === "press") {
       const pressed = pressButton(action.label);
       return setHeard(pressed.ok ? `Pressed ${pressed.label}.` : "I couldn't press that.", pressed.ok ? "ok" : "miss");
@@ -142,7 +142,7 @@ export function ProjectList() {
     }
     if (action.type === "open") {
       const match = matchProject(action.name, projects ?? []);
-      if (!match) return setHeard(`I couldn't find a shoot called “${action.name}”.`, "miss");
+      if (!match) return setHeard(`No shoot called “${action.name}”.`, "miss");
       setHeard(`Opening “${match.name}”…`, "working");
       router.push(`/projects/${match.id}`, { transitionTypes: FORWARD });
       return;

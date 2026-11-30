@@ -37,6 +37,8 @@ export type VoiceSignal = {
   pendingMs?: number;
   /** For "pending": stop it before it acts. */
   onUndo?: () => void;
+  /** For "miss": put the bar back to normal straight away. */
+  onDismiss?: () => void;
 };
 
 /** Quieter than this (0 to 1) counts as silence. */
@@ -346,7 +348,18 @@ export function VoiceBar({
             </span>
           )}
         </button>
-        {listening ? (
+        {signal?.tone === "miss" ? (
+          // Why it didn't work, in the bar itself, for a moment; tap to type instead.
+          <button
+            key={`why-${signal.key}`}
+            type="button"
+            className="cc-rise min-w-0 flex-1 truncate text-left text-sm text-[var(--signal-miss)]"
+            title={signal.label}
+            onClick={() => signal.onDismiss?.()}
+          >
+            {signal.label}
+          </button>
+        ) : listening ? (
           <p key="listening" className="cc-rise flex flex-1 items-center gap-2 text-sm text-stone-800" role="status">
             <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-red-600" aria-hidden />
             {keep ? "Listening… just talk" : "Listening… stops when you do"}
