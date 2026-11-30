@@ -107,7 +107,7 @@ function replaceInDraft(project: Project, kind: DraftKind, from: string, to: str
  */
 function toneOf(line: string): "ok" | "miss" | "working" {
   if (/…$/.test(line)) return "working";
-  if (/\b(couldn't|can't|isn't|aren't|didn't|nothing|first|needs a tap|already|not written|which|what isn't|try)\b/i.test(line)) return "miss";
+  if (/^no\b|\b(couldn't|can't|isn't|aren't|didn't|nothing|first|needs? a tap|already|not written|which|what isn't|try)\b/i.test(line)) return "miss";
   return "ok";
 }
 
@@ -176,7 +176,8 @@ export function Workspace() {
   // A signal without anything waiting fades after a moment.
   useEffect(() => {
     if (!heard || heard.run) return;
-    const timer = setTimeout(() => setHeardState((h) => (h?.key === heard.key ? null : h)), 2600);
+    // A "couldn't" shows its reason in the bar, so it stays long enough to read.
+    const timer = setTimeout(() => setHeardState((h) => (h?.key === heard.key ? null : h)), toneOf(heard.line) === "miss" ? 5000 : 2600);
     return () => clearTimeout(timer);
   }, [heard]);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -556,7 +557,7 @@ export function Workspace() {
       if (pressed.ok) return setHeard({ text, line: `Pressed ${pressed.label}.`, run: null });
     }
     if (!command) {
-      setHeard({ text, line: "I didn't catch a yes or no. Try “yes to the writing, no to the photos”.", run: null });
+      setHeard({ text, line: "Didn't catch that. Try “looks good” or a button's name.", run: null });
       return;
     }
     const target =
@@ -605,7 +606,7 @@ export function Workspace() {
         return say("Go back to your shoots to start or open another one.");
       case "write-one": {
         const target = action.kind as DraftKind;
-        if (project[target]) return say(`That's already written. Say “write it again” to start over.`);
+        if (project[target]) return say(`Already written. Say “write it again”.`);
         if (target !== "narrative") setTab(target);
         say("Writing…");
         return void generate(target);
@@ -620,7 +621,7 @@ export function Workspace() {
         say("Going back to your shoots…");
         return router.push("/", { transitionTypes: BACK });
       case "type":
-        return say(typeInto(action.text) ? "Typed." : "Click into a box first, then say “type” and the words.");
+        return say(typeInto(action.text) ? "Typed." : "Click a box first, then say “type …”.");
       case "note": {
         const notes = [...project.notes.filter((n) => n.text.trim()), { id: crypto.randomUUID(), text: action.text, source: "manual" as const }];
         edit({ notes: notes.map(({ id: n, text: t }) => ({ id: n, text: t })) }, (p) => {
@@ -631,10 +632,10 @@ export function Workspace() {
       case "press": {
         const pressed = pressButton(action.label);
         if (pressed.ok) return say(`Pressed ${pressed.label}.`);
-        return say(pressed.reason === "danger" ? "Deleting or removing needs a tap, to be safe." : `I couldn't find a “${action.label}” button.`);
+        return say(pressed.reason === "danger" ? "Delete and remove need a tap." : `No “${action.label}” button here.`);
       }
       case "write":
-        if (project.carousel || project.blog) return say("Your posts are already written. Say “write it again” to start over.");
+        if (project.carousel || project.blog) return say("Already written. Say “write it again”.");
         say("Writing your posts…");
         return void writePosts();
       case "confirm":
@@ -679,7 +680,7 @@ export function Workspace() {
         return say(`Changed “${action.from}” to “${action.to}”.`);
       }
       case "qr":
-        if (!project.carousel?.approved) return say("Approve the social post first: say “looks good”.");
+        if (!project.carousel?.approved) return say("Approve the post first: say “looks good”.");
         setTab("carousel");
         setTimeout(() => window.dispatchEvent(new Event(SHOW_QR_EVENT)), 400);
         return say("Making your QR code…");
@@ -844,6 +845,7 @@ export function Workspace() {
                 label: heard.line,
                 pendingMs: UNDO_MS,
                 onUndo: heard.run ? clearHeard : undefined,
+                onDismiss: clearHeard,
               }
             : null
         }
