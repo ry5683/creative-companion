@@ -212,6 +212,9 @@ export function ContextSection({ project, actions }: SectionProps) {
                     setDetails(project.details.map((d) => (d.id === detail.id ? { ...d, value: event.target.value } : d)))
                   }
                 />
+                {detail.source === "lightroom" && (
+                  <span className="shrink-0 text-xs text-stone-500 sm:self-center">From Lightroom</span>
+                )}
                 </div>
                 <Button
                   variant="quiet"
@@ -793,6 +796,68 @@ function ReviewCard({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Facts found in the photographer's notes (Venue, Date, Client…), offered
+ * as one-tap details. Nothing is a confirmed detail until Add is tapped.
+ */
+const NO_SUGGESTIONS: NonNullable<Project["suggestedDetails"]> = [];
+
+export function SuggestedDetails({ project, actions }: SectionProps) {
+  // A stable empty list: a new [] each render would make the list hook re-render forever.
+  const list = project.suggestedDetails ?? NO_SUGGESTIONS;
+  const rows = useLeavingList(list, (d) => d.id);
+  const box = usePresence(list.length > 0, 280);
+  if (!box.mounted || rows.length === 0) return null;
+  const without = (id: string) => list.filter((d) => d.id !== id);
+  const add = (item: (typeof list)[number]) => {
+    const details = [...project.details, { id: crypto.randomUUID(), label: item.label, value: item.value, source: "conversation" as const }];
+    const rest = without(item.id);
+    actions.edit(
+      { details: details.map(({ id, label, value }) => ({ id, label, value })), suggestedDetails: rest },
+      (draft) => {
+        draft.details = details;
+        draft.suggestedDetails = rest;
+      },
+    );
+  };
+  const dismiss = (item: (typeof list)[number]) => {
+    const rest = without(item.id);
+    const dismissedSuggestions = [...(project.dismissedSuggestions ?? []), item.value];
+    actions.edit({ suggestedDetails: rest, dismissedSuggestions }, (draft) => {
+      draft.suggestedDetails = rest;
+      draft.dismissedSuggestions = dismissedSuggestions;
+    });
+  };
+  return (
+    <section
+      aria-label="Details from your notes"
+      className={`${box.leaving ? "cc-sink" : "cc-rise"} glass rounded-2xl p-3 sm:p-4`}
+    >
+      <CompanionLine>
+        <b className="font-medium text-violet-700">From your notes.</b> Add these as details?
+      </CompanionLine>
+      <ul className="mt-3 space-y-2">
+        {rows.map(({ item, key, leaving }) => (
+          <li
+            key={key}
+            className={`${leaving ? "cc-sink pointer-events-none" : "cc-rise"} flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-surface px-3 py-2`}
+          >
+            <span className="min-w-0 flex-1 text-sm text-stone-800">
+              <span className="text-stone-500">{item.label}:</span> <span className="font-medium">{item.value}</span>
+            </span>
+            <Button onClick={() => add(item)}>
+              <CheckIcon className="h-4 w-4" /> Add
+            </Button>
+            <Button variant="quiet" aria-label={`Don't add ${item.label}`} onClick={() => dismiss(item)}>
+              Not right
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

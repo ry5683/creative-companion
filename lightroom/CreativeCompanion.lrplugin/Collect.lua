@@ -34,6 +34,28 @@ function Collect.worthSending(photo)
   return pick == 1 or (number(photo:getRawMetadata("rating"), 0) >= 4)
 end
 
+--- A metadata field, or nil when this Lightroom version doesn't have it.
+local function field(photo, key, raw)
+  local ok, value = pcall(function()
+    if raw then return photo:getRawMetadata(key) end
+    return photo:getFormattedMetadata(key)
+  end)
+  if ok and value ~= nil and value ~= "" then return value end
+  return nil
+end
+
+--- When it was taken and the place the photographer typed in. Never GPS.
+local function place(photo)
+  local p = {
+    venue = field(photo, "location"),
+    city = field(photo, "city"),
+    region = field(photo, "stateProvince"),
+    country = field(photo, "country"),
+  }
+  if p.venue or p.city or p.region or p.country then return p end
+  return nil
+end
+
 --- One photo as the companion expects it.
 function Collect.describe(photo, seconds)
   local keywords = {}
@@ -53,6 +75,8 @@ function Collect.describe(photo, seconds)
     title = photo:getFormattedMetadata("title") or "",
     edits = Collect.edits(photo),
     seconds = seconds or 0,
+    taken = tonumber(field(photo, "dateTimeOriginal", true)),
+    place = place(photo),
   }
 end
 
