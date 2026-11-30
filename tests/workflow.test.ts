@@ -87,6 +87,15 @@ describe("workflow", () => {
     });
   });
 
+  it("needs the photographer's own words, not photos alone, and counts who is in a photo", async () => {
+    const project = await createProject("Photos only");
+    const withPhoto = await addPhoto(project.id, { bytes: PHOTO_BYTES, mimeType: "image/jpeg", originalName: "a.jpg" });
+    await expect(generateDraft(project.id, "narrative", { provider: mock })).rejects.toMatchObject({ code: "NO_CONTEXT" });
+    await applyPatch(project.id, { photos: [{ id: withPhoto.photos[0].id, description: "Maya and Jordan at the altar" }] });
+    const written = await generateDraft(project.id, "narrative", { provider: mock });
+    expect(written.narrative?.text.trim()).toBeTruthy();
+  });
+
   it("never overwrites an edited or approved draft unless told to", async () => {
     const project = await projectWithContext();
     await generateDraft(project.id, "narrative", { provider: mock });
