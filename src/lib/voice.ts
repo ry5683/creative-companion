@@ -1,7 +1,7 @@
 import { badRequest } from "./errors";
 import { getSettings } from "./settings";
 import { isHosted } from "./storage";
-import { getProject } from "./store";
+import { getProject, listProjects } from "./store";
 import {
   getTranscriptionProvider,
   type TranscriptionProvider,
@@ -58,18 +58,21 @@ export interface TranscriptForReview {
 }
 
 export async function transcribeAudio(
-  projectId: string,
+  /** null for a command said outside a shoot (the home page): shoot names help it hear them. */
+  projectId: string | null,
   file: { bytes: Buffer; mimeType: string },
   options: { provider?: TranscriptionProvider } = {},
 ): Promise<TranscriptForReview> {
-  const project = await getProject(projectId);
+  const project = projectId ? await getProject(projectId) : null;
   const mimeType = baseMimeType(file.mimeType);
   if (!AUDIO_TYPES.has(mimeType)) throw badRequest("That recording format is not supported.");
   if (file.bytes.length === 0) throw badRequest("The recording is empty. Try recording again.", "EMPTY_RECORDING");
   if (file.bytes.length > maxAudioBytes()) throw badRequest(audioTooLarge());
 
   const provider = options.provider ?? (await getTranscriptionProvider((await getSettings()).transcription));
-  const keyterms = buildKeyterms(project);
+  const keyterms = project
+    ? buildKeyterms(project)
+    : (await listProjects()).flatMap((p) => p.name.split(/[,&]|\band\b/i).map((w) => w.trim())).filter(Boolean).slice(0, 50);
   const result = await provider.transcribe({
     bytes: file.bytes,
     mimeType,

@@ -28,13 +28,23 @@ type Stage = "idle" | "notice" | "starting" | "recording" | "transcribing";
  * nothing is recorded until the microphone is tapped, and a red dot shows
  * while it listens.
  */
+/** Quieter than this (0 to 1) counts as silence. */
+const SILENCE_LEVEL = 0.02;
+/** After speaking, this long a pause ends the command. */
+const PAUSE_MS = 1300;
+/** In keep-listening mode, nothing said for this long starts a fresh recording, so no long silent audio is sent. */
+const IDLE_RESTART_MS = 12000;
+
 export function VoiceBar({
   projectId,
   provider,
   disabled,
   onCommand,
+  placeholder = "Say or type: yes to the writing, no to the photos",
 }: {
-  projectId: string;
+  /** The shoot the command is about; none on the home page. */
+  projectId?: string;
+  placeholder?: string;
   /** "whisper", "elevenlabs", "mock", or null while unknown. */
   provider: string | null;
   disabled: boolean;
@@ -49,6 +59,14 @@ export function VoiceBar({
   const [shownError, setShownError] = useState(error);
   if (error !== null && error !== shownError) setShownError(error);
   const [seconds, setSeconds] = useState(0);
+  /** Keep listening: start again after each command, until switched off. Never on by itself. */
+  const [keep, setKeep] = useState(false);
+  const keepRef = useRef(false);
+  useEffect(() => {
+    keepRef.current = keep;
+  }, [keep]);
+  /** Set when a recording was only silence, so it is dropped rather than sent. */
+  const silentOnly = useRef(false);
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const chunks = useRef<Blob[]>([]);
@@ -67,21 +85,63 @@ export function VoiceBar({
       try {
         const form = new FormData();
         form.append("audio", audio, "command.webm");
-        const { transcript } = await api<{ transcript: { text: string } }>(`/api/projects/${projectId}/transcribe`, {
+        const where = projectId ? `/api/projects/${projectId}/transcribe` : "/api/transcribe";
+        const { transcript } = await api<{ transcript: { text: string } }>(where, {
           method: "POST",
           body: form,
         });
         const text = transcript.text.trim();
         if (text) onCommand(text, "voice");
-        else setError("I didn't hear anything. Try again, or type it.");
+        else if (!keepRef.current) setError("I didn't hear anything. Try again, or type it.");
       } catch (cause) {
-        setError((cause as Error).message);
+        if (!keepRef.current) setError((cause as Error).message);
       } finally {
         setStage("idle");
       }
     },
     [projectId, onCommand],
   );
+
+  /**
+   * Ends the recording when the photographer stops talking, so there is no
+   * second tap. A recording that was only silence is dropped, not sent.
+   */
+  const watchForPause = (media: MediaStream, active: MediaRecorder) => {
+    let context: AudioContext;
+    try {
+      context = new AudioContext();
+    } catch {
+      return; // No level meter here: tap to stop, as before.
+    }
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 1024;
+    context.createMediaStreamSource(media).connect(analyser);
+    const samples = new Float32Array(analyser.fftSize);
+    const startedAt = performance.now();
+    let heard = false;
+    let quietSince = performance.now();
+    const timer = setInterval(() => {
+      if (active.state === "inactive") {
+        clearInterval(timer);
+        void context.close();
+        return;
+      }
+      analyser.getFloatTimeDomainData(samples);
+      let sum = 0;
+      for (const v of samples) sum += v * v;
+      const level = Math.sqrt(sum / samples.length);
+      const now = performance.now();
+      if (level > SILENCE_LEVEL) {
+        heard = true;
+        quietSince = now;
+      } else if (heard && now - quietSince > PAUSE_MS) {
+        active.stop();
+      } else if (!heard && keepRef.current && now - startedAt > IDLE_RESTART_MS) {
+        silentOnly.current = true;
+        active.stop();
+      }
+    }, 100);
+  };
 
   const start = useCallback(async () => {
     setError(null);
@@ -104,9 +164,12 @@ export function VoiceBar({
         const audio = new Blob(chunks.current, { type: active.mimeType || type || "audio/webm" });
         chunks.current = [];
         release();
-        if (audio.size > 0) void transcribe(audio);
+        const dropped = silentOnly.current;
+        silentOnly.current = false;
+        if (audio.size > 0 && !dropped) void transcribe(audio);
         else setStage("idle");
       };
+      watchForPause(media, active);
       setSeconds(0);
       active.start(500);
       setStage("recording");
@@ -116,6 +179,13 @@ export function VoiceBar({
       setStage("idle");
     }
   }, [release, transcribe]);
+
+  // Keep listening: once a command is handled, listen again.
+  useEffect(() => {
+    if (!keep || stage !== "idle" || disabled) return;
+    const timer = setTimeout(() => void start(), 600);
+    return () => clearTimeout(timer);
+  }, [keep, stage, disabled, start]);
 
   const stop = useCallback(() => {
     const active = recorder.current;
@@ -133,7 +203,10 @@ export function VoiceBar({
   }, [stage, seconds, stop]);
 
   const tapMic = () => {
-    if (stage === "recording") return stop();
+    if (stage === "recording") {
+      setKeep(false);
+      return stop();
+    }
     if (provider === "elevenlabs" && !noticeAccepted()) return setStage("notice");
     void start();
   };
@@ -197,6 +270,22 @@ export function VoiceBar({
       <form onSubmit={submit} className="glass flex items-center gap-2 rounded-2xl p-1.5 pl-1.5">
         <button
           type="button"
+          role="switch"
+          aria-checked={keep}
+          onClick={() => {
+            const next = !keep;
+            setKeep(next);
+            if (!next) stop();
+            else if (provider === "elevenlabs" && !noticeAccepted()) setStage("notice");
+          }}
+          disabled={disabled}
+          title={keep ? "Stop listening" : "Keep listening: no need to tap before each command"}
+          className={`order-last shrink-0 rounded-md px-2 text-xs font-medium ${keep ? "text-red-700" : "text-stone-500 hover:text-stone-800"}`}
+        >
+          {keep ? "● Listening on" : "Keep listening"}
+        </button>
+        <button
+          type="button"
           onClick={tapMic}
           disabled={disabled || busy}
           aria-pressed={listening}
@@ -217,7 +306,7 @@ export function VoiceBar({
         {listening ? (
           <p key="listening" className="cc-rise flex flex-1 items-center gap-2 text-sm text-stone-800" role="status">
             <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-red-600" aria-hidden />
-            Listening… tap to stop ({MAX_COMMAND_SECONDS - seconds}s)
+            {keep ? "Listening… just talk" : "Listening… stops when you do"}
           </p>
         ) : busy ? (
           <p key={stage} className="cc-rise flex-1 text-sm text-stone-600" role="status">
@@ -232,7 +321,7 @@ export function VoiceBar({
               id="command"
               key="command"
               className="cc-appear-now min-w-0 flex-1 bg-transparent px-1 text-base text-stone-900 placeholder:text-stone-500 focus:outline-none sm:text-sm"
-              placeholder="Say or type: yes to the writing, no to the photos"
+              placeholder={placeholder}
               value={typed}
               maxLength={300}
               disabled={disabled}

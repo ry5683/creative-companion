@@ -4,7 +4,7 @@ import { ViewTransition, startTransition, useEffect, useLayoutEffect, useMemo, u
 import { api, copyText, downloadText, jsonRequest, resizeImage } from "@/lib/client";
 import { verdicts } from "@/lib/components";
 import { keyContextFromEvent, verdictKey } from "@/lib/verdictKeys";
-import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, hasMaterial, isStale, reelToText } from "@/lib/drafts";
+import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, checkTextOf, hasMaterial, isStale, reelToText } from "@/lib/drafts";
 import { minutesBetween } from "@/lib/recording";
 import type { DraftKind, NoteTranscription, Project, ReelContent, ReelShot } from "@/lib/types";
 import { contextOf, findUnconfirmedInProject, type Flag } from "@/lib/verify";
@@ -1483,18 +1483,7 @@ function DraftBody({
   const draft = project[kind];
   const [suggesting, setSuggesting] = useState(false);
   const tab = DRAFT_TABS.find((t) => t.kind === kind)!;
-  const checkText = useMemo(() => {
-    if (kind === "carousel" && project.carousel) {
-      const c = project.carousel;
-      return [c.concept, ...c.slides.map((s) => s.caption), c.postCaption].join("\n");
-    }
-    if (kind === "blog" && project.blog) return `# ${project.blog.title}\n${project.blog.body}`;
-    if (kind === "reel" && project.reel) {
-      const r = project.reel;
-      return [r.hook, ...r.shots.flatMap((s) => [s.text, s.voiceover]), r.caption].join("\n");
-    }
-    return "";
-  }, [project, kind]);
+  const checkText = useMemo(() => checkTextOf(project, kind), [project, kind]);
   const flags = useMemo(() => (checkText ? findUnconfirmedInProject(project, checkText) : []), [project, checkText]);
 
   if (actions.busy === `generate:${kind}`) return <Writing what={tab.noun} />;
