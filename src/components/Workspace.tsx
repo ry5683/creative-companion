@@ -5,13 +5,13 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, jsonRequest } from "@/lib/client";
 import { BACKGROUND_HEADER, reportActivity } from "@/lib/idle";
-import { isEdited } from "@/lib/drafts";
+import { hasMaterial, isEdited } from "@/lib/drafts";
 import type { Creator, DraftKind, NoteTranscription, Preference, Project } from "@/lib/types";
 import { ChevronLeftIcon, DeleteIcon, EditIcon, FollowIcon, PhotoStackIcon, TimelineIcon } from "./icons";
 import { FramedSteps, LearningMark, Menu } from "./brand";
 import { describeCommand, parseCommand, parseNaming } from "@/lib/commands";
 import { verdicts } from "@/lib/components";
-import { DraftTabs, ExportBar, StartCard, StoryCard, decide, defaultTab, type Decision, type OutputKind } from "./sections";
+import { DraftTabs, ExportBar, StartCard, StoryCard, SuggestedDetails, decide, defaultTab, type Decision, type OutputKind } from "./sections";
 import { activeSession, sessionCounts, sessionState } from "@/lib/sessionView";
 import { VoiceBar } from "./VoiceBar";
 import { Button, Hint } from "./ui";
@@ -26,6 +26,8 @@ export type Patch = {
   notes?: { id: string; text: string; source?: "voice"; transcription?: NoteTranscription }[];
   photos?: { id: string; description: string }[];
   ignoredFlags?: string[];
+  suggestedDetails?: { id: string; label: string; value: string }[];
+  dismissedSuggestions?: string[];
   exported?: true;
   narrative?: { text?: string; approved?: boolean };
   reel?: {
@@ -242,6 +244,24 @@ export function Workspace() {
     return () => clearTimeout(timer);
   }, [peopleKey, hasEditorPhotos, id]);
 
+  // Facts in the notes (venue, date…) offered as one-tap details, once the
+  // notes have settled. No AI call on the server unless the notes changed.
+  const notesKey = project ? project.notes.map((n) => n.text.trim()).join("\n") : "";
+  useEffect(() => {
+    if (!notesKey) return;
+    const timer = setTimeout(() => {
+      api<{ project: Project }>(`/api/projects/${id}/suggest-details`, {
+        method: "POST",
+        headers: { [BACKGROUND_HEADER]: "1" },
+      })
+        .then((result) => {
+          if (!pending.current && !busyRef.current) setProject(result.project);
+        })
+        .catch(() => undefined);
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [notesKey, id]);
+
   // A heard command never acts after the page is left.
   useEffect(
     () => () => {
@@ -356,6 +376,23 @@ export function Workspace() {
       setWritingPosts(false);
     }
   }, [generate]);
+
+  // When a Lightroom or Resolve session has ended and there is something to
+  // write from, the posts write themselves: no button to press. Once per visit.
+  const autoWrote = useRef(false);
+  const canAutoWrite =
+    !!project &&
+    !project.carousel &&
+    !project.blog &&
+    project.photos.length > 0 &&
+    hasMaterial(project) &&
+    (project.sessions ?? []).some((s) => s.endedAt) &&
+    !following;
+  useEffect(() => {
+    if (!canAutoWrite || autoWrote.current || busy !== null || writingPosts) return;
+    autoWrote.current = true;
+    void writePosts();
+  }, [canAutoWrite, busy, writingPosts, writePosts]);
 
   const [lessons, setLessons] = useState<Partial<Record<DraftKind, Preference>>>({});
 
@@ -598,6 +635,7 @@ export function Workspace() {
 
       <LightroomBanner project={project} />
 
+      <SuggestedDetails project={project} actions={actions} />
       {project.carousel || project.blog ? (
         <>
           <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} />

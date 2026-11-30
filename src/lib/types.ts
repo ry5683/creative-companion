@@ -4,7 +4,7 @@
  * Resolve) would add their own values here without changing the rest of the
  * model.
  */
-export type ContextSource = "manual" | "voice" | "conversation";
+export type ContextSource = "manual" | "voice" | "conversation" | "lightroom";
 
 /** One word or non-speech sound from a transcription, with its timing. */
 export interface TranscriptToken {
@@ -87,6 +87,10 @@ export interface LightroomPhoto {
   title: string;
   /** A short summary of the edit, such as "warmer, brighter, cropped". */
   edits: string;
+  /** When it was taken (ISO date and time), from the camera, via Lightroom. */
+  takenAt?: string;
+  /** Location fields the photographer filled in Lightroom (never GPS). */
+  place?: { venue?: string; city?: string; region?: string; country?: string };
   /** Seconds it was selected while the session ran. */
   seconds: number;
 }
@@ -219,6 +223,14 @@ export interface Project {
    * They silence the flag but are never sent to the AI.
    */
   ignoredFlags?: string[];
+  /** Facts found in the notes, offered for one-tap confirming (see lib/suggestDetails). */
+  suggestedDetails?: { id: string; label: string; value: string }[];
+  /** Suggested values the photographer turned down, never offered again. */
+  dismissedSuggestions?: string[];
+  /** What the suggestion step last looked at, so it isn't asked twice. */
+  suggestSeen?: string;
+  /** Labels of details already filled in automatically once (so one removed is not added back). */
+  autoDetails?: string[];
   /** Names the photographer said or typed while a photo was selected in Lightroom ("That's Priya"), by Lightroom's id. */
   namedPeople?: Record<string, string[]>;
   /** When approved drafts were first downloaded or copied, for timing. */

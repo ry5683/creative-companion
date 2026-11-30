@@ -30,6 +30,11 @@ export class MockProvider implements AIProvider {
       const shorter = after.length > 0 && after.length < before.length - 40;
       return JSON.stringify({ lesson: shorter ? "Keep it shorter than a first draft usually is." : null });
     }
+    if (request.kind === "suggest") {
+      // Offline stand-in: "at Rosewood Barn" becomes a venue.
+      const venue = /\bat ((?:[A-Z][a-z]+ ?){1,4})/.exec(request.user.split("THE PHOTOGRAPHER'S NOTES")[1] ?? "")?.[1]?.trim();
+      return JSON.stringify({ details: venue ? [{ label: "Venue", value: venue }] : [] });
+    }
     if (request.kind === "people") {
       // Offline stand-in: names said while a photo was selected, and capitalised keywords.
       const photos = [...request.user.matchAll(/^(P\d+) \([^)]*\): (.*)$/gm)].map(([, id, tags]) => {

@@ -47,7 +47,61 @@ export function readLightroomPhoto(value: unknown): LightroomPhoto | null {
     title: text(entry.title, 200),
     edits: text(entry.edits, 200),
     seconds: Math.round(Math.min(24 * 3600, Math.max(0, seconds))),
+    ...takenAndPlace(entry),
   };
+}
+
+/** Lightroom sends the capture time as seconds since 2001 (Cocoa time). */
+const COCOA_EPOCH = 978307200;
+
+function takenAndPlace(entry: Record<string, unknown>): Pick<LightroomPhoto, "takenAt" | "place"> {
+  const out: Pick<LightroomPhoto, "takenAt" | "place"> = {};
+  const taken = entry.taken;
+  if (typeof taken === "number" && Number.isFinite(taken)) {
+    const ms = (taken + COCOA_EPOCH) * 1000;
+    if (ms > Date.UTC(1990, 0, 1) && ms < Date.now() + 2 * 86400000) out.takenAt = new Date(ms).toISOString();
+  }
+  const place = asRecord(entry.place);
+  const venue = text(place.venue, 120);
+  const city = text(place.city, 80);
+  const region = text(place.region, 80);
+  const country = text(place.country, 80);
+  if (venue || city || region || country) {
+    out.place = { ...(venue ? { venue } : {}), ...(city ? { city } : {}), ...(region ? { region } : {}), ...(country ? { country } : {}) };
+  }
+  return out;
+}
+
+/** The value that comes up most often, or "". */
+function mostCommon(values: string[]): string {
+  const counts = new Map<string, number>();
+  for (const v of values) if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+}
+
+/**
+ * Details the photographer has already given Lightroom: the shoot's date
+ * (from the cameras) and the venue and place they typed into its location
+ * fields. Added once each, marked as from Lightroom; never over a detail
+ * with the same label, and never GPS.
+ */
+export function lightroomDetails(project: Project): { label: string; value: string }[] {
+  const photos = (project.sessions ?? []).filter((s) => (s.source ?? "lightroom") === "lightroom").flatMap((s) => s.photos);
+  if (photos.length === 0) return [];
+  // Never over a detail they have, and never again after one they removed.
+  const have = new Set([...project.details.map((d) => d.label.trim().toLowerCase()), ...(project.autoDetails ?? [])]);
+  const out: { label: string; value: string }[] = [];
+  const day = mostCommon(photos.map((p) => p.takenAt?.slice(0, 10) ?? ""));
+  if (day && !have.has("date")) {
+    const [y, m, d] = day.split("-").map(Number);
+    const value = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+    out.push({ label: "Date", value });
+  }
+  const venue = mostCommon(photos.map((p) => p.place?.venue ?? ""));
+  if (venue && !have.has("venue")) out.push({ label: "Venue", value: venue });
+  const where = mostCommon(photos.map((p) => [p.place?.city, p.place?.region, p.place?.country].filter(Boolean).join(", ")));
+  if (where && !have.has("location")) out.push({ label: "Location", value: where });
+  return out;
 }
 
 /** True when a photo says something about the photographer's choices. */
@@ -103,6 +157,10 @@ export async function updateSession(
     }
     const current = text(update.current, 64);
     if (/^[A-Za-z0-9-]{1,64}$/.test(current)) session.current = current;
+    for (const detail of lightroomDetails(p)) {
+      p.details.push({ id: randomUUID(), label: detail.label, value: detail.value, source: "lightroom" });
+      p.autoDetails = [...(p.autoDetails ?? []), detail.label.toLowerCase()];
+    }
     session.updatedAt = new Date().toISOString();
     result = session;
   });

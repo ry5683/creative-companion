@@ -302,6 +302,8 @@ export interface ProjectPatch {
   notes?: unknown;
   photos?: unknown;
   ignoredFlags?: unknown;
+  suggestedDetails?: unknown;
+  dismissedSuggestions?: unknown;
   exported?: unknown;
   narrative?: unknown;
   carousel?: unknown;
@@ -428,6 +430,18 @@ async function applyPatchOnly(projectId: string, patch: ProjectPatch): Promise<P
       }
     }
 
+    if (patch.suggestedDetails !== undefined) {
+      // Only removing is allowed here: added (confirmed) or turned down.
+      if (!Array.isArray(patch.suggestedDetails)) throw badRequest("Suggestions must be a list.");
+      const keep = new Set(patch.suggestedDetails.map((item) => asRecord(item).id).filter((id) => typeof id === "string"));
+      project.suggestedDetails = (project.suggestedDetails ?? []).filter((d) => keep.has(d.id));
+    }
+    if (patch.dismissedSuggestions !== undefined) {
+      if (!Array.isArray(patch.dismissedSuggestions)) throw badRequest("Dismissed suggestions must be a list.");
+      project.dismissedSuggestions = [
+        ...new Set(patch.dismissedSuggestions.map((item) => text(item, 200).trim()).filter(Boolean)),
+      ].slice(-200);
+    }
     if (patch.ignoredFlags !== undefined) {
       if (!Array.isArray(patch.ignoredFlags)) throw badRequest("Ignored flags must be a list.");
       project.ignoredFlags = [

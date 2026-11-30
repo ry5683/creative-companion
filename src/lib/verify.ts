@@ -67,6 +67,9 @@ export function knownText(project: Project): string[] {
     ...project.details.flatMap((d) => [d.label, d.value]),
     ...project.notes.map((n) => n.text),
     ...project.photos.map((p) => p.description),
+    // What the photographer tagged in Lightroom or Resolve is theirs too.
+    ...(project.sessions ?? []).flatMap((s) => s.photos.flatMap((p) => [...p.keywords, p.caption, p.title])),
+    ...Object.values(project.namedPeople ?? {}).flat(),
   ].filter(Boolean);
 }
 
