@@ -55,10 +55,10 @@ const STEPS: Step[] = [
   },
   {
     title: "2. Add your photos",
-    text: "Open Photos and notes. Add 5 to 10 finished photos that cover the whole day.",
+    text: "Press Add photos, or drop them anywhere on the page. 5 to 10 finished photos that cover the whole day.",
     page: "shoot",
-    target: "add-photos",
-    done: () => present("sheet"),
+    target: "start-photos",
+    done: () => !present("start-photos"),
   },
   {
     title: "3. Say who is in them",

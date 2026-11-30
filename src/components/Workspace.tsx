@@ -14,9 +14,9 @@ import { findUnconfirmedInProject } from "@/lib/verify";
 import { SHOW_QR_EVENT } from "./PhoneHandoff";
 import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
 import { verdicts } from "@/lib/components";
-import { DraftTabs, ExportBar, StartCard, StoryCard, SuggestedDetails, decide, defaultTab, type Decision, type OutputKind } from "./sections";
+import { DraftTabs, ExportBar, StartCard, StoryCard, SuggestedDetails, uploadPhotos, decide, defaultTab, type Decision, type OutputKind } from "./sections";
 import { activeSession, sessionCounts, sessionState } from "@/lib/sessionView";
-import { VoiceBar } from "./VoiceBar";
+import { VoiceCommands } from "./VoiceContext";
 import { Hint } from "./ui";
 import { ShootSheet } from "./ShootSheet";
 import { BACK } from "./PageMotion";
@@ -111,6 +111,65 @@ function toneOf(line: string): "ok" | "miss" | "working" {
   return "ok";
 }
 
+/**
+ * Drop photos anywhere on the shoot's page to add them: a quiet frame shows
+ * while they're held over it.
+ */
+function PhotoDrop({ project, actions, onError }: { project: Project; actions: WorkspaceActions; onError: (m: string) => void }) {
+  const [over, setOver] = useState(false);
+  const latest = useRef({ project, actions });
+  useEffect(() => {
+    latest.current = { project, actions };
+  });
+  useEffect(() => {
+    let depth = 0;
+    const hasFiles = (event: DragEvent) => [...(event.dataTransfer?.types ?? [])].includes("Files");
+    const enter = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      depth += 1;
+      setOver(true);
+    };
+    const leave = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) setOver(false);
+    };
+    const overPage = (event: DragEvent) => {
+      if (hasFiles(event)) event.preventDefault();
+    };
+    const drop = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      depth = 0;
+      setOver(false);
+      const { project: p, actions: a } = latest.current;
+      void uploadPhotos(p, a, event.dataTransfer?.files ?? null, onError);
+    };
+    window.addEventListener("dragenter", enter);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("dragover", overPage);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragenter", enter);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("dragover", overPage);
+      window.removeEventListener("drop", drop);
+    };
+  }, [onError]);
+  const frame = usePresence(over, 200);
+  if (!frame.mounted) return null;
+  return (
+    <div
+      aria-hidden
+      className={`${frame.leaving ? "cc-shade-out" : "cc-shade-in"} pointer-events-none fixed inset-3 z-50 flex items-center justify-center rounded-3xl border-2 border-dashed border-[var(--peri)] bg-[var(--peri-tint)]/80`}
+    >
+      <span className="flex items-center gap-2 text-base font-medium text-stone-900">
+        <PhotoStackIcon className="h-5 w-5" /> Drop to add photos
+      </span>
+    </div>
+  );
+}
+
 /** What each section needs from the workspace. */
 export interface WorkspaceActions {
   /** Change the project on screen now and save it shortly afterwards. */
@@ -156,7 +215,7 @@ export function Workspace() {
   const [saveState, setSaveState] = useState<"saved" | "saving" | "failed">("saved");
   const [creator, setCreator] = useState<Creator | null>(null);
   const [preferences, setPreferences] = useState<Preference[]>([]);
-  /** The photos-and-notes sheet: null until opened or closed, so a new, empty shoot starts with it open. */
+  /** The photos-and-notes sheet: null until opened or closed (it starts closed). */
   const [sheet, setSheet] = useState<boolean | null>(null);
   /** The draft tab on screen; null until chosen, which shows the first draft waiting. */
   const [tab, setTab] = useState<OutputKind | null>(null);
@@ -557,8 +616,8 @@ export function Workspace() {
       if (pressed.ok) return setHeard({ text, line: `Pressed ${pressed.label}.`, run: null });
     }
     if (!command) {
-      setHeard({ text, line: "Didn't catch that. Try “looks good” or a button's name.", run: null });
-      return;
+      // Not a shoot command: the app-wide ones (go to a page, scroll, buttons) get a try.
+      return false;
     }
     const target =
       command.target ?? tab ?? defaultTab(project);
@@ -610,6 +669,16 @@ export function Workspace() {
         if (target !== "narrative") setTab(target);
         say("Writing…");
         return void generate(target);
+      }
+      case "add-photos": {
+        // Browsers open the file picker only just after a tap or click, so a
+        // command said soon after tapping the mic works; otherwise one click is needed.
+        const pressed = pressButton("Add photos");
+        if (!pressed.ok) {
+          setSheet(true);
+          return say("Opening Photos and notes…");
+        }
+        return say("Choose your photos…");
       }
       case "scroll":
         scrollPage(action.to);
@@ -720,8 +789,8 @@ export function Workspace() {
     }
   }
 
-  const empty = project.photos.length === 0 && !project.notes.some((n) => n.text.trim());
-  const sheetOpen = sheet ?? (empty && !project.narrative);
+  // Photos are added straight from the page now, so the panel opens only when asked.
+  const sheetOpen = sheet ?? false;
   const notes = project.notes.filter((n) => n.text.trim()).length;
 
   return (
@@ -828,15 +897,17 @@ export function Workspace() {
           <StoryCard project={project} actions={actions} />
         </>
       ) : (
-        <StartCard project={project} actions={actions} onOpenSheet={() => setSheet(true)} />
+        <StartCard project={project} actions={actions} onOpenSheet={() => setSheet(true)} onError={setError} />
       )}
       <ExportBar project={project} actions={actions} />
 
-      <VoiceBar
+      <PhotoDrop project={project} actions={actions} onError={setError} />
+      <VoiceCommands
         projectId={project.id}
         provider={transcription}
+        placeholder="Say or type: looks good, or any button's name"
         disabled={busy !== null}
-        onCommand={handleCommand}
+        onCommand={(text) => handleCommand(text) !== false}
         signal={
           heard
             ? {

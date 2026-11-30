@@ -1,0 +1,186 @@
+"use client";
+
+import { usePathname, useRouter } from "next/navigation";
+import { Suspense, createContext, useContext, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { parseAction } from "@/lib/commands";
+import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
+import { BACK, FORWARD } from "./PageMotion";
+import { VoiceBar, type VoiceSignal } from "./VoiceBar";
+
+/**
+ * One voice bar for the whole app, in the page frame, so it stays put as
+ * the photographer moves between pages and "Keep listening" carries on.
+ * Each page plugs in its own commands with useVoicePage(); whatever a page
+ * doesn't handle (scrolling, pressing buttons, going to another page) is
+ * handled here, everywhere.
+ */
+
+export type VoicePage = {
+  /** The shoot commands are about, for better transcription of its names. */
+  projectId?: string;
+  provider?: string | null;
+  disabled?: boolean;
+  placeholder?: string;
+  signal?: VoiceSignal | null;
+  /** True when the page handled it; false to let the app-wide commands try. */
+  onCommand: (text: string) => boolean;
+};
+
+type Store = {
+  get: () => VoicePage | null;
+  set: (page: VoicePage | null, owner: symbol) => void;
+  release: (owner: symbol) => void;
+  subscribe: (fn: () => void) => () => void;
+};
+
+function createStore(): Store {
+  let page: VoicePage | null = null;
+  let owner: symbol | null = null;
+  const listeners = new Set<() => void>();
+  const emit = () => listeners.forEach((fn) => fn());
+  const same = (a: VoicePage | null, b: VoicePage | null) =>
+    !!a &&
+    !!b &&
+    a.projectId === b.projectId &&
+    a.provider === b.provider &&
+    a.disabled === b.disabled &&
+    a.placeholder === b.placeholder &&
+    a.signal?.key === b.signal?.key &&
+    a.signal?.tone === b.signal?.tone;
+  return {
+    get: () => page,
+    set: (next, who) => {
+      const changed = owner !== who || !same(page, next);
+      owner = who;
+      // The handler is always the latest; only a visible change re-renders the bar.
+      page = next;
+      if (changed) emit();
+    },
+    release: (who) => {
+      if (owner !== who) return;
+      owner = null;
+      page = null;
+      emit();
+    },
+    subscribe: (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+  };
+}
+
+const VoiceStore = createContext<Store | null>(null);
+
+/** A page's commands for the shared voice bar, kept current on every render. */
+/** Renders nothing: plugs a page's commands into the shared voice bar. Usable after early returns. */
+export function VoiceCommands(page: VoicePage) {
+  useVoicePage(page);
+  return null;
+}
+
+export function useVoicePage(page: VoicePage): void {
+  const store = useContext(VoiceStore);
+  const owner = useRef(Symbol("voice-page"));
+  useLayoutEffect(() => {
+    store?.set(page, owner.current);
+  });
+  useLayoutEffect(() => {
+    const me = owner.current;
+    return () => store?.release(me);
+  }, [store]);
+}
+
+/** Pages anyone can go to by voice: "go to privacy", "open brand voice". */
+const PAGES: [RegExp, string][] = [
+  [/^(?:my )?shoots|home$/, "/"],
+  [/^(?:the )?(?:brand )?voice|studio$/, "/studio"],
+  [/^(?:what it(?:'s| has) learned|learning|what you(?:'ve| have) learned)$/, "/learning"],
+  [/^privacy$/, "/privacy"],
+];
+
+/** Pages without the bar: signing in, and the phone post kit. */
+const NO_BAR = ["/sign-in", "/kit"];
+
+export function VoiceProvider({ children }: { children: ReactNode }) {
+  const [store] = useState(createStore);
+  return (
+    <VoiceStore.Provider value={store}>
+      {children}
+      {/* It reads the page address, which is only known in the browser. */}
+      <Suspense fallback={null}>
+        <SharedVoiceBar store={store} />
+      </Suspense>
+    </VoiceStore.Provider>
+  );
+}
+
+function SharedVoiceBar({ store }: { store: Store }) {
+  const page = useSyncExternalStore(store.subscribe, store.get, () => null);
+  const router = useRouter();
+  const path = usePathname();
+  const [own, setOwn] = useState<VoiceSignal | null>(null);
+  const keyRef = useRef(1_000_000);
+  // Arriving on a page ends its "going there" pulse.
+  const [shownPath, setShownPath] = useState(path);
+  if (path !== shownPath) {
+    setShownPath(path);
+    setOwn(null);
+  }
+  if (NO_BAR.some((p) => path.startsWith(p))) return null;
+
+  const signal = (label: string, tone: VoiceSignal["tone"]) => {
+    keyRef.current += 1;
+    const key = keyRef.current;
+    setOwn({ key, tone, label, onDismiss: () => setOwn((s) => (s?.key === key ? null : s)) });
+    if (tone !== "working") setTimeout(() => setOwn((s) => (s?.key === key ? null : s)), tone === "miss" ? 5000 : 2600);
+  };
+
+  const onCommand = (text: string) => {
+    setOwn(null);
+    // Going to another page comes first, so "open brand voice" isn't taken for a shoot's name.
+    const said = text.trim().replace(/[.!?]+$/, "").toLowerCase();
+    const go = /^(?:go to|open|show(?: me)?|take me to|back to)\s+(?:the |my )?(.+)$/.exec(said)?.[1] ?? said;
+    const target = PAGES.find(([pattern]) => pattern.test(go))?.[1];
+    if (target && go !== said) {
+      signal("Going there…", "working");
+      router.push(target, { transitionTypes: target === "/" ? BACK : FORWARD });
+      return;
+    }
+    if (store.get()?.onCommand(text)) return;
+    if (/^(?:go )?back$/.test(said)) {
+      router.back();
+      return signal("Back.", "ok");
+    }
+    const action = parseAction(text, "home");
+    if (action?.type === "scroll") {
+      scrollPage(action.to);
+      return signal("Scrolled.", "ok");
+    }
+    if (action?.type === "close") {
+      closeTop();
+      return signal("Closed.", "ok");
+    }
+    if (action?.type === "type") {
+      return typeInto(action.text) ? signal("Typed.", "ok") : signal("Click a box first, then say “type …”.", "miss");
+    }
+    const pressed = pressButton(action?.type === "press" ? action.label : text, document, action?.type === "press" ? "fuzzy" : "whole");
+    if (pressed.ok) return signal(`Pressed ${pressed.label}.`, "ok");
+    if (!pressed.ok && pressed.reason === "danger") return signal("Delete and remove need a tap.", "miss");
+    signal("Didn't catch that. Try a button's name.", "miss");
+  };
+
+  return (
+    <div className="pointer-events-none sticky bottom-3 z-10 mx-auto max-w-xl px-4 pb-1">
+      <div className="pointer-events-auto">
+        <VoiceBar
+          projectId={page?.projectId}
+          provider={page?.provider ?? null}
+          disabled={page?.disabled ?? false}
+          placeholder={page?.placeholder ?? "Say or type a button's name, or “go to brand voice”"}
+          onCommand={onCommand}
+          signal={own ?? page?.signal ?? null}
+        />
+      </div>
+    </div>
+  );
+}

@@ -36,6 +36,8 @@ describe("using the whole app by voice", () => {
 
   it("moves around, closes, types and adds notes", () => {
     expect(parseAction("Scroll down", "shoot")).toEqual({ type: "scroll", to: "down" });
+    expect(parseAction("Add photos", "shoot")).toEqual({ type: "add-photos" });
+    expect(parseAction("upload some pictures", "shoot")).toEqual({ type: "add-photos" });
     expect(parseAction("go up a bit", "home")).toEqual({ type: "scroll", to: "up" });
     expect(parseAction("scroll to the bottom", "shoot")).toEqual({ type: "scroll", to: "bottom" });
     expect(parseAction("Top", "shoot")).toEqual({ type: "scroll", to: "top" });
