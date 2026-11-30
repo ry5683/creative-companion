@@ -1,5 +1,5 @@
 import { badRequest } from "./errors";
-import { KIT_HOURS, kitPagePath, type PostKit } from "./kit";
+import { KIT_HOURS, kitExtras, kitPagePath, type PostKit } from "./kit";
 import { getSettings } from "./settings";
 import { getStorage } from "./storage";
 import { getProject, photoKey } from "./store";
@@ -27,6 +27,13 @@ export async function makeKit(projectId: string): Promise<{ path: string; expire
     const photo = project.photos.find((p) => p.id === slide.photoId);
     if (photo) photos.push(await storage.shareBlob(photoKey(project.id, photo), seconds));
   }
+  const shared = new Map<string, string>();
+  const link = async (photoId: string) => {
+    const photo = project.photos.find((p) => p.id === photoId);
+    if (!photo) return null;
+    if (!shared.has(photoId)) shared.set(photoId, await storage.shareBlob(photoKey(project.id, photo), seconds));
+    return shared.get(photoId)!;
+  };
   const kit: PostKit = {
     v: 1,
     name: project.name,
@@ -34,6 +41,7 @@ export async function makeKit(projectId: string): Promise<{ path: string; expire
     platforms: (await getSettings()).platforms,
     photos,
     expiresAt,
+    ...(await kitExtras(project, link)),
   };
   const { path, token } = await storage.saveKit(project.id, kit, seconds);
   return { path: kitPagePath(path, token), expiresAt };

@@ -4,6 +4,7 @@
  * kits) and the kit page (which opens them).
  */
 import { cleanPlatforms, type Platform } from "./platforms";
+import type { Project } from "./types";
 
 /** How long a kit link works. */
 export const KIT_HOURS = 48;
@@ -17,6 +18,18 @@ export interface PostKit {
   /** Links to the post's photos, in posting order. They expire with the kit. */
   photos: string[];
   expiresAt: string;
+  /** The reel, when written: its photos in shot order, caption, and what to say over each shot. */
+  reel?: KitReel;
+  /** The blog post, when written, to copy into the website. */
+  blog?: { title: string; body: string };
+}
+
+export interface KitReel {
+  caption: string;
+  music: string;
+  photos: string[];
+  /** One line per shot: on-screen text and what to say. */
+  script: { text: string; voiceover: string; seconds: number }[];
 }
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -47,6 +60,27 @@ export function parseKit(value: unknown, photoOrigin: string): PostKit | null {
   const prefix = `${photoOrigin.replace(/\/$/, "")}/storage/v1/object/sign/photos/`;
   const photos = kit.photos.filter((url): url is string => typeof url === "string" && url.startsWith(prefix));
   if (photos.length !== kit.photos.length) return null;
+  const str = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
+  let reel: KitReel | undefined;
+  if (typeof kit.reel === "object" && kit.reel !== null) {
+    const r = kit.reel as Record<string, unknown>;
+    const reelPhotos = Array.isArray(r.photos) ? r.photos.filter((url): url is string => typeof url === "string" && url.startsWith(prefix)) : [];
+    if (Array.isArray(r.photos) && reelPhotos.length !== r.photos.length) return null;
+    reel = {
+      caption: str(r.caption, 2200),
+      music: str(r.music, 600),
+      photos: reelPhotos.slice(0, 12),
+      script: (Array.isArray(r.script) ? r.script : []).slice(0, 12).map((line) => {
+        const l = (typeof line === "object" && line !== null ? line : {}) as Record<string, unknown>;
+        return { text: str(l.text, 120), voiceover: str(l.voiceover, 400), seconds: typeof l.seconds === "number" ? l.seconds : 0 };
+      }),
+    };
+  }
+  let blog: PostKit["blog"];
+  if (typeof kit.blog === "object" && kit.blog !== null) {
+    const b = kit.blog as Record<string, unknown>;
+    blog = { title: str(b.title, 300), body: str(b.body, 20000) };
+  }
   return {
     v: 1,
     name: kit.name.slice(0, 200),
@@ -54,5 +88,30 @@ export function parseKit(value: unknown, photoOrigin: string): PostKit | null {
     platforms: cleanPlatforms(kit.platforms),
     photos: photos.slice(0, 20),
     expiresAt: kit.expiresAt,
+    ...(reel ? { reel } : {}),
+    ...(blog ? { blog } : {}),
   };
+}
+
+/** The reel and blog parts of a kit, from a shoot's drafts; photo links come from `link`. */
+export async function kitExtras(
+  project: Project,
+  link: (photoId: string) => Promise<string | null>,
+): Promise<Pick<PostKit, "reel" | "blog">> {
+  const out: Pick<PostKit, "reel" | "blog"> = {};
+  if (project.reel) {
+    const photos: string[] = [];
+    for (const shot of project.reel.shots) {
+      const url = shot.photoId ? await link(shot.photoId) : null;
+      if (url) photos.push(url);
+    }
+    out.reel = {
+      caption: project.reel.caption,
+      music: project.reel.music,
+      photos,
+      script: project.reel.shots.map((s) => ({ text: s.text, voiceover: s.voiceover, seconds: s.seconds })),
+    };
+  }
+  if (project.blog) out.blog = { title: project.blog.title, body: project.blog.body };
+  return out;
 }

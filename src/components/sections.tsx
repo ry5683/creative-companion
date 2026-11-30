@@ -13,6 +13,7 @@ import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
 import { BlogIcon, CheckIcon, CopyIcon, EditIcon, LearnIcon, MicIcon, PartsIcon, PhotoStackIcon, ReelIcon, RetryIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
 import { Collapsible, CompanionLine, Disclosure, Menu } from "./brand";
+import { BlogPreview, CopyForWebsite, ReelPreview } from "./DraftPreviews";
 import { PhoneHandoff } from "./PhoneHandoff";
 import { PostPreview } from "./PostPreview";
 import { useLeavingList, usePresence } from "./usePresence";
@@ -1052,29 +1053,6 @@ export function StoryCard({ project, actions }: SectionProps) {
 /* ---------------------------------------------------------------- photos */
 
 /** The photos chosen for a draft, in order, as a strip. */
-function PhotoStrip({ project, photoIds }: { project: Project; photoIds: string[] }) {
-  if (photoIds.length === 0) return null;
-  return (
-    <ol className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]" aria-label="Chosen photos">
-      {photoIds.map((id, index) => (
-        <li key={`${id}:${index}`} className="relative shrink-0">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={thumbUrl(project, id)}
-            alt={`Photo ${project.photos.findIndex((p) => p.id === id) + 1}`}
-            loading="lazy"
-            decoding="async"
-            className="h-24 w-24 rounded-xs bg-[var(--photo-mat)] object-cover sm:h-28 sm:w-28"
-          />
-          <span className="absolute left-1.5 top-1.5 rounded-sm bg-black/55 px-1.5 text-[11px] font-medium text-white">
-            {index + 1}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 /* -------------------------------------------------------------- carousel */
 
 function CarouselFields({ project, actions }: SectionProps) {
@@ -1238,10 +1216,25 @@ function CarouselFields({ project, actions }: SectionProps) {
 
 function BlogFields({ project, actions }: SectionProps) {
   const draft = project.blog;
+  // The post reads best as it will be published; the editor opens on request.
+  const [editing, setEditing] = useState(false);
   if (!draft) return null;
+  const photos = (draft.photoIds ?? [])
+    .filter((id) => project.photos.some((p) => p.id === id))
+    .map((id, i) => ({ src: `/api/projects/${project.id}/photos/${id}`, alt: `Photo ${i + 1}` }));
   return (
     <div className="space-y-4">
-      <PhotoStrip project={project} photoIds={draft.photoIds ?? []} />
+      <BlogPreview title={draft.title} body={draft.body} photos={photos} />
+      <div className="flex flex-wrap gap-2">
+        {!editing && (
+          <Button variant="quiet" onClick={() => setEditing(true)}>
+            <EditIcon /> Edit the post
+          </Button>
+        )}
+        <CopyForWebsite title={draft.title} body={draft.body} />
+      </div>
+      <Collapsible open={editing}>
+      <div className="space-y-4">
       <Field label="Title">
         <input
           className={`${inputClass} font-medium`}
@@ -1274,6 +1267,14 @@ function BlogFields({ project, actions }: SectionProps) {
           }}
         />
       </Field>
+      <p className="text-xs text-stone-500">Start a line with ## for a heading, - for a list, and wrap words in **two stars** for bold.</p>
+      <div className="flex justify-end">
+        <Button variant="quiet" onClick={() => setEditing(false)}>
+          Done editing
+        </Button>
+      </div>
+      </div>
+      </Collapsible>
     </div>
   );
 }
@@ -1282,6 +1283,8 @@ function BlogFields({ project, actions }: SectionProps) {
 
 function ReelFields({ project, actions }: SectionProps) {
   const draft = project.reel;
+  // The reel plays as it will look; the script editor opens on request.
+  const [editing, setEditing] = useState(false);
   if (!draft) return null;
   const change = (patch: Partial<ReelContent>, apply: (r: NonNullable<Project["reel"]>) => void) =>
     actions.edit({ reel: patch }, (next) => {
@@ -1295,7 +1298,23 @@ function ReelFields({ project, actions }: SectionProps) {
 
   return (
     <div className="space-y-4">
-      <PhotoStrip project={project} photoIds={draft.shots.map((s) => s.photoId).filter((id): id is string => !!id)} />
+      <ReelPreview hook={draft.hook} shots={draft.shots} photoSrc={(id) => thumbUrl(project, id)} />
+      <div className="space-y-1 rounded-xl border border-stone-200 bg-surface p-3 text-sm">
+        <p className="text-xs font-medium text-stone-500">Caption</p>
+        <p className="whitespace-pre-line text-stone-800">{draft.caption || "No caption yet."}</p>
+        {draft.music && (
+          <p className="pt-2 text-xs text-stone-600">
+            <span className="font-medium">Sound to look for:</span> {draft.music}
+          </p>
+        )}
+      </div>
+      {!editing && (
+        <Button variant="quiet" onClick={() => setEditing(true)}>
+          <EditIcon /> Edit the script
+        </Button>
+      )}
+      <Collapsible open={editing}>
+      <div className="space-y-4">
       <Field label="Hook: on screen first">
         <input
           className={`${inputClass} font-medium`}
@@ -1442,6 +1461,13 @@ function ReelFields({ project, actions }: SectionProps) {
           }}
         />
       </Field>
+      <div className="flex justify-end">
+        <Button variant="quiet" onClick={() => setEditing(false)}>
+          Done editing
+        </Button>
+      </div>
+      </div>
+      </Collapsible>
     </div>
   );
 }
