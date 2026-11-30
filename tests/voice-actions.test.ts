@@ -17,6 +17,10 @@ describe("using the whole app by voice", () => {
     expect(parseAction("Press Looks good.", "shoot")).toEqual({ type: "press", label: "Looks good" });
     expect(parseAction("tap the Edit the caption button", "home")).toEqual({ type: "press", label: "Edit the caption" });
     expect(parseAction("write it again", "shoot")).toBeNull();
+    // How speech-to-text often hears "reel".
+    expect(parseAction("Write the real script.", "shoot")).toEqual({ type: "write-one", kind: "reel" });
+    expect(parseAction("can you write the new TikTok script", "shoot")).toEqual({ type: "write-one", kind: "reel" });
+    expect(parseCommand("show me the real")?.target).toBe("reel");
     expect(parseAction("Rosewood Barn is right", "shoot")).toEqual({ type: "confirm", phrase: "Rosewood Barn" });
     expect(parseAction("they're all right", "shoot")).toBeNull();
     expect(parseAction("They're right", "shoot")).toEqual({ type: "confirm", phrase: null });
@@ -28,6 +32,19 @@ describe("using the whole app by voice", () => {
     expect(parseAction("copy the caption", "shoot")).toEqual({ type: "copy" });
     expect(parseAction("Undo", "shoot")).toEqual({ type: "undo" });
     expect(parseAction("Send feedback: the copy button did nothing", "shoot")).toEqual({ type: "feedback", text: "the copy button did nothing" });
+  });
+
+  it("moves around, closes, types and adds notes", () => {
+    expect(parseAction("Scroll down", "shoot")).toEqual({ type: "scroll", to: "down" });
+    expect(parseAction("go up a bit", "home")).toEqual({ type: "scroll", to: "up" });
+    expect(parseAction("scroll to the bottom", "shoot")).toEqual({ type: "scroll", to: "bottom" });
+    expect(parseAction("Top", "shoot")).toEqual({ type: "scroll", to: "top" });
+    expect(parseAction("close that", "shoot")).toEqual({ type: "close" });
+    expect(parseAction("Done", "shoot")).toEqual({ type: "close" });
+    expect(parseAction("Go back", "shoot")).toEqual({ type: "back" });
+    expect(parseAction("go back to my shoots", "shoot")).toEqual({ type: "back" });
+    expect(parseAction("Type: Golden hour vows", "shoot")).toEqual({ type: "type", text: "Golden hour vows" });
+    expect(parseAction("Add a note, the rain stopped for the vows.", "shoot")).toEqual({ type: "note", text: "the rain stopped for the vows" });
   });
 
   it("leaves yes and no to the existing commands", () => {

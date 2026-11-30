@@ -23,7 +23,8 @@ export interface Command {
 }
 
 const TARGETS: [RegExp, CommandTarget][] = [
-  [/\b(tik ?tok|reels?|video|script)\b/, "reel"],
+  // "real" is how speech-to-text often hears "reel".
+  [/\b(tik ?tok|reels?|video|script)\b|\bthe real\b|\breal (script|video)\b/, "reel"],
   [/\b(blog|article)\b/, "blog"],
   [/\b(social|instagram|insta|carousel|slides?)\b/, "carousel"],
   [/\b(story|narrative)\b/, "narrative"],
@@ -168,6 +169,11 @@ export type Action =
   | { type: "write" }
   | { type: "write-one"; kind: CommandTarget }
   | { type: "press"; label: string }
+  | { type: "scroll"; to: "up" | "down" | "top" | "bottom" }
+  | { type: "back" }
+  | { type: "close" }
+  | { type: "type"; text: string }
+  | { type: "note"; text: string }
   | { type: "confirm"; phrase: string | null }
   | { type: "dismiss"; phrase: string }
   | { type: "add-suggestions" }
@@ -187,9 +193,26 @@ export function parseAction(input: string, where: "home" | "shoot"): Action | nu
   const feedback = /^(?:send )?feedback[:,]?\s+(.+)$/i.exec(raw);
   if (feedback) return { type: "feedback", text: feedback[1].trim() };
 
+  // Moving around the page.
+  const scroll = /^(?:scroll|go|page|move)\s*(up|down)(?:\s+(?:a\s+)?(?:bit|little|lot|more))?$|^(?:scroll|go|jump)\s+to\s+(?:the\s+)?(top|bottom|end|start)$|^(top|bottom)$/.exec(text);
+  if (scroll) {
+    const word = scroll[1] ?? scroll[2] ?? scroll[3];
+    return { type: "scroll", to: word === "end" ? "bottom" : word === "start" ? "top" : (word as "up" | "down" | "top" | "bottom") };
+  }
+  if (/^(?:close|cancel|done|dismiss|never ?mind)(?: (?:it|that|this|the (?:menu|sheet|box|window)))?$/.test(text)) return { type: "close" };
+  // Typing by voice into the box last clicked: "type Golden hour vows".
+  const typed = /^(?:type|write in|enter)[:,]?\s+(.+)$/i.exec(raw);
+  if (typed) return { type: "type", text: typed[1].trim() };
+
   // "Press Looks good", "tap Edit the caption": any button on screen, by its name.
   const pressed = /^(?:press|click|tap|hit|push|select|choose)\s+(?:on\s+)?(?:the\s+)?(.+?)(?:\s+button)?$/i.exec(raw);
   if (pressed) return { type: "press", label: unquote(pressed[1]) };
+
+  if (where === "shoot") {
+    if (/^(?:go )?back(?: to (?:my |the )?shoots)?$|^(?:go to|show me|open) (?:my |all )?shoots$/.test(text)) return { type: "back" };
+    const note = /^(?:add (?:a )?note|note|new note)[:,]?\s+(.+)$/i.exec(raw);
+    if (note) return { type: "note", text: note[1].trim() };
+  }
 
   if (where === "home") {
     const created = /^(?:new shoot|start (?:a )?(?:new )?shoot|make (?:a )?(?:new )?shoot)[,:]?\s*(?:called |for |named )?(.+)$/i.exec(raw);
@@ -200,10 +223,10 @@ export function parseAction(input: string, where: "home" | "shoot"): Action | nu
   }
 
   if (/^(?:write|start writing)\s+(?:my|the)\s+posts?$|^write them$/.test(text)) return { type: "write" };
-  const one = /^(?:please\s+)?(?:write|make|create|generate|do|draft)\s+(?:me\s+)?(?:the|a|my|an)?\s*(tik ?tok|reels?|video|script|blog|social|instagram|insta|carousel|caption|story|narrative)\b/.exec(text);
+  const one = /^(?:please\s+)?(?:can you\s+)?(?:write|make|create|generate|do|draft)\s+(?:me\s+)?(?:the|a|my|an)?\s*(?:\w+\s+){0,2}?(tik ?tok|reels?|real|rail|video|script|blog|social|instagram|insta|carousel|caption|story|narrative)\b/.exec(text);
   if (one) {
     const word = one[1];
-    const kind: CommandTarget = /tik|reel|video|script/.test(word) ? "reel" : word === "blog" ? "blog" : /story|narrative/.test(word) ? "narrative" : "carousel";
+    const kind: CommandTarget = /tik|reel|real|rail|video|script/.test(word) ? "reel" : word === "blog" ? "blog" : /story|narrative/.test(word) ? "narrative" : "carousel";
     return { type: "write-one", kind };
   }
   if (/^(?:they'?re|those are|all of them are|all|both are|everything'?s?)\s+(?:right|correct|true|fine)$/.test(text)) return { type: "confirm", phrase: null };

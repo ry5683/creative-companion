@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { matchProject, parseAction } from "@/lib/commands";
 import { VoiceBar, type VoiceSignal } from "./VoiceBar";
-import { pressButton } from "@/lib/pressButton";
+import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
 import { ViewTransition, startTransition, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import type { Creator, Project, ProjectSummary } from "@/lib/types";
@@ -109,6 +109,21 @@ export function ProjectList() {
   };
   async function onCommand(text: string) {
     const action = parseAction(text, "home");
+    if (!action) {
+      const pressed = pressButton(text, document, "whole");
+      if (pressed.ok) return setHeard(`Pressed ${pressed.label}.`, "ok");
+    }
+    if (action?.type === "scroll") {
+      scrollPage(action.to);
+      return setHeard("Scrolled.", "ok");
+    }
+    if (action?.type === "close") {
+      closeTop();
+      return setHeard("Closed.", "ok");
+    }
+    if (action?.type === "type") {
+      return typeInto(action.text) ? setHeard("Typed.", "ok") : setHeard("Click into a box first, then say “type” and the words.", "miss");
+    }
     if (!action) return setHeard(`I heard “${text}”. Try “new shoot, Maya and Jordan” or “open Maya and Jordan”.`, "miss");
     if (action.type === "press") {
       const pressed = pressButton(action.label);

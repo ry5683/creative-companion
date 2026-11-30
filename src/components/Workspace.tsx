@@ -12,7 +12,7 @@ import { FramedSteps, LearningMark, Menu } from "./brand";
 import { describeCommand, parseAction, parseCommand, parseNaming, replaceOnce, type Action } from "@/lib/commands";
 import { findUnconfirmedInProject } from "@/lib/verify";
 import { SHOW_QR_EVENT } from "./PhoneHandoff";
-import { pressButton } from "@/lib/pressButton";
+import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
 import { verdicts } from "@/lib/components";
 import { DraftTabs, ExportBar, StartCard, StoryCard, SuggestedDetails, decide, defaultTab, type Decision, type OutputKind } from "./sections";
 import { activeSession, sessionCounts, sessionState } from "@/lib/sessionView";
@@ -548,6 +548,13 @@ export function Workspace() {
     const action = parseAction(text, "shoot");
     if (action) return runAction(action, text);
     const command = parseCommand(text);
+    // Just a button's full name ("Photos and notes", "Edit the caption"): press it,
+    // unless it was a plain yes or no ("looks good"), which keeps its moment to undo.
+    const plainAnswer = !!command && !command.reason && !!(command.all || command.writing || command.photos || command.show || command.rewrite);
+    if (!plainAnswer) {
+      const pressed = pressButton(text, document, "whole");
+      if (pressed.ok) return setHeard({ text, line: `Pressed ${pressed.label}.`, run: null });
+    }
     if (!command) {
       setHeard({ text, line: "I didn't catch a yes or no. Try “yes to the writing, no to the photos”.", run: null });
       return;
@@ -602,6 +609,24 @@ export function Workspace() {
         if (target !== "narrative") setTab(target);
         say("Writing…");
         return void generate(target);
+      }
+      case "scroll":
+        scrollPage(action.to);
+        return say("Scrolled.");
+      case "close":
+        closeTop();
+        return say("Closed.");
+      case "back":
+        say("Going back to your shoots…");
+        return router.push("/", { transitionTypes: BACK });
+      case "type":
+        return say(typeInto(action.text) ? "Typed." : "Click into a box first, then say “type” and the words.");
+      case "note": {
+        const notes = [...project.notes.filter((n) => n.text.trim()), { id: crypto.randomUUID(), text: action.text, source: "manual" as const }];
+        edit({ notes: notes.map(({ id: n, text: t }) => ({ id: n, text: t })) }, (p) => {
+          p.notes = notes;
+        });
+        return say("Note added.");
       }
       case "press": {
         const pressed = pressButton(action.label);
