@@ -193,3 +193,14 @@ export function findUnconfirmedInProject(project: Project, text: string): Flag[]
   const ignored = new Set((project.ignoredFlags ?? []).map((phrase) => phrase.toLowerCase()));
   return findUnconfirmed(text, knownText(project)).filter((flag) => !ignored.has(flag.phrase.toLowerCase()));
 }
+
+/** The sentence a flagged phrase appears in, shortened around it, so the photographer can find it. */
+export function contextOf(source: string, phrase: string): { before: string; after: string } | null {
+  const sentences = source.split(/(?<=[.!?])\s+|\n+/);
+  const sentence = sentences.find((s) => s.includes(phrase));
+  if (!sentence) return null;
+  const at = sentence.indexOf(phrase);
+  const clip = (text: string, keepEnd: boolean) =>
+    text.length <= 60 ? text : keepEnd ? `…${text.slice(-60).replace(/^\S*\s/, "")}` : `${text.slice(0, 60).replace(/\s\S*$/, "")}…`;
+  return { before: clip(sentence.slice(0, at), true), after: clip(sentence.slice(at + phrase.length), false) };
+}
