@@ -252,7 +252,7 @@ export function SpeakerIcon({ className = "h-4 w-4", muted = false }: IconProps 
   );
 }
 
-/** Show me around: a signpost. */
+/** Help and the guided tour: a signpost. */
 export function TourIcon({ className = "h-4 w-4" }: IconProps) {
   return (
     <svg {...base} className={className}>

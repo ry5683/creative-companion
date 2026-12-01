@@ -15,8 +15,8 @@ import { Button, Hint, LinkButton, inputClass } from "./ui";
 import { FORWARD } from "./PageMotion";
 
 const STAGE: Record<ProjectSummary["stage"], { dot: "none" | "review" | "approved"; text: (p: ProjectSummary) => string }> = {
-  start: { dot: "none", text: (p) => (p.photoCount === 0 ? "Waiting for photos" : `${p.photoCount} photos · posts not written yet`) },
-  drafts: { dot: "review", text: (p) => `${p.draftCount} ${p.draftCount === 1 ? "draft" : "drafts"} ready to check` },
+  start: { dot: "none", text: (p) => (p.photoCount === 0 ? "Waiting for photos" : "Posts not written yet") },
+  drafts: { dot: "review", text: () => "Posts ready to check" },
   done: { dot: "approved", text: () => "All approved" },
 };
 
@@ -348,6 +348,12 @@ export function ProjectList() {
                     <StatusDot status={STAGE[project.stage].dot} />
                     {STAGE[project.stage].text(project)}
                   </span>
+                  {project.connected && (
+                    <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700">
+                      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-violet-600" />
+                      Connected to Lightroom
+                    </span>
+                  )}
                 </span>
               </Link>
               <Button variant="quiet" aria-label={`Delete ${project.name}`} onClick={() => void removeProject(project)}>

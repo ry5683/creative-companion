@@ -313,6 +313,8 @@ export interface ProjectSummary {
   stage: "start" | "drafts" | "done";
   /** How many of the drafts (social post, blog post) are written. */
   draftCount: number;
+  /** True while Lightroom is connected to this shoot (a session running and heard from recently). */
+  connected?: boolean;
 }
 
 /* --------------------------------------------------------------- learning */

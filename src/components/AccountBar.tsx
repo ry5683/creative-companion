@@ -6,7 +6,8 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { AccountIcon, BrandVoiceIcon, CompanionMark, FeedbackIcon, LearnIcon, PrivacyIcon, SignOutIcon, TourIcon } from "./icons";
 import { FeedbackDialog } from "./FeedbackDialog";
-import { WALKTHROUGH_EVENT, Walkthrough } from "./Walkthrough";
+import { HelpDialog } from "./HelpDialog";
+import { Walkthrough } from "./Walkthrough";
 import { Menu } from "./brand";
 import { IdleSignOut } from "./IdleSignOut";
 import { ThemeToggle } from "./ThemeToggle";
@@ -21,6 +22,8 @@ export function AccountBar() {
   const router = useRouter();
   const [feedback, setFeedback] = useState(false);
   const closeFeedback = useCallback(() => setFeedback(false), []);
+  const [help, setHelp] = useState(false);
+  const closeHelp = useCallback(() => setHelp(false), []);
 
   useEffect(() => {
     api<{ hosted: boolean; email?: string | null }>("/api/auth/me")
@@ -50,6 +53,17 @@ export function AccountBar() {
           {email && <IdleSignOut />}
           {email && <Walkthrough />}
           {email && <FeedbackDialog open={feedback} onClose={closeFeedback} />}
+          {email && <HelpDialog open={help} onClose={closeHelp} />}
+          {email && (
+            <button
+              type="button"
+              onClick={() => setHelp(true)}
+              className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-stone-700 hover:bg-stone-100"
+            >
+              <TourIcon className="h-4 w-4" />
+              Help
+            </button>
+          )}
           {email && (
             <Menu
               label={`Your account (${email})`}
@@ -59,13 +73,7 @@ export function AccountBar() {
                 { label: "Brand voice", icon: <BrandVoiceIcon />, href: "/studio", separated: true },
                 { label: "What it has learned", icon: <LearnIcon />, href: "/learning" },
                 { label: "Privacy", icon: <PrivacyIcon />, href: "/privacy" },
-                {
-                  label: "Show me around",
-                  icon: <TourIcon />,
-                  separated: true,
-                  onSelect: () => window.dispatchEvent(new Event(WALKTHROUGH_EVENT)),
-                },
-                { label: "Send feedback", icon: <FeedbackIcon />, onSelect: () => setFeedback(true) },
+                { label: "Send feedback", icon: <FeedbackIcon />, separated: true, onSelect: () => setFeedback(true) },
                 { label: "Sign out", icon: <SignOutIcon />, separated: true, onSelect: () => void signOut() },
               ]}
             />

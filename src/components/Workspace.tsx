@@ -15,7 +15,7 @@ import { SHOW_QR_EVENT } from "./PhoneHandoff";
 import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
 import { verdicts } from "@/lib/components";
 import { DraftTabs, ExportBar, StartCard, StoryCard, SuggestedDetails, uploadPhotos, decide, defaultTab, type Decision, type OutputKind } from "./sections";
-import { activeSession, sessionCounts, sessionState } from "@/lib/sessionView";
+import { activeSession, sessionState } from "@/lib/sessionView";
 import { VoiceCommands } from "./VoiceContext";
 import { Hint } from "./ui";
 import { ShootSheet } from "./ShootSheet";
@@ -945,70 +945,45 @@ export function Workspace() {
   );
 }
 
-/** The latest editing session, in words: following it now, quiet for a while, or ended. */
+/**
+ * Whether Lightroom (or a Resolve timeline) is connected to this shoot, in one
+ * line. No counts: the photographer only needs to know it is connected, and
+ * what to do if it isn't. A session that was stopped shows nothing.
+ */
 function LightroomBanner({ project }: { project: Project }) {
   const session = activeSession(project) ?? project.sessions?.at(-1) ?? null;
   const state = sessionState(project);
   if (!session || !state) return null;
-  const { seen, picks, uploaded } = sessionCounts(project, session);
   const resolve = session.source === "resolve";
-  const title = resolve
-    ? `Sent from your Resolve timeline${session.timeline ? ` “${session.timeline}”` : ""}`
-    : state === "following"
-      ? "Following Lightroom"
-      : state === "quiet"
-        ? "Lightroom hasn't sent anything for a while"
-        : "Lightroom session ended";
+  if (state === "ended" && !resolve) return null;
+  const connected = state === "following";
+  const title = resolve ? "Added from DaVinci Resolve" : connected ? "Connected to Lightroom" : "Lightroom isn't connected right now";
   const detail = resolve
-    ? `${session.photos.length} ${session.photos.length === 1 ? "clip" : "clips"} · ${uploaded} ${uploaded === 1 ? "still" : "stills"} here`
-    : null;
-  const photos = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
-  const counts = resolve
-    ? []
-    : [
-        { label: `${photos(seen)} viewed`, meaning: "Photos you've clicked on in Lightroom since the session started." },
-        {
-          label: `${photos(picks)} picked`,
-          meaning: "Photos you flagged as a pick (press P) or rated 4 or 5 stars. The companion pays most attention to these.",
-        },
-        {
-          label: `${photos(uploaded)} sent here`,
-          meaning:
-            "Copies of your picks that Lightroom has added to this shoot, up to 12. Photos you drag in yourself aren't counted here.",
-        },
-      ];
-  const hint =
-    !resolve && state === "quiet" ? "If you're still editing, check the Creative Companion plug-in is running in Lightroom." : null;
+    ? session.timeline
+      ? `From your timeline “${session.timeline}”.`
+      : null
+    : connected
+      ? "Photos you pick in Lightroom (press P) appear here."
+      : "In Lightroom, choose File > Plug-in Extras > Creative Companion > Start session to reconnect.";
   return (
     <section
-      className="glass flex items-start gap-3 rounded-2xl p-3 sm:p-4"
-      aria-label={resolve ? "Resolve timeline" : "Lightroom session"}
+      className="glass flex items-center gap-3 rounded-2xl p-3 sm:p-4"
+      aria-label={resolve ? "DaVinci Resolve" : "Lightroom"}
     >
       <span
         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${
-          state === "following" ? "bg-violet-50 text-violet-700" : "bg-stone-100 text-stone-600"
+          connected ? "bg-violet-50 text-violet-700" : "bg-stone-100 text-stone-600"
         }`}
       >
         {resolve ? (
           <TimelineIcon className="h-[18px] w-[18px]" />
         ) : (
-          <FollowIcon className={`h-[18px] w-[18px] ${state === "following" ? "cc-drift" : ""}`} />
+          <FollowIcon className={`h-[18px] w-[18px] ${connected ? "cc-drift" : ""}`} />
         )}
       </span>
       <div className="min-w-0 text-sm" role="status">
         <p className="truncate font-medium text-stone-900">{title}</p>
         {detail && <p className="text-stone-600">{detail}</p>}
-        {counts.length > 0 && (
-          <dl className="mt-1 space-y-1">
-            {counts.map((count) => (
-              <div key={count.meaning}>
-                <dt className="inline font-medium text-stone-800">{count.label}</dt>
-                <dd className="inline text-stone-600"> — {count.meaning}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        {hint && <p className="mt-1 text-xs text-stone-600">{hint}</p>}
       </div>
     </section>
   );

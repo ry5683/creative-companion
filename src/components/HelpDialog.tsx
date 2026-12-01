@@ -1,0 +1,176 @@
+"use client";
+
+import { useEffect, type ReactNode } from "react";
+import { Button } from "./ui";
+import { usePresence } from "./usePresence";
+import { WALKTHROUGH_EVENT } from "./Walkthrough";
+
+/**
+ * Help, open whenever it's wanted: a short guide to each part of the app,
+ * one topic at a time, and a way into the guided tour. The screens
+ * themselves stay simple; the explaining lives here.
+ */
+
+type Topic = { title: string; body: ReactNode };
+
+const TOPICS: Topic[] = [
+  {
+    title: "Start a shoot",
+    body: <p>On the home screen, name the shoot after the couple or the event and press Start. Each shoot keeps its own photos, notes and posts.</p>,
+  },
+  {
+    title: "Add your photos",
+    body: (
+      <>
+        <p>Drag photos onto the shoot, or press Add photos. 5 to 10 finished photos that cover the whole day work best.</p>
+        <p>Editing in Lightroom Classic? Your picks can arrive by themselves. See Connect Lightroom Classic below.</p>
+      </>
+    ),
+  },
+  {
+    title: "Say who is in them, and a line about the day",
+    body: (
+      <p>
+        Open Photos and notes. Under each photo, say who is in it so the posts name people correctly. Then type or say a few notes:
+        the venue, a moment you loved. Press Done when you’re finished.
+      </p>
+    ),
+  },
+  {
+    title: "Write and check your posts",
+    body: (
+      <>
+        <p>Press Write my posts. In about a minute you get a social post and a blog post.</p>
+        <p>
+          Read each one. Press Looks good to approve it, or Change something and say what. Every note you give teaches it your
+          style for next time.
+        </p>
+      </>
+    ),
+  },
+  {
+    title: "Post from your phone",
+    body: (
+      <p>
+        Once a post is approved, show its QR code and scan it with your phone’s camera. On your phone, copy the caption and share the
+        photos to Instagram.
+      </p>
+    ),
+  },
+  {
+    title: "Connect Lightroom Classic",
+    body: (
+      <>
+        <p>Once the Creative Companion plug-in is added to Lightroom Classic:</p>
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>In Lightroom, choose File &gt; Plug-in Extras &gt; Creative Companion &gt; Sign in, the first time only.</li>
+          <li>Choose Start session, and pick the shoot you’re editing.</li>
+          <li>
+            Edit as usual. When you like a photo, press <kbd>P</kbd> to flag it, or give it 4 or 5 stars. A copy appears in the
+            shoot here, up to 12 per shoot.
+          </li>
+          <li>Choose Stop session when you’re done.</li>
+        </ol>
+        <p>While it’s running, the shoot says Connected to Lightroom. If it doesn’t, start the session again.</p>
+        <p>Only Lightroom Classic works. The newer, cloud Lightroom doesn’t support plug-ins.</p>
+      </>
+    ),
+  },
+  {
+    title: "Send a DaVinci Resolve timeline",
+    body: (
+      <>
+        <p>In DaVinci Resolve Studio, choose Workspace &gt; Scripts &gt; Creative Companion. Sign in the first time, pick the shoot, then press Send this timeline.</p>
+        <p>Stills from your clips and your marker notes arrive in the shoot, which then says Added from DaVinci Resolve. The video itself is never sent.</p>
+      </>
+    ),
+  },
+  {
+    title: "Talk to it",
+    body: (
+      <p>
+        Use the mic at the bottom of a shoot to say what you’d press or type: “looks good”, “make it shorter”, or who is in a photo.
+        It can answer out loud too.
+      </p>
+    ),
+  },
+  {
+    title: "Teach it your style",
+    body: (
+      <p>
+        In the account menu, Brand voice is where you show it how you write. What it has learned lists what it has picked up from
+        your notes, and you can change or remove anything there.
+      </p>
+    ),
+  },
+];
+
+export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const presence = usePresence(open, 280);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!presence.mounted) return null;
+  const leaving = presence.leaving;
+  const startTour = () => {
+    onClose();
+    window.dispatchEvent(new Event(WALKTHROUGH_EVENT));
+  };
+  return (
+    <div
+      className={`fixed inset-0 z-40 flex items-end justify-center p-4 sm:items-center ${leaving ? "pointer-events-none" : ""}`}
+      role={leaving ? undefined : "dialog"}
+      aria-modal={leaving ? undefined : true}
+      aria-labelledby="help-title"
+    >
+      <button
+        type="button"
+        aria-label="Close"
+        className={`absolute inset-0 bg-black/30 ${leaving ? "cc-shade-out" : "cc-shade-in"}`}
+        onClick={onClose}
+      />
+      <div
+        className={`${leaving ? "cc-sink" : "cc-rise"} relative flex max-h-[85vh] w-full max-w-md flex-col rounded-2xl bg-surface shadow-[var(--shadow-float)]`}
+      >
+        <div className="p-4 pb-2 sm:p-5 sm:pb-2">
+          <h2 id="help-title" className="text-base font-semibold text-stone-900">
+            How it works
+          </h2>
+          <p className="mt-1 text-sm text-stone-600">Choose a topic, or let it walk you through your first shoot.</p>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-5">
+          <ul className="divide-y divide-stone-200">
+            {TOPICS.map((topic) => (
+              <li key={topic.title}>
+                <details className="group py-1">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg py-2 text-sm font-medium text-stone-900 hover:text-violet-700">
+                    {topic.title}
+                    <span aria-hidden className="text-stone-400 transition-transform group-open:rotate-90">
+                      ›
+                    </span>
+                  </summary>
+                  <div className="space-y-2 pb-3 text-sm text-stone-600">{topic.body}</div>
+                </details>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="flex justify-end gap-2 border-t border-stone-200 p-4 sm:px-5">
+          <Button variant="quiet" onClick={onClose}>
+            Close
+          </Button>
+          <Button variant="primary" onClick={startTour}>
+            Take the guided tour
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

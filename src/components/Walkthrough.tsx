@@ -10,14 +10,14 @@ import { usePresence } from "./usePresence";
  * first shoot on the real screens, from naming it to posting from their
  * phone. It points at one thing at a time and moves on by itself when that
  * step is done. It starts on the first visit, can be skipped at any point,
- * and replayed from the account menu.
+ * and replayed from Help.
  *
  * Where someone is in it is kept in this browser only (a convenience, not
  * account data): losing it just means the tour can show again.
  */
 
 const STORAGE_KEY = "cc-walkthrough";
-/** Fired by "Show me around" in the account menu. */
+/** Fired by "Take the guided tour" in Help. */
 export const WALKTHROUGH_EVENT = "cc-walkthrough-start";
 
 type Step = {
@@ -110,7 +110,7 @@ const STEPS: Step[] = [
   },
   {
     title: "That's it",
-    text: "Every note you give teaches it your style: see What it has learned in the account menu. If anything is confusing or broken, choose Send feedback there too.",
+    text: "Every note you give teaches it your style. Whenever you need a reminder, or want to connect Lightroom or Resolve, press Help at the top. To report something confusing or broken, choose Send feedback in the account menu.",
     page: "any",
     next: "Done",
   },
