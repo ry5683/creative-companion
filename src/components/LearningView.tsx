@@ -13,7 +13,8 @@ interface Reply {
   creator: Creator;
   preferences: Preference[];
   events: FeedbackEvent[];
-  metrics: CreatorMetrics;
+  /** Only for the founder; testers get null. */
+  metrics: CreatorMetrics | null;
 }
 
 const TARGET_LABEL: Record<PreferenceTarget, string> = {
@@ -130,7 +131,6 @@ export function LearningView() {
   if (!data) return error ? <p role="alert">{error}</p> : <Hint>Loading…</Hint>;
   const active = data.preferences.filter((p) => p.status !== "retired");
   const retired = data.preferences.filter((p) => p.status === "retired");
-  const t = data.metrics.totals;
 
   return (
     <div className="cc-loaded space-y-6">
@@ -183,74 +183,82 @@ export function LearningView() {
         )}
       </Card>
 
-      <details className="glass rounded-2xl p-4 sm:p-5">
-        <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold text-stone-900 sm:min-h-0">
-          How your feedback is adding up
-        </summary>
-        <div className="mt-3">
-        <Hint>
-          Whether later shoots need fewer of the same corrections.
-        </Hint>
-        <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-          <div>
-            <dt className="text-stone-500">Drafts approved</dt>
-            <dd className="text-lg font-semibold">{t.approvals}</dd>
-          </div>
-          <div>
-            <dt className="text-stone-500">Approved as first written</dt>
-            <dd className="text-lg font-semibold">{t.firstDraftApproved}</dd>
-          </div>
-          <div>
-            <dt className="text-stone-500">Feedback before approval (average)</dt>
-            <dd className="text-lg font-semibold">{t.averageFeedbackToApproval ?? "–"}</dd>
-          </div>
-          <div>
-            <dt className="text-stone-500">Corrections</dt>
-            <dd className="text-lg font-semibold">{t.corrections}</dd>
-          </div>
-          <div>
-            <dt className="text-stone-500">Repeated from an earlier shoot</dt>
-            <dd className="text-lg font-semibold">{t.repeatedCorrections}</dd>
-          </div>
-          <div>
-            <dt className="text-stone-500">Flagged wrong or made up</dt>
-            <dd className="text-lg font-semibold">{t.factFlags}</dd>
-          </div>
-        </dl>
-        {data.metrics.shoots.length > 0 && (
-          <div className="cc-rise mt-4 overflow-x-auto">
-          <table className="w-full min-w-[32rem] text-left text-sm">
-            <thead className="text-xs text-stone-500">
-              <tr>
-                <th className="py-1 font-medium">Shoot (oldest first)</th>
-                <th className="py-1 font-medium">Approved</th>
-                <th className="py-1 font-medium">Corrections</th>
-                <th className="py-1 font-medium">Repeated</th>
-                <th className="py-1 font-medium">Wrong facts</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.metrics.shoots.map((w) => (
-                <tr key={w.projectId} className="border-t border-stone-100">
-                  <td className="py-1.5">
-                    <Link href={`/projects/${w.projectId}`} transitionTypes={FORWARD} className="underline">
-                      {w.name}
-                    </Link>
-                  </td>
-                  <td className="py-1.5">
-                    {w.approvals.map((a) => `${a.kind} v${a.version}${a.edited ? " edited" : ""}`).join(", ") || "–"}
-                  </td>
-                  <td className="py-1.5">{w.corrections}</td>
-                  <td className="py-1.5">{w.repeatedCorrections}</td>
-                  <td className="py-1.5">{w.factFlags}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        )}
-        </div>
-      </details>
+      {data.metrics && <FeedbackStats metrics={data.metrics} />}
     </div>
+  );
+}
+
+/** Whether later shoots need fewer of the same corrections. For the founder only: testers don't get these numbers. */
+function FeedbackStats({ metrics }: { metrics: CreatorMetrics }) {
+  const t = metrics.totals;
+  return (
+    <details className="glass rounded-2xl p-4 sm:p-5">
+      <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold text-stone-900 sm:min-h-0">
+        How your feedback is adding up
+      </summary>
+      <div className="mt-3">
+      <Hint>
+        Whether later shoots need fewer of the same corrections.
+      </Hint>
+      <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+        <div>
+          <dt className="text-stone-500">Drafts approved</dt>
+          <dd className="text-lg font-semibold">{t.approvals}</dd>
+        </div>
+        <div>
+          <dt className="text-stone-500">Approved as first written</dt>
+          <dd className="text-lg font-semibold">{t.firstDraftApproved}</dd>
+        </div>
+        <div>
+          <dt className="text-stone-500">Feedback before approval (average)</dt>
+          <dd className="text-lg font-semibold">{t.averageFeedbackToApproval ?? "–"}</dd>
+        </div>
+        <div>
+          <dt className="text-stone-500">Corrections</dt>
+          <dd className="text-lg font-semibold">{t.corrections}</dd>
+        </div>
+        <div>
+          <dt className="text-stone-500">Repeated from an earlier shoot</dt>
+          <dd className="text-lg font-semibold">{t.repeatedCorrections}</dd>
+        </div>
+        <div>
+          <dt className="text-stone-500">Flagged wrong or made up</dt>
+          <dd className="text-lg font-semibold">{t.factFlags}</dd>
+        </div>
+      </dl>
+      {metrics.shoots.length > 0 && (
+        <div className="cc-rise mt-4 overflow-x-auto">
+        <table className="w-full min-w-[32rem] text-left text-sm">
+          <thead className="text-xs text-stone-500">
+            <tr>
+              <th className="py-1 font-medium">Shoot (oldest first)</th>
+              <th className="py-1 font-medium">Approved</th>
+              <th className="py-1 font-medium">Corrections</th>
+              <th className="py-1 font-medium">Repeated</th>
+              <th className="py-1 font-medium">Wrong facts</th>
+            </tr>
+          </thead>
+          <tbody>
+            {metrics.shoots.map((w) => (
+              <tr key={w.projectId} className="border-t border-stone-100">
+                <td className="py-1.5">
+                  <Link href={`/projects/${w.projectId}`} transitionTypes={FORWARD} className="underline">
+                    {w.name}
+                  </Link>
+                </td>
+                <td className="py-1.5">
+                  {w.approvals.map((a) => `${a.kind} v${a.version}${a.edited ? " edited" : ""}`).join(", ") || "–"}
+                </td>
+                <td className="py-1.5">{w.corrections}</td>
+                <td className="py-1.5">{w.repeatedCorrections}</td>
+                <td className="py-1.5">{w.factFlags}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        </div>
+      )}
+      </div>
+    </details>
   );
 }
