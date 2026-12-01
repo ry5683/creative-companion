@@ -73,6 +73,7 @@ Environment variables (Production only):
 | `RESEND_API_KEY` | a Resend key with **Sending access** only, for feedback and error alerts (optional: without the three email settings nothing is sent) |
 | `CC_EMAIL_FROM` | the sender on the domain verified in Resend, e.g. `Creative Companion <app@your-domain>` |
 | `CC_FOUNDER_EMAIL` | where testers' feedback and server error alerts go |
+| `ELEVENLABS_TTS_API_KEY` | optional: an ElevenLabs key with **Text to Speech** access only, for the companion's spoken replies. Without it the browser's own voice is used |
 
 Do **not** set these on Vercel:
 - `SUPABASE_SECRET_KEY`: the hosted app never uses it. Keep it on your own
