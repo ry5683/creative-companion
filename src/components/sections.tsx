@@ -17,7 +17,6 @@ import { BlogPreview, CopyForWebsite, ReelPreview } from "./DraftPreviews";
 import { PhoneHandoff } from "./PhoneHandoff";
 import { PostPreview } from "./PostPreview";
 import { useLeavingList, usePresence } from "./usePresence";
-import { StoredWhere } from "./PrivacyNote";
 import { Badge, Button, Card, GrowingTextarea, Hint, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
 
@@ -56,9 +55,7 @@ export function PhotosSection({
   return (
     <Card guide="photos-card" title="Photos" aside={<Badge tone="neutral">{project.photos.length} of {MAX_PHOTOS}</Badge>}>
       <Hint>
-        Add a small selection of finished photos that covers the whole day, not only the start. Say who is in each
-        one so drafts can name people correctly. Photos are resized in your browser, which also removes location
-        data, and stored only <StoredWhere />.
+        A few finished photos from across the whole day. Say who is in each one so posts name people correctly.
       </Hint>
       {project.photos.length > 0 && (
         <ul className="cc-rise mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -171,9 +168,8 @@ export function ContextSection({ project, actions }: SectionProps) {
         <div>
           <div className="mb-2 flex items-center gap-2">
             <h3 className="font-medium text-stone-900">Confirmed details</h3>
-            <Badge tone="confirmed">Confirmed by you</Badge>
           </div>
-          <Hint>Facts you are sure of. Drafts may state these and nothing else as fact.</Hint>
+          <Hint>Facts you’re sure of, like names and the venue. Posts only state these as fact.</Hint>
           <ul className="mt-3 space-y-2">
             {detailRows.map(({ item: detail, key, leaving }, index) => (
               <li key={key} className={`${leaving ? "cc-sink pointer-events-none" : "cc-rise"} flex items-start gap-1 sm:gap-2`}>
@@ -237,9 +233,8 @@ export function ContextSection({ project, actions }: SectionProps) {
         <div>
           <div className="mb-2 flex items-center gap-2">
             <h3 className="font-medium text-stone-900">Creative notes</h3>
-            <Badge tone="yours">Your words</Badge>
           </div>
-          <Hint>What you remember, why you chose these frames, what the photos alone do not show.</Hint>
+          <Hint>What you remember, and what the photos don’t show.</Hint>
           <ul className="mt-3 space-y-2">
             {noteRows.map(({ item: note, key, leaving }, index) => (
               <li key={key} className={`${leaving ? "cc-sink pointer-events-none" : "cc-rise"} flex gap-2`}>
@@ -269,9 +264,8 @@ export function ContextSection({ project, actions }: SectionProps) {
             ))}
           </ul>
           {!project.notes.some((n) => n.text.trim()) && (
-            <p className="cc-rise mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              Without a note in your own words, drafts can only describe what is visible in the photos. Two or three
-              sentences here make the biggest difference.
+            <p className="cc-rise mt-3 rounded-md bg-violet-50 px-3 py-2 text-sm text-violet-900">
+              A few sentences in your own words make the biggest difference.
             </p>
           )}
           <Button
@@ -1701,7 +1695,7 @@ export function ExportBar({ project, actions }: SectionProps) {
   return (
     <section className="glass flex flex-wrap items-center justify-between gap-2 rounded-2xl p-3 sm:p-4" aria-label="Take your drafts">
       <p className="text-sm text-stone-700">
-        {count} approved. Nothing is posted for you.
+        Your approved posts, ready to use. Nothing is posted for you.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button

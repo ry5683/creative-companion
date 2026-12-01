@@ -16,8 +16,8 @@ Lets Creative Companion follow an editing session in Lightroom Classic
   Lightroom as JPEGs (1568 px, plus a 640 px thumbnail) without location or
   face data, and uploaded to the wedding, up to 12 per wedding. Each is tagged
   with Lightroom's id, so it is never added twice. RAW files are never sent.
-- **In the companion** the wedding shows "Following your Lightroom session"
-  with counts, and refreshes every 10 seconds while the session runs. The
+- **In the companion** the wedding (and its card on the home screen) shows "Connected to Lightroom"
+  and refreshes every 10 seconds while the session runs. The
   photographer's captions, titles and keywords count as material to write
   from; ratings and picks tell the AI which photos mattered. Edit details and
   time spent are not sent to the AI.

@@ -13,7 +13,8 @@ interface Reply {
   creator: Creator;
   preferences: Preference[];
   events: FeedbackEvent[];
-  metrics: CreatorMetrics;
+  /** Only for the founder; testers get null. */
+  metrics: CreatorMetrics | null;
 }
 
 const TARGET_LABEL: Record<PreferenceTarget, string> = {
@@ -38,10 +39,10 @@ function PreferenceRow({ preference, onChange }: { preference: Preference; onCha
     preference.status === "retired"
       ? { tone: "neutral" as const, label: "Not used" }
       : preference.status === "review"
-        ? { tone: "ai" as const, label: "Later feedback disagreed: review it" }
+        ? { tone: "ai" as const, label: "Check this: later notes disagreed" }
         : preference.origin === "explicit"
-          ? { tone: "confirmed" as const, label: "You asked to remember this" }
-          : { tone: "yours" as const, label: preference.strength === "tentative" ? "Tentative: inferred from your choices" : "Inferred from your choices" };
+          ? { tone: "confirmed" as const, label: "You asked for this" }
+          : { tone: "yours" as const, label: "Noticed from your notes" };
   return (
     <li className="rounded-lg border border-stone-200 p-3">
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -84,7 +85,7 @@ function PreferenceRow({ preference, onChange }: { preference: Preference; onCha
         </Button>
       </div>
       <details className="mt-2 text-xs text-stone-600">
-        <summary className="cursor-pointer">Why it exists ({preference.evidence.length})</summary>
+        <summary className="cursor-pointer">Where this came from</summary>
         <ul className="mt-1 space-y-1">
           {preference.evidence.map((e, index) => (
             <li key={index}>
@@ -130,19 +131,17 @@ export function LearningView() {
   if (!data) return error ? <p role="alert">{error}</p> : <Hint>Loading…</Hint>;
   const active = data.preferences.filter((p) => p.status !== "retired");
   const retired = data.preferences.filter((p) => p.status === "retired");
-  const t = data.metrics.totals;
 
   return (
     <div className="cc-loaded space-y-6">
       <header className="space-y-2">
         <Link href="/" transitionTypes={BACK} className="text-sm font-medium text-stone-600 hover:text-stone-900">
-          ← All projects
+          ← Shoots
         </Link>
         <h1 className="text-2xl font-semibold tracking-tight text-stone-900">What it has learned</h1>
         {data.creator.id === "studio" && !data.creator.fictional ? (
           <p className="cc-rise text-stone-600">
-            What the companion has picked up from your feedback, used for your future shoots. Facts about one shoot
-            stay on that shoot and are not listed here.
+            What it has picked up from your notes. It uses these on every new shoot.
           </p>
         ) : (
           <p className="cc-rise text-stone-600">
@@ -159,11 +158,11 @@ export function LearningView() {
         </p>
       )}
 
-      <Card title="Preferences" aside={<Badge tone="neutral">{active.length} in use</Badge>}>
+      <Card title="Preferences">
         {active.length === 0 ? (
           <Hint>
-            Nothing yet. When you give feedback on a draft, choose “Remember for future shoots”. Instructions you repeat on
-            different shoots also show up here as tentative, for you to confirm or forget.
+            Nothing yet. When you ask for a change on a post, choose “Remember for future shoots”. Things you ask for on more
+            than one shoot show up here too.
           </Hint>
         ) : (
           <ul className="cc-rise space-y-3">
@@ -184,75 +183,82 @@ export function LearningView() {
         )}
       </Card>
 
-      <details className="glass rounded-2xl p-4 sm:p-5">
-        <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold text-stone-900 sm:min-h-0">
-          How your feedback is adding up
-        </summary>
-        <div className="mt-3">
-        <Hint>
-          Saving feedback is not the same as improving. These counts show whether later shoots need fewer of the same
-          corrections. With fictional creators or a single person judging, treat them as provisional.
-        </Hint>
-        <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-          <div>
-            <dt className="text-stone-500">Drafts approved</dt>
-            <dd className="text-lg font-semibold">{t.approvals}</dd>
-          </div>
-          <div>
-            <dt className="text-stone-500">Approved as first written</dt>
-            <dd className="text-lg font-semibold">{t.firstDraftApproved}</dd>
-          </div>
-          <div>
-            <dt className="text-stone-500">Feedback before approval (average)</dt>
-            <dd className="text-lg font-semibold">{t.averageFeedbackToApproval ?? "–"}</dd>
-          </div>
-          <div>
-            <dt className="text-stone-500">Corrections</dt>
-            <dd className="text-lg font-semibold">{t.corrections}</dd>
-          </div>
-          <div>
-            <dt className="text-stone-500">Repeated from an earlier shoot</dt>
-            <dd className="text-lg font-semibold">{t.repeatedCorrections}</dd>
-          </div>
-          <div>
-            <dt className="text-stone-500">Flagged wrong or made up</dt>
-            <dd className="text-lg font-semibold">{t.factFlags}</dd>
-          </div>
-        </dl>
-        {data.metrics.shoots.length > 0 && (
-          <div className="cc-rise mt-4 overflow-x-auto">
-          <table className="w-full min-w-[32rem] text-left text-sm">
-            <thead className="text-xs text-stone-500">
-              <tr>
-                <th className="py-1 font-medium">Shoot (oldest first)</th>
-                <th className="py-1 font-medium">Approved</th>
-                <th className="py-1 font-medium">Corrections</th>
-                <th className="py-1 font-medium">Repeated</th>
-                <th className="py-1 font-medium">Wrong facts</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.metrics.shoots.map((w) => (
-                <tr key={w.projectId} className="border-t border-stone-100">
-                  <td className="py-1.5">
-                    <Link href={`/projects/${w.projectId}`} transitionTypes={FORWARD} className="underline">
-                      {w.name}
-                    </Link>
-                  </td>
-                  <td className="py-1.5">
-                    {w.approvals.map((a) => `${a.kind} v${a.version}${a.edited ? " edited" : ""}`).join(", ") || "–"}
-                  </td>
-                  <td className="py-1.5">{w.corrections}</td>
-                  <td className="py-1.5">{w.repeatedCorrections}</td>
-                  <td className="py-1.5">{w.factFlags}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        )}
-        </div>
-      </details>
+      {data.metrics && <FeedbackStats metrics={data.metrics} />}
     </div>
+  );
+}
+
+/** Whether later shoots need fewer of the same corrections. For the founder only: testers don't get these numbers. */
+function FeedbackStats({ metrics }: { metrics: CreatorMetrics }) {
+  const t = metrics.totals;
+  return (
+    <details className="glass rounded-2xl p-4 sm:p-5">
+      <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold text-stone-900 sm:min-h-0">
+        How your feedback is adding up
+      </summary>
+      <div className="mt-3">
+      <Hint>
+        Whether later shoots need fewer of the same corrections.
+      </Hint>
+      <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+        <div>
+          <dt className="text-stone-500">Drafts approved</dt>
+          <dd className="text-lg font-semibold">{t.approvals}</dd>
+        </div>
+        <div>
+          <dt className="text-stone-500">Approved as first written</dt>
+          <dd className="text-lg font-semibold">{t.firstDraftApproved}</dd>
+        </div>
+        <div>
+          <dt className="text-stone-500">Feedback before approval (average)</dt>
+          <dd className="text-lg font-semibold">{t.averageFeedbackToApproval ?? "–"}</dd>
+        </div>
+        <div>
+          <dt className="text-stone-500">Corrections</dt>
+          <dd className="text-lg font-semibold">{t.corrections}</dd>
+        </div>
+        <div>
+          <dt className="text-stone-500">Repeated from an earlier shoot</dt>
+          <dd className="text-lg font-semibold">{t.repeatedCorrections}</dd>
+        </div>
+        <div>
+          <dt className="text-stone-500">Flagged wrong or made up</dt>
+          <dd className="text-lg font-semibold">{t.factFlags}</dd>
+        </div>
+      </dl>
+      {metrics.shoots.length > 0 && (
+        <div className="cc-rise mt-4 overflow-x-auto">
+        <table className="w-full min-w-[32rem] text-left text-sm">
+          <thead className="text-xs text-stone-500">
+            <tr>
+              <th className="py-1 font-medium">Shoot (oldest first)</th>
+              <th className="py-1 font-medium">Approved</th>
+              <th className="py-1 font-medium">Corrections</th>
+              <th className="py-1 font-medium">Repeated</th>
+              <th className="py-1 font-medium">Wrong facts</th>
+            </tr>
+          </thead>
+          <tbody>
+            {metrics.shoots.map((w) => (
+              <tr key={w.projectId} className="border-t border-stone-100">
+                <td className="py-1.5">
+                  <Link href={`/projects/${w.projectId}`} transitionTypes={FORWARD} className="underline">
+                    {w.name}
+                  </Link>
+                </td>
+                <td className="py-1.5">
+                  {w.approvals.map((a) => `${a.kind} v${a.version}${a.edited ? " edited" : ""}`).join(", ") || "–"}
+                </td>
+                <td className="py-1.5">{w.corrections}</td>
+                <td className="py-1.5">{w.repeatedCorrections}</td>
+                <td className="py-1.5">{w.factFlags}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        </div>
+      )}
+      </div>
+    </details>
   );
 }

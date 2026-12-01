@@ -7,7 +7,7 @@ import { blogPlain } from "@/lib/blogFormat";
 import { PLATFORM_RULES, cleanPlatforms } from "@/lib/platforms";
 import type { Project } from "@/lib/types";
 import { CompanionLine } from "./brand";
-import { CheckIcon, CopyIcon } from "./icons";
+import { CheckIcon } from "./icons";
 import { Button } from "./ui";
 
 type Loaded = { state: "loading" } | { state: "ready"; kit: PostKit } | { state: "expired" } | { state: "broken" };
@@ -156,19 +156,12 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
       });
   };
   const textOnly = kit.platforms.filter((p) => p === "threads" || p === "x");
-  const until = kit.expiresAt
-    ? new Date(kit.expiresAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })
-    : null;
 
   return (
     <div className="cc-rise space-y-5">
       <div>
         <p className="text-xs font-medium uppercase tracking-wide text-violet-700">Post kit</p>
         <h1 className="mt-1 text-2xl font-medium tracking-tight text-stone-900">{kit.name}</h1>
-        <p className="mt-1 text-sm text-stone-600">
-          For {kit.platforms.map((p) => PLATFORM_RULES[p].name).join(", ")}
-          {until && <> · works until {until}</>}
-        </p>
       </div>
 
       {kit.photos.length > 0 && (
@@ -225,18 +218,13 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
         )}
         {shareable && (
           <p className="text-sm text-stone-600">
-            Pick Instagram (or another app) and keep the photos in this order. When it asks for a caption, tap and paste.
+            Choose Instagram, keep this order, and paste the caption when asked.
           </p>
         )}
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-medium text-stone-900">Caption</h2>
-          <Button variant="quiet" onClick={() => void copyCaption()}>
-            <CopyIcon /> {copied ? "Copied" : "Copy"}
-          </Button>
-        </div>
+        <h2 className="text-sm font-medium text-stone-900">Caption</h2>
         <p className="select-all whitespace-pre-line rounded-xl border border-stone-200 bg-surface p-3 text-[15px] leading-relaxed text-stone-900">
           {kit.caption}
         </p>
@@ -247,8 +235,7 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
 
       {textOnly.length > 0 && (
         <div className="space-y-2">
-          <h2 className="text-sm font-medium text-stone-900">Start with the words</h2>
-          <p className="text-sm text-stone-600">These open a new post with the caption filled in. Add the photos there.</p>
+          <h2 className="text-sm font-medium text-stone-900">Post the caption elsewhere</h2>
           <div className="flex flex-wrap gap-2">
             {textOnly.map((platform) => (
               <a

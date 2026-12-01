@@ -64,10 +64,7 @@ export function PhoneHandoff({ projectId }: { projectId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-surface p-3 sm:p-4">
         <div>
           <p className="text-sm font-medium text-stone-900">Post kit</p>
-          <p className="text-xs text-stone-500">
-            Photos in order and the caption, ready to share or AirDrop to your
-            phone.
-          </p>
+          <p className="text-xs text-stone-500">Photos and caption, ready for your phone.</p>
         </div>
         <a
           className="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-violet-700 hover:bg-stone-100 sm:min-h-9"
@@ -87,9 +84,6 @@ export function PhoneHandoff({ projectId }: { projectId: string }) {
         <div>
           <p className="text-sm font-medium text-stone-900">
             Post from your phone
-          </p>
-          <p className="text-xs text-stone-500">
-            Photos and caption, ready to share to Instagram or any app.
           </p>
         </div>
         <Button
@@ -120,18 +114,9 @@ export function PhoneHandoff({ projectId }: { projectId: string }) {
             />
             <div className="space-y-2 text-sm text-stone-700">
               <>
-                <p>
-                  Scan it with your phone&apos;s camera. On your phone, copy the
-                  caption, then share the photos to Instagram or any app.
-                </p>
+                <p>Scan it with your phone&apos;s camera, then follow the steps there.</p>
                 <p className="text-xs text-stone-500">
-                  Anyone with this link can see the kit until{" "}
-                  {new Date(kit.expiresAt ?? "").toLocaleString(undefined, {
-                    weekday: "short",
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })}{" "}
-                  (48 hours), so only share it with yourself.
+                  Works for 48 hours. Anyone with the link can see it, so keep it to yourself.
                 </p>
               </>
               <div className="flex flex-wrap gap-2">

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { badRequest, notFound } from "./errors";
 import { getStorage } from "./storage";
 import type { Photo, Project, ProjectSummary } from "./types";
+import { activeSession } from "./sessionView";
 
 export { dataDir, writeJsonAtomic } from "./storage";
 
@@ -65,6 +66,7 @@ export async function listProjects(): Promise<ProjectSummary[]> {
         ...(project.photos[0] ? { coverPhotoId: project.photos[0].id } : {}),
         stage: stageOf(project),
         draftCount: [project.carousel, project.blog, project.reel].filter(Boolean).length,
+        ...(activeSession(project) ? { connected: true } : {}),
       });
     } catch {
       // Skip malformed documents so one bad project cannot hide the others.

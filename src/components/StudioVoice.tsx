@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, jsonRequest } from "@/lib/client";
 import type { BrandVoice, FormatVoice, VoiceProfile, VoiceSample } from "@/lib/types";
-import { StoredWhere } from "./PrivacyNote";
 import { Badge, Button, Card, Hint, inputClass } from "./ui";
 import { BACK } from "./PageMotion";
 
@@ -173,7 +172,6 @@ export function StudioVoice() {
 
   const { samples, profile } = voice;
   const usable = samples.filter((sample) => sample.text.trim().length >= 80).length;
-  const edited = profile !== null && JSON.stringify(profile) !== JSON.stringify(voice.generated);
   const setSample = (id: string, change: Partial<VoiceSample>) =>
     edit({ samples: samples.map((sample) => (sample.id === id ? { ...sample, ...change } : sample)) });
   const setProfile = (change: Partial<VoiceProfile>) => profile && edit({ profile: { ...profile, ...change } });
@@ -183,10 +181,10 @@ export function StudioVoice() {
       <header className="space-y-2">
         <div className="flex items-center justify-between text-sm">
           <Link href="/" transitionTypes={BACK} className="text-stone-600 hover:underline">
-            ← All projects
+            ← Shoots
           </Link>
           <span aria-live="polite" className={saveState === "failed" ? "font-medium text-red-700" : "text-stone-500"}>
-            {saveState === "saved" && "All changes saved"}
+            {saveState === "saved" && "Saved"}
             {saveState === "saving" && "Saving…"}
             {saveState === "failed" && "Not saved"}
           </span>
@@ -194,8 +192,7 @@ export function StudioVoice() {
         <h1 className="text-2xl font-semibold tracking-tight text-stone-900">Brand voice</h1>
         {creatorName && creatorId !== "studio" && <p className="text-sm text-stone-600">For {creatorName}</p>}
         <p className="text-stone-600">
-          Optional. Show the companion how you write, once, and every shoot&apos;s drafts follow it. Until
-          you approve a profile, drafts are written in a plain, neutral voice.
+          Optional. Show it how you write, and new posts follow your style.
         </p>
         <p className="text-sm font-medium text-stone-800" data-voice-status={voice.approved ? "on" : "off"}>
           {voice.approved
@@ -215,11 +212,10 @@ export function StudioVoice() {
         </div>
       )}
 
-      <Card title="Writing samples" aside={<Badge tone="neutral">{samples.length} of {MAX_SAMPLES}</Badge>}>
+      <Card title="Writing samples">
         <Hint>
-          Paste three to five pieces you have published and are proud of: whole blog posts and Instagram
-          captions. They are stored only <StoredWhere />. They are sent to the AI once, to write the profile, and are
-          never sent when drafting a shoot.
+          Paste three to five blog posts or Instagram captions you’ve published and are proud of. They’re only used to
+          write your profile.
         </Hint>
         <ul className="mt-3 space-y-3">
           {samples.map((sample, index) => (
@@ -268,13 +264,6 @@ export function StudioVoice() {
         aside={
           profile && (
             <>
-              {voice.approved ? (
-                <Badge tone="approved">Approved by you</Badge>
-              ) : edited ? (
-                <Badge tone="yours">Edited by you</Badge>
-              ) : (
-                <Badge tone="ai">AI draft, not yet reviewed</Badge>
-              )}
               {voice.provider === "mock" && <Badge tone="neutral">Placeholder writer</Badge>}
             </>
           )
@@ -283,15 +272,14 @@ export function StudioVoice() {
         {!profile && (
           <>
             <Hint>
-              The AI reads your samples and describes how you write: tone, vocabulary, sentence structure, how you
-              open and close, and what you avoid. You then edit it until it is right.
+              It reads your samples and describes how you write. You can then change anything.
             </Hint>
             {usable < MIN_SAMPLES && (
-              <p className="cc-rise mt-2 text-sm text-stone-500">Add at least {MIN_SAMPLES} samples of a few sentences each first.</p>
+              <p className="cc-rise mt-2 text-sm text-stone-500">Add at least {MIN_SAMPLES} samples first.</p>
             )}
             {usable >= MIN_SAMPLES && usable < 3 && (
               <p className="cc-rise mt-2 text-sm text-stone-500">
-                Two samples will work, but the profile will lean heavily on them. Three to five is better.
+                Three to five samples give a better result.
               </p>
             )}
             <Button variant="primary" className="mt-3" disabled={usable < MIN_SAMPLES || busy !== null} onClick={create}>
@@ -303,18 +291,16 @@ export function StudioVoice() {
         {profile && (
           <div className="cc-rise space-y-5">
             <Hint>
-              This is a description of style only. Edit anything that does not sound like you. It is never treated as
-              a fact about a shoot.
+              Change anything that doesn’t sound like you.
             </Hint>
 
             {leaks.length > 0 && (
-              <div className="cc-rise rounded-md border border-amber-300 bg-amber-50 p-3" data-leaks={leaks.length}>
-                <p className="text-sm font-medium text-amber-900">Taken from your samples ({leaks.length})</p>
-                <p className="mt-1 text-sm text-amber-900">
-                  These names or years appear in a sample and in the profile. Remove them unless they are part of how
-                  you always write, so they cannot turn up in another client&apos;s story.
+              <div className="cc-rise rounded-md bg-violet-50 p-3" data-leaks={leaks.length}>
+                <p className="text-sm text-violet-900">
+                  Remove these names or years unless you use them in every post, so they don’t turn up in another
+                  client’s story:
                 </p>
-                <p className="mt-2 text-sm font-medium text-amber-900">{leaks.join(" · ")}</p>
+                <p className="mt-2 text-sm font-medium text-violet-900">{leaks.join(" · ")}</p>
               </div>
             )}
 

@@ -83,7 +83,6 @@ export function ShootSheet({
             <h2 id="sheet-title" className="text-base font-semibold text-stone-900">
               Photos and notes
             </h2>
-            <p className="text-xs text-stone-500">Everything the drafts are written from.</p>
           </div>
           <button
             ref={closeButton}

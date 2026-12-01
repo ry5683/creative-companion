@@ -31,8 +31,7 @@ export function QuestionPanel({ project, actions }: { project: Project; actions:
       {!open ? (
         <>
           <Hint>
-            Optional. The companion looks at your photos and notes and asks one thing they cannot show, such as who
-            someone is. Your answer is saved as a confirmed detail. Nothing is guessed if you skip it.
+            Optional. It asks one thing your photos can’t show, like who someone is.
           </Hint>
           <div className="mt-3">
             <Button

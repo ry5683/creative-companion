@@ -9,16 +9,6 @@ export function activeSession(project: Project, now = Date.now()): LightroomSess
   return now - Date.parse(last.updatedAt) < 10 * 60 * 1000 ? last : null;
 }
 
-/** Counts for the companion: photos looked at, picks, and how many arrived as photos in this shoot. */
-export function sessionCounts(project: Project, session: LightroomSession): { seen: number; picks: number; uploaded: number } {
-  const ids = new Set(session.photos.map((p) => p.lrId));
-  return {
-    seen: session.seen,
-    picks: session.photos.filter((p) => p.pick === "pick" || p.rating >= 4).length,
-    uploaded: project.photos.filter((p) => p.lrId && ids.has(p.lrId)).length,
-  };
-}
-
 /**
  * Where the latest editing session stands, in words the panel can show:
  * - following: running and heard from in the last ten minutes;
