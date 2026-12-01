@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import { DockIconChoice } from "./DockIcon";
 import { Button } from "./ui";
 import { usePresence } from "./usePresence";
 import { WALKTHROUGH_EVENT } from "./Walkthrough";
@@ -107,12 +108,18 @@ const TOPICS: Topic[] = [
     title: "Keep it in your Dock",
     body: (
       <>
-        <p>Open Creative Companion in its own window, with its own icon in your Dock:</p>
+        <p>Open Creative Companion in its own window, with its own icon in your Dock.</p>
+        <p>First, choose your icon:</p>
+        <DockIconChoice />
+        <p>Then add it:</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>In Safari, choose File &gt; Add to Dock, then Add.</li>
           <li>In Chrome, choose the install icon at the right of the address bar, then Install.</li>
         </ul>
-        <p>It’s the same app as in your browser, and it updates by itself.</p>
+        <p>
+          To change the icon later, remove the app from your Dock, choose again here, and add it again. It’s the same app as in your
+          browser, and it updates by itself.
+        </p>
       </>
     ),
   },

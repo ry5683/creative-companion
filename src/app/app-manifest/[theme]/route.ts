@@ -1,0 +1,31 @@
+import type { MetadataRoute } from "next";
+import { dockIconPath, dockThemeOf } from "@/lib/dockIcon";
+
+type Context = { params: Promise<{ theme: string }> };
+
+/**
+ * Makes the site installable (Safari's File > Add to Dock, Chrome's Install),
+ * with the light or dark icon the person chose. It opens in its own window
+ * with its own Dock icon. Nothing works offline; it's the same site.
+ */
+export async function GET(_request: Request, { params }: Context) {
+  const theme = dockThemeOf((await params).theme);
+  if (!theme) return new Response("Not found", { status: 404 });
+  const manifest: MetadataRoute.Manifest = {
+    name: "Creative Companion",
+    short_name: "Companion",
+    description: "Turn a shoot into posts in your voice.",
+    // Same id for both, so changing the icon doesn't count as a different app.
+    id: "/",
+    start_url: "/",
+    scope: "/",
+    display: "standalone",
+    background_color: "#f7f7f5",
+    theme_color: "#f7f7f5",
+    icons: [
+      { src: dockIconPath(theme, 192), sizes: "192x192", type: "image/png" },
+      { src: dockIconPath(theme, 512), sizes: "512x512", type: "image/png" },
+    ],
+  };
+  return Response.json(manifest, { headers: { "Content-Type": "application/manifest+json" } });
+}
