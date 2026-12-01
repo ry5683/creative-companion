@@ -38,10 +38,10 @@ function PreferenceRow({ preference, onChange }: { preference: Preference; onCha
     preference.status === "retired"
       ? { tone: "neutral" as const, label: "Not used" }
       : preference.status === "review"
-        ? { tone: "ai" as const, label: "Later feedback disagreed: review it" }
+        ? { tone: "ai" as const, label: "Check this: later notes disagreed" }
         : preference.origin === "explicit"
-          ? { tone: "confirmed" as const, label: "You asked to remember this" }
-          : { tone: "yours" as const, label: preference.strength === "tentative" ? "Tentative: inferred from your choices" : "Inferred from your choices" };
+          ? { tone: "confirmed" as const, label: "You asked for this" }
+          : { tone: "yours" as const, label: "Noticed from your notes" };
   return (
     <li className="rounded-lg border border-stone-200 p-3">
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -84,7 +84,7 @@ function PreferenceRow({ preference, onChange }: { preference: Preference; onCha
         </Button>
       </div>
       <details className="mt-2 text-xs text-stone-600">
-        <summary className="cursor-pointer">Why it exists ({preference.evidence.length})</summary>
+        <summary className="cursor-pointer">Where this came from</summary>
         <ul className="mt-1 space-y-1">
           {preference.evidence.map((e, index) => (
             <li key={index}>
@@ -136,13 +136,12 @@ export function LearningView() {
     <div className="cc-loaded space-y-6">
       <header className="space-y-2">
         <Link href="/" transitionTypes={BACK} className="text-sm font-medium text-stone-600 hover:text-stone-900">
-          ← All projects
+          ← Shoots
         </Link>
         <h1 className="text-2xl font-semibold tracking-tight text-stone-900">What it has learned</h1>
         {data.creator.id === "studio" && !data.creator.fictional ? (
           <p className="cc-rise text-stone-600">
-            What the companion has picked up from your feedback, used for your future shoots. Facts about one shoot
-            stay on that shoot and are not listed here.
+            What it has picked up from your notes. It uses these on every new shoot.
           </p>
         ) : (
           <p className="cc-rise text-stone-600">
@@ -159,11 +158,11 @@ export function LearningView() {
         </p>
       )}
 
-      <Card title="Preferences" aside={<Badge tone="neutral">{active.length} in use</Badge>}>
+      <Card title="Preferences">
         {active.length === 0 ? (
           <Hint>
-            Nothing yet. When you give feedback on a draft, choose “Remember for future shoots”. Instructions you repeat on
-            different shoots also show up here as tentative, for you to confirm or forget.
+            Nothing yet. When you ask for a change on a post, choose “Remember for future shoots”. Things you ask for on more
+            than one shoot show up here too.
           </Hint>
         ) : (
           <ul className="cc-rise space-y-3">
@@ -190,8 +189,7 @@ export function LearningView() {
         </summary>
         <div className="mt-3">
         <Hint>
-          Saving feedback is not the same as improving. These counts show whether later shoots need fewer of the same
-          corrections. With fictional creators or a single person judging, treat them as provisional.
+          Whether later shoots need fewer of the same corrections.
         </Hint>
         <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
           <div>
