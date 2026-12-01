@@ -9,7 +9,7 @@ import { VoiceBar, type VoiceSignal } from "./VoiceBar";
 
 /**
  * One voice bar for the whole app, in the page frame, so it stays put as
- * the photographer moves between pages and "Keep listening" carries on.
+ * the photographer moves between pages.
  * Each page plugs in its own commands with useVoicePage(); whatever a page
  * doesn't handle (scrolling, pressing buttons, going to another page) is
  * handled here, everywhere.
@@ -170,8 +170,13 @@ function SharedVoiceBar({ store }: { store: Store }) {
   };
 
   return (
-    <div className="pointer-events-none sticky bottom-3 z-10 mx-auto max-w-xl px-4 pb-1">
-      <div className="pointer-events-auto">
+    // The bottom of the screen shades away under the bar (.cc-voice-shade):
+    // what scrolls underneath fades out, then the ground deepens a step
+    // towards the edge, in the theme's own colours.
+    <div className="pointer-events-none sticky bottom-0 z-10">
+      <div aria-hidden className="cc-voice-shade absolute inset-x-0 -top-14 bottom-0" />
+      <div className="relative px-4 pb-4 pt-1">
+      <div className="pointer-events-auto mx-auto max-w-xl">
         <VoiceBar
           projectId={page?.projectId}
           provider={page?.provider ?? null}
@@ -180,6 +185,7 @@ function SharedVoiceBar({ store }: { store: Store }) {
           onCommand={onCommand}
           signal={own ?? page?.signal ?? null}
         />
+      </div>
       </div>
     </div>
   );

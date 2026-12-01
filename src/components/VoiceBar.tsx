@@ -3,15 +3,15 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "@/lib/client";
 import { describeMicrophoneError, pickRecordingType } from "@/lib/recording";
-import { CompanionMark, MicIcon, SpeakerIcon, UndoIcon } from "./icons";
+import { CompanionMark, MicIcon, SendIcon, StopIcon, UndoIcon } from "./icons";
 import { spokenLine, stopTalking, talk } from "@/lib/talk";
+import { useTalkBack } from "@/lib/talkBack";
 import { Button } from "./ui";
 import { usePresence } from "./usePresence";
 
 /** Commands are short; recording stops by itself after this long. */
 const MAX_COMMAND_SECONDS = 15;
 /** Remembers whether the companion talks back. */
-const TALK_KEY = "cc-talk-back";
 /** Shared with voice notes: the notice is shown once per browser. */
 const CONSENT_KEY = "cc-voice-notice-accepted";
 
@@ -48,8 +48,6 @@ export type VoiceSignal = {
 const SILENCE_LEVEL = 0.02;
 /** After speaking, this long a pause ends the command. */
 const PAUSE_MS = 1300;
-/** In keep-listening mode, nothing said for this long starts a fresh recording, so no long silent audio is sent. */
-const IDLE_RESTART_MS = 12000;
 
 export function VoiceBar({
   projectId,
@@ -77,24 +75,9 @@ export function VoiceBar({
   const [shownError, setShownError] = useState(error);
   if (error !== null && error !== shownError) setShownError(error);
   const [seconds, setSeconds] = useState(0);
-  /** Keep listening: start again after each command, until switched off. Never on by itself. */
-  const [keep, setKeep] = useState(false);
-  /** Talk back: the companion says its replies out loud. On unless turned off; remembered. */
-  const [talkBack, setTalkBack] = useState(true);
-  useEffect(() => {
-    try {
-      // Read once on arrival: localStorage isn't there while rendering on the server.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (window.localStorage.getItem(TALK_KEY) === "off") setTalkBack(false);
-    } catch {
-      // Stays on.
-    }
-  }, []);
+  /** Talk back: the companion says its replies out loud. Switched in the account menu. */
+  const talkBack = useTalkBack();
   const [speaking, setSpeaking] = useState(false);
-  const keepRef = useRef(false);
-  useEffect(() => {
-    keepRef.current = keep;
-  }, [keep]);
   /** Set when a recording was only silence, so it is dropped rather than sent. */
   const silentOnly = useRef(false);
   /** Whether any speech was heard in the current recording. */
@@ -124,9 +107,9 @@ export function VoiceBar({
         });
         const text = transcript.text.trim();
         if (text) onCommand(text, "voice");
-        else if (!keepRef.current) setError("I didn't hear anything. Try again, or type it.");
+        else setError("I didn't hear anything. Try again, or type it.");
       } catch (cause) {
-        if (!keepRef.current) setError((cause as Error).message);
+        setError((cause as Error).message);
       } finally {
         setStage("idle");
       }
@@ -150,7 +133,6 @@ export function VoiceBar({
     analyser.fftSize = 1024;
     context.createMediaStreamSource(media).connect(analyser);
     const samples = new Float32Array(analyser.fftSize);
-    const startedAt = performance.now();
     let heard = false;
     let quietSince = performance.now();
     const timer = setInterval(() => {
@@ -169,9 +151,6 @@ export function VoiceBar({
         spoke.current = true;
         quietSince = now;
       } else if (heard && now - quietSince > PAUSE_MS) {
-        active.stop();
-      } else if (!heard && keepRef.current && now - startedAt > IDLE_RESTART_MS) {
-        silentOnly.current = true;
         active.stop();
       }
     }, 100);
@@ -234,13 +213,6 @@ export function VoiceBar({
     })();
   }, [signal, talkBack]);
 
-  // Keep listening: once a command is handled, listen again.
-  useEffect(() => {
-    if (!keep || stage !== "idle" || disabled || speaking) return;
-    const timer = setTimeout(() => void start(), 600);
-    return () => clearTimeout(timer);
-  }, [keep, stage, disabled, speaking, start]);
-
   const stop = useCallback(() => {
     const active = recorder.current;
     if (active && active.state !== "inactive") active.stop();
@@ -256,23 +228,9 @@ export function VoiceBar({
     if (stage === "recording" && seconds >= MAX_COMMAND_SECONDS) stop();
   }, [stage, seconds, stop]);
 
-  const toggleTalkBack = () => {
-    const next = !talkBack;
-    setTalkBack(next);
-    if (!next) stopTalking();
-    try {
-      window.localStorage.setItem(TALK_KEY, next ? "on" : "off");
-    } catch {
-      // Not remembered this time.
-    }
-  };
-
   const tapMic = () => {
     stopTalking();
-    if (stage === "recording") {
-      setKeep(false);
-      return stop();
-    }
+    if (stage === "recording") return stop();
     if (provider === "elevenlabs" && !noticeAccepted()) return setStage("notice");
     void start();
   };
@@ -299,7 +257,7 @@ export function VoiceBar({
   const busy = stage === "starting" || stage === "transcribing";
 
   return (
-    <div className="sticky bottom-3 z-10 space-y-2" data-voice-bar>
+    <div className="space-y-2" data-voice-bar>
       {noticeBox.mounted && (
         <div
           className={`${noticeBox.leaving ? "cc-sink pointer-events-none" : "cc-rise"} glass space-y-2 rounded-2xl p-4 text-sm text-stone-800`}
@@ -333,7 +291,19 @@ export function VoiceBar({
           </button>
         </p>
       )}
-      <form onSubmit={submit} className="glass relative flex items-center gap-2 rounded-2xl p-1.5 pl-1.5">
+      {/*
+        The soft field: a recessed strip a shade darker than the page, the
+        companion's mark on the left and one plain action on the right (talk,
+        stop, or send what was typed). While listening, a white and a
+        periwinkle line, half the edge each, circle it clockwise.
+      */}
+      <form onSubmit={submit} className="cc-voice-field relative flex min-h-12 items-center gap-3 rounded-md py-1.5 pl-3.5 pr-1.5">
+        {listening && (
+          <svg className="cc-listen-edge" aria-hidden>
+            <rect className="cc-listen-you" x="0" y="0" width="100%" height="100%" rx="6" pathLength={100} />
+            <rect className="cc-listen-companion" x="0" y="0" width="100%" height="100%" rx="6" pathLength={100} />
+          </svg>
+        )}
         {signal && (
           <span key={signal.key} className="cc-signal" data-tone={signal.tone} aria-hidden>
             {signal.tone === "pending" && (
@@ -344,76 +314,15 @@ export function VoiceBar({
         <span className="sr-only" role="status" aria-live="polite">
           {signal?.label ?? ""}
         </span>
-        {signal?.onUndo && (
-          <button
-            type="button"
-            onClick={signal.onUndo}
-            aria-label="Undo"
-            title="Undo"
-            className="cc-pop-in order-last flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[var(--signal-ok)] hover:bg-stone-100"
-          >
-            <UndoIcon className="h-5 w-5" />
-          </button>
-        )}
-        <button
-          type="button"
-          role="switch"
-          aria-checked={talkBack}
-          onClick={toggleTalkBack}
-          title={talkBack ? "Talk back is on: the companion answers out loud" : "Talk back is off"}
-          aria-label="Talk back"
-          className={`order-last flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${talkBack ? "text-violet-700" : "text-stone-400"} hover:bg-stone-100`}
-        >
-          <SpeakerIcon className="h-5 w-5" muted={!talkBack} />
-        </button>
         <span
           aria-hidden
-          className="cc-voice-mark order-last shrink-0"
+          className="cc-voice-mark shrink-0"
           data-state={speaking ? "speaking" : listening ? "listening" : "idle"}
         >
-          <CompanionMark className="h-6 w-6" />
+          <CompanionMark className="h-[18px] w-[18px]" />
         </span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={keep}
-          onClick={() => {
-            const next = !keep;
-            setKeep(next);
-            if (!next) {
-              // Switching off is not a command: whatever was being heard is dropped, without an error.
-              silentOnly.current = true;
-              stop();
-            }
-            else if (provider === "elevenlabs" && !noticeAccepted()) setStage("notice");
-          }}
-          disabled={disabled}
-          title={keep ? "Stop listening" : "Keep listening: no need to tap before each command"}
-          className={`order-last shrink-0 rounded-md px-2 text-xs font-medium ${keep ? "text-red-700" : "text-stone-500 hover:text-stone-800"}`}
-        >
-          {keep ? "● Listening on" : "Keep listening"}
-        </button>
-        <button
-          type="button"
-          onClick={tapMic}
-          disabled={disabled || busy}
-          aria-pressed={listening}
-          aria-label={listening ? "Stop listening" : "Speak a command"}
-          className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-md border transition-colors duration-300 disabled:opacity-50 ${
-            listening ? "border-stone-300 bg-stone-100 text-stone-700" : "accent-gradient border-transparent"
-          }`}
-        >
-          {/* While listening, a small red stop square sits inside a quiet button. */}
-          {listening ? (
-            <span key="stop" className="cc-pop-in h-3 w-3 rounded-xs bg-red-600" aria-hidden />
-          ) : (
-            <span key="mic" className="cc-pop-in">
-              <MicIcon className="h-5 w-5" />
-            </span>
-          )}
-        </button>
         {signal?.tone === "miss" ? (
-          // Why it didn't work, in the bar itself, for a moment; tap to type instead.
+          // Why it didn't work, in the field itself, for a moment; tap to type instead.
           <button
             key={`why-${signal.key}`}
             type="button"
@@ -424,9 +333,8 @@ export function VoiceBar({
             {signal.label}
           </button>
         ) : listening ? (
-          <p key="listening" className="cc-rise flex flex-1 items-center gap-2 text-sm text-stone-800" role="status">
-            <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-red-600" aria-hidden />
-            {keep ? "Listening… just talk" : "Listening… stops when you do"}
+          <p key="listening" className="cc-rise flex-1 text-sm text-stone-900" role="status">
+            Listening…
           </p>
         ) : busy ? (
           <p key={stage} className="cc-rise flex-1 text-sm text-stone-600" role="status">
@@ -440,19 +348,50 @@ export function VoiceBar({
             <input
               id="command"
               key="command"
-              className="cc-appear-now min-w-0 flex-1 bg-transparent px-1 text-base text-stone-900 placeholder:text-stone-500 focus:outline-none sm:text-sm"
+              className="cc-appear-now min-w-0 flex-1 bg-transparent text-base text-stone-900 placeholder:text-stone-500 focus:outline-none sm:text-sm"
               placeholder={placeholder}
               value={typed}
               maxLength={300}
               disabled={disabled}
               onChange={(event) => setTyped(event.target.value)}
             />
-            {typed.trim() && (
-              <Button type="submit" variant="primary" disabled={disabled} className="cc-pop-in shrink-0">
-                Go
-              </Button>
-            )}
           </>
+        )}
+        {signal?.onUndo && (
+          <button
+            type="button"
+            onClick={signal.onUndo}
+            aria-label="Undo"
+            title="Undo"
+            className="cc-pop-in flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[var(--signal-ok)] hover:bg-stone-100"
+          >
+            <UndoIcon className="h-5 w-5" />
+          </button>
+        )}
+        {typed.trim() && !listening && !busy ? (
+          <button
+            key="send"
+            type="submit"
+            disabled={disabled}
+            aria-label="Send"
+            className="cc-pop-in flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[var(--peri)] hover:bg-stone-100 disabled:opacity-50"
+          >
+            <SendIcon className="h-5 w-5" />
+          </button>
+        ) : (
+          <button
+            key={listening ? "stop" : "mic"}
+            type="button"
+            onClick={tapMic}
+            disabled={disabled || busy}
+            aria-pressed={listening}
+            aria-label={listening ? "Stop listening" : "Speak a command"}
+            className={`cc-pop-in flex h-9 w-9 shrink-0 items-center justify-center rounded-md hover:bg-stone-100 disabled:opacity-50 ${
+              listening ? "text-stone-900" : "text-[var(--peri)]"
+            }`}
+          >
+            {listening ? <StopIcon className="h-5 w-5" /> : <MicIcon className="h-5 w-5" />}
+          </button>
         )}
       </form>
     </div>

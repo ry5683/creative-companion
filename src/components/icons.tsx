@@ -92,6 +92,24 @@ export function MicIcon({ className = "h-4 w-4" }: IconProps) {
   );
 }
 
+/** Send what was typed: an arrow up. */
+export function SendIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M12 19V5M6.5 10.5 12 5l5.5 5.5" />
+    </svg>
+  );
+}
+
+/** Stop listening: a rounded square. */
+export function StopIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <rect x="6.5" y="6.5" width="11" height="11" rx="1.5" />
+    </svg>
+  );
+}
+
 export function CheckIcon({ className = "h-4 w-4" }: IconProps) {
   return (
     <svg {...base} className={className}>
@@ -128,17 +146,18 @@ export function CloseIcon({ className = "h-4 w-4" }: IconProps) {
 }
 
 /**
- * Shown while the companion writes: a short stretch of periwinkle travels
- * around the frame. The only animation that loops; it stops for people who
- * turn off motion.
+ * Shown while the companion works: the logo's two corners spin clockwise,
+ * fast then slow, over and over. While fast they draw in towards each
+ * other; as they slow they settle back. The only animation that loops; for
+ * people who turn off motion it is the still logo.
  */
 export function ThinkingFrame({ className = "h-9 w-9" }: IconProps) {
   return (
-    <svg viewBox="0 0 44 44" fill="none" strokeLinecap="round" aria-hidden className={className}>
-      <rect x="8" y="8" width="28" height="28" rx="2.5" stroke="var(--line)" strokeWidth={1} />
-      <rect className="cc-trace" x="8" y="8" width="28" height="28" rx="2.5" stroke="var(--peri)" strokeWidth={1.6} pathLength={120} />
-      <path d="M8 22V10.5A2.5 2.5 0 0 1 10.5 8H22" stroke="var(--ink)" strokeWidth={3} />
-      <path d="M36 22v11.5a2.5 2.5 0 0 1-2.5 2.5H22" stroke="var(--peri)" strokeWidth={3} />
+    <svg viewBox="0 0 44 44" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={className}>
+      <g className="cc-spin">
+        <path className="cc-spin-you" d={MARK_YOU} stroke="var(--ink)" strokeWidth={6} />
+        <path className="cc-spin-companion" d={MARK_COMPANION} stroke="var(--peri)" strokeWidth={4} />
+      </g>
     </svg>
   );
 }
