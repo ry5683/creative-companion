@@ -74,6 +74,12 @@ export default function Privacy() {
           request for a period it does not state. This is not zero retention. The app&apos;s ElevenLabs account is set
           so recordings are not used to train its models. You can always type notes instead.
         </p>
+        <p>
+          When the companion answers out loud (Talk back, the speaker button in the voice bar), only its short reply,
+          such as &ldquo;Your reel script is ready&rdquo;, is sent to ElevenLabs to be turned into speech: never your
+          notes, drafts or photos. Where that isn&apos;t set up, your browser&apos;s own voice reads the reply and
+          nothing is sent. Turn Talk back off with the speaker button.
+        </p>
       </Section>
 
       <Section title="The Lightroom Classic plugin">

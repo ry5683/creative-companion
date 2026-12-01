@@ -3,12 +3,15 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "@/lib/client";
 import { describeMicrophoneError, pickRecordingType } from "@/lib/recording";
-import { MicIcon, UndoIcon } from "./icons";
+import { CompanionMark, MicIcon, SpeakerIcon, UndoIcon } from "./icons";
+import { spokenLine, stopTalking, talk } from "@/lib/talk";
 import { Button } from "./ui";
 import { usePresence } from "./usePresence";
 
 /** Commands are short; recording stops by itself after this long. */
 const MAX_COMMAND_SECONDS = 15;
+/** Remembers whether the companion talks back. */
+const TALK_KEY = "cc-talk-back";
 /** Shared with voice notes: the notice is shown once per browser. */
 const CONSENT_KEY = "cc-voice-notice-accepted";
 
@@ -76,6 +79,18 @@ export function VoiceBar({
   const [seconds, setSeconds] = useState(0);
   /** Keep listening: start again after each command, until switched off. Never on by itself. */
   const [keep, setKeep] = useState(false);
+  /** Talk back: the companion says its replies out loud. On unless turned off; remembered. */
+  const [talkBack, setTalkBack] = useState(true);
+  useEffect(() => {
+    try {
+      // Read once on arrival: localStorage isn't there while rendering on the server.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (window.localStorage.getItem(TALK_KEY) === "off") setTalkBack(false);
+    } catch {
+      // Stays on.
+    }
+  }, []);
+  const [speaking, setSpeaking] = useState(false);
   const keepRef = useRef(false);
   useEffect(() => {
     keepRef.current = keep;
@@ -200,12 +215,31 @@ export function VoiceBar({
     }
   }, [release, transcribe]);
 
+  // Say each reply out loud, once. Listening pauses meanwhile, so the
+  // companion never hears (and acts on) its own voice.
+  const spokenKey = useRef<number | null>(null);
+  useEffect(() => {
+    if (!talkBack || !signal || spokenKey.current === signal.key) return;
+    spokenKey.current = signal.key;
+    const line = spokenLine(signal.label, signal.tone);
+    if (!line) return;
+    if (recorder.current && recorder.current.state !== "inactive") {
+      silentOnly.current = true;
+      recorder.current.stop();
+    }
+    void (async () => {
+      setSpeaking(true);
+      await talk(line);
+      setSpeaking(false);
+    })();
+  }, [signal, talkBack]);
+
   // Keep listening: once a command is handled, listen again.
   useEffect(() => {
-    if (!keep || stage !== "idle" || disabled) return;
+    if (!keep || stage !== "idle" || disabled || speaking) return;
     const timer = setTimeout(() => void start(), 600);
     return () => clearTimeout(timer);
-  }, [keep, stage, disabled, start]);
+  }, [keep, stage, disabled, speaking, start]);
 
   const stop = useCallback(() => {
     const active = recorder.current;
@@ -222,7 +256,19 @@ export function VoiceBar({
     if (stage === "recording" && seconds >= MAX_COMMAND_SECONDS) stop();
   }, [stage, seconds, stop]);
 
+  const toggleTalkBack = () => {
+    const next = !talkBack;
+    setTalkBack(next);
+    if (!next) stopTalking();
+    try {
+      window.localStorage.setItem(TALK_KEY, next ? "on" : "off");
+    } catch {
+      // Not remembered this time.
+    }
+  };
+
   const tapMic = () => {
+    stopTalking();
     if (stage === "recording") {
       setKeep(false);
       return stop();
@@ -309,6 +355,24 @@ export function VoiceBar({
             <UndoIcon className="h-5 w-5" />
           </button>
         )}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={talkBack}
+          onClick={toggleTalkBack}
+          title={talkBack ? "Talk back is on: the companion answers out loud" : "Talk back is off"}
+          aria-label="Talk back"
+          className={`order-last flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${talkBack ? "text-violet-700" : "text-stone-400"} hover:bg-stone-100`}
+        >
+          <SpeakerIcon className="h-5 w-5" muted={!talkBack} />
+        </button>
+        <span
+          aria-hidden
+          className="cc-voice-mark order-last shrink-0"
+          data-state={speaking ? "speaking" : listening ? "listening" : "idle"}
+        >
+          <CompanionMark className="h-6 w-6" />
+        </span>
         <button
           type="button"
           role="switch"

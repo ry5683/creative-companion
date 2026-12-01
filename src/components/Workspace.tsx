@@ -515,8 +515,11 @@ export function Workspace() {
   useEffect(() => {
     if (!canAutoWrite || autoWrote.current || busy !== null || writingPosts) return;
     autoWrote.current = true;
-    void writePosts();
-  }, [canAutoWrite, busy, writingPosts, writePosts]);
+    // Said out loud when talk back is on: the posts were written without being asked.
+    void writePosts().then(() => {
+      if (latest.current?.carousel || latest.current?.blog) setHeard({ text: "", line: "Your posts are ready.", run: null });
+    });
+  }, [canAutoWrite, busy, writingPosts, writePosts, setHeard]);
 
   const [lessons, setLessons] = useState<Partial<Record<DraftKind, Preference>>>({});
 
@@ -668,7 +671,10 @@ export function Workspace() {
         if (project[target]) return say(`Already written. Say “write it again”.`);
         if (target !== "narrative") setTab(target);
         say("Writing…");
-        return void generate(target);
+        const noun = { carousel: "social post", blog: "blog post", reel: "reel script", narrative: "story" }[target];
+        return void generate(target).then((ok) => {
+          if (ok) say(`Your ${noun} is ready.`);
+        });
       }
       case "add-photos": {
         // Browsers open the file picker only just after a tap or click, so a
@@ -706,7 +712,9 @@ export function Workspace() {
       case "write":
         if (project.carousel || project.blog) return say("Already written. Say “write it again”.");
         say("Writing your posts…");
-        return void writePosts();
+        return void writePosts().then(() => {
+          if (latest.current?.carousel || latest.current?.blog) say("Your posts are ready.");
+        });
       case "confirm":
       case "dismiss": {
         const flags = findUnconfirmedInProject(project, checkTextOf(project, kind));

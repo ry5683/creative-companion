@@ -924,3 +924,44 @@ body {
     box-shadow: 0 0 0 2px var(--signal-ok);
   }
 }
+
+/*
+ * The companion's mark in the voice bar: still when idle, breathing slowly
+ * while it listens, and moving with its voice while it talks.
+ */
+.cc-voice-mark {
+  display: inline-flex;
+  transition: opacity 300ms var(--ease-arrive);
+}
+.cc-voice-mark[data-state="idle"] {
+  opacity: 0.55;
+}
+.cc-voice-mark[data-state="listening"] {
+  animation: cc-mark-breathe 2.4s ease-in-out infinite;
+}
+.cc-voice-mark[data-state="speaking"] {
+  animation: cc-mark-speak 0.7s ease-in-out infinite;
+}
+@keyframes cc-mark-breathe {
+  50% {
+    transform: scale(1.1);
+  }
+}
+@keyframes cc-mark-speak {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.14) rotate(-3deg);
+  }
+  60% {
+    transform: scale(0.96) rotate(2deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-voice-mark[data-state="listening"],
+  .cc-voice-mark[data-state="speaking"] {
+    animation: none;
+  }
+}
