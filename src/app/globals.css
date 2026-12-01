@@ -802,7 +802,7 @@ body {
 
 /*
  * Listening: a line in your colour and one in the companion's, half the
- * edge each, circle the field clockwise, one lap every 2s. The SVG sits on
+ * edge each, circle the field clockwise, one lap every 2s, as hairlines. The SVG sits on
  * the field's edge; overflow shows the half of the stroke outside it.
  */
 .cc-listen-edge {
@@ -815,14 +815,14 @@ body {
 }
 .cc-listen-edge rect {
   fill: none;
-  stroke-width: 1.25;
+  stroke-width: 0.75;
   stroke-linecap: round;
   stroke-dasharray: 50 50;
   animation: cc-listen-lap 2s linear infinite;
 }
 .cc-listen-you {
   stroke: var(--ink);
-  opacity: 0.85;
+  opacity: 0.7;
 }
 .cc-listen-companion {
   stroke: var(--peri);
