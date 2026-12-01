@@ -48,8 +48,6 @@ export type VoiceSignal = {
 const SILENCE_LEVEL = 0.02;
 /** After speaking, this long a pause ends the command. */
 const PAUSE_MS = 1300;
-/** In keep-listening mode, nothing said for this long starts a fresh recording, so no long silent audio is sent. */
-const IDLE_RESTART_MS = 12000;
 
 export function VoiceBar({
   projectId,
@@ -77,8 +75,6 @@ export function VoiceBar({
   const [shownError, setShownError] = useState(error);
   if (error !== null && error !== shownError) setShownError(error);
   const [seconds, setSeconds] = useState(0);
-  /** Keep listening: start again after each command, until switched off. Never on by itself. */
-  const [keep, setKeep] = useState(false);
   /** Talk back: the companion says its replies out loud. On unless turned off; remembered. */
   const [talkBack, setTalkBack] = useState(true);
   useEffect(() => {
@@ -91,10 +87,6 @@ export function VoiceBar({
     }
   }, []);
   const [speaking, setSpeaking] = useState(false);
-  const keepRef = useRef(false);
-  useEffect(() => {
-    keepRef.current = keep;
-  }, [keep]);
   /** Set when a recording was only silence, so it is dropped rather than sent. */
   const silentOnly = useRef(false);
   /** Whether any speech was heard in the current recording. */
@@ -124,9 +116,9 @@ export function VoiceBar({
         });
         const text = transcript.text.trim();
         if (text) onCommand(text, "voice");
-        else if (!keepRef.current) setError("I didn't hear anything. Try again, or type it.");
+        else setError("I didn't hear anything. Try again, or type it.");
       } catch (cause) {
-        if (!keepRef.current) setError((cause as Error).message);
+        setError((cause as Error).message);
       } finally {
         setStage("idle");
       }
@@ -150,7 +142,6 @@ export function VoiceBar({
     analyser.fftSize = 1024;
     context.createMediaStreamSource(media).connect(analyser);
     const samples = new Float32Array(analyser.fftSize);
-    const startedAt = performance.now();
     let heard = false;
     let quietSince = performance.now();
     const timer = setInterval(() => {
@@ -169,9 +160,6 @@ export function VoiceBar({
         spoke.current = true;
         quietSince = now;
       } else if (heard && now - quietSince > PAUSE_MS) {
-        active.stop();
-      } else if (!heard && keepRef.current && now - startedAt > IDLE_RESTART_MS) {
-        silentOnly.current = true;
         active.stop();
       }
     }, 100);
@@ -234,13 +222,6 @@ export function VoiceBar({
     })();
   }, [signal, talkBack]);
 
-  // Keep listening: once a command is handled, listen again.
-  useEffect(() => {
-    if (!keep || stage !== "idle" || disabled || speaking) return;
-    const timer = setTimeout(() => void start(), 600);
-    return () => clearTimeout(timer);
-  }, [keep, stage, disabled, speaking, start]);
-
   const stop = useCallback(() => {
     const active = recorder.current;
     if (active && active.state !== "inactive") active.stop();
@@ -269,10 +250,7 @@ export function VoiceBar({
 
   const tapMic = () => {
     stopTalking();
-    if (stage === "recording") {
-      setKeep(false);
-      return stop();
-    }
+    if (stage === "recording") return stop();
     if (provider === "elevenlabs" && !noticeAccepted()) return setStage("notice");
     void start();
   };
@@ -299,7 +277,7 @@ export function VoiceBar({
   const busy = stage === "starting" || stage === "transcribing";
 
   return (
-    <div className="sticky bottom-3 z-10 space-y-2" data-voice-bar>
+    <div className="space-y-2" data-voice-bar>
       {noticeBox.mounted && (
         <div
           className={`${noticeBox.leaving ? "cc-sink pointer-events-none" : "cc-rise"} glass space-y-2 rounded-2xl p-4 text-sm text-stone-800`}
@@ -375,26 +353,6 @@ export function VoiceBar({
         </span>
         <button
           type="button"
-          role="switch"
-          aria-checked={keep}
-          onClick={() => {
-            const next = !keep;
-            setKeep(next);
-            if (!next) {
-              // Switching off is not a command: whatever was being heard is dropped, without an error.
-              silentOnly.current = true;
-              stop();
-            }
-            else if (provider === "elevenlabs" && !noticeAccepted()) setStage("notice");
-          }}
-          disabled={disabled}
-          title={keep ? "Stop listening" : "Keep listening: no need to tap before each command"}
-          className={`order-last shrink-0 rounded-md px-2 text-xs font-medium ${keep ? "text-red-700" : "text-stone-500 hover:text-stone-800"}`}
-        >
-          {keep ? "● Listening on" : "Keep listening"}
-        </button>
-        <button
-          type="button"
           onClick={tapMic}
           disabled={disabled || busy}
           aria-pressed={listening}
@@ -426,7 +384,7 @@ export function VoiceBar({
         ) : listening ? (
           <p key="listening" className="cc-rise flex flex-1 items-center gap-2 text-sm text-stone-800" role="status">
             <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-red-600" aria-hidden />
-            {keep ? "Listening… just talk" : "Listening… stops when you do"}
+            Listening… stops when you do
           </p>
         ) : busy ? (
           <p key={stage} className="cc-rise flex-1 text-sm text-stone-600" role="status">
