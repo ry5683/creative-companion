@@ -356,6 +356,7 @@ export function Workspace() {
   useEffect(() => {
     if (!hasEditorPhotos) return;
     const timer = setTimeout(() => {
+      if (busyRef.current) return;
       api<{ project: Project }>(`/api/projects/${id}/people`, {
         ...jsonRequest("POST", { action: "fill" }),
         headers: { "Content-Type": "application/json", [BACKGROUND_HEADER]: "1" },
@@ -368,12 +369,15 @@ export function Workspace() {
     return () => clearTimeout(timer);
   }, [peopleKey, hasEditorPhotos, id]);
 
-  // Facts in the notes (venue, date…) offered as one-tap details, once the
-  // notes have settled. No AI call on the server unless the notes changed.
-  const notesKey = project ? project.notes.map((n) => n.text.trim()).join("\n") : "";
+  // Facts in the notes (venue, date…) offered as one-tap details. Asked only
+  // once the notes are put down (Photos and notes closed), not after every
+  // pause in typing: each ask is an AI request and counts toward the daily limit.
+  const notesKey = project && sheet !== true ? project.notes.map((n) => n.text.trim()).join("\n") : "";
   useEffect(() => {
     if (!notesKey) return;
     const timer = setTimeout(() => {
+      // Never alongside the photographer's own request: only one AI request runs at a time.
+      if (busyRef.current) return;
       api<{ project: Project }>(`/api/projects/${id}/suggest-details`, {
         method: "POST",
         headers: { [BACKGROUND_HEADER]: "1" },

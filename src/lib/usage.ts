@@ -77,6 +77,27 @@ export function currentLedger(): UsageLedger | null {
   return new SupabaseLedger(storage.db);
 }
 
+/** Small helpers the app runs in the background: they never wait, and give way to the photographer's own requests. */
+export const BACKGROUND_KINDS = new Set(["suggest", "people", "lesson"]);
+
+/**
+ * Starts a call. Only one runs at a time per person, so a request the
+ * photographer made waits a few seconds for a background helper to finish
+ * rather than failing with "still working". A background helper never waits.
+ */
+async function startWhenFree(ledger: UsageLedger, kind: string): Promise<string> {
+  const tries = BACKGROUND_KINDS.has(kind) ? 1 : 5;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await ledger.start(kind);
+    } catch (error) {
+      const busy = error instanceof AppError && error.code === "AI_ALREADY_RUNNING";
+      if (!busy || attempt >= tries) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+    }
+  }
+}
+
 /**
  * Runs one paid call under the ledger. `report` lets the call hand back
  * its token counts for the record.
@@ -87,7 +108,7 @@ export async function metered<T>(
   ledger: UsageLedger | null = currentLedger(),
 ): Promise<T> {
   if (!ledger) return work(() => {});
-  const id = await ledger.start(kind);
+  const id = await startWhenFree(ledger, kind);
   let tokens: UsageTokens | undefined;
   try {
     const result = await work((t) => {
