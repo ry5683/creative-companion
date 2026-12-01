@@ -356,6 +356,7 @@ export function Workspace() {
   useEffect(() => {
     if (!hasEditorPhotos) return;
     const timer = setTimeout(() => {
+      if (busyRef.current) return;
       api<{ project: Project }>(`/api/projects/${id}/people`, {
         ...jsonRequest("POST", { action: "fill" }),
         headers: { "Content-Type": "application/json", [BACKGROUND_HEADER]: "1" },
@@ -368,12 +369,15 @@ export function Workspace() {
     return () => clearTimeout(timer);
   }, [peopleKey, hasEditorPhotos, id]);
 
-  // Facts in the notes (venue, date…) offered as one-tap details, once the
-  // notes have settled. No AI call on the server unless the notes changed.
-  const notesKey = project ? project.notes.map((n) => n.text.trim()).join("\n") : "";
+  // Facts in the notes (venue, date…) offered as one-tap details. Asked only
+  // once the notes are put down (Photos and notes closed), not after every
+  // pause in typing: each ask is an AI request and counts toward the daily limit.
+  const notesKey = project && sheet !== true ? project.notes.map((n) => n.text.trim()).join("\n") : "";
   useEffect(() => {
     if (!notesKey) return;
     const timer = setTimeout(() => {
+      // Never alongside the photographer's own request: only one AI request runs at a time.
+      if (busyRef.current) return;
       api<{ project: Project }>(`/api/projects/${id}/suggest-details`, {
         method: "POST",
         headers: { [BACKGROUND_HEADER]: "1" },
@@ -957,7 +961,22 @@ function LightroomBanner({ project }: { project: Project }) {
         : "Lightroom session ended";
   const detail = resolve
     ? `${session.photos.length} ${session.photos.length === 1 ? "clip" : "clips"} · ${uploaded} ${uploaded === 1 ? "still" : "stills"} here`
-    : `${seen} looked at · ${picks} ${picks === 1 ? "pick" : "picks"} · ${uploaded} ${uploaded === 1 ? "photo" : "photos"} here`;
+    : null;
+  const photos = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
+  const counts = resolve
+    ? []
+    : [
+        { label: `${photos(seen)} viewed`, meaning: "Photos you've clicked on in Lightroom since the session started." },
+        {
+          label: `${photos(picks)} picked`,
+          meaning: "Photos you flagged as a pick (press P) or rated 4 or 5 stars. The companion pays most attention to these.",
+        },
+        {
+          label: `${photos(uploaded)} sent here`,
+          meaning:
+            "Copies of your picks that Lightroom has added to this shoot, up to 12. Photos you drag in yourself aren't counted here.",
+        },
+      ];
   const hint =
     !resolve && state === "quiet" ? "If you're still editing, check the Creative Companion plug-in is running in Lightroom." : null;
   return (
@@ -978,7 +997,17 @@ function LightroomBanner({ project }: { project: Project }) {
       </span>
       <div className="min-w-0 text-sm" role="status">
         <p className="truncate font-medium text-stone-900">{title}</p>
-        <p className="text-stone-600">{detail}</p>
+        {detail && <p className="text-stone-600">{detail}</p>}
+        {counts.length > 0 && (
+          <dl className="mt-1 space-y-1">
+            {counts.map((count) => (
+              <div key={count.meaning}>
+                <dt className="inline font-medium text-stone-800">{count.label}</dt>
+                <dd className="inline text-stone-600"> — {count.meaning}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         {hint && <p className="mt-1 text-xs text-stone-600">{hint}</p>}
       </div>
     </section>

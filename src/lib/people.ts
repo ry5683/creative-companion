@@ -50,7 +50,6 @@ function notesText(project: Project): string {
 /** Photos the companion may fill in now: from an editor, not described by the photographer, with something new to go on. */
 export function peopleCandidates(project: Project): Candidate[] {
   const records = editorRecords(project);
-  const notes = notesText(project);
   const out: Candidate[] = [];
   for (const photo of project.photos) {
     if (!photo.lrId) continue;
@@ -61,7 +60,8 @@ export function peopleCandidates(project: Project): Candidate[] {
     const tags = record?.photo ?? { lrId: photo.lrId, name: "", rating: 0, pick: null, label: "", keywords: [], caption: "", title: "", edits: "", seconds: 0 };
     if (!tags.keywords.length && !tags.caption && !tags.title && named.length === 0) continue;
     const seen = createHash("sha256")
-      .update(JSON.stringify([tags.keywords, tags.caption, tags.title, named, notes]))
+      // Only new tags or names ask again; notes add roles but don't, on their own, warrant another AI request.
+      .update(JSON.stringify([tags.keywords, tags.caption, tags.title, named]))
       .digest("hex")
       .slice(0, 16);
     if (photo.peopleSeen === seen) continue;

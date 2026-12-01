@@ -86,6 +86,33 @@ describe("metered calls", () => {
     expect(work).not.toHaveBeenCalled();
     expect(ledger.finish).not.toHaveBeenCalled();
   });
+
+  it("lets the photographer's request wait for a background helper, while a helper never waits", async () => {
+    vi.useFakeTimers();
+    try {
+      const busy = new AppError(409, "AI_ALREADY_RUNNING", "x");
+      let refusals = 2;
+      const start = vi.fn(async () => {
+        if (refusals > 0) {
+          refusals--;
+          throw busy;
+        }
+        return "call-1";
+      });
+      const ledger: UsageLedger = { start, finish: vi.fn(async () => {}) };
+      const done = metered("carousel", async () => "draft", ledger);
+      await vi.advanceTimersByTimeAsync(6000);
+      await expect(done).resolves.toBe("draft");
+      expect(start).toHaveBeenCalledTimes(3);
+
+      const helperStart = vi.fn(async () => Promise.reject(busy));
+      const helper = metered("suggest", async () => "x", { start: helperStart, finish: vi.fn() });
+      await expect(helper).rejects.toMatchObject({ code: "AI_ALREADY_RUNNING" });
+      expect(helperStart).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("Supabase ledger", () => {
