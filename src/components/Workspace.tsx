@@ -7,7 +7,7 @@ import { ApiError, api, jsonRequest } from "@/lib/client";
 import { BACKGROUND_HEADER, reportActivity } from "@/lib/idle";
 import { blogToMarkdown, carouselToText, checkTextOf, hasMaterial, isEdited, reelToText } from "@/lib/drafts";
 import type { Creator, DraftKind, NoteTranscription, Preference, Project } from "@/lib/types";
-import { ChevronLeftIcon, DeleteIcon, EditIcon, FollowIcon, PhotoStackIcon, TimelineIcon } from "./icons";
+import { ChevronLeftIcon, DeleteIcon, EditIcon, PhotoStackIcon } from "./icons";
 import { FramedSteps, LearningMark, Menu } from "./brand";
 import { describeCommand, parseAction, parseCommand, parseNaming, replaceOnce, type Action } from "@/lib/commands";
 import { findUnconfirmedInProject } from "@/lib/verify";
@@ -19,6 +19,7 @@ import { activeSession, sessionState } from "@/lib/sessionView";
 import { VoiceCommands } from "./VoiceContext";
 import { Hint } from "./ui";
 import { ShootSheet } from "./ShootSheet";
+import { AmbientLight } from "./AmbientLight";
 import { BACK } from "./PageMotion";
 import { usePresence } from "./usePresence";
 
@@ -804,9 +805,15 @@ export function Workspace() {
   // Photos are added straight from the page now, so the panel opens only when asked.
   const sheetOpen = sheet ?? false;
 
+  // The living light glows from the shoot's cover photo (its small copy).
+  const cover = project.photos[0];
+  const ambient = cover ? `/api/projects/${project.id}/photos/${cover.id}?size=thumb` : null;
+
   return (
-    <div ref={root} className="cc-loaded space-y-3 sm:space-y-4">
-      <header className="glass rounded-2xl p-3 sm:p-4">
+    <>
+    <AmbientLight src={ambient} />
+    <div ref={root} className="cc-loaded cc-arrive space-y-8 sm:space-y-10">
+      <header className="pt-1">
         <div className="flex items-center justify-between gap-2 text-sm">
           <Link
             href="/"
@@ -836,11 +843,11 @@ export function Workspace() {
             />
           </span>
         </div>
-        <label className="mt-2 block">
+        <label className="mt-6 block">
           <span className="sr-only">Shoot name</span>
           <input
             ref={nameInput}
-            className="w-full rounded-md border border-transparent bg-transparent px-2 py-1 text-xl font-medium tracking-tight text-stone-900 hover:border-stone-200 focus:border-violet-600 focus:bg-surface"
+            className="-mx-1 w-[calc(100%+0.5rem)] rounded-md border border-transparent bg-transparent px-1 py-1 text-[2rem] leading-tight font-light tracking-[-0.025em] text-stone-900 hover:border-stone-200 focus:border-violet-600 sm:text-[2.75rem]"
             value={project.name}
             maxLength={120}
             onChange={(event) => {
@@ -855,15 +862,15 @@ export function Workspace() {
             }}
           />
         </label>
-        <div className="mt-2 px-1">
+        <div className="mt-5">
           <FramedSteps project={project} />
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2 px-1">
+        <div className="mt-5 flex flex-wrap items-center gap-2">
           <button
             type="button"
             data-guide="add-photos"
             onClick={() => setSheet(true)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-md border border-stone-200 bg-surface px-3 text-sm font-medium text-stone-800 hover:bg-surface sm:min-h-9"
+            className="-ml-1 inline-flex min-h-11 items-center gap-2 rounded-md px-1 text-sm text-stone-700 hover:text-stone-900 sm:min-h-8"
           >
             <PhotoStackIcon />
             Photos and notes
@@ -938,6 +945,7 @@ export function Workspace() {
         onError={setError}
       />
     </div>
+    </>
   );
 }
 
@@ -962,24 +970,14 @@ function LightroomBanner({ project }: { project: Project }) {
       ? "Photos you pick in Lightroom (press P) appear here."
       : "In Lightroom, choose File > Plug-in Extras > Creative Companion > Start session to reconnect.";
   return (
-    <section
-      className="glass flex items-center gap-3 rounded-2xl p-3 sm:p-4"
-      aria-label={resolve ? "DaVinci Resolve" : "Lightroom"}
-    >
-      <span
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${
-          connected ? "bg-violet-50 text-violet-700" : "bg-stone-100 text-stone-600"
-        }`}
-      >
-        {resolve ? (
-          <TimelineIcon className="h-[18px] w-[18px]" />
-        ) : (
-          <FollowIcon className={`h-[18px] w-[18px] ${connected ? "cc-drift" : ""}`} />
-        )}
+    // A quiet line, not a card: a dot that breathes while Lightroom is live.
+    <section className="flex items-start gap-3 text-sm" aria-label={resolve ? "DaVinci Resolve" : "Lightroom"}>
+      <span aria-hidden className="mt-[7px] flex h-2 w-2 shrink-0">
+        <span className={`h-2 w-2 rounded-full ${connected ? "cc-live-dot bg-[var(--peri)]" : "bg-[var(--line-strong)]"}`} />
       </span>
-      <div className="min-w-0 text-sm" role="status">
-        <p className="truncate font-medium text-stone-900">{title}</p>
-        {detail && <p className="text-stone-600">{detail}</p>}
+      <div className="min-w-0" role="status">
+        <p className="text-stone-900">{title}</p>
+        {detail && <p className="text-stone-500">{detail}</p>}
       </div>
     </section>
   );

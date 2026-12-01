@@ -44,8 +44,8 @@ export function AccountBar() {
   }
 
   return (
-    <div className="sticky top-0 z-20 border-b border-stone-200 bg-surface" style={{ viewTransitionName: "site-header" }}>
-      <div className="mx-auto flex h-14 max-w-xl items-center justify-between gap-3 px-4 text-sm">
+    <div className="sticky top-0 z-20 bg-[color-mix(in_srgb,var(--ground)_72%,transparent)] backdrop-blur-md" style={{ viewTransitionName: "site-header" }}>
+      <div className="mx-auto flex h-14 max-w-xl items-center justify-between gap-3 px-4 text-sm lg:max-w-2xl">
         <Link href="/" transitionTypes={BACK} className="flex shrink-0 items-center gap-2 font-medium text-stone-900">
           <CompanionMark className="h-7 w-7" />
           Creative Companion

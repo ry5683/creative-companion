@@ -796,6 +796,105 @@ body {
   );
 }
 
+/*
+ * The living light (design brief, section 7). Behind the page, fixed: the
+ * shoot's photo blurred and enlarged, dimmed so text on top reads easily, and
+ * drifting on a 26s cycle. Brightness is held down, so a vivid photo glows no
+ * brighter than a dark one. The light gathers near the top of the page and
+ * falls away towards the bottom and sides.
+ */
+.cc-ambient {
+  position: fixed;
+  inset: -12vh -12vw;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 22%, #000 30%, transparent 100%);
+  mask-image: radial-gradient(ellipse 60% 55% at 50% 22%, #000 30%, transparent 100%);
+}
+.cc-ambient-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(56px) brightness(0.62) saturate(2.1);
+  opacity: 0.75;
+  will-change: transform;
+  animation: cc-ambient-drift 26s ease-in-out infinite alternate;
+}
+:root:not(.dark) .cc-ambient-photo {
+  filter: blur(90px) brightness(1.1) saturate(0.9);
+  opacity: 0.22;
+}
+.cc-ambient-in {
+  animation:
+    cc-ambient-in 1.2s ease-out both,
+    cc-ambient-drift 26s ease-in-out infinite alternate;
+}
+@keyframes cc-ambient-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cc-ambient-drift {
+  from {
+    transform: scale(1.15) translate(-2%, -1%);
+  }
+  to {
+    transform: scale(1.3) translate(3%, 2%);
+  }
+}
+
+/*
+ * Arrive: a page's sections rise in, top to bottom, a beat apart, about 0.5s
+ * in all. Only on arrival, never again while you work.
+ */
+.cc-arrive > * {
+  animation: cc-arrive 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.cc-arrive > *:nth-child(2) { animation-delay: 60ms; }
+.cc-arrive > *:nth-child(3) { animation-delay: 120ms; }
+.cc-arrive > *:nth-child(4) { animation-delay: 180ms; }
+.cc-arrive > *:nth-child(5) { animation-delay: 240ms; }
+.cc-arrive > *:nth-child(n + 6) { animation-delay: 300ms; }
+@keyframes cc-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/*
+ * Progress: a thin line that draws forward to where the shoot is when it
+ * opens. Done stops are filled, the current one is a ring, later ones dim.
+ */
+.cc-progress-line {
+  transform-origin: left center;
+  animation: cc-progress-draw 1.1s cubic-bezier(0.3, 0.6, 0.2, 1) 0.25s both;
+}
+@keyframes cc-progress-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* A live connection: the dot breathes slowly. */
+.cc-live-dot {
+  animation: cc-live-dot 3s ease-in-out infinite;
+}
+@keyframes cc-live-dot {
+  0%,
+  100% {
+    opacity: 0.45;
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--peri) 40%, transparent);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--peri) 0%, transparent);
+  }
+}
+
 .cc-voice-field {
   background-color: var(--voice-field);
 }
@@ -908,7 +1007,11 @@ body {
   .cc-spin,
   .cc-spin-you,
   .cc-spin-companion,
-  .cc-listen-edge rect {
+  .cc-listen-edge rect,
+  .cc-ambient-photo,
+  .cc-arrive > *,
+  .cc-progress-line,
+  .cc-live-dot {
     animation: none;
   }
   .cc-listen-companion {

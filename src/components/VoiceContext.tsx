@@ -170,13 +170,16 @@ function SharedVoiceBar({ store }: { store: Store }) {
   };
 
   return (
-    // The bottom of the screen shades away under the bar (.cc-voice-shade):
+    // Fixed to the bottom of the window. The bottom of the screen shades away under the bar (.cc-voice-shade):
     // what scrolls underneath fades out, then the ground deepens a step
     // towards the edge, in the theme's own colours.
-    <div className="pointer-events-none sticky bottom-0 z-10">
+    <>
+    {/* Room at the end of the page, so the last of it can scroll clear of the bar. */}
+    <div aria-hidden className="h-24" />
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10">
       <div aria-hidden className="cc-voice-shade absolute inset-x-0 -top-14 bottom-0" />
       <div className="relative px-4 pb-4 pt-1">
-      <div className="pointer-events-auto mx-auto max-w-xl">
+      <div className="pointer-events-auto mx-auto max-w-xl lg:max-w-2xl">
         <VoiceBar
           projectId={page?.projectId}
           provider={page?.provider ?? null}
@@ -188,5 +191,6 @@ function SharedVoiceBar({ store }: { store: Store }) {
       </div>
       </div>
     </div>
+    </>
   );
 }

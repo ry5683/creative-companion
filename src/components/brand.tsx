@@ -60,7 +60,12 @@ export function CompanionLine({ children, className = "" }: { children: ReactNod
 
 type StepState = "done" | "now" | "todo";
 
-/** Where a shoot stands, as steps framed by corners: Photos, Posts written, Approved. */
+/**
+ * Where a shoot stands (design brief: Progress): a thin line through three
+ * stops, Photos, Posts written, Approved. When the shoot opens, the line
+ * draws forward to the stop it has reached. Done stops are filled, the
+ * current one is a ring, later ones are dim.
+ */
 export function FramedSteps({ project }: { project: Project }) {
   const hasMaterial = project.photos.length > 0 || project.notes.some((n) => n.text.trim());
   // The reel script is optional: it counts once it has been written.
@@ -76,20 +81,46 @@ export function FramedSteps({ project }: { project: Project }) {
       state: written.length > 0 && approved === total ? "done" : written.length > 0 ? "now" : "todo",
     },
   ];
+  // How far the line reaches: to the current stop, or all the way when everything is done.
+  const reached = steps.findIndex((step) => step.state !== "done");
+  const reach = reached === -1 ? 100 : (reached / (steps.length - 1)) * 100;
   return (
-    <ol className="flex flex-wrap gap-3 text-[13px] leading-[18px]" aria-label="Where this shoot is">
-      {steps.map((step) => (
-        <li
-          key={`${step.label}:${step.state}`}
-          data-state={step.state}
-          aria-current={step.state === "now" ? "step" : undefined}
-          className={`cc-framed cc-step px-3 py-1.5 ${step.state === "todo" ? "text-stone-600" : "text-stone-900"} ${step.state === "now" ? "font-medium" : ""} ${step.state === "done" ? "cc-just-framed" : ""}`}
-        >
-          {step.label}
-          <span className="sr-only">{step.state === "done" ? " (done)" : step.state === "now" ? " (now)" : ""}</span>
-        </li>
-      ))}
-    </ol>
+    <div className="w-full max-w-md">
+      <div aria-hidden className="relative mx-1.5 h-3">
+        <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[var(--line-strong)] opacity-60" />
+        <span
+          key={reach}
+          className="cc-progress-line absolute left-0 top-1/2 h-px -translate-y-1/2 bg-[var(--peri)]"
+          style={{ width: `${reach}%` }}
+        />
+        {steps.map((step, index) => (
+          <span
+            key={step.label}
+            className={`absolute top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+              step.state === "done"
+                ? "bg-[var(--peri)]"
+                : step.state === "now"
+                  ? "bg-[var(--ground)] ring-1 ring-[var(--peri)]"
+                  : "bg-[var(--line-strong)]"
+            }`}
+            style={{ left: `${(index / (steps.length - 1)) * 100}%` }}
+          />
+        ))}
+      </div>
+      <ol className="mt-2 flex justify-between text-xs tracking-wide" aria-label="Where this shoot is">
+        {steps.map((step) => (
+          <li
+            key={step.label}
+            data-state={step.state}
+            aria-current={step.state === "now" ? "step" : undefined}
+            className={step.state === "now" ? "text-stone-900" : "text-stone-500"}
+          >
+            {step.label}
+            <span className="sr-only">{step.state === "done" ? " (done)" : step.state === "now" ? " (now)" : ""}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 

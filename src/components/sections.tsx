@@ -576,7 +576,7 @@ function nextStep(
 /** The P or X hint on a review button. Desktop only: phones have no keys. */
 function KeyChip({ children }: { children: ReactNode }) {
   return (
-    <kbd aria-hidden className="hidden rounded-xs border border-current px-1.5 font-mono text-xs leading-4 font-medium opacity-75 sm:inline">
+    <kbd aria-hidden className="hidden">
       {children}
     </kbd>
   );
@@ -679,7 +679,7 @@ function ReviewCard({
   }
 
   return (
-    <div data-guide="review" className="cc-appear mt-4 space-y-3 rounded-xl border border-stone-200 bg-stone-50 p-3 sm:p-4">
+    <div data-guide="review" className="cc-appear mt-8 space-y-3 border-t border-[var(--line)] pt-6">
       <div className="flex items-start justify-between gap-2">
         <CompanionLine>
           <b className="font-medium text-violet-700">Happy with this?</b>
@@ -711,6 +711,7 @@ function ReviewCard({
           Looks good
         </Button>
         <Button
+          variant="quiet"
           className="min-h-11"
           disabled={busy}
           aria-expanded={changing}
@@ -735,7 +736,7 @@ function ReviewCard({
       <UsingLessons project={project} actions={actions} kind={kind} />
 
       {askBox.mounted && (
-        <div className={`${askBox.leaving ? "cc-sink" : "cc-rise"} space-y-2 rounded-md border border-stone-200 bg-surface p-3`}>
+        <div className={`${askBox.leaving ? "cc-sink" : "cc-rise"} space-y-2 pt-2`}>
           <label className="block" htmlFor={`why-${kind}`}>
             <CompanionLine className="text-sm">What should change?</CompanionLine>
           </label>
@@ -814,16 +815,16 @@ export function SuggestedDetails({ project, actions }: SectionProps) {
   return (
     <section
       aria-label="Details from your notes"
-      className={`${box.leaving ? "cc-sink" : "cc-rise"} glass rounded-2xl p-3 sm:p-4`}
+      className={`${box.leaving ? "cc-sink" : "cc-rise"}`}
     >
       <CompanionLine>
         <b className="font-medium text-violet-700">From your notes.</b> Add these as details?
       </CompanionLine>
-      <ul className="mt-3 space-y-2">
+      <ul className="mt-3 divide-y divide-[var(--line)] border-y border-[var(--line)]">
         {rows.map(({ item, key, leaving }) => (
           <li
             key={key}
-            className={`${leaving ? "cc-sink pointer-events-none" : "cc-rise"} flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-surface px-3 py-2`}
+            className={`${leaving ? "cc-sink pointer-events-none" : "cc-rise"} flex flex-wrap items-center gap-2 px-1 py-2`}
           >
             <span className="min-w-0 flex-1 text-sm text-stone-800">
               <span className="text-stone-500">{item.label}:</span> <span className="font-medium">{item.value}</span>
@@ -915,7 +916,7 @@ export function StartCard({
   const { what, step } = writingStep(actions);
   return (
     <section
-      className="glass rounded-2xl p-4 sm:p-5"
+      className=""
       aria-label="Your posts"
       data-guide={ready || writing || photos > 0 ? "write-posts" : undefined}
     >
@@ -1024,7 +1025,7 @@ export function StoryCard({ project, actions }: SectionProps) {
   };
 
   return (
-    <section className="glass rounded-2xl p-3 sm:p-4" aria-label="The story behind these posts">
+    <section className="border-t border-[var(--line)] pt-3" aria-label="The story behind these posts">
       <button
         type="button"
         aria-expanded={open}
@@ -1625,12 +1626,12 @@ export function DraftTabs({
   }, [active]);
 
   return (
-    <section className="glass rounded-2xl p-3 sm:p-4" aria-label="Drafts">
-      <div ref={tabList} role="tablist" aria-label="Drafts" className="relative flex gap-1">
+    <section aria-label="Drafts">
+      <div ref={tabList} role="tablist" aria-label="Drafts" className="relative flex gap-4 border-b border-[var(--line)]">
         <span
           ref={pill}
           aria-hidden
-          className="absolute top-0 bottom-0 left-0 rounded-md bg-violet-50"
+          className="absolute bottom-[-1px] left-0 h-[1.5px] bg-[var(--peri)]"
           style={{ width: 0 }}
         />
         {DRAFT_TABS.map(({ kind, label, Icon }) => {
@@ -1645,8 +1646,8 @@ export function DraftTabs({
               aria-selected={selected}
               aria-controls={`panel-${kind}`}
               onClick={() => startTransition(() => setChosen(kind))}
-              className={`relative inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm transition-colors duration-500 disabled:opacity-50 sm:min-h-9 ${
-                selected ? "font-semibold text-violet-700" : "font-medium text-stone-600 hover:bg-stone-100"
+              className={`relative inline-flex min-h-11 items-center gap-2 px-0.5 text-sm transition-colors duration-500 disabled:opacity-50 sm:min-h-10 ${
+                selected ? "text-stone-900" : "text-stone-500 hover:text-stone-800"
               }`}
             >
               <Icon className="h-[17px] w-[17px]" />
@@ -1693,13 +1694,12 @@ export function ExportBar({ project, actions }: SectionProps) {
   if (count === 0) return null;
   const fileName = `${project.name.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "drafts"}.txt`;
   return (
-    <section className="glass flex flex-wrap items-center justify-between gap-2 rounded-2xl p-3 sm:p-4" aria-label="Take your drafts">
-      <p className="text-sm text-stone-700">
+    <section className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-4" aria-label="Take your drafts">
+      <p className="text-sm text-stone-500">
         Your approved posts, ready to use. Nothing is posted for you.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button
-          variant="primary"
           onClick={() => {
             downloadText(fileName, buildExportMarkdown(project));
             markExported();

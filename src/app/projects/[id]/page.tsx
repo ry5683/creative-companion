@@ -5,7 +5,7 @@ import { PageMotion } from "@/components/PageMotion";
 export default function ProjectPage() {
   return (
     <PageMotion>
-    <main className="mx-auto max-w-xl px-4 py-4 sm:py-8">
+    <main className="mx-auto max-w-xl px-4 py-6 sm:py-10 lg:max-w-2xl">
       <Suspense fallback={<p className="text-stone-600">Loading project…</p>}>
         <Workspace />
       </Suspense>

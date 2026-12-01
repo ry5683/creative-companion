@@ -11,7 +11,7 @@ import { HostedProvider } from "@/lib/useHosted";
 import "./globals.css";
 
 // Self-hosted at build time: visitors' browsers never contact Google.
-const albert = Albert_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-albert", display: "swap" });
+const albert = Albert_Sans({ subsets: ["latin"], weight: ["300", "400", "500", "600"], variable: "--font-albert", display: "swap" });
 const geistMono = Geist_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-geist-mono", display: "swap" });
 
 export const metadata: Metadata = {

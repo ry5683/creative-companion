@@ -77,6 +77,15 @@ export function VoiceBar({
   const [seconds, setSeconds] = useState(0);
   /** Talk back: the companion says its replies out loud. Switched in the account menu. */
   const talkBack = useTalkBack();
+  /** On a phone the full prompt doesn't fit, so it becomes a short one. */
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 520px)");
+    const update = () => setNarrow(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
   const [speaking, setSpeaking] = useState(false);
   /** Set when a recording was only silence, so it is dropped rather than sent. */
   const silentOnly = useRef(false);
@@ -349,7 +358,7 @@ export function VoiceBar({
               id="command"
               key="command"
               className="cc-appear-now min-w-0 flex-1 bg-transparent text-base text-stone-900 placeholder:text-stone-500 focus:outline-none sm:text-sm"
-              placeholder={placeholder}
+              placeholder={narrow ? "Say or type a command" : placeholder}
               value={typed}
               maxLength={300}
               disabled={disabled}
