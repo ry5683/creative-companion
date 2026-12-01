@@ -770,13 +770,54 @@ body {
   border-color: var(--peri);
 }
 
-.cc-trace {
-  stroke-dasharray: 22 98;
-  animation: cc-trace 2.4s linear infinite;
+/*
+ * Working: the mark spins clockwise in bursts. Each cycle turns most of the
+ * way fast (easing in and out, so it peaks mid-turn), then the last quarter
+ * slowly. The corners draw in at the fastest point and settle back as it
+ * slows, so both run on the same 1.4s cycle.
+ */
+.cc-spin {
+  transform-box: view-box;
+  transform-origin: 22px 22px;
+  animation: cc-spin 1.4s infinite;
 }
-@keyframes cc-trace {
-  to {
-    stroke-dashoffset: -120;
+@keyframes cc-spin {
+  0% {
+    transform: rotate(0deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.4, 1);
+  }
+  65% {
+    transform: rotate(630deg);
+    animation-timing-function: cubic-bezier(0.2, 0.5, 0.4, 1);
+  }
+  100% {
+    transform: rotate(720deg);
+  }
+}
+.cc-spin-you {
+  animation: cc-draw-in-you 1.4s ease-in-out infinite;
+}
+.cc-spin-companion {
+  animation: cc-draw-in-companion 1.4s ease-in-out infinite;
+}
+@keyframes cc-draw-in-you {
+  0%,
+  65%,
+  100% {
+    transform: translate(0, 0);
+  }
+  32% {
+    transform: translate(4px, 4px);
+  }
+}
+@keyframes cc-draw-in-companion {
+  0%,
+  65%,
+  100% {
+    transform: translate(0, 0);
+  }
+  32% {
+    transform: translate(-4px, -4px);
   }
 }
 
@@ -799,10 +840,10 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
-  .cc-trace {
+  .cc-spin,
+  .cc-spin-you,
+  .cc-spin-companion {
     animation: none;
-    stroke-dasharray: none;
-    opacity: 0.5;
   }
   ::view-transition-old(*),
   ::view-transition-new(*),
