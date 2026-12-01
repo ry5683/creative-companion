@@ -37,7 +37,7 @@ describe("the spoken reply on the server", () => {
     vi.stubEnv("CC_CLOUD_TRANSCRIPTION", "on");
     vi.stubEnv("ELEVENLABS_API_KEY", "transcribe-only");
     vi.stubEnv("ELEVENLABS_TTS_API_KEY", "speak-only");
-    const fetcher = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => new Response(new Uint8Array([1, 2, 3])));
+    const fetcher = vi.fn<(url: string | URL | Request, init?: RequestInit) => Promise<Response>>(async () => new Response(new Uint8Array([1, 2, 3])));
     const audio = await synthesize("Your posts are ready.", fetcher as unknown as typeof fetch);
     expect(new Uint8Array(audio)).toEqual(new Uint8Array([1, 2, 3]));
     const [url, init] = fetcher.mock.calls[0];
