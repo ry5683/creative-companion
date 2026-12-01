@@ -54,6 +54,8 @@
   --on-peri: #ffffff;
   --input-ground: #f4f4f2;
   --photo-mat: #e9e9e6;
+  /* The deepest point of the shade behind the voice bar: the ground, a step darker. */
+  --voice-shade: #ebebe8;
   --danger: #c62828;
   --shadow-float: 0 1px 2px rgb(20 20 20 / 0.08), 0 10px 28px rgb(20 20 20 / 0.1);
   --shadow-menu: 0 12px 30px rgb(20 20 20 / 0.14);
@@ -154,6 +156,7 @@
   --on-peri: #141a3d;
   --input-ground: #151515;
   --photo-mat: #1f1f1f;
+  --voice-shade: #080808;
   --danger: #ff8a80;
   --shadow-float: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px rgb(0 0 0 / 0.3);
   --shadow-menu: 0 12px 30px rgb(0 0 0 / 0.35);
@@ -776,6 +779,20 @@ body {
  * slowly. The corners draw in at the fastest point and settle back as it
  * slows, so both run on the same 1.4s cycle.
  */
+/*
+ * Behind the voice bar: the page colour fading in over the top third, then
+ * deepening a step towards the bottom edge, so the page sinks away under the
+ * bar instead of stopping at a hard band.
+ */
+.cc-voice-shade {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--ground) 0%, transparent) 0%,
+    var(--ground) 38%,
+    var(--voice-shade) 100%
+  );
+}
+
 .cc-spin {
   transform-box: view-box;
   transform-origin: 22px 22px;

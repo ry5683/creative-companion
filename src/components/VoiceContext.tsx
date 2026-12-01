@@ -170,12 +170,12 @@ function SharedVoiceBar({ store }: { store: Store }) {
   };
 
   return (
-    // A band in the page colour from the bar to the bottom edge, with a short
-    // fade above it, so what scrolls underneath disappears instead of showing
-    // around and below the bar.
+    // The bottom of the screen shades away under the bar (.cc-voice-shade):
+    // what scrolls underneath fades out, then the ground deepens a step
+    // towards the edge, in the theme's own colours.
     <div className="pointer-events-none sticky bottom-0 z-10">
-      <div aria-hidden className="h-6 bg-gradient-to-t from-[var(--ground)] to-transparent" />
-      <div className="bg-[var(--ground)] px-4 pb-3">
+      <div aria-hidden className="cc-voice-shade absolute inset-x-0 -top-14 bottom-0" />
+      <div className="relative px-4 pb-4 pt-1">
       <div className="pointer-events-auto mx-auto max-w-xl">
         <VoiceBar
           projectId={page?.projectId}
