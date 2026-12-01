@@ -103,6 +103,19 @@ const TOPICS: Topic[] = [
       </p>
     ),
   },
+  {
+    title: "Keep it in your Dock",
+    body: (
+      <>
+        <p>Open Creative Companion in its own window, with its own icon in your Dock:</p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>In Safari, choose File &gt; Add to Dock, then Add.</li>
+          <li>In Chrome, choose the install icon at the right of the address bar, then Install.</li>
+        </ul>
+        <p>It’s the same app as in your browser, and it updates by itself.</p>
+      </>
+    ),
+  },
 ];
 
 export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {

@@ -16,6 +16,8 @@ const geistMono = Geist_Mono({ subsets: ["latin"], weight: ["400", "500"], varia
 export const metadata: Metadata = {
   title: "Creative Companion",
   description: "Turn a shoot into reviewed marketing drafts.",
+  // Opens in its own window when added to the Dock or home screen.
+  appleWebApp: { capable: true, title: "Companion", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
