@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
-import { AccountIcon, BrandVoiceIcon, CompanionMark, FeedbackIcon, LearnIcon, PrivacyIcon, SignOutIcon, TourIcon } from "./icons";
+import { AccountIcon, BrandVoiceIcon, CompanionMark, FeedbackIcon, LearnIcon, PrivacyIcon, SignOutIcon, SpeakerIcon, TourIcon } from "./icons";
+import { setTalkBack, useTalkBack } from "@/lib/talkBack";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { HelpDialog } from "./HelpDialog";
 import { Walkthrough } from "./Walkthrough";
@@ -24,6 +25,7 @@ export function AccountBar() {
   const closeFeedback = useCallback(() => setFeedback(false), []);
   const [help, setHelp] = useState(false);
   const closeHelp = useCallback(() => setHelp(false), []);
+  const talkBack = useTalkBack();
 
   useEffect(() => {
     api<{ hosted: boolean; email?: string | null }>("/api/auth/me")
@@ -73,6 +75,13 @@ export function AccountBar() {
                 { label: "Brand voice", icon: <BrandVoiceIcon />, href: "/studio", separated: true },
                 { label: "What it has learned", icon: <LearnIcon />, href: "/learning" },
                 { label: "Privacy", icon: <PrivacyIcon />, href: "/privacy" },
+                {
+                  label: "Answer out loud",
+                  icon: <SpeakerIcon muted={!talkBack} />,
+                  hint: talkBack ? "On" : "Off",
+                  separated: true,
+                  onSelect: () => setTalkBack(!talkBack),
+                },
                 { label: "Send feedback", icon: <FeedbackIcon />, separated: true, onSelect: () => setFeedback(true) },
                 { label: "Sign out", icon: <SignOutIcon />, separated: true, onSelect: () => void signOut() },
               ]}

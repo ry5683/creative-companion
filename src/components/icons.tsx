@@ -92,6 +92,24 @@ export function MicIcon({ className = "h-4 w-4" }: IconProps) {
   );
 }
 
+/** Send what was typed: an arrow up. */
+export function SendIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M12 19V5M6.5 10.5 12 5l5.5 5.5" />
+    </svg>
+  );
+}
+
+/** Stop listening: a rounded square. */
+export function StopIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <rect x="6.5" y="6.5" width="11" height="11" rx="1.5" />
+    </svg>
+  );
+}
+
 export function CheckIcon({ className = "h-4 w-4" }: IconProps) {
   return (
     <svg {...base} className={className}>
