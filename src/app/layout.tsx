@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Albert_Sans, Geist_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { AccountBar } from "@/components/AccountBar";
+import { DockIconLinks } from "@/components/DockIcon";
 import { Walkthrough } from "@/components/Walkthrough";
 import { VoiceProvider } from "@/components/VoiceContext";
 import { isHosted } from "@/lib/storage";
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="min-h-screen text-stone-900 antialiased">
+        <DockIconLinks />
         <HostedProvider hosted={hosted}>
           <VoiceProvider>
           {hosted && <AccountBar />}
