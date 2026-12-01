@@ -72,7 +72,7 @@ export function FramedSteps({ project }: { project: Project }) {
     { label: "Photos", state: hasMaterial ? "done" : "now" },
     { label: "Posts written", state: written.length > 0 ? "done" : hasMaterial ? "now" : "todo" },
     {
-      label: written.length > 0 ? `Approved · ${approved} of ${total}` : "Approved",
+      label: "Approved",
       state: written.length > 0 && approved === total ? "done" : written.length > 0 ? "now" : "todo",
     },
   ];

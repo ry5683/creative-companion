@@ -803,7 +803,6 @@ export function Workspace() {
 
   // Photos are added straight from the page now, so the panel opens only when asked.
   const sheetOpen = sheet ?? false;
-  const notes = project.notes.filter((n) => n.text.trim()).length;
 
   return (
     <div ref={root} className="cc-loaded space-y-3 sm:space-y-4">
@@ -868,9 +867,6 @@ export function Workspace() {
           >
             <PhotoStackIcon />
             Photos and notes
-            <span className="text-stone-500">
-              · {project.photos.length} {project.photos.length === 1 ? "photo" : "photos"}, {notes} {notes === 1 ? "note" : "notes"}
-            </span>
           </button>
           {creator && (creator.fictional || creator.id !== "studio") && (
             <span className="cc-rise text-xs text-stone-500">

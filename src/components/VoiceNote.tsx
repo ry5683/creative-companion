@@ -54,7 +54,7 @@ export function VoiceNote({
   disabled,
   onSave,
   cues = SPEAKING_CUES,
-  intro = "Talk for a minute or two, the way you would tell a friend about the shoot.",
+  intro = "Talk for a minute or two, like you’re telling a friend about the shoot.",
 }: {
   projectId: string;
   /** "whisper", "elevenlabs", "mock", or null while unknown. */
@@ -234,7 +234,7 @@ export function VoiceNote({
       {stage.name === "idle" && (
         <>
           <Hint>
-            {intro} You will read and correct the transcript before anything is saved.
+            {intro} You’ll check the words before they’re saved.
           </Hint>
           <Button className="mt-3" disabled={disabled} onClick={begin}>
             Record a voice note
