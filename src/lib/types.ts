@@ -332,6 +332,12 @@ export interface ProjectSummary {
   creatorId: string;
   /** The first photo, shown as the shoot's cover. */
   coverPhotoId?: string;
+  /** The first few photos (up to four), fanned out in lists. */
+  photoIds?: string[];
+  /** Where the shoot came from: the editing app of its latest session, or uploaded in the browser. */
+  source?: "lightroom" | "resolve" | "upload";
+  /** How many of the written drafts are still waiting for a yes. */
+  waitingCount?: number;
   /** Where the shoot stands, for the list: no story yet, story waiting, drafts waiting, or all approved. */
   stage: "start" | "drafts" | "done";
   /** How many of the drafts (social post, blog post) are written. */

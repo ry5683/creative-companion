@@ -5,7 +5,7 @@ import type React from "react";
 import { useHosted, whereStored } from "@/lib/useHosted";
 import { FORWARD } from "./PageMotion";
 
-const box = "mt-3 rounded-xl border border-surface/70 bg-surface px-3 py-2 text-sm text-stone-600 ";
+const box = "mt-2 max-w-[48em] text-[13px] text-stone-500 ";
 
 export function PrivacyNote() {
   if (!useHosted()) {

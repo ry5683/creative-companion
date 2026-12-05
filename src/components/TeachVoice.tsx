@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import { companionReact, companionSay } from "@/lib/companion/store";
 import type { Preference, SaidSample } from "@/lib/types";
-import { Button, GrowingTextarea, inputClass } from "./ui";
+import { Button, GrowingTextarea, buttonClass, inputClass } from "./ui";
 import { useDialogFocus } from "./useDialogFocus";
 import { usePresence } from "./usePresence";
 import { VoiceNote } from "./VoiceNote";
@@ -16,7 +16,19 @@ import { VoiceNote } from "./VoiceNote";
  * Speaking uses the same recorder as voice notes: tap to start, tap to stop
  * (it also stops by itself after a pause), then check the words before they're kept.
  */
-export function TeachVoice({ creatorId = "studio", onTaught, label = "Teach me" }: { creatorId?: string; onTaught?: () => void; label?: string }) {
+export function TeachVoice({
+  creatorId = "studio",
+  onTaught,
+  label = "Teach me",
+  variant = "secondary",
+  size = "sm",
+}: {
+  creatorId?: string;
+  onTaught?: () => void;
+  label?: string;
+  variant?: "primary" | "secondary";
+  size?: "sm" | "lg";
+}) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   return (
@@ -24,7 +36,7 @@ export function TeachVoice({ creatorId = "studio", onTaught, label = "Teach me" 
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="accent-gradient inline-flex min-h-10 items-center rounded-[10px] px-3.5 text-sm font-semibold sm:min-h-8"
+        className={buttonClass(variant, size)}
       >
         {label}
       </button>

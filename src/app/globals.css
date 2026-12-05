@@ -2020,4 +2020,128 @@ h2 {
   outline: 2px solid var(--peri);
   outline-offset: 2px;
 }
+
+/* Home: a fan of photos beside the greeting, and short rows in the cards. */
+.cc-fan {
+  display: flex;
+  justify-content: flex-end;
+}
+.cc-fan img {
+  width: 31%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 3px solid var(--ground);
+  box-shadow: 0 18px 30px -22px rgb(0 0 0 / 0.6);
+  margin-left: -6%;
+}
+.cc-fan img:nth-child(1) {
+  transform: rotate(-4deg) translateY(6px);
+}
+.cc-fan img:nth-child(3) {
+  transform: rotate(4deg) translateY(4px);
+}
+@media (max-width: 760px) {
+  .cc-fan {
+    justify-content: center;
+  }
+  .cc-fan img {
+    width: 28%;
+  }
+}
+.cc-hrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.cc-hrow > img,
+.cc-hrow > .cc-hrow-blank {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex: none;
+  background: var(--raised);
+}
+.cc-hrow > div {
+  min-width: 0;
+  flex: 1;
+}
+.cc-hrow b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+.cc-hrow small {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cc-hrow > .cc-b {
+  flex: none;
+}
+.cc-conn {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cc-conn span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  background: var(--ground);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.cc-conn i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--ink-muted);
+}
+.cc-conn i[data-on] {
+  background: var(--signal-ok);
+}
+
+.cc-past summary {
+  cursor: pointer;
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.cc-past summary::-webkit-details-marker {
+  display: none;
+}
+.cc-past summary::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 2px solid var(--ink);
+  transition: transform 0.2s;
+}
+.cc-past[open] summary::before {
+  transform: rotate(45deg);
+  background: var(--ink);
+}
+@media (max-width: 560px) {
+  .cc-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .cc-row > :last-child {
+    grid-column: 1 / -1;
+  }
+}
 }
