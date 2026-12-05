@@ -1,0 +1,2 @@
+const puppeteer=require('/tmp/tools/node_modules/puppeteer-core');
+module.exports=async function(fn){const b=await puppeteer.launch({protocolTimeout:3600000,executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--font-render-hinting=none']});const p=await b.newPage();p.on('console',m=>console.log('PAGE',m.text()));await p.goto('http://127.0.0.1:8765/index.html');try{return await fn(p)}finally{await b.close()}}
