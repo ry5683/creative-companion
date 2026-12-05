@@ -87,14 +87,17 @@ export function readLook(): Look {
   }
 }
 
-export function saveLook(look: Look): void {
+/** False when this browser couldn't keep it (it still shows for this visit). */
+export function saveLook(look: Look): boolean {
+  let kept = true;
   try {
     localStorage.setItem(LOOK_KEY, JSON.stringify(cleanLook(look)));
   } catch {
-    // Still shown for this visit.
+    kept = false;
   }
   window.dispatchEvent(new CustomEvent(LOOK_EVENT));
   paint();
+  return kept;
 }
 
 /** The saved look, kept current when Settings changes it. Defaults until the browser says. */
@@ -188,8 +191,13 @@ export function strongOn(color: string, on: string, to: string): string {
   return c;
 }
 
-/** Ink or white, whichever reads better on the color. */
-export const onColor = (color: string) => (contrast(color, "#191816") >= contrast(color, "#ffffff") ? "#191816" : "#ffffff");
+/** Ink or white, whichever reads better on the color; black when neither reaches 4.5:1 (mid grays). */
+export function onColor(color: string): string {
+  const ink = contrast(color, "#191816");
+  const white = contrast(color, "#ffffff");
+  if (Math.max(ink, white) < 4.5) return "#000000";
+  return ink >= white ? "#191816" : "#ffffff";
+}
 
 /* ---------- painting ---------- */
 

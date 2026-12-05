@@ -21,6 +21,7 @@ describe("look", () => {
     expect(contrast(lifted, "#121210")).toBeGreaterThanOrEqual(4.6);
     expect(onColor("#f28c38")).toBe("#191816");
     expect(onColor("#1b2a6b")).toBe("#ffffff");
+    expect(onColor("#7f7f7f")).toBe("#000000");
   });
 
   it("spreads an editor's greys over the whole scale", () => {

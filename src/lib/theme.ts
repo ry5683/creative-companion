@@ -22,12 +22,13 @@ export function readThemeChoice(): ThemeChoice {
   }
 }
 
-/** Remembers a choice. Call lib/look's paint() to show it. */
-export function saveThemeChoice(choice: ThemeChoice): void {
+/** Remembers a choice; false when this browser couldn't. Call lib/look's paint() to show it. */
+export function saveThemeChoice(choice: ThemeChoice): boolean {
   try {
     if (choice === "auto") window.localStorage.removeItem(THEME_KEY);
     else window.localStorage.setItem(THEME_KEY, choice);
+    return true;
   } catch {
-    // Still applied for this visit.
+    return false;
   }
 }

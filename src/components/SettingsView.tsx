@@ -38,15 +38,16 @@ function readSnap(): Snap {
 
 /**
  * Puts a snapshot on the page (and in this browser), so every change
- * previews for real. False when your name and photo couldn't be kept.
+ * previews for real. False when this browser couldn't keep all of it.
  */
 function apply(snap: Snap, was?: Snap): boolean {
   if (!was || was.mode !== snap.mode) setCompanionMode(snap.mode);
   if (!was || was.fs !== snap.fs) setFreeSpirit(snap.fs);
   let kept = true;
   if (!was || was.profile.name !== snap.profile.name || was.profile.photo !== snap.profile.photo) kept = saveProfile(snap.profile);
-  saveThemeChoice(snap.theme);
-  saveLook(snap.look);
+  // The theme first: the look's paint() reads it.
+  kept = saveThemeChoice(snap.theme) && kept;
+  kept = saveLook(snap.look) && kept;
   return kept;
 }
 
@@ -227,11 +228,17 @@ function SettingsForm({ initial }: { initial: Snap }) {
   }, []);
   const setLook = (p: Partial<Look>) => change((s) => ({ ...s, look: { ...s.look, ...p } }));
 
-  const save = useCallback(() => {
+  const [saveError, setSaveError] = useState("");
+  /** True once the draft is kept. */
+  const save = useCallback((): boolean => {
     const d = draftRef.current;
     const changed = !same(savedRef.current, d);
     // What's kept is this form's draft, even if another tab changed things since.
-    apply(d);
+    if (!apply(d)) {
+      setSaveError("This browser couldn't keep your settings. Try a smaller photo, or free up some space.");
+      return false;
+    }
+    setSaveError("");
     setSaved(d);
     if (changed) {
       setJustSaved(true);
@@ -239,6 +246,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
       companionReact("joy");
       companionSay("Saved. I'll remember that.", 2000);
     }
+    return true;
   }, []);
 
   const discard = () => {
@@ -582,8 +590,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
               type="button"
               className="accent-gradient inline-flex min-h-10 items-center rounded-[10px] px-3.5 text-sm font-semibold sm:min-h-8"
               onClick={() => {
-                save();
-                go(leaving);
+                if (save()) go(leaving);
               }}
             >
               Save and go
@@ -591,6 +598,11 @@ function SettingsForm({ initial }: { initial: Snap }) {
           </>
         ) : (
           <>
+            {saveError && (
+              <span role="alert" className="w-full text-sm text-red-700">
+                {saveError}
+              </span>
+            )}
             <span className={`inline-flex items-center gap-2 text-sm ${dirty ? "font-medium text-stone-900" : justSaved ? "font-medium text-[var(--signal-ok)]" : "text-stone-600"}`} role="status">
               {dirty && <i className="h-2 w-2 rounded-full bg-[var(--signal-miss)]" />}
               {dirty ? (
@@ -613,7 +625,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
             <button
               type="button"
               disabled={!dirty}
-              onClick={save}
+              onClick={() => save()}
               title="Save settings (Cmd or Ctrl+S)"
               className="accent-gradient inline-flex min-h-10 items-center rounded-[10px] px-3.5 text-sm font-semibold disabled:opacity-45 disabled:saturate-50 sm:min-h-8"
             >
