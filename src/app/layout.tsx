@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Albert_Sans, Geist_Mono } from "next/font/google";
+import { Bricolage_Grotesque, Geist_Mono, Instrument_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { AccountBar } from "@/components/AccountBar";
 import { DockIconLinks } from "@/components/DockIcon";
@@ -11,7 +11,9 @@ import { HostedProvider } from "@/lib/useHosted";
 import "./globals.css";
 
 // Self-hosted at build time: visitors' browsers never contact Google.
-const albert = Albert_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-albert", display: "swap" });
+// Bricolage Grotesque for display, Instrument Sans for reading (both variable fonts).
+const bricolage = Bricolage_Grotesque({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-bricolage", display: "swap" });
+const instrument = Instrument_Sans({ subsets: ["latin"], variable: "--font-instrument", display: "swap" });
 const geistMono = Geist_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-geist-mono", display: "swap" });
 
 export const metadata: Metadata = {
@@ -25,8 +27,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f7f5" },
-    { media: "(prefers-color-scheme: dark)", color: "#121212" },
+    { media: "(prefers-color-scheme: light)", color: "#f4f1ea" },
+    { media: "(prefers-color-scheme: dark)", color: "#121210" },
   ],
 };
 
@@ -35,7 +37,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   const hosted = isHosted();
   return (
     // The theme script sets class="dark" before React loads, so the class may differ from the server's.
-    <html lang="en" className={`${albert.variable} ${geistMono.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${bricolage.variable} ${instrument.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
