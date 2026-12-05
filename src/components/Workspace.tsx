@@ -753,7 +753,7 @@ export function Workspace() {
         return say(pressed.reason === "danger" ? "Delete and remove need a tap." : `No “${action.label}” button here.`);
       }
       case "write":
-        if (project.carousel || project.blog) return say("Already written. Say “write it again”.");
+        if (project.carousel || project.blog || project.reel) return say("Already written. Say “write it again”.");
         say("Writing your posts…");
         return void writePosts().then(() => {
           if (latest.current?.carousel || latest.current?.blog) say("Your posts are ready.");
@@ -939,7 +939,7 @@ export function Workspace() {
       <LightroomBanner project={project} />
 
       <SuggestedDetails project={project} actions={actions} />
-      {project.carousel || project.blog ? (
+      {project.carousel || project.blog || project.reel ? (
         <TipMarksContext value={tipMarks}>
           <CompanionTipCard source={warnTipSource(project.id)} />
           <CompanionTipCard source={draftTipSource(project.id)} />

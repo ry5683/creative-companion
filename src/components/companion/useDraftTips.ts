@@ -186,9 +186,10 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
   // Another draft, a change to this one, or a rewrite: a warning still up is
   // about text that's gone, so it goes too (he still won't warn twice).
   const warnSource = warnTipSource(project?.id);
+  // Turning a family off in the log takes its warning down too.
   useEffect(() => {
     setTips(warnSource, []);
-  }, [warnSource, kind, text, busy]);
+  }, [warnSource, kind, text, busy, muteVersion]);
 
   // Leaving the shoot: nothing left to say about it.
   useEffect(

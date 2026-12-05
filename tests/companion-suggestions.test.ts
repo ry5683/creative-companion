@@ -99,3 +99,27 @@ describe("undo, as Copilot's examples", () => {
     expect(entriesFor("q").map((e) => e.out).sort()).toEqual(["applied", "shown"]);
   });
 });
+
+describe("two tabs", () => {
+  it("keeps what another tab logged or turned off", async () => {
+    const store = new Map<string, string>();
+    const ls = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    (globalThis as { localStorage?: unknown }).localStorage = ls;
+    try {
+      const s = await import("../src/lib/companion/suggestions");
+      s.resetSuggestions();
+      s.logSuggestion("tabs", "blog", { id: "typo:a", say: "a", text: "a" }, "shown");
+      // The other tab writes its own entry and a mute.
+      const other = JSON.parse(store.get("cc-sglog")!);
+      other.tabs.push({ ...other.tabs[0], k: "other", id: "typo:b" });
+      store.set("cc-sglog", JSON.stringify(other));
+      store.set("cc-sg-mute", JSON.stringify({ salesy: 1 }));
+      s.logSuggestion("tabs", "blog", { id: "typo:c", say: "c", text: "c" }, "shown");
+      expect(s.entriesFor("tabs").map((e) => e.id).sort()).toEqual(["typo:a", "typo:b", "typo:c"]);
+      s.setMuted("typo", true);
+      expect(s.mutedFamilies().sort()).toEqual(["salesy", "typo"]);
+    } finally {
+      delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
+  });
+});

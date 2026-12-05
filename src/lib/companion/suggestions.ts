@@ -83,6 +83,16 @@ function mutes(): Record<string, 1> {
   return mutedFams;
 }
 
+/**
+ * Before each change, what's stored now: another tab of the app may have
+ * logged something or turned a family off since this one last read.
+ */
+function fresh(): void {
+  if (typeof localStorage === "undefined") return;
+  log = read<Log>(LOG_KEY, {});
+  mutedFams = read<Record<string, 1>>(MUTE_KEY, {});
+}
+
 function changed(): void {
   const all = theLog();
   for (const id of Object.keys(all)) all[id] = all[id].slice(-KEEP);
@@ -104,6 +114,7 @@ export function logSuggestion(
   out: Outcome,
   change?: { before: string; after: string },
 ): Entry {
+  fresh();
   const all = theLog();
   const list = (all[projectId] ??= []);
   // Only one still waiting is updated: a finding that comes back after you
@@ -128,6 +139,7 @@ export function logSuggestion(
 
 /** A suggestion's outcome changed from the log (undone, used after all). */
 export function updateEntry(projectId: string, k: string, update: Partial<Entry>): void {
+  fresh();
   const entry = theLog()[projectId]?.find((e) => e.k === k);
   if (!entry) return;
   Object.assign(entry, update, { when: Date.now() });
@@ -145,6 +157,7 @@ export function isMuted(fam: string): boolean {
 }
 
 export function setMuted(fam: string, on: boolean): void {
+  fresh();
   const all = mutes();
   if (on) all[fam] = 1;
   else delete all[fam];
@@ -158,7 +171,24 @@ export function mutedFamilies(): string[] {
   return Object.keys(mutes());
 }
 
+let watching = false;
+
+/** Another tab changed the log or the muted families: read them again and re-render. */
+function watchOtherTabs(): void {
+  if (watching || typeof window === "undefined") return;
+  watching = true;
+  window.addEventListener("storage", (event) => {
+    if (event.key !== LOG_KEY && event.key !== MUTE_KEY && event.key !== null) return;
+    const mutesBefore = JSON.stringify(mutes());
+    fresh();
+    version++;
+    if (JSON.stringify(mutes()) !== mutesBefore) muteVersion++;
+    listeners.forEach((fn) => fn());
+  });
+}
+
 function subscribe(fn: () => void): () => void {
+  watchOtherTabs();
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
