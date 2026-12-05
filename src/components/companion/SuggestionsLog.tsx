@@ -119,7 +119,24 @@ export function SuggestionsLog({
     .filter((g) => g.list.length);
   const source = draftTipSource(project.id);
 
+  /** Burned-in captions are a setting, not words: undo and use just turn them off and on. */
+  const setCaptions = (entry: Entry, on: boolean) => {
+    edit({ reel: { captions: on } }, (p) => {
+      if (p.reel) {
+        p.reel.captions = on;
+        p.reel.approved = false;
+      }
+    });
+    (on ? unquiet : quiet)(source, `${entry.kind}:${entry.id}`);
+    updateEntry(project.id, entry.k, { out: on ? "used" : "undone" });
+    onShow(entry.kind);
+    bornSoon(draftSpot(entry.kind));
+    companionReact(on ? "nod" : "sad");
+    companionSay(on ? "Done. Noted for next time." : "Undone. Sorry about that.", 1800);
+  };
+
   const undo = (entry: Entry) => {
+    if (entry.id === "captions") return setCaptions(entry, false);
     const now = latest.current ? draftText(latest.current, entry.kind) : null;
     const back = now && entry.before != null && entry.after != null ? undoChange(now.text, entry.before, entry.after) : null;
     if (!now || back === null) {
@@ -137,6 +154,14 @@ export function SuggestionsLog({
   };
 
   const applyAfterAll = (entry: Entry) => {
+    if (entry.id === "captions") {
+      // Only if there's still a voiceover to caption.
+      if (!latest.current?.reel?.shots.some((shot) => shot.voiceover.trim())) {
+        companionSay("That one doesn't apply any more.", 1800);
+        return;
+      }
+      return setCaptions(entry, true);
+    }
     const now = latest.current ? draftText(latest.current, entry.kind) : null;
     const check = now ? checkParts(now.text, now.options).find((c) => c.id === entry.id) : null;
     unquiet(source, `${entry.kind}:${entry.id}`);

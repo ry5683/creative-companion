@@ -104,6 +104,9 @@ export function shotsText(project: Project): string {
         `Shot ${index + 1} (${photoIndex >= 0 ? `photo ${photoIndex + 1}` : "no photo"}, ${shot.seconds} s)`,
         shot.text ? `on screen: ${shot.text}` : "",
         shot.voiceover ? `voiceover: ${shot.voiceover}` : "",
+        shot.role ? `role: ${shot.role}` : "",
+        shot.camera ? `camera: ${shot.camera}` : "",
+        shot.sound ? `sound: ${shot.sound}` : "",
       ].filter(Boolean);
       return parts.join(", ");
     })

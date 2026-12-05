@@ -187,6 +187,14 @@ export interface BlogDraft extends DraftMeta, BlogContent {
 }
 
 /** One photo in a short vertical video, held for a few seconds. */
+/** What a beat does in the video, in the order a good TikTok uses them. */
+export const BEAT_ROLES = ["hook", "setup", "story", "build", "twist", "payoff", "cta", "loop"] as const;
+export type BeatRole = (typeof BEAT_ROLES)[number];
+
+/** How the photo moves during its beat. */
+export const CAMERA_MOVES = ["punch", "push", "pull", "panRight", "panLeft", "drift"] as const;
+export type CameraMove = (typeof CAMERA_MOVES)[number];
+
 export interface ReelShot {
   photoId: string | null;
   seconds: number;
@@ -194,6 +202,12 @@ export interface ReelShot {
   text: string;
   /** What the photographer could say over it, or empty. */
   voiceover: string;
+  /** Its job in the video (hook, setup, twist…). Missing on older reels. */
+  role?: BeatRole;
+  /** How the photo moves. Missing on older reels (a gentle drift). */
+  camera?: CameraMove;
+  /** A sound cue for the beat ("record scratch on the cut"), or empty. */
+  sound?: string;
 }
 
 export interface ReelContent {
@@ -203,6 +217,10 @@ export interface ReelContent {
   caption: string;
   /** The kind of sound to look for (mood, tempo, genre). Never a named song. */
   music: string;
+  /** Which frame to use as the cover, and the words on it. Missing on older reels. */
+  cover?: string;
+  /** Burn the voiceover in as captions (most people watch with the sound off). */
+  captions?: boolean;
 }
 
 export interface ReelDraft extends DraftMeta, ReelContent {

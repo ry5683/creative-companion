@@ -77,6 +77,14 @@ Ground rules carried over from the prototype:
      strip follows your finger, settles past 20% of the width or on a quick
      flick, gives a little at the ends, and leaves vertical drags to the
      page; arrows and the left/right keys still work.
+   - 5d: the TikTok. Beats carry an optional `role`, `camera` and `sound`
+     (`src/lib/beats.ts`: names, loose reading of what Claude writes, camera
+     motion); reels get `cover` and `captions`. The prompt asks for hook,
+     setup, twist, payoff, call to action and a loop. `TikTokPreview.tsx`
+     plays in 9:16 (tap to pause, hold to peek, swipe for the next beat,
+     scrub bar, burned-in captions); `TikTokBeats` in sections.tsx is the
+     script beside it, edited in place. He reads the whole script (caption,
+     hook, each beat; `PART_JOIN` keeps parts apart) and offers captions.
 6. **New shoot.** Upload (originals kept untouched in storage), photo
    previews for phone formats, cover pick, own/client, outputs, typed or
    spoken note, name suggestions. Needs the pending Supabase storage

@@ -127,6 +127,8 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
     [text, optionsKey, muteVersion],
   );
   const projectId = project?.id ?? "";
+  // Whether the reel could use burned-in captions (re-checked when that changes).
+  const captionsOffer = kind === "reel" && !!project?.reel && !project.reel.captions && project.reel.shots.some((shot) => shot.voiceover.trim());
   const marks = useMemo(() => checks.filter((c) => c.mark).map((c) => ({ id: `${kind}:${c.id}`, text: c.mark! })), [checks, kind]);
 
   useEffect(() => {
@@ -159,6 +161,35 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
         onQuiet: (how) => logSuggestion(projectId, kind, check, how),
       };
     });
+    // A reel with a voiceover and no captions: most people watch with the sound off.
+    const reel = kind === "reel" ? latest.current?.reel : null;
+    if (reel && !reel.captions && reel.shots.some((shot) => shot.voiceover.trim()) && !isMuted("captions")) {
+      const offer = { id: "captions", say: "Most people watch with the sound off.", text: "Burn your voiceover in as captions so they still get it." };
+      tips.push({
+        id: `${kind}:captions`,
+        notFix: true,
+        title: offer.say,
+        text: offer.text,
+        at: `[data-tip-spot="${kind}"]`,
+        actions: [
+          {
+            label: "Add captions",
+            primary: true,
+            run: () => {
+              edit({ reel: { captions: true } }, (p) => {
+                if (p.reel) {
+                  p.reel.captions = true;
+                  p.reel.approved = false;
+                }
+              });
+              logSuggestion(projectId, kind, offer, "applied");
+              bornSoon(draftSpot(kind));
+            },
+          },
+        ],
+        onQuiet: (how) => logSuggestion(projectId, kind, offer, how),
+      });
+    }
     // Fix all: every finding still showing (not the ones you said Not now to), checked again after each fix.
     const fixable = checks.filter((c) => !isQuieted(source, `${kind}:${c.id}`));
     const fixAll = {
@@ -179,10 +210,14 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
     // While a draft is being rewritten its fixes would edit the old text: they wait.
     setTips(source, busy ? [] : tips, { announce: !typing && !busy, fixAll });
     // In the log as waiting, once he has actually brought them up.
-    if (!typing && !busy) for (const check of checks) if (!isQuieted(source, `${kind}:${check.id}`)) logSuggestion(projectId, kind, check, "shown");
+    if (!typing && !busy) {
+      for (const check of checks) if (!isQuieted(source, `${kind}:${check.id}`)) logSuggestion(projectId, kind, check, "shown");
+      const captions = tips.find((tip) => tip.id === `${kind}:captions`);
+      if (captions && !isQuieted(source, captions.id)) logSuggestion(projectId, kind, { id: "captions", say: captions.title, text: captions.text ?? "" }, "shown");
+    }
     // `draft` changes identity every render; the text and kind are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checks, kind, typing, busy, edit, latest, source, projectId]);
+  }, [checks, kind, typing, busy, edit, latest, source, projectId, captionsOffer]);
 
   // Another draft, a change to this one, or a rewrite: a warning still up is
   // about text that's gone, so it goes too (he still won't warn twice).

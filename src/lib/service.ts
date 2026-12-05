@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readBeatExtras } from "./beats";
 import { AppError, badRequest } from "./errors";
 import { getProvider, type AIImage, type AIProvider } from "./ai/provider";
 import { activeProfile, buildVoiceSection } from "./brandVoice";
@@ -141,6 +142,7 @@ export function readShots(project: Project, value: unknown): ReelShot[] {
         seconds: Math.round(Math.min(6, Math.max(1, seconds)) * 2) / 2,
         text: text(entry.text, 120).trim(),
         voiceover: text(entry.voiceover, 400).trim(),
+        ...readBeatExtras(entry),
       };
     })
     .filter((shot) => shot.photoId)
@@ -155,6 +157,8 @@ export function parseReel(project: Project, raw: string): ReelContent {
     caption: text(parsed.caption, 2200).trim(),
     music: text(parsed.music, 600).trim(),
   };
+  const cover = text(parsed.cover, 200).trim();
+  if (cover) content.cover = cover;
   if (content.shots.length === 0) {
     throw new AppError(502, "AI_UNREADABLE", "The AI returned a reel without shots. Try generating again.");
   }
@@ -497,8 +501,10 @@ async function applyPatchOnly(projectId: string, patch: ProjectPatch): Promise<P
       const draft = project.reel;
       if (!draft) throw badRequest("Generate the reel first.");
       const change = asRecord(patch.reel);
-      const before = JSON.stringify([draft.hook, draft.shots, draft.caption, draft.music]);
+      const before = JSON.stringify([draft.hook, draft.shots, draft.caption, draft.music, draft.cover, draft.captions]);
       if (change.hook !== undefined) draft.hook = text(change.hook, 200);
+      if (change.cover !== undefined) draft.cover = text(change.cover, 200);
+      if (change.captions !== undefined) draft.captions = change.captions === true;
       if (change.caption !== undefined) draft.caption = text(change.caption, 2200);
       if (change.music !== undefined) draft.music = text(change.music, 600);
       if (change.shots !== undefined) {
@@ -511,10 +517,11 @@ async function applyPatchOnly(projectId: string, patch: ProjectPatch): Promise<P
             seconds: Math.round(Math.min(6, Math.max(1, seconds)) * 2) / 2,
             text: text(entry.text, 120),
             voiceover: text(entry.voiceover, 400),
+            ...readBeatExtras(entry),
           };
         });
       }
-      if (before !== JSON.stringify([draft.hook, draft.shots, draft.caption, draft.music])) {
+      if (before !== JSON.stringify([draft.hook, draft.shots, draft.caption, draft.music, draft.cover, draft.captions])) {
         draft.approved = false;
       }
       if (change.approved !== undefined) draft.approved = change.approved === true;

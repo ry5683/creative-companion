@@ -37,6 +37,8 @@ export type Tip = {
   actions: TipAction[];
   /** Only its own actions: no Not now or Shoo (a one-off question, like the approve warning). */
   only?: boolean;
+  /** Not one of the fixes Fix all counts (an offer, like captions). */
+  notFix?: boolean;
   /** Told when you pass on it with Not now, or Shoo the lot (for the suggestions log). */
   onQuiet?: (how: "notnow" | "shooed") => void;
 };
@@ -148,7 +150,8 @@ export function nextTip(): void {
 /** "Not now": this one stays quiet; the next one, if any, shows. */
 export function notNow(source: string, id: string): void {
   muted.add(`${source}:${id}`);
-  state.lists[source]?.find((tip) => tip.id === id)?.onQuiet?.("notnow");
+  const passed = state.lists[source]?.find((tip) => tip.id === id);
+  passed?.onQuiet?.("notnow");
   const lists = { ...state.lists };
   const left = (lists[source] ?? []).filter((tip) => tip.id !== id);
   if (left.length) lists[source] = left;
@@ -158,7 +161,9 @@ export function notNow(source: string, id: string): void {
   // Fix all leaves this one alone now; with one left it's just that one's button.
   const fixAll = { ...state.fixAll };
   const all = fixAll[source];
-  if (all && all.count - 1 > 1) fixAll[source] = { ...all, count: all.count - 1 };
+  if (passed?.notFix) {
+    // Not one Fix all counts: it stays as it was.
+  } else if (all && all.count - 1 > 1) fixAll[source] = { ...all, count: all.count - 1 };
   else delete fixAll[source];
   emit({ ...state, lists, fixAll, open: state.open?.source === source ? open : state.open });
 }

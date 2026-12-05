@@ -57,7 +57,7 @@ export function buildRevisionPrompt(project: Project, kind: DraftKind, plan: Rev
       ? `"slides" is a list of {"photo":"P1","caption":"at most 20 words"} using between ${Math.min(5, project.photos.length)} and ${Math.min(8, project.photos.length)} of the photos. Choose photos again from the attached images: a different set or order, not the same one.`
       : "",
     targetIds.has("shots")
-      ? `"shots" is a list of {"photo":"P1","seconds":2.5,"text":"on-screen text or empty","voiceover":"or empty"} using between ${Math.min(4, project.photos.length)} and ${Math.min(10, project.photos.length)} of the photos, 12 to 30 seconds in all. Choose photos again from the attached images: a different set or order, not the same one.`
+      ? `"shots" is a list of {"photo":"P1","seconds":2.5,"role":"hook|setup|story|build|twist|payoff|cta|loop","text":"on-screen text or empty","voiceover":"or empty","camera":"punch|push|pull|panRight|panLeft|drift","sound":"a short sound cue or empty"} with 4 to 10 beats (a photo may be used for more than one beat), 12 to 30 seconds in all. Choose photos again from the attached images: a different set or order, not the same one.`
       : "",
     targetIds.has("photos")
       ? `"photos" is a list of ${Math.min(3, project.photos.length)} to ${Math.min(6, project.photos.length)} photo labels to show with the post, in order. Choose again from the attached images: a different set or order, not the same one.`
@@ -70,7 +70,7 @@ export function buildRevisionPrompt(project: Project, kind: DraftKind, plan: Rev
       t.id === "slides"
         ? `"slides":[{"photo":"P1","caption":"..."}]`
         : t.id === "shots"
-          ? `"shots":[{"photo":"P1","seconds":2.5,"text":"","voiceover":""}]`
+          ? `"shots":[{"photo":"P1","seconds":2.5,"role":"hook","text":"","voiceover":"","camera":"punch","sound":""}]`
           : t.id === "photos"
             ? `"photos":["P1"]`
             : `"${t.id}":"..."`,
@@ -168,7 +168,7 @@ export function applyRevisions(project: Project, kind: DraftKind, plan: Revision
         changed += 1;
       }
     }
-    r.generated = { hook: r.hook, shots: structuredClone(r.shots), caption: r.caption, music: r.music };
+    r.generated = { hook: r.hook, shots: structuredClone(r.shots), caption: r.caption, music: r.music, ...(r.cover ? { cover: r.cover } : {}), ...(r.captions ? { captions: true } : {}) };
   } else if (kind === "carousel" && next.carousel) {
     const c = next.carousel;
     const concept = revised("concept", c.concept);

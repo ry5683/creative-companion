@@ -6,14 +6,16 @@ import { verdicts } from "@/lib/components";
 import { keyContextFromEvent, verdictKey } from "@/lib/verdictKeys";
 import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, checkTextOf, hasMaterial, isStale, reelToText } from "@/lib/drafts";
 import { minutesBetween } from "@/lib/recording";
-import type { DraftKind, NoteTranscription, Project, ReelContent, ReelShot } from "@/lib/types";
+import { BEAT_ROLES, CAMERA_MOVES, type DraftKind, type NoteTranscription, type Project, type ReelContent, type ReelShot } from "@/lib/types";
 import { contextOf, findUnconfirmedInProject, type Flag } from "@/lib/verify";
 import { learnedFromEdits } from "@/lib/lessonView";
 import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
 import { BlogIcon, CheckIcon, CopyIcon, EditIcon, LearnIcon, MicIcon, PartsIcon, PhotoStackIcon, ReelIcon, RetryIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
 import { Collapsible, CompanionLine, Disclosure, Menu } from "./brand";
-import { BlogPreview, CopyForWebsite, ReelPreview } from "./DraftPreviews";
+import { BlogPreview, CopyForWebsite } from "./DraftPreviews";
+import { TikTokPreview, type TikTokJump } from "./TikTokPreview";
+import { beatStarts, CAMERA_NAMES, isCamera, isRole, ROLE_NAMES } from "@/lib/beats";
 import { PhoneHandoff } from "./PhoneHandoff";
 import { PostPreview } from "./PostPreview";
 import { useLeavingList, usePresence } from "./usePresence";
@@ -1328,6 +1330,121 @@ function BlogFields({ project, actions }: SectionProps) {
 
 /* ------------------------------------------------------------------ reel */
 
+/**
+ * The TikTok beside its script: the 9:16 preview plays on the left, the
+ * beats on the right (stacked on a phone). Each beat shows its time, photo,
+ * role, on-screen text and voiceover, which you change right there, and the
+ * camera move and sound cue. Tapping a beat jumps the preview to it.
+ */
+function TikTokBeats({
+  project,
+  draft,
+  setShots,
+  author,
+}: {
+  project: Project;
+  draft: NonNullable<Project["reel"]>;
+  author: string;
+  setShots: (shots: ReelShot[]) => void;
+}) {
+  const [lit, setLit] = useState(0);
+  const [jump, setJump] = useState<TikTokJump | null>(null);
+  const starts = beatStarts(draft.shots);
+  const total = draft.shots.reduce((sum, s) => sum + s.seconds, 0);
+  const setShot = (index: number, next: Partial<ReelShot>) => setShots(draft.shots.map((s, i) => (i === index ? { ...s, ...next } : s)));
+  const tc = (x: number) => `0:${x < 10 ? "0" : ""}${x.toFixed(1)}`;
+  return (
+    // Side by side when the card is wide enough, else the preview above its script.
+    <div className="@container">
+    <div className="grid items-start gap-4 @[38rem]:grid-cols-[16rem_minmax(0,1fr)]">
+      <TikTokPreview
+        hook={draft.hook}
+        shots={draft.shots}
+        caption={draft.caption}
+        music={draft.music}
+        captions={!!draft.captions}
+        author={author}
+        photoSrc={(id) => thumbUrl(project, id)}
+        onBeat={setLit}
+        jump={jump}
+      />
+      <div className="min-w-0 space-y-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <b className="text-sm font-semibold text-stone-900">Script</b>
+          <span className="font-mono text-xs text-stone-500">
+            {Math.round(total)} seconds · {draft.shots.length} beats
+          </span>
+        </div>
+        <p className="text-xs text-stone-500">Tap a beat to jump to it. Change any line right here.</p>
+        <ol className="space-y-1.5">
+          {draft.shots.map((shot, index) => (
+            <li
+              key={index}
+              className={`grid cursor-pointer grid-cols-[2.6rem_2.4rem_minmax(0,1fr)] gap-2 rounded-lg border p-2 transition-colors ${
+                index === lit ? "border-[var(--comp)] bg-violet-50/60" : "border-stone-200 bg-surface"
+              }`}
+              onClick={(event) => {
+                if ((event.target as HTMLElement).closest("input, textarea")) return;
+                setJump((j) => ({ at: starts[index], key: (j?.key ?? 0) + 1 }));
+              }}
+            >
+              <button
+                type="button"
+                className="self-start rounded-sm pt-0.5 text-left font-mono text-[11px] text-stone-500 hover:text-stone-900"
+                aria-label={`Play from beat ${index + 1}, at ${tc(starts[index])}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setJump((j) => ({ at: starts[index], key: (j?.key ?? 0) + 1 }));
+                }}
+              >
+                {tc(starts[index])}
+              </button>
+              {shot.photoId ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={thumbUrl(project, shot.photoId)} alt="" loading="lazy" className="aspect-[9/16] w-full rounded-sm object-cover" />
+              ) : (
+                <span className="aspect-[9/16] w-full rounded-sm border border-dashed border-stone-300" />
+              )}
+              <div className="min-w-0 space-y-0.5">
+                {shot.role && (
+                  <span className="inline-block rounded-sm bg-stone-100 px-1.5 py-px text-[10.5px] font-semibold uppercase tracking-wide text-stone-600">
+                    {ROLE_NAMES[shot.role]}
+                  </span>
+                )}
+                <input
+                  className="block w-full rounded-sm border-0 bg-transparent p-0.5 text-sm font-semibold text-stone-900 placeholder:font-normal placeholder:text-stone-400 hover:bg-stone-100 focus:bg-surface focus:outline focus:outline-1 focus:outline-stone-300"
+                  aria-label={`On-screen text, beat ${index + 1}`}
+                  placeholder={index === 0 && draft.hook ? draft.hook : "No on-screen text"}
+                  value={shot.text}
+                  maxLength={120}
+                  onChange={(event) => setShot(index, { text: event.target.value })}
+                />
+                <label className="block text-xs text-stone-600">
+                  <span className="block text-[10.5px] text-stone-400">Voiceover</span>
+                  <GrowingTextarea
+                    className="min-h-0 w-full resize-none! rounded-sm border-0 bg-transparent p-0.5 text-xs text-stone-700 placeholder:text-stone-400 hover:bg-stone-100 focus:bg-surface focus:outline focus:outline-1 focus:outline-stone-300"
+                    aria-label={`Voiceover, beat ${index + 1}`}
+                    placeholder="No voiceover, music only"
+                    rows={1}
+                    value={shot.voiceover}
+                    maxLength={400}
+                    onChange={(event) => setShot(index, { voiceover: event.target.value })}
+                  />
+                </label>
+                <p className="text-[11.5px] text-stone-500">
+                  {CAMERA_NAMES[shot.camera ?? "drift"]}
+                  {shot.sound ? ` · ${shot.sound}` : ""}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+    </div>
+  );
+}
+
 function ReelFields({ project, actions }: SectionProps) {
   const draft = project.reel;
   // The reel plays as it will look; the script editor opens on request.
@@ -1345,15 +1462,34 @@ function ReelFields({ project, actions }: SectionProps) {
 
   return (
     <div className="space-y-4">
-      <ReelPreview hook={draft.hook} shots={draft.shots} photoSrc={(id) => thumbUrl(project, id)} />
-      <div data-tip-spot="reel" className="space-y-1 rounded-xl border border-stone-200 bg-surface p-3 text-sm">
-        <p className="text-xs font-medium text-stone-500">Caption</p>
-        <p className="whitespace-pre-line text-stone-800">{draft.caption ? <Marked text={draft.caption} /> : "No caption yet."}</p>
-        {draft.music && (
-          <p className="pt-2 text-xs text-stone-600">
-            <span className="font-medium">Sound to look for:</span> {draft.music}
-          </p>
-        )}
+      <div data-tip-spot="reel" className="space-y-4">
+        <TikTokBeats project={project} draft={draft} setShots={setShots} author={actions.creatorName ?? ""} />
+        <div className="space-y-1 rounded-xl border border-stone-200 bg-surface p-3 text-sm">
+          <p className="text-xs font-medium text-stone-500">Caption</p>
+          <p className="whitespace-pre-line text-stone-800">{draft.caption ? <Marked text={draft.caption} /> : "No caption yet."}</p>
+          {draft.music && (
+            <p className="pt-2 text-xs text-stone-600">
+              <span className="font-medium">Sound to look for:</span> {draft.music}
+            </p>
+          )}
+          {draft.cover && (
+            <p className="text-xs text-stone-600">
+              <span className="font-medium">Cover:</span> {draft.cover}
+            </p>
+          )}
+          <label className="flex min-h-9 items-center gap-2 pt-1 text-xs text-stone-700">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-[var(--comp-strong)]"
+              checked={!!draft.captions}
+              onChange={(event) => {
+                const captions = event.target.checked;
+                change({ captions }, (r) => (r.captions = captions));
+              }}
+            />
+            Burn the voiceover in as captions
+          </label>
+        </div>
       </div>
       {!editing && (
         <Button variant="quiet" onClick={() => setEditing(true)}>
@@ -1446,6 +1582,41 @@ function ReelFields({ project, actions }: SectionProps) {
                     maxLength={400}
                     onChange={(event) => setShot({ voiceover: event.target.value })}
                   />
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <select
+                      className="min-h-11 rounded-lg border border-stone-300 bg-surface px-2 text-sm sm:min-h-9"
+                      aria-label={`What shot ${index + 1} does`}
+                      value={shot.role ?? ""}
+                      onChange={(event) => setShot({ role: isRole(event.target.value) ? event.target.value : undefined })}
+                    >
+                      <option value="">No role</option>
+                      {BEAT_ROLES.map((role) => (
+                        <option key={role} value={role}>
+                          {ROLE_NAMES[role]}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      className="min-h-11 rounded-lg border border-stone-300 bg-surface px-2 text-sm sm:min-h-9"
+                      aria-label={`Camera move for shot ${index + 1}`}
+                      value={shot.camera ?? "drift"}
+                      onChange={(event) => setShot({ camera: isCamera(event.target.value) ? event.target.value : undefined })}
+                    >
+                      {CAMERA_MOVES.map((move) => (
+                        <option key={move} value={move}>
+                          {CAMERA_NAMES[move]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <input
+                    className={inputClass}
+                    aria-label={`Sound cue for shot ${index + 1}`}
+                    placeholder="Sound cue (optional), like a record scratch on the cut"
+                    value={shot.sound ?? ""}
+                    maxLength={160}
+                    onChange={(event) => setShot({ sound: event.target.value })}
+                  />
                   <div className="flex flex-wrap gap-1">
                     <Button
                       variant="quiet"
@@ -1481,7 +1652,7 @@ function ReelFields({ project, actions }: SectionProps) {
         <Button
           className="mt-3"
           disabled={draft.shots.length >= 12}
-          onClick={() => setShots([...draft.shots, { photoId: null, seconds: 2.5, text: "", voiceover: "" }])}
+          onClick={() => setShots([...draft.shots, { photoId: null, seconds: 2.5, text: "", voiceover: "", camera: "drift" }])}
         >
           Add a shot
         </Button>

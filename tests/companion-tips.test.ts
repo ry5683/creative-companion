@@ -273,3 +273,31 @@ describe("a reel's script lines", () => {
     expect(fixEverything(lower.text, () => true, lower.options).text.split(PART_JOIN)).toEqual(["It was calm.", "golden hour", "wait for it", "so calm here"]);
   });
 });
+
+describe("he reads the TikTok script", () => {
+  it("checks the caption, hook and every beat, and fixes each in its place", async () => {
+    const { draftText } = await import("../src/components/companion/useDraftTips");
+    const project = {
+      id: "r",
+      reel: {
+        hook: "The the fog lifted",
+        caption: "Ana and Theo.\nSecond line.",
+        shots: [
+          { photoId: null, seconds: 2, text: "Best expresso", voiceover: "" },
+          { photoId: null, seconds: 2, text: "", voiceover: "We definately cried." },
+        ],
+      },
+    } as unknown as import("../src/lib/types").Project;
+    const draft = draftText(project, "reel")!;
+    const ids = checkText(draft.text).map((c) => c.id);
+    expect(ids).toEqual(expect.arrayContaining(["typo:expresso", "typo:definately", "twice:the"]));
+    let saved: { caption: string; hook: string; shots: { text: string; voiceover: string }[] } | null = null;
+    draft.save(fixAll(draft.text), (patch) => (saved = patch.reel as typeof saved));
+    expect(saved!.caption).toBe("Ana and Theo.\nSecond line.");
+    expect(saved!.hook).toBe("The fog lifted");
+    expect(saved!.shots.map((s) => [s.text, s.voiceover])).toEqual([
+      ["Best espresso", ""],
+      ["", "We definitely cried."],
+    ]);
+  });
+});
