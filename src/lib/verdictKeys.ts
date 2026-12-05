@@ -1,6 +1,6 @@
 /**
- * P answers Yes and X answers No, the keys photographers already use to pick
- * and reject in Lightroom. They act only when a review is on screen, nothing
+ * A approves, C asks for a change and S skips for now, as on the buttons.
+ * P and X (Lightroom's pick and reject keys) still answer Yes and No. They act only when a review is on screen, nothing
  * is being typed, no menu or sheet is open, and no other key is held, so a
  * stray letter can never approve or reject a draft.
  */
@@ -18,12 +18,14 @@ export interface KeyContext {
   reviewActive: boolean;
 }
 
-export function verdictKey(context: KeyContext): "yes" | "no" | null {
+export function verdictKey(context: KeyContext): "yes" | "no" | "skip" | null {
   if (!context.reviewActive || context.typing || context.overlayOpen) return null;
   if (context.repeat || context.metaKey || context.ctrlKey || context.altKey) return null;
   const key = context.key.toLowerCase();
-  if (key === "p") return "yes";
-  if (key === "x") return "no";
+  // A, C and S as in the prototype; P and X still work for people used to them.
+  if (key === "a" || key === "p") return "yes";
+  if (key === "c" || key === "x") return "no";
+  if (key === "s") return "skip";
   return null;
 }
 

@@ -43,7 +43,7 @@ const TOPICS: Topic[] = [
       <>
         <p>Press Write my posts. In about a minute you get a social post and a blog post.</p>
         <p>
-          Read each one. Press Looks good to approve it, or Change something and say what. Every note you give teaches it your
+          Read each one. Press Approve (A), or Change (C) and say what. Skip for now (S) leaves it for later. Every note you give teaches it your
           style for next time.
         </p>
       </>

@@ -96,7 +96,7 @@ const STEPS: Step[] = [
   },
   {
     title: "7. Happy with it?",
-    text: "Press Looks good to approve it, or Change something and say what. You can also just say it out loud with the mic at the bottom.",
+    text: "Press Approve (A), or Change (C) and say what. Skip for now (S) leaves it for later. You can also just say it out loud with the mic at the bottom.",
     page: "shoot",
     target: "review",
     done: () => present("post-kit"),
