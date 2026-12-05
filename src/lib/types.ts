@@ -85,6 +85,11 @@ export interface Photo {
   descriptionFrom?: "lightroom" | "resolve";
   /** What the people step last looked at for this photo, so it isn't asked twice. */
   peopleSeen?: string;
+  /**
+   * Up to three plain nouns for what is in the photo ("cat", "coffee cup"),
+   * so the companion can react to it on screen. Never sent to the writer.
+   */
+  seen?: string[];
 }
 
 /** What the photographer did with one photo in Lightroom Classic during a session. */
@@ -285,6 +290,11 @@ export interface Project {
   instructions?: LocalInstruction[];
   /** Questions the companion asked about this shoot. */
   questions?: CompanionQuestion[];
+  /**
+   * What the photographer asked for when they made the shoot in the browser
+   * (New shoot), in order. Missing means the usual social post and blog post.
+   */
+  make?: OutputKind[];
   /** Creator preferences the creator said do not fit this shoot. */
   excludedPreferences?: string[];
   /** Editing sessions recorded by the Lightroom Classic plugin. */
@@ -292,6 +302,10 @@ export interface Project {
 }
 
 export type DraftKind = "narrative" | "carousel" | "blog" | "reel";
+
+/** The drafts a photographer can ask for: everything but the story they're written from. */
+export const OUTPUT_KINDS = ["carousel", "blog", "reel"] as const;
+export type OutputKind = (typeof OUTPUT_KINDS)[number];
 
 /* ------------------------------------------------------------ brand voice */
 

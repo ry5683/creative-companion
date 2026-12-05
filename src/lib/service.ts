@@ -22,6 +22,7 @@ import {
   buildLabels,
   buildNarrativePrompt,
 } from "./prompts";
+import { cleanSeen } from "./seen";
 import { getProject, readPhoto, updateProject } from "./store";
 import type {
   BlogContent,
@@ -450,6 +451,8 @@ async function applyPatchOnly(projectId: string, patch: ProjectPatch): Promise<P
           if (description !== photo.description) delete photo.descriptionFrom;
           photo.description = description;
         }
+        // What the companion saw in it (New shoot sends it once the photo is in).
+        if (photo && entry.seen !== undefined) photo.seen = cleanSeen(entry.seen);
       }
     }
 

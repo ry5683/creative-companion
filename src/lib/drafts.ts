@@ -1,5 +1,5 @@
 import { CAMERA_NAMES, ROLE_NAMES, coverPhotoOf, coverWords } from "./beats";
-import type { BlogContent, CarouselContent, DraftKind, Project, ReelContent } from "./types";
+import type { BlogContent, CarouselContent, DraftKind, OutputKind, Project, ReelContent } from "./types";
 
 /** Pure helpers shared by the server and the browser. */
 
@@ -44,6 +44,11 @@ export function blogContent(b: BlogContent): BlogContent {
  * detail, a note, who is in a photo, or their Lightroom captions. Photos
  * alone are not enough: posts would only describe what is visible.
  */
+/** The drafts "Write my posts" writes: what New shoot asked for, otherwise the social post and blog post. */
+export function postsToWrite(project: Project | null | undefined): OutputKind[] {
+  return project?.make?.length ? project.make : ["carousel", "blog"];
+}
+
 export function hasMaterial(project: Project): boolean {
   return (
     project.details.some((d) => d.value.trim()) ||

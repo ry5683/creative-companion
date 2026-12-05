@@ -96,6 +96,20 @@ Ground rules carried over from the prototype:
    `/api/prefs`) and the website capture (`lib/siteCapture.ts`,
    `/api/site/capture`) are kept in the account, with localStorage as the
    first-frame copy.
+   - Built: `/new` (`NewShoot.tsx`). Photos open in the browser as they're
+     added (a file the browser can't open is caught before anything is
+     made); nothing is sent until Write, then the shoot is made
+     (`createShoot` in `lib/newShoot.ts`: client as a confirmed detail, the
+     note, typed or spoken, and `project.make`), each photo goes up with its
+     original, and the shoot opens with `?write=1` and writes what was asked
+     for (`postsToWrite`). A failed upload offers Try again on the same
+     shoot. Name suggestions: `POST /api/shoots/names` with up to six small
+     JPEG copies, the note and earlier shoot names; it also says what's in
+     each photo (`photo.seen`), and `POST /api/projects/[id]/seen` looks at
+     the rest. `useSeenTags` puts `data-companion-seen` on the shoot's photos
+     for the companion. "Make" offers what the app can write (social post,
+     blog post, TikTok); newsletter and shop listing aren't draft kinds yet.
+     Videos aren't taken here yet.
 7. **Settings.** Sticky preview beside compact rows: companion mode, name,
    personality, Free spirit, colors (from my work, each shoot, I'll pick),
    appearance (light, dark, match my editing app), you (name, photo), voice.

@@ -78,7 +78,7 @@ export function currentLedger(): UsageLedger | null {
 }
 
 /** Small helpers the app runs in the background: they never wait, and give way to the photographer's own requests. */
-export const BACKGROUND_KINDS = new Set(["suggest", "people", "lesson", "shape"]);
+export const BACKGROUND_KINDS = new Set(["suggest", "people", "lesson", "shape", "names", "seen"]);
 
 /**
  * Starts a call. Only one runs at a time per person, so a request the

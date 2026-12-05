@@ -130,14 +130,14 @@ export function HomeSummary() {
                 <Link href={`/projects/${first.id}`} transitionTypes={FORWARD} className={buttonClass("primary", "lg")}>
                   Review {first.name}
                 </Link>
-                <Link href="/#new-shoot" className={buttonClass("secondary", "lg")}>
+                <Link href="/new" transitionTypes={FORWARD} className={buttonClass("secondary", "lg")}>
                   <PlusIcon />
                   New shoot
                 </Link>
               </>
             ) : (
               <>
-                <Link href="/#new-shoot" className={buttonClass("primary", "lg")}>
+                <Link href="/new" transitionTypes={FORWARD} className={buttonClass("primary", "lg")}>
                   <PlusIcon />
                   New shoot
                 </Link>
