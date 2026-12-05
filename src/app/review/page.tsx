@@ -1,11 +1,11 @@
 import { PageMotion } from "@/components/PageMotion";
-import { ReviewRedirect } from "@/components/ReviewRedirect";
+import { ReviewList } from "@/components/ReviewList";
 
 export default function ReviewPage() {
   return (
     <PageMotion>
-      <main className="mx-auto max-w-xl px-4 py-6 sm:py-10">
-        <ReviewRedirect />
+      <main className="cc-main">
+        <ReviewList />
       </main>
     </PageMotion>
   );
