@@ -372,7 +372,8 @@ function SwipeCarousel({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x: number; y: number; t: number; w: number; dx: number; axis: "x" | "y" | null; id: number } | null>(null);
+  // `vx`/`vt`: the last bit of movement, so a flick after a pause still counts.
+  const drag = useRef<{ x: number; y: number; w: number; dx: number; axis: "x" | "y" | null; id: number; vx: number; vt: number; v: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const count = photoIds.length;
   const go = (index: number) => onChange(Math.max(0, Math.min(count - 1, index)));
@@ -384,7 +385,7 @@ function SwipeCarousel({
   return (
     <div
       ref={box}
-      className="relative aspect-[4/5] touch-pan-y overflow-hidden bg-stone-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--comp-strong)]"
+      className="relative aspect-[4/5] touch-pan-y touch-pinch-zoom overflow-hidden bg-stone-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--comp-strong)]"
       tabIndex={count > 1 ? 0 : undefined}
       role={count > 1 ? "region" : undefined}
       aria-roledescription={count > 1 ? "carousel" : undefined}
@@ -398,7 +399,9 @@ function SwipeCarousel({
       onPointerDown={(event) => {
         if (count < 2 || (event.pointerType === "mouse" && event.button !== 0)) return;
         if ((event.target as HTMLElement).closest("button")) return;
-        drag.current = { x: event.clientX, y: event.clientY, t: performance.now(), w: box.current?.clientWidth ?? 1, dx: 0, axis: null, id: event.pointerId };
+        // One finger at a time: a second one doesn't take over the swipe.
+        if (drag.current) return;
+        drag.current = { x: event.clientX, y: event.clientY, w: box.current?.clientWidth ?? 1, dx: 0, axis: null, id: event.pointerId, vx: event.clientX, vt: performance.now(), v: 0 };
       }}
       onPointerMove={(event) => {
         const d = drag.current;
@@ -416,21 +419,30 @@ function SwipeCarousel({
         // Past the first or last photo it gives a little, like the real app.
         const edge = (at === 0 && dx > 0) || (at === count - 1 && dx < 0);
         d.dx = edge ? dx * 0.3 : dx;
+        const now = performance.now();
+        if (now - d.vt >= 16) {
+          d.v = (event.clientX - d.vx) / (now - d.vt);
+          d.vx = event.clientX;
+          d.vt = now;
+        }
         place(d.dx);
       }}
       onPointerUp={(event) => {
         const d = drag.current;
+        if (!d || d.id !== event.pointerId) return;
         drag.current = null;
-        if (!d || d.id !== event.pointerId || d.axis !== "x") return;
+        if (d.axis !== "x") return;
         setDragging(false);
-        const speed = d.dx / Math.max(50, performance.now() - d.t); // px per ms
+        // Speed of the last movement (px per ms); a finger that stopped before lifting has none.
+        const speed = performance.now() - d.vt > 100 ? 0 : d.v;
         let next = at;
         if (d.dx < -d.w * 0.2 || speed < -0.5) next++;
         else if (d.dx > d.w * 0.2 || speed > 0.5) next--;
         place(0);
         go(next);
       }}
-      onPointerCancel={() => {
+      onPointerCancel={(event) => {
+        if (drag.current?.id !== event.pointerId) return;
         drag.current = null;
         setDragging(false);
         place(0);
