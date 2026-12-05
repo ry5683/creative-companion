@@ -183,8 +183,9 @@ FORMAT
 }
 
 export function buildReelPrompt(project: Project, narrative: string): string {
-  const fewest = Math.min(4, project.photos.length);
-  const most = Math.min(10, project.photos.length);
+  // Beats can reuse photos, so even a shoot of one or two photos can reach 12 seconds.
+  const fewest = 4;
+  const most = 10;
   return `${buildContext(project)}
 
 APPROVED NARRATIVE (approved by the photographer)

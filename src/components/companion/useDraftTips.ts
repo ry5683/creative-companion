@@ -167,6 +167,7 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
       const offer = { id: "captions", say: "Most people watch with the sound off.", text: "Burn your voiceover in as captions so they still get it." };
       tips.push({
         id: `${kind}:captions`,
+        notFix: true,
         title: offer.say,
         text: offer.text,
         at: `[data-tip-spot="${kind}"]`,
@@ -209,7 +210,11 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
     // While a draft is being rewritten its fixes would edit the old text: they wait.
     setTips(source, busy ? [] : tips, { announce: !typing && !busy, fixAll });
     // In the log as waiting, once he has actually brought them up.
-    if (!typing && !busy) for (const check of checks) if (!isQuieted(source, `${kind}:${check.id}`)) logSuggestion(projectId, kind, check, "shown");
+    if (!typing && !busy) {
+      for (const check of checks) if (!isQuieted(source, `${kind}:${check.id}`)) logSuggestion(projectId, kind, check, "shown");
+      const captions = tips.find((tip) => tip.id === `${kind}:captions`);
+      if (captions && !isQuieted(source, captions.id)) logSuggestion(projectId, kind, { id: "captions", say: captions.title, text: captions.text ?? "" }, "shown");
+    }
     // `draft` changes identity every render; the text and kind are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checks, kind, typing, busy, edit, latest, source, projectId, captionsOffer]);

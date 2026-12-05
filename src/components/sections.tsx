@@ -1388,7 +1388,17 @@ function TikTokBeats({
                 setJump((j) => ({ at: starts[index], key: (j?.key ?? 0) + 1 }));
               }}
             >
-              <span className="pt-0.5 font-mono text-[11px] text-stone-500">{tc(starts[index])}</span>
+              <button
+                type="button"
+                className="self-start rounded-sm pt-0.5 text-left font-mono text-[11px] text-stone-500 hover:text-stone-900"
+                aria-label={`Play from beat ${index + 1}, at ${tc(starts[index])}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setJump((j) => ({ at: starts[index], key: (j?.key ?? 0) + 1 }));
+                }}
+              >
+                {tc(starts[index])}
+              </button>
               {shot.photoId ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={thumbUrl(project, shot.photoId)} alt="" loading="lazy" className="aspect-[9/16] w-full rounded-sm object-cover" />

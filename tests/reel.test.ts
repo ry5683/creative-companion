@@ -39,7 +39,7 @@ describe("TikTok Reel script", () => {
     expect(prompt).toContain('"hook"');
     expect(prompt).toContain('"shots"');
     expect(prompt).toContain("Never name a song, artist or album.");
-    expect(prompt).toContain("between 4 and 5 shots");
+    expect(prompt).toContain("between 4 and 10 shots");
   });
 
   it("is written from the approved story with the photos, and needs both", async () => {

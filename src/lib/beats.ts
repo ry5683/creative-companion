@@ -49,7 +49,7 @@ export function readRole(value: unknown): BeatRole | undefined {
 export function readCamera(value: unknown): CameraMove | undefined {
   const v = normal(value);
   const alias: Record<string, CameraMove> = { punchin: "punch", pushin: "push", pullout: "pull", panr: "panRight", panl: "panLeft" };
-  return alias[v] ?? CAMERA_MOVES.find((c) => c.toLowerCase() === v);
+  return (Object.hasOwn(alias, v) ? alias[v] : undefined) ?? CAMERA_MOVES.find((c) => c.toLowerCase() === v);
 }
 
 /** The optional beat fields from untrusted input, leaving out what isn't set. */

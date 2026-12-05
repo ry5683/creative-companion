@@ -70,6 +70,11 @@ export function TikTokPreview({
     time.current = ((t % d) + d) % d;
   };
 
+  // A shorter script: the playhead stays inside it.
+  useEffect(() => {
+    if (time.current >= total) time.current = Math.max(0, total - 0.001);
+  }, [total]);
+
   useEffect(() => {
     if (jump) seek(jump.at + 0.001);
     // A jump happens once, when its key changes.
@@ -122,7 +127,8 @@ export function TikTokPreview({
 
   if (!shots.length) return null;
   const shot = shots[Math.min(beat, shots.length - 1)];
-  const onScreen = beat === 0 && hook ? hook : shot.text;
+  // The first beat shows its own text once you write one, else the hook.
+  const onScreen = beat === 0 ? shot.text || hook : shot.text;
   const handle = author.replace(/\s+/g, "").toLowerCase() || "yourstudio";
 
   const scrubTo = (clientX: number, el: HTMLElement) => {
@@ -139,6 +145,8 @@ export function TikTokPreview({
         className="relative aspect-[9/16] w-full max-w-[17rem] touch-pan-y select-none overflow-hidden rounded-[1.75rem] border-4 border-stone-900 bg-black shadow-[var(--shadow-float)]"
         onPointerDown={(event) => {
           if (event.pointerType === "mouse" && event.button !== 0) return;
+          // So letting go outside the preview still ends a hold.
+          event.currentTarget.setPointerCapture(event.pointerId);
           const timer = setTimeout(() => {
             if (press.current && !press.current.moved) {
               press.current.held = true;
@@ -234,9 +242,9 @@ export function TikTokPreview({
         role="slider"
         tabIndex={0}
         aria-label="Scrub through the TikTok"
-        aria-valuemin={0}
-        aria-valuemax={Math.round(total * 10) / 10}
-        aria-valuenow={Math.round(starts[beat] * 10) / 10}
+        aria-valuemin={1}
+        aria-valuemax={shots.length}
+        aria-valuenow={beat + 1}
         aria-valuetext={`Beat ${beat + 1} of ${shots.length}`}
         className="relative flex h-6 w-full max-w-[17rem] cursor-pointer touch-none items-center outline-none focus-visible:ring-2 focus-visible:ring-[var(--comp-strong)]"
         onPointerDown={(event) => {
@@ -250,8 +258,10 @@ export function TikTokPreview({
         onPointerUp={() => (scrubbing.current = false)}
         onPointerCancel={() => (scrubbing.current = false)}
         onKeyDown={(event) => {
-          if (event.key === "ArrowRight") step(1);
-          else if (event.key === "ArrowLeft") step(-1);
+          if (event.key === "ArrowRight" || event.key === "ArrowUp") step(1);
+          else if (event.key === "ArrowLeft" || event.key === "ArrowDown") step(-1);
+          else if (event.key === "Home") seek(0.001);
+          else if (event.key === "End") seek(starts[starts.length - 1] + 0.001);
           else return;
           event.preventDefault();
         }}
