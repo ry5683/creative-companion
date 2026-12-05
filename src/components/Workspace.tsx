@@ -9,7 +9,7 @@ import { blogToMarkdown, carouselToText, checkTextOf, hasMaterial, isEdited, ree
 import type { Creator, DraftKind, NoteTranscription, Preference, Project } from "@/lib/types";
 import { ChevronLeftIcon, DeleteIcon, EditIcon, FollowIcon, PhotoStackIcon, TimelineIcon } from "./icons";
 import { FramedSteps, LearningMark, Menu } from "./brand";
-import { companionHold, companionReact } from "@/lib/companion/store";
+import { companionHold, companionPet, companionReact } from "@/lib/companion/store";
 import { describeCommand, parseAction, parseCommand, parseNaming, replaceOnce, type Action } from "@/lib/commands";
 import { findUnconfirmedInProject } from "@/lib/verify";
 import { SHOW_QR_EVENT } from "./PhoneHandoff";
@@ -552,7 +552,11 @@ export function Workspace() {
       if (ok && approved) {
         // Everything approved: the pair rushes to center stage (Lively), or he celebrates in the bar.
         if (allApproved(latest.current)) companionReact("joy", "stage");
-        else companionReact("nod");
+        else {
+          companionReact("nod");
+          // Sometimes a heart, when he has room.
+          companionPet({ type: "approved" });
+        }
       }
       if (!ok || !approved || kind === "narrative") return;
       // Approving never waits for this: what the edits teach arrives a moment later, if anything.

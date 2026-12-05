@@ -2,7 +2,8 @@
  * Lively: the companion square floats free around the app. Ported from the
  * prototype's Lively engine (v40: `move()`, `draw()`, `choose()`, `fly()`,
  * `react()`, `homeY()`, `point()`, `holdStill()`, `stepAside()` and the
- * speech bubble's placement), without quirks, mood glow and shapes (4d).
+ * speech bubble's placement), with the helper pet's quirks, mood glow and
+ * dim, shapes and waiting for room (v29 to v36, see pet.ts).
  *
  * - He flies on curved paths with banking, stretch, hover drift and the odd
  *   loop, and picks his own resting spots, never on photos, text, buttons or
@@ -23,17 +24,23 @@
  *   (scrolling), he steps aside by the smallest amount. The bubble sits on
  *   whichever side of him covers the least, never on the spot, and stays
  *   with him. What's left waits as a red count on him.
+ * - With no room for him and what he has to say, he holds it (a little note
+ *   with typing dots) until there is; tapping him shows it anyway.
+ * - Mood: a burst and a glow in his color when he's happy, a dim when he's
+ *   sad. It changes his body language only, never his help.
  *
  * Browser only. The overlay SVG and the hit button belong to the caller.
  */
 
 import { IDEA_K, PAIR_D } from "../mark";
 import { clamp as cl, eyesSvg, lerp, markDefs, type CompanionState } from "./face";
+import { burstAt, feelFor, moodNow, MoodColors, readFreeSpirit } from "./mood";
+import { Pet, puffSvg, QUIRK, quirkPose, spiralEyes, waitPose, type Pose } from "./pet";
 import { findSpot } from "./tips";
 
 export type Personality = "curious" | "easy" | "playful";
 /** His own reactions in Lively, besides the shared ones. */
-export type LivelyState = CompanionState | "flip" | "perk" | "ponder" | "loop";
+export type LivelyState = CompanionState | "flip" | "perk" | "ponder" | "loop" | "yawn" | "sneeze" | "bigsneeze" | "hiccup" | "shake" | "dizzy" | "adore" | "poof";
 
 type Rect = { left: number; right: number; top: number; bottom: number };
 type Merge = { kind: "meet" | "home" | "stage"; state: LivelyState; until: number; hold: number };
@@ -189,6 +196,11 @@ export class LivelyEngine {
   /** Hovered or focused: the bubble's clock stops. */
   bubHold = false;
   edgeOut = 0;
+  startedAt = 0;
+  /** Quirks, shapes and waiting for room. */
+  pet: Pet = new Pet(this);
+  private moodCols = new MoodColors();
+  private base = { you: "", comp: "", at: -9 };
   private imp: { t: number; r: DOMRect[] } = { t: -9, r: [] };
 
   private raf = 0;
@@ -196,13 +208,14 @@ export class LivelyEngine {
   private timers: ReturnType<typeof setTimeout>[] = [];
   private off: (() => void)[] = [];
 
-  constructor(private host: LivelyHost) {}
+  constructor(public host: LivelyHost) {}
 
   /* ---------- life cycle ---------- */
 
   /** Starts flying. From the bar: he begins docked in the nest, hops and flies out. */
   start(from: "bar" | "welcome" | "page") {
     this.listen();
+    this.startedAt = now();
     this.retire = null;
     this.closeT = null;
     if (from === "bar") {
@@ -286,6 +299,7 @@ export class LivelyEngine {
     this.off = [];
     this.host.overlay.innerHTML = "";
     this.hideBubble();
+    this.pet.stop();
   }
 
   private later(s: number, fn: () => void) {
@@ -304,6 +318,7 @@ export class LivelyEngine {
     }
     this.st = s;
     this.t0 = now();
+    feelFor(s);
   }
 
   /**
@@ -405,6 +420,7 @@ export class LivelyEngine {
 
   /** Puts the bubble away (it was answered, or closed). */
   hideBubble() {
+    this.pet.resetWait();
     if (!this.bub) return;
     this.bub = null;
     this.paintOn(false);
@@ -591,6 +607,7 @@ export class LivelyEngine {
         }
       } else B.fix = null;
       B.side = best.sd;
+      if (this.roomFor(B, b, bb, x, y, w, h, guard, TL, dk, dt) === "wait") return;
       if (B.x == null || B.y == null) {
         B.x = x;
         B.y = y;
@@ -611,6 +628,53 @@ export class LivelyEngine {
     b.style.transform = `translate(${f(B.x!)}px,${f(B.y!)}px)`;
     if (!b.hasAttribute("data-on")) this.paintOn(true);
     this.tailPaint({ x: B.x!, y: B.y!, w, h, cx: cxm, cy: cym, ext });
+  }
+
+  /**
+   * Is there really room for him and what he wants to say? If not (the
+   * bubble is wider than the screen or taller than the space between the
+   * bars, the fixed spot can't hold both, or it would cover most of the spot
+   * it's about), he hides it after a moment and holds a little note until
+   * there's room for half a second. Short lines give up after 4 s.
+   */
+  private roomFor(B: Bubble, b: HTMLElement, bb: HTMLElement, x: number, y: number, w: number, h: number, guard: DOMRect | null, TL: number, dk: number, dt: number) {
+    const P = this.pet;
+    const tip = B.kind === "tip";
+    const avH = dk - TL;
+    const me = this.S * Math.max(this.cs, this.ys);
+    let fit = w <= innerWidth - 16 && h <= avH && !(tip && bb.scrollHeight > bb.clientHeight + 4 && bb.scrollHeight > avH - me - 20);
+    if (fit && B.fix) fit = avH >= h + me + 20 || innerWidth - w - 24 >= me + 12;
+    if (fit && guard && guard.bottom > TL && guard.top < dk) {
+      const sa = Math.max(1, (Math.min(guard.right, innerWidth) - Math.max(guard.left, 0)) * (Math.min(guard.bottom, dk) - Math.max(guard.top, TL)));
+      const ov = Math.max(0, Math.min(x + w, guard.right) - Math.max(x, guard.left)) * Math.max(0, Math.min(y + h, guard.bottom) - Math.max(y, guard.top));
+      if (ov > 0.35 * sa) fit = false;
+    }
+    const t = now();
+    if (fit || P.force) {
+      P.nofit = 0;
+      if (!P.fitT) P.fitT = t;
+    } else {
+      P.fitT = 0;
+      if (!P.nofit) P.nofit = t;
+    }
+    const wait = P.force ? false : P.wait ? !(P.fitT && t - P.fitT > 0.5) : !!(P.nofit && t - P.nofit > 0.25);
+    if (wait !== P.wait) {
+      P.setWait(wait);
+      if (!wait) {
+        // Room again: it pops back beside him.
+        B.x = B.y = null;
+        this.paintOn(false);
+      }
+    }
+    if (!P.wait) return "ok";
+    B.until += dt;
+    if (b.hasAttribute("data-on")) this.paintOn(false);
+    this.tailPaint(null);
+    if (!tip && t - P.waitAt > 4) {
+      this.hideBubble();
+      this.host.bubbleDone("msg");
+    }
+    return "wait";
   }
 
   /** The tail: a soft curved wedge from the bubble's edge to his body. */
@@ -664,7 +728,7 @@ export class LivelyEngine {
 
   /* ---------- the page around him ---------- */
 
-  private topLimit() {
+  topLimit() {
     const bar = document.querySelector("[data-top-bar]");
     return (bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0) + 6;
   }
@@ -674,7 +738,7 @@ export class LivelyEngine {
     return dock ? dock.getBoundingClientRect().top : innerHeight;
   }
 
-  private shields(): Rect[] {
+  shields(): Rect[] {
     const out: Rect[] = [];
     const H = innerHeight;
     const W = innerWidth;
@@ -694,7 +758,7 @@ export class LivelyEngine {
     return rs.some((r) => x + S - 4 > r.left - pad && x + 4 < r.right + pad && y + S - 4 > r.top - pad && y + 4 < r.bottom + pad);
   }
 
-  private hitsC(x: number, y: number, sc: number, rs: Rect[], pad: number) {
+  hitsC(x: number, y: number, sc: number, rs: Rect[], pad: number) {
     const S = this.S;
     const Ss = S * sc;
     return this.hits(x + S / 2 - Ss / 2, y + S / 2 - Ss / 2, Ss, rs, pad);
@@ -771,7 +835,7 @@ export class LivelyEngine {
     const curious = why !== "shy" && why !== "task" && pointerFresh && Math.random() < (pers === "curious" ? 0.45 : 0.25);
     let best: { x: number; y: number } | null = null;
     let bs = -1e9;
-    const size = Math.max(1, this.mood);
+    const size = Math.max(1, this.mood, this.pet.roomy ? 1.9 : 1);
     for (let y = top + 8; y < H - S - 8; y += 16) {
       const row: [number, number, boolean][] = [];
       for (let x = 10; x < W - S - 10; x += 16) row.push([x, y, false]);
@@ -883,9 +947,11 @@ export class LivelyEngine {
       if (this.drag && Math.hypot(e.clientX - this.drag.sx, e.clientY - this.drag.sy) > 4) this.drag.moved = true;
       if (this.doze) {
         this.doze = false;
-        this.go("bounce");
+        this.go(Math.random() < 0.45 ? "yawn" : "bounce");
       }
       this.last = t0;
+      // Petting: slow strokes over him with the mouse.
+      if (e.pointerType === "mouse" && !e.buttons && !this.drag && e.target === hit) this.pet.strokeBy(Math.hypot(this.pvx, this.pvy));
     };
     const onDown = (e: PointerEvent) => {
       if (this.cx == null) return;
@@ -917,6 +983,12 @@ export class LivelyEngine {
         this.host.say("Back together.");
         return;
       }
+      // A hard fling leaves him dizzy; otherwise he often shakes it off.
+      if (Math.hypot(this.pvx, this.pvy) > 900) this.later(0.3, () => this.go("dizzy"));
+      else if (Math.random() < 0.6)
+        this.later(0.25, () => {
+          if (this.st === "rest") this.go("shake");
+        });
       this.gx = cl(this.cx, -S * 0.4, innerWidth - S * 0.6);
       this.gy = cl(this.cy, 64, innerHeight - S - 8);
       this.cvx = cl(this.cvx * 0.3, -200, 200);
@@ -936,6 +1008,11 @@ export class LivelyEngine {
       if (this.cx != null && (this.cx < 0 || this.cx > innerWidth - this.S)) {
         this.edgeOut = now();
         this.choose("near");
+      }
+      // Waiting for room: tapping him shows it anyway.
+      if (this.pet.wait) {
+        this.pet.force = true;
+        return;
       }
       // A tip open: tapping him puts it away. One waiting: it opens again.
       if (this.bub?.kind === "tip" && this.bub.ready) {
@@ -990,6 +1067,7 @@ export class LivelyEngine {
     this.lastFrame = n;
     const t = n / 1000;
     try {
+      if (this.cx != null) this.pet.tick(t, dt);
       this.face(t, dt);
       if (this.move(t, dt) === "retired") return;
     } catch (cause) {
@@ -1281,6 +1359,25 @@ export class LivelyEngine {
       this.ty = -0.9;
       this.lookT = t + 0.5;
     }
+    const lk = this.pet.look;
+    if (lk && lk.until > t && !this.drag) {
+      const el = document.querySelector(lk.sel);
+      if (el) {
+        const r = el.getBoundingClientRect();
+        const dx = r.left + r.width / 2 - (cx + S / 2);
+        const dy = r.top + r.height * 0.4 - (this.cy + S / 2);
+        const q = Math.hypot(dx, dy) || 1;
+        this.tx = dx / q;
+        this.ty = dy / q;
+        this.lookT = t + 0.5;
+      }
+    }
+    if (this.pet.wait && !this.drag) {
+      const ph = Math.floor((t - this.pet.waitAt) / 1.3) % 3;
+      this.tx = [-0.85, 0.85, 0][ph];
+      this.ty = [-0.45, -0.45, -0.95][ph];
+      this.lookT = t + 0.5;
+    }
     if (this.st === "perk" && inBar && sp < 45) {
       const bi = document.querySelector("[data-voice-dock] input");
       if (bi) {
@@ -1355,6 +1452,12 @@ export class LivelyEngine {
       if (t - this.nudged < 1.4) cT = 0.75;
       if (this.st === "bounce" || this.st === "joy") cT = 1.3;
       if (this.orbit) cT = 0.9 + 0.25 * (0.5 + 0.5 * Math.sin(t * 0.9));
+    }
+    if (!this.merge) {
+      // Sad, he's a touch smaller; as a shape, about his usual size.
+      const g = moodNow();
+      if (g < 0) cT *= 1 + 0.1 * g;
+      if (this.pet.sm > 0.05) cT = Math.min(cT, 1.12);
     }
     const TL = this.topLimit();
     // Near the top bar he shrinks rather than overlap it.
@@ -1524,6 +1627,22 @@ export class LivelyEngine {
       }
       if (L.drag) sy = 1.06;
     }
+    // Quirks and waiting for room: his own little poses.
+    const P = L.pet;
+    let qp: Pose | null = null;
+    if (P.wait && !L.merged && !L.drag) qp = waitPose(t - P.waitAt);
+    else if (QUIRK[L.st] && !L.merged) {
+      qp = quirkPose(L.st, e, P.dir);
+      if (qp.ended) done();
+    }
+    if (qp) {
+      bx += qp.bx;
+      by += qp.by;
+      sy *= qp.sy;
+      spin += qp.spin;
+    }
+    const g = moodNow();
+    if (g < 0 && !L.merged) by += -g * 3;
     sy *= 1 + cl(Math.abs(L.cvy) / 2200, 0, 0.06);
     L.fl += (flT - L.fl) * Math.min(1, L.dt * 10);
 
@@ -1550,7 +1669,13 @@ export class LivelyEngine {
     const YR = `x="${f(YX)}" y="${f(YY)}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}"`;
     const CR = `x="${f(cx)}" y="${f(cy)}" width="${f(cw)}" height="${f(ch)}" rx="${f(R)}" transform="${rot}"`;
     const ysq = `<rect ${YR} fill="url(#lvY)"/><rect ${YR} fill="url(#lvH)"/>`;
-    const csq = `<rect ${CR} fill="url(#lvC)"/><rect ${CR} fill="url(#lvH)"/>`;
+    // A geometric shape: his whole body morphs (the rounded square becomes a path).
+    const lib = P.shapes;
+    const geo = lib && !L.merged && P.sm > 0.01 ? lib.geoOf(P.shape) : null;
+    const gm = geo && lib ? Math.min(1.08, lib.backOut(P.sm)) : 0;
+    const body = (fill: string, extra = "") =>
+      geo && lib ? `<path d="${lib.geoD(geo, gm, cx + cw / 2, cy + ch / 2, cw / 2, ch / 2)}" transform="${rot}" fill="${fill}"${extra}/>` : `<rect ${CR} fill="${fill}"${extra}/>`;
+    const csq = body("url(#lvC)") + body("url(#lvH)");
     let s: string;
     if (over) {
       s =
@@ -1571,16 +1696,36 @@ export class LivelyEngine {
       }
     } else s = `<defs>${markDefs("lv")}</defs>${ysq}${csq}`;
 
+    // Glow, dim and shapes.
+    {
+      const sh =
+        lib && P.shape && !L.merged
+          ? lib.shapeSvg(P.shape, lib.backOut(P.sm), t, { body: "url(#lvC)", sheen: "url(#lvH)", comp: "var(--comp)", you: "var(--you)", ink: "var(--ink)", ground: "var(--ground)" })
+          : null;
+      const tf = `${rot} translate(${f(cx)} ${f(cy)}) scale(${(cw / 52).toFixed(4)} ${(ch / 52).toFixed(4)})`;
+      let pre = "";
+      if (g > 0.03 && !L.merged) {
+        const r = Sc * (1 + 0.4 * Math.min(1, g) + 0.06 * Math.sin(t * 3));
+        pre += `<defs><radialGradient id="lvGlow"><stop offset=".3" style="stop-color:var(--comp)" stop-opacity="${f(0.55 * Math.min(1, g))}"/><stop offset="1" style="stop-color:var(--comp)" stop-opacity="0"/></radialGradient></defs><circle cx="${f(cx + cw / 2)}" cy="${f(cy + ch / 2)}" r="${f(r)}" fill="url(#lvGlow)"/>`;
+      }
+      if (sh?.back) pre += `<g transform="${tf}">${sh.back}</g>`;
+      s = pre + s;
+      const ovl =
+        g > 0.03 ? body("#fff", ` opacity="${f(0.16 * Math.min(1, g))}"`) : g < -0.03 ? body("var(--ground)", ` opacity="${(0.5 * Math.min(1, -g)).toFixed(2)}"`) : "";
+      if (ovl) s += over ? `<g mask="url(#lvm)">${ovl}</g>` : ovl;
+      if (sh?.front) s += `<g transform="${tf}">${sh.front}</g>`;
+    }
+
     // His eyes sit on the side away from your square, and never look into the cut-out.
     const near = Math.hypot(cx0 - L.yx, L.cy - L.yy) < S * 1.9 * Math.max(L.cs, L.ys);
     const sx = near ? (cx0 >= L.yx ? 1 : -1) : 1;
     const syy = near ? (L.cy <= L.yy ? -1 : 1) : -1;
     let gx = L.gazeX;
     let gy = L.gazeY;
-    const gm = Math.hypot(gx, gy);
-    if (gm > 1) {
-      gx /= gm;
-      gy /= gm;
+    const gl = Math.hypot(gx, gy);
+    if (gl > 1) {
+      gx /= gl;
+      gy /= gl;
     }
     L.eo += ((over ? 1 : 0) - L.eo) * Math.min(1, L.dt * 7);
     const eo = L.eo;
@@ -1589,10 +1734,50 @@ export class LivelyEngine {
     const bxE = lerp(0.5, 0.5 + 0.12 * sx, eo);
     const byE = lerp(0.47, 0.5 + 0.12 * syy, eo);
     const open = (L.doze ? 0.08 : L.blink > 0 ? 0.12 : 1) * (L.closeT ? Math.max(0.04, 1 - (t - L.closeT) / 0.32) : 1);
-    const ex = cx + cw * bxE + gx * Sc * 0.17;
-    const ey = cy + ch * byE + gy * Sc * 0.17;
+    const ex0 = cx + cw * bxE + gx * Sc * 0.17;
+    const ey0 = cy + ch * byE + gy * Sc * 0.17;
+    // In a geometric body his eyes stay inside it.
+    const [ex, ey, esp] = geo && lib ? lib.geoEyes(geo, Math.min(1, gm), cx + cw / 2, cy + ch / 2, cw / 2, ch / 2, ex0, ey0, Sc * 0.14, Sc) : [ex0, ey0, Sc * 0.14];
     const eyeColor = L.host.eyeColor();
-    s += `<g transform="${rot}">${eyesSvg(happy ? "happy" : "open", ex, ey, Sc * 0.14, Sc, eyeColor, open * (perk || alarm ? 1.25 : 1))}</g>`;
+    const ek = qp?.eyes ?? (happy ? "happy" : "open");
+    // Sad, his eyes are half closed.
+    const eyeOpen = open * (perk || alarm ? 1.25 : 1) * (g < 0 ? 1 + 0.45 * g : 1);
+    s += `<g transform="${rot}">${ek === "spiral" ? spiralEyes(ex, ey, esp, Sc, eyeColor, t) : eyesSvg(ek, ex, ey, esp, Sc, eyeColor, eyeOpen)}`;
+    if (qp && qp.mouth > 0.02)
+      s += `<ellipse cx="${f(ex)}" cy="${f(ey + Sc * 0.2)}" rx="${f(Sc * 0.075 * Math.min(1, qp.mouth * 1.2))}" ry="${f(Sc * 0.11 * qp.mouth)}" fill="${eyeColor}"/>`;
+    s += "</g>";
+    if (qp && qp.puff > 0) s += puffSvg(cx + cw / 2 + P.dir * cw * 0.42, cy + ch * 0.62, P.dir, qp.puff, Sc, "var(--ink)", qp.big);
+    // Happy: a burst of little squares in both colors.
+    const bt = t - burstAt();
+    if (bt < 0.9 && !L.merged) {
+      const p = bt / 0.9;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + 0.39;
+        const r = Sc * (0.6 + p * 1.25);
+        const q = Sc * 0.17 * (1 - p * 0.6);
+        s += `<rect x="${f(cx + cw / 2 + Math.cos(a) * r - q / 2)}" y="${f(cy + ch / 2 + Math.sin(a) * r - q / 2)}" width="${f(q)}" height="${f(q)}" rx="${f(q * 0.3)}" fill="${i % 2 ? "var(--you)" : "var(--comp)"}" opacity="${f(1 - p)}"/>`;
+      }
+    }
+    // A little word over him: achoo, hic, purr, woof.
+    const tx = P.txt;
+    if (tx && t >= tx.t0 && t < tx.t0 + tx.d) {
+      const p = (t - tx.t0) / tx.d;
+      const big = tx.s === "ACHOO!";
+      const dx = /ach/i.test(tx.s) ? P.dir * Sc * 0.75 : 0;
+      s += `<text x="${f(cx + cw / 2 + dx)}" y="${f(cy - Sc * 0.22 - p * Sc * 0.5)}" text-anchor="middle" font-family="var(--font-geist-mono), monospace" font-weight="600" font-size="${f(Sc * (big ? 0.42 : 0.3))}" fill="var(--ink)" opacity="${f(1 - p * p)}">${tx.s}</text>`;
+    }
+    // Waiting for room: he holds a little note with typing dots.
+    if (P.wait && !L.merged) {
+      const side = cx0 + S / 2 < innerWidth / 2 ? 1 : -1;
+      const nw = Sc * 0.78;
+      const nh = Sc * 0.52;
+      const nx = side > 0 ? cx + cw + Sc * 0.06 : cx - nw - Sc * 0.06;
+      const ny = cy + ch * 0.12 + Math.sin(t * 2.4) * 1.5;
+      s +=
+        `<g transform="rotate(${f(Math.sin(t * 2.4) * 6)} ${f(nx + nw / 2)} ${f(ny + nh / 2)})"><rect x="${f(nx)}" y="${f(ny)}" width="${f(nw)}" height="${f(nh)}" rx="${f(Sc * 0.1)}" fill="var(--surface-color)" stroke="var(--ink)" stroke-opacity=".3" stroke-width="1"/>` +
+        [0, 1, 2].map((i) => `<circle cx="${f(nx + nw * (0.27 + 0.23 * i))}" cy="${f(ny + nh / 2)}" r="${f(Sc * 0.045)}" fill="var(--ink)" opacity="${f(0.3 + 0.7 * Math.max(0, Math.sin(t * 6 - i * 0.9)))}"/>`).join("") +
+        `</g>`;
+    }
 
     const ccx = cx + cw / 2;
     const ccy = cy + ch / 2;
@@ -1639,5 +1824,24 @@ export class LivelyEngine {
       s += `<text x="${f(cx + cw + 2)}" y="${f(cy - 2 + Math.sin(t * 1.3) * 2)}" font-family="var(--font-geist-mono), monospace" font-size="${f(Sc * 0.32)}" fill="var(--ink)" opacity="${f(0.35 + 0.25 * Math.sin(t * 1.3))}">z</text>`;
     }
     L.host.overlay.innerHTML = s;
+    L.moodColors();
+  }
+
+  /** With Free spirit on, his color (and yours, with Both of you) follows his mood. */
+  private moodColors() {
+    const t = now();
+    if (t - this.base.at > 1) {
+      const cs = getComputedStyle(document.documentElement);
+      this.base = { you: cs.getPropertyValue("--you").trim(), comp: cs.getPropertyValue("--comp").trim(), at: t };
+    }
+    const mc = this.moodCols.step(this.base, readFreeSpirit(), { dozing: this.doze, adoring: this.st === "adore" }, this.dt);
+    const st = this.host.overlay.style;
+    if (mc) {
+      st.setProperty("--comp", mc.comp);
+      st.setProperty("--you", mc.you);
+    } else if (st.getPropertyValue("--comp")) {
+      st.removeProperty("--comp");
+      st.removeProperty("--you");
+    }
   }
 }

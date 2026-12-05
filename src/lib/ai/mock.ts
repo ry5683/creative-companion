@@ -44,6 +44,10 @@ export class MockProvider implements AIProvider {
       });
       return JSON.stringify({ photos });
     }
+    if (request.kind === "shape") {
+      // Offline stand-in: a little party hat, whatever was asked for.
+      return JSON.stringify({ back: [{ t: "poly", pts: [14, 2, 26, -24, 38, 2], fill: "you" }, { t: "circle", cx: 26, cy: -25, r: 3.5, fill: "light" }], front: [], say: "ta-da" });
+    }
     if (request.kind === "question") {
       return JSON.stringify({ photo: "P1", question: "Who is in this photo, and what was happening just before it?", why: "Placeholder question." });
     }

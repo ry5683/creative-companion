@@ -3,6 +3,8 @@
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, createContext, useContext, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { parseAction } from "@/lib/commands";
+import { feel, justKind, wordsFeel } from "@/lib/companion/mood";
+import { companionPet, companionReact, companionSay, paradeAsk, shapeAsk } from "@/lib/companion/store";
 import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
 import { BACK, FORWARD } from "./PageMotion";
 import { CompanionSay } from "./companion/CompanionSay";
@@ -140,6 +142,23 @@ function SharedVoiceBar({ store }: { store: Store }) {
 
   const onCommand = (text: string) => {
     setOwn(null);
+    // Asking him for a shape, or to show them off.
+    const noun = shapeAsk(text);
+    if (noun) return companionPet({ type: "shape", noun });
+    const parade = paradeAsk(text);
+    if (parade) return companionPet({ type: "parade", all: parade.all });
+    // Kind words light him up and harsh ones dim him (his help stays the same). A plain thanks gets a reply.
+    const felt = wordsFeel(text);
+    if (felt === "neg") feel(-1, 9);
+    if (felt === "pos") {
+      feel(1, 5);
+      if (justKind(text)) {
+        companionReact("joy");
+        companionSay(["Anytime.", "Happy to help.", "Hehe. You're welcome.", "That made my day."][Math.floor(Math.random() * 4)], 2000);
+        return;
+      }
+    }
+    companionPet({ type: "mention", text });
     // Going to another page comes first, so "open brand voice" isn't taken for a shoot's name.
     const said = text.trim().replace(/[.!?]+$/, "").toLowerCase();
     const go = /^(?:go to|open|show(?: me)?|take me to|back to)\s+(?:the |my )?(.+)$/.exec(said)?.[1] ?? said;
