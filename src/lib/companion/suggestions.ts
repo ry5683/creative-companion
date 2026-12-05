@@ -12,7 +12,7 @@ import { familyOf, type Check } from "./checks";
  * `cc-sg-mute` for the families you turned off). Browser only.
  */
 
-export type Outcome = "shown" | "applied" | "notnow" | "shooed" | "undone" | "used";
+export type Outcome = "shown" | "applied" | "notnow" | "shooed" | "undone" | "used" | "learned";
 
 /** The drafts he reads: the post, the blog post and the reel. */
 export type LogKind = "carousel" | "blog" | "reel";

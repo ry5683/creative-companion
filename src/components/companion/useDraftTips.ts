@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { announceNow } from "@/lib/companion/announce";
 import { bornSoon } from "@/lib/companion/born";
-import { checkParts, familyOf, fixEverything, PART_JOIN, type PartOptions } from "@/lib/companion/checks";
+import { checkParts, familyOf, fixEverything, PART_JOIN, type Check, type PartOptions } from "@/lib/companion/checks";
+import { readContext, shootWords, useReadContext } from "@/lib/companion/readContext";
+import { addMyWord } from "@/lib/companion/words";
 import { isMuted, logSuggestion, useMuteVersion } from "@/lib/companion/suggestions";
 import { companionReact, companionSay } from "@/lib/companion/store";
-import { closeTips, forgetSource, isQuieted, setTips, type Tip } from "@/lib/companion/tips";
+import { closeTips, forgetSource, isQuieted, setTips, type Tip, type TipAction } from "@/lib/companion/tips";
 import type { Project } from "@/lib/types";
 import type { OutputKind } from "../sections";
 import type { WorkspaceActions } from "../Workspace";
@@ -34,16 +36,21 @@ function parts(fields: string[], save: (next: string[], edit: WorkspaceActions["
 export function draftText(project: Project, kind: OutputKind): DraftText | null {
   if (kind === "carousel" && project.carousel) {
     const c = project.carousel;
-    return parts([c.postCaption, ...c.slides.map((s) => s.caption)], ([postCaption, ...captions], edit) => {
-      const slides = c.slides.map((s, i) => ({ ...s, caption: captions[i] }));
-      edit({ carousel: { postCaption, slides } }, (next) => {
-        if (next.carousel) {
-          next.carousel.postCaption = postCaption;
-          next.carousel.slides = slides;
-          next.carousel.approved = false;
-        }
-      });
-    });
+    return parts(
+      [c.postCaption, ...c.slides.map((s) => s.caption)],
+      ([postCaption, ...captions], edit) => {
+        const slides = c.slides.map((s, i) => ({ ...s, caption: captions[i] }));
+        edit({ carousel: { postCaption, slides } }, (next) => {
+          if (next.carousel) {
+            next.carousel.postCaption = postCaption;
+            next.carousel.slides = slides;
+            next.carousel.approved = false;
+          }
+        });
+      },
+      // The post's caption goes out to your platforms, so it has to fit them.
+      [{ post: true }],
+    );
   }
   if (kind === "blog" && project.blog) {
     return parts([project.blog.body, project.blog.title], ([body, title], edit) =>
@@ -120,11 +127,17 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
   const optionsKey = JSON.stringify(draft?.options ?? {});
   // "Stop suggesting this" in the log turns a whole family off.
   const muteVersion = useMuteVersion();
+  // The dictionary arriving, a word you added, or a change to where you post.
+  const contextVersion = useReadContext();
+  // This shoot's names (people, client, places) are never typos.
+  const namesKey = project ? shootWords(project).join(" ") : "";
+  // Read once you stop typing for a moment, so a long draft never slows the keys down.
+  const settled = useDeferredValue(text);
   const checks = useMemo(
-    () => checkParts(text, JSON.parse(optionsKey) as PartOptions).filter((c) => !isMuted(familyOf(c.id))),
+    () => checkParts(settled, JSON.parse(optionsKey) as PartOptions, readContext(latest.current)).filter((c) => !isMuted(familyOf(c.id))),
     // Changes only when a family is turned off or on, so writing the log can't re-run this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [text, optionsKey, muteVersion],
+    [settled, optionsKey, muteVersion, contextVersion, namesKey],
   );
   const projectId = project?.id ?? "";
   // Whether the reel could use burned-in captions (re-checked when that changes).
@@ -142,6 +155,8 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
         id,
         title: check.say,
         text: check.text,
+        // Trimming to fit cuts your words: only when you ask for it, never in Fix all.
+        notFix: !inFixAll(check),
         // Right on the words when they're on screen, else the whole draft.
         at: (check.mark ? `${tipMarkSelector(id)} || ` : "") + `[data-tip-spot="${kind}"]`,
         actions: [
@@ -157,6 +172,7 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
               bornSoon(draftSpot(kind));
             },
           },
+          ...learnAction(projectId, kind, check),
         ],
         onQuiet: (how) => logSuggestion(projectId, kind, check, how),
       };
@@ -191,13 +207,18 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
       });
     }
     // Fix all: every finding still showing (not the ones you said Not now to), checked again after each fix.
-    const fixable = checks.filter((c) => !isQuieted(source, `${kind}:${c.id}`));
+    const fixable = checks.filter((c) => inFixAll(c) && !isQuieted(source, `${kind}:${c.id}`));
     const fixAll = {
       count: fixable.length,
       run: () => {
         const now = latest.current ? draftText(latest.current, kind) : null;
         if (!now) return;
-        const result = fixEverything(now.text, (c) => !isQuieted(source, `${kind}:${c.id}`) && !isMuted(familyOf(c.id)), now.options);
+        const result = fixEverything(
+          now.text,
+          (c) => inFixAll(c) && !isQuieted(source, `${kind}:${c.id}`) && !isMuted(familyOf(c.id)),
+          now.options,
+          readContext(latest.current),
+        );
         if (!result.fixed.length) return;
         now.save(result.text, edit);
         for (const step of result.steps) logSuggestion(projectId, kind, step.check, "applied", { before: step.before, after: step.after });
@@ -265,7 +286,7 @@ export function holdApproval(given: Project, kind: OutputKind, edit: WorkspaceAc
   if (!draft) return false;
   const key = `${project.id}:${kind}`;
   const source = warnTipSource(project.id);
-  const typo = checkParts(draft.text, draft.options).find((c) => c.kind === "typo" && !isMuted(familyOf(c.id)));
+  const typo = checkParts(draft.text, draft.options, readContext(project)).find((c) => c.kind === "typo" && !isMuted(familyOf(c.id)));
   if (!typo || warned.has(key)) {
     // Going ahead: the warning, if it's still up, has done its job.
     setTips(source, []);
@@ -300,6 +321,11 @@ export function holdApproval(given: Project, kind: OutputKind, edit: WorkspaceAc
               bornSoon(draftSpot(kind));
             },
           },
+          // "Priya's Lechón": a word of yours, so it's fine to go.
+          ...learnAction(project.id, kind, typo, () => {
+            setTips(source, []);
+            approve();
+          }),
           {
             label: "Approve anyway",
             notFix: true,
@@ -316,6 +342,34 @@ export function holdApproval(given: Project, kind: OutputKind, edit: WorkspaceAc
   companionReact("flag");
   announceNow(`Not approved yet. There's still a typo. ${typo.say} ${typo.text} Your companion's note has ${typo.button} and Approve anyway.`);
   return true;
+}
+
+/** Fix all fixes what's plainly wrong; trimming a post to fit a platform cuts your words, so it waits to be asked. */
+function inFixAll(check: Check): boolean {
+  return familyOf(check.id) !== "too-long";
+}
+
+/**
+ * "Add to my words" on a word the dictionary doesn't know: he remembers it
+ * for every draft from now on, and the note goes. `then` runs after (the
+ * approval it was holding up).
+ */
+function learnAction(projectId: string, kind: OutputKind, check: Check, then?: () => void): TipAction[] {
+  const word = check.word;
+  if (!word) return [];
+  return [
+    {
+      label: "Add to my words",
+      notFix: true,
+      run: () => {
+        addMyWord(word);
+        logSuggestion(projectId, kind, check, "learned");
+        companionReact("nod");
+        companionSay(`Got it. “${word}” is one of your words now.`, 2000);
+        then?.();
+      },
+    },
+  ];
 }
 
 /** For tests: forget who was warned. */

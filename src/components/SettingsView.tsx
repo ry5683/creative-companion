@@ -22,6 +22,7 @@ import {
 import { readThemeChoice, saveThemeChoice, type ThemeChoice } from "@/lib/theme";
 import type { ProjectSummary } from "@/lib/types";
 import { CompanionMark } from "./icons";
+import { MyWords } from "./companion/MyWords";
 import { WebsiteRow } from "./site/WebsiteRow";
 import { TeachVoice } from "./TeachVoice";
 import { Seg } from "./ui";
@@ -543,6 +544,9 @@ function SettingsForm({ initial }: { initial: Snap }) {
                   What I&apos;ve learned
                 </Link>
               </div>
+            </Row>
+            <Row label="My words" top>
+              <MyWords field={field} hint={hint} smallBtn={smallBtn} />
             </Row>
           </Group>
         </div>

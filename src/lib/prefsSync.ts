@@ -9,9 +9,9 @@
  * No imports from the settings code, so any of it can call prefsTouched().
  */
 
-export const PREF_KEYS = ["cc-companion", "cc-free-spirit", "cc-theme", "cc-look", "cc-profile", "cc-site"] as const;
+export const PREF_KEYS = ["cc-companion", "cc-free-spirit", "cc-theme", "cc-look", "cc-profile", "cc-site", "cc-words"] as const;
 /** Personal (not just how the app looks): never carried from one account into another. */
-const PERSONAL = ["cc-profile", "cc-site"];
+const PERSONAL = ["cc-profile", "cc-site", "cc-words"];
 const AT = "cc-prefs-at";
 const OWNER = "cc-prefs-owner";
 const DELAY = 1200;
@@ -82,7 +82,7 @@ function take(prefs: Prefs): void {
   for (const key of PREF_KEYS) window.dispatchEvent(new StorageEvent("storage", { key }));
   const mode = get("cc-companion");
   window.dispatchEvent(new CustomEvent("cc-companion-mode", { detail: mode === "calm" || mode === "quiet" ? mode : "lively" }));
-  for (const name of ["cc-free-spirit", "cc-look", "cc-profile", "cc-site", "cc-prefs"]) window.dispatchEvent(new CustomEvent(name));
+  for (const name of ["cc-free-spirit", "cc-look", "cc-profile", "cc-site", "cc-words", "cc-prefs"]) window.dispatchEvent(new CustomEvent(name));
 }
 
 /** Fired after the account's settings were taken, so the page can repaint. */

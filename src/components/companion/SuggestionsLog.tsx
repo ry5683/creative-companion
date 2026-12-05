@@ -6,6 +6,7 @@ import { bornSoon } from "@/lib/companion/born";
 import { checkParts, FAMILY_NAMES, undoChange } from "@/lib/companion/checks";
 import { companionReact, companionSay } from "@/lib/companion/store";
 import { entriesFor, isMuted, SESSION, setMuted, updateEntry, useSuggestionLog, type Entry, type LogKind, type Outcome } from "@/lib/companion/suggestions";
+import { readContext } from "@/lib/companion/readContext";
 import { closeTips, quiet, spotlight, unquiet } from "@/lib/companion/tips";
 import type { Project } from "@/lib/types";
 import type { WorkspaceActions } from "../Workspace";
@@ -20,6 +21,7 @@ const OUTCOME: Record<Outcome, [string, "confirmed" | "neutral" | "yours"]> = {
   shooed: ["Shooed", "neutral"],
   undone: ["Undone", "neutral"],
   used: ["Used later", "confirmed"],
+  learned: ["Added to your words", "confirmed"],
 };
 
 const DRAFT_NAME: Record<LogKind, string> = { carousel: "Post", blog: "Blog post", reel: "Reel" };
@@ -163,7 +165,7 @@ export function SuggestionsLog({
       return setCaptions(entry, true);
     }
     const now = latest.current ? draftText(latest.current, entry.kind) : null;
-    const check = now ? checkParts(now.text, now.options).find((c) => c.id === entry.id) : null;
+    const check = now ? checkParts(now.text, now.options, readContext(latest.current)).find((c) => c.id === entry.id) : null;
     unquiet(source, `${entry.kind}:${entry.id}`);
     if (!now || !check) {
       companionSay("That one doesn't apply any more.", 1800);
