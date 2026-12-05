@@ -22,6 +22,9 @@ import { Hint } from "./ui";
 import { ShootSheet } from "./ShootSheet";
 import { BACK } from "./PageMotion";
 import { usePresence } from "./usePresence";
+import { CompanionTipCard } from "./companion/CompanionTipCard";
+import { TipMarksContext } from "./companion/TipMarks";
+import { useDraftTips } from "./companion/useDraftTips";
 
 /** A partial update sent to the server. Mirrors the PATCH route. */
 export type Patch = {
@@ -579,6 +582,9 @@ export function Workspace() {
     [lessons, creator, refreshLearning],
   );
 
+  // What he notices in the draft on screen, with a fix for each.
+  const tipMarks = useDraftTips(project, tab ?? (project ? defaultTab(project) : "carousel"), edit, busy !== null, latest);
+
   if (loadError) {
     return (
       <div className="space-y-4">
@@ -918,10 +924,11 @@ export function Workspace() {
 
       <SuggestedDetails project={project} actions={actions} />
       {project.carousel || project.blog ? (
-        <>
+        <TipMarksContext value={tipMarks}>
+          <CompanionTipCard source="draft" />
           <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} />
           <StoryCard project={project} actions={actions} />
-        </>
+        </TipMarksContext>
       ) : (
         <StartCard project={project} actions={actions} onOpenSheet={() => setSheet(true)} onError={setError} />
       )}

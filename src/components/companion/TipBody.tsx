@@ -1,0 +1,67 @@
+"use client";
+
+import { companionReact, companionSay } from "@/lib/companion/store";
+import { afterFix, closeTips, nextTip, notNow, shoo, tipState, type Tip, type TipAction } from "@/lib/companion/tips";
+
+/**
+ * Runs a tip's action. If it fixed the finding, the next one shows ("Fixed.
+ * Next one:"), or he says that's everything. The page re-checks right after
+ * the change, so this looks a moment later.
+ */
+export function runTipAction(source: string, tip: Tip, action: TipAction): void {
+  action.run();
+  companionReact("nod");
+  setTimeout(() => {
+    const left = tipState().lists[source] ?? [];
+    if (left.some((t) => t.id === tip.id)) return closeTips();
+    if (left.length) afterFix(source, "Fixed. Next one:");
+    else {
+      closeTips();
+      companionSay("Fixed. That's everything.", 1900);
+    }
+  }, 120);
+}
+
+/** The inside of his speech bubble: what he noticed, the fix, Not now, Shoo, and the next one. */
+export function TipBody({ open }: { open: { source: string; tip: Tip; index: number; count: number; lead?: string } }) {
+  const { source, tip, index, count, lead } = open;
+  return (
+    <>
+      {lead && <span className="cc-bubble-lead">{lead}</span>}
+      <b className="cc-bubble-title">{tip.title}</b>
+      {tip.text && <p className="cc-bubble-text">{tip.text}</p>}
+      <div className="cc-bubble-acts">
+        {tip.actions.map((action) => (
+          <button
+            key={action.label}
+            type="button"
+            className="cc-bubble-btn"
+            data-primary={action.primary ? "" : undefined}
+            onClick={() => runTipAction(source, tip, action)}
+          >
+            {action.label}
+          </button>
+        ))}
+        <button type="button" className="cc-bubble-btn" onClick={() => notNow(source, tip.id)}>
+          Not now
+        </button>
+        <button type="button" className="cc-bubble-btn" data-link="" title="Quiet on everything here until you reload" onClick={() => {
+            shoo(source);
+            companionReact("sad");
+          }}>
+          Shoo
+        </button>
+      </div>
+      {count > 1 && (
+        <div className="cc-bubble-pages">
+          <span>
+            {index + 1} of {count}
+          </span>
+          <button type="button" className="cc-bubble-btn" data-link="" onClick={() => nextTip()}>
+            Next ›
+          </button>
+        </div>
+      )}
+    </>
+  );
+}

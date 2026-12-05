@@ -5,6 +5,7 @@ import { api, jsonRequest } from "@/lib/client";
 import { PLATFORMS, PLATFORM_RULES, foldCaption, platformWarnings, type Platform } from "@/lib/platforms";
 import { Collapsible } from "./brand";
 import { ChevronLeftIcon } from "./icons";
+import { Marked } from "./companion/TipMarks";
 import {
   BookmarkGlyph,
   FacebookCommentGlyph,
@@ -289,7 +290,7 @@ function Caption({ platform, text, lead }: { platform: Platform; text: string; l
   return (
     <p className="whitespace-pre-line break-words">
       {lead}
-      {open || !cut ? text.trim() : shown}
+      <Marked text={open || !cut ? text.trim() : shown} />
       {cut && !open && (
         <>
           {"… "}

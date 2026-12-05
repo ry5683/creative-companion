@@ -13,13 +13,15 @@ import {
   useShownMode,
   type CompanionMode,
 } from "@/lib/companion/store";
+import { pendingCount, subscribeTips } from "@/lib/companion/tips";
 
 /**
  * The companion in the voice bar (Calm and Quiet). In Calm he looks around,
  * blinks, follows your pointer and what you focus, and reacts in place:
  * listening, thinking, a nod, a droop, joy, a flag. In Quiet his eyes are
  * closed and only the idea moves. Going Quiet, his eyes close and the idea
- * pops; waking, they open and he hops.
+ * pops; waking, they open and he hops. In Quiet a red dot on the mark says
+ * he noticed something (the in-page card has it).
  *
  * With reduced motion he is drawn once per change, still.
  */
@@ -91,6 +93,7 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
         opening: L.opening == null ? null : t - L.opening,
         eyeColor: L.eyeColor,
         id,
+        badge: !L.alive && L.closing == null && pendingCount() > 0,
       });
       if (frame.ended) {
         L.state = held();
@@ -150,6 +153,7 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
     draw(now());
 
     const offReact = onCompanionReact((state) => go(state));
+    const offTips = subscribeTips(() => L.wake());
     const offHold = onCompanionHold((source, state) => {
       if (state) L.holds.set(source, state);
       else L.holds.delete(source);
@@ -175,6 +179,7 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
     return () => {
       cancelAnimationFrame(raf);
       offReact();
+      offTips();
       offHold();
       window.removeEventListener("pointermove", onPointer);
       document.removeEventListener("focusin", onFocus);

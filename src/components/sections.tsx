@@ -19,6 +19,7 @@ import { PostPreview } from "./PostPreview";
 import { useLeavingList, usePresence } from "./usePresence";
 import { Badge, Button, Card, GrowingTextarea, Hint, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
+import { Marked } from "./companion/TipMarks";
 
 const MAX_PHOTOS = 12;
 
@@ -1105,7 +1106,7 @@ function CarouselFields({ project, actions }: SectionProps) {
 
   return (
     <div className="space-y-4">
-      <div data-guide="post-preview">
+      <div data-guide="post-preview" data-tip-spot="carousel">
       <PostPreview
         caption={draft.postCaption}
         photoIds={draft.slides.map((s) => s.photoId).filter((id): id is string => !!id)}
@@ -1259,7 +1260,9 @@ function BlogFields({ project, actions }: SectionProps) {
     .map((id, i) => ({ src: `/api/projects/${project.id}/photos/${id}`, alt: `Photo ${i + 1}` }));
   return (
     <div className="space-y-4">
-      <BlogPreview title={draft.title} body={draft.body} photos={photos} />
+      <div data-tip-spot="blog">
+        <BlogPreview title={draft.title} body={draft.body} photos={photos} />
+      </div>
       <div className="flex flex-wrap gap-2">
         {!editing && (
           <Button variant="quiet" onClick={() => setEditing(true)}>
@@ -1334,9 +1337,9 @@ function ReelFields({ project, actions }: SectionProps) {
   return (
     <div className="space-y-4">
       <ReelPreview hook={draft.hook} shots={draft.shots} photoSrc={(id) => thumbUrl(project, id)} />
-      <div className="space-y-1 rounded-xl border border-stone-200 bg-surface p-3 text-sm">
+      <div data-tip-spot="reel" className="space-y-1 rounded-xl border border-stone-200 bg-surface p-3 text-sm">
         <p className="text-xs font-medium text-stone-500">Caption</p>
-        <p className="whitespace-pre-line text-stone-800">{draft.caption || "No caption yet."}</p>
+        <p className="whitespace-pre-line text-stone-800">{draft.caption ? <Marked text={draft.caption} /> : "No caption yet."}</p>
         {draft.music && (
           <p className="pt-2 text-xs text-stone-600">
             <span className="font-medium">Sound to look for:</span> {draft.music}

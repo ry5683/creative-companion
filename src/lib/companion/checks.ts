@@ -1,0 +1,315 @@
+/**
+ * What the companion notices in a draft's text: typos, the same word twice,
+ * stray or missing spaces, a sentence that starts lowercase, a pile of
+ * exclamation marks, salesy phrases, and more than 5 hashtags. Ported from
+ * the prototype's live checks (v40 `checks()`).
+ *
+ * Each finding can fix itself: `fix(text)` returns the text with it fixed.
+ * `mark` is the exact words it's about, so the page can underline them and
+ * the spotlight can sit right on them.
+ */
+
+export type CheckKind = "typo" | "tone";
+
+export interface Check {
+  /** Stable for the same finding, so "Not now" sticks. */
+  id: string;
+  kind: CheckKind;
+  /** The exact words, when it's about one spot. */
+  mark?: string;
+  /** What he says first. */
+  say: string;
+  /** One more line. */
+  text: string;
+  /** The button that fixes it. */
+  button: string;
+  fix: (text: string) => string;
+}
+
+/** Common misspellings, American spelling. */
+const TYPOS: Record<string, string> = {
+  expresso: "espresso",
+  recieve: "receive",
+  definately: "definitely",
+  definetly: "definitely",
+  seperate: "separate",
+  accomodation: "accommodation",
+  untill: "until",
+  wierd: "weird",
+  occured: "occurred",
+  tommorow: "tomorrow",
+  tomorow: "tomorrow",
+  teh: "the",
+  alot: "a lot",
+  beleive: "believe",
+  freind: "friend",
+  freinds: "friends",
+  neccessary: "necessary",
+  occassion: "occasion",
+  resturant: "restaurant",
+  restaraunt: "restaurant",
+  thier: "their",
+  wich: "which",
+  becuase: "because",
+  beacuse: "because",
+  realy: "really",
+  beatiful: "beautiful",
+  beautifull: "beautiful",
+  begining: "beginning",
+  calender: "calendar",
+  cappucino: "cappuccino",
+  capuccino: "cappuccino",
+  expecially: "especially",
+  excercise: "exercise",
+  foward: "forward",
+  garantee: "guarantee",
+  independant: "independent",
+  knowlege: "knowledge",
+  noticable: "noticeable",
+  reccomend: "recommend",
+  recomend: "recommend",
+  suprise: "surprise",
+  truely: "truly",
+  photograpy: "photography",
+  photographey: "photography",
+  potrait: "portrait",
+  portait: "portrait",
+  grammer: "grammar",
+  absolutly: "absolutely",
+  adress: "address",
+  arguement: "argument",
+  basicly: "basically",
+  buisness: "business",
+  bussiness: "business",
+  commited: "committed",
+  concious: "conscious",
+  dissapoint: "disappoint",
+  embarass: "embarrass",
+  enviroment: "environment",
+  existance: "existence",
+  familar: "familiar",
+  finaly: "finally",
+  goverment: "government",
+  happend: "happened",
+  hapy: "happy",
+  immediatly: "immediately",
+  intresting: "interesting",
+  jewelery: "jewelry",
+  lenght: "length",
+  lisence: "license",
+  mispell: "misspell",
+  occurence: "occurrence",
+  oppurtunity: "opportunity",
+  persue: "pursue",
+  posible: "possible",
+  prefered: "preferred",
+  probaly: "probably",
+  recieved: "received",
+  remeber: "remember",
+  sucess: "success",
+  succesful: "successful",
+  sincerly: "sincerely",
+  speach: "speech",
+  stong: "strong",
+  suposed: "supposed",
+  tounge: "tongue",
+  tonite: "tonight",
+  wether: "whether",
+  wendesday: "Wednesday",
+  wensday: "Wednesday",
+  febuary: "February",
+  septmber: "September",
+  saterday: "Saturday",
+  saturdy: "Saturday",
+  freindly: "friendly",
+  openning: "opening",
+  shoping: "shopping",
+  coffe: "coffee",
+  cofee: "coffee",
+  espreso: "espresso",
+  expreso: "espresso",
+  lattee: "latte",
+  resteraunt: "restaurant",
+  dalias: "dahlias",
+  dahlais: "dahlias",
+  flowres: "flowers",
+  boquet: "bouquet",
+  bouqet: "bouquet",
+  motorcyle: "motorcycle",
+  resoration: "restoration",
+  palce: "place",
+  adn: "and",
+  hte: "the",
+  taht: "that",
+  waht: "what",
+  yuo: "you",
+  becasue: "because",
+  tehre: "there",
+  thats: "that's",
+  dont: "don't",
+  cant: "can't",
+  wont: "won't",
+  didnt: "didn't",
+  doesnt: "doesn't",
+  isnt: "isn't",
+  youre: "you're",
+  theyre: "they're",
+  im: "I'm",
+  ive: "I've",
+};
+
+const SALESY =
+  /\b(buy now|limited time( only)?|don't miss( out)?|act fast|hurry|best (deal|price) ever|click the link)\b/i;
+/** Doubled on purpose often enough ("had had", "so so") to leave alone. */
+const DOUBLE_OK = /^(that|had|ha|no|very|so|bye)$/i;
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Everything worth a word in this text, in order: typos first, then tone.
+ * `script` is for a reel's script (lowercase starts are fine there).
+ */
+export function checkText(
+  text: string,
+  options: { script?: boolean } = {},
+): Check[] {
+  const out: Check[] = [];
+  const seen = new Set<string>();
+  for (const match of text.matchAll(/[A-Za-z']+/g)) {
+    const word = match[0];
+    const lower = word.toLowerCase();
+    const right = TYPOS[lower];
+    if (!right || seen.has(lower)) continue;
+    seen.add(lower);
+    const fixed =
+      word[0] !== word[0].toLowerCase()
+        ? right[0].toUpperCase() + right.slice(1)
+        : right;
+    out.push({
+      id: `typo:${lower}`,
+      kind: "typo",
+      mark: word,
+      say: `“${word}” looks like a typo.`,
+      text: `It should be “${fixed}”.`,
+      button: "Fix it",
+      fix: (t) =>
+        t.replace(
+          new RegExp(`(^|[^A-Za-z'])${escape(word)}(?![A-Za-z'])`, "g"),
+          `$1${fixed}`,
+        ),
+    });
+  }
+
+  const twice = /\b([A-Za-z]+)\s+\1\b/i.exec(text);
+  if (twice && !DOUBLE_OK.test(twice[1])) {
+    const [both, one] = twice;
+    out.push({
+      id: `twice:${both.toLowerCase()}`,
+      kind: "typo",
+      mark: both,
+      say: "Same word twice.",
+      text: `“${both}” has the same word twice.`,
+      button: "Remove one",
+      fix: (t) => t.replace(both, one),
+    });
+  }
+
+  if (/[^\S\n]{2,}|[^\S\n]([,.!?])/.test(text)) {
+    out.push({
+      id: "spaces",
+      kind: "typo",
+      say: "A few stray spaces.",
+      text: "There are extra spaces in here.",
+      button: "Tidy them",
+      fix: (t) =>
+        t.replace(/[^\S\n]{2,}/g, " ").replace(/[^\S\n]([,.!?])/g, "$1"),
+    });
+  }
+
+  const low = /(^|[.!?]\s+)([a-z])/.exec(text);
+  if (
+    !options.script &&
+    low &&
+    !/^[a-z]+\.(com|co|app)/.test(text.slice(low.index + low[1].length))
+  ) {
+    out.push({
+      id: "lowercase",
+      kind: "typo",
+      say: "A sentence starts lowercase.",
+      text: "One of the sentences starts with a lowercase letter.",
+      button: "Fix it",
+      fix: (t) =>
+        t.replace(
+          /(^|[.!?]\s+)([a-z])(?![a-z]*\.(com|co|app))/g,
+          (_, a: string, b: string) => a + b.toUpperCase(),
+        ),
+    });
+  }
+
+  const missing = /[a-z][!?,]+(?=[A-Za-z])|[a-z]\.(?=[A-Z])/.exec(text);
+  if (missing) {
+    out.push({
+      id: "missing-space",
+      kind: "typo",
+      mark: missing[0],
+      say: "A space went missing.",
+      text: "There's a missing space after a period or comma.",
+      button: "Add it",
+      fix: (t) =>
+        t
+          .replace(/([a-z][!?,]+)(?=[A-Za-z])/g, "$1 ")
+          .replace(/([a-z]\.)(?=[A-Z])/g, "$1 "),
+    });
+  }
+
+  const bangs = (text.match(/!/g) ?? []).length;
+  if (bangs >= 3) {
+    out.push({
+      id: "exclamations",
+      kind: "tone",
+      say: "That's a lot of exclamation marks.",
+      text: `${bangs} of them. One usually does it.`,
+      button: "Keep just one",
+      fix: (t) => {
+        let n = 0;
+        return t.replace(/!+/g, () => (n++ ? "." : "!"));
+      },
+    });
+  }
+
+  const sales = SALESY.exec(text);
+  if (sales) {
+    const phrase = sales[0];
+    out.push({
+      id: `salesy:${phrase.toLowerCase()}`,
+      kind: "tone",
+      mark: phrase,
+      say: "This bit sounds salesy.",
+      text: `“${phrase}” sounds more like an ad than like you.`,
+      button: "Take it out",
+      fix: (t) =>
+        t
+          .replace(phrase, "")
+          .replace(/[^\S\n]{2,}/g, " ")
+          .replace(/[^\S\n]+([.!?,])/g, "$1")
+          .replace(/([.!?])[.!?,]+/g, "$1")
+          .trim(),
+    });
+  }
+
+  const tags = text.match(/#\w+/g) ?? [];
+  if (tags.length > 5) {
+    out.push({
+      id: "hashtags",
+      kind: "tone",
+      say: "Lots of hashtags.",
+      text: `${tags.length} hashtags. Posts tend to do better with 5 or fewer.`,
+      button: "Keep the first 5",
+      fix: (t) => {
+        let n = 0;
+        return t.replace(/\s*#\w+/g, (m) => (++n > 5 ? "" : m));
+      },
+    });
+  }
+  return out;
+}

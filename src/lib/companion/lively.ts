@@ -1,8 +1,8 @@
 /**
  * Lively: the companion square floats free around the app. Ported from the
  * prototype's Lively engine (v40: `move()`, `draw()`, `choose()`, `fly()`,
- * `react()`, `homeY()`), without the parts that arrive later: tips and the
- * spotlight (4c), and quirks, mood glow and shapes (4d).
+ * `react()`, `homeY()`, `point()`, `holdStill()`, `stepAside()` and the
+ * speech bubble's placement), without quirks, mood glow and shapes (4d).
  *
  * - He flies on curved paths with banking, stretch, hover drift and the odd
  *   loop, and picks his own resting spots, never on photos, text, buttons or
@@ -17,12 +17,19 @@
  * - He dozes after 35 s idle (only breathing), gets curious about the
  *   pointer, moves away when it comes too close, and can be dragged or
  *   nudged with a quick swipe.
+ * - Tips: he flies beside the spot a tip is about, and the bubble opens once
+ *   he has landed. While it's open he holds still so it can be read. He may
+ *   cover anything except the highlighted spot; if that ends up under him
+ *   (scrolling), he steps aside by the smallest amount. The bubble sits on
+ *   whichever side of him covers the least, never on the spot, and stays
+ *   with him. What's left waits as a red count on him.
  *
  * Browser only. The overlay SVG and the hit button belong to the caller.
  */
 
 import { IDEA_K, PAIR_D } from "../mark";
 import { clamp as cl, eyesSvg, lerp, markDefs, type CompanionState } from "./face";
+import { findSpot } from "./tips";
 
 export type Personality = "curious" | "easy" | "playful";
 /** His own reactions in Lively, besides the shared ones. */
@@ -30,11 +37,32 @@ export type LivelyState = CompanionState | "flip" | "perk" | "ponder" | "loop";
 
 type Rect = { left: number; right: number; top: number; bottom: number };
 type Merge = { kind: "meet" | "home" | "stage"; state: LivelyState; until: number; hold: number };
+type Task = { sel: string; until: number };
+type Bubble = {
+  kind: "tip" | "msg";
+  /** He has landed; the bubble may show. */
+  ready: boolean;
+  at: number;
+  ms: number;
+  until: number;
+  x: number | null;
+  y: number | null;
+  side: string | null;
+  fix: { x: number; y: number } | null;
+  pull: number;
+  pulls: number;
+  below: boolean;
+  /** Where it sits from him while you hover or focus it. */
+  rx: number | null;
+  ry: number | null;
+};
 type Path = { x0: number; y0: number; x1: number; y1: number; qx: number; qy: number; t0: number; dur: number; loop: { at: number; r: number; dir: number } | null };
 
 /** What he must never rest on. The bars count too (see topLimit and dockTop). */
 const SHIELD =
   "img,video,canvas,h1,h2,h3,h4,p,li,dt,dd,label,button,a,input,textarea,select,summary,table,form,[role=dialog],[role=menu],[data-companion-avoid]";
+/** What a bubble should rather not cover (the tip's own spot counts most). */
+const IMPORTANT = "main h1,main h2,main img,main video,main textarea,main input,main [data-companion-focus],main [data-guide],[data-companion-avoid]";
 /** What he likes to be near, on any page. */
 const FOCUS = ["[data-companion-focus]", "main h1"];
 const DIAG = [-Math.PI / 4, Math.PI / 4, (3 * Math.PI) / 4, (-3 * Math.PI) / 4];
@@ -80,6 +108,15 @@ export interface LivelyHost {
   thinking: () => boolean;
   /** He has glided home and docked: the bar shows the Calm or Quiet mark now. */
   retired: (mode: "calm" | "quiet") => void;
+  /** How many tips are waiting (his red badge). */
+  pending: () => number;
+  /** The speech bubble and its tail, drawn by the caller and placed here. */
+  bubble: () => HTMLElement | null;
+  tail: () => SVGSVGElement | null;
+  /** The bubble ran out of time (a tip waits on his badge again). */
+  bubbleDone: (kind: "tip" | "msg") => void;
+  /** Tapping him; true when the caller handled it (reopening a tip). */
+  poke: () => boolean;
 }
 
 export class LivelyEngine {
@@ -146,6 +183,13 @@ export class LivelyEngine {
   pt = -9;
   pvx = 0;
   pvy = 0;
+
+  task: Task | null = null;
+  bub: Bubble | null = null;
+  /** Hovered or focused: the bubble's clock stops. */
+  bubHold = false;
+  edgeOut = 0;
+  private imp: { t: number; r: DOMRect[] } = { t: -9, r: [] };
 
   private raf = 0;
   private lastFrame = 0;
@@ -241,6 +285,7 @@ export class LivelyEngine {
     this.off.forEach((fn) => fn());
     this.off = [];
     this.host.overlay.innerHTML = "";
+    this.hideBubble();
   }
 
   private later(s: number, fn: () => void) {
@@ -285,6 +330,336 @@ export class LivelyEngine {
     this.merged = false;
     this.doze = false;
     this.th = this.thT = nearestDiag(this.cx != null ? this.relAng() : -Math.PI / 4);
+  }
+
+  /* ---------- tips and the speech bubble ---------- */
+
+  /**
+   * A tip about the spot `sel`: he flies beside it (a flag if it's news),
+   * and the bubble opens once he has landed, so it never moves while you
+   * read it. Joined with your square or being dragged, it opens at once.
+   */
+  point(sel: string | undefined, flag: boolean, ms = 10000) {
+    this.showBubble("tip", ms, false);
+    if (this.cx == null) return;
+    if (this.merge && !this.sticky()) {
+      this.merge = null;
+      this.merged = false;
+    }
+    this.doze = false;
+    this.last = now();
+    if (this.merge || this.drag || !sel) {
+      if (flag) this.go("flag");
+      this.readyBubble();
+      return;
+    }
+    this.task = { sel, until: now() + 12 };
+    this.choose("task");
+    this.next = now() + 12;
+    this.go(flag ? "flag" : "perk");
+    const t0 = now();
+    const wait = () => {
+      if (!this.bub || this.bub.kind !== "tip") return;
+      if (this.path && now() - t0 < 2.2) return this.later(0.06, wait);
+      this.readyBubble();
+    };
+    this.later(flag ? 0.52 : 0.45, wait);
+  }
+
+  /** A short line beside him. */
+  sayLine(ms: number) {
+    if (this.bub?.kind === "tip" && this.bub.ready) return false;
+    this.showBubble("msg", Math.max(ms, 1400), true);
+    return true;
+  }
+
+  private showBubble(kind: "tip" | "msg", ms: number, ready: boolean) {
+    const was = this.bub;
+    this.bub = {
+      kind,
+      ready,
+      at: now(),
+      ms,
+      until: now() + ms / 1000,
+      x: was?.x ?? null,
+      y: was?.y ?? null,
+      side: was?.side ?? null,
+      fix: null,
+      pull: 0,
+      pulls: 0,
+      below: was?.below ?? false,
+      rx: null,
+      ry: null,
+    };
+    if (!was) this.bub.x = this.bub.y = null;
+    this.bubHold = false;
+    this.paintOn(false);
+  }
+
+  private readyBubble() {
+    if (!this.bub) return;
+    this.bub.ready = true;
+    this.bub.at = now();
+    this.bub.until = now() + this.bub.ms / 1000;
+  }
+
+  /** Puts the bubble away (it was answered, or closed). */
+  hideBubble() {
+    if (!this.bub) return;
+    this.bub = null;
+    this.paintOn(false);
+    this.tailPaint(null);
+    if (this.task) this.task.until = Math.min(this.task.until, now() + 0.6);
+  }
+
+  private paintOn(on: boolean) {
+    const b = this.host.bubble();
+    if (b) b.toggleAttribute("data-on", on);
+  }
+
+  /** While a tip is open he holds still so it can be read. */
+  holdStill() {
+    return !!this.bub && this.bub.kind === "tip" && this.bub.ready && !this.merged && !this.drag;
+  }
+
+  private taskPt() {
+    if (!this.task || now() > this.task.until) return null;
+    const el = findSpot(this.task.sel);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    if (r.bottom < 60 || r.top > innerHeight - 80) return null;
+    return { x: r.left + r.width / 2, y: r.top + Math.min(r.height / 2, 80), r };
+  }
+
+  /** The spot a tip is about: the one thing he never covers. */
+  private guardRect() {
+    if (!this.task || now() > this.task.until) return null;
+    const el = findSpot(this.task.sel);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.bottom < 0 || r.top > innerHeight) return null;
+    return r;
+  }
+
+  /** If the spot ended up under him, he moves aside by the smallest amount. */
+  private stepAside() {
+    const R = this.guardRect();
+    if (!R || this.cx == null) return false;
+    const S = this.S;
+    const sc = Math.max(1, this.cs);
+    const TL = this.topLimit();
+    const dk = this.dockTop() - 8;
+    const free = (x: number, y: number) => x >= 8 && x <= innerWidth - S - 8 && y >= TL && y <= dk - S && !this.hitsC(x, y, sc, [R], 10);
+    if (free(this.gx, this.gy) && free(this.cx, this.cy)) return false;
+    for (let r = 14; r <= 420; r += 14) {
+      let best: [number, number] | null = null;
+      let bd = 1e9;
+      for (let k = 0; k < 24; k++) {
+        const a = (k / 24) * Math.PI * 2;
+        const x = this.cx + Math.cos(a) * r;
+        const y = this.cy + Math.sin(a) * r;
+        if (!free(x, y)) continue;
+        // Sideways beats up or down, so the bubble keeps its side.
+        const d = Math.abs(Math.sin(a)) * 0.2;
+        if (d < bd) {
+          bd = d;
+          best = [x, y];
+        }
+      }
+      if (best) {
+        [this.gx, this.gy] = best;
+        this.path = null;
+        this.orbit = null;
+        this.fly("task");
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private important() {
+    const t = now();
+    if (t - this.imp.t < 0.25) return this.imp.r;
+    this.imp.t = t;
+    this.imp.r = [...document.querySelectorAll(IMPORTANT)]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width && r.bottom > 0 && r.top < innerHeight);
+    return this.imp.r;
+  }
+
+  /**
+   * The bubble, each frame: above, below, right or left of him, whichever
+   * covers least (the tip's spot counts most); the side it's on wins ties
+   * so it doesn't flip. With no room beside him it takes a fixed free spot
+   * and he flies over next to it, so they never drift apart.
+   */
+  private placeBubble(dt: number) {
+    const B = this.bub;
+    const b = this.host.bubble();
+    if (!B || !b || this.cx == null) return;
+    if (!B.ready) {
+      this.paintOn(false);
+      this.tailPaint(null);
+      return;
+    }
+    const bb = b.firstElementChild as HTMLElement | null;
+    if (!bb) return;
+    const tip = B.kind === "tip";
+    if (this.bubHold) B.until += dt;
+    if (now() > B.until) {
+      const kind = B.kind;
+      this.hideBubble();
+      this.host.bubbleDone(kind);
+      return;
+    }
+    if (tip) {
+      this.last = now();
+      this.doze = false;
+      if (this.task) this.task.until = Math.max(this.task.until, now() + 0.5);
+      this.next = Math.max(this.next, now() + 0.5);
+    }
+    const bar = b.querySelector<HTMLElement>("[data-bubble-time]");
+    if (bar) bar.style.transform = `scaleX(${cl((B.until - now()) / (B.ms / 1000)).toFixed(3)})`;
+
+    const S = this.S;
+    const w = bb.offsetWidth;
+    const h = bb.offsetHeight;
+    const merged = this.merged;
+    const ext = (S * (merged ? Math.max(this.cs, this.ys) : this.cs)) / 2;
+    const cxm = this.cx + S / 2;
+    const cym = this.cy + S / 2;
+    const TL = this.topLimit();
+    const dk = this.dockTop() - 10;
+    if (this.bubHold && B.rx != null && B.ry != null) {
+      // Held: it keeps its place beside him and moves when he moves.
+      B.x = cl(cxm + B.rx, 8, Math.max(8, innerWidth - w - 8));
+      B.y = cl(cym + B.ry, TL, Math.max(TL, dk - h));
+    } else {
+      const top = (merged ? Math.min(this.cy, this.yy) : this.cy) + S / 2 - ext - (this.st === "loop" ? 30 : 0);
+      const bot = (merged ? Math.max(this.cy, this.yy) : this.cy) + S / 2 + ext;
+      const guard = tip ? this.guardRect() : null;
+      const IMP = this.important();
+      const G = 14;
+      const A = w * h;
+      const cx_ = cl(cxm - w / 2, 12, innerWidth - w - 12);
+      const cy_ = cl(cym - h / 2, TL, Math.max(TL, dk - h));
+      const cand: [number, number, string][] = [
+        [cx_, top - h - G, "a"],
+        [cx_, bot + G, "b"],
+        [cxm + ext + G, cy_, "r"],
+        [cxm - ext - G - w, cy_, "l"],
+      ];
+      const ov = (x: number, y: number, r: Rect) =>
+        Math.max(0, Math.min(x + w, r.right) - Math.max(x, r.left)) * Math.max(0, Math.min(y + h, r.bottom) - Math.max(y, r.top));
+      let best = { x: cand[0][0], y: cand[0][1], sd: "a", sc: Infinity };
+      for (const [x, y, sd] of cand) {
+        let sc = 0;
+        if (x < 8 || x + w > innerWidth - 8 || y < TL || y + h > dk) sc += 1e8;
+        if (guard) sc += ov(x, y, { left: guard.left - 10, right: guard.right + 10, top: guard.top - 10, bottom: guard.bottom + 10 }) * 40;
+        for (const r of IMP) if (r !== guard) sc += ov(x, y, r);
+        sc += A * (sd === "a" ? 0 : sd === "b" ? 0.03 : 0.06);
+        if (sd === B.side) sc -= A * (this.holdStill() && b.hasAttribute("data-on") ? 0.9 : 0.12);
+        if (sc < best.sc) best = { x, y, sd, sc };
+      }
+      let { x, y } = best;
+      if (best.sc >= 1e8) {
+        if (!B.fix) {
+          const up = top - G - TL >= dk - (bot + G);
+          B.fix = { x: cx_, y: up ? cl(top - G - h, TL, Math.max(TL, dk - h)) : cl(bot + G, TL, Math.max(TL, dk - h)) };
+        }
+        x = B.fix.x;
+        y = B.fix.y;
+        const gx = Math.max(x - cxm, 0, cxm - (x + w));
+        const gy = Math.max(y - cym, 0, cym - (y + h));
+        const inside = gx === 0 && gy === 0;
+        if ((inside || Math.hypot(gx, gy) > ext + 36) && !this.drag && !merged && now() - B.pull > 0.8 && B.pulls < (this.holdStill() ? 1 : 99)) {
+          B.pull = now();
+          B.pulls++;
+          let ty = y + h + 12;
+          let tx = cl(cxm - S / 2, x, x + w - S);
+          if (ty + S > dk) {
+            ty = y - S - 12;
+            if (ty < TL) {
+              ty = cl(y + h / 2 - S / 2, TL, dk - S);
+              tx = x + w + 12 + S < innerWidth ? x + w + 12 : x - S - 12;
+            }
+          }
+          this.gx = cl(tx, 8, innerWidth - S - 8);
+          this.gy = cl(ty, TL, innerHeight - S - 8);
+          this.path = null;
+          this.fly("task");
+        }
+      } else B.fix = null;
+      B.side = best.sd;
+      if (B.x == null || B.y == null) {
+        B.x = x;
+        B.y = y;
+      } else {
+        const a = 1 - Math.exp(-dt * 16);
+        B.x += (x - B.x) * a;
+        B.y += (y - B.y) * a;
+      }
+      const below = best.sd === "b";
+      if (below !== B.below) {
+        B.below = below;
+        b.toggleAttribute("data-below", below);
+      }
+      B.rx = B.x - cxm;
+      B.ry = B.y - cym;
+    }
+    b.style.setProperty("--tx", `${f(cl(cxm - B.x!, 18, w - 18))}px`);
+    b.style.transform = `translate(${f(B.x!)}px,${f(B.y!)}px)`;
+    if (!b.hasAttribute("data-on")) this.paintOn(true);
+    this.tailPaint({ x: B.x!, y: B.y!, w, h, cx: cxm, cy: cym, ext });
+  }
+
+  /** The tail: a soft curved wedge from the bubble's edge to his body. */
+  private tailPaint(at: { x: number; y: number; w: number; h: number; cx: number; cy: number; ext: number } | null) {
+    const el = this.host.tail();
+    if (!el) return;
+    if (!at) {
+      el.removeAttribute("data-on");
+      return;
+    }
+    const { x: bx, y: by, w, h, cx, cy, ext } = at;
+    const R = 14;
+    const dx = cx < bx ? bx - cx : cx > bx + w ? cx - (bx + w) : 0;
+    const dy = cy < by ? by - cy : cy > by + h ? cy - (by + h) : 0;
+    let p1: [number, number];
+    let p2: [number, number];
+    let bm: [number, number];
+    if (dy >= dx) {
+      const py = cy > by + h / 2 ? by + h - 1.5 : by + 1.5;
+      const px = cl(cx, bx + R + 9, bx + w - R - 9);
+      p1 = [px - 9, py];
+      p2 = [px + 9, py];
+      bm = [px, py];
+    } else {
+      const px = cx > bx + w / 2 ? bx + w - 1.5 : bx + 1.5;
+      const py = cl(cy, by + R + 9, by + h - R - 9);
+      p1 = [px, py - 9];
+      p2 = [px, py + 9];
+      bm = [px, py];
+    }
+    const vx = cx - bm[0];
+    const vy = cy - bm[1];
+    const len = Math.hypot(vx, vy);
+    if (len < ext + 10) {
+      el.removeAttribute("data-on");
+      return;
+    }
+    const ux = vx / len;
+    const uy = vy / len;
+    const tip: [number, number] = [cx - ux * (ext + 4), cy - uy * (ext + 4)];
+    const nx = -uy;
+    const ny = ux;
+    const bend = Math.min(14, (len - ext - 4) * 0.16);
+    const c1 = [p1[0] + (tip[0] - p1[0]) * 0.55 + nx * bend, p1[1] + (tip[1] - p1[1]) * 0.55 + ny * bend];
+    const c2 = [p2[0] + (tip[0] - p2[0]) * 0.55 + nx * bend * 0.6, p2[1] + (tip[1] - p2[1]) * 0.55 + ny * bend * 0.6];
+    const P = (q: number[]) => `${f(q[0])} ${f(q[1])}`;
+    const d = `M${P(p1)} Q${P(c1)} ${P(tip)} Q${P(c2)} ${P(p2)}`;
+    el.innerHTML = `<path class="cc-bubble-tail-fill" d="${d}Z"/><path class="cc-bubble-tail-edge" d="${d}"/>`;
+    el.setAttribute("data-on", "");
   }
 
   /* ---------- the page around him ---------- */
@@ -382,6 +757,8 @@ export class LivelyEngine {
   /* ---------- choosing where to go ---------- */
 
   choose(why: string) {
+    const TP = why === "task" ? this.taskPt() : null;
+    const news = this.host.pending() > 0 || this.bub?.kind === "tip";
     const S = this.S;
     const rs = this.shields();
     const W = innerWidth;
@@ -391,7 +768,7 @@ export class LivelyEngine {
     const pers = this.host.personality();
     const pointerFresh = this.px != null && now() - this.pt < 4;
     const explore = why === "idle" && Math.random() < 0.25;
-    const curious = why !== "shy" && pointerFresh && Math.random() < (pers === "curious" ? 0.45 : 0.25);
+    const curious = why !== "shy" && why !== "task" && pointerFresh && Math.random() < (pers === "curious" ? 0.45 : 0.25);
     let best: { x: number; y: number } | null = null;
     let bs = -1e9;
     const size = Math.max(1, this.mood);
@@ -401,11 +778,19 @@ export class LivelyEngine {
       // Peeking in from the screen edges.
       row.push([-S * 0.38, y, true], [W - S * 0.62, y, true]);
       for (const [x, yy, edge] of row) {
-        if (this.hitsC(x, yy, size, rs, edge ? 0 : 10)) continue;
+        // With something to tell you, he doesn't hide at the edges.
+        if (edge && news) continue;
+        if (this.hitsC(x, yy, size, rs, edge ? 0 : TP ? 16 : 10)) continue;
         const cx = x + S / 2;
         const cy = yy + S / 2;
         let sc = Math.random() * 60 - (edge ? (W < 700 ? 10 : 120) : 0);
-        if (why === "near") sc = Math.random() * 8 - Math.hypot(x - (this.cx ?? x), yy - this.cy);
+        if (TP) {
+          // Beside the spot a tip is about: about 30 px from it, near its top.
+          const r = TP.r;
+          const dx = Math.max(r.left - cx, 0, cx - r.right);
+          const dy = Math.max(r.top - cy, 0, cy - r.bottom);
+          sc = Math.random() * 6 - Math.abs(Math.hypot(dx, dy) - 30) * 1.6 - Math.abs(cy - (r.top + 24)) * 0.12;
+        } else if (why === "near") sc = Math.random() * 8 - Math.hypot(x - (this.cx ?? x), yy - this.cy);
         else if (curious && this.px != null) sc -= Math.abs(Math.hypot(cx - this.px, cy - this.py) - 100) * 0.8;
         else {
           if (F && !explore) sc -= Math.abs(Math.hypot(cx - F.x, cy - F.y) - (W < 700 ? 80 : 160)) * 0.8;
@@ -444,7 +829,7 @@ export class LivelyEngine {
     const bend = (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.45) * dist;
     const nx = -dy / dist;
     const ny = dx / dist;
-    const fast = why === "shy" || why === "blocked";
+    const fast = why === "shy" || why === "blocked" || why === "task";
     const pers = this.host.personality();
     const loopChance = pers === "playful" ? 0.5 : pers === "easy" ? 0.08 : 0.22;
     this.path = {
@@ -548,7 +933,18 @@ export class LivelyEngine {
     const onClick = () => {
       if (now() - this.dragged < 0.4) return;
       this.last = now();
-      if (this.cx != null && (this.cx < 0 || this.cx > innerWidth - this.S)) this.choose("near");
+      if (this.cx != null && (this.cx < 0 || this.cx > innerWidth - this.S)) {
+        this.edgeOut = now();
+        this.choose("near");
+      }
+      // A tip open: tapping him puts it away. One waiting: it opens again.
+      if (this.bub?.kind === "tip" && this.bub.ready) {
+        const kind = this.bub.kind;
+        this.hideBubble();
+        this.host.bubbleDone(kind);
+        return;
+      }
+      if (this.host.poke()) return;
       this.go(Math.random() < 0.5 ? "bounce" : "joy");
       this.host.say(["Hi!", "Still here.", "That tickles.", "Need anything?"][Math.floor(Math.random() * 4)]);
     };
@@ -718,6 +1114,9 @@ export class LivelyEngine {
         if (u >= 1) this.path = null;
       } else if (this.doze) {
         ck = [5, 5, 30];
+      } else if (this.holdStill()) {
+        // A tip is open: no drifting, so it can be read.
+        ck = [8, 5.6, 200];
       } else {
         // Hovering: a gentle drift around his spot.
         const ph = this.ph;
@@ -841,7 +1240,10 @@ export class LivelyEngine {
 
     if (!this.merge && !this.orbit && !this.drag) {
       if (!this.doze) this.check -= dt;
-      if (this.check <= 0) {
+      if (this.check <= 0 && this.holdStill()) {
+        this.check = 0.2;
+        if (!this.path) this.stepAside();
+      } else if (this.check <= 0) {
         // Something moved under him (a scroll, a new card): he finds another spot.
         this.check = 0.35;
         const rs = this.shields();
@@ -850,11 +1252,11 @@ export class LivelyEngine {
           (!this.path && resting && this.hitsC(cx, this.cy, this.cs, rs, -2)) ||
           (this.hitsC(this.gx, this.gy, Math.max(this.cs, this.mood), rs, this.why === "dropped" ? -2 : 5) && this.gx > 0 && this.gx < innerWidth - S)
         ) {
-          this.choose("blocked");
+          this.choose(this.taskPt() ? "task" : "blocked");
           this.next = t + 5;
         }
       }
-      if (t > this.next && !this.doze) {
+      if (t > this.next && !this.doze && !this.taskPt() && !this.holdStill()) {
         const [home, orbit, wait] = WHIMS[this.host.personality()];
         const r = Math.random();
         if (r < home) {
@@ -920,6 +1322,10 @@ export class LivelyEngine {
     }
 
     // Sizes: each square grows and shrinks as it pleases; joined they share one size.
+    if (this.holdStill()) {
+      this.mood = 1;
+      this.moodNext = Math.max(this.moodNext, t + 3);
+    }
     if (t > this.moodNext && !this.doze) {
       this.moodNext = t + 5 + Math.random() * 8;
       const pick = [1, 1, 1, 0.8, 0.9, 1.2, 1.35, 1.5][Math.floor(Math.random() * 8)];
@@ -997,7 +1403,14 @@ export class LivelyEngine {
     const HS = Math.max(48, S * this.cs);
     hit.style.width = hit.style.height = `${HS}px`;
     hit.style.transform = `translate(${f(cl(cx + S / 2 - HS / 2, 2, innerWidth - HS - 2))}px,${f(cl(this.cy + S / 2 - HS / 2, 2, innerHeight - HS - 2))}px)`;
-    hit.toggleAttribute("data-edge", cx < 0 || cx > innerWidth - S);
+    const edge = cx < 0 || cx > innerWidth - S;
+    hit.toggleAttribute("data-edge", edge);
+    // Peeking from an edge with news: he comes out.
+    if (edge && (this.host.pending() > 0 || this.bub?.kind === "tip") && !this.path && !this.drag && !this.merged && now() - this.edgeOut > 1.2) {
+      this.edgeOut = now();
+      this.choose("near");
+    }
+    this.placeBubble(dt);
   }
 
   /* ---------- drawing ---------- */
@@ -1212,6 +1625,15 @@ export class LivelyEngine {
       s +=
         `<g transform="${rot}"><path d="M${f(px)} ${f(cy + 3 * kk)}V${f(top)}" stroke="var(--ink)" stroke-width="${f(2.4 * kk)}" stroke-linecap="round"/>` +
         `<path d="M${f(px)} ${f(top)}Q${f(px + fw / 2)} ${f(top - wv)} ${f(px + fw)} ${f(top + wv * 0.6)}V${f(top + fh + wv * 0.6)}Q${f(px + fw / 2)} ${f(top + fh - wv)} ${f(px)} ${f(top + fh)}Z" fill="#d6453d"/></g>`;
+    }
+    const pend = L.host.pending();
+    if (pend && !L.bub && !L.merged) {
+      // What's waiting: a red count on him until it's dealt with.
+      const bx2 = cx + cw - 2;
+      const by2 = cy + 2;
+      s +=
+        `<circle cx="${f(bx2)}" cy="${f(by2)}" r="8" fill="#d6453d" stroke="var(--ground)" stroke-width="2"/>` +
+        `<text x="${f(bx2)}" y="${f(by2 + 3.6)}" text-anchor="middle" font-family="var(--font-geist-mono), monospace" font-size="10" font-weight="600" fill="#fff">${Math.min(9, pend)}</text>`;
     }
     if (L.doze) {
       s += `<text x="${f(cx + cw + 2)}" y="${f(cy - 2 + Math.sin(t * 1.3) * 2)}" font-family="var(--font-geist-mono), monospace" font-size="${f(Sc * 0.32)}" fill="var(--ink)" opacity="${f(0.35 + 0.25 * Math.sin(t * 1.3))}">z</text>`;

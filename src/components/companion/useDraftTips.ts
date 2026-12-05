@@ -1,0 +1,116 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { checkText } from "@/lib/companion/checks";
+import { setTips, type Tip } from "@/lib/companion/tips";
+import type { Project } from "@/lib/types";
+import type { OutputKind } from "../sections";
+import type { WorkspaceActions } from "../Workspace";
+import { tipMarkSelector, type TipMark } from "./TipMarks";
+
+/** The text he reads in each draft, and how a fix is saved. */
+function draftText(project: Project, kind: OutputKind): { text: string; save: (text: string, edit: WorkspaceActions["edit"]) => void } | null {
+  if (kind === "carousel" && project.carousel) {
+    return {
+      text: project.carousel.postCaption,
+      save: (postCaption, edit) =>
+        edit({ carousel: { postCaption } }, (next) => {
+          if (next.carousel) {
+            next.carousel.postCaption = postCaption;
+            next.carousel.approved = false;
+          }
+        }),
+    };
+  }
+  if (kind === "blog" && project.blog) {
+    return {
+      text: project.blog.body,
+      save: (body, edit) =>
+        edit({ blog: { body } }, (next) => {
+          if (next.blog) {
+            next.blog.body = body;
+            next.blog.approved = false;
+          }
+        }),
+    };
+  }
+  if (kind === "reel" && project.reel) {
+    return {
+      text: project.reel.caption,
+      save: (caption, edit) =>
+        edit({ reel: { caption } }, (next) => {
+          if (next.reel) {
+            next.reel.caption = caption;
+            next.reel.approved = false;
+          }
+        }),
+    };
+  }
+  return null;
+}
+
+/** Typing in a field: he waits until you click out before saying anything. */
+function useTyping(): boolean {
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const isField = (el: EventTarget | null) => el instanceof HTMLElement && el.matches("main textarea, main input[type=text], main input:not([type])");
+    const onIn = (e: FocusEvent) => setTyping(isField(e.target));
+    const onOut = () => setTyping(false);
+    document.addEventListener("focusin", onIn);
+    document.addEventListener("focusout", onOut);
+    return () => {
+      document.removeEventListener("focusin", onIn);
+      document.removeEventListener("focusout", onOut);
+    };
+  }, []);
+  return typing;
+}
+
+/**
+ * What he notices in the draft on screen: typos, the same word twice, stray
+ * spaces, salesy bits, too many hashtags. Each one comes with its fix. New
+ * findings open his bubble (Lively) or the card (Calm, Quiet) once you're
+ * not typing and nothing is being written. Returns the flagged words, for
+ * the underline.
+ */
+export function useDraftTips(project: Project | null, kind: OutputKind, edit: WorkspaceActions["edit"], busy: boolean, latest: { current: Project | null }): TipMark[] {
+  const typing = useTyping();
+  const draft = project ? draftText(project, kind) : null;
+  const text = draft?.text ?? "";
+  const checks = useMemo(() => checkText(text), [text]);
+  const marks = useMemo(() => checks.filter((c) => c.mark).map((c) => ({ id: `${kind}:${c.id}`, text: c.mark! })), [checks, kind]);
+
+  useEffect(() => {
+    if (!draft) {
+      setTips("draft", []);
+      return;
+    }
+    const tips: Tip[] = checks.map((check) => {
+      const id = `${kind}:${check.id}`;
+      return {
+        id,
+        title: check.say,
+        text: check.text,
+        // Right on the words when they're on screen, else the whole draft.
+        at: (check.mark ? `${tipMarkSelector(id)} || ` : "") + `[data-tip-spot="${kind}"]`,
+        actions: [
+          {
+            label: check.button,
+            primary: true,
+            run: () => {
+              const now = latest.current ? draftText(latest.current, kind) : null;
+              if (now) now.save(check.fix(now.text), edit);
+            },
+          },
+        ],
+      };
+    });
+    setTips("draft", tips, { announce: !typing && !busy });
+    // `draft` changes identity every render; the text and kind are what matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checks, kind, typing, busy, edit, latest]);
+
+  // Leaving the shoot: nothing left to say about it.
+  useEffect(() => () => setTips("draft", []), []);
+  return marks;
+}

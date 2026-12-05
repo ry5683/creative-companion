@@ -43,7 +43,13 @@ Ground rules carried over from the prototype:
    - 4b: the Lively engine (`src/lib/companion/lively.ts`, `LivelyCompanion`).
      Lively is the default; reduced motion shows Calm. Pages can mark
      `data-companion-focus`, `data-companion-avoid` and `data-companion-stage`.
-   - 4c: the tips bubble and spotlight. 4d: quirks, mood and shapes.
+   - 4c: the tips bubble and spotlight. Tips go through
+     `src/lib/companion/tips.ts` (`setTips(source, tips)`, each with its spot
+     as `at` and its fix as an action). The shoot page reads the draft on
+     screen with `src/lib/companion/checks.ts` (typos, the same word twice,
+     spaces, lowercase starts, exclamation marks, salesy phrases, hashtags);
+     piece 5 adds Fix all and the approve warning on top.
+   - 4d: quirks, mood and shapes.
 5. **Review.** Draft review with live checks (typos, doubled words, hashtags,
    salesy phrases), Fix all, the idea-born apply effect, suggestions log with
    undo, touch carousel, and the 9:16 TikTok beat editor.
