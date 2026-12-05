@@ -55,4 +55,3 @@ Ground rules carried over from the prototype:
 ## Open questions
 
 - Should the home-screen app icon get the new v40 square spacing?
-EOF
