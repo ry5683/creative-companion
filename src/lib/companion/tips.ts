@@ -14,6 +14,8 @@ import { useSyncExternalStore } from "react";
 
 export type TipAction = {
   label: string;
+  /** Not a fix (Approve anyway): no "Fixed. Next one". */
+  notFix?: boolean;
   /** The one action to take (shown filled). */
   primary?: boolean;
   run: () => void;
@@ -33,6 +35,15 @@ export type Tip = {
    */
   at?: string;
   actions: TipAction[];
+  /** Only its own actions: no Not now or Shoo (a one-off question, like the approve warning). */
+  only?: boolean;
+};
+
+/** One button that fixes every finding in a source at once. */
+export type FixAll = {
+  /** How many it fixes, for the label ("Fix all 3"). */
+  count: number;
+  run: () => void;
 };
 
 type Open = {
@@ -54,9 +65,11 @@ type State = {
   open: Open | null;
   /** A spot lit for a moment (hovering a finding in the card, or Calm's first notice). */
   spot: { sel: string; until: number } | null;
+  /** Sources that can fix everything at once (two or more fixable findings). */
+  fixAll: Record<string, FixAll>;
 };
 
-const EMPTY: State = { lists: {}, open: null, spot: null };
+const EMPTY: State = { lists: {}, open: null, spot: null, fixAll: {} };
 let state: State = EMPTY;
 const listeners = new Set<() => void>();
 /** Ids already brought up once; a list only opens by itself for something new. */
@@ -80,11 +93,14 @@ function visible(source: string, tips: Tip[]): Tip[] {
  * A page's current findings. With `announce`, anything not brought up
  * before opens the list (once per finding). An empty list clears it.
  */
-export function setTips(source: string, tips: Tip[], options: { announce?: boolean; lead?: string } = {}): void {
+export function setTips(source: string, tips: Tip[], options: { announce?: boolean; lead?: string; fixAll?: FixAll | null } = {}): void {
   const shown = visible(source, tips);
   const lists = { ...state.lists };
   if (shown.length) lists[source] = shown;
   else delete lists[source];
+  const fixAll = { ...state.fixAll };
+  if (shown.length && options.fixAll && options.fixAll.count > 1) fixAll[source] = options.fixAll;
+  else delete fixAll[source];
   let open = state.open;
   if (open?.source === source) {
     const id = open.id;
@@ -101,7 +117,7 @@ export function setTips(source: string, tips: Tip[], options: { announce?: boole
   if (fresh.length && !open) {
     open = { source, id: fresh[0].id, index: shown.indexOf(fresh[0]), lead: options.lead, auto: true, key: ++key };
   }
-  emit({ ...state, lists, open });
+  emit({ ...state, lists, open, fixAll });
 }
 
 /** Opens the first waiting tip (tapping him, or a "Show me" button). False when nothing waits. */
@@ -136,7 +152,23 @@ export function notNow(source: string, id: string): void {
   else delete lists[source];
   const index = state.open ? state.open.index % Math.max(1, left.length) : 0;
   const open = state.open?.source === source && left.length ? { ...state.open, index, id: left[index].id, lead: undefined, key: ++key } : null;
-  emit({ ...state, lists, open: state.open?.source === source ? open : state.open });
+  // Fix all leaves this one alone now; with one left it's just that one's button.
+  const fixAll = { ...state.fixAll };
+  const all = fixAll[source];
+  if (all && all.count - 1 > 1) fixAll[source] = { ...all, count: all.count - 1 };
+  else delete fixAll[source];
+  emit({ ...state, lists, fixAll, open: state.open?.source === source ? open : state.open });
+}
+
+/** Whether "Not now" or "Shoo" has quieted this tip (Fix all leaves those alone). */
+export function isQuieted(source: string, id: string): boolean {
+  return shooed.has(source) || muted.has(`${source}:${id}`);
+}
+
+/** Forgets that a source's tips were brought up or passed on, so the next one opens by itself. */
+export function forgetSource(source: string): void {
+  for (const set of [announced, muted]) for (const id of [...set]) if (id.startsWith(`${source}:`)) set.delete(id);
+  shooed.delete(source);
 }
 
 /** "Shoo": quiet on everything from this source until the page reloads. */
@@ -144,7 +176,9 @@ export function shoo(source: string): void {
   shooed.add(source);
   const lists = { ...state.lists };
   delete lists[source];
-  emit({ ...state, lists, open: state.open?.source === source ? null : state.open });
+  const fixAll = { ...state.fixAll };
+  delete fixAll[source];
+  emit({ ...state, lists, fixAll, open: state.open?.source === source ? null : state.open });
 }
 
 /** After a fix: the next tip from the same source with a lead line, or nothing. */

@@ -1,52 +1,83 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { checkText } from "@/lib/companion/checks";
-import { setTips, type Tip } from "@/lib/companion/tips";
+import { announceNow } from "@/lib/companion/announce";
+import { bornSoon } from "@/lib/companion/born";
+import { checkParts, fixEverything, PART_JOIN, type PartOptions } from "@/lib/companion/checks";
+import { companionReact, companionSay } from "@/lib/companion/store";
+import { closeTips, forgetSource, isQuieted, setTips, type Tip } from "@/lib/companion/tips";
 import type { Project } from "@/lib/types";
 import type { OutputKind } from "../sections";
 import type { WorkspaceActions } from "../Workspace";
 import { tipMarkSelector, type TipMark } from "./TipMarks";
 
-/** The text he reads in each draft, and how a fix is saved. */
-function draftText(project: Project, kind: OutputKind): { text: string; save: (text: string, edit: WorkspaceActions["edit"]) => void } | null {
+type DraftText = { text: string; options: PartOptions; save: (text: string, edit: WorkspaceActions["edit"]) => void };
+
+/** Several fields read as one text; a fix is saved back to each field. */
+function parts(fields: string[], save: (next: string[], edit: WorkspaceActions["edit"]) => void, options: PartOptions = {}): DraftText {
+  return {
+    text: fields.join(PART_JOIN),
+    options,
+    save: (joined, edit) => {
+      const next = joined.split(PART_JOIN);
+      if (next.length === fields.length) save(next, edit);
+    },
+  };
+}
+
+/**
+ * Everything he reads in each draft, and how a fix is saved: the post's
+ * caption and slide captions, the blog's body and title, and the reel's
+ * caption, hook and every shot's on-screen text and voiceover.
+ */
+export function draftText(project: Project, kind: OutputKind): DraftText | null {
   if (kind === "carousel" && project.carousel) {
-    return {
-      text: project.carousel.postCaption,
-      save: (postCaption, edit) =>
-        edit({ carousel: { postCaption } }, (next) => {
-          if (next.carousel) {
-            next.carousel.postCaption = postCaption;
-            next.carousel.approved = false;
-          }
-        }),
-    };
+    const c = project.carousel;
+    return parts([c.postCaption, ...c.slides.map((s) => s.caption)], ([postCaption, ...captions], edit) => {
+      const slides = c.slides.map((s, i) => ({ ...s, caption: captions[i] }));
+      edit({ carousel: { postCaption, slides } }, (next) => {
+        if (next.carousel) {
+          next.carousel.postCaption = postCaption;
+          next.carousel.slides = slides;
+          next.carousel.approved = false;
+        }
+      });
+    });
   }
   if (kind === "blog" && project.blog) {
-    return {
-      text: project.blog.body,
-      save: (body, edit) =>
-        edit({ blog: { body } }, (next) => {
-          if (next.blog) {
-            next.blog.body = body;
-            next.blog.approved = false;
-          }
-        }),
-    };
+    return parts([project.blog.body, project.blog.title], ([body, title], edit) =>
+      edit({ blog: { body, title } }, (next) => {
+        if (next.blog) {
+          next.blog.body = body;
+          next.blog.title = title;
+          next.blog.approved = false;
+        }
+      }),
+    );
   }
   if (kind === "reel" && project.reel) {
-    return {
-      text: project.reel.caption,
-      save: (caption, edit) =>
-        edit({ reel: { caption } }, (next) => {
-          if (next.reel) {
-            next.reel.caption = caption;
-            next.reel.approved = false;
-          }
-        }),
-    };
+    const r = project.reel;
+    const n = r.shots.length;
+    return parts([r.caption, r.hook, ...r.shots.map((s) => s.text), ...r.shots.map((s) => s.voiceover)], ([caption, hook, ...rest], edit) => {
+      const shots = r.shots.map((s, i) => ({ ...s, text: rest[i], voiceover: rest[n + i] }));
+      edit({ reel: { caption, hook, shots } }, (next) => {
+        if (next.reel) {
+          next.reel.caption = caption;
+          next.reel.hook = hook;
+          next.reel.shots = shots;
+          next.reel.approved = false;
+        }
+      });
+    },
+    // The caption reads as sentences; the hook and script lines may start lowercase.
+    [{}, ...Array.from({ length: 1 + 2 * n }, () => ({ script: true }))]);
   }
   return null;
+}
+
+/** Where a draft's text sits on the page: the squares meet there when he changes it. */
+export function draftSpot(kind: OutputKind): string {
+  return `[data-tip-spot="${kind}"]`;
 }
 
 /** Where a shoot's draft findings live in the tips store. */
@@ -84,7 +115,9 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
   const source = draftTipSource(project?.id);
   const draft = project ? draftText(project, kind) : null;
   const text = draft?.text ?? "";
-  const checks = useMemo(() => checkText(text), [text]);
+  // A key, so a new options array on each render doesn't check again.
+  const optionsKey = JSON.stringify(draft?.options ?? {});
+  const checks = useMemo(() => checkParts(text, JSON.parse(optionsKey) as PartOptions), [text, optionsKey]);
   const marks = useMemo(() => checks.filter((c) => c.mark).map((c) => ({ id: `${kind}:${c.id}`, text: c.mark! })), [checks, kind]);
 
   useEffect(() => {
@@ -106,19 +139,134 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
             primary: true,
             run: () => {
               const now = latest.current ? draftText(latest.current, kind) : null;
-              if (now) now.save(check.fix(now.text), edit);
+              if (!now) return;
+              now.save(check.fix(now.text), edit);
+              bornSoon(draftSpot(kind));
             },
           },
         ],
       };
     });
+    // Fix all: every finding still showing (not the ones you said Not now to), checked again after each fix.
+    const fixable = checks.filter((c) => !isQuieted(source, `${kind}:${c.id}`));
+    const fixAll = {
+      count: fixable.length,
+      run: () => {
+        const now = latest.current ? draftText(latest.current, kind) : null;
+        if (!now) return;
+        const result = fixEverything(now.text, (c) => !isQuieted(source, `${kind}:${c.id}`), now.options);
+        if (!result.fixed.length) return;
+        now.save(result.text, edit);
+        closeTips();
+        companionReact("joy");
+        companionSay(result.fixed.length > 1 ? `All fixed. That was ${result.fixed.length} things.` : "Fixed.", 2000);
+        bornSoon(draftSpot(kind));
+      },
+    };
     // While a draft is being rewritten its fixes would edit the old text: they wait.
-    setTips(source, busy ? [] : tips, { announce: !typing && !busy });
+    setTips(source, busy ? [] : tips, { announce: !typing && !busy, fixAll });
     // `draft` changes identity every render; the text and kind are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checks, kind, typing, busy, edit, latest, source]);
 
+  // Another draft, a change to this one, or a rewrite: a warning still up is
+  // about text that's gone, so it goes too (he still won't warn twice).
+  const warnSource = warnTipSource(project?.id);
+  useEffect(() => {
+    setTips(warnSource, []);
+  }, [warnSource, kind, text, busy]);
+
   // Leaving the shoot: nothing left to say about it.
-  useEffect(() => () => setTips(source, []), [source]);
+  useEffect(
+    () => () => {
+      setTips(source, []);
+      setTips(warnTipSource(project?.id), []);
+      forgetWarnings(project?.id ?? "");
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [source],
+  );
   return marks;
 }
+
+/** Drafts he has already warned about (once each, per visit to the shoot). */
+const warned = new Set<string>();
+
+/** A new visit to a shoot: he may warn about its drafts again. */
+export function forgetWarnings(projectId: string): void {
+  for (const key of [...warned]) if (key.startsWith(`${projectId}:`)) warned.delete(key);
+}
+
+/** Where the "still a typo" warning lives in the tips store. */
+export function warnTipSource(projectId: string | undefined): string {
+  return `warn:${projectId ?? ""}`;
+}
+
+/**
+ * Approving with a typo still in the draft: he stops you once ("Wait,
+ * there's still a typo") with the fix and Approve anyway. True when he
+ * did, so the approval waits. The second time, it goes through.
+ */
+export function holdApproval(given: Project, kind: OutputKind, edit: WorkspaceActions["edit"], approve: () => void, latest: { current: Project | null }): boolean {
+  // A spoken approval waits a moment before it lands: check the text as it is now.
+  const project = latest.current?.id === given.id ? latest.current : given;
+  const draft = draftText(project, kind);
+  if (!draft) return false;
+  const key = `${project.id}:${kind}`;
+  const source = warnTipSource(project.id);
+  const typo = checkParts(draft.text, draft.options).find((c) => c.kind === "typo");
+  if (!typo || warned.has(key)) {
+    // Going ahead: the warning, if it's still up, has done its job.
+    setTips(source, []);
+    return false;
+  }
+  warned.add(key);
+  const id = `${kind}:${typo.id}`;
+  // Whatever he was saying gives way, so the warning is what shows.
+  closeTips();
+  forgetSource(source);
+  setTips(
+    source,
+    [
+      {
+        id,
+        title: "Wait, there's still a typo.",
+        only: true,
+        text: `${typo.say} ${typo.text}`,
+        // Same id as the draft's own mark, so the spotlight sits on the word.
+        at: (typo.mark ? `${tipMarkSelector(id)} || ` : "") + draftSpot(kind),
+        actions: [
+          {
+            label: typo.button,
+            primary: true,
+            run: () => {
+              const now = latest.current ? draftText(latest.current, kind) : null;
+              setTips(source, []);
+              if (!now) return;
+              now.save(typo.fix(now.text), edit);
+              bornSoon(draftSpot(kind));
+            },
+          },
+          {
+            label: "Approve anyway",
+            notFix: true,
+            run: () => {
+              setTips(source, []);
+              approve();
+            },
+          },
+        ],
+      },
+    ],
+    { announce: true },
+  );
+  companionReact("flag");
+  announceNow(`Not approved yet. There's still a typo. ${typo.say} ${typo.text} Your companion's note has ${typo.button} and Approve anyway.`);
+  return true;
+}
+
+/** For tests: forget who was warned. */
+export function resetWarnings(): void {
+  warned.clear();
+}
+

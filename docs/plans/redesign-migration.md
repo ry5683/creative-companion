@@ -60,6 +60,12 @@ Ground rules carried over from the prototype:
 5. **Review.** Draft review with live checks (typos, doubled words, hashtags,
    salesy phrases), Fix all, the idea-born apply effect, suggestions log with
    undo, touch carousel, and the 9:16 TikTok beat editor.
+   - 5a: Fix all (`fixEverything` in `checks.ts`, re-checked after each fix;
+     a source's `fixAll` in the tips store, skipping what you said Not now
+     to), the approve warning (`holdApproval` in `useDraftTips.ts`, once per
+     draft, with the fix and Approve anyway; `decide()` asks first), and the
+     idea-born apply effect (`src/lib/companion/born.ts`, `.cc-born` and
+     `.cc-dev` in globals.css) after every fix and spoken word change.
 6. **New shoot.** Upload (originals kept untouched in storage), photo
    previews for phone formats, cover pick, own/client, outputs, typed or
    spoken note, name suggestions. Needs the pending Supabase storage

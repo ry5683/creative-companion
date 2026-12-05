@@ -148,3 +148,128 @@ describe("fixes leave clean text", () => {
     expect(checkText("#東京 #a #b #c #d #e").map((c) => c.id)).toContain("hashtags");
   });
 });
+
+describe("Fix all and the approve warning", () => {
+  beforeEach(() => resetTips());
+
+  it("fixes everything, checking again after each fix", async () => {
+    const { fixEverything } = await import("../src/lib/companion/checks");
+    const result = fixEverything("Definately the the best expresso!!! Buy now! #a #b #c #d #e #f");
+    expect(result.text).toBe("Definitely the best espresso! #a #b #c #d #e");
+    expect(result.fixed.map((c) => c.id)).toContain("typo:definately");
+  });
+
+  it("keeps going until nothing is left, however long the draft", async () => {
+    const { fixEverything } = await import("../src/lib/companion/checks");
+    const text = "The the view. ".repeat(25) + "Wonderful!!!";
+    const result = fixEverything(text);
+    expect(result.text).not.toMatch(/the the|!!/i);
+  });
+
+  it("leaves alone what you said Not now to", async () => {
+    const { fixEverything } = await import("../src/lib/companion/checks");
+    const result = fixEverything("Definately an expresso.", (c) => c.id !== "typo:expresso");
+    expect(result.text).toBe("Definitely an expresso.");
+  });
+
+  it("offers Fix all for two or more, and drops it as you pass on them", async () => {
+    const { isQuieted } = await import("../src/lib/companion/tips");
+    let ran = 0;
+    setTips("draft:a", [tip("one"), tip("two"), tip("three")], { fixAll: { count: 3, run: () => ran++ } });
+    expect(tipState().fixAll["draft:a"]?.count).toBe(3);
+    notNow("draft:a", "one");
+    expect(isQuieted("draft:a", "one")).toBe(true);
+    expect(tipState().fixAll["draft:a"]?.count).toBe(2);
+    notNow("draft:a", "two");
+    expect(tipState().fixAll["draft:a"]).toBeUndefined();
+    setTips("draft:b", [tip("x")], { fixAll: { count: 1, run: () => ran++ } });
+    expect(tipState().fixAll["draft:b"]).toBeUndefined();
+    tipState().fixAll["draft:a"]?.run();
+    expect(ran).toBe(0);
+  });
+
+  it("stops an approval once when a typo is left", async () => {
+    const { holdApproval, resetWarnings, warnTipSource } = await import("../src/components/companion/useDraftTips");
+    resetWarnings();
+    // Only the selector string is built here; no page to query.
+    (globalThis as { CSS?: { escape: (s: string) => string } }).CSS ??= { escape: (s: string) => JSON.stringify(s) };
+    const project = {
+      id: "p1",
+      carousel: { postCaption: "Definately golden.", slides: [], approved: false },
+    } as unknown as import("../src/lib/types").Project;
+    let approved = 0;
+    const edits: unknown[] = [];
+    const latest = { current: project };
+    const edit = (patch: unknown) => void edits.push(patch);
+    expect(holdApproval(project, "carousel", edit, () => approved++, latest)).toBe(true);
+    const warning = openTip();
+    expect(warning?.source).toBe(warnTipSource("p1"));
+    expect(warning?.tip.title).toMatch(/still a typo/);
+    // Approve anyway goes through.
+    warning?.tip.actions.find((a) => a.label === "Approve anyway")?.run();
+    expect(approved).toBe(1);
+    // Only once per draft, and going ahead clears the warning.
+    setTips(warnTipSource("p1"), warning ? [warning.tip] : []);
+    expect(holdApproval(project, "carousel", edit, () => approved++, latest)).toBe(false);
+    expect(tipState().lists[warnTipSource("p1")]).toBeUndefined();
+    // A new visit warns again, even over a tip that's already open.
+    const { forgetWarnings } = await import("../src/components/companion/useDraftTips");
+    forgetWarnings("p1");
+    setTips("draft:p1", [tip("other")], { announce: true });
+    expect(holdApproval(project, "carousel", edit, () => approved++, latest)).toBe(true);
+    expect(openTip()?.source).toBe(warnTipSource("p1"));
+    expect(warning?.tip.actions.find((a) => a.label === "Approve anyway")?.notFix).toBe(true);
+    // No typo, no warning.
+    const clean = { id: "p2", carousel: { postCaption: "All good.", slides: [], approved: false } } as unknown as import("../src/lib/types").Project;
+    expect(holdApproval(clean, "carousel", edit, () => approved++, { current: clean })).toBe(false);
+  });
+});
+
+describe("everything he reads before approving", () => {
+  it("reads the blog title and slide captions too, and saves each fix in its place", async () => {
+    const { draftText } = await import("../src/components/companion/useDraftTips");
+    const blog = { id: "b", blog: { title: "Definately golden", body: "A clean body." } } as unknown as import("../src/lib/types").Project;
+    const draft = draftText(blog, "blog")!;
+    expect(checkText(draft.text).map((c) => c.id)).toContain("typo:definately");
+    let saved: unknown = null;
+    draft.save(fixAll(draft.text), (patch) => (saved = patch));
+    expect(saved).toEqual({ blog: { body: "A clean body.", title: "Definitely golden" } });
+
+    const post = {
+      id: "c",
+      carousel: { postCaption: "Line one.\nLine two.", slides: [{ photoId: "x", caption: "Best expresso" }] },
+    } as unknown as import("../src/lib/types").Project;
+    const carousel = draftText(post, "carousel")!;
+    carousel.save(fixAll(carousel.text), (patch) => (saved = patch));
+    expect(saved).toEqual({ carousel: { postCaption: "Line one.\nLine two.", slides: [{ photoId: "x", caption: "Best espresso" }] } });
+  });
+});
+
+describe("each field on its own", () => {
+  it("treats each field's start as a sentence start and keeps fields apart when fixing", async () => {
+    const { checkParts, fixEverything, PART_JOIN } = await import("../src/lib/companion/checks");
+    const text = ["Buy now!", "it was lovely.", "Buy now!"].join(PART_JOIN);
+    expect(checkParts(text).map((c) => c.id)).toEqual(expect.arrayContaining(["lowercase", "salesy:buy now"]));
+    const fixed = fixEverything(text).text.split(PART_JOIN);
+    expect(fixed).toHaveLength(3);
+    expect(fixed[1]).toBe("It was lovely.");
+    expect(fixed[0]).not.toContain("!");
+  });
+});
+
+describe("a reel's script lines", () => {
+  it("lets the hook and script start lowercase but still checks the caption's sentences", async () => {
+    const { draftText } = await import("../src/components/companion/useDraftTips");
+    const { checkParts, fixEverything, PART_JOIN } = await import("../src/lib/companion/checks");
+    const reel = {
+      id: "r",
+      reel: { caption: "Fine caption.", hook: "golden hour", shots: [{ photoId: "x", text: "wait for it", voiceover: "so calm here" }] },
+    } as unknown as import("../src/lib/types").Project;
+    const draft = draftText(reel, "reel")!;
+    expect(checkParts(draft.text, draft.options).map((c) => c.id)).not.toContain("lowercase");
+    expect(fixEverything(draft.text, () => true, draft.options).text).toBe(draft.text);
+
+    const lower = draftText({ ...reel, reel: { ...reel.reel!, caption: "it was calm." } }, "reel")!;
+    expect(fixEverything(lower.text, () => true, lower.options).text.split(PART_JOIN)).toEqual(["It was calm.", "golden hour", "wait for it", "so calm here"]);
+  });
+});

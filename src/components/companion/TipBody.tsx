@@ -1,7 +1,7 @@
 "use client";
 
 import { companionReact, companionSay } from "@/lib/companion/store";
-import { afterFix, closeTips, nextTip, notNow, shoo, tipState, type Tip, type TipAction } from "@/lib/companion/tips";
+import { afterFix, closeTips, nextTip, notNow, shoo, tipState, useTips, type Tip, type TipAction } from "@/lib/companion/tips";
 
 /**
  * Runs a tip's action. If it fixed the finding, the next one shows ("Fixed.
@@ -9,6 +9,19 @@ import { afterFix, closeTips, nextTip, notNow, shoo, tipState, type Tip, type Ti
  * the change, so this looks a moment later.
  */
 export function runTipAction(source: string, tip: Tip, action: TipAction): void {
+  if (action.notFix) {
+    action.run();
+    closeTips();
+    return;
+  }
+  // A one-off (the approve warning): it's done, but other findings may be left.
+  if (tip.only) {
+    action.run();
+    closeTips();
+    companionReact("nod");
+    companionSay("Fixed.", 1500);
+    return;
+  }
   action.run();
   companionReact("nod");
   setTimeout(() => {
@@ -25,6 +38,7 @@ export function runTipAction(source: string, tip: Tip, action: TipAction): void 
 /** The inside of his speech bubble: what he noticed, the fix, Not now, Shoo, and the next one. */
 export function TipBody({ open }: { open: { source: string; tip: Tip; index: number; count: number; lead?: string } }) {
   const { source, tip, index, count, lead } = open;
+  const fixAll = useTips().fixAll[source];
   return (
     <>
       {lead && <span className="cc-bubble-lead">{lead}</span>}
@@ -42,22 +56,31 @@ export function TipBody({ open }: { open: { source: string; tip: Tip; index: num
             {action.label}
           </button>
         ))}
-        <button
-          type="button"
-          className="cc-bubble-btn"
-          onClick={() => {
-            notNow(source, tip.id);
-            companionReact("sad");
-          }}
-        >
-          Not now
-        </button>
-        <button type="button" className="cc-bubble-btn" data-link="" title="Quiet on everything here until you reload" onClick={() => {
-            shoo(source);
-            companionReact("sad");
-          }}>
-          Shoo
-        </button>
+        {!tip.only && (
+          <>
+            <button
+              type="button"
+              className="cc-bubble-btn"
+              onClick={() => {
+                notNow(source, tip.id);
+                companionReact("sad");
+              }}
+            >
+              Not now
+            </button>
+            <button type="button" className="cc-bubble-btn" data-link="" title="Quiet on everything here until you reload" onClick={() => {
+                shoo(source);
+                companionReact("sad");
+              }}>
+              Shoo
+            </button>
+          </>
+        )}
+        {fixAll && (
+          <button type="button" className="cc-bubble-btn" onClick={() => fixAll.run()}>
+            Fix all {fixAll.count}
+          </button>
+        )}
       </div>
       {count > 1 && (
         <div className="cc-bubble-pages">
