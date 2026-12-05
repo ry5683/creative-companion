@@ -317,17 +317,19 @@ export function checkText(text: string, options: { script?: boolean } = {}): Che
 export function fixEverything(text: string, keep: (check: Check) => boolean = () => true, options: { script?: boolean } = {}): { text: string; fixed: Check[] } {
   const fixed: Check[] = [];
   const skip = new Set<string>();
+  // Every text seen so far: two fixes undoing each other would go round forever.
+  const seen = new Set<string>([text]);
   let out = text;
-  // A guard: real drafts settle in a handful of passes.
-  for (let pass = 0; pass < 24; pass++) {
+  for (;;) {
     const next = checkText(out, options).find((c) => keep(c) && !skip.has(c.id));
     if (!next) break;
     const after = next.fix(out);
-    // A fix that changes nothing would come back forever: leave it.
-    if (after === out) {
+    // A fix that changes nothing, or brings back an earlier text, is left alone.
+    if (seen.has(after)) {
       skip.add(next.id);
       continue;
     }
+    seen.add(after);
     out = after;
     fixed.push(next);
   }

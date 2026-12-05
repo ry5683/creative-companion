@@ -9,6 +9,11 @@ import { afterFix, closeTips, nextTip, notNow, shoo, tipState, useTips, type Tip
  * the change, so this looks a moment later.
  */
 export function runTipAction(source: string, tip: Tip, action: TipAction): void {
+  if (action.notFix) {
+    action.run();
+    closeTips();
+    return;
+  }
   action.run();
   companionReact("nod");
   setTimeout(() => {

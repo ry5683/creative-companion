@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { bornSoon } from "@/lib/companion/born";
 import { checkText, fixEverything } from "@/lib/companion/checks";
 import { companionReact, companionSay } from "@/lib/companion/store";
-import { closeTips, isQuieted, setTips, type Tip } from "@/lib/companion/tips";
+import { closeTips, forgetSource, isQuieted, setTips, type Tip } from "@/lib/companion/tips";
 import type { Project } from "@/lib/types";
 import type { OutputKind } from "../sections";
 import type { WorkspaceActions } from "../Workspace";
@@ -148,6 +148,7 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
     () => () => {
       setTips(source, []);
       setTips(warnTipSource(project?.id), []);
+      forgetWarnings(project?.id ?? "");
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [source],
@@ -155,8 +156,13 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
   return marks;
 }
 
-/** Drafts he has already warned about (once each, per visit). */
+/** Drafts he has already warned about (once each, per visit to the shoot). */
 const warned = new Set<string>();
+
+/** A new visit to a shoot: he may warn about its drafts again. */
+export function forgetWarnings(projectId: string): void {
+  for (const key of [...warned]) if (key.startsWith(`${projectId}:`)) warned.delete(key);
+}
 
 /** Where the "still a typo" warning lives in the tips store. */
 export function warnTipSource(projectId: string | undefined): string {
@@ -172,11 +178,18 @@ export function holdApproval(project: Project, kind: OutputKind, edit: Workspace
   const draft = draftText(project, kind);
   if (!draft) return false;
   const key = `${project.id}:${kind}`;
-  const typo = checkText(draft.text).find((c) => c.kind === "typo");
-  if (!typo || warned.has(key)) return false;
-  warned.add(key);
   const source = warnTipSource(project.id);
+  const typo = checkText(draft.text).find((c) => c.kind === "typo");
+  if (!typo || warned.has(key)) {
+    // Going ahead: the warning, if it's still up, has done its job.
+    setTips(source, []);
+    return false;
+  }
+  warned.add(key);
   const id = `${kind}:${typo.id}`;
+  // Whatever he was saying gives way, so the warning is what shows.
+  closeTips();
+  forgetSource(source);
   setTips(
     source,
     [
@@ -201,6 +214,7 @@ export function holdApproval(project: Project, kind: OutputKind, edit: Workspace
           },
           {
             label: "Approve anyway",
+            notFix: true,
             run: () => {
               setTips(source, []);
               approve();

@@ -482,8 +482,10 @@ export async function decide(
   const v = verdicts(project, kind);
   const photos = v.photos === null ? undefined : decision.photos;
   // About to approve with a typo still in it: he stops you once, with the fix and Approve anyway.
+  // Only when this answer approves the whole draft (a yes to the photos alone, with the writing still waiting, doesn't).
   const rejecting = decision.writing === "no" || photos === "no";
-  if (!rejecting && !decision.anyway && kind !== "narrative" && actions.holdApproval?.(kind, () => void decide(project, actions, kind, { ...decision, anyway: true }, onYes))) {
+  const approves = (decision.writing === "yes" || v.writing === "yes") && (v.photos === null || photos === "yes" || v.photos === "yes");
+  if (!rejecting && approves && !decision.anyway && kind !== "narrative" && actions.holdApproval?.(kind, () => void decide(project, actions, kind, { ...decision, anyway: true }, onYes))) {
     return;
   }
   const feedback = (group: "writing" | "photos", verdict: "approve" | "reject", text = "") =>

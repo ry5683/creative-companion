@@ -159,6 +159,13 @@ describe("Fix all and the approve warning", () => {
     expect(result.fixed.map((c) => c.id)).toContain("typo:definately");
   });
 
+  it("keeps going until nothing is left, however long the draft", async () => {
+    const { fixEverything } = await import("../src/lib/companion/checks");
+    const text = "The the view. ".repeat(25) + "Wonderful!!!";
+    const result = fixEverything(text);
+    expect(result.text).not.toMatch(/the the|!!/i);
+  });
+
   it("leaves alone what you said Not now to", async () => {
     const { fixEverything } = await import("../src/lib/companion/checks");
     const result = fixEverything("Definately an expresso.", (c) => c.id !== "typo:expresso");
@@ -201,8 +208,17 @@ describe("Fix all and the approve warning", () => {
     // Approve anyway goes through.
     warning?.tip.actions.find((a) => a.label === "Approve anyway")?.run();
     expect(approved).toBe(1);
-    // Only once per draft.
+    // Only once per draft, and going ahead clears the warning.
+    setTips(warnTipSource("p1"), warning ? [warning.tip] : []);
     expect(holdApproval(project, "carousel", edit, () => approved++, latest)).toBe(false);
+    expect(tipState().lists[warnTipSource("p1")]).toBeUndefined();
+    // A new visit warns again, even over a tip that's already open.
+    const { forgetWarnings } = await import("../src/components/companion/useDraftTips");
+    forgetWarnings("p1");
+    setTips("draft:p1", [tip("other")], { announce: true });
+    expect(holdApproval(project, "carousel", edit, () => approved++, latest)).toBe(true);
+    expect(openTip()?.source).toBe(warnTipSource("p1"));
+    expect(warning?.tip.actions.find((a) => a.label === "Approve anyway")?.notFix).toBe(true);
     // No typo, no warning.
     const clean = { id: "p2", carousel: { postCaption: "All good.", approved: false } } as unknown as import("../src/lib/types").Project;
     expect(holdApproval(clean, "carousel", edit, () => approved++, { current: clean })).toBe(false);

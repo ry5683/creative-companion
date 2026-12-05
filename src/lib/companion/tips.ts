@@ -14,6 +14,8 @@ import { useSyncExternalStore } from "react";
 
 export type TipAction = {
   label: string;
+  /** Not a fix (Approve anyway): no "Fixed. Next one". */
+  notFix?: boolean;
   /** The one action to take (shown filled). */
   primary?: boolean;
   run: () => void;
@@ -161,6 +163,12 @@ export function notNow(source: string, id: string): void {
 /** Whether "Not now" or "Shoo" has quieted this tip (Fix all leaves those alone). */
 export function isQuieted(source: string, id: string): boolean {
   return shooed.has(source) || muted.has(`${source}:${id}`);
+}
+
+/** Forgets that a source's tips were brought up or passed on, so the next one opens by itself. */
+export function forgetSource(source: string): void {
+  for (const set of [announced, muted]) for (const id of [...set]) if (id.startsWith(`${source}:`)) set.delete(id);
+  shooed.delete(source);
 }
 
 /** "Shoo": quiet on everything from this source until the page reloads. */
