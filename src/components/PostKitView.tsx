@@ -155,7 +155,7 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
         if (error.name !== "AbortError") setStatus("Sharing didn't work here. Press and hold each photo to save it, then post from the app.");
       });
   };
-  const textOnly = kit.platforms.filter((p) => p === "threads" || p === "x");
+  const textOnly = kit.platforms.filter((p) => p === "threads" || p === "x" || p === "bluesky");
 
   return (
     <div className="cc-rise space-y-5">
@@ -244,7 +244,9 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
                 href={
                   platform === "threads"
                     ? `https://www.threads.com/intent/post?text=${encodeURIComponent(kit.caption)}`
-                    : `https://x.com/intent/tweet?text=${encodeURIComponent(kit.caption)}`
+                    : platform === "bluesky"
+                      ? `https://bsky.app/intent/compose?text=${encodeURIComponent(kit.caption)}`
+                      : `https://x.com/intent/tweet?text=${encodeURIComponent(kit.caption)}`
                 }
                 target="_blank"
                 rel="noopener noreferrer"

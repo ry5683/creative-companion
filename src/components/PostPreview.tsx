@@ -6,7 +6,9 @@ import { PLATFORMS, PLATFORM_RULES, foldCaption, platformWarnings, type Platform
 import { Collapsible } from "./brand";
 import { ChevronLeftIcon } from "./icons";
 import { Marked } from "./companion/TipMarks";
+import { useProfile } from "@/lib/companion/store";
 import {
+  BrandMark,
   BookmarkGlyph,
   FacebookCommentGlyph,
   FacebookShareGlyph,
@@ -48,6 +50,8 @@ export function PostPreview({
   const [saveError, setSaveError] = useState<string | null>(null);
   /** The platform choice is saved and rarely changes, so it stays folded away until asked for. */
   const [choosing, setChoosing] = useState(false);
+  /** The post in the feed, or on your profile among your other posts. */
+  const [view, setView] = useState<"post" | "profile">("post");
 
   useEffect(() => {
     let cancelled = false;
@@ -141,8 +145,9 @@ export function PostPreview({
                   on
                     ? "border-[var(--peri)] bg-[var(--peri-tint)] font-medium text-stone-900"
                     : "border-stone-300 bg-surface text-stone-600 hover:border-stone-400 hover:text-stone-800"
-                } ${last ? "cursor-default" : ""}`}
+                } ${last ? "cursor-default" : ""} inline-flex items-center gap-1.5`}
               >
+                <BrandMark brand={platform} className="h-3.5 w-3.5" />
                 {PLATFORM_RULES[platform].name}
               </button>
             );
@@ -160,7 +165,10 @@ export function PostPreview({
         <div className="flex items-center justify-between gap-2">
           <NavButton label={index > 0 ? `Previous: ${PLATFORM_RULES[platforms[index - 1]].name}` : "Previous"} disabled={index === 0} onClick={() => go(index - 1)} />
           <p className="text-center text-sm text-stone-600" aria-live="polite">
-            <span className="font-medium text-stone-900">{PLATFORM_RULES[current].name}</span>
+            <span className="inline-flex items-center gap-1.5 align-middle font-medium text-stone-900">
+              <BrandMark brand={current} />
+              {PLATFORM_RULES[current].name}
+            </span>
             {platforms.length > 1 && (
               <span>
                 {" "}
@@ -176,9 +184,23 @@ export function PostPreview({
           />
         </div>
 
+        <div role="group" aria-label="Show" className="mx-auto flex w-fit gap-1 rounded-[12px] bg-stone-100 p-1">
+          {(["post", "profile"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={view === v}
+              onClick={() => setView(v)}
+              className={`min-h-10 rounded-[9px] px-3 text-sm font-medium sm:min-h-8 ${view === v ? "bg-surface text-stone-900 shadow-[var(--shadow-float)]" : "text-stone-600 hover:text-stone-900"}`}
+            >
+              {v === "post" ? "In the feed" : "On your profile"}
+            </button>
+          ))}
+        </div>
+
         <div className="overflow-hidden rounded-2xl bg-[var(--photo-mat)] p-2 sm:p-4">
           <ViewTransition
-            key={current}
+            key={`${current}:${view}`}
             enter={{ "preview-next": "cc-swipe-next", "preview-back": "cc-swipe-back", default: "cc-pane" }}
             exit={{ "preview-next": "cc-swipe-next", "preview-back": "cc-swipe-back", default: "cc-pane" }}
             default="none"
@@ -186,10 +208,14 @@ export function PostPreview({
             <div
               role="group"
               aria-roledescription="slide"
-              aria-label={`${PLATFORM_RULES[current].name} preview`}
+              aria-label={`${PLATFORM_RULES[current].name} ${view === "post" ? "preview" : "profile"}`}
               className="mx-auto w-full max-w-[26rem] overflow-hidden rounded-xl border border-stone-200 bg-surface text-[15px] leading-snug text-stone-900 shadow-[var(--shadow-float)]"
             >
-              <PlatformPost platform={current} caption={caption} photoIds={shownPhotos} photoSrc={photoSrc} author={author} />
+              {view === "post" ? (
+                <PlatformPost platform={current} caption={caption} photoIds={shownPhotos} photoSrc={photoSrc} author={author} />
+              ) : (
+                <ProfileView platform={current} caption={caption} photoIds={shownPhotos} photoSrc={photoSrc} author={author} />
+              )}
             </div>
           </ViewTransition>
         </div>
@@ -255,10 +281,16 @@ function PlatformPost({ platform, ...props }: PostProps & { platform: Platform }
       return <XPost {...props} />;
     case "threads":
       return <ThreadsPost {...props} />;
+    case "bluesky":
+      return <BlueskyPost {...props} />;
   }
 }
 
+/** Your photo from Settings, or your initial. */
 function Avatar({ name, size = "h-9 w-9" }: { name: string; size?: string }) {
+  const { photo } = useProfile();
+  // eslint-disable-next-line @next/next/no-img-element -- a small data URL from this browser
+  if (photo) return <img src={photo} alt="" aria-hidden className={`${size} shrink-0 rounded-full object-cover`} />;
   return (
     <span
       aria-hidden
@@ -681,6 +713,131 @@ function ThreadsPost({ caption, photoIds, photoSrc, author }: PostProps) {
           <PaperPlaneGlyph className="h-5 w-5" />
         </div>
       </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------ Bluesky */
+
+function BlueskyPost({ caption, photoIds, photoSrc, author }: PostProps) {
+  const n = photoIds.length;
+  return (
+    <div className="flex gap-2.5 p-3">
+      <Avatar name={author} size="h-10 w-10" />
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="flex items-center gap-1 text-sm">
+          <p className="min-w-0 truncate">
+            <span className="font-bold">{author}</span> <span className="text-stone-500">@{usernameOf(author)}.bsky.social · now</span>
+          </p>
+          <MoreMenu />
+        </div>
+        <div className="text-[15px]">
+          <Caption platform="bluesky" text={caption} />
+        </div>
+        {n > 0 && (
+          <div className={`grid gap-1 overflow-hidden rounded-xl ${n === 1 ? "aspect-[4/5]" : "aspect-[16/10] grid-cols-2"} ${n >= 3 ? "grid-rows-2" : ""}`}>
+            {photoIds.map((id, i) => (
+              <div key={`${id}:${i}`} className={`min-h-0 ${n === 3 && i === 0 ? "row-span-2" : ""}`}>
+                <Photo src={photoSrc(id)} />
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="flex items-center justify-between pr-6 pt-0.5 text-stone-500">
+          <ThreadsReplyGlyph className="h-[18px] w-[18px]" />
+          <RoundRepostGlyph className="h-[18px] w-[18px]" />
+          <HeartGlyph className="h-[18px] w-[18px]" />
+          <MoreGlyph className="h-[18px] w-[18px]" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------- profiles */
+
+/** An earlier post on your profile: a soft blank, so only this post draws the eye. */
+function EarlierPost({ lines = 2 }: { lines?: number }) {
+  return (
+    <div aria-hidden className="flex gap-2.5 border-t border-stone-200 p-3 opacity-60">
+      <span className="h-10 w-10 shrink-0 rounded-full bg-stone-200" />
+      <div className="flex-1 space-y-2 pt-1">
+        <span className="block h-2.5 w-1/3 rounded bg-stone-200" />
+        {Array.from({ length: lines }, (_, i) => (
+          <span key={i} className={`block h-2.5 rounded bg-stone-100 ${i === lines - 1 ? "w-2/3" : "w-full"}`} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The post where people meet it a second time: on your profile, newest
+ * first above your earlier posts. Instagram shows the grid (3:4 tiles,
+ * cropped from the middle); the others show your header, then the post.
+ */
+function ProfileView({ platform, ...props }: PostProps & { platform: Platform }) {
+  const { author, photoIds, photoSrc } = props;
+  const handle = usernameOf(author);
+  if (platform === "instagram") {
+    return (
+      <div>
+        <div className="flex items-center gap-4 px-4 pb-3 pt-4">
+          <Avatar name={author} size="h-[72px] w-[72px]" />
+          <div className="min-w-0 space-y-1">
+            <p className="truncate text-base font-semibold">{handle}</p>
+            <p className="truncate text-sm text-stone-600">{author}</p>
+            <span aria-hidden className="block h-2 w-28 rounded bg-stone-100" />
+          </div>
+        </div>
+        <div className="flex border-t border-stone-200 text-stone-900" aria-hidden>
+          <span className="flex-1 border-b-2 border-stone-900 py-2 text-center text-xs font-semibold uppercase tracking-wide">Posts</span>
+          <span className="flex-1 py-2 text-center text-xs uppercase tracking-wide text-stone-400">Reels</span>
+          <span className="flex-1 py-2 text-center text-xs uppercase tracking-wide text-stone-400">Tagged</span>
+        </div>
+        <div className="grid grid-cols-3 gap-0.5">
+          {Array.from({ length: 9 }, (_, i) =>
+            i === 0 && photoIds[0] ? (
+              <div key="new" className="relative aspect-[3/4]">
+                <Photo src={photoSrc(photoIds[0])} />
+                {photoIds.length > 1 && <span className="absolute right-1.5 top-1.5 h-3 w-3 rounded-[3px] border-2 border-white shadow" aria-label="More than one photo" />}
+              </div>
+            ) : (
+              <div key={i} aria-hidden className="aspect-[3/4] bg-stone-100" />
+            ),
+          )}
+        </div>
+        <p className="px-3 py-2 text-xs text-stone-500">Your new post leads the grid, cropped to 3:4.</p>
+      </div>
+    );
+  }
+  const banner = platform === "x" || platform === "bluesky" || platform === "linkedin" || platform === "facebook";
+  const at =
+    platform === "bluesky" ? `@${handle}.bsky.social` : platform === "linkedin" ? "Photographer" : platform === "facebook" ? "Page" : `@${handle}`;
+  return (
+    <div>
+      {banner && <div aria-hidden className="h-20 bg-[linear-gradient(135deg,var(--raised),var(--photo-mat))]" />}
+      <div className={`px-4 ${banner ? "-mt-8" : "pt-4"} pb-3`}>
+        <div className={platform === "threads" ? "flex items-start justify-between gap-3" : ""}>
+          <div className={platform === "threads" ? "order-2" : ""}>
+            <span className={`inline-block rounded-full ${banner ? "ring-4 ring-[var(--surface-color)]" : ""}`}>
+              <Avatar name={author} size="h-16 w-16" />
+            </span>
+          </div>
+          <div className="mt-1.5 min-w-0">
+            <p className="truncate text-lg font-bold">{author}</p>
+            <p className="truncate text-sm text-stone-500">{platform === "threads" ? handle : at}</p>
+          </div>
+        </div>
+        <span aria-hidden className="mt-2 block h-2 w-40 rounded bg-stone-100" />
+      </div>
+      <div className="flex border-b border-stone-200 text-sm" aria-hidden>
+        <span className="flex-1 border-b-2 border-stone-900 py-2 text-center font-semibold">{platform === "threads" ? "Threads" : "Posts"}</span>
+        <span className="flex-1 py-2 text-center text-stone-400">{platform === "linkedin" ? "Activity" : "Media"}</span>
+      </div>
+      <PlatformPost platform={platform} {...props} />
+      <EarlierPost />
+      <EarlierPost lines={1} />
     </div>
   );
 }
