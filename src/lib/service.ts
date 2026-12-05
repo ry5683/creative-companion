@@ -9,6 +9,7 @@ import { hasMaterial, isEdited } from "./drafts";
 import {
   applicablePreferences,
   buildLearningSection,
+  buildSaidSection,
   getLearning,
   localInstructions,
   logEvent,
@@ -260,9 +261,10 @@ export async function generateDraft(
   // what it was before.
   const voice = options.voice === undefined ? await activeProfile(creatorId) : options.voice;
   const voiceSection = voice ? buildVoiceSection(voice, kind) : "";
-  const preferences = applicablePreferences(await getLearning(creatorId), project, kind);
+  const learning = await getLearning(creatorId);
+  const preferences = applicablePreferences(learning, project, kind);
   const learned = buildLearningSection(preferences, localInstructions(project, kind));
-  const style = [voiceSection, learned].filter(Boolean).join("\n\n");
+  const style = [voiceSection, buildSaidSection(learning), learned].filter(Boolean).join("\n\n");
   const raw = await requestDraft(project, kind, provider, style);
 
   const meta = {

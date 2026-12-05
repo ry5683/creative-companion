@@ -106,6 +106,21 @@ Ground rules carried over from the prototype:
    account waits for the storage migration.
 8. **Voice and tones.** Map the prototype's habits, tone suggestions and
    cooldowns onto the existing `brandVoice` and `learning` code, server side.
+   Habits were already there (`learning.ts`: preferences said straight out
+   settle at once, ones asked for on more than one shoot settle over shoots).
+   Tones are `src/lib/tones.ts`, kept in the creator's learning file: six
+   tones, at most two offers a shoot and one per open draft
+   (`GET /api/projects/[id]/tones`), shown by `useToneTips` as a tip that
+   isn't a fix. Yes rewrites that draft (a change for this draft, then
+   revise); yes on three shoots settles it as a preference. Not now rests it
+   2 shoots, then 4; three in a row retires it, unless the creator's own
+   words lean that way since (2, or 3 once retired), when it comes back with
+   a reason. Teach me (`TeachVoice.tsx`, `POST /api/creators/[id]/voice`)
+   takes typed or spoken words (the voice-note recorder: tap to start, tap
+   to stop, check the words), keeps them as samples of how you talk
+   (`buildSaidSection` in the prompts, style only), and settles any rule in
+   them at once (`rulesIn`). The learning page shows each tone's status with
+   Suggest again and Don't suggest, and what you've told him with Forget.
 9. **Previews.** Platform picker (Instagram, Facebook, X, Threads, LinkedIn,
    Bluesky) with profile views, and the blog preview on your own site (capture
    and Google Fonts matching, with `fontindex.json` as a static asset).

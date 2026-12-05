@@ -56,7 +56,8 @@ export function VoiceNote({
   cues = SPEAKING_CUES,
   intro = "Talk for a minute or two, like you’re telling a friend about the shoot.",
 }: {
-  projectId: string;
+  /** The shoot (its names help transcription). Left out outside a shoot, such as Teach me. */
+  projectId?: string;
   /** "whisper", "elevenlabs", "mock", or null while unknown. */
   provider: string | null;
   disabled: boolean;
@@ -183,7 +184,7 @@ export function VoiceNote({
     try {
       const form = new FormData();
       form.append("audio", audio, "voice-note");
-      const result = await api<{ transcript: Transcript }>(`/api/projects/${projectId}/transcribe`, {
+      const result = await api<{ transcript: Transcript }>(projectId ? `/api/projects/${projectId}/transcribe` : "/api/transcribe", {
         method: "POST",
         body: form,
         signal: controller.signal,

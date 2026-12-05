@@ -28,6 +28,7 @@ import { TipMarksContext } from "./companion/TipMarks";
 import { bornSoon } from "@/lib/companion/born";
 import { photoSwatches, setShootLook } from "@/lib/look";
 import { draftSpot, draftTipSource, holdApproval, useDraftTips, warnTipSource } from "./companion/useDraftTips";
+import { toneTipSource, useToneTips } from "./companion/useToneTips";
 
 /** A partial update sent to the server. Mirrors the PATCH route. */
 export type Patch = {
@@ -620,6 +621,8 @@ export function Workspace() {
 
   // What he notices in the draft on screen, with a fix for each.
   const tipMarks = useDraftTips(project, tab ?? (project ? defaultTab(project) : "carousel"), edit, busy !== null, latest);
+  // Tones he thinks could suit the draft on screen (lib/tones).
+  useToneTips(project, tab ?? (project ? defaultTab(project) : "carousel"), { run, busy });
 
   if (loadError) {
     return (
@@ -965,6 +968,7 @@ export function Workspace() {
         <TipMarksContext value={tipMarks}>
           <CompanionTipCard source={warnTipSource(project.id)} />
           <CompanionTipCard source={draftTipSource(project.id)} />
+          <CompanionTipCard source={toneTipSource(project.id)} />
           {suggestionCount > 0 && (
             <div className="-mb-2 flex justify-end px-1">
               <button type="button" className="text-xs font-medium text-stone-500 hover:text-stone-800 hover:underline" onClick={() => setLogOpen(true)}>

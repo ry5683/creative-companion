@@ -403,6 +403,13 @@ export async function forgetPreference(creatorId: string, id: string): Promise<v
       }
     }
     learning.preferences = learning.preferences.filter((item) => item.id !== id);
+    // A tone settled into this preference: retired from now, so only your
+    // words after this moment can bring it back.
+    const at = new Date().toISOString();
+    for (const tone of Object.values(learning.tones ?? {})) {
+      if (tone?.settled !== id) continue;
+      Object.assign(tone, { settled: undefined, retired: true, likedOn: [], streak: 0, restUntil: 0, passedAt: at });
+    }
   });
 }
 
@@ -435,6 +442,42 @@ export function withoutProjects(learning: CreatorLearning, removed: Set<string>)
     if (p.strength === "established" && shoots - against < 3) p.strength = "tentative";
     return [p];
   });
+  // Tone answers on those shoots go too: counts come from what's left, and a
+  // settled tone whose evidence is gone (its preference dropped) is unsettled.
+  for (const state of Object.values(next.tones ?? {})) {
+    if (!state) continue;
+    const gone = state.offered.filter((o) => removed.has(o.projectId));
+    if (gone.length === 0 && !state.likedOn.some((id) => removed.has(id))) continue;
+    state.offered = state.offered.filter((o) => !removed.has(o.projectId));
+    state.likedOn = state.likedOn.filter((id) => !removed.has(id));
+    state.liked = state.likedOn.length;
+    const declined = gone.filter((o) => o.answer === "no").length;
+    state.passed = Math.max(0, state.passed - declined);
+    if (declined > 0) {
+      // Rest and retirement come from the answers that are left.
+      // In the order you answered, not the order they were offered.
+      const answered = state.offered
+        .map((o, i) => ({ o, i }))
+        .filter(({ o }) => o.answer)
+        .sort((a, b) => (a.o.answeredAt ?? "").localeCompare(b.o.answeredAt ?? "") || a.i - b.i)
+        .map(({ o }) => o);
+      let streak = 0;
+      for (const o of answered.reverse()) {
+        if (o.answer === "no") streak++;
+        else if (o.answer === "yes") break;
+      }
+      state.streak = streak;
+      state.retired = streak >= 3;
+      if (streak === 0) state.restUntil = 0;
+    }
+    // Settling took yes on three shoots: with fewer left, it isn't settled any
+    // more, unless you told it to remember the preference yourself.
+    const linked = next.preferences.find((p) => p.id === state.settled);
+    if (state.settled && state.likedOn.length < 3 && linked?.origin !== "explicit") {
+      next.preferences = next.preferences.filter((p) => p.id !== state.settled);
+      state.settled = undefined;
+    }
+  }
   return next;
 }
 
@@ -443,6 +486,7 @@ export function mentionedProjects(learning: CreatorLearning): Set<string> {
   const ids = new Set<string>();
   for (const event of learning.events) if (event.projectId) ids.add(event.projectId);
   for (const p of learning.preferences) for (const e of p.evidence) if (e.projectId) ids.add(e.projectId);
+  for (const t of Object.values(learning.tones ?? {})) for (const o of t?.offered ?? []) ids.add(o.projectId);
   return ids;
 }
 
@@ -453,6 +497,7 @@ export async function forgetProjects(creatorId: string, projectIds: Set<string>)
     const next = withoutProjects(learning, projectIds);
     learning.events = next.events;
     learning.preferences = next.preferences;
+    learning.tones = next.tones;
   });
 }
 
@@ -494,6 +539,15 @@ export function buildLearningSection(preferences: Preference[], local: { project
   if (local.project.length) parts.push(`INSTRUCTIONS FOR THIS SHOOT ONLY\n${local.project.map((t) => `- ${t}`).join("\n")}`);
   if (local.draft.length) parts.push(`INSTRUCTIONS FOR THIS DRAFT ONLY\n${local.draft.map((t) => `- ${t}`).join("\n")}`);
   return parts.length ? `${parts.join("\n\n")}\n\n${LEARNING_RULES}` : "";
+}
+
+/** For the prompts: how you talk, in your own words (style only). */
+export function buildSaidSection(learning: CreatorLearning): string {
+  const said = (learning.said ?? []).slice(-6);
+  if (!said.length) return "";
+  return `HOW THE CREATOR TALKS (things they said or typed to teach their voice; match the rhythm and word choice, never take facts from these)\n${said
+    .map((s) => `- "${s.text.replace(/\s+/g, " ").slice(0, 400)}"`)
+    .join("\n")}`;
 }
 
 /* ----------------------------------------------------------------- metrics */

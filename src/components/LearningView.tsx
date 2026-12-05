@@ -8,6 +8,9 @@ import type { CreatorMetrics } from "@/lib/learning";
 import type { Creator, FeedbackEvent, Preference, PreferenceTarget } from "@/lib/types";
 import { Badge, Button, Card, Hint, inputClass } from "./ui";
 import { BACK, FORWARD } from "./PageMotion";
+import { TeachVoice } from "./TeachVoice";
+import type { ToneView } from "@/lib/tones";
+import type { SaidSample } from "@/lib/types";
 
 interface Reply {
   creator: Creator;
@@ -158,6 +161,8 @@ export function LearningView() {
         </p>
       )}
 
+      <VoiceCard creatorId={creatorId} onChange={load} preferences={data.preferences} />
+
       <Card title="Preferences">
         {active.length === 0 ? (
           <Hint>
@@ -185,6 +190,74 @@ export function LearningView() {
 
       {data.metrics && <FeedbackStats metrics={data.metrics} />}
     </div>
+  );
+}
+
+const TONE_STATUS: Record<ToneView["status"], (t: ToneView) => string> = {
+  new: () => "Not tried yet",
+  liked: (t) => `You liked it ${t.liked === 1 ? "once" : `${t.liked} times`}`,
+  resting: (t) => `Resting for ${t.restsFor === 1 ? "1 more shoot" : `${t.restsFor} more shoots`}`,
+  retired: () => "Not for you (it may come back if your own edits lean that way)",
+  off: () => "Never suggested",
+  settled: () => "Settled: new drafts are written this way",
+};
+
+/** How you sound: what you've taught him, and where each tone he offers stands. */
+function VoiceCard({ creatorId, onChange, preferences }: { creatorId: string; onChange: () => Promise<void>; preferences: Preference[] }) {
+  const [voice, setVoice] = useState<{ tones: ToneView[]; said: SaidSample[] } | null>(null);
+  const url = `/api/creators/${encodeURIComponent(creatorId)}/voice`;
+  const load = useCallback(async () => {
+    setVoice(await api<{ tones: ToneView[]; said: SaidSample[] }>(url).catch(() => null));
+  }, [url]);
+  useEffect(() => {
+    // Loading on mount is the point of this card, and again when a preference
+    // changes (stopping or forgetting a settled tone's preference unsettles it).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load, preferences]);
+  if (!voice) return null;
+  return (
+    <Card title="Your voice" aside={<TeachVoice creatorId={creatorId} onTaught={() => void Promise.all([load(), onChange()])} />}>
+      <h3 className="text-sm font-semibold text-stone-900">Tones</h3>
+      <p className="mb-2 text-sm text-stone-600">He offers at most two a shoot. Not now rests one for a while; say yes on three shoots and it settles.</p>
+      <ul className="cc-rise mb-4 divide-y divide-stone-200">
+        {voice.tones.map((t) => (
+          <li key={t.id} className="flex flex-wrap items-center gap-2 py-2">
+            <span className="min-w-28 font-medium text-stone-900">{t.name}</span>
+            <span className="flex-1 text-sm text-stone-600">{TONE_STATUS[t.status](t)}</span>
+            {(t.status === "off" || t.status === "retired" || t.status === "resting") && (
+              <Button onClick={() => void api<{ tones: ToneView[] }>(url, jsonRequest("PATCH", { tone: t.id, action: "again" })).then((r) => setVoice({ ...voice, tones: r.tones }))}>
+                Suggest again
+              </Button>
+            )}
+            {t.status !== "off" && t.status !== "settled" && (
+              <Button variant="quiet" onClick={() => void api<{ tones: ToneView[] }>(url, jsonRequest("PATCH", { tone: t.id, action: "off" })).then((r) => setVoice({ ...voice, tones: r.tones }))}>
+                Don&apos;t suggest
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <h3 className="text-sm font-semibold text-stone-900">What you&apos;ve told me</h3>
+      {voice.said.length === 0 ? (
+        <Hint>Nothing yet. Tap Teach me and talk about a shoot the way you would to a friend.</Hint>
+      ) : (
+        <ul className="cc-rise mt-2 space-y-2">
+          {voice.said.map((s) => (
+            <li key={s.id} className="flex items-start gap-3 rounded-lg border border-stone-200 p-3">
+              <p className="flex-1 whitespace-pre-line text-sm text-stone-800">
+                <span className="mr-1 text-xs text-stone-500">{s.how === "said" ? "You said" : "You typed"} · {new Date(s.at).toLocaleDateString()}</span>
+                <br />
+                {s.text}
+              </p>
+              <Button variant="quiet" onClick={() => void api(`${url}?said=${encodeURIComponent(s.id)}`, { method: "DELETE" }).then(load)}>
+                Forget
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 

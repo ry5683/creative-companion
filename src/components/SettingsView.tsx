@@ -23,6 +23,7 @@ import { readThemeChoice, saveThemeChoice, type ThemeChoice } from "@/lib/theme"
 import type { ProjectSummary } from "@/lib/types";
 import { CompanionMark } from "./icons";
 import { WebsiteRow } from "./site/WebsiteRow";
+import { TeachVoice } from "./TeachVoice";
 
 /** Everything Settings changes: shown straight away, kept only on Save. */
 interface Snap {
@@ -552,6 +553,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
             </Row>
             <Row label="Your voice">
               <div className="flex flex-wrap items-center gap-2">
+                <TeachVoice />
                 <Link href="/studio" className={smallBtn}>
                   Brand voice
                 </Link>
