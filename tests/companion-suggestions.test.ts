@@ -70,3 +70,26 @@ describe("undoing one change", () => {
     expect(undoChange(text, first.before, first.after)).toBe("Definately an espresso.");
   });
 });
+
+describe("undo, as Copilot's examples", () => {
+  it("undoes each place a word was fixed, keeping edits between them", () => {
+    const before = "Best expresso by the expresso cart.";
+    const after = "Best espresso by the espresso cart.";
+    expect(undoChange("Best espresso beside the espresso cart.", before, after)).toBe("Best expresso beside the expresso cart.");
+  });
+
+  it("refuses when the words around a removal were edited", () => {
+    expect(undoChange("We saw a sunrise. Loved the sunset.", "We saw the the sunrise. Loved the sunset.", "We saw the sunrise. Loved the sunset.")).toBeNull();
+  });
+
+  it("never changes a different word", () => {
+    expect(undoChange("We serve espressos.", "Best expresso.", "Best espresso.")).toBeNull();
+  });
+
+  it("logs a finding that comes back as a new line", () => {
+    const [twice] = checkText("the the beach and the the sea");
+    logSuggestion("q", "carousel", twice, "applied", { before: "x", after: "y" });
+    logSuggestion("q", "carousel", twice, "shown");
+    expect(entriesFor("q").map((e) => e.out).sort()).toEqual(["applied", "shown"]);
+  });
+});

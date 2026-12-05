@@ -394,32 +394,120 @@ export const FAMILY_NAMES: Record<string, string> = {
   hashtags: "Too many hashtags",
 };
 
+/** Words and the runs between them, so matching never splits a word. */
+function tokens(text: string): string[] {
+  return text.match(/[\p{L}\p{N}']+|[^\p{L}\p{N}']+/gu) ?? [];
+}
+
+type Hunk = { at: number; removed: string[]; added: string[]; end: number };
+
+/** Where `after` differs from `before`, token by token (a fix changes a few words). */
+function hunks(beforeAll: string[], afterAll: string[]): Hunk[] | null {
+  // Same start and end are left out, so a long blog post compares only the middle that changed.
+  let p = 0;
+  while (p < beforeAll.length && p < afterAll.length && beforeAll[p] === afterAll[p]) p++;
+  let q = 0;
+  while (q < beforeAll.length - p && q < afterAll.length - p && beforeAll[beforeAll.length - 1 - q] === afterAll[afterAll.length - 1 - q]) q++;
+  const before = beforeAll.slice(p, beforeAll.length - q);
+  const after = afterAll.slice(p, afterAll.length - q);
+  return middleHunks(before, after)?.map((h) => ({ ...h, at: h.at + p, end: h.end + p })) ?? null;
+}
+
+function middleHunks(before: string[], after: string[]): Hunk[] | null {
+  const n = before.length;
+  const m = after.length;
+  // Far apart changes in a very long post: too big to compare here.
+  if (n * m > 4_000_000) return null;
+  // Longest common subsequence, from the end.
+  const lcs: Uint16Array[] = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      lcs[i][j] = before[i] === after[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+    }
+  }
+  const out: Hunk[] = [];
+  let i = 0;
+  let j = 0;
+  let open: Hunk | null = null;
+  const close = () => {
+    if (open) {
+      open.end = j;
+      out.push(open);
+      open = null;
+    }
+  };
+  while (i < n || j < m) {
+    if (i < n && j < m && before[i] === after[j]) {
+      close();
+      i++;
+      j++;
+    } else if (j < m && (i === n || lcs[i][j + 1] >= lcs[i + 1][j])) {
+      open ??= { at: j, removed: [], added: [], end: j };
+      open.added.push(after[j++]);
+    } else {
+      open ??= { at: j, removed: [], added: [], end: j };
+      open.removed.push(before[i++]);
+    }
+  }
+  close();
+  return out;
+}
+
+/** Every place `needle` appears in `hay`, as whole tokens. */
+function findAll(hay: string[], needle: string[]): number[] {
+  const found: number[] = [];
+  for (let k = 0; k + needle.length <= hay.length; k++) {
+    let ok = true;
+    for (let t = 0; t < needle.length && ok; t++) ok = hay[k + t] === needle[t];
+    if (ok) found.push(k);
+  }
+  return found;
+}
+
 /**
- * Takes one change back out of text that may have been edited since: where
- * the text is still exactly as he left it, the old text; otherwise the part
- * he changed is swapped back if it appears once. Null when it can't be found.
+ * Takes one change back out of text that may have been edited since. Each
+ * part he changed (a fix can change a word in several places) is found by
+ * itself with the words around it as he left them, and swapped back; edits
+ * between the parts are kept. Null when any part can't be found exactly
+ * once: then the change is gone, and nothing else gets touched.
  */
 export function undoChange(current: string, before: string, after: string): string | null {
   if (current === after) return before;
-  let start = 0;
-  while (start < before.length && start < after.length && before[start] === after[start]) start++;
-  let end = 0;
-  while (end < before.length - start && end < after.length - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
-  // Whole words: a one-letter fix is looked for as the word it's in.
-  const letter = /[\p{L}\p{N}']/u;
-  while (start > 0 && letter.test(after[start - 1])) start--;
-  while (end > 0 && letter.test(after[after.length - end])) end--;
-  // Just the changed part, with as little context either side as it takes
-  // to find it in exactly one place ("a a" -> "a" needs its neighbors).
-  for (let pad = 0; pad <= 24; pad++) {
-    const from = Math.max(0, start - pad);
-    const was = before.slice(from, before.length - Math.max(0, end - pad));
-    const now = after.slice(from, after.length - Math.max(0, end - pad));
-    if (!now) continue;
-    const at = current.indexOf(now);
-    // Gone: more context won't bring it back.
-    if (at < 0) return null;
-    if (current.indexOf(now, at + 1) < 0) return current.slice(0, at) + was + current.slice(at + now.length);
+  const b = tokens(before);
+  const a = tokens(after);
+  const c = tokens(current);
+  const swaps: { from: number; to: number; put: string[] }[] = [];
+  const isWord = (t: string) => /[\p{L}\p{N}]/u.test(t);
+  const changes = hunks(b, a);
+  if (!changes?.length) return null;
+  for (const h of changes) {
+    let placed: { from: number; to: number } | null = null;
+    // The fewest words around it, as he left them, that pin it to one place.
+    // A removal needs a word on each side (where there is one), so it can't
+    // land somewhere new; a changed word can stand on its own.
+    search: for (let total = 0; total <= 12; total++) {
+      for (let l = 0; l <= total; l++) {
+        const r = total - l;
+        if (h.at - l < 0 || h.end + r > a.length) continue;
+        const left = a.slice(h.at - l, h.at);
+        const right = a.slice(h.end, h.end + r);
+        const leftOk = left.some(isWord) || h.at - l === 0;
+        const rightOk = right.some(isWord) || h.end + r === a.length;
+        if (h.added.some(isWord) ? !(left.length || right.length || h.added.length) : !(leftOk && rightOk)) continue;
+        const at = findAll(c, [...left, ...h.added, ...right]);
+        if (at.length === 1) {
+          placed = { from: at[0] + l, to: at[0] + l + h.added.length };
+          break search;
+        }
+      }
+    }
+    if (!placed) return null;
+    swaps.push({ ...placed, put: h.removed });
   }
-  return null;
+  // Right to left, so earlier places stay put.
+  swaps.sort((x, y) => y.from - x.from);
+  for (let k = 1; k < swaps.length; k++) if (swaps[k].to > swaps[k - 1].from) return null;
+  const out = [...c];
+  for (const s of swaps) out.splice(s.from, s.to - s.from, ...s.put);
+  return out.join("");
 }

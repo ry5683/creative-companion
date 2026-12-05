@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { bornSoon } from "@/lib/companion/born";
 import { checkParts, familyOf, fixEverything, PART_JOIN, type PartOptions } from "@/lib/companion/checks";
-import { isMuted, logSuggestion, useSuggestionLog } from "@/lib/companion/suggestions";
+import { isMuted, logSuggestion, useMuteVersion } from "@/lib/companion/suggestions";
 import { companionReact, companionSay } from "@/lib/companion/store";
 import { closeTips, forgetSource, isQuieted, setTips, type Tip } from "@/lib/companion/tips";
 import type { Project } from "@/lib/types";
@@ -118,12 +118,12 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
   // A key, so a new options array on each render doesn't check again.
   const optionsKey = JSON.stringify(draft?.options ?? {});
   // "Stop suggesting this" in the log turns a whole family off.
-  const logVersion = useSuggestionLog();
+  const muteVersion = useMuteVersion();
   const checks = useMemo(
     () => checkParts(text, JSON.parse(optionsKey) as PartOptions).filter((c) => !isMuted(familyOf(c.id))),
-    // The log's version is what changes when a family is turned off or on.
+    // Changes only when a family is turned off or on, so writing the log can't re-run this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [text, optionsKey, logVersion],
+    [text, optionsKey, muteVersion],
   );
   const projectId = project?.id ?? "";
   const marks = useMemo(() => checks.filter((c) => c.mark).map((c) => ({ id: `${kind}:${c.id}`, text: c.mark! })), [checks, kind]);
@@ -165,7 +165,7 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
       run: () => {
         const now = latest.current ? draftText(latest.current, kind) : null;
         if (!now) return;
-        const result = fixEverything(now.text, (c) => !isQuieted(source, `${kind}:${c.id}`), now.options);
+        const result = fixEverything(now.text, (c) => !isQuieted(source, `${kind}:${c.id}`) && !isMuted(familyOf(c.id)), now.options);
         if (!result.fixed.length) return;
         now.save(result.text, edit);
         for (const step of result.steps) logSuggestion(projectId, kind, step.check, "applied", { before: step.before, after: step.after });
@@ -226,7 +226,7 @@ export function holdApproval(project: Project, kind: OutputKind, edit: Workspace
   if (!draft) return false;
   const key = `${project.id}:${kind}`;
   const source = warnTipSource(project.id);
-  const typo = checkParts(draft.text, draft.options).find((c) => c.kind === "typo");
+  const typo = checkParts(draft.text, draft.options).find((c) => c.kind === "typo" && !isMuted(familyOf(c.id)));
   if (!typo || warned.has(key)) {
     // Going ahead: the warning, if it's still up, has done its job.
     setTips(source, []);

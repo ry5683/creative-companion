@@ -950,7 +950,7 @@ export function Workspace() {
               </button>
             </div>
           )}
-          <SuggestionsLog open={logOpen} onClose={() => setLogOpen(false)} project={project} edit={edit} latest={latest} onShow={setTab} />
+          <SuggestionsLog open={logOpen} onClose={() => setLogOpen(false)} project={project} edit={edit} latest={latest} onShow={setTab} busy={busy !== null} />
           <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} />
           <StoryCard project={project} actions={actions} />
         </TipMarksContext>

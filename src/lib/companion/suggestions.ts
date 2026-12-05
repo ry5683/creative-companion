@@ -51,6 +51,8 @@ export const SESSION = Math.random().toString(36).slice(2, 10);
 let log: Log | null = null;
 let mutedFams: Record<string, 1> | null = null;
 let version = 0;
+/** Changes only when a family is turned off or on (what the checks depend on). */
+let muteVersion = 0;
 const listeners = new Set<() => void>();
 
 function read<T>(key: string, fallback: T): T {
@@ -104,7 +106,9 @@ export function logSuggestion(
 ): Entry {
   const all = theLog();
   const list = (all[projectId] ??= []);
-  let entry = list.find((e) => e.sess === SESSION && e.kind === kind && e.id === check.id && (e.out === "shown" || out === "shown"));
+  // Only one still waiting is updated: a finding that comes back after you
+  // dealt with it (a second "the the") is a new line.
+  let entry = list.find((e) => e.sess === SESSION && e.kind === kind && e.id === check.id && e.out === "shown");
   if (entry && out === "shown") return entry;
   if (!entry) {
     entry = { k: newKey(), at: Date.now(), sess: SESSION, kind, id: check.id, fam: familyOf(check.id), say: check.say, text: check.text, out: "shown" };
@@ -146,6 +150,7 @@ export function setMuted(fam: string, on: boolean): void {
   else delete all[fam];
   write(MUTE_KEY, all);
   version++;
+  muteVersion++;
   listeners.forEach((fn) => fn());
 }
 
@@ -163,6 +168,15 @@ export function useSuggestionLog(): number {
   return useSyncExternalStore(
     subscribe,
     () => version,
+    () => 0,
+  );
+}
+
+/** Re-renders only when a family is turned off or on, not on every log write. */
+export function useMuteVersion(): number {
+  return useSyncExternalStore(
+    subscribe,
+    () => muteVersion,
     () => 0,
   );
 }
