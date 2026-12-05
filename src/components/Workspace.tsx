@@ -28,7 +28,7 @@ import { usePresence } from "./usePresence";
 import { CompanionTipCard } from "./companion/CompanionTipCard";
 import { SuggestionsLog, useSuggestionCount } from "./companion/SuggestionsLog";
 import { TipMarksContext } from "./companion/TipMarks";
-import { bornSoon } from "@/lib/companion/born";
+import { bornSoon, bornWatch } from "@/lib/companion/born";
 import { photoSwatches, setShootLook } from "@/lib/look";
 import { draftSpot, draftTipSource, holdApproval, useDraftTips, warnTipSource } from "./companion/useDraftTips";
 import { toneTipSource, useToneTips } from "./companion/useToneTips";
@@ -490,12 +490,16 @@ export function Workspace() {
       // The companion thinks while a draft is written or revised, and nods when it's back.
       const writing = /^(generate|revise):/.test(label);
       if (writing) companionHold(`workspace:${label}`, "think");
+      // A rewrite (yours or a tone he offered) develops in once it lands, like any change he made.
+      const rewrite = label.match(/^revise:(\w+)$/);
+      const landed = rewrite ? bornWatch(draftSpot(rewrite[1] as OutputKind)) : null;
       try {
         await flush();
         const result = await action();
         latest.current = result.project;
         setProject(result.project);
         if (writing) companionReact("nod");
+        landed?.();
         return true;
       } catch (cause) {
         setError((cause as Error).message);
