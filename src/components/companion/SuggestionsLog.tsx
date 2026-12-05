@@ -138,7 +138,7 @@ export function SuggestionsLog({
 
   const applyAfterAll = (entry: Entry) => {
     const now = latest.current ? draftText(latest.current, entry.kind) : null;
-    const check = now ? checkParts(now.text).find((c) => c.id === entry.id) : null;
+    const check = now ? checkParts(now.text, now.options).find((c) => c.id === entry.id) : null;
     unquiet(source, `${entry.kind}:${entry.id}`);
     if (!now || !check) {
       companionSay("That one doesn't apply any more.", 1800);
