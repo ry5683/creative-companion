@@ -5,6 +5,7 @@ import { blogBlocks, blogHtml, blogPlain, inlineRuns } from "@/lib/blogFormat";
 import type { ReelShot } from "@/lib/types";
 import { CheckIcon, CopyIcon } from "./icons";
 import { Button } from "./ui";
+import { Marked } from "./companion/TipMarks";
 
 /* ------------------------------------------------------------------ blog */
 
@@ -12,7 +13,19 @@ function Inline({ text }: { text: string }) {
   return (
     <>
       {inlineRuns(text).map((run, i) =>
-        run.bold ? <strong key={i}>{run.text}</strong> : run.italic ? <em key={i}>{run.text}</em> : <Fragment key={i}>{run.text}</Fragment>,
+        run.bold ? (
+          <strong key={i}>
+            <Marked text={run.text} />
+          </strong>
+        ) : run.italic ? (
+          <em key={i}>
+            <Marked text={run.text} />
+          </em>
+        ) : (
+          <Fragment key={i}>
+            <Marked text={run.text} />
+          </Fragment>
+        ),
       )}
     </>
   );

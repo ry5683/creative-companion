@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { onCompanionSay } from "@/lib/companion/store";
+import { onCompanionSay, shownMode } from "@/lib/companion/store";
 
 /**
  * What the companion says in Calm and Quiet: a short line in a bubble just
  * above the voice bar, its tail pointing down at him. Read out to screen
- * readers too.
+ * readers too. In Lively he says it in the bubble beside him instead.
  */
 export function CompanionSay() {
   const [line, setLine] = useState<{ text: string; key: number } | null>(null);
@@ -15,6 +15,7 @@ export function CompanionSay() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const off = onCompanionSay((text, ms) => {
+      if (shownMode() === "lively") return;
       setLine((current) => ({ text, key: (current?.key ?? 0) + 1 }));
       setOn(true);
       clearTimeout(timer);

@@ -1313,3 +1313,257 @@ h2 {
 .cc-hello[data-handed] {
   z-index: 25;
 }
+
+/* Lively: his speech bubble, placed beside him each frame, in the app's own
+   colors, with a tail drawn from its edge to his body. */
+.cc-bubble {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 32;
+  pointer-events: none;
+  will-change: transform;
+}
+.cc-bubble-card {
+  position: relative;
+  display: inline-block;
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-color);
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.4;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.35) inset,
+    0 14px 30px -18px rgb(0 0 0 / 0.5);
+  opacity: 0;
+  transform: translateY(5px) scale(0.95);
+  transform-origin: var(--tx, 50%) 100%;
+  transition:
+    opacity 0.2s,
+    transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+.cc-bubble[data-below] .cc-bubble-card {
+  transform-origin: var(--tx, 50%) 0;
+  transform: translateY(-5px) scale(0.95);
+}
+.cc-bubble[data-on] .cc-bubble-card {
+  opacity: 1;
+  transform: none;
+}
+.cc-bubble[data-big] .cc-bubble-card {
+  width: min(276px, calc(100vw - 24px));
+  max-height: calc(100dvh - 190px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 9px 32px 14px 11px;
+  border-radius: 16px;
+}
+.cc-bubble[data-big][data-on] .cc-bubble-card {
+  pointer-events: auto;
+}
+.cc-bubble-lead {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+.cc-bubble-title {
+  display: block;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.cc-bubble-text {
+  margin: 2px 0 9px;
+  color: var(--ink-muted);
+}
+.cc-bubble-title + .cc-bubble-acts {
+  margin-top: 8px;
+}
+.cc-bubble-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cc-bubble-btn,
+.cc-tipcard-btn {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--ground);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.cc-bubble-btn:hover,
+.cc-tipcard-btn:hover {
+  background: color-mix(in srgb, var(--ink) 7%, var(--ground));
+}
+.cc-bubble-btn[data-primary],
+.cc-tipcard-btn[data-primary] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface-color);
+}
+.cc-bubble-btn[data-link] {
+  min-height: 28px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+}
+.cc-bubble-btn:focus-visible,
+.cc-bubble-x:focus-visible,
+.cc-tipcard-btn:focus-visible {
+  outline: 2px solid var(--comp-strong);
+  outline-offset: 2px;
+}
+.cc-bubble-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.cc-bubble-x {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+}
+.cc-bubble-x:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+}
+/* How long it stays: 10 s, paused while you hover or focus it. */
+.cc-bubble-time {
+  position: absolute;
+  right: 14px;
+  bottom: 7px;
+  left: 14px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.cc-bubble-time b {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: var(--comp);
+  opacity: 0.8;
+  transform-origin: left;
+}
+.cc-bubble-tail {
+  position: fixed;
+  inset: 0;
+  z-index: 33;
+  width: 100vw;
+  height: 100vh;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.cc-bubble-tail[data-on] {
+  opacity: 1;
+}
+.cc-bubble-tail-fill {
+  fill: var(--surface-color);
+}
+.cc-bubble-tail-edge {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+/* The spotlight: a pulsing outline in his color on the spot a tip is about.
+   It sits in the page, so it scrolls with what it marks. */
+.cc-spot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 25;
+  pointer-events: none;
+  border: 2.5px solid var(--comp);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--comp) 22%, transparent);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.cc-spot[data-glide] {
+  transition:
+    opacity 0.25s,
+    transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 0.28s,
+    height 0.28s;
+}
+.cc-spot[data-on] {
+  opacity: 1;
+  animation: cc-spot-pulse 1.5s ease-in-out infinite;
+}
+@keyframes cc-spot-pulse {
+  50% {
+    box-shadow: 0 0 0 9px color-mix(in srgb, var(--comp) 10%, transparent);
+  }
+}
+/* Words he flagged: a wavy underline, and a soft fill while he points at them. */
+[data-tip-mark] {
+  background: transparent;
+  color: inherit;
+  text-decoration: underline wavy color-mix(in srgb, #d6453d 75%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  border-radius: 4px;
+  transition: background-color 0.2s;
+}
+[data-tip-mark][data-hot] {
+  background: color-mix(in srgb, var(--comp) 18%, transparent);
+}
+
+/* Calm and Quiet: what he noticed, as a card in the page. */
+.cc-tipcard {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--comp);
+  border-radius: 16px;
+  background: var(--surface-color);
+}
+.cc-tipcard[data-fresh] {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--comp) 18%, transparent);
+  transition: box-shadow 0.4s;
+}
+.cc-tipcard-item + .cc-tipcard-item {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.cc-tipcard-btn {
+  min-height: 32px;
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-spot[data-on] {
+    animation: none;
+  }
+  .cc-bubble-card {
+    transform: none;
+  }
+}
+/* Going away (answered, or he's off to the next spot), it fades quickly. */
+.cc-bubble:not([data-on]) .cc-bubble-card {
+  transition-duration: 0.12s;
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { eyeColorFor } from "@/lib/companion/face";
 import { LivelyEngine, type Personality } from "@/lib/companion/lively";
@@ -11,13 +11,17 @@ import {
   effectiveMode,
   onCompanionHold,
   onCompanionReact,
+  onCompanionSay,
   onWelcome,
+  prefersReducedMotion,
   readMode,
   setShownMode,
   shownMode,
   useCompanionMode,
   useShownMode,
 } from "@/lib/companion/store";
+import { closeTips, openTip, openTips, pendingCount, tipState, useTips } from "@/lib/companion/tips";
+import { TipBody } from "./TipBody";
 
 /** The personality changes only how he moves. Settings will let you pick; curious until then. */
 const PERSONALITY: Personality = "curious";
@@ -31,6 +35,9 @@ const subscribeNothing = () => () => {};
  * - into Lively: he wakes in the bar (BarCompanion plays it), then flies out;
  * - out of Lively: he glides home and docks, then the bar mark takes over;
  * - the welcome hands the pair over where it drew them.
+ *
+ * It also draws his speech bubble (a tip, or a short line), which the engine
+ * places beside him each frame, with a tail to his body.
  */
 export function LivelyCompanion() {
   const mounted = useSyncExternalStore(subscribeNothing, () => true, () => false);
@@ -40,6 +47,18 @@ export function LivelyCompanion() {
   const hit = useRef<HTMLButtonElement>(null);
   const engine = useRef<LivelyEngine | null>(null);
   const welcoming = useRef(false);
+  const bubble = useRef<HTMLDivElement>(null);
+  const tail = useRef<SVGSVGElement>(null);
+  const tips = useTips();
+  const open = openTip(tips);
+  /** A short line in the bubble (Lively's companionSay). */
+  const [line, setLine] = useState<{ text: string; key: number } | null>(null);
+  // Hovered or focused (either one): the bubble's clock stops.
+  const held = useRef({ hover: false, focus: false });
+  const hold = (part: "hover" | "focus", on: boolean) => {
+    held.current[part] = on;
+    if (engine.current) engine.current.bubHold = held.current.hover || held.current.focus;
+  };
 
   // The engine, once its overlay exists.
   useEffect(() => {
@@ -60,6 +79,18 @@ export function LivelyCompanion() {
         return eyes;
       },
       say: (text, ms) => companionSay(text, ms),
+      pending: () => pendingCount(),
+      bubble: () => bubble.current,
+      tail: () => tail.current,
+      bubbleDone: (kind) => {
+        if (kind === "tip") closeTips();
+        else setLine(null);
+      },
+      poke: () => {
+        if (!pendingCount()) return false;
+        openTips("Still open:");
+        return true;
+      },
       thinking: () => currentHold() === "think",
       retired: (mode) => {
         setShownMode(mode);
@@ -80,6 +111,19 @@ export function LivelyCompanion() {
     const offReact = onCompanionReact((state, kind) => {
       if (shownMode() === "lively") lively.react(state, kind === "stage" ? "stage" : "meet", kind === "stage" ? 2.2 : 1.2);
     });
+    // His lines go in the bubble beside him (unless a tip is open there).
+    const offSay = onCompanionSay((text, ms) => {
+      if (shownMode() !== "lively" || lively.cx == null) return;
+      if (lively.sayLine(ms)) setLine((was) => ({ text, key: (was?.key ?? 0) + 1 }));
+    });
+    // On a phone, touching the page puts a tip away; it waits on his badge.
+    const onTouch = (event: TouchEvent) => {
+      const b = lively.bub;
+      if (!b || b.kind !== "tip" || !b.ready || innerWidth > 700 || performance.now() / 1000 - b.at < 0.8) return;
+      if (event.target instanceof Element && event.target.closest(".cc-bubble, .cc-lively-hit")) return;
+      closeTips();
+    };
+    addEventListener("touchstart", onTouch, { passive: true });
     const offHold = onCompanionHold((_, state) => {
       if (shownMode() !== "lively") return;
       if (state === "listen") lively.react("listen", "meet", 0.6);
@@ -88,6 +132,8 @@ export function LivelyCompanion() {
     return () => {
       offWelcome();
       offReact();
+      offSay();
+      removeEventListener("touchstart", onTouch);
       offHold();
       lively.stop();
       engine.current = null;
@@ -104,6 +150,39 @@ export function LivelyCompanion() {
     }, 400);
     return () => clearTimeout(timer);
   }, [shown]);
+
+  // A tip opens or closes: he flies beside its spot, and the bubble opens once he lands.
+  const openKey = open?.key ?? null;
+  useEffect(() => {
+    const lively = engine.current;
+    if (!lively) return;
+    if (openKey === null) {
+      if (lively.bub?.kind === "tip") lively.hideBubble();
+      return;
+    }
+    if (shown !== "lively") return;
+    // A new tip starts with its clock running (the old buttons are gone).
+    held.current = { hover: false, focus: false };
+    const now = openTip(tipState());
+    if (!now) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const aim = () => {
+      if (lively.cx == null) {
+        timer = setTimeout(aim, 400);
+        return;
+      }
+      setLine(null);
+      lively.point(now.tip.at, now.auto, 10000);
+    };
+    // You asked to see it: the exact spot scrolls into view first.
+    const spot = !now.auto && now.tip.at ? document.querySelector(now.tip.at.split(" || ")[0]) : null;
+    const r = spot?.getBoundingClientRect();
+    if (spot && r && (r.top < 90 || r.bottom > innerHeight - 120)) {
+      spot.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      timer = setTimeout(aim, 450);
+    } else aim();
+    return () => clearTimeout(timer);
+  }, [openKey, shown]);
 
   // Switching modes.
   useEffect(() => {
@@ -136,10 +215,41 @@ export function LivelyCompanion() {
       <button
         ref={hit}
         type="button"
-        aria-label="Your companion"
+        aria-label={pendingCount() ? `Your companion noticed ${pendingCount()} ${pendingCount() === 1 ? "thing" : "things"}` : "Your companion"}
         className="cc-lively-hit"
         style={{ display: on ? "block" : "none" }}
       />
+      <svg ref={tail} aria-hidden className="cc-bubble-tail" style={{ display: on ? "block" : "none" }} />
+      <div
+        ref={bubble}
+        className="cc-bubble"
+        data-big={open ? "" : undefined}
+        style={{ display: on ? "block" : "none" }}
+        onPointerEnter={(e) => {
+          if (e.pointerType === "mouse") hold("hover", true);
+        }}
+        onPointerLeave={() => hold("hover", false)}
+        onFocus={() => hold("focus", true)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hold("focus", false);
+        }}
+      >
+        {open ? (
+          <div key={open.key} className="cc-bubble-card" role="dialog" aria-label="Your companion noticed something">
+            <TipBody open={open} />
+            <button type="button" className="cc-bubble-x" aria-label="Dismiss" onClick={() => closeTips()}>
+              ×
+            </button>
+            <i className="cc-bubble-time" aria-hidden>
+              <b data-bubble-time="" />
+            </i>
+          </div>
+        ) : (
+          <div key={line?.key ?? 0} className="cc-bubble-card" role="status" aria-live="polite">
+            {line?.text ?? ""}
+          </div>
+        )}
+      </div>
     </>,
     document.body,
   );
