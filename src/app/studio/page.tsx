@@ -5,11 +5,13 @@ import { PageMotion } from "@/components/PageMotion";
 export default function StudioPage() {
   return (
     <PageMotion>
-    <main className="mx-auto max-w-xl px-4 py-4 sm:py-8">
-      <Suspense fallback={<p className="text-stone-600">Loading…</p>}>
-        <StudioVoice />
-      </Suspense>
-    </main>
+      <main className="cc-main">
+        <div className="mx-auto max-w-3xl">
+          <Suspense fallback={<p className="cc-sub">Loading…</p>}>
+            <StudioVoice />
+          </Suspense>
+        </div>
+      </main>
     </PageMotion>
   );
 }

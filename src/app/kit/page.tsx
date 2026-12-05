@@ -11,9 +11,9 @@ type Props = { searchParams: Promise<{ k?: string; t?: string; project?: string 
 export default function KitPage({ searchParams }: Props) {
   return (
     <PageMotion>
-      <main className="mx-auto max-w-md px-4 py-6 sm:py-10">
-        <div className="glass rounded-2xl p-5 sm:p-6">
-          <Suspense fallback={<p className="text-sm text-stone-600">Opening your post kit…</p>}>
+      <main className="cc-main">
+        <div className="mx-auto w-full max-w-md rounded-[22px] border border-[var(--line)] bg-[var(--surface-color)] p-5 shadow-[0_30px_60px_-40px_rgb(0_0_0/0.5)] sm:p-6">
+          <Suspense fallback={<p className="cc-sub">Opening your post kit…</p>}>
             <Kit searchParams={searchParams} />
           </Suspense>
         </div>

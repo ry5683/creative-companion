@@ -36,6 +36,8 @@ describe("rules said straight out", () => {
       "Keep it short.",
     ]);
     expect(rulesIn("We had a lovely day at the lake.")).toEqual([]);
+    // One rule for each, not a "Never use" copy as well.
+    expect(rulesIn("I never use exclamation marks. Don't use emoji or hashtags.")).toEqual(["No exclamation marks.", "No emoji.", "No hashtags."]);
     expect(rulesIn("Please don't keep it short. I want more detail.")).toEqual([]);
   });
 });

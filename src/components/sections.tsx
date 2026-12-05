@@ -817,7 +817,7 @@ export function SuggestedDetails({ project, actions }: SectionProps) {
   return (
     <section
       aria-label="Details from your notes"
-      className={`${box.leaving ? "cc-sink" : "cc-rise"} glass rounded-2xl p-3 sm:p-4`}
+      className={`${box.leaving ? "cc-sink" : "cc-rise"} cc-panel rounded-[18px] p-3 sm:p-4`}
     >
       <CompanionLine>
         <b className="font-medium text-violet-700">From your notes.</b> Add these as details?
@@ -1027,7 +1027,7 @@ export function StoryCard({ project, actions }: SectionProps) {
   };
 
   return (
-    <section className="glass rounded-2xl p-3 sm:p-4" aria-label="The story behind these posts">
+    <section className="cc-panel rounded-[18px] p-3 sm:p-4" aria-label="The story behind these posts">
       <button
         type="button"
         aria-expanded={open}
@@ -1996,7 +1996,7 @@ export function ExportBar({ project, actions }: SectionProps) {
   if (count === 0) return null;
   const fileName = `${project.name.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "drafts"}.txt`;
   return (
-    <section className="glass flex flex-wrap items-center justify-between gap-2 rounded-2xl p-3 sm:p-4" aria-label="Take your drafts">
+    <section className="cc-panel flex flex-wrap items-center justify-between gap-2 rounded-[18px] p-3 sm:p-4" aria-label="Take your drafts">
       <p className="text-sm text-stone-700">
         Your approved posts, ready to use. Nothing is posted for you.
       </p>

@@ -1,17 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ApprovedKind, ApprovedPost } from "@/lib/approved";
 import { api, copyText } from "@/lib/client";
-import { BlogIcon, CopyIcon, ReelIcon, SocialIcon } from "./icons";
+import { BlogIcon, ReelIcon, SocialIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
-import { inputClass } from "./ui";
+import { BrandMark } from "./platformIcons";
 
 export const KIND_LABEL: Record<ApprovedKind, string> = { social: "Social post", blog: "Blog post", tiktok: "TikTok" };
 const FILTERS: { value: ApprovedKind | "all"; label: string }[] = [
   { value: "all", label: "All" },
-  { value: "social", label: "Social" },
+  { value: "social", label: "Social posts" },
   { value: "blog", label: "Blog" },
   { value: "tiktok", label: "TikTok" },
 ];
@@ -33,109 +33,209 @@ export function useApproved(): ApprovedPost[] | null | "error" {
   return posts;
 }
 
-/** One approved post: its photo, what it is, the start of it, and Copy. */
-export function ApprovedRow({ post }: { post: ApprovedPost }) {
+const DAY = 86_400_000;
+
+/** The post's title as a list shows it: its first sentence, at most 90 characters (as the prototype). */
+function shortTitle(post: ApprovedPost): string {
+  const first = (post.title || "").split(/(?<=[.!?])\s/)[0].trim();
+  return first.length > 90 ? `${first.slice(0, 89).trimEnd()}…` : first || "Untitled";
+}
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+/** Whole calendar days between then and now (0 = today). */
+const daysAgo = (at: string) => Math.round((startOfDay(new Date()) - startOfDay(new Date(at))) / DAY);
+
+/** "Today, 3:20 PM", "Yesterday, 9:05 AM", "Tuesday, 6:00 PM" or "Nov 28", as the prototype says it. */
+export function approvedWhen(at: string): string {
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return "";
+  const days = daysAgo(at);
+  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (days <= 0) return `Today, ${time}`;
+  if (days === 1) return `Yesterday, ${time}`;
+  if (days < 7) return `${d.toLocaleDateString([], { weekday: "long" })}, ${time}`;
+  return d.toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+const GROUPS: [string, (days: number) => boolean][] = [
+  ["Today", (days) => days <= 0],
+  ["This week", (days) => days < 7],
+  ["Earlier", () => true],
+];
+
+const thumb = (post: ApprovedPost, size: "thumb" | "full" = "thumb") =>
+  post.photoId ? `/api/projects/${post.projectId}/photos/${post.photoId}${size === "thumb" ? "?size=thumb" : ""}` : null;
+
+/** Where it goes, as a mark: Instagram for social, words for the rest (never letters in a box). */
+function KindMark({ kind }: { kind: ApprovedKind }) {
+  if (kind === "social") return <BrandMark brand="instagram" className="h-[18px] w-[18px]" />;
+  return <span className="cc-mono text-[11px]">{kind === "blog" ? "Blog" : "TikTok"}</span>;
+}
+
+/** One approved post, opened: its photo, the words to copy, and a way back to the shoot. */
+function ApprovedDetail({ post, onBack }: { post: ApprovedPost; onBack: () => void }) {
   const [copied, setCopied] = useState(false);
+  const back = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    back.current?.focus();
+    window.scrollTo({ top: 0 });
+  }, []);
+  const src = thumb(post, "full");
+  const when = approvedWhen(post.at);
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 rounded-[20px] border border-stone-200 bg-surface p-3.5 shadow-[var(--shadow-float)]">
-      {post.photoId ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={`/api/projects/${post.projectId}/photos/${post.photoId}?size=thumb`}
-          alt=""
-          className="h-14 w-14 rounded-[11px] object-cover"
-        />
-      ) : (
-        <span className="grid h-14 w-14 place-items-center rounded-[11px] bg-stone-100 text-stone-500">
-          <KindIcon kind={post.kind} className="h-5 w-5" />
-        </span>
-      )}
-      <Link href={`/projects/${post.projectId}`} transitionTypes={FORWARD} className="min-w-0">
-        <span className="flex items-center gap-2 truncate font-mono text-[11.5px] uppercase tracking-[0.06em] text-stone-500">
-          <KindIcon kind={post.kind} className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">
-            {KIND_LABEL[post.kind]} · {post.projectName}
+    <div className="cc-loaded grid gap-6">
+      <div className="cc-rhead">
+        <div className="min-w-0">
+          <button ref={back} type="button" className="cc-back" onClick={onBack}>
+            ← Approved
+          </button>
+          <h1 className="cc-h mb-1 break-words">{shortTitle(post)}</h1>
+          <span className="cc-mono">
+            {post.projectName} · {KIND_LABEL[post.kind]}
           </span>
-        </span>
-        <span className="mt-1 block truncate font-medium text-stone-900">{post.title || "Untitled"}</span>
-      </Link>
-      <button
-        type="button"
-        onClick={() => {
-          void copyText(post.text).then(() => {
-            setCopied(true);
-            window.setTimeout(() => setCopied(false), 1600);
-          });
-        }}
-        className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] px-3 text-sm font-medium text-stone-700 hover:bg-stone-100"
-      >
-        <CopyIcon />
-        <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
-      </button>
-    </li>
+        </div>
+      </div>
+      <div className="cc-desk">
+        {src ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={src} alt="" className="w-full rounded-[18px] border border-[var(--line)] object-cover shadow-[var(--shadow-float)]" />
+        ) : (
+          <div className="cc-aempty grid min-h-48 place-items-center">
+            <KindIcon kind={post.kind} className="h-8 w-8" />
+          </div>
+        )}
+        <div className="grid content-start gap-4">
+          {when && (
+            <span className="cc-when">
+              <i aria-hidden />
+              Approved {when.replace(/^(Today|Yesterday)/, (m) => m.toLowerCase())}
+            </span>
+          )}
+          <div className="cc-ro" aria-label={`${KIND_LABEL[post.kind]} text`}>
+            {post.text}
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              className="cc-b cc-b-go"
+              onClick={() => {
+                void copyText(post.text).then(() => {
+                  setCopied(true);
+                  window.setTimeout(() => setCopied(false), 1600);
+                });
+              }}
+            >
+              <span aria-live="polite">{copied ? "Copied" : "Copy text"}</span>
+            </button>
+            <Link href={`/projects/${post.projectId}`} transitionTypes={FORWARD} className="cc-b">
+              Open the shoot
+            </Link>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
-/** Every post you've approved, with filters and search. */
+/** Every post you've approved: filters and search, grouped by when, each one opens. */
 export function ApprovedView() {
   const posts = useApproved();
   const [filter, setFilter] = useState<ApprovedKind | "all">("all");
   const [query, setQuery] = useState("");
-  const shown = useMemo(() => {
+  const [open, setOpen] = useState<string | null>(null);
+  const lastOpen = useRef<string | null>(null);
+
+  const groups = useMemo(() => {
     if (!Array.isArray(posts)) return [];
     const q = query.trim().toLowerCase();
-    return posts.filter(
-      (p) =>
-        (filter === "all" || p.kind === filter) &&
-        (!q || `${p.projectName} ${p.title} ${p.text}`.toLowerCase().includes(q)),
-    );
+    const list = posts
+      .filter((p) => (filter === "all" || p.kind === filter) && (!q || `${p.projectName} ${p.title} ${p.text}`.toLowerCase().includes(q)))
+      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    const used = new Set<string>();
+    return GROUPS.map(([label, fits]) => {
+      const items = list.filter((p) => !used.has(p.id) && fits(daysAgo(p.at)));
+      items.forEach((p) => used.add(p.id));
+      return { label, items };
+    }).filter((g) => g.items.length > 0);
   }, [posts, filter, query]);
 
-  if (posts === "error") return <p className="text-stone-600">Couldn&apos;t load your approved posts. Try again in a moment.</p>;
-  if (posts === null) return <p className="text-stone-600">Loading…</p>;
-  if (posts.length === 0) {
-    return (
-      <p className="text-stone-600">
-        Nothing approved yet. When you approve a post on a shoot, it shows up here so you can find and copy it later.
-      </p>
-    );
-  }
+  // Coming back from a post puts focus back on its row.
+  useEffect(() => {
+    if (open === null && lastOpen.current) {
+      document.querySelector<HTMLElement>(`[data-approved-row="${CSS.escape(lastOpen.current)}"]`)?.focus();
+    }
+  }, [open]);
+
+  const selected = open && Array.isArray(posts) ? posts.find((p) => p.id === open) : undefined;
+  if (selected) return <ApprovedDetail post={selected} onBack={() => setOpen(null)} />;
+
+  const empty = (text: string) => <div className="cc-aempty">{text}</div>;
   return (
-    <div className="cc-loaded">
-      <div className="flex flex-wrap items-center gap-3">
-        <div role="radiogroup" aria-label="Show" className="flex flex-wrap gap-1.5">
-          {FILTERS.map((f) => (
-            <button
-              key={f.value}
-              type="button"
-              role="radio"
-              aria-checked={filter === f.value}
-              onClick={() => setFilter(f.value)}
-              className={`min-h-10 rounded-xl border px-3.5 text-sm ${
-                filter === f.value ? "border-stone-900 bg-stone-900 text-stone-50" : "border-stone-200 bg-surface text-stone-800 hover:bg-stone-100"
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search posts"
-          aria-label="Search approved posts"
-          className={`${inputClass} min-w-[12rem] flex-1`}
-        />
+    <div className="grid gap-4">
+      <div>
+        <h1 className="cc-h mb-1.5">Approved</h1>
+        <p className="cc-sub">Everything you&apos;ve said yes to. Open one to see it again or copy the words.</p>
       </div>
-      {shown.length === 0 ? (
-        <p className="mt-6 text-stone-600">No posts match.</p>
+      {posts === "error" ? (
+        empty("Couldn't load your approved posts. Try again in a moment.")
+      ) : posts === null ? (
+        <p className="cc-sub">Loading…</p>
       ) : (
-        <ul className="mt-6 grid gap-2.5">
-          {shown.map((post) => (
-            <ApprovedRow key={post.id} post={post} />
-          ))}
-        </ul>
+        <>
+          <div className="cc-afl" role="group" aria-label="Show">
+            {FILTERS.map((f) => (
+              <button key={f.value} type="button" aria-pressed={filter === f.value} onClick={() => setFilter(f.value)}>
+                {f.label}
+              </button>
+            ))}
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search your posts"
+              aria-label="Search your approved posts"
+            />
+          </div>
+          {groups.length === 0
+            ? empty(posts.length === 0 ? "Nothing here yet. Posts you approve show up here." : "Nothing matches that.")
+            : groups.map((g) => (
+                <section key={g.label} className="cc-agrp" aria-label={g.label}>
+                  <span>{g.label.toUpperCase()}</span>
+                  {g.items.map((post) => {
+                    const src = thumb(post);
+                    return (
+                      <button
+                        key={post.id}
+                        type="button"
+                        className="cc-arow"
+                        data-approved-row={post.id}
+                        onClick={() => {
+                          lastOpen.current = post.id;
+                          setOpen(post.id);
+                        }}
+                      >
+                        {src ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={src} alt="" decoding="async" />
+                        ) : (
+                          <span className="cc-arow-blank" aria-hidden>
+                            <KindIcon kind={post.kind} className="h-5 w-5" />
+                          </span>
+                        )}
+                        <div>
+                          <b>{shortTitle(post)}</b>
+                          <small>
+                            {post.projectName} · {KIND_LABEL[post.kind]} · {approvedWhen(post.at)}
+                          </small>
+                        </div>
+                        <span className="cc-arow-kind">
+                          <KindMark kind={post.kind} />
+                        </span>
+                      </button>
+                    );
+                  })}
+                </section>
+              ))}
+        </>
       )}
     </div>
   );

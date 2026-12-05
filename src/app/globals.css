@@ -2282,4 +2282,420 @@ h2 {
   transform: rotate(45deg);
   background: var(--ink);
 }
+
+/* Page heads with actions on the right (Approved detail, What I've learned). */
+.cc-rhead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 14px 16px;
+}
+
+/* Approved: filter chips with search on the right, rows grouped by when. */
+.cc-afl {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.cc-afl button {
+  font: inherit;
+  font-size: 13.5px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-color);
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 6px 12px;
+  min-height: 36px;
+  cursor: pointer;
+}
+.cc-afl button[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.cc-afl button:focus-visible,
+.cc-afl input:focus-visible {
+  outline: 2px solid var(--peri);
+  outline-offset: 2px;
+}
+.cc-afl input {
+  margin-left: auto;
+  font: inherit;
+  font-size: 16px;
+  min-height: 38px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-color);
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 0 12px;
+  width: min(240px, 100%);
+}
+.cc-agrp {
+  display: grid;
+  gap: 8px;
+}
+.cc-agrp > span {
+  font: 500 12px var(--font-mono);
+  color: var(--ink-muted);
+  letter-spacing: 0.02em;
+}
+.cc-arow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface-color);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+  cursor: pointer;
+  min-width: 0;
+}
+.cc-arow:hover {
+  border-color: var(--ink-muted);
+}
+.cc-arow:focus-visible {
+  outline: 2px solid var(--peri);
+  outline-offset: 2px;
+}
+.cc-arow > img,
+.cc-arow > .cc-arow-blank {
+  width: 54px;
+  height: 54px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex: none;
+  background: var(--raised);
+  display: grid;
+  place-items: center;
+  color: var(--ink-muted);
+}
+.cc-arow > div {
+  flex: 1;
+  min-width: 0;
+}
+.cc-arow b {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 15px;
+  font-weight: 600;
+}
+.cc-arow small {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cc-arow-kind {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.cc-aempty {
+  padding: 30px;
+  text-align: center;
+  color: var(--ink-muted);
+  border: 1.5px dashed var(--line);
+  border-radius: 16px;
+}
+.cc-ro {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  line-height: 1.55;
+  background: var(--surface-color);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  color: var(--ink);
+}
+.cc-when {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--ink-muted);
+}
+.cc-when > i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--signal-ok);
+}
+
+/* All done: the stage the pair rushes to, the title and the tally. */
+.cc-done {
+  text-align: center;
+  max-width: 560px;
+  margin: 20px auto 0;
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+}
+.cc-stage {
+  width: 100%;
+  height: 170px;
+}
+@media (max-width: 699px) {
+  .cc-stage {
+    height: 130px;
+  }
+}
+.cc-tally {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.cc-tally span {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--surface-color);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--ink);
+}
+
+/* What I've learned: two columns of cards, rows with a pill and a button. */
+.cc-hgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .cc-hgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.cc-card > h2 > .cc-mono {
+  margin-left: auto;
+  text-decoration: none;
+}
+.cc-vtr > div {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 2px 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.cc-vtr > div:first-child {
+  border-top: 0;
+}
+.cc-vtr span {
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+.cc-vtr b {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+}
+.cc-vrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.cc-rise > .cc-vrow:first-child {
+  border-top: 0;
+}
+.cc-vrow b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.cc-vrow small {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.cc-vrow-off b {
+  text-decoration: line-through;
+  color: var(--ink-muted);
+}
+.cc-vrow-smp {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.cc-vrow-smp p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.cc-vsrc {
+  font: 11px var(--font-mono);
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+.cc-vst {
+  font: 600 12px var(--font-sans);
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.cc-vst-ok {
+  background: color-mix(in srgb, var(--signal-ok) 16%, transparent);
+  color: var(--signal-ok);
+}
+.cc-vst-rest {
+  background: color-mix(in srgb, var(--you) 18%, transparent);
+  color: var(--ink);
+}
+.cc-vst-out {
+  background: transparent;
+  border: 1px solid var(--line);
+}
+.cc-vlog {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.cc-vlog li {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.cc-vlog .cc-mono {
+  font-size: 11px;
+  padding-top: 2px;
+}
+@media (max-width: 560px) {
+  .cc-vrow > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .cc-vtr > div,
+  .cc-vlog li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .cc-vrow-smp {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .cc-vrow-smp .cc-vsrc {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+/* Sign in: one rounder card, a full-width go button. */
+.cc-sgn {
+  display: grid;
+  gap: 22px;
+  justify-items: center;
+  padding: clamp(10px, 6vh, 60px) 0 40px;
+}
+.cc-sgcard {
+  width: min(440px, 100%);
+  background: var(--surface-color);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: clamp(20px, 5vw, 32px);
+  box-shadow: 0 30px 60px -40px rgb(0 0 0 / 0.5);
+  color: var(--ink);
+}
+.cc-sgcard h1 {
+  margin: 16px 0 4px;
+  font: 700 28px/1.1 var(--font-display);
+  letter-spacing: -0.5px;
+}
+.cc-sg-tag {
+  margin: 0;
+  color: var(--ink-muted);
+}
+.cc-sg-note {
+  margin: 10px 0 18px;
+  color: var(--ink-muted);
+  font-size: 14.5px;
+}
+.cc-sgcard label {
+  display: block;
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.cc-sgcard input {
+  width: 100%;
+  font: 16px var(--font-sans);
+  min-height: 48px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 0 14px;
+  background: var(--ground);
+  color: var(--ink);
+}
+.cc-sgcard input:focus-visible {
+  outline: 2px solid var(--peri);
+  outline-offset: 1px;
+}
+.cc-sgcard .cc-b-go {
+  width: 100%;
+  margin-top: 12px;
+  min-height: 48px;
+}
+.cc-sgsent {
+  margin-top: 16px;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  font-size: 14.5px;
+}
+.cc-sgsent p {
+  margin: 0;
+}
+.cc-sgsent p + p {
+  margin-top: 8px;
+  color: var(--ink-muted);
+}
+.cc-sglink {
+  background: none;
+  border: 0;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 8px 0;
+}
+.cc-sgfoot {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  text-align: center;
+  margin: 0;
+}
+
+/* A plain panel, as the prototype's cards: the surface and a hairline, no shadow. */
+.cc-panel {
+  background: var(--surface-color);
+  border: 1px solid var(--line);
+}
 }

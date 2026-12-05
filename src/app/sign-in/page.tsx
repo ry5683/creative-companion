@@ -9,24 +9,24 @@ type Props = { searchParams: Promise<{ error?: string; reason?: string }> };
 export default function SignIn({ searchParams }: Props) {
   return (
     <PageMotion>
-    <main className="mx-auto max-w-md px-4 py-10 sm:py-16">
-      <div className="glass rounded-2xl p-6 sm:p-8">
-        <CompanionMark className="h-14 w-14" draw />
-        <h1 className="mt-4 text-2xl font-medium tracking-tight text-stone-900">Sign in to Creative Companion</h1>
-        <p className="mt-1 text-sm text-stone-600">Right beside you, every shoot.</p>
-        <p className="mt-2 mb-6 text-sm text-stone-600">
-          You&apos;ll get a sign-in link by email; there is no password. Creative Companion is invite-only while it is in trial.
-        </p>
-        <Suspense fallback={<SignInForm />}>
-          <Form searchParams={searchParams} />
-        </Suspense>
-      </div>
-      <p className="mt-6 px-2 text-xs text-stone-500">
-        <Link href="/privacy" transitionTypes={["nav-forward"]} className="underline">
-          How your data is handled
-        </Link>
-      </p>
-    </main>
+      <main className="cc-main">
+        <div className="cc-sgn">
+          <div className="cc-sgcard">
+            <CompanionMark className="h-14 w-14" draw />
+            <h1>Sign in to Creative Companion</h1>
+            <p className="cc-sg-tag">Right beside you, every shoot.</p>
+            <Suspense fallback={<SignInForm />}>
+              <Form searchParams={searchParams} />
+            </Suspense>
+          </div>
+          <p className="cc-sgfoot">
+            <Link href="/privacy" transitionTypes={["nav-forward"]} className="underline underline-offset-2 hover:text-[var(--ink)]">
+              How your data is handled
+            </Link>
+            : only what you export is sent, and nothing posts until you approve it.
+          </p>
+        </div>
+      </main>
     </PageMotion>
   );
 }
