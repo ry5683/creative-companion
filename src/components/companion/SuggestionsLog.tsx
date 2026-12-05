@@ -154,7 +154,14 @@ export function SuggestionsLog({
   };
 
   const applyAfterAll = (entry: Entry) => {
-    if (entry.id === "captions") return setCaptions(entry, true);
+    if (entry.id === "captions") {
+      // Only if there's still a voiceover to caption.
+      if (!latest.current?.reel?.shots.some((shot) => shot.voiceover.trim())) {
+        companionSay("That one doesn't apply any more.", 1800);
+        return;
+      }
+      return setCaptions(entry, true);
+    }
     const now = latest.current ? draftText(latest.current, entry.kind) : null;
     const check = now ? checkParts(now.text, now.options).find((c) => c.id === entry.id) : null;
     unquiet(source, `${entry.kind}:${entry.id}`);

@@ -51,7 +51,7 @@ export function TikTokPreview({
   const knob = useRef<HTMLSpanElement>(null);
   const clock = useRef<HTMLSpanElement>(null);
   const scrubbing = useRef(false);
-  const press = useRef<{ x: number; y: number; moved: boolean; held: boolean; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const press = useRef<{ id: number; x: number; y: number; moved: boolean; held: boolean; timer: ReturnType<typeof setTimeout> } | null>(null);
   // Read inside the animation loop without restarting it.
   const live = useRef({ shots, starts, total, playing, held, onBeat });
   useEffect(() => {
@@ -108,8 +108,9 @@ export function TikTokPreview({
         setBeat(k);
         live.current.onBeat?.(k);
       }
-      // The photo's camera move.
-      const img = screen.current?.querySelector<HTMLImageElement>("img[data-on]");
+      // The photo's camera move, on this beat's photo (set before it fades in).
+      const photo = list[k].photoId;
+      const img = photo ? screen.current?.querySelector<HTMLImageElement>(`img[data-photo="${CSS.escape(photo)}"]`) : null;
       if (img) {
         const move = reduce ? { scale: 1.06, x: 0 } : cameraAt(list[k].camera, u);
         img.style.transform = `translateX(${move.x.toFixed(2)}%) scale(${move.scale.toFixed(4)})`;
@@ -127,8 +128,9 @@ export function TikTokPreview({
 
   if (!shots.length) return null;
   const shot = shots[Math.min(beat, shots.length - 1)];
-  // The first beat shows its own text once you write one, else the hook.
-  const onScreen = beat === 0 ? shot.text || hook : shot.text;
+  // The first beat opens on the hook, with its own text under it when it has some.
+  const onScreen = beat === 0 && hook ? hook : shot.text;
+  const under = beat === 0 && hook ? shot.text : "";
   const handle = author.replace(/\s+/g, "").toLowerCase() || "yourstudio";
 
   const scrubTo = (clientX: number, el: HTMLElement) => {
@@ -145,6 +147,8 @@ export function TikTokPreview({
         className="relative aspect-[9/16] w-full max-w-[17rem] touch-pan-y select-none overflow-hidden rounded-[1.75rem] border-4 border-stone-900 bg-black shadow-[var(--shadow-float)]"
         onPointerDown={(event) => {
           if (event.pointerType === "mouse" && event.button !== 0) return;
+          // One finger at a time: a second tap doesn't take over a hold.
+          if (press.current) return;
           // So letting go outside the preview still ends a hold.
           event.currentTarget.setPointerCapture(event.pointerId);
           const timer = setTimeout(() => {
@@ -153,16 +157,16 @@ export function TikTokPreview({
               setHeld(true);
             }
           }, 260);
-          press.current = { x: event.clientX, y: event.clientY, moved: false, held: false, timer };
+          press.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false, held: false, timer };
         }}
         onPointerMove={(event) => {
           const p = press.current;
-          if (p && Math.hypot(event.clientX - p.x, event.clientY - p.y) > 10) p.moved = true;
+          if (p && p.id === event.pointerId && Math.hypot(event.clientX - p.x, event.clientY - p.y) > 10) p.moved = true;
         }}
         onPointerUp={(event) => {
           const p = press.current;
+          if (!p || p.id !== event.pointerId) return;
           press.current = null;
-          if (!p) return;
           clearTimeout(p.timer);
           const dx = event.clientX - p.x;
           const dy = event.clientY - p.y;
@@ -172,8 +176,9 @@ export function TikTokPreview({
             setPlaying(true);
           } else if (!p.moved) setPlaying((on) => !on);
         }}
-        onPointerCancel={() => {
-          if (press.current) clearTimeout(press.current.timer);
+        onPointerCancel={(event) => {
+          if (press.current?.id !== event.pointerId) return;
+          clearTimeout(press.current.timer);
           press.current = null;
           setHeld(false);
         }}
@@ -186,6 +191,7 @@ export function TikTokPreview({
             alt=""
             draggable={false}
             data-on={id === shot.photoId ? "" : undefined}
+            data-photo={id}
             className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-150 ${id === shot.photoId ? "opacity-100" : "opacity-0"}`}
           />
         ))}
@@ -204,6 +210,11 @@ export function TikTokPreview({
             className="cc-rise pointer-events-none absolute inset-x-4 top-[24%] text-center text-[17px] font-bold leading-snug text-white"
           >
             <span className="box-decoration-clone rounded-md bg-black/55 px-1.5 py-0.5">{onScreen}</span>
+            {under && (
+              <span className="mt-1.5 block text-[14px] font-semibold">
+                <span className="box-decoration-clone rounded-md bg-black/55 px-1.5 py-0.5">{under}</span>
+              </span>
+            )}
           </p>
         )}
         {captions && shot.voiceover && (
@@ -258,8 +269,9 @@ export function TikTokPreview({
         onPointerUp={() => (scrubbing.current = false)}
         onPointerCancel={() => (scrubbing.current = false)}
         onKeyDown={(event) => {
-          if (event.key === "ArrowRight" || event.key === "ArrowUp") step(1);
-          else if (event.key === "ArrowLeft" || event.key === "ArrowDown") step(-1);
+          // A slider: one beat each way, stopping at the ends.
+          if (event.key === "ArrowRight" || event.key === "ArrowUp") seek(starts[Math.min(shots.length - 1, beat + 1)] + 0.001);
+          else if (event.key === "ArrowLeft" || event.key === "ArrowDown") seek(starts[Math.max(0, beat - 1)] + 0.001);
           else if (event.key === "Home") seek(0.001);
           else if (event.key === "End") seek(starts[starts.length - 1] + 0.001);
           else return;
