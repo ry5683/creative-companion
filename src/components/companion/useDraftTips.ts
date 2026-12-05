@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { announceNow } from "@/lib/companion/announce";
 import { bornSoon } from "@/lib/companion/born";
 import { checkParts, fixEverything, PART_JOIN, type PartOptions } from "@/lib/companion/checks";
 import { companionReact, companionSay } from "@/lib/companion/store";
@@ -258,6 +259,7 @@ export function holdApproval(project: Project, kind: OutputKind, edit: Workspace
     { announce: true },
   );
   companionReact("flag");
+  announceNow(`Not approved yet. There's still a typo. ${typo.say} ${typo.text} Your companion's note has ${typo.button} and Approve anyway.`);
   return true;
 }
 
