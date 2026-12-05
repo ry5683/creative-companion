@@ -435,6 +435,22 @@ export function withoutProjects(learning: CreatorLearning, removed: Set<string>)
     if (p.strength === "established" && shoots - against < 3) p.strength = "tentative";
     return [p];
   });
+  // Tone answers on those shoots go too: counts come from what's left, and a
+  // settled tone whose evidence is gone (its preference dropped) is unsettled.
+  for (const state of Object.values(next.tones ?? {})) {
+    if (!state) continue;
+    const gone = state.offered.filter((o) => removed.has(o.projectId));
+    if (gone.length === 0 && !state.likedOn.some((id) => removed.has(id))) continue;
+    state.offered = state.offered.filter((o) => !removed.has(o.projectId));
+    state.likedOn = state.likedOn.filter((id) => !removed.has(id));
+    state.liked = state.likedOn.length;
+    state.passed = Math.max(0, state.passed - gone.filter((o) => o.answer === "no").length);
+    // Settling took yes on three shoots: with fewer left, it isn't settled any more.
+    if (state.settled && state.likedOn.length < 3) {
+      next.preferences = next.preferences.filter((p) => p.id !== state.settled);
+      state.settled = undefined;
+    }
+  }
   return next;
 }
 
@@ -443,6 +459,7 @@ export function mentionedProjects(learning: CreatorLearning): Set<string> {
   const ids = new Set<string>();
   for (const event of learning.events) if (event.projectId) ids.add(event.projectId);
   for (const p of learning.preferences) for (const e of p.evidence) if (e.projectId) ids.add(e.projectId);
+  for (const t of Object.values(learning.tones ?? {})) for (const o of t?.offered ?? []) ids.add(o.projectId);
   return ids;
 }
 
@@ -453,6 +470,7 @@ export async function forgetProjects(creatorId: string, projectIds: Set<string>)
     const next = withoutProjects(learning, projectIds);
     learning.events = next.events;
     learning.preferences = next.preferences;
+    learning.tones = next.tones;
   });
 }
 

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { creatorOf } from "./creators";
 import { badRequest } from "./errors";
 import { getLearning, updateLearning } from "./learning";
-import { getProject } from "./store";
+import { getProject, updateProject } from "./store";
 import type { CreatorLearning, DraftKind, Preference, Project, SaidSample, ToneId, ToneState } from "./types";
 
 /**
@@ -102,12 +102,37 @@ export function shootClock(learning: CreatorLearning): number {
   return new Set(learning.events.map((e) => e.projectId).filter(Boolean)).size;
 }
 
+/** Words that turn a mention around ("not warmer", "don't make it so playful", "less of a story"). */
+const NEGATION = /\b(?:not|no|never|don'?t|doesn'?t|isn'?t|stop|less|without|too|nothing|avoid|instead of)\b(?:\W+\w+){0,3}\W*$/i;
+
+/** Whether your words ask for this tone: a mention that isn't negated just before it. */
+export function asksFor(text: string, tone: Tone): boolean {
+  const words = new RegExp(tone.words.source, "gi");
+  for (const m of text.matchAll(words)) {
+    const before = text.slice(Math.max(0, m.index - 40), m.index).split(/[.!?;\n]/).pop() ?? "";
+    if (!NEGATION.test(before)) return true;
+  }
+  return false;
+}
+
 /** Times your own words leaned toward a tone since a moment (feedback you typed or said, and Teach me). */
 export function driftToward(learning: CreatorLearning, tone: Tone, since?: string): number {
   const after = (at: string) => !since || at > since;
-  const fromFeedback = learning.events.filter((e) => e.text && after(e.at) && e.verdict !== "approve" && tone.words.test(e.text)).length;
-  const fromSaid = (learning.said ?? []).filter((s) => after(s.at) && tone.words.test(s.text)).length;
+  const fromFeedback = learning.events.filter((e) => e.text && after(e.at) && e.verdict !== "approve" && asksFor(e.text, tone)).length;
+  const fromSaid = (learning.said ?? []).filter((s) => after(s.at) && asksFor(s.text, tone)).length;
   return fromFeedback + fromSaid;
+}
+
+/**
+ * A settled tone only counts while its preference is in use. If you stopped
+ * using it or forgot it on the learning page, the tone is treated as retired
+ * from that moment: offered again only if your own words lean back toward it.
+ */
+export function toneNow(learning: CreatorLearning, s: ToneState): ToneState {
+  if (!s.settled) return s;
+  const linked = learning.preferences.find((p) => p.id === s.settled);
+  if (linked && linked.status !== "retired") return s;
+  return { ...s, settled: undefined, retired: true, likedOn: [], streak: 0, restUntil: 0, passedAt: linked?.updatedAt ?? s.passedAt };
 }
 
 export type ToneStatus = "new" | "liked" | "resting" | "retired" | "off" | "settled";
@@ -125,7 +150,7 @@ export interface ToneView {
 export function toneViews(learning: CreatorLearning): ToneView[] {
   const clock = shootClock(learning);
   return TONES.map((tone) => {
-    const s = learning.tones?.[tone.id] ?? blank();
+    const s = toneNow(learning, learning.tones?.[tone.id] ?? blank());
     const status: ToneStatus = s.off
       ? "off"
       : s.settled
@@ -166,7 +191,7 @@ export function pickTones(learning: CreatorLearning, project: Project): ToneOffe
 
   const candidates: { tone: Tone; kind: DraftKind; score: number; why?: string }[] = [];
   for (const tone of TONES) {
-    const s = learning.tones?.[tone.id] ?? blank();
+    const s = toneNow(learning, learning.tones?.[tone.id] ?? blank());
     if (s.off || s.settled || here.some((o) => o.tone.id === tone.id)) continue;
     let why: string | undefined;
     if (s.retired || s.restUntil > clock) {
@@ -218,21 +243,37 @@ export async function offerTones(projectId: string): Promise<ToneOffer[]> {
 
 const TARGET_WORDS: Partial<Record<DraftKind, string>> = { carousel: "Instagram captions", blog: "blog posts", reel: "TikTok scripts" };
 
-/** Yes or Not now to a tone on this shoot. Yes on a third shoot settles it. */
-export async function answerTone(projectId: string, toneId: unknown, kindIn: unknown, answer: unknown): Promise<{ status: ToneStatus; settled: Preference | null }> {
+/**
+ * Yes or Not now to a tone on this shoot. Yes on a third shoot settles it.
+ * Yes also leaves the tone's instruction on that draft, so the page's
+ * revision writes it that way. It's the companion's suggestion, not your
+ * own words, so it never counts toward habits or your voice drifting; only
+ * this (three shoots of yes) settles a tone. Answering the same offer again
+ * changes nothing.
+ */
+export async function answerTone(
+  projectId: string,
+  toneId: unknown,
+  kindIn: unknown,
+  answer: unknown,
+): Promise<{ project: Project; status: ToneStatus; settled: Preference | null }> {
   const tone = toneById(toneId);
   if (!tone) throw badRequest("Unknown tone.");
   if (answer !== "yes" && answer !== "no") throw badRequest("Answer yes or no.");
   const said: "yes" | "no" = answer;
   const kind = OFFERED_ON.find((k) => k === kindIn);
   if (!kind) throw badRequest("Unknown draft type.");
-  const project = await getProject(projectId);
-  return updateLearning(creatorOf(project), (learning) => {
+  const before = await getProject(projectId);
+  if (!before[kind]) throw badRequest("Generate this draft first.");
+  const result = await updateLearning(creatorOf(before), (learning) => {
     learning.tones = learning.tones ?? {};
-    const s = (learning.tones[tone.id] = learning.tones[tone.id] ?? blank());
+    const s = (learning.tones[tone.id] = toneNow(learning, learning.tones[tone.id] ?? blank()));
     const at = new Date().toISOString();
     let settled: Preference | null = null;
+    const status = () => toneViews(learning).find((v) => v.id === tone.id)!.status;
     const made = s.offered.find((o) => o.projectId === projectId);
+    // Already answered on this shoot: count it once.
+    if (made?.answer) return { status: status(), settled, fresh: false };
     if (made) made.answer = said;
     else s.offered = [...s.offered, { projectId, kind, answer: said }].slice(-50);
     if (said === "yes") {
@@ -266,8 +307,19 @@ export async function answerTone(projectId: string, toneId: unknown, kindIn: unk
       if (s.streak >= RETIRE_AFTER) s.retired = true;
       else s.restUntil = shootClock(learning) + (s.streak === 1 ? 2 : 4);
     }
-    return { status: toneViews(learning).find((v) => v.id === tone.id)!.status, settled };
+    return { status: status(), settled, fresh: true };
   });
+  const project =
+    said === "yes"
+      ? await updateProject(projectId, (current) => {
+          current.instructions = current.instructions ?? [];
+          const waiting = current.instructions.some((i) => i.scope === "draft" && i.kind === kind && !i.usedAt && i.text === tone.instruction);
+          if (!waiting) {
+            current.instructions.push({ id: randomUUID(), scope: "draft", kind, text: tone.instruction, source: "conversation", createdAt: new Date().toISOString() });
+          }
+        })
+      : before;
+  return { project, status: result.status, settled: result.settled };
 }
 
 /** From the learning page: offer it again, or never. */
@@ -280,6 +332,7 @@ export async function setTone(creatorId: string, toneId: unknown, action: unknow
     const s = (learning.tones[tone.id] = learning.tones[tone.id] ?? blank());
     if (action === "off") s.off = true;
     else {
+      Object.assign(s, toneNow(learning, s));
       s.off = false;
       s.retired = false;
       s.streak = 0;
@@ -326,7 +379,18 @@ export async function teachVoice(creatorId: string, textIn: unknown, howIn: unkn
     const rules: Preference[] = [];
     for (const rule of rulesIn(text)) {
       const existing = learning.preferences.find((p) => p.status !== "retired" && p.text.toLowerCase() === rule.toLowerCase());
-      if (existing) continue;
+      if (existing) {
+        // Said straight out now: it's yours, for all writing, from here on.
+        const changed = existing.origin !== "explicit" || existing.strength !== "established" || existing.appliesTo !== "all";
+        existing.origin = "explicit";
+        existing.strength = "established";
+        existing.status = "active";
+        existing.appliesTo = "all";
+        existing.evidence.push({ eventId: said.id, at, projectId: "", type: "stated", text });
+        existing.updatedAt = at;
+        if (changed) rules.push(existing);
+        continue;
+      }
       const preference: Preference = {
         id: randomUUID(),
         text: rule,

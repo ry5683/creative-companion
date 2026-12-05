@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import { companionReact, companionSay } from "@/lib/companion/store";
 import type { Preference, SaidSample } from "@/lib/types";
 import { Button, GrowingTextarea, inputClass } from "./ui";
+import { useDialogFocus } from "./useDialogFocus";
 import { usePresence } from "./usePresence";
 import { VoiceNote } from "./VoiceNote";
 
@@ -40,6 +41,8 @@ function TeachDialog({ open, onClose, creatorId, onTaught }: { open: boolean; on
   const [learned, setLearned] = useState<Preference[] | null>(null);
   const [provider, setProvider] = useState<string | null>(null);
   const presence = usePresence(open, 280);
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(open && presence.mounted, box);
 
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -90,7 +93,7 @@ function TeachDialog({ open, onClose, creatorId, onTaught }: { open: boolean; on
       aria-labelledby="teach-title"
     >
       <button type="button" aria-label="Close" className={`absolute inset-0 bg-black/30 ${leaving ? "cc-shade-out" : "cc-shade-in"}`} onClick={onClose} />
-      <div className={`${leaving ? "cc-sink" : "cc-rise"} relative w-full max-w-md rounded-2xl bg-surface p-4 shadow-[var(--shadow-float)] sm:p-5`}>
+      <div ref={box} tabIndex={-1} className={`${leaving ? "cc-sink" : "cc-rise"} relative w-full outline-none max-w-md rounded-2xl bg-surface p-4 shadow-[var(--shadow-float)] sm:p-5`}>
         <h2 id="teach-title" className="font-display text-lg font-bold text-stone-900">
           Teach me your voice
         </h2>
@@ -131,6 +134,7 @@ function TeachDialog({ open, onClose, creatorId, onTaught }: { open: boolean; on
             <GrowingTextarea
               className={`${inputClass} mt-3 min-h-28`}
               aria-label="What you'd say"
+              data-autofocus
               placeholder="Type here, or use the mic."
               value={text}
               maxLength={2000}

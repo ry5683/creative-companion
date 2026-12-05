@@ -161,7 +161,7 @@ export function LearningView() {
         </p>
       )}
 
-      <VoiceCard creatorId={creatorId} onChange={load} />
+      <VoiceCard creatorId={creatorId} onChange={load} preferences={data.preferences} />
 
       <Card title="Preferences">
         {active.length === 0 ? (
@@ -203,17 +203,18 @@ const TONE_STATUS: Record<ToneView["status"], (t: ToneView) => string> = {
 };
 
 /** How you sound: what you've taught him, and where each tone he offers stands. */
-function VoiceCard({ creatorId, onChange }: { creatorId: string; onChange: () => Promise<void> }) {
+function VoiceCard({ creatorId, onChange, preferences }: { creatorId: string; onChange: () => Promise<void>; preferences: Preference[] }) {
   const [voice, setVoice] = useState<{ tones: ToneView[]; said: SaidSample[] } | null>(null);
   const url = `/api/creators/${encodeURIComponent(creatorId)}/voice`;
   const load = useCallback(async () => {
     setVoice(await api<{ tones: ToneView[]; said: SaidSample[] }>(url).catch(() => null));
   }, [url]);
   useEffect(() => {
-    // Loading on mount is the point of this card.
+    // Loading on mount is the point of this card, and again when a preference
+    // changes (stopping or forgetting a settled tone's preference unsettles it).
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
-  }, [load]);
+  }, [load, preferences]);
   if (!voice) return null;
   return (
     <Card title="Your voice" aside={<TeachVoice creatorId={creatorId} onTaught={() => void Promise.all([load(), onChange()])} />}>

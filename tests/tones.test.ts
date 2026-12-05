@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { MockProvider } from "@/lib/ai/mock";
-import { buildSaidSection, getLearning, recordFeedback } from "@/lib/learning";
+import { buildSaidSection, getLearning, recordFeedback, updateLearning } from "@/lib/learning";
 import { applyPatch, generateDraft } from "@/lib/service";
 import { addPhoto, createProject } from "@/lib/store";
-import { answerTone, offerTones, pickTones, rulesIn, setTone, teachVoice, toneViews } from "@/lib/tones";
+import { deleteProjectCompletely } from "@/lib/deletion";
+import { answerTone, asksFor, offerTones, pickTones, rulesIn, setTone, teachVoice, toneById, toneViews } from "@/lib/tones";
 import type { CreatorLearning, Project } from "@/lib/types";
 import { PHOTO_BYTES, useTempDataDir } from "./helpers";
 
@@ -90,6 +91,49 @@ describe("tone offers", () => {
     expect(learning.preferences.some((p) => p.text === settledText && p.strength === "established")).toBe(true);
   });
 
+  it("counts an answered offer once, and leaves the tone's instruction on the draft", async () => {
+    const p = await shoot("Twice");
+    const r = await answerTone(p.id, "warmer", "blog", "yes");
+    expect(r.project.instructions?.filter((i) => i.kind === "blog" && !i.usedAt).length).toBe(1);
+    await answerTone(p.id, "warmer", "blog", "yes");
+    await answerTone(p.id, "warmer", "blog", "no");
+    const s = (await getLearning("studio")).tones?.warmer;
+    expect(s?.liked).toBe(1);
+    expect(s?.passed).toBe(0);
+    // The companion's suggestion isn't your own feedback: no events, no habit.
+    const learning = await getLearning("studio");
+    expect(learning.events.some((e) => /warmer/i.test(e.text))).toBe(false);
+  });
+
+  it("unsettles a tone when its preference is stopped, and forgets deleted shoots", async () => {
+    const ids: string[] = [];
+    for (const name of ["A", "B", "C"]) {
+      const p = await shoot(name);
+      ids.push(p.id);
+      await answerTone(p.id, "warmer", "blog", "yes");
+    }
+    let learning = await getLearning("studio");
+    const s = learning.tones!.warmer!;
+    const pref = learning.preferences.find((x) => x.id === s.settled)!;
+    pref.status = "retired";
+    expect(toneViews(learning).find((t) => t.id === "warmer")?.status).toBe("retired");
+    pref.status = "active";
+
+    await deleteProjectCompletely(ids[0]);
+    learning = await getLearning("studio");
+    expect(learning.tones?.warmer?.likedOn).toEqual(ids.slice(1));
+    expect(learning.tones?.warmer?.settled).toBeUndefined();
+    expect(learning.preferences.some((x) => x.id === pref.id)).toBe(false);
+  });
+
+  it("doesn't count a negated mention as asking for a tone", () => {
+    const warmer = toneById("warmer")!;
+    expect(asksFor("Do not make it warmer.", warmer)).toBe(false);
+    expect(asksFor("not so warm please", warmer)).toBe(false);
+    expect(asksFor("Can it be a bit warmer?", warmer)).toBe(true);
+    expect(asksFor("No hashtags. Make it warmer.", warmer)).toBe(true);
+  });
+
   it("never offers a tone you turned off", async () => {
     for (const t of ["punchier", "warmer", "story", "playful", "lens"]) await setTone("studio", t, "off");
     const p = await shoot("Off");
@@ -108,5 +152,21 @@ describe("Teach me", () => {
     expect(learning.said?.[0].how).toBe("said");
     expect(buildSaidSection(learning)).toContain("the best part was the rain");
     expect(buildSaidSection({ preferences: [], events: [] })).toBe("");
+  });
+
+  it("promotes a matching habit to a rule you stated, for all writing", async () => {
+    await teachVoice("studio", "Keep it short.", "typed");
+    let learning = await getLearning("studio");
+    const pref = learning.preferences[0];
+    expect(pref.text).toBe("Keep it short.");
+    await updateLearning("studio", (l) => {
+      Object.assign(l.preferences[0], { origin: "inferred", strength: "tentative", appliesTo: "carousel" });
+    });
+    const r = await teachVoice("studio", "I like it short, always.", "typed");
+    expect(r.rules.map((p) => p.text)).toEqual(["Keep it short."]);
+    learning = await getLearning("studio");
+    expect(learning.preferences.length).toBe(1);
+    expect(learning.preferences[0]).toMatchObject({ origin: "explicit", strength: "established", appliesTo: "all" });
+    expect(learning.preferences[0].evidence.length).toBe(2);
   });
 });
