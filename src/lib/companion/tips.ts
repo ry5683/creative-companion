@@ -37,6 +37,8 @@ export type Tip = {
   actions: TipAction[];
   /** Only its own actions: no Not now or Shoo (a one-off question, like the approve warning). */
   only?: boolean;
+  /** Told when you pass on it with Not now, or Shoo the lot (for the suggestions log). */
+  onQuiet?: (how: "notnow" | "shooed") => void;
 };
 
 /** One button that fixes every finding in a source at once. */
@@ -146,6 +148,7 @@ export function nextTip(): void {
 /** "Not now": this one stays quiet; the next one, if any, shows. */
 export function notNow(source: string, id: string): void {
   muted.add(`${source}:${id}`);
+  state.lists[source]?.find((tip) => tip.id === id)?.onQuiet?.("notnow");
   const lists = { ...state.lists };
   const left = (lists[source] ?? []).filter((tip) => tip.id !== id);
   if (left.length) lists[source] = left;
@@ -171,9 +174,20 @@ export function forgetSource(source: string): void {
   shooed.delete(source);
 }
 
+/** "Use it after all" from the log: this one may come up again. */
+export function unquiet(source: string, id: string): void {
+  muted.delete(`${source}:${id}`);
+}
+
+/** Quiet on one tip without the Not now reaction (undone from the log, so it doesn't come straight back). */
+export function quiet(source: string, id: string): void {
+  muted.add(`${source}:${id}`);
+}
+
 /** "Shoo": quiet on everything from this source until the page reloads. */
 export function shoo(source: string): void {
   shooed.add(source);
+  for (const tip of state.lists[source] ?? []) tip.onQuiet?.("shooed");
   const lists = { ...state.lists };
   delete lists[source];
   const fixAll = { ...state.fixAll };

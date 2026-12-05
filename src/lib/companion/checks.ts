@@ -349,10 +349,14 @@ export function checkParts(text: string, options: PartOptions = {}): Check[] {
  * Fix all: fixes one finding at a time and checks again, since one fix can
  * change what the next one finds (taking out "Buy now!" can leave stray
  * spaces). `keep` picks which findings may be fixed. Returns the text and
- * what was fixed, in order.
+ * each fix with the text before and after it, in order.
  */
-export function fixEverything(text: string, keep: (check: Check) => boolean = () => true, options: PartOptions = {}): { text: string; fixed: Check[] } {
-  const fixed: Check[] = [];
+export function fixEverything(
+  text: string,
+  keep: (check: Check) => boolean = () => true,
+  options: PartOptions = {},
+): { text: string; fixed: Check[]; steps: { check: Check; before: string; after: string }[] } {
+  const steps: { check: Check; before: string; after: string }[] = [];
   const skip = new Set<string>();
   // Every text seen so far: two fixes undoing each other would go round forever.
   const seen = new Set<string>([text]);
@@ -367,8 +371,155 @@ export function fixEverything(text: string, keep: (check: Check) => boolean = ()
       continue;
     }
     seen.add(after);
+    steps.push({ check: next, before: out, after });
     out = after;
-    fixed.push(next);
   }
-  return { text: out, fixed };
+  return { text: out, fixed: steps.map((s) => s.check), steps };
+}
+
+/** The family a finding belongs to ("typo:expresso" is a spelling fix), for "Stop suggesting this". */
+export function familyOf(checkId: string): string {
+  return checkId.split(":")[0];
+}
+
+/** What each family is called in the suggestions log and in settings. */
+export const FAMILY_NAMES: Record<string, string> = {
+  typo: "Spelling fixes",
+  twice: "Doubled words",
+  spaces: "Stray spaces",
+  lowercase: "Capital letters at the start of sentences",
+  "missing-space": "Missing spaces",
+  exclamations: "Too many exclamation marks",
+  salesy: "Salesy phrases",
+  hashtags: "Too many hashtags",
+};
+
+/** Words and the runs between them, so matching never splits a word. */
+function tokens(text: string): string[] {
+  return text.match(/[\p{L}\p{N}']+|[^\p{L}\p{N}']+/gu) ?? [];
+}
+
+type Hunk = { at: number; removed: string[]; added: string[]; end: number };
+
+/** Where `after` differs from `before`, token by token (a fix changes a few words). */
+function hunks(beforeAll: string[], afterAll: string[]): Hunk[] | null {
+  // Same start and end are left out, so a long blog post compares only the middle that changed.
+  let p = 0;
+  while (p < beforeAll.length && p < afterAll.length && beforeAll[p] === afterAll[p]) p++;
+  let q = 0;
+  while (q < beforeAll.length - p && q < afterAll.length - p && beforeAll[beforeAll.length - 1 - q] === afterAll[afterAll.length - 1 - q]) q++;
+  const before = beforeAll.slice(p, beforeAll.length - q);
+  const after = afterAll.slice(p, afterAll.length - q);
+  return middleHunks(before, after)?.map((h) => ({ ...h, at: h.at + p, end: h.end + p })) ?? null;
+}
+
+function middleHunks(before: string[], after: string[]): Hunk[] | null {
+  const n = before.length;
+  const m = after.length;
+  // Far apart changes in a very long post: too big to compare here.
+  if (n * m > 4_000_000) return null;
+  // Longest common subsequence, from the end.
+  const lcs: Uint16Array[] = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      lcs[i][j] = before[i] === after[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+    }
+  }
+  const out: Hunk[] = [];
+  let i = 0;
+  let j = 0;
+  let open: Hunk | null = null;
+  const close = () => {
+    if (open) {
+      open.end = j;
+      out.push(open);
+      open = null;
+    }
+  };
+  while (i < n || j < m) {
+    if (i < n && j < m && before[i] === after[j]) {
+      close();
+      i++;
+      j++;
+    } else if (j < m && (i === n || lcs[i][j + 1] >= lcs[i + 1][j])) {
+      open ??= { at: j, removed: [], added: [], end: j };
+      open.added.push(after[j++]);
+    } else {
+      open ??= { at: j, removed: [], added: [], end: j };
+      open.removed.push(before[i++]);
+    }
+  }
+  close();
+  return out;
+}
+
+/** Every place `needle` appears in `hay`, as whole tokens. */
+function findAll(hay: string[], needle: string[]): number[] {
+  const found: number[] = [];
+  for (let k = 0; k + needle.length <= hay.length; k++) {
+    let ok = true;
+    for (let t = 0; t < needle.length && ok; t++) ok = hay[k + t] === needle[t];
+    if (ok) found.push(k);
+  }
+  return found;
+}
+
+/**
+ * Takes one change back out of text that may have been edited since. Each
+ * part he changed (a fix can change a word in several places) is found by
+ * itself with the words around it as he left them, and swapped back; edits
+ * between the parts are kept. Null when any part can't be found exactly
+ * once: then the change is gone, and nothing else gets touched.
+ */
+export function undoChange(current: string, before: string, after: string): string | null {
+  if (current === after) return before;
+  const b = tokens(before);
+  const a = tokens(after);
+  const c = tokens(current);
+  const swaps: { from: number; to: number; put: string[] }[] = [];
+  const isWord = (t: string) => /[\p{L}\p{N}]/u.test(t);
+  const changes = hunks(b, a);
+  if (!changes?.length) return null;
+  for (const h of changes) {
+    // If the words he put in now show up a different number of times than
+    // he left them, one was edited away or written anew, and an anchor can
+    // land on the wrong one ("hot espresso" written since). Leave it be.
+    const put = h.added.filter(isWord);
+    if (put.length && findAll(c, h.added).length !== findAll(a, h.added).length) return null;
+    let placed: { from: number; to: number } | null = null;
+    // The fewest words around it, as he left them, that pin it to one place.
+    // The same word somewhere else, or in a sentence written since, is not
+    // the one he changed, so it always needs a neighbor as he left it: a
+    // word on one side (or the start or end of the text), and for a
+    // removal a word on each side, so nothing lands somewhere new.
+    search: for (let total = 0; total <= 12; total++) {
+      for (let l = 0; l <= total; l++) {
+        const r = total - l;
+        if (h.at - l < 0 || h.end + r > a.length) continue;
+        const left = a.slice(h.at - l, h.at);
+        const right = a.slice(h.end, h.end + r);
+        const leftOk = left.some(isWord) || h.at - l === 0;
+        const rightOk = right.some(isWord) || h.end + r === a.length;
+        const anchored = h.added.some(isWord) ? leftOk || rightOk : leftOk && rightOk;
+        if (!anchored) continue;
+        const needle = [...left, ...h.added, ...right];
+        // The start or end of the text only counts if it's still the start or end.
+        const at = findAll(c, needle).filter(
+          (k) => (left.some(isWord) || h.at - l !== 0 || k === 0) && (right.some(isWord) || h.end + r !== a.length || k + needle.length === c.length),
+        );
+        if (at.length === 1) {
+          placed = { from: at[0] + l, to: at[0] + l + h.added.length };
+          break search;
+        }
+      }
+    }
+    if (!placed) return null;
+    swaps.push({ ...placed, put: h.removed });
+  }
+  // Right to left, so earlier places stay put.
+  swaps.sort((x, y) => y.from - x.from);
+  for (let k = 1; k < swaps.length; k++) if (swaps[k].to > swaps[k - 1].from) return null;
+  const out = [...c];
+  for (const s of swaps) out.splice(s.from, s.to - s.from, ...s.put);
+  return out.join("");
 }
