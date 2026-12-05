@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readCaptions, readFocus, readFrame } from "./postFrame";
 import { readBeatExtras, splitOldCover } from "./beats";
 import { AppError, badRequest } from "./errors";
 import { getProvider, type AIImage, type AIProvider } from "./ai/provider";
@@ -304,11 +305,15 @@ export async function generateDraft(
       current.narrative = { ...meta, generated: { text: joined, paragraphs }, text: joined };
     } else if (kind === "carousel") {
       const content = parseCarousel(project, raw);
+      // A rewrite keeps how the photos are framed: that is the photographer's choice, not the words.
+      const kept = current.carousel;
       current.carousel = {
         ...meta,
         ...structuredClone(content),
         generated: content,
         narrativeSnapshot: narrative,
+        ...(kept?.frame ? { frame: kept.frame } : {}),
+        ...(kept?.focus ? { focus: kept.focus } : {}),
       };
     } else if (kind === "reel") {
       const content = parseReel(project, raw);
@@ -500,7 +505,24 @@ async function applyPatchOnly(projectId: string, patch: ProjectPatch): Promise<P
       const draft = project.carousel;
       if (!draft) throw badRequest("Generate the carousel first.");
       const change = asRecord(patch.carousel);
-      const before = JSON.stringify([draft.concept, draft.slides, draft.postCaption]);
+      const shape = () => JSON.stringify([draft.concept, draft.slides, draft.postCaption, draft.frame, draft.focus, draft.captions]);
+      const before = shape();
+      if (change.frame !== undefined) {
+        // An unknown frame is ignored; portrait is the default, so it isn't stored.
+        const frame = readFrame(change.frame);
+        if (frame === "portrait") delete draft.frame;
+        else if (frame) draft.frame = frame;
+      }
+      if (change.focus !== undefined) {
+        const focus = readFocus(change.focus, project.photos.map((p) => p.id));
+        if (Object.keys(focus).length) draft.focus = focus;
+        else delete draft.focus;
+      }
+      if (change.captions !== undefined) {
+        const captions = readCaptions(change.captions);
+        if (Object.keys(captions).length) draft.captions = captions;
+        else delete draft.captions;
+      }
       if (change.concept !== undefined) draft.concept = text(change.concept, 1000);
       if (change.postCaption !== undefined) draft.postCaption = text(change.postCaption, 4000);
       if (change.slides !== undefined) {
@@ -513,7 +535,7 @@ async function applyPatchOnly(projectId: string, patch: ProjectPatch): Promise<P
           return { photoId, caption: text(entry.caption, 600) };
         });
       }
-      if (before !== JSON.stringify([draft.concept, draft.slides, draft.postCaption])) {
+      if (before !== shape()) {
         draft.approved = false;
       }
       if (change.approved !== undefined) draft.approved = change.approved === true;

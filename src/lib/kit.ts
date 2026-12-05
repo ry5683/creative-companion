@@ -5,7 +5,8 @@
  */
 import { coverPhotoOf, coverWords, isCamera, isRole } from "./beats";
 import { cleanPlatforms, type Platform } from "./platforms";
-import type { BeatRole, CameraMove, Project } from "./types";
+import { readCaptions, readFrame } from "./postFrame";
+import type { BeatRole, CameraMove, PhotoFocus, PostFrame, Project } from "./types";
 
 /** How long a kit link works. */
 export const KIT_HOURS = 48;
@@ -19,6 +20,12 @@ export interface PostKit {
   /** Links to the post's photos, in posting order. They expire with the kit. */
   photos: string[];
   expiresAt: string;
+  /** How the photos are cropped before they go to the app. Missing in older kits: portrait, centered. */
+  frame?: PostFrame;
+  /** Where each photo is cropped, in the same order as `photos`. */
+  focus?: PhotoFocus[];
+  /** Words of its own for a platform, where the main caption doesn't fit. */
+  captions?: Partial<Record<Platform, string>>;
   /** The reel, when written: its photos in shot order, caption, and what to say over each shot. */
   reel?: KitReel;
   /** The blog post, when written, to copy into the website. */
@@ -116,6 +123,16 @@ export function parseKit(value: unknown, photoOrigin: string): PostKit | null {
     const b = kit.blog as Record<string, unknown>;
     blog = { title: str(b.title, 300), body: str(b.body, 20000) };
   }
+  const frame = readFrame(kit.frame);
+  let focus: PhotoFocus[] | undefined;
+  if (Array.isArray(kit.focus) && kit.focus.length === kit.photos.length) {
+    focus = kit.focus.slice(0, 20).map((f) => {
+      const r = (typeof f === "object" && f !== null ? f : {}) as Record<string, unknown>;
+      const at = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0.5);
+      return { x: at(r.x), y: at(r.y) };
+    });
+  }
+  const captions = readCaptions(kit.captions);
   return {
     v: 1,
     name: kit.name.slice(0, 200),
@@ -123,8 +140,22 @@ export function parseKit(value: unknown, photoOrigin: string): PostKit | null {
     platforms: cleanPlatforms(kit.platforms),
     photos: photos.slice(0, 20),
     expiresAt: kit.expiresAt,
+    ...(frame ? { frame } : {}),
+    ...(focus ? { focus } : {}),
+    ...(Object.keys(captions).length ? { captions } : {}),
     ...(reel ? { reel } : {}),
     ...(blog ? { blog } : {}),
+  };
+}
+
+/** How the post's photos are framed and its per-platform words, for a kit whose photos follow `photoIds`. */
+export function kitFraming(project: Project, photoIds: string[]): Pick<PostKit, "frame" | "focus" | "captions"> {
+  const c = project.carousel;
+  if (!c) return {};
+  return {
+    ...(c.frame ? { frame: c.frame } : {}),
+    ...(c.focus && photoIds.some((id) => c.focus![id]) ? { focus: photoIds.map((id) => c.focus![id] ?? { x: 0.5, y: 0.5 }) } : {}),
+    ...(c.captions && Object.keys(c.captions).length ? { captions: { ...c.captions } } : {}),
   };
 }
 
