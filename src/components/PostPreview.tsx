@@ -2,6 +2,7 @@
 
 import { ViewTransition, addTransitionType, startTransition, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, jsonRequest } from "@/lib/client";
+import { notePlatforms } from "@/lib/companion/readContext";
 import { PLATFORMS, PLATFORM_RULES, foldCaption, platformWarnings, type Platform } from "@/lib/platforms";
 import { Collapsible } from "./brand";
 import { ChevronLeftIcon } from "./icons";
@@ -73,6 +74,10 @@ export function PostPreview({
     };
   }, []);
 
+  // The companion checks the caption fits the platforms you post to.
+  useEffect(() => {
+    if (platforms) notePlatforms(platforms);
+  }, [platforms]);
   const index = platforms ? Math.max(0, platforms.indexOf(active)) : 0;
   const current = platforms ? platforms[index] : active;
   return <PostPreviewBody {...{ caption, photoIds, photoSrc, author, onPlatform, platforms, setPlatforms, index, current, setActive, saveError, setSaveError, choosing, setChoosing, view, setView }} />;

@@ -1,8 +1,15 @@
+import { isBritishFor, type Speller } from "./spell";
+
 /**
- * What the companion notices in a draft's text: typos, the same word twice,
- * stray or missing spaces, a sentence that starts lowercase, a pile of
- * exclamation marks, salesy phrases, and more than 5 hashtags. Ported from
- * the prototype's live checks (v40 `checks()`).
+ * What the companion notices in a draft's text. Spelling and grammar first
+ * (kind "typo": these hold an approval once): common typos, words the
+ * dictionary doesn't know (lib/companion/spell.ts) and British spellings,
+ * slips like "could of" or "a apple", a lone "i", doubled punctuation, the
+ * same word twice, stray or missing spaces, a sentence that starts
+ * lowercase. Then style (kind "tone"): a throat-clearing opening ("So,"),
+ * wordy phrases, a pile of exclamation marks, salesy phrases, repeated or
+ * spammy hashtags, more than 5 hashtags, and a post too long for a
+ * platform you post to. Started from the prototype's live checks (v40 `checks()`).
  *
  * Each finding can fix itself: `fix(text)` returns the text with it fixed.
  * `mark` is the exact words it's about, so the page can underline them and
@@ -24,6 +31,26 @@ export interface Check {
   /** The button that fixes it. */
   button: string;
   fix: (text: string) => string;
+  /** A word the dictionary doesn't know: he offers to add it to your words. */
+  word?: string;
+}
+
+/** How one field is read. */
+export interface FieldOptions {
+  /** A reel's script line: may start lowercase, may be all lowercase on purpose. */
+  script?: boolean;
+  /** The social post's caption: checked against your platforms' length limits. */
+  post?: boolean;
+}
+
+/** What he knows beyond the text itself. Everything is optional. */
+export interface CheckContext {
+  /** The dictionary, once it has loaded. Without it only the common typos are caught. */
+  speller?: Speller | null;
+  /** Words to leave alone, lowercase: yours (Add to my words) and this shoot's names. */
+  known?: ReadonlySet<string>;
+  /** The strictest length limit among the platforms you post to. */
+  limit?: { name: string; chars: number };
 }
 
 /** Common misspellings, American spelling. */
@@ -156,7 +183,65 @@ const TYPOS: Record<string, string> = {
   theyre: "they're",
   im: "I'm",
   ive: "I've",
+  thankyou: "thank you",
+  everytime: "every time",
+  eachother: "each other",
+  aswell: "as well",
+  infact: "in fact",
+  noone: "no one",
+  incase: "in case",
+  atleast: "at least",
+  alittle: "a little",
+  irregardless: "regardless",
 };
+
+/** Grammar slips with one right answer. `to` gets the whole match and its groups. */
+const SLIPS: { re: RegExp; to: (m: string, ...g: string[]) => string }[] = [
+  { re: /\b(could|should|would|must|might)\s+of\b/gi, to: (_, a) => `${a} have` },
+  { re: /\byour\s+welcome\b/gi, to: () => "you're welcome" },
+  { re: /\bit['’]s\s+own\b/gi, to: () => "its own" },
+  { re: /\bthere\s+own\b/gi, to: () => "their own" },
+  { re: /\btheir\s+(is|are|was|were)\b/gi, to: (_, v) => `there ${v}` },
+  { re: /\b(more|less|better|worse|rather|other|bigger|smaller|faster|slower|easier|harder|older|younger|longer|shorter|prettier|warmer|colder)\s+then\b/gi, to: (_, c) => `${c} than` },
+  { re: /\b(is|are|was|were|am|['’]re)\s+suppose\s+to\b/gi, to: (_, v) => `${v} supposed to` },
+  { re: /\bloose\s+(weight|track|sleep|touch)\b/gi, to: (_, w) => `lose ${w}` },
+  { re: /\bfor\s+all\s+intensive\s+purposes\b/gi, to: () => "for all intents and purposes" },
+  { re: /\bmake\s+due\b/gi, to: () => "make do" },
+  { re: /\bsneak\s+peak\b/gi, to: () => "sneak peek" },
+  { re: /\bpeaked\s+(my|your|his|her|their)\s+(interest|curiosity)\b/gi, to: (_, p, w) => `piqued ${p} ${w}` },
+];
+
+/** Wordy phrases and what they mean in fewer words. */
+const WORDY: Record<string, string> = {
+  "in order to": "to",
+  "due to the fact that": "because",
+  "at this point in time": "now",
+  "very unique": "unique",
+  "really unique": "unique",
+  "added bonus": "bonus",
+  "free gift": "gift",
+  "end result": "result",
+  "past history": "history",
+  "each and every": "every",
+  "completely finished": "finished",
+  "absolutely essential": "essential",
+  "the reason why is because": "because",
+  "in the event that": "if",
+  "close proximity": "proximity",
+};
+
+/** Openings that spend your first, most-read words clearing your throat. */
+const THROAT = /^(so,|well,|ok(?:ay)?,?\s+so,?|hey,?\s+(?:guys|everyone|friends|y['’]all)[,!.]*|hi,?\s+(?:guys|everyone|friends|y['’]all)[,!.]*|hello,?\s+(?:guys|everyone|friends)[,!.]*)[^\S\n]*/i;
+
+/** Hashtags that tell the algorithm (and people) it's a follow-for-follow account. */
+const SPAM_TAGS = /^#(like4like|likeforlike|l4l|follow4follow|followforfollow|f4f|followme|tagsforlikes|likes4likes|likeforlikes|followback|instalike|instafollow|spam4spam|comment4comment|c4c)$/i;
+
+/** "a" or "an": words that start with a vowel letter and a "you"/"w" sound, or a silent h. */
+const SOUNDS_CONSONANT = /^(uni|use|usu|uti|ura|ure|uro|eu|ewe|one|once|ubiq|ufo|uga)/i;
+const SILENT_H = /^(hour|honest|honor|heir|herb)/i;
+
+/** Links and email addresses: their words aren't spelled, and their dots aren't sentence ends. */
+const LINKS = /\b(?:https?:\/\/|www\.)\S+|\b[\w.+-]+@[\w-]+\.[\w.]+|\b[\w-]+\.(?:com|co|app|net|org|io|me|studio|photo|photography|art|shop|store|us|uk|ca|au)\b\S*/gi;
 
 const SALESY =
   /\b(buy now|limited time( only)?|don't miss( out)?|act fast|hurry|best (deal|price) ever|click the link)\b/i;
@@ -165,11 +250,28 @@ const DOUBLE_OK = /^(that|had|ha|no|very|so|bye)$/i;
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** Every whole-word spelling of `word`, each keeping its own capital, becomes `right`. */
+function replaceWord(t: string, word: string, right: string): string {
+  return t.replace(new RegExp(`(^|[^\\p{L}\\p{N}'’#@])(${escape(word)})(?![\\p{L}\\p{N}'’])`, "giu"), (_, lead: string, found: string) => lead + keepCap(found, right));
+}
+
+/** `right` with the first letter capitalized when `found` started with a capital. */
+function keepCap(found: string, right: string): string {
+  return found[0] !== found[0].toLowerCase() ? right[0].toUpperCase() + right.slice(1) : right;
+}
+
+/** Whether the word at `at` starts a sentence (or the text, or a line). */
+function startsSentence(text: string, at: number): boolean {
+  const before = text.slice(0, at).replace(/[^\S\n]+$/, "").replace(/["“‘'(]+$/, "");
+  return before === "" || /[.!?…\n]$/.test(before);
+}
+
 /**
- * Everything worth a word in this text, in order: typos first, then tone.
- * `script` is for a reel's script (lowercase starts are fine there).
+ * Everything worth a word in this text, in order: spelling and grammar
+ * first, then style. `script` is for a reel's script (lowercase is fine
+ * there); `post` is the social caption (checked against `ctx.limit`).
  */
-export function checkText(text: string, options: { script?: boolean } = {}): Check[] {
+export function checkText(text: string, options: FieldOptions = {}, ctx: CheckContext = {}): Check[] {
   const out: Check[] = [];
   const seen = new Set<string>();
   for (const match of text.matchAll(/[A-Za-z']+/g)) {
@@ -188,10 +290,126 @@ export function checkText(text: string, options: { script?: boolean } = {}): Che
       text: `It should be “${fixed}”.`,
       button: "Fix it",
       // Every spelling of it, each keeping its own capital.
+      fix: (t) => replaceWord(t, word, right),
+    });
+  }
+
+  // Words the dictionary doesn't know, with a correction he's sure of.
+  if (ctx.speller) {
+    const links = [...text.matchAll(LINKS)].map((m) => [m.index, m.index + m[0].length]);
+    const inLink = (at: number) => links.some(([a, b]) => at >= a && at < b);
+    for (const match of text.matchAll(/[\p{L}\p{M}'’]+/gu)) {
+      const at = match.index + (match[0].length - match[0].replace(/^['’]+/, "").length);
+      const word = match[0].replace(/^['’]+|['’]+$/g, "").replace(/['’]s$/i, "");
+      const lower = word.toLowerCase();
+      const before = text[at - 1] ?? "";
+      const after = text[match.index + match[0].length] ?? "";
+      if (word.length < 3 || seen.has(lower) || Object.hasOwn(TYPOS, lower)) continue;
+      // Hashtags, handles, links, file names and words glued to numbers are someone's on purpose.
+      if (/[#@/_\\\p{N}]/u.test(before) || /[@/_\p{N}]/u.test(after) || inLink(at)) continue;
+      // Capitalized words are names and brands (Priya, Lightroom, iPhone): his to leave alone.
+      if (/\p{Lu}/u.test(word)) continue;
+      if (ctx.known?.has(lower.replace(/’/g, "'")) || ctx.speller.known(word)) continue;
+      const right = ctx.speller.suggest(word);
+      if (!right) continue;
+      seen.add(lower);
+      const british = isBritishFor(word, right);
+      const capital = right.toLowerCase() === lower;
+      out.push({
+        id: `${british ? "american" : "spell"}:${lower}`,
+        kind: "typo",
+        mark: word,
+        word: british ? undefined : word,
+        say: british ? `“${word}” is the British spelling.` : capital ? `“${word}” takes a capital.` : `Is “${word}” a typo?`,
+        text: british
+          ? `In American English it's “${right}”.`
+          : capital
+            ? `It's usually written “${right}”.`
+            : `Did you mean “${right}”? If it's a word of yours, I'll remember it.`,
+        button: `Change to “${right}”`,
+        fix: (t) => replaceWord(t, word, right),
+      });
+    }
+  }
+
+  // Grammar slips with one right answer.
+  for (const slip of SLIPS) {
+    slip.re.lastIndex = 0;
+    const m = slip.re.exec(text);
+    if (!m) continue;
+    const phrase = m[0];
+    const right = keepCap(phrase, slip.to(...(m as unknown as [string, ...string[]])).toLowerCase());
+    out.push({
+      id: `grammar:${phrase.toLowerCase().replace(/\s+/g, " ").replace(/’/g, "'")}`,
+      kind: "typo",
+      mark: phrase,
+      say: "A small grammar slip.",
+      text: `“${phrase}” should be “${right}”.`,
+      button: "Fix it",
+      fix: (t) => t.replace(new RegExp(slip.re.source, "gi"), (found: string, ...g: unknown[]) => keepCap(found, slip.to(found, ...(g.filter((x) => typeof x === "string") as string[])).toLowerCase())),
+    });
+  }
+
+  // "a apple", "an coffee": the article that goes with the sound.
+  for (const m of text.matchAll(/(^|[^\p{L}\p{N}'’])(a|an|A|An)\s+([A-Za-z][a-z'’-]*)/gu)) {
+    const [, , article, next] = m;
+    const at = m.index + m[1].length;
+    // "Plan A is…": a capital A mid-sentence is a letter, not the word.
+    if (article === "A" && !startsSentence(text, at)) continue;
+    const vowel = /^[aeiou]/i.test(next) ? !SOUNDS_CONSONANT.test(next) : SILENT_H.test(next);
+    const want = vowel ? "an" : "a";
+    if (article.toLowerCase() === want) continue;
+    const pair = `${article} ${next}`;
+    const right = `${keepCap(article, want)} ${next}`;
+    out.push({
+      id: `grammar:${pair.toLowerCase()}`,
+      kind: "typo",
+      mark: pair,
+      say: `“${want}”, not “${article.toLowerCase()}”.`,
+      text: `“${pair}” reads as “${right}”.`,
+      button: "Fix it",
       fix: (t) =>
-        t.replace(new RegExp(`(^|[^A-Za-z'])(${escape(word)})(?![A-Za-z'])`, "gi"), (_, lead: string, found: string) =>
-          lead + (found[0] !== found[0].toLowerCase() ? right[0].toUpperCase() + right.slice(1) : right),
-        ),
+        t.replace(new RegExp(`(^|[^\\p{L}\\p{N}'’])(${article})\\s+(${escape(next)})(?![\\p{L}'’])`, "gu"), (_, lead: string, a: string, w: string) => `${lead}${keepCap(a, want)} ${w}`),
+    });
+    break;
+  }
+
+  // "i" on its own is "I" (script lines may be all lowercase on purpose).
+  const loneI = /(^|[^\p{L}\p{N}'’.])i(?=[^\S\n]|['’](?:m|ve|ll|d)\b|[,!?]|\.(?!\p{L})|$)/u;
+  if (!options.script && loneI.test(text)) {
+    out.push({
+      id: "grammar:i",
+      kind: "typo",
+      mark: undefined,
+      say: "“i” on its own is “I”.",
+      text: "It's always a capital, even mid-sentence.",
+      button: "Fix it",
+      fix: (t) => t.replace(new RegExp(loneI.source, "gu"), "$1I"),
+    });
+  }
+
+  // Doubled punctuation (",," "??" ".." but not "..."), and spaces just inside brackets.
+  const punct = /([,;:])\1+|\?{2,}|(?<!\.)\.\.(?!\.)|\.{4,}|\([^\S\n]+|[^\S\n]+\)/.exec(text);
+  if (punct) {
+    let from = punct.index;
+    let to = punct.index + punct[0].length;
+    while (from > 0 && /\p{L}/u.test(text[from - 1])) from--;
+    while (to < text.length && /\p{L}/u.test(text[to])) to++;
+    out.push({
+      id: "punct",
+      kind: "typo",
+      mark: text.slice(from, to).trim() || undefined,
+      say: "Some punctuation doubled up.",
+      text: "A mark or a space in there is one too many.",
+      button: "Tidy it",
+      fix: (t) =>
+        t
+          .replace(/([,;:])\1+/g, "$1")
+          .replace(/\?{2,}/g, "?")
+          .replace(/\.{4,}/g, "...")
+          .replace(/(?<!\.)\.\.(?!\.)/g, ".")
+          .replace(/\([^\S\n]+/g, "(")
+          .replace(/[^\S\n]+\)/g, ")"),
     });
   }
 
@@ -290,8 +508,75 @@ export function checkText(text: string, options: { script?: boolean } = {}): Che
     });
   }
 
+  // Your first words are the ones people read: don't spend them clearing your throat.
+  const throat = options.script ? null : THROAT.exec(text);
+  if (throat && text.length > throat[0].length + 2) {
+    const opener = throat[1].replace(/[,!.]+$/, "");
+    out.push({
+      id: "opener",
+      kind: "tone",
+      mark: throat[1],
+      say: "Your first words are the hook.",
+      text: `Starting with “${opener}” spends them. Open on the good part.`,
+      button: `Drop “${opener}”`,
+      fix: (t) => {
+        const m = THROAT.exec(t);
+        if (!m) return t;
+        const rest = t.slice(m[0].length);
+        return rest[0] ? rest[0].toUpperCase() + rest.slice(1) : rest;
+      },
+    });
+  }
+
+  // Wordy phrases: the same thing in fewer words.
+  for (const [long, short] of Object.entries(WORDY)) {
+    const m = new RegExp(`\\b${escape(long).replace(/ /g, "\\s+")}\\b`, "i").exec(text);
+    if (!m) continue;
+    out.push({
+      id: `wordy:${long}`,
+      kind: "tone",
+      mark: m[0],
+      say: "Fewer words, same meaning.",
+      text: `“${m[0]}” can just be “${short}”.`,
+      button: "Tighten it",
+      fix: (t) => t.replace(new RegExp(`\\b${escape(long).replace(/ /g, "\\s+")}\\b`, "gi"), (found: string) => keepCap(found, short)),
+    });
+  }
+
   // Hashtags in any script (#café, #東京).
   const tags = text.match(/#[\p{L}\p{N}_]+/gu) ?? [];
+  const dupe = tags.find((tag, i) => tags.findIndex((x) => x.toLowerCase() === tag.toLowerCase()) < i);
+  if (dupe) {
+    out.push({
+      id: "tag-twice",
+      kind: "tone",
+      mark: undefined,
+      say: "A hashtag is in here twice.",
+      text: `${dupe} shows up more than once. Once is enough.`,
+      button: "Keep one of each",
+      fix: (t) => {
+        const had = new Set<string>();
+        return t.replace(/[^\S\n]*#[\p{L}\p{N}_]+/gu, (m) => {
+          const tag = m.trim().toLowerCase();
+          if (had.has(tag)) return "";
+          had.add(tag);
+          return m;
+        });
+      },
+    });
+  }
+  const spam = tags.find((tag) => SPAM_TAGS.test(tag));
+  if (spam) {
+    out.push({
+      id: `tag-spam:${spam.toLowerCase()}`,
+      kind: "tone",
+      mark: spam,
+      say: "That hashtag can hurt more than help.",
+      text: `${spam} is a follow-for-follow tag. It tends to bring bots, not clients.`,
+      button: "Take it out",
+      fix: (t) => t.replace(new RegExp(`[^\\S\\n]*${escape(spam)}(?![\\p{L}\\p{N}_])`, "giu"), "").trim(),
+    });
+  }
   if (tags.length > 5) {
     out.push({
       id: "hashtags",
@@ -305,7 +590,38 @@ export function checkText(text: string, options: { script?: boolean } = {}): Che
       },
     });
   }
+
+  // Longer than a platform you post to allows: it would be cut, or refused.
+  const length = [...text.trim()].length;
+  if (options.post && ctx.limit && length > ctx.limit.chars) {
+    const { name, chars } = ctx.limit;
+    out.push({
+      id: `too-long:${name.toLowerCase()}`,
+      kind: "tone",
+      say: `Too long for ${name}.`,
+      text: `${length.toLocaleString("en-US")} characters, and ${name} takes ${chars.toLocaleString("en-US")}. I can trim the hashtags first, then end it on the last full sentence that fits.`,
+      button: "Trim to fit",
+      fix: (t) => trimToFit(t, chars),
+    });
+  }
   return out;
+}
+
+/**
+ * Fits a caption in `chars` characters: hashtags at the end go first, then
+ * it ends on the last full sentence that fits, or the last whole word and "…".
+ */
+export function trimToFit(text: string, chars: number): string {
+  const len = (s: string) => [...s].length;
+  let t = text.trim();
+  if (len(t) <= chars) return t;
+  t = t.replace(/(?:\s*#[\p{L}\p{N}_]+)+\s*$/u, "").trim();
+  if (len(t) <= chars) return t;
+  const head = [...t].slice(0, chars).join("");
+  const end = Math.max(...[...head.matchAll(/[.!?…](?=\s|$)/g)].map((m) => m.index + 1), 0);
+  if (end > chars / 3) return head.slice(0, end).trim();
+  const space = [...t].slice(0, chars - 1).join("").lastIndexOf(" ");
+  return `${(space > 0 ? head.slice(0, space) : [...head].slice(0, chars - 1).join("")).replace(/[\s,;:–—-]+$/, "")}…`;
 }
 
 /**
@@ -316,27 +632,27 @@ export function checkText(text: string, options: { script?: boolean } = {}): Che
 export const PART_JOIN = "\n\u2063\n";
 
 /** Options for every field alike, or one per field (a reel's script lines start lowercase). */
-export type PartOptions = { script?: boolean } | { script?: boolean }[];
+export type PartOptions = FieldOptions | FieldOptions[];
 
 /**
  * The findings in a draft made of fields joined with PART_JOIN: each field
  * checked by itself, the same finding in several fields listed once (typos
  * first), and its fix applied in every field that has it.
  */
-export function checkParts(text: string, options: PartOptions = {}): Check[] {
+export function checkParts(text: string, options: PartOptions = {}, ctx: CheckContext = {}): Check[] {
   const parts = text.split(PART_JOIN);
   const of = (i: number) => (Array.isArray(options) ? (options[i] ?? {}) : options);
-  if (parts.length === 1) return checkText(text, of(0));
+  if (parts.length === 1) return checkText(text, of(0), ctx);
   const found = new Map<string, Check>();
   for (const [i, part] of parts.entries()) {
-    for (const check of checkText(part, of(i))) {
+    for (const check of checkText(part, of(i), ctx)) {
       if (found.has(check.id)) continue;
       found.set(check.id, {
         ...check,
         fix: (t) =>
           t
             .split(PART_JOIN)
-            .map((field, j) => checkText(field, of(j)).find((c) => c.id === check.id)?.fix(field) ?? field)
+            .map((field, j) => checkText(field, of(j), ctx).find((c) => c.id === check.id)?.fix(field) ?? field)
             .join(PART_JOIN),
       });
     }
@@ -355,6 +671,7 @@ export function fixEverything(
   text: string,
   keep: (check: Check) => boolean = () => true,
   options: PartOptions = {},
+  ctx: CheckContext = {},
 ): { text: string; fixed: Check[]; steps: { check: Check; before: string; after: string }[] } {
   const steps: { check: Check; before: string; after: string }[] = [];
   const skip = new Set<string>();
@@ -362,7 +679,7 @@ export function fixEverything(
   const seen = new Set<string>([text]);
   let out = text;
   for (;;) {
-    const next = checkParts(out, options).find((c) => keep(c) && !skip.has(c.id));
+    const next = checkParts(out, options, ctx).find((c) => keep(c) && !skip.has(c.id));
     if (!next) break;
     const after = next.fix(out);
     // A fix that changes nothing, or brings back an earlier text, is left alone.
@@ -384,7 +701,16 @@ export function familyOf(checkId: string): string {
 
 /** What each family is called in the suggestions log and in settings. */
 export const FAMILY_NAMES: Record<string, string> = {
-  typo: "Spelling fixes",
+  typo: "Common typos",
+  spell: "Spelling (dictionary)",
+  american: "American spelling",
+  grammar: "Grammar slips",
+  punct: "Doubled punctuation",
+  opener: "Openings that clear their throat",
+  wordy: "Wordy phrases",
+  "tag-twice": "Repeated hashtags",
+  "tag-spam": "Follow-for-follow hashtags",
+  "too-long": "Too long for a platform",
   twice: "Doubled words",
   spaces: "Stray spaces",
   lowercase: "Capital letters at the start of sentences",
