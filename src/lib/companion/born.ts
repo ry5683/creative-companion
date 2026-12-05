@@ -22,21 +22,109 @@ export function born(targets: string | Element | (string | Element | null | unde
     el.classList.add("cc-dev");
     setTimeout(() => el.classList.remove("cc-dev"), 1150);
   }
-  const r = list[0].getBoundingClientRect();
-  // Off screen: the text still develops, but the squares have nowhere to meet.
-  if (r.bottom < 60 || r.top > innerHeight - 60) return;
+  // They meet over the first target you can see (the changed words, else the
+  // preview). Nothing on screen: the text still develops, but the squares
+  // have nowhere to meet.
+  const seen = (b: DOMRect) => b.width + b.height > 0 && b.bottom >= 60 && b.top <= innerHeight - 60;
+  // The words he pointed at, as they were just before the fix, come first:
+  // that's where you were looking, and his bubble never covers them.
+  const hint = meetAt && Date.now() - meetAt.when < 400 ? meetAt.rects.find(seen) : undefined;
+  meetAt = null;
+  const r = hint ?? list.map((el) => el.getBoundingClientRect()).find(seen);
+  if (!r) return;
   const o = document.createElement("div");
   o.className = "cc-born";
   o.setAttribute("aria-hidden", "true");
   o.style.left = `${Math.round(r.left + r.width / 2)}px`;
   o.style.top = `${Math.round(Math.min(Math.max(r.top + Math.min(r.height / 2, 150), 80), innerHeight - 130))}px`;
+  bornUntil = Date.now() + BORN_MS;
   o.innerHTML = '<i class="cc-born-you"></i><i class="cc-born-comp"></i><i class="cc-born-ring"></i><i class="cc-born-idea"></i>';
   document.body.appendChild(o);
   setTimeout(() => o.remove(), 1100);
 }
 
-/** Born on the next frame, once React has put the changed text on the page. */
-export function bornSoon(targets: Parameters<typeof born>[0]): void {
-  if (typeof window === "undefined") return;
-  setTimeout(() => born(targets), 30);
+let meetAt: { rects: DOMRect[]; when: number } | null = null;
+
+/**
+ * Where the next burst should meet: the words a tip pointed at (a CSS
+ * selector), measured before its fix changes them, since a fixed typo's
+ * mark is gone after. The first match on screen wins.
+ */
+export function bornMeetAt(selector: string | null | undefined): void {
+  if (!selector || typeof document === "undefined") {
+    meetAt = null;
+    return;
+  }
+  let rects: DOMRect[] = [];
+  try {
+    rects = [...document.querySelectorAll(selector)].map((el) => el.getBoundingClientRect());
+  } catch {
+    // Not a selector this browser understands: meet over the changed field instead.
+  }
+  meetAt = rects.length ? { rects, when: Date.now() } : null;
+}
+
+/** How long the squares take to meet, pop and fade (the CSS runs 0.95 s). */
+const BORN_MS = 1000;
+let bornUntil = 0;
+/** Between a change landing and its burst starting (bornWatch's short wait). */
+let bornPending = 0;
+
+/**
+ * How long until the burst on screen is over (0 when none is playing or
+ * about to). The next tip waits this long before it scrolls or moves his
+ * bubble, so the change can be seen landing.
+ */
+export function bornLeft(): number {
+  return Math.max(0, bornUntil - Date.now(), bornPending - Date.now());
+}
+
+/** The words on the page: fields, and the draft text shown until you tap it (`.cc-text`). */
+const FIELDS = 'textarea, input:not([type]), input[type=text], [role="textbox"]';
+const words = (el: Element) => (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value : (el.textContent ?? ""));
+
+/**
+ * Watches the words on the page for a change that is about to land. Call it
+ * before the change (or in the same click, before React has re-rendered),
+ * then call what it returns once the change is in: the fields whose words
+ * changed develop in, the squares meet over the first one you can see, and
+ * `spot` (the draft's preview) develops in too, like the prototype's
+ * `born([".text", ".prev"])`. When no field changed (a draft that is only
+ * shown, not edited, like the reel's captions), it's `spot` alone.
+ */
+export function bornWatch(spot?: string | Element | null): () => void {
+  if (typeof document === "undefined") return () => undefined;
+  const before = snapshot();
+  return () => {
+    // From the moment the change is in, a burst is on its way: hold the page still.
+    bornPending = Date.now() + 60;
+    setTimeout(() => {
+      // By name, not by element: a rewrite can put new fields in place of the old ones.
+      const changed = [...snapshot()].filter(([key, [, text]]) => before.has(key) && before.get(key)![1] !== text).map(([, [el]]) => el);
+      born([...changed, spot]);
+    }, 30);
+  };
+}
+
+/** Every field's words, keyed by its label and place among fields with the same label. */
+function snapshot(): Map<string, [Element, string]> {
+  const scope = document.querySelector("main") ?? document.body;
+  const seen = new Map<string, number>();
+  const out = new Map<string, [Element, string]>();
+  for (const el of scope.querySelectorAll(FIELDS)) {
+    const name = el.getAttribute("aria-label") ?? el.getAttribute("name") ?? el.getAttribute("placeholder") ?? "";
+    const n = seen.get(name) ?? 0;
+    seen.set(name, n + 1);
+    out.set(`${name}#${n}`, [el, words(el)]);
+  }
+  return out;
+}
+
+/**
+ * Born on the next frame, once React has put the changed text on the page.
+ * Call it in the same click as the change: the page hasn't re-rendered yet,
+ * so it still sees the words as they were.
+ */
+export function bornSoon(spot: string | Element | null | undefined): void {
+  bornWatch(spot)();
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { bornLeft } from "@/lib/companion/born";
 import { eyeColorFor } from "@/lib/companion/face";
 import { LivelyEngine } from "@/lib/companion/lively";
 import { companionName, readLook, useLook } from "@/lib/look";
@@ -200,13 +201,23 @@ export function LivelyCompanion() {
       setLine(null);
       lively.point(now.tip.at, now.auto, 10000);
     };
-    // You asked to see it: the exact spot scrolls into view first.
-    const spot = !now.auto && now.tip.at ? document.querySelector(now.tip.at.split(" || ")[0]) : null;
-    const r = spot?.getBoundingClientRect();
-    if (spot && r && (r.top < 90 || r.bottom > innerHeight - 120)) {
-      spot.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
-      timer = setTimeout(aim, 450);
-    } else aim();
+    const go = () => {
+      // A fix just landed: the next one waits until its idea-born burst has
+      // played, so the page doesn't scroll and the bubble doesn't move over it.
+      const wait = bornLeft();
+      if (wait > 0) {
+        timer = setTimeout(go, wait);
+        return;
+      }
+      // You asked to see it: the exact spot scrolls into view first.
+      const spot = !now.auto && now.tip.at ? document.querySelector(now.tip.at.split(" || ")[0]) : null;
+      const r = spot?.getBoundingClientRect();
+      if (spot && r && (r.top < 90 || r.bottom > innerHeight - 120)) {
+        spot.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+        timer = setTimeout(aim, 450);
+      } else aim();
+    };
+    go();
     return () => clearTimeout(timer);
   }, [openKey, shown]);
 

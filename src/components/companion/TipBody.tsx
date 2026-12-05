@@ -1,6 +1,7 @@
 "use client";
 
 import { companionReact, companionSay } from "@/lib/companion/store";
+import { bornMeetAt } from "@/lib/companion/born";
 import { afterFix, closeTips, nextTip, notNow, shoo, tipState, useTips, type Tip, type TipAction } from "@/lib/companion/tips";
 
 /**
@@ -9,6 +10,11 @@ import { afterFix, closeTips, nextTip, notNow, shoo, tipState, useTips, type Tip
  * the change, so this looks a moment later.
  */
 export function runTipAction(source: string, tip: Tip, action: TipAction): void {
+  // A change he made: the idea-born burst meets over the exact words he
+  // pointed at (when the tip has them and they're on screen), else over the
+  // field that changed.
+  const choices = tip.at?.split(" || ") ?? [];
+  bornMeetAt(action.notFix || choices.length < 2 ? null : choices[0]);
   if (action.notFix) {
     action.run();
     closeTips();
