@@ -64,12 +64,17 @@ function read<T>(key: string, fallback: T): T {
   }
 }
 
+/** Keys whose last write didn't stick: what's in memory is newer, so keep it. */
+const unsaved = new Set<string>();
+
 function write(key: string, value: unknown): void {
   if (typeof localStorage === "undefined") return;
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    unsaved.delete(key);
   } catch {
-    // Full or blocked: the log is a nicety.
+    // Full or blocked: the log is a nicety, but this visit still remembers it.
+    unsaved.add(key);
   }
 }
 
@@ -89,8 +94,8 @@ function mutes(): Record<string, 1> {
  */
 function fresh(): void {
   if (typeof localStorage === "undefined") return;
-  log = read<Log>(LOG_KEY, {});
-  mutedFams = read<Record<string, 1>>(MUTE_KEY, {});
+  if (!unsaved.has(LOG_KEY) || !log) log = read<Log>(LOG_KEY, {});
+  if (!unsaved.has(MUTE_KEY) || !mutedFams) mutedFams = read<Record<string, 1>>(MUTE_KEY, {});
 }
 
 function changed(): void {
@@ -179,10 +184,10 @@ function watchOtherTabs(): void {
   watching = true;
   window.addEventListener("storage", (event) => {
     if (event.key !== LOG_KEY && event.key !== MUTE_KEY && event.key !== null) return;
-    const mutesBefore = JSON.stringify(mutes());
     fresh();
     version++;
-    if (JSON.stringify(mutes()) !== mutesBefore) muteVersion++;
+    // This tab may already have read the new mutes, so any mute change counts.
+    if (event.key !== LOG_KEY) muteVersion++;
     listeners.forEach((fn) => fn());
   });
 }
