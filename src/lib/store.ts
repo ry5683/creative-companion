@@ -247,6 +247,12 @@ export async function removePhoto(
         if (slide.photoId === photoId) slide.photoId = null;
       }
     }
+    if (project.reel) {
+      for (const shot of project.reel.shots) {
+        if (shot.photoId === photoId) shot.photoId = null;
+      }
+      if (project.reel.coverPhotoId === photoId) delete project.reel.coverPhotoId;
+    }
     await getStorage().remove(`${photoPrefix(projectId)}/${photo.fileName}`);
     if (photo.hasThumb) await getStorage().remove(thumbKey(projectId, photo.id));
   });

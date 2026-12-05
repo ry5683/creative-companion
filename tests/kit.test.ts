@@ -50,6 +50,28 @@ describe("parseKit", () => {
     expect(parseKit({ ...kit, reel: { ...reel, photos: ["https://evil.example/b.jpg"] } }, STORE)).toBeNull();
     expect(parseKit(kit, STORE)?.reel).toBeUndefined();
   });
+
+  it("carries each beat's role, camera move, sound cue and photo, the hook, cover and captions", () => {
+    const reel = {
+      caption: "Reel caption",
+      music: "Slow piano",
+      photos: [photo],
+      hook: "Fog lifted",
+      captions: true,
+      cover: { photo, text: "Fog lifted" },
+      script: [{ text: "Hook", voiceover: "Say this", seconds: 2.5, role: "hook", camera: "punch", sound: "Whoosh", photo: 0 }],
+    };
+    expect(parseKit({ ...kit, reel }, STORE)?.reel).toEqual(reel);
+    // Unknown roles and moves, and photo numbers past the end, are dropped; a cover photo elsewhere is refused.
+    const odd = parseKit({ ...kit, reel: { ...reel, script: [{ ...reel.script[0], role: "dance", camera: "zoom", photo: 3 }] } }, STORE);
+    expect(odd?.reel?.script[0]).toEqual({ text: "Hook", voiceover: "Say this", seconds: 2.5, sound: "Whoosh" });
+    expect(parseKit({ ...kit, reel: { ...reel, cover: { photo: "https://evil.example/c.jpg", text: "" } } }, STORE)).toBeNull();
+  });
+
+  it("still opens kits made before beats carried more than text", () => {
+    const reel = { caption: "Reel caption", music: "Slow piano", photos: [photo], script: [{ text: "Hook", voiceover: "Say this", seconds: 2.5 }] };
+    expect(parseKit({ ...kit, reel }, STORE)?.reel).toEqual(reel);
+  });
 });
 
 describe("makeKit", () => {
@@ -64,5 +86,15 @@ describe("makeKit", () => {
     });
     expect(await makeKit(project.id)).toEqual({ path: `/kit?project=${project.id}`, expiresAt: null });
     await deleteProject(project.id);
+  });
+});
+
+describe("older reel covers", () => {
+  it("lose their photo label when shown or sent to the phone", async () => {
+    const { coverWords, splitOldCover } = await import("@/lib/beats");
+    expect(splitOldCover("P2 with “Fog lifted”")).toEqual({ label: "P2", words: "Fog lifted" });
+    expect(splitOldCover("Fog lifted")).toBeNull();
+    expect(coverWords({ cover: "P2: Fog lifted" })).toBe("Fog lifted");
+    expect(coverWords({ cover: "P2 is the title", coverPhotoId: "x" })).toBe("P2 is the title");
   });
 });

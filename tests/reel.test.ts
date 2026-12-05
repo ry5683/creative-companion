@@ -5,9 +5,10 @@ import { listComponents, verdicts } from "@/lib/components";
 import { buildExportMarkdown, isEdited, reelToText } from "@/lib/drafts";
 import { recordFeedback } from "@/lib/learning";
 import { buildReelPrompt } from "@/lib/prompts";
+import { kitExtras } from "@/lib/kit";
 import { reviseDraft } from "@/lib/revise";
 import { applyPatch, generateDraft } from "@/lib/service";
-import { addPhoto, createProject, getProject } from "@/lib/store";
+import { addPhoto, createProject, getProject, removePhoto, updateProject } from "@/lib/store";
 import { PHOTO_BYTES, useTempDataDir } from "./helpers";
 
 const mock = new MockProvider();
@@ -65,7 +66,7 @@ describe("TikTok Reel script", () => {
     expect(reel.shots[1].seconds).toBe(6);
     expect(reel.narrativeSnapshot).toBe(project.narrative?.text);
     expect(verdicts(project, "reel")).toEqual({ writing: "waiting", photos: "waiting" });
-    expect(listComponents(project, "reel").map((c) => c.id)).toEqual(["hook", "shots", "caption", "music"]);
+    expect(listComponents(project, "reel").map((c) => c.id)).toEqual(["hook", "shots", "caption", "music", "cover"]);
   });
 
   it("refuses a reel without any real shots", async () => {
@@ -120,7 +121,9 @@ describe("TikTok Reel script", () => {
     expect(c.camera).toBeUndefined();
     expect(c.sound).toHaveLength(160);
     expect(c.photoId).toBe(a.photoId);
-    expect(project.reel!.cover).toBe("P1 with “Fog lifted”");
+    // An older-style cover names its photo inside the words: kept as the photo's id.
+    expect(project.reel!.cover).toBe("Fog lifted");
+    expect(project.reel!.coverPhotoId).toBe(a.photoId);
 
     const edited = await applyPatch(id, {
       reel: { captions: true, shots: [{ ...a, role: "twist", camera: "pull", sound: "Record scratch" }, { ...b, role: "nonsense" }] },
@@ -133,5 +136,93 @@ describe("TikTok Reel script", () => {
     expect(text).toContain("(Twist)");
     expect(text).toContain("Camera and sound: Slow pull out. Record scratch");
     expect(text).toContain("Captions: burn the voiceover in");
+  });
+
+  it("saves the cover's photo by id, so it survives photos being reordered or removed", async () => {
+    const id = await ready();
+    const reply = JSON.stringify({
+      hook: "Fog lifted",
+      shots: [{ photo: "P1", seconds: 2, text: "", voiceover: "" }, { photo: "P2", seconds: 2, text: "", voiceover: "" }],
+      coverPhoto: "P3",
+      cover: "Fog lifted",
+      caption: "Ana and Theo.",
+      music: "Slow guitar.",
+    });
+    const project = await generateDraft(id, "reel", { provider: scripted(reply) });
+    const third = project.photos[2].id;
+    expect(project.reel).toMatchObject({ cover: "Fog lifted", coverPhotoId: third });
+    expect(buildReelPrompt(project, "x")).toContain('"coverPhoto"');
+
+    // Reordering the shoot's photos keeps the same cover photo.
+    const reordered = await updateProject(id, (p) => {
+      p.photos.reverse();
+    });
+    expect(reordered.reel!.coverPhotoId).toBe(third);
+    expect(reelToText(reordered)).toContain("Cover: p3.jpg, with Fog lifted");
+
+    // Editing: a photo of this shoot is taken, anything else falls back to the first beat's.
+    const edited = await applyPatch(id, { reel: { coverPhotoId: project.photos[1].id, cover: "New words" } });
+    expect(edited.reel).toMatchObject({ coverPhotoId: project.photos[1].id, cover: "New words", approved: false });
+    const cleared = await applyPatch(id, { reel: { coverPhotoId: "not-a-photo" } });
+    expect(cleared.reel!.coverPhotoId).toBeUndefined();
+
+    await applyPatch(id, { reel: { coverPhotoId: third } });
+    const removed = await removePhoto(id, third);
+    expect(removed.reel!.coverPhotoId).toBeUndefined();
+  });
+
+  it("makes the cover a part you can send back for a rewrite", async () => {
+    const id = await ready();
+    const reply = JSON.stringify({
+      hook: "Fog lifted",
+      shots: [{ photo: "P1", seconds: 2, text: "", voiceover: "" }, { photo: "P2", seconds: 2, text: "", voiceover: "" }],
+      coverPhoto: "P1",
+      cover: "Fog lifted",
+      caption: "Ana and Theo.",
+      music: "Slow guitar.",
+    });
+    const project = await generateDraft(id, "reel", { provider: scripted(reply) });
+    const cover = listComponents(project, "reel").find((c) => c.id === "cover");
+    expect(cover?.text).toBe("photo 1, words: Fog lifted");
+    await recordFeedback(id, { kind: "reel", component: "cover", verdict: "reject", text: "Use the kiss" });
+    const seen: AIRequest[] = [];
+    const revised = await reviseDraft(id, "reel", {
+      provider: scripted(JSON.stringify({ revisions: { cover: { photo: "P4", text: "The kiss" } } }), seen),
+    });
+    expect(seen[0].user).toContain('"cover":{"photo":"P1","text":"..."}');
+    expect(revised.reel).toMatchObject({ cover: "The kiss", coverPhotoId: project.photos[3].id });
+    // Everything else is kept word for word.
+    expect(revised.reel!.hook).toBe("Fog lifted");
+    expect(revised.reel!.generated.coverPhotoId).toBe(project.photos[3].id);
+  });
+
+  it("sends the whole beat, the hook, cover and captions to the phone kit", async () => {
+    const id = await ready();
+    const reply = JSON.stringify({
+      hook: "Fog lifted",
+      shots: [
+        { photo: "P1", seconds: 2, role: "hook", text: "Fog", voiceover: "It lifted.", camera: "punch", sound: "Whoosh" },
+        { photo: "P2", seconds: 3, role: "loop", text: "", voiceover: "", camera: "drift", sound: "" },
+      ],
+      coverPhoto: "P2",
+      cover: "Fog lifted",
+      caption: "Ana and Theo.",
+      music: "Slow guitar.",
+    });
+    await generateDraft(id, "reel", { provider: scripted(reply) });
+    const project = await applyPatch(id, { reel: { captions: true } });
+    const { reel } = await kitExtras(project, async (photoId) => `u/${project.photos.findIndex((p) => p.id === photoId) + 1}`);
+    expect(reel).toEqual({
+      caption: "Ana and Theo.",
+      music: "Slow guitar.",
+      photos: ["u/1", "u/2"],
+      hook: "Fog lifted",
+      captions: true,
+      cover: { photo: "u/2", text: "Fog lifted" },
+      script: [
+        { text: "Fog", voiceover: "It lifted.", seconds: 2, role: "hook", camera: "punch", sound: "Whoosh", photo: 0 },
+        { text: "", voiceover: "", seconds: 3, role: "loop", camera: "drift", photo: 1 },
+      ],
+    });
   });
 });

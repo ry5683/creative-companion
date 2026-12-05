@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readBeatExtras } from "./beats";
+import { readBeatExtras, splitOldCover } from "./beats";
 import { AppError, badRequest } from "./errors";
 import { getProvider, type AIImage, type AIProvider } from "./ai/provider";
 import { activeProfile, buildVoiceSection } from "./brandVoice";
@@ -150,6 +150,24 @@ export function readShots(project: Project, value: unknown): ReelShot[] {
     .slice(0, 12);
 }
 
+/**
+ * The reel's cover from what Claude wrote: its photo by label, saved as the
+ * photo's id, and the words on it. An older reply named the photo inside the
+ * words ("P1 with “Fog lifted”"); the label is read from there and taken off.
+ */
+export function readCover(project: Project, photo: unknown, words: unknown): Pick<ReelContent, "cover" | "coverPhotoId"> {
+  const labels = buildLabels(project);
+  let cover = text(words, 200).trim();
+  let coverPhotoId = typeof photo === "string" ? labels.photos.get(photo.trim()) : undefined;
+  const old = coverPhotoId ? null : splitOldCover(cover);
+  const id = old ? labels.photos.get(old.label) : undefined;
+  if (old && id) {
+    coverPhotoId = id;
+    cover = old.words;
+  }
+  return { ...(cover ? { cover } : {}), ...(coverPhotoId ? { coverPhotoId } : {}) };
+}
+
 export function parseReel(project: Project, raw: string): ReelContent {
   const parsed = parseJson(raw);
   const content: ReelContent = {
@@ -158,8 +176,7 @@ export function parseReel(project: Project, raw: string): ReelContent {
     caption: text(parsed.caption, 2200).trim(),
     music: text(parsed.music, 600).trim(),
   };
-  const cover = text(parsed.cover, 200).trim();
-  if (cover) content.cover = cover;
+  Object.assign(content, readCover(project, parsed.coverPhoto, parsed.cover));
   if (content.shots.length === 0) {
     throw new AppError(502, "AI_UNREADABLE", "The AI returned a reel without shots. Try generating again.");
   }
@@ -503,9 +520,14 @@ async function applyPatchOnly(projectId: string, patch: ProjectPatch): Promise<P
       const draft = project.reel;
       if (!draft) throw badRequest("Generate the reel first.");
       const change = asRecord(patch.reel);
-      const before = JSON.stringify([draft.hook, draft.shots, draft.caption, draft.music, draft.cover, draft.captions]);
+      const before = JSON.stringify([draft.hook, draft.shots, draft.caption, draft.music, draft.cover, draft.coverPhotoId, draft.captions]);
       if (change.hook !== undefined) draft.hook = text(change.hook, 200);
       if (change.cover !== undefined) draft.cover = text(change.cover, 200);
+      if (change.coverPhotoId !== undefined) {
+        // A photo of this shoot, or nothing (the first beat's photo).
+        if (project.photos.some((p) => p.id === change.coverPhotoId)) draft.coverPhotoId = change.coverPhotoId as string;
+        else delete draft.coverPhotoId;
+      }
       if (change.captions !== undefined) draft.captions = change.captions === true;
       if (change.caption !== undefined) draft.caption = text(change.caption, 2200);
       if (change.music !== undefined) draft.music = text(change.music, 600);
@@ -523,7 +545,7 @@ async function applyPatchOnly(projectId: string, patch: ProjectPatch): Promise<P
           };
         });
       }
-      if (before !== JSON.stringify([draft.hook, draft.shots, draft.caption, draft.music, draft.cover, draft.captions])) {
+      if (before !== JSON.stringify([draft.hook, draft.shots, draft.caption, draft.music, draft.cover, draft.coverPhotoId, draft.captions])) {
         draft.approved = false;
       }
       if (change.approved !== undefined) draft.approved = change.approved === true;

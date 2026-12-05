@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { kitExtras, parseKit, readKitParams, type PostKit } from "@/lib/kit";
+import { CAMERA_NAMES, ROLE_NAMES } from "@/lib/beats";
 import { blogPlain } from "@/lib/blogFormat";
 import { PLATFORM_RULES, cleanPlatforms } from "@/lib/platforms";
 import type { Project } from "@/lib/types";
@@ -346,11 +347,24 @@ function ReelKit({ reel }: { reel: NonNullable<PostKit["reel"]> }) {
           {status}
         </p>
       )}
+      {reel.hook && (
+        <p className="text-sm text-stone-900">
+          <span className="text-stone-500">Hook, on screen first:</span> {reel.hook}
+        </p>
+      )}
+      {reel.captions && (
+        <p className="text-sm text-stone-700">Turn on auto captions in the app, so the voiceover shows as text.</p>
+      )}
       <ol className="space-y-2 text-sm">
         {reel.script.map((line, index) => (
-          <li key={index} className="rounded-lg border border-stone-200 bg-surface p-2.5">
+          <li key={index} className="flex gap-2.5 rounded-lg border border-stone-200 bg-surface p-2.5">
+            {line.photo !== undefined && reel.photos[line.photo] && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={reel.photos[line.photo]} alt="" className="aspect-[9/16] w-10 shrink-0 self-start rounded-sm object-cover" />
+            )}
+            <div className="min-w-0 flex-1">
             <p className="text-xs font-medium text-stone-500">
-              Shot {index + 1} · {line.seconds} s
+              Shot {index + 1} · {line.seconds} s{line.role ? ` · ${ROLE_NAMES[line.role]}` : ""}
             </p>
             {line.text && (
               <p className="text-stone-900">
@@ -362,9 +376,33 @@ function ReelKit({ reel }: { reel: NonNullable<PostKit["reel"]> }) {
                 <span className="text-stone-500">Say:</span> {line.voiceover}
               </p>
             )}
+            {(line.camera || line.sound) && (
+              <p className="text-xs text-stone-500">{[line.camera ? CAMERA_NAMES[line.camera] : "", line.sound ?? ""].filter(Boolean).join(" · ")}</p>
+            )}
+            </div>
           </li>
         ))}
       </ol>
+      {reel.cover && (
+        <div className="flex items-start gap-3 rounded-lg border border-stone-200 bg-surface p-2.5">
+          {reel.cover.photo && (
+            <div className="relative aspect-[9/16] w-20 shrink-0 overflow-hidden rounded-md bg-stone-200">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={reel.cover.photo} alt="Cover photo" className="h-full w-full object-cover" />
+              {reel.cover.text && (
+                <span className="absolute inset-x-1 bottom-2 text-center text-[11px] font-bold leading-tight text-white [text-shadow:0_1px_3px_rgba(0,0,0,.7)]">
+                  {reel.cover.text}
+                </span>
+              )}
+            </div>
+          )}
+          <div className="min-w-0 text-sm">
+            <p className="font-medium text-stone-900">Cover</p>
+            {reel.cover.text && <p className="text-stone-700">Words on it: {reel.cover.text}</p>}
+            <p className="text-xs text-stone-500">Pick it as the cover when you post{reel.cover.photo ? ". Press and hold the photo to save it." : "."}</p>
+          </div>
+        </div>
+      )}
       {reel.music && (
         <p className="text-sm text-stone-600">
           <span className="font-medium">Sound to look for:</span> {reel.music}
