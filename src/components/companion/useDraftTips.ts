@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { announceNow } from "@/lib/companion/announce";
 import { bornSoon } from "@/lib/companion/born";
 import { checkParts, familyOf, fixEverything, PART_JOIN, type PartOptions } from "@/lib/companion/checks";
 import { isMuted, logSuggestion, useMuteVersion } from "@/lib/companion/suggestions";
@@ -222,7 +223,9 @@ export function warnTipSource(projectId: string | undefined): string {
  * there's still a typo") with the fix and Approve anyway. True when he
  * did, so the approval waits. The second time, it goes through.
  */
-export function holdApproval(project: Project, kind: OutputKind, edit: WorkspaceActions["edit"], approve: () => void, latest: { current: Project | null }): boolean {
+export function holdApproval(given: Project, kind: OutputKind, edit: WorkspaceActions["edit"], approve: () => void, latest: { current: Project | null }): boolean {
+  // A spoken approval waits a moment before it lands: check the text as it is now.
+  const project = latest.current?.id === given.id ? latest.current : given;
   const draft = draftText(project, kind);
   if (!draft) return false;
   const key = `${project.id}:${kind}`;
@@ -276,6 +279,7 @@ export function holdApproval(project: Project, kind: OutputKind, edit: Workspace
     { announce: true },
   );
   companionReact("flag");
+  announceNow(`Not approved yet. There's still a typo. ${typo.say} ${typo.text} Your companion's note has ${typo.button} and Approve anyway.`);
   return true;
 }
 
