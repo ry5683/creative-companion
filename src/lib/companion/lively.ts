@@ -368,7 +368,8 @@ export class LivelyEngine {
 
   /** A short line beside him. */
   sayLine(ms: number) {
-    if (this.bub?.kind === "tip" && this.bub.ready) return false;
+    // A tip is open or on its way: it keeps the bubble.
+    if (this.bub?.kind === "tip") return false;
     this.showBubble("msg", Math.max(ms, 1400), true);
     return true;
   }
@@ -414,7 +415,10 @@ export class LivelyEngine {
 
   private paintOn(on: boolean) {
     const b = this.host.bubble();
-    if (b) b.toggleAttribute("data-on", on);
+    if (!b) return;
+    b.toggleAttribute("data-on", on);
+    // Hidden, its buttons are out of reach of Tab and screen readers too.
+    b.toggleAttribute("inert", !on);
   }
 
   /** While a tip is open he holds still so it can be read. */
@@ -956,7 +960,8 @@ export class LivelyEngine {
         if (this.cx == null) return;
         this.last = now();
         this.check = Math.min(this.check, 0.15);
-        if (!this.merged && !this.drag && !this.path) this.cvy -= cl(dy * 5, -260, 260);
+        // Holding still for a tip: no bob from scrolling (stepAside handles a real collision).
+        if (!this.merged && !this.drag && !this.path && !this.holdStill()) this.cvy -= cl(dy * 5, -260, 260);
       };
     })();
     const onVisible = () => {

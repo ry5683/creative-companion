@@ -53,6 +53,12 @@ export function LivelyCompanion() {
   const open = openTip(tips);
   /** A short line in the bubble (Lively's companionSay). */
   const [line, setLine] = useState<{ text: string; key: number } | null>(null);
+  // Hovered or focused (either one): the bubble's clock stops.
+  const held = useRef({ hover: false, focus: false });
+  const hold = (part: "hover" | "focus", on: boolean) => {
+    held.current[part] = on;
+    if (engine.current) engine.current.bubHold = held.current.hover || held.current.focus;
+  };
 
   // The engine, once its overlay exists.
   useEffect(() => {
@@ -113,11 +119,11 @@ export function LivelyCompanion() {
     // On a phone, touching the page puts a tip away; it waits on his badge.
     const onTouch = (event: TouchEvent) => {
       const b = lively.bub;
-      if (!b || b.kind !== "tip" || innerWidth > 700 || performance.now() / 1000 - b.at < 0.8) return;
-      if (event.target instanceof Element && event.target.closest(".cc-bubble")) return;
+      if (!b || b.kind !== "tip" || !b.ready || innerWidth > 700 || performance.now() / 1000 - b.at < 0.8) return;
+      if (event.target instanceof Element && event.target.closest(".cc-bubble, .cc-lively-hit")) return;
       closeTips();
     };
-    addEventListener("touchmove", onTouch, { passive: true });
+    addEventListener("touchstart", onTouch, { passive: true });
     const offHold = onCompanionHold((_, state) => {
       if (shownMode() !== "lively") return;
       if (state === "listen") lively.react("listen", "meet", 0.6);
@@ -127,7 +133,7 @@ export function LivelyCompanion() {
       offWelcome();
       offReact();
       offSay();
-      removeEventListener("touchmove", onTouch);
+      removeEventListener("touchstart", onTouch);
       offHold();
       lively.stop();
       engine.current = null;
@@ -218,16 +224,12 @@ export function LivelyCompanion() {
         data-big={open ? "" : undefined}
         style={{ display: on ? "block" : "none" }}
         onPointerEnter={(e) => {
-          if (e.pointerType === "mouse" && engine.current) engine.current.bubHold = true;
+          if (e.pointerType === "mouse") hold("hover", true);
         }}
-        onPointerLeave={() => {
-          if (engine.current) engine.current.bubHold = false;
-        }}
-        onFocus={() => {
-          if (engine.current) engine.current.bubHold = true;
-        }}
-        onBlur={() => {
-          if (engine.current) engine.current.bubHold = false;
+        onPointerLeave={() => hold("hover", false)}
+        onFocus={() => hold("focus", true)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hold("focus", false);
         }}
       >
         {open ? (

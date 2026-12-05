@@ -37,6 +37,8 @@ export type Tip = {
 
 type Open = {
   source: string;
+  /** The tip showing, so it stays the same one when the list changes. */
+  id: string;
   /** Which of the source's tips is showing. */
   index: number;
   /** A short line above the tip ("Next one:"). */
@@ -85,13 +87,18 @@ export function setTips(source: string, tips: Tip[], options: { announce?: boole
   else delete lists[source];
   let open = state.open;
   if (open?.source === source) {
+    const id = open.id;
+    const at = shown.findIndex((tip) => tip.id === id);
     if (!shown.length) open = null;
-    else if (open.index >= shown.length) open = { ...open, index: 0 };
+    else if (at >= 0) open = at === open.index ? open : { ...open, index: at };
+    // The one showing is gone (fixed, or another draft): the next one, aimed afresh.
+    else open = { ...open, index: 0, id: shown[0].id, lead: undefined, auto: false, key: ++key };
   }
-  const fresh = shown.filter((tip) => !announced.has(`${source}:${tip.id}`));
+  // Brought up once, and only when actually brought up (not while you're typing).
+  const fresh = options.announce ? shown.filter((tip) => !announced.has(`${source}:${tip.id}`)) : [];
   fresh.forEach((tip) => announced.add(`${source}:${tip.id}`));
-  if (options.announce && fresh.length && !open) {
-    open = { source, index: shown.indexOf(fresh[0]), lead: options.lead, auto: true, key: ++key };
+  if (fresh.length && !open) {
+    open = { source, id: fresh[0].id, index: shown.indexOf(fresh[0]), lead: options.lead, auto: true, key: ++key };
   }
   emit({ ...state, lists, open });
 }
@@ -100,7 +107,7 @@ export function setTips(source: string, tips: Tip[], options: { announce?: boole
 export function openTips(lead?: string): boolean {
   const source = Object.keys(state.lists)[0];
   if (!source) return false;
-  emit({ ...state, open: { source, index: 0, lead, key: ++key } });
+  emit({ ...state, open: { source, id: state.lists[source][0].id, index: 0, lead, key: ++key } });
   return true;
 }
 
@@ -114,7 +121,8 @@ export function nextTip(): void {
   const open = state.open;
   if (!open) return;
   const list = state.lists[open.source] ?? [];
-  emit({ ...state, open: { ...open, index: (open.index + 1) % Math.max(1, list.length), lead: undefined, key: ++key } });
+  const index = (open.index + 1) % Math.max(1, list.length);
+  emit({ ...state, open: { ...open, index, id: list[index]?.id ?? open.id, lead: undefined, key: ++key } });
 }
 
 /** "Not now": this one stays quiet; the next one, if any, shows. */
@@ -124,7 +132,8 @@ export function notNow(source: string, id: string): void {
   const left = (lists[source] ?? []).filter((tip) => tip.id !== id);
   if (left.length) lists[source] = left;
   else delete lists[source];
-  const open = state.open?.source === source && left.length ? { ...state.open, index: state.open.index % left.length, lead: undefined, key: ++key } : null;
+  const index = state.open ? state.open.index % Math.max(1, left.length) : 0;
+  const open = state.open?.source === source && left.length ? { ...state.open, index, id: left[index].id, lead: undefined, key: ++key } : null;
   emit({ ...state, lists, open: state.open?.source === source ? open : state.open });
 }
 
@@ -140,7 +149,7 @@ export function shoo(source: string): void {
 export function afterFix(source: string, lead: string): void {
   const list = state.lists[source] ?? [];
   const open = state.open;
-  if (open?.source === source && list.length) emit({ ...state, open: { source, index: 0, lead, key: ++key } });
+  if (open?.source === source && list.length) emit({ ...state, open: { source, id: list[0].id, index: 0, lead, key: ++key } });
 }
 
 /**

@@ -49,6 +49,11 @@ function draftText(project: Project, kind: OutputKind): { text: string; save: (t
   return null;
 }
 
+/** Where a shoot's draft findings live in the tips store. */
+export function draftTipSource(projectId: string | undefined): string {
+  return `draft:${projectId ?? ""}`;
+}
+
 /** Typing in a field: he waits until you click out before saying anything. */
 function useTyping(): boolean {
   const [typing, setTyping] = useState(false);
@@ -75,6 +80,8 @@ function useTyping(): boolean {
  */
 export function useDraftTips(project: Project | null, kind: OutputKind, edit: WorkspaceActions["edit"], busy: boolean, latest: { current: Project | null }): TipMark[] {
   const typing = useTyping();
+  // Per shoot, so Shoo or Not now on one shoot doesn't quiet another.
+  const source = draftTipSource(project?.id);
   const draft = project ? draftText(project, kind) : null;
   const text = draft?.text ?? "";
   const checks = useMemo(() => checkText(text), [text]);
@@ -82,7 +89,7 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
 
   useEffect(() => {
     if (!draft) {
-      setTips("draft", []);
+      setTips(source, []);
       return;
     }
     const tips: Tip[] = checks.map((check) => {
@@ -105,12 +112,12 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
         ],
       };
     });
-    setTips("draft", tips, { announce: !typing && !busy });
+    setTips(source, tips, { announce: !typing && !busy });
     // `draft` changes identity every render; the text and kind are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checks, kind, typing, busy, edit, latest]);
+  }, [checks, kind, typing, busy, edit, latest, source]);
 
   // Leaving the shoot: nothing left to say about it.
-  useEffect(() => () => setTips("draft", []), []);
+  useEffect(() => () => setTips(source, []), [source]);
   return marks;
 }

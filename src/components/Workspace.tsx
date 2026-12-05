@@ -24,7 +24,7 @@ import { BACK } from "./PageMotion";
 import { usePresence } from "./usePresence";
 import { CompanionTipCard } from "./companion/CompanionTipCard";
 import { TipMarksContext } from "./companion/TipMarks";
-import { useDraftTips } from "./companion/useDraftTips";
+import { draftTipSource, useDraftTips } from "./companion/useDraftTips";
 
 /** A partial update sent to the server. Mirrors the PATCH route. */
 export type Patch = {
@@ -925,7 +925,7 @@ export function Workspace() {
       <SuggestedDetails project={project} actions={actions} />
       {project.carousel || project.blog ? (
         <TipMarksContext value={tipMarks}>
-          <CompanionTipCard source="draft" />
+          <CompanionTipCard source={draftTipSource(project.id)} />
           <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} />
           <StoryCard project={project} actions={actions} />
         </TipMarksContext>

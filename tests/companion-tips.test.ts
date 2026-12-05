@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { checkText } from "../src/lib/companion/checks";
+import { findWhole } from "../src/components/companion/TipMarks";
 import { closeTips, nextTip, notNow, openTip, openTips, pendingCount, resetTips, setTips, shoo, tipState, type Tip } from "../src/lib/companion/tips";
 
 const tip = (id: string, at?: string): Tip => ({ id, title: id, at, actions: [] });
@@ -15,7 +16,7 @@ describe("what he notices in a draft", () => {
   });
 
   it("catches the same word twice, but leaves 'had had' alone", () => {
-    expect(checkText("We went to the the beach.").map((c) => c.id)).toContain("twice:the the");
+    expect(checkText("We went to the the beach.").map((c) => c.id)).toContain("twice:the");
     expect(checkText("We had had enough.").some((c) => c.id.startsWith("twice"))).toBe(false);
   });
 
@@ -38,6 +39,25 @@ describe("what he notices in a draft", () => {
     const sales = checkText(text).find((c) => c.kind === "tone" && c.mark);
     expect(sales?.mark).toBe("Buy now");
     expect(sales?.fix(text)).toBe("New prints are in.");
+  });
+
+  it("ignores words that only look like dictionary keys", () => {
+    expect(checkText("Constructor and toString are fine.")).toEqual([]);
+  });
+
+  it("fixes every spelling of a typo, each with its own capital", () => {
+    expect(fixAll("Definately nice, definately worth it.")).toBe("Definitely nice, definitely worth it.");
+  });
+
+  it("looks past allowed doubles and web addresses", () => {
+    expect(checkText("We had had enough of the the noise.").map((c) => c.id)).toContain("twice:the");
+    expect(checkText("studio.com has it. it's open.").map((c) => c.id)).toContain("lowercase");
+    expect(fixAll("studio.com has it. it's open.")).toBe("studio.com has it. It's open.");
+  });
+
+  it("underlines whole words only", () => {
+    expect(findWhole("A significant day. We cant wait.", "cant")).toBe(22);
+    expect(findWhole("significant", "cant")).toBe(-1);
   });
 
   it("says nothing about clean text", () => {
@@ -65,6 +85,25 @@ describe("the tips he holds", () => {
     expect(pendingCount()).toBe(1);
     expect(openTips("Still open:")).toBe(true);
     expect(openTip()?.lead).toBe("Still open:");
+  });
+
+  it("brings up what was held back while you typed, once you stop", () => {
+    setTips("draft", [tip("a")], { announce: false });
+    expect(openTip()).toBeNull();
+    setTips("draft", [tip("a")], { announce: true });
+    expect(openTip()?.tip.id).toBe("a");
+  });
+
+  it("keeps the same tip open when one before it is fixed", () => {
+    setTips("draft", [tip("a"), tip("b")], { announce: true });
+    nextTip();
+    const key = openTip()?.key;
+    setTips("draft", [tip("b")]);
+    expect(openTip()?.tip.id).toBe("b");
+    expect(openTip()?.key).toBe(key);
+    setTips("draft", [tip("c")]);
+    expect(openTip()?.tip.id).toBe("c");
+    expect(openTip()?.key).not.toBe(key);
   });
 
   it("pages through, and Not now keeps one quiet", () => {

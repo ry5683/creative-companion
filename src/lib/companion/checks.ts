@@ -169,22 +169,17 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * Everything worth a word in this text, in order: typos first, then tone.
  * `script` is for a reel's script (lowercase starts are fine there).
  */
-export function checkText(
-  text: string,
-  options: { script?: boolean } = {},
-): Check[] {
+export function checkText(text: string, options: { script?: boolean } = {}): Check[] {
   const out: Check[] = [];
   const seen = new Set<string>();
   for (const match of text.matchAll(/[A-Za-z']+/g)) {
     const word = match[0];
     const lower = word.toLowerCase();
-    const right = TYPOS[lower];
+    // Own entries only: "constructor" is not a typo.
+    const right = Object.hasOwn(TYPOS, lower) ? TYPOS[lower] : undefined;
     if (!right || seen.has(lower)) continue;
     seen.add(lower);
-    const fixed =
-      word[0] !== word[0].toLowerCase()
-        ? right[0].toUpperCase() + right.slice(1)
-        : right;
+    const fixed = word[0] !== word[0].toLowerCase() ? right[0].toUpperCase() + right.slice(1) : right;
     out.push({
       id: `typo:${lower}`,
       kind: "typo",
@@ -192,19 +187,20 @@ export function checkText(
       say: `“${word}” looks like a typo.`,
       text: `It should be “${fixed}”.`,
       button: "Fix it",
+      // Every spelling of it, each keeping its own capital.
       fix: (t) =>
-        t.replace(
-          new RegExp(`(^|[^A-Za-z'])${escape(word)}(?![A-Za-z'])`, "g"),
-          `$1${fixed}`,
+        t.replace(new RegExp(`(^|[^A-Za-z'])(${escape(word)})(?![A-Za-z'])`, "gi"), (_, lead: string, found: string) =>
+          lead + (found[0] !== found[0].toLowerCase() ? right[0].toUpperCase() + right.slice(1) : right),
         ),
     });
   }
 
-  const twice = /\b([A-Za-z]+)\s+\1\b/i.exec(text);
-  if (twice && !DOUBLE_OK.test(twice[1])) {
+  // The first doubled pair that isn't one of the allowed ones ("had had").
+  const twice = [...text.matchAll(/\b([A-Za-z]+)[^\S\n]+\1\b/gi)].find((m) => !DOUBLE_OK.test(m[1]));
+  if (twice) {
     const [both, one] = twice;
     out.push({
-      id: `twice:${both.toLowerCase()}`,
+      id: `twice:${one.toLowerCase()}`,
       kind: "typo",
       mark: both,
       say: "Same word twice.",
@@ -221,44 +217,39 @@ export function checkText(
       say: "A few stray spaces.",
       text: "There are extra spaces in here.",
       button: "Tidy them",
-      fix: (t) =>
-        t.replace(/[^\S\n]{2,}/g, " ").replace(/[^\S\n]([,.!?])/g, "$1"),
+      fix: (t) => t.replace(/[^\S\n]{2,}/g, " ").replace(/[^\S\n]([,.!?])/g, "$1"),
     });
   }
 
-  const low = /(^|[.!?]\s+)([a-z])/.exec(text);
-  if (
-    !options.script &&
-    low &&
-    !/^[a-z]+\.(com|co|app)/.test(text.slice(low.index + low[1].length))
-  ) {
+  // A web address may start lowercase; keep looking past it.
+  const isUrl = (t: string, at: number) => /^[a-z]+\.(com|co|app)/.test(t.slice(at));
+  const low = [...text.matchAll(/(^|[.!?]\s+)([a-z])/g)].find((m) => !isUrl(text, m.index + m[1].length));
+  if (!options.script && low) {
     out.push({
       id: "lowercase",
       kind: "typo",
       say: "A sentence starts lowercase.",
       text: "One of the sentences starts with a lowercase letter.",
       button: "Fix it",
-      fix: (t) =>
-        t.replace(
-          /(^|[.!?]\s+)([a-z])(?![a-z]*\.(com|co|app))/g,
-          (_, a: string, b: string) => a + b.toUpperCase(),
-        ),
+      fix: (t) => t.replace(/(^|[.!?]\s+)([a-z])/g, (m, a: string, b: string, at: number) => (isUrl(t, at + a.length) ? m : a + b.toUpperCase())),
     });
   }
 
   const missing = /[a-z][!?,]+(?=[A-Za-z])|[a-z]\.(?=[A-Z])/.exec(text);
   if (missing) {
+    // The whole words either side ("lovely.Next"), so the mark lands on them.
+    let from = missing.index;
+    let to = missing.index + missing[0].length;
+    while (from > 0 && /[A-Za-z']/.test(text[from - 1])) from--;
+    while (to < text.length && /[A-Za-z']/.test(text[to])) to++;
     out.push({
       id: "missing-space",
       kind: "typo",
-      mark: missing[0],
+      mark: text.slice(from, to),
       say: "A space went missing.",
       text: "There's a missing space after a period or comma.",
       button: "Add it",
-      fix: (t) =>
-        t
-          .replace(/([a-z][!?,]+)(?=[A-Za-z])/g, "$1 ")
-          .replace(/([a-z]\.)(?=[A-Z])/g, "$1 "),
+      fix: (t) => t.replace(/([a-z][!?,]+)(?=[A-Za-z])/g, "$1 ").replace(/([a-z]\.)(?=[A-Z])/g, "$1 "),
     });
   }
 
