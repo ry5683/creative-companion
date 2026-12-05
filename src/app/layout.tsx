@@ -45,7 +45,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <DockIconLinks />
         <HostedProvider hosted={hosted}>
           <VoiceProvider>
-          {hosted && <AccountBar />}
+          <AccountBar />
           {/* Hosted, the account bar shows it once someone is signed in. */}
           {!hosted && <Walkthrough />}
           {children}
