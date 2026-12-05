@@ -93,7 +93,7 @@ function TeachDialog({ open, onClose, creatorId, onTaught }: { open: boolean; on
       aria-labelledby="teach-title"
     >
       <button type="button" aria-label="Close" className={`absolute inset-0 bg-black/30 ${leaving ? "cc-shade-out" : "cc-shade-in"}`} onClick={onClose} />
-      <div ref={box} tabIndex={-1} className={`${leaving ? "cc-sink" : "cc-rise"} relative w-full outline-none max-w-md rounded-2xl bg-surface p-4 shadow-[var(--shadow-float)] sm:p-5`}>
+      <div ref={box} tabIndex={-1} className={`${leaving ? "cc-sink" : "cc-rise"} relative max-h-[calc(100dvh-2rem)] w-full overflow-y-auto overscroll-contain outline-none max-w-md rounded-2xl bg-surface p-4 shadow-[var(--shadow-float)] sm:p-5`}>
         <h2 id="teach-title" className="font-display text-lg font-bold text-stone-900">
           Teach me your voice
         </h2>

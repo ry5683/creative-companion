@@ -273,7 +273,7 @@ export async function answerTone(
     const status = () => toneViews(learning).find((v) => v.id === tone.id)!.status;
     const made = s.offered.find((o) => o.projectId === projectId);
     // Already answered on this shoot: count it once.
-    if (made?.answer) return { status: status(), settled, fresh: false };
+    if (made?.answer) return { status: status(), settled, answer: made.answer };
     if (made) made.answer = said;
     else s.offered = [...s.offered, { projectId, kind, answer: said }].slice(-50);
     if (said === "yes") {
@@ -307,14 +307,16 @@ export async function answerTone(
       if (s.streak >= RETIRE_AFTER) s.retired = true;
       else s.restUntil = shootClock(learning) + (s.streak === 1 ? 2 : 4);
     }
-    return { status: status(), settled, fresh: true };
+    return { status: status(), settled, answer: said };
   });
+  // Goes by the answer on record, so Yes after Not now changes nothing, and a
+  // retry adds the instruction only if an earlier try didn't (used or not).
   const project =
-    said === "yes"
+    result.answer === "yes"
       ? await updateProject(projectId, (current) => {
           current.instructions = current.instructions ?? [];
-          const waiting = current.instructions.some((i) => i.scope === "draft" && i.kind === kind && !i.usedAt && i.text === tone.instruction);
-          if (!waiting) {
+          const there = current.instructions.some((i) => i.scope === "draft" && i.kind === kind && i.text === tone.instruction);
+          if (!there) {
             current.instructions.push({ id: randomUUID(), scope: "draft", kind, text: tone.instruction, source: "conversation", createdAt: new Date().toISOString() });
           }
         })
@@ -362,7 +364,9 @@ export function rulesIn(text: string): string[] {
   if (/\bno hashtags\b|\b(?:never|don'?t) use hashtags/i.test(t)) out.push("No hashtags.");
   const tags = /\b(?:no more than|at most|max(?:imum)?(?: of)?)\s+(\d|one|two|three|four|five)\s+hashtags\b/i.exec(t);
   if (tags) out.push(`At most ${tags[1]} hashtags.`);
-  if (/\bI (?:like|prefer|want) (?:it|them|things|my (?:captions|posts)) (?:short|shorter|brief)\b|\bkeep (?:it|them) short\b/i.test(t)) out.push("Keep it short.");
+  // A wish said the other way round ("don't keep it short") isn't the rule.
+  const not = "(?<!\\b(?:don'?t|do not|never|not|no need to|stop)\\s+(?:always\\s+)?)";
+  if (new RegExp(`\\bI (?:like|prefer|want) (?:it|them|things|my (?:captions|posts)) (?:short|shorter|brief)\\b|${not}\\bkeep (?:it|them) short\\b`, "i").test(t)) out.push("Keep it short.");
   if (/\bI (?:like|prefer|want) (?:it|them|things) (?:long(?:er)?|detailed)\b/i.test(t)) out.push("Longer, more detailed writing is welcome.");
   return [...new Set(out)];
 }

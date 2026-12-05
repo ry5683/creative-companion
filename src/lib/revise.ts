@@ -19,21 +19,28 @@ export interface RevisionPlan {
   targets: DraftComponent[];
   kept: DraftComponent[];
   notes: Map<string, string>;
+  /**
+   * Only the words change (a tone): photos, their order and beat timing stay
+   * exactly as they are, and slides and beats are rewritten in place.
+   */
+  wordsOnly?: boolean;
 }
 
-export function planRevision(project: Project, kind: DraftKind): RevisionPlan {
+export function planRevision(project: Project, kind: DraftKind, wordsOnly = false): RevisionPlan {
   const parts = listComponents(project, kind);
   const marks = activeMarks(project, kind);
   const rejected = parts.filter((p) => marks[p.id]?.verdict === "rejected");
   const { draft: draftInstructions } = localInstructions(project, kind);
   // With instructions but nothing rejected, revise every part not approved.
-  const targets =
-    rejected.length > 0 ? rejected : draftInstructions.length > 0 ? parts.filter((p) => marks[p.id]?.verdict !== "approved") : [];
+  const targets = (
+    rejected.length > 0 ? rejected : draftInstructions.length > 0 ? parts.filter((p) => marks[p.id]?.verdict !== "approved") : []
+  ).filter((p) => !wordsOnly || p.id !== "photos");
   const ids = new Set(targets.map((t) => t.id));
   return {
     targets,
     kept: parts.filter((p) => !ids.has(p.id)),
     notes: new Map(rejected.map((p) => [p.id, marks[p.id].note])),
+    ...(wordsOnly ? { wordsOnly: true } : {}),
   };
 }
 
@@ -52,7 +59,16 @@ export function buildRevisionPrompt(project: Project, kind: DraftKind, plan: Rev
   });
   const narrative =
     kind === "narrative" ? "" : `APPROVED NARRATIVE (approved by the photographer)\n${project.narrative?.text ?? ""}\n\n`;
-  const slideFormat = [
+  const slideCount = project.carousel?.slides.length ?? 0;
+  const shotCount = project.reel?.shots.length ?? 0;
+  const slideFormat = (plan.wordsOnly ? [
+    targetIds.has("slides")
+      ? `"slides" is a list of exactly ${slideCount} entries, one per current slide in the same order: {"caption":"at most 20 words"}. Keep every photo where it is; rewrite only the captions.`
+      : "",
+    targetIds.has("shots")
+      ? `"shots" is a list of exactly ${shotCount} entries, one per current beat in the same order: {"text":"on-screen text or empty","voiceover":"or empty","sound":"a short sound cue or empty"}. Keep every photo, beat length, role and camera move as they are; rewrite only the words.`
+      : "",
+  ] : [
     targetIds.has("slides")
       ? `"slides" is a list of {"photo":"P1","caption":"at most 20 words"} using between ${Math.min(5, project.photos.length)} and ${Math.min(8, project.photos.length)} of the photos. Choose photos again from the attached images: a different set or order, not the same one.`
       : "",
@@ -62,12 +78,16 @@ export function buildRevisionPrompt(project: Project, kind: DraftKind, plan: Rev
     targetIds.has("photos")
       ? `"photos" is a list of ${Math.min(3, project.photos.length)} to ${Math.min(6, project.photos.length)} photo labels to show with the post, in order. Choose again from the attached images: a different set or order, not the same one.`
       : "",
-  ]
+  ])
     .filter(Boolean)
     .join("\n");
   const example = plan.targets
     .map((t) =>
-      t.id === "slides"
+      plan.wordsOnly && t.id === "slides"
+        ? `"slides":[{"caption":"..."}]`
+        : plan.wordsOnly && t.id === "shots"
+          ? `"shots":[{"text":"","voiceover":"","sound":""}]`
+          : t.id === "slides"
         ? `"slides":[{"photo":"P1","caption":"..."}]`
         : t.id === "shots"
           ? `"shots":[{"photo":"P1","seconds":2.5,"role":"hook","text":"","voiceover":"","camera":"punch","sound":""}]`
@@ -106,6 +126,16 @@ function readSlides(project: Project, value: unknown): CarouselSlide[] | null {
     .filter((s) => s.caption)
     .slice(0, 12);
   return slides.length ? slides : null;
+}
+
+/** New captions on the same slides, by position; a missing one keeps its old caption. */
+function captionsInPlace(slides: CarouselSlide[], value: unknown): CarouselSlide[] | null {
+  if (!Array.isArray(value)) return null;
+  return slides.map((slide, i) => {
+    const entry = (value[i] ?? {}) as Record<string, unknown>;
+    const caption = typeof entry.caption === "string" ? entry.caption.trim().slice(0, 600) : "";
+    return { ...slide, caption: caption || slide.caption };
+  });
 }
 
 /** Builds the next version: revised parts from the model, everything else unchanged. */
@@ -161,7 +191,17 @@ export function applyRevisions(project: Project, kind: DraftKind, plan: Revision
       count(r[field], value);
       r[field] = value;
     }
-    if (targetIds.has("shots")) {
+    if (targetIds.has("shots") && plan.wordsOnly) {
+      if (Array.isArray(revisions.shots)) {
+        const words = revisions.shots as Record<string, unknown>[];
+        const text = (v: unknown, old: string) => (typeof v === "string" ? v.trim().slice(0, 300) : old);
+        r.shots = r.shots.map((shot, i) => {
+          const w = words[i] ?? {};
+          return { ...shot, text: text(w.text, shot.text), voiceover: text(w.voiceover, shot.voiceover ?? ""), sound: text(w.sound, shot.sound ?? "") };
+        });
+        changed += 1;
+      }
+    } else if (targetIds.has("shots")) {
       const shots = readShots(project, revisions.shots);
       if (shots.length) {
         r.shots = shots;
@@ -175,7 +215,11 @@ export function applyRevisions(project: Project, kind: DraftKind, plan: Revision
     const postCaption = revised("postCaption", c.postCaption);
     count(c.concept, concept);
     count(c.postCaption, postCaption);
-    const slides = targetIds.has("slides") ? readSlides(project, revisions.slides) : null;
+    const slides = !targetIds.has("slides")
+      ? null
+      : plan.wordsOnly
+        ? captionsInPlace(c.slides, revisions.slides)
+        : readSlides(project, revisions.slides);
     if (slides) changed += 1;
     c.concept = concept;
     c.postCaption = postCaption;
@@ -191,12 +235,12 @@ export function applyRevisions(project: Project, kind: DraftKind, plan: Revision
 export async function reviseDraft(
   projectId: string,
   kind: DraftKind,
-  options: { provider?: AIProvider } = {},
+  options: { provider?: AIProvider; wordsOnly?: boolean } = {},
 ): Promise<Project> {
   const project = await getProject(projectId);
   const draft = project[kind];
   if (!draft) throw badRequest("Generate this draft first.");
-  const plan = planRevision(project, kind);
+  const plan = planRevision(project, kind, options.wordsOnly);
   if (plan.targets.length === 0) {
     throw badRequest("Mark the parts that should change, or say what should change, first.", "NOTHING_TO_REVISE");
   }

@@ -16,5 +16,6 @@ export const POST = handle(async (request: Request, { params }: Context) => {
   const body = await readJson(request);
   const kind = KINDS.find((k) => k === body.kind);
   if (!kind) throw badRequest("Unknown draft type.");
-  return Response.json({ project: await reviseDraft(id, kind) });
+  // wordsOnly (a tone): photos, order and beat timing stay as they are.
+  return Response.json({ project: await reviseDraft(id, kind, { wordsOnly: body.wordsOnly === true }) });
 });

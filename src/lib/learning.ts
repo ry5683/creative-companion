@@ -403,6 +403,13 @@ export async function forgetPreference(creatorId: string, id: string): Promise<v
       }
     }
     learning.preferences = learning.preferences.filter((item) => item.id !== id);
+    // A tone settled into this preference: retired from now, so only your
+    // words after this moment can bring it back.
+    const at = new Date().toISOString();
+    for (const tone of Object.values(learning.tones ?? {})) {
+      if (tone?.settled !== id) continue;
+      Object.assign(tone, { settled: undefined, retired: true, likedOn: [], streak: 0, restUntil: 0, passedAt: at });
+    }
   });
 }
 
@@ -444,9 +451,23 @@ export function withoutProjects(learning: CreatorLearning, removed: Set<string>)
     state.offered = state.offered.filter((o) => !removed.has(o.projectId));
     state.likedOn = state.likedOn.filter((id) => !removed.has(id));
     state.liked = state.likedOn.length;
-    state.passed = Math.max(0, state.passed - gone.filter((o) => o.answer === "no").length);
-    // Settling took yes on three shoots: with fewer left, it isn't settled any more.
-    if (state.settled && state.likedOn.length < 3) {
+    const declined = gone.filter((o) => o.answer === "no").length;
+    state.passed = Math.max(0, state.passed - declined);
+    if (declined > 0) {
+      // Rest and retirement come from the answers that are left.
+      let streak = 0;
+      for (const o of [...state.offered].reverse()) {
+        if (o.answer === "no") streak++;
+        else if (o.answer === "yes") break;
+      }
+      state.streak = streak;
+      state.retired = streak >= 3;
+      if (streak === 0) state.restUntil = 0;
+    }
+    // Settling took yes on three shoots: with fewer left, it isn't settled any
+    // more, unless you told it to remember the preference yourself.
+    const linked = next.preferences.find((p) => p.id === state.settled);
+    if (state.settled && state.likedOn.length < 3 && linked?.origin !== "explicit") {
       next.preferences = next.preferences.filter((p) => p.id !== state.settled);
       state.settled = undefined;
     }

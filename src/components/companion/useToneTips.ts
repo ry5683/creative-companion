@@ -65,7 +65,7 @@ export function useToneTips(project: Project | null, kind: OutputKind, actions: 
           // Not a fix: the rewrite takes a while and could fail, so no "Fixed." here.
           notFix: true,
           // Yes leaves the tone's instruction on the draft (server side), then it's rewritten that way.
-          run: () => void answer(o, "yes", () => api<{ project: Project }>(`/api/projects/${projectId}/revise`, jsonRequest("POST", { kind: o.kind }))),
+          run: () => void answer(o, "yes", () => api<{ project: Project }>(`/api/projects/${projectId}/revise`, jsonRequest("POST", { kind: o.kind, wordsOnly: true }))),
         },
       ],
       onQuiet: (how) => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MockProvider } from "@/lib/ai/mock";
 import { buildSaidSection, getLearning, recordFeedback, updateLearning } from "@/lib/learning";
+import { reviseDraft } from "@/lib/revise";
 import { applyPatch, generateDraft } from "@/lib/service";
 import { addPhoto, createProject } from "@/lib/store";
 import { deleteProjectCompletely } from "@/lib/deletion";
@@ -35,6 +36,7 @@ describe("rules said straight out", () => {
       "Keep it short.",
     ]);
     expect(rulesIn("We had a lovely day at the lake.")).toEqual([]);
+    expect(rulesIn("Please don't keep it short. I want more detail.")).toEqual([]);
   });
 });
 
@@ -124,6 +126,46 @@ describe("tone offers", () => {
     expect(learning.tones?.warmer?.likedOn).toEqual(ids.slice(1));
     expect(learning.tones?.warmer?.settled).toBeUndefined();
     expect(learning.preferences.some((x) => x.id === pref.id)).toBe(false);
+  });
+
+  it("keeps a remembered tone when a shoot is deleted, and lifts a retirement whose Not nows are gone", async () => {
+    const ids: string[] = [];
+    for (const name of ["D", "E", "F"]) {
+      const p = await shoot(name);
+      ids.push(p.id);
+      await answerTone(p.id, "warmer", "blog", "yes");
+      await answerTone(p.id, "playful", "carousel", "no");
+    }
+    let learning = await getLearning("studio");
+    expect(learning.tones?.playful?.retired).toBe(true);
+    const id = learning.tones!.warmer!.settled!;
+    await updateLearning("studio", (l) => {
+      l.preferences.find((x) => x.id === id)!.origin = "explicit";
+    });
+    await deleteProjectCompletely(ids[0]);
+    learning = await getLearning("studio");
+    expect(learning.tones?.warmer?.settled).toBe(id);
+    expect(learning.preferences.some((x) => x.id === id)).toBe(true);
+    expect(learning.tones?.playful).toMatchObject({ streak: 2, retired: false });
+  });
+
+  it("rewrites only the words for a tone: photos and their order stay", async () => {
+    const p = await shoot("Words");
+    await answerTone(p.id, "punchier", "carousel", "yes");
+    const after = await reviseDraft(p.id, "carousel", { provider: mock, wordsOnly: true });
+    expect(after.carousel!.slides.map((x) => x.photoId)).toEqual(p.carousel!.slides.map((x) => x.photoId));
+    expect(after.carousel!.version).toBe((p.carousel!.version ?? 1) + 1);
+  });
+
+  it("adds a tone's instruction once, and not after Not now", async () => {
+    const p = await shoot("Once");
+    await answerTone(p.id, "warmer", "blog", "no");
+    const r = await answerTone(p.id, "warmer", "blog", "yes");
+    expect(r.project.instructions ?? []).toEqual([]);
+    const q = await shoot("Again");
+    await answerTone(q.id, "story", "blog", "yes");
+    const again = await answerTone(q.id, "story", "blog", "yes");
+    expect(again.project.instructions?.length).toBe(1);
   });
 
   it("doesn't count a negated mention as asking for a tone", () => {
