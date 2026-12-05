@@ -73,6 +73,10 @@ Ground rules carried over from the prototype:
      edits), Use it after all, Stop suggesting this / Suggest this again;
      Not now and Shoo are logged through a tip's `onQuiet`. Approved drafts
      are locked. Settings (piece 7) should list the families turned off.
+   - 5c: touch carousel (`SwipeCarousel` in `PostPreview.tsx`): the photo
+     strip follows your finger, settles past 20% of the width or on a quick
+     flick, gives a little at the ends, and leaves vertical drags to the
+     page; arrows and the left/right keys still work.
 6. **New shoot.** Upload (originals kept untouched in storage), photo
    previews for phone formats, cover pick, own/client, outputs, typed or
    spoken note, name suggestions. Needs the pending Supabase storage
