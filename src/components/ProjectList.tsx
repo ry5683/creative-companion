@@ -59,6 +59,11 @@ export function ProjectList() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Arriving from the top bar's New shoot (/#new-shoot): the cursor goes in the name.
+  useEffect(() => {
+    if (window.location.hash === "#new-shoot") document.getElementById("project-name")?.focus({ preventScroll: true });
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     api<{ creators: Creator[] }>("/api/creators")
@@ -286,7 +291,7 @@ export function ProjectList() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <form onSubmit={create} data-guide="new-shoot" className="glass rounded-2xl p-4 sm:p-5">
+      <form id="new-shoot" onSubmit={create} data-guide="new-shoot" className="glass scroll-mt-24 rounded-2xl p-4 sm:p-5">
         <label htmlFor="project-name" className="mb-1 block text-base font-semibold text-stone-900">
           New shoot
         </label>

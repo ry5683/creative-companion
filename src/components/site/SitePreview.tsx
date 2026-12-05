@@ -1,4 +1,5 @@
 "use client";
+import { Seg as UISeg } from "../ui";
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { connectWebsite, readBlogCapture, useReading } from "@/lib/site/actions";
@@ -11,24 +12,8 @@ import { BlogFlow, BlogPreview, type BlogLook } from "../DraftPreviews";
 
 type Photo = { src: string; alt: string };
 
-export function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
-  return (
-    <div role="group" aria-label={label} className="inline-flex max-w-full flex-wrap gap-1 rounded-[12px] bg-stone-100 p-1">
-      {options.map(([k, text]) => (
-        <button
-          key={k}
-          type="button"
-          aria-pressed={value === k}
-          onClick={() => onChange(k)}
-          className={`min-h-9 max-w-[16rem] truncate rounded-[9px] px-3 text-[13px] font-medium transition sm:min-h-8 ${
-            value === k ? "bg-surface text-stone-900 shadow-[var(--shadow-float)]" : "text-stone-600 hover:text-stone-900"
-          }`}
-        >
-          {text}
-        </button>
-      ))}
-    </div>
-  );
+export function Seg<T extends string>(props: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
+  return <UISeg {...props} small />;
 }
 
 const link = "text-violet-700 underline underline-offset-2 hover:text-violet-900";

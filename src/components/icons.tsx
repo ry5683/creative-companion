@@ -365,3 +365,12 @@ export function TimelineIcon({ className = "h-4 w-4" }: IconProps) {
     </svg>
   );
 }
+
+/** New: a plus. */
+export function PlusIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { useHosted } from "@/lib/useHosted";
-import { AccountIcon, BrandVoiceIcon, CompanionMark, FeedbackIcon, LearnIcon, PrivacyIcon, SettingsIcon, SignOutIcon, SpeakerIcon, TourIcon } from "./icons";
+import { AccountIcon, BrandVoiceIcon, CompanionMark, FeedbackIcon, PlusIcon, LearnIcon, PrivacyIcon, SettingsIcon, SignOutIcon, SpeakerIcon, TourIcon } from "./icons";
 import { setTalkBack, useTalkBack } from "@/lib/talkBack";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { HelpDialog } from "./HelpDialog";
@@ -15,6 +15,7 @@ import { IdleSignOut } from "./IdleSignOut";
 import { BACK } from "./PageMotion";
 import { Welcome } from "./companion/Welcome";
 import { useProfile } from "@/lib/companion/store";
+import type { ProjectSummary } from "@/lib/types";
 
 const NAV = [
   { href: "/", label: "Home", here: (path: string) => path === "/" },
@@ -23,8 +24,8 @@ const NAV = [
   { href: "/settings", label: "Settings", here: (path: string) => path === "/settings" },
 ];
 
-/** The main links; the page you're on is marked once the path is known. */
-function NavLinks({ path }: { path: string | null }) {
+/** The main links; the page you're on is marked once the path is known. Review carries how many shoots are waiting. */
+function NavLinks({ path, waiting }: { path: string | null; waiting: number }) {
   return (
     <>
       {NAV.map((item) => {
@@ -34,11 +35,19 @@ function NavLinks({ path }: { path: string | null }) {
             key={item.href}
             href={item.href}
             aria-current={here ? "page" : undefined}
-            className={`flex min-h-10 items-center rounded-[10px] px-2.5 text-[14.5px] font-medium sm:px-3 ${
-              here ? "bg-stone-100 text-stone-900" : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
-            }`}
+            className={`min-h-10 shrink-0 items-center gap-2 rounded-[10px] px-[9px] text-[14.5px] font-medium min-[561px]:px-3 ${
+              item.href === "/" ? "hidden min-[561px]:inline-flex" : "inline-flex"
+            } ${here ? "bg-stone-100 text-stone-900" : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"}`}
           >
             {item.label}
+            {item.href === "/review" && waiting > 0 && (
+              <>
+                <span className="cc-count" aria-hidden>
+                  {waiting}
+                </span>
+                <span className="sr-only">, {waiting} waiting</span>
+              </>
+            )}
           </Link>
         );
       })}
@@ -46,8 +55,27 @@ function NavLinks({ path }: { path: string | null }) {
   );
 }
 
-function CurrentNavLinks() {
-  return <NavLinks path={usePathname() ?? "/"} />;
+function CurrentNavLinks({ ready }: { ready: boolean }) {
+  const path = usePathname() ?? "/";
+  return <NavLinks path={path} waiting={useWaiting(ready, path)} />;
+}
+
+/** How many shoots have posts waiting, checked again on each page. */
+function useWaiting(ready: boolean, path: string): number {
+  const [waiting, setWaiting] = useState(0);
+  useEffect(() => {
+    if (!ready || path.startsWith("/sign-in") || path.startsWith("/kit")) return;
+    let live = true;
+    api<{ projects: ProjectSummary[] }>("/api/projects")
+      .then(({ projects }) => {
+        if (live) setWaiting(projects.filter((p) => p.stage === "drafts").length);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [ready, path]);
+  return waiting;
 }
 
 /**
@@ -91,32 +119,36 @@ export function AccountBar() {
       className="sticky top-0 z-20 border-b border-stone-200 bg-[color-mix(in_srgb,var(--ground)_92%,transparent)] backdrop-blur-md"
       style={{ viewTransitionName: "site-header" }}
     >
-      <div className="mx-auto flex h-16 max-w-5xl items-center gap-1 px-3 text-sm sm:px-6">
-        <Link href="/" transitionTypes={BACK} aria-label="Creative Companion, home" className="mr-1 shrink-0 rounded-lg p-1 sm:mr-3">
-          <CompanionMark className="h-8 w-8" />
+      <div className="flex h-16 items-center gap-1.5 px-[max(clamp(14px,3vw,28px),env(safe-area-inset-left,0px))] text-sm">
+        <Link href="/" transitionTypes={BACK} aria-label="Creative Companion, home" className="mr-1.5 grid shrink-0 rounded-[10px]">
+          <CompanionMark className="h-[30px] w-[30px]" />
         </Link>
-        <nav aria-label="Main" className={`flex min-w-0 items-center gap-0.5 ${hosted && !email ? "invisible" : ""}`}>
-          <Suspense fallback={<NavLinks path={null} />}>
-            <CurrentNavLinks />
+        <nav
+          aria-label="Main"
+          className={`flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] ${hosted && !email ? "invisible" : ""}`}
+        >
+          <Suspense fallback={<NavLinks path={null} waiting={0} />}>
+            <CurrentNavLinks ready={known && (!hosted || !!email)} />
           </Suspense>
         </nav>
         <div className="flex-1" />
-        <div className="flex min-w-0 items-center gap-1">
+        <div className="flex min-w-0 items-center gap-1.5">
           {/* The welcome plays once a visit, once someone is signed in (or always, run locally). */}
           {known && (email || !hosted) && <WelcomeOnAppPages />}
           {email && <IdleSignOut />}
           {email && <Walkthrough />}
           {email && <FeedbackDialog open={feedback} onClose={closeFeedback} />}
           {email && <HelpDialog open={help} onClose={closeHelp} />}
+          {known && (email || !hosted) && (
+            <Link href="/#new-shoot" className="cc-tfb" aria-label="New shoot" onClick={openNewShoot}>
+              <PlusIcon />
+              <span>New shoot</span>
+            </Link>
+          )}
           {email && (
-            <button
-              type="button"
-              onClick={() => setFeedback(true)}
-              aria-label="Send feedback"
-              className="flex h-10 items-center gap-1.5 rounded-[10px] px-2.5 text-sm font-medium text-stone-700 hover:bg-stone-100"
-            >
-              <FeedbackIcon className="h-4 w-4" />
-              <span className="hidden min-[560px]:inline">Feedback</span>
+            <button type="button" onClick={() => setFeedback(true)} aria-label="Send feedback" className="cc-tfb">
+              <FeedbackIcon />
+              <span>Feedback</span>
             </button>
           )}
           {email && (
@@ -125,9 +157,9 @@ export function AccountBar() {
               trigger={
                 profile.photo ? (
                   // eslint-disable-next-line @next/next/no-img-element -- a small data URL from this browser
-                  <img src={profile.photo} alt="" className="h-[34px] w-[34px] rounded-[10px] object-cover" />
+                  <img src={profile.photo} alt="" className="ml-1 h-[34px] w-[34px] rounded-[10px] object-cover" />
                 ) : (
-                  <span className="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-[var(--you)] font-display text-[15px] font-bold text-[var(--on-you)]">
+                  <span className="ml-1 grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-[var(--you)] font-display text-[15px] font-bold text-[var(--on-you)]">
                     {(profile.name || email).slice(0, 1).toUpperCase()}
                   </span>
                 )
@@ -156,6 +188,16 @@ export function AccountBar() {
       </div>
     </div>
   );
+}
+
+/** New shoot: the form on Home. Already there, it scrolls to it and puts the cursor in the name. */
+function openNewShoot(event: React.MouseEvent) {
+  if (window.location.pathname !== "/") return;
+  const box = document.getElementById("project-name");
+  if (!box) return;
+  event.preventDefault();
+  box.scrollIntoView({ block: "center", behavior: "smooth" });
+  box.focus({ preventScroll: true });
 }
 
 /** The welcome, on the app's own pages (not sign-in or the phone post kit). */
