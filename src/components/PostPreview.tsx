@@ -1,8 +1,9 @@
 "use client";
 
-import { ViewTransition, addTransitionType, startTransition, useEffect, useRef, useState, type ReactNode } from "react";
+import { ViewTransition, addTransitionType, createContext, startTransition, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import { PLATFORMS, PLATFORM_RULES, foldCaption, platformWarnings, type Platform } from "@/lib/platforms";
+import type { PhotoFocus } from "@/lib/types";
 import { Collapsible } from "./brand";
 import { ChevronLeftIcon } from "./icons";
 import { Marked } from "./companion/TipMarks";
@@ -33,14 +34,27 @@ import {
  * between them. The choice of platforms is saved with their settings, so
  * the next shoot starts with the same ones.
  */
+/** How the post's photos are framed: the Instagram frame's shape, and where each photo is cropped. */
+export interface PhotoLook {
+  /** CSS aspect-ratio of Instagram's frame. */
+  aspect: string;
+  focus: (photoId: string) => PhotoFocus;
+}
+
+const Look = createContext<PhotoLook | null>(null);
+
 export function PostPreview({
   caption,
   photoIds,
   photoSrc,
   author,
   onPlatform,
+  look = null,
 }: {
-  caption: string;
+  /** The words, or the words for each platform when some have their own. */
+  caption: string | ((platform: Platform) => string);
+  /** How the photos are framed. Without it: portrait, centered. */
+  look?: PhotoLook | null;
   photoIds: string[];
   photoSrc: (photoId: string) => string;
   /** The photographer's name, as it would show on the post. */
@@ -75,7 +89,11 @@ export function PostPreview({
 
   const index = platforms ? Math.max(0, platforms.indexOf(active)) : 0;
   const current = platforms ? platforms[index] : active;
-  return <PostPreviewBody {...{ caption, photoIds, photoSrc, author, onPlatform, platforms, setPlatforms, index, current, setActive, saveError, setSaveError, choosing, setChoosing, view, setView }} />;
+  return (
+    <Look.Provider value={look}>
+      <PostPreviewBody {...{ caption: typeof caption === "function" ? caption(current) : caption, photoIds, photoSrc, author, onPlatform, platforms, setPlatforms, index, current, setActive, saveError, setSaveError, choosing, setChoosing, view, setView }} />
+    </Look.Provider>
+  );
 }
 
 function PostPreviewBody({
@@ -324,9 +342,20 @@ function Caption({ platform, text, lead }: { platform: Platform; text: string; l
   );
 }
 
-function Photo({ src, className = "" }: { src: string; className?: string }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="" loading="lazy" decoding="async" className={`h-full w-full bg-stone-200 object-cover ${className}`} />;
+function Photo({ src, id, className = "" }: { src: string; id: string; className?: string }) {
+  const look = useContext(Look);
+  const focus = look?.focus(id);
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      className={`h-full w-full bg-stone-200 object-cover ${className}`}
+      style={focus ? { objectPosition: `${focus.x * 100}% ${focus.y * 100}%` } : undefined}
+    />
+  );
 }
 
 function NoPhotos() {
@@ -403,9 +432,11 @@ function SwipeCarousel({
     if (strip.current) strip.current.style.transform = `translateX(calc(${-at * 100}% + ${dx.toFixed(1)}px))`;
   };
 
+  const look = useContext(Look);
   return (
     <div
       ref={box}
+      style={look ? { aspectRatio: look.aspect } : undefined}
       className="relative aspect-[4/5] touch-pan-y touch-pinch-zoom overflow-hidden bg-stone-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--comp-strong)]"
       tabIndex={count > 1 ? 0 : undefined}
       role={count > 1 ? "region" : undefined}
@@ -476,7 +507,7 @@ function SwipeCarousel({
       >
         {photoIds.map((id, i) => (
           <div key={`${id}:${i}`} className="h-full w-full shrink-0" aria-hidden={i !== at}>
-            <Photo src={photoSrc(id)} className="pointer-events-none select-none" />
+            <Photo src={photoSrc(id)} id={id} className="pointer-events-none select-none" />
           </div>
         ))}
       </div>
@@ -590,7 +621,7 @@ function PhotoGrid({ photoIds, photoSrc, tiles }: { photoIds: string[]; photoSrc
   const n = photoIds.length;
   const tile = (id: string, i: number, className: string, extra = 0) => (
     <div key={`${id}:${i}`} className={`relative ${className}`}>
-      <Photo src={photoSrc(id)} />
+      <Photo src={photoSrc(id)} id={id} />
       {extra > 0 && (
         <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-2xl font-semibold text-white">+{extra}</span>
       )}
@@ -648,7 +679,7 @@ function XPost({ caption, photoIds, photoSrc, author }: PostProps) {
           >
             {photoIds.map((id, i) => (
               <div key={`${id}:${i}`} className={`min-h-0 ${n === 3 && i === 0 ? "row-span-2" : ""}`}>
-                <Photo src={photoSrc(id)} />
+                <Photo src={photoSrc(id)} id={id} />
               </div>
             ))}
           </div>
@@ -690,7 +721,7 @@ function ThreadsPost({ caption, photoIds, photoSrc, author }: PostProps) {
                 key={`${id}:${i}`}
                 className={`shrink-0 overflow-hidden rounded-lg ${photoIds.length === 1 ? "aspect-[4/5] w-full" : "aspect-[4/5] w-[62%]"}`}
               >
-                <Photo src={photoSrc(id)} />
+                <Photo src={photoSrc(id)} id={id} />
               </div>
             ))}
           </div>
@@ -727,7 +758,7 @@ function BlueskyPost({ caption, photoIds, photoSrc, author }: PostProps) {
           <div className={`grid gap-1 overflow-hidden rounded-xl ${n === 1 ? "aspect-[4/5]" : "aspect-[16/10] grid-cols-2"} ${n >= 3 ? "grid-rows-2" : ""}`}>
             {photoIds.map((id, i) => (
               <div key={`${id}:${i}`} className={`min-h-0 ${n === 3 && i === 0 ? "row-span-2" : ""}`}>
-                <Photo src={photoSrc(id)} />
+                <Photo src={photoSrc(id)} id={id} />
               </div>
             ))}
           </div>
@@ -788,7 +819,7 @@ function ProfileView({ platform, ...props }: PostProps & { platform: Platform })
           {Array.from({ length: 9 }, (_, i) =>
             i === 0 && photoIds[0] ? (
               <div key="new" className="relative aspect-[3/4]">
-                <Photo src={photoSrc(photoIds[0])} />
+                <Photo src={photoSrc(photoIds[0])} id={photoIds[0]} />
                 {photoIds.length > 1 && <span className="absolute right-1.5 top-1.5 h-3 w-3 rounded-[3px] border-2 border-white shadow" aria-label="More than one photo" />}
               </div>
             ) : (

@@ -189,8 +189,24 @@ export interface CarouselContent {
   postCaption: string;
 }
 
+/** The shape every photo of the post is cropped to: Instagram's portrait 4:5, square, or landscape 1.91:1. */
+export const POST_FRAMES = ["portrait", "square", "landscape"] as const;
+export type PostFrame = (typeof POST_FRAMES)[number];
+
+/** Where a photo's crop sits, from 0 (left or top) to 1 (right or bottom). */
+export interface PhotoFocus {
+  x: number;
+  y: number;
+}
+
 export interface CarouselDraft extends DraftMeta, CarouselContent {
   generated: CarouselContent;
+  /** The post's frame. Missing means portrait, the shape the preview always showed. */
+  frame?: PostFrame;
+  /** Where each photo is cropped, by photo id (so reordering and rewrites keep it). Missing means centered. */
+  focus?: Record<string, PhotoFocus>;
+  /** The photographer's own caption for a platform, where the main one doesn't fit or suit it. */
+  captions?: Partial<Record<"instagram" | "facebook" | "x" | "threads" | "linkedin" | "bluesky", string>>;
   /** The narrative text this was generated from, to detect staleness. */
   narrativeSnapshot: string;
 }

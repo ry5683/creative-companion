@@ -6,9 +6,10 @@ import { verdicts } from "@/lib/components";
 import { keyContextFromEvent, verdictKey } from "@/lib/verdictKeys";
 import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, checkTextOf, hasMaterial, isStale, postsToWrite, reelToText } from "@/lib/drafts";
 import { minutesBetween } from "@/lib/recording";
-import { BEAT_ROLES, CAMERA_MOVES, type DraftKind, type OutputKind, type NoteTranscription, type Project, type ReelContent, type ReelShot } from "@/lib/types";
+import { BEAT_ROLES, CAMERA_MOVES, POST_FRAMES, type PhotoFocus, type DraftKind, type OutputKind, type NoteTranscription, type Project, type ReelContent, type ReelShot } from "@/lib/types";
 import { contextOf, findUnconfirmedInProject, type Flag } from "@/lib/verify";
 import { PLATFORM_RULES, type Platform } from "@/lib/platforms";
+import { FRAME_CSS, FRAME_NAMES, FRAME_RATIO, captionFor, fitCaption, focusOf, frameOf, needsOwnCaption } from "@/lib/postFrame";
 import { learnedFromEdits } from "@/lib/lessonView";
 import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
@@ -20,8 +21,9 @@ import { TikTokPreview, type TikTokJump } from "./TikTokPreview";
 import { beatStarts, CAMERA_NAMES, coverPhotoOf, isCamera, splitOldCover, isRole, ROLE_NAMES } from "@/lib/beats";
 import { PhoneHandoff } from "./PhoneHandoff";
 import { PostPreview } from "./PostPreview";
+import { PostToApp, usePhoneShare } from "./PostToApp";
 import { useLeavingList, usePresence } from "./usePresence";
-import { Badge, Button, Card, GrowingTextarea, Hint, inputClass } from "./ui";
+import { Badge, Button, Card, GrowingTextarea, Hint, Seg, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
 import { Marked } from "./companion/TipMarks";
 
@@ -1149,84 +1151,158 @@ function CarouselFields({
   project,
   actions,
   part,
+  platform = "instagram",
   onPlatform,
-}: SectionProps & { part: DeskPart; onPlatform?: (platform: Platform) => void }) {
+}: SectionProps & { part: DeskPart; platform?: Platform; onPlatform?: (platform: Platform) => void }) {
+  const phone = usePhoneShare();
   const draft = project.carousel;
   if (!draft) return null;
-  const setSlides = (slides: { photoId: string | null; caption: string }[]) =>
-    actions.edit({ carousel: { slides } }, (next) => {
+  const change = (patch: Record<string, unknown>, apply: (c: NonNullable<Project["carousel"]>) => void) =>
+    actions.edit({ carousel: patch }, (next) => {
       if (next.carousel) {
-        next.carousel.slides = slides;
+        apply(next.carousel);
         next.carousel.approved = false;
       }
     });
+  const setSlides = (slides: { photoId: string | null; caption: string }[]) =>
+    change({ slides }, (c) => {
+      c.slides = slides;
+    });
+  const frame = frameOf(draft);
+  const photoIds = draft.slides.map((s) => s.photoId).filter((id): id is string => !!id);
 
   if (part === "preview") {
     return (
-      <div data-guide="post-preview" data-tip-spot="carousel">
-        <PostPreview
-          caption={draft.postCaption}
-          photoIds={draft.slides.map((s) => s.photoId).filter((id): id is string => !!id)}
-          photoSrc={(id) => thumbUrl(project, id)}
-          author={actions.creatorName ?? "You"}
-          onPlatform={onPlatform}
-        />
+      <div className="space-y-4">
+        <div data-guide="post-preview" data-tip-spot="carousel">
+          <PostPreview
+            caption={(p) => captionFor(draft, p)}
+            photoIds={photoIds}
+            photoSrc={(id) => thumbUrl(project, id)}
+            author={actions.creatorName ?? "You"}
+            onPlatform={onPlatform}
+            look={{ aspect: FRAME_CSS[frame], focus: (id) => focusOf(draft, id) }}
+          />
+        </div>
+        {/* On a phone, the post goes straight to the app from here. Approving comes first, as with the QR code. */}
+        {phone &&
+          (draft.approved ? (
+            <div data-guide="post-kit">
+              <PostToApp
+                targets={[{ target: platform, caption: captionFor(draft, platform) }]}
+                photos={photoIds.map((id) => ({ url: photoUrl(project, id), focus: focusOf(draft, id) }))}
+                ratio={FRAME_RATIO[frame]}
+              />
+            </div>
+          ) : (
+            <Hint>Approve the post, and a button here opens {PLATFORM_RULES[platform].name} with it.</Hint>
+          ))}
       </div>
     );
   }
 
+  const own = draft.captions?.[platform];
+  const name = PLATFORM_RULES[platform].name;
+  const setOwn = (text: string | null) => {
+    const captions = { ...(draft.captions ?? {}) };
+    if (text === null) delete captions[platform];
+    else captions[platform] = text;
+    change({ captions }, (c) => {
+      if (Object.keys(captions).length) c.captions = captions;
+      else delete c.captions;
+    });
+  };
+  const setFocus = (photoId: string, focus: PhotoFocus) => {
+    const all = { ...(draft.focus ?? {}), [photoId]: focus };
+    change({ focus: all }, (c) => {
+      c.focus = all;
+    });
+  };
+
   return (
     <div className="grid gap-4">
       <TextBox
-        label="Caption"
+        label={own !== undefined ? "Main caption" : "Caption"}
         value={draft.postCaption}
         maxLength={4000}
         onChange={(postCaption) =>
-          actions.edit({ carousel: { postCaption } }, (next) => {
-            if (next.carousel) {
-              next.carousel.postCaption = postCaption;
-              next.carousel.approved = false;
-            }
+          change({ postCaption }, (c) => {
+            c.postCaption = postCaption;
           })
         }
       />
+      {own !== undefined ? (
+        <div className="grid gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="cc-mono">Caption for {name}</span>
+            <Button variant="quiet" onClick={() => setOwn(null)}>
+              Use the main caption
+            </Button>
+          </div>
+          <TextBox label={`Caption for ${name}`} value={own} maxLength={4000} onChange={(text) => setOwn(text)} />
+          {needsOwnCaption(draft, platform) && (
+            <Hint>
+              {[...own.trim()].length} of {PLATFORM_RULES[platform].limit} characters. {name} won&apos;t take more.
+            </Hint>
+          )}
+        </div>
+      ) : (
+        (platform !== "instagram" || needsOwnCaption(draft, platform)) && (
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm ${needsOwnCaption(draft, platform) ? "border-amber-300 bg-amber-50 text-amber-900" : "border-stone-200 text-stone-600"}`}
+          >
+            <span>
+              {needsOwnCaption(draft, platform)
+                ? `Too long for ${name} (${PLATFORM_RULES[platform].limit} characters at most).`
+                : `${name} gets the main caption.`}
+            </span>
+            <Button
+              variant="quiet"
+              disabled={!draft.postCaption.trim()}
+              onClick={() => setOwn(fitCaption(draft.postCaption, PLATFORM_RULES[platform].limit))}
+            >
+              Write one for {name}
+            </Button>
+          </div>
+        )
+      )}
       {draft.concept.trim() && <Why>{draft.concept}</Why>}
       <details className="cc-more">
-        <summary>
-          Edit the slides ({draft.slides.length})
-        </summary>
+        <summary>Photos, crop and order ({draft.slides.length})</summary>
         <div className="mt-3 space-y-3">
-          <Field label="Idea behind the post">
-            <GrowingTextarea
-              className={`${inputClass} min-h-16`}
-              value={draft.concept}
-              maxLength={1000}
-              onChange={(event) => {
-                const concept = event.target.value;
-                actions.edit({ carousel: { concept } }, (next) => {
-                  if (next.carousel) {
-                    next.carousel.concept = concept;
-                    next.carousel.approved = false;
-                  }
-                });
-              }}
+          <div className="grid gap-1.5">
+            <span className="cc-mono">Frame</span>
+            <Seg
+              label="Frame for every photo"
+              small
+              value={frame}
+              options={POST_FRAMES.map((f) => [f, FRAME_NAMES[f]])}
+              onChange={(next) =>
+                change({ frame: next }, (c) => {
+                  if (next === "portrait") delete c.frame;
+                  else c.frame = next;
+                })
+              }
             />
-          </Field>
+            <Hint>Drag a photo to choose what stays in the frame. The photos go to the app cropped like this, in this order.</Hint>
+          </div>
           <ol className="space-y-3">
             {draft.slides.map((slide, index) => (
               <li key={index} className="flex gap-3 rounded-xl border border-stone-200 bg-surface p-3">
-                <div className="w-20 shrink-0 space-y-1 sm:w-24">
+                <div className="w-28 shrink-0 space-y-1 sm:w-32">
                   {slide.photoId ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <CropFrame
                       src={thumbUrl(project, slide.photoId)}
-                      alt={`Slide ${index + 1}`}
-                      loading="lazy"
-                      decoding="async"
-                      className="aspect-square w-full rounded-xs object-cover"
+                      aspect={FRAME_CSS[frame]}
+                      focus={focusOf(draft, slide.photoId)}
+                      label={`Slide ${index + 1}${index === 0 ? ", the cover" : ""}`}
+                      onChange={(focus) => setFocus(slide.photoId!, focus)}
                     />
                   ) : (
-                    <div className="cc-rise flex aspect-square w-full items-center justify-center rounded-lg border border-dashed border-stone-300 text-xs text-stone-500">
+                    <div
+                      className="cc-rise flex w-full items-center justify-center rounded-lg border border-dashed border-stone-300 text-xs text-stone-500"
+                      style={{ aspectRatio: FRAME_CSS[frame] }}
+                    >
                       No photo
                     </div>
                   )}
@@ -1247,9 +1323,11 @@ function CarouselFields({
                   </select>
                 </div>
                 <div className="min-w-0 flex-1 space-y-2">
+                  {index === 0 && <span className="cc-mono">Cover</span>}
                   <GrowingTextarea
                     className={`${inputClass} min-h-20`}
-                    aria-label={`Caption for slide ${index + 1}`}
+                    aria-label={`Note for slide ${index + 1}`}
+                    placeholder="What this slide shows"
                     value={slide.caption}
                     maxLength={600}
                     onChange={(event) =>
@@ -1257,6 +1335,14 @@ function CarouselFields({
                     }
                   />
                   <div className="flex flex-wrap gap-1">
+                    {index > 0 && (
+                      <Button
+                        variant="quiet"
+                        onClick={() => setSlides([draft.slides[index], ...draft.slides.filter((_, i) => i !== index)])}
+                      >
+                        Make it the cover
+                      </Button>
+                    )}
                     <Button
                       variant="quiet"
                       disabled={index === 0}
@@ -1290,8 +1376,114 @@ function CarouselFields({
           <Button disabled={draft.slides.length >= 12} onClick={() => setSlides([...draft.slides, { photoId: null, caption: "" }])}>
             Add a slide
           </Button>
+          <Field label="Idea behind the post">
+            <GrowingTextarea
+              className={`${inputClass} min-h-16`}
+              value={draft.concept}
+              maxLength={1000}
+              onChange={(event) => {
+                const concept = event.target.value;
+                change({ concept }, (c) => {
+                  c.concept = concept;
+                });
+              }}
+            />
+          </Field>
         </div>
       </details>
+    </div>
+  );
+}
+
+/**
+ * A photo in the post's frame: drag it (or use the arrow keys) to choose
+ * what the crop keeps. Saved when the finger lifts, not on every move.
+ */
+function CropFrame({
+  src,
+  aspect,
+  focus,
+  label,
+  onChange,
+}: {
+  src: string;
+  aspect: string;
+  focus: PhotoFocus;
+  label: string;
+  onChange: (focus: PhotoFocus) => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const img = useRef<HTMLImageElement>(null);
+  const [moving, setMoving] = useState<PhotoFocus | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number; from: PhotoFocus; spareX: number; spareY: number } | null>(null);
+  const shown = moving ?? focus;
+  const clamp = (n: number) => Math.min(1, Math.max(0, n));
+  const round = (f: PhotoFocus) => ({ x: Math.round(f.x * 1000) / 1000, y: Math.round(f.y * 1000) / 1000 });
+  return (
+    <div
+      ref={box}
+      role="slider"
+      tabIndex={0}
+      aria-label={`${label}: drag to move the crop`}
+      aria-valuetext={`${Math.round(shown.x * 100)}% across, ${Math.round(shown.y * 100)}% down`}
+      aria-valuenow={Math.round(shown.x * 100)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      className="relative w-full cursor-grab touch-none overflow-hidden rounded-xs bg-stone-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--comp-strong)] active:cursor-grabbing"
+      style={{ aspectRatio: aspect }}
+      onKeyDown={(event) => {
+        const step = event.shiftKey ? 0.1 : 0.03;
+        const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
+        if (!by) return;
+        event.preventDefault();
+        onChange(round({ x: clamp(focus.x + by[0]), y: clamp(focus.y + by[1]) }));
+      }}
+      onPointerDown={(event) => {
+        const frame = box.current?.getBoundingClientRect();
+        const photo = img.current;
+        if (!frame || !photo?.naturalWidth || drag.current) return;
+        const scale = Math.max(frame.width / photo.naturalWidth, frame.height / photo.naturalHeight);
+        drag.current = {
+          id: event.pointerId,
+          x: event.clientX,
+          y: event.clientY,
+          from: focus,
+          spareX: photo.naturalWidth * scale - frame.width,
+          spareY: photo.naturalHeight * scale - frame.height,
+        };
+        box.current?.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={(event) => {
+        const d = drag.current;
+        if (!d || d.id !== event.pointerId) return;
+        // Moving the photo right shows more of its left side.
+        setMoving({
+          x: d.spareX > 0.5 ? clamp(d.from.x - (event.clientX - d.x) / d.spareX) : d.from.x,
+          y: d.spareY > 0.5 ? clamp(d.from.y - (event.clientY - d.y) / d.spareY) : d.from.y,
+        });
+      }}
+      onPointerUp={(event) => {
+        const d = drag.current;
+        if (!d || d.id !== event.pointerId) return;
+        drag.current = null;
+        if (moving && (moving.x !== focus.x || moving.y !== focus.y)) onChange(round(moving));
+        setMoving(null);
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+        setMoving(null);
+      }}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        ref={img}
+        src={src}
+        alt=""
+        draggable={false}
+        decoding="async"
+        className="pointer-events-none h-full w-full select-none object-cover"
+        style={{ objectPosition: `${shown.x * 100}% ${shown.y * 100}%` }}
+      />
     </div>
   );
 }
@@ -1613,6 +1805,7 @@ function ReelFields({ project, actions, part }: SectionProps & { part: DeskPart 
   const draft = project.reel;
   // The reel plays as it will look; the script editor opens on request.
   const [editing, setEditing] = useState(false);
+  const phone = usePhoneShare();
   if (!draft) return null;
   const change = (patch: Partial<ReelContent>, apply: (r: NonNullable<Project["reel"]>) => void) =>
     actions.edit({ reel: patch }, (next) => {
@@ -1626,8 +1819,21 @@ function ReelFields({ project, actions, part }: SectionProps & { part: DeskPart 
 
   if (part === "preview") {
     return (
-      <div data-tip-spot="reel">
-        <TikTokBeats project={project} draft={draft} setShots={setShots} author={actions.creatorName ?? ""} />
+      <div className="space-y-4">
+        <div data-tip-spot="reel">
+          <TikTokBeats project={project} draft={draft} setShots={setShots} author={actions.creatorName ?? ""} />
+        </div>
+        {phone &&
+          (draft.approved ? (
+            // TikTok takes the photos in shot order as a photo post; the sound and text are added in the app.
+            <PostToApp
+              targets={[{ target: "tiktok", caption: draft.caption }]}
+              photos={draft.shots.filter((s) => s.photoId && project.photos.some((p) => p.id === s.photoId)).map((s) => ({ url: photoUrl(project, s.photoId!) }))}
+              ratio={null}
+            />
+          ) : (
+            <Hint>Approve the TikTok, and a button here opens TikTok with its photos.</Hint>
+          ))}
       </div>
     );
   }
@@ -1856,6 +2062,7 @@ function DraftBody({
   const draft = project[kind];
   const [suggesting, setSuggesting] = useState(false);
   const [platform, setPlatform] = useState<Platform>("instagram");
+  const phone = usePhoneShare();
   const tab = DRAFT_TABS.find((t) => t.kind === kind)!;
   const checkText = useMemo(() => checkTextOf(project, kind), [project, kind]);
   const flags = useMemo(() => (checkText ? findUnconfirmedInProject(project, checkText) : []), [project, checkText]);
@@ -1892,7 +2099,7 @@ function DraftBody({
     <div className="cc-appear cc-desk">
       <div className="min-w-0">
         {kind === "carousel" ? (
-          <CarouselFields project={project} actions={actions} part="preview" onPlatform={setPlatform} />
+          <CarouselFields project={project} actions={actions} part="preview" platform={platform} onPlatform={setPlatform} />
         ) : kind === "reel" ? (
           <ReelFields project={project} actions={actions} part="preview" />
         ) : (
@@ -1906,7 +2113,7 @@ function DraftBody({
         </div>
         <StaleNotice project={project} actions={actions} kind={kind} />
         {kind === "carousel" ? (
-          <CarouselFields project={project} actions={actions} part="edit" />
+          <CarouselFields project={project} actions={actions} part="edit" platform={platform} />
         ) : kind === "reel" ? (
           <ReelFields project={project} actions={actions} part="edit" />
         ) : (
@@ -1924,8 +2131,9 @@ function DraftBody({
           toCheck={flags.length}
         />
         {/* The post kit is the reward for approving: it comes after, not before. */}
-        <Collapsible open={kind === "carousel" && !!draft.approved}>
-          {kind === "carousel" && draft.approved && (
+        {/* On a phone the post goes to the app from under the preview, so the QR code is for computers. */}
+        <Collapsible open={kind === "carousel" && !!draft.approved && !phone}>
+          {kind === "carousel" && draft.approved && !phone && (
             <div data-guide="post-kit">
               <PhoneHandoff projectId={project.id} />
             </div>

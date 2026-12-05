@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
-import { kitExtras, parseKit, readKitParams, type PostKit } from "@/lib/kit";
+import { kitExtras, kitFraming, parseKit, readKitParams, type PostKit } from "@/lib/kit";
 import { CAMERA_NAMES, ROLE_NAMES } from "@/lib/beats";
 import { blogPlain } from "@/lib/blogFormat";
-import { PLATFORM_RULES, cleanPlatforms } from "@/lib/platforms";
+import { cleanPlatforms } from "@/lib/platforms";
+import { FRAME_RATIO } from "@/lib/postFrame";
 import type { Project } from "@/lib/types";
-import { CompanionLine } from "./brand";
 import { CheckIcon } from "./icons";
+import { PostToApp } from "./PostToApp";
 import { Button } from "./ui";
 
 type Loaded = { state: "loading" } | { state: "ready"; kit: PostKit } | { state: "expired" } | { state: "broken" };
@@ -21,9 +22,10 @@ async function loadKit(k: string | null, t: string | null, project: string | nul
       api<{ settings: { platforms?: unknown } }>("/api/settings"),
     ]);
     if (!p.carousel) return { state: "broken" };
-    const photos = p.carousel.slides
-      .filter((s) => s.photoId && p.photos.some((photo) => photo.id === s.photoId))
-      .map((s) => `/api/projects/${p.id}/photos/${s.photoId}`);
+    const ids = p.carousel.slides
+      .map((s) => s.photoId)
+      .filter((id): id is string => !!id && p.photos.some((photo) => photo.id === id));
+    const photos = ids.map((id) => `/api/projects/${p.id}/photos/${id}`);
     const kit: PostKit = {
       v: 1,
       name: p.name,
@@ -31,6 +33,7 @@ async function loadKit(k: string | null, t: string | null, project: string | nul
       platforms: cleanPlatforms(settings.platforms),
       photos,
       expiresAt: "",
+      ...kitFraming(p, ids),
       ...(await kitExtras(p, async (photoId) => (p.photos.some((ph) => ph.id === photoId) ? `/api/projects/${p.id}/photos/${photoId}` : null))),
     };
     return { state: "ready", kit };
@@ -46,18 +49,6 @@ async function loadKit(k: string | null, t: string | null, project: string | nul
   if (!kit) return { state: "broken" };
   if (Date.parse(kit.expiresAt) < Date.now()) return { state: "expired" };
   return { state: "ready", kit };
-}
-
-/** Fetches the photos ahead of time: sharing must start straight from the tap, with no waiting. */
-async function loadFiles(urls: string[]): Promise<File[]> {
-  return Promise.all(
-    urls.map(async (url, index) => {
-      const blob = await (await fetch(url)).blob();
-      const type = blob.type || "image/jpeg";
-      const ext = type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg";
-      return new File([blob], `photo-${index + 1}.${ext}`, { type });
-    }),
-  );
 }
 
 /**
@@ -90,30 +81,18 @@ async function copyFromTap(text: string): Promise<boolean> {
 
 /**
  * The post kit on the phone: the post's photos in order and its caption,
- * in two taps. Copy the caption first, then share the photos. They are
- * separate on purpose: the share sheet takes the page's focus, and phones
- * refuse a clipboard write made in the same tap as opening it. Instagram and
- * most apps drop text passed in anyway, so the caption travels on the
- * clipboard and is pasted in the app.
+ * one tap per app. The tap copies the caption and opens the share sheet
+ * with the photos, cropped as previewed; the photographer picks the app,
+ * pastes and posts.
  */
 export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t: string | null; project: string | null; storageUrl: string }) {
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
-  const [files, setFiles] = useState<File[] | null>(null);
-  const [shareable, setShareable] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     loadKit(k, t, project, storageUrl)
-      .then(async (result) => {
-        if (cancelled) return;
-        setLoaded(result);
-        if (result.state !== "ready" || result.kit.photos.length === 0) return;
-        const ready = await loadFiles(result.kit.photos).catch(() => null);
-        if (cancelled || !ready) return;
-        setFiles(ready);
-        setShareable(typeof navigator.canShare === "function" && navigator.canShare({ files: ready }));
+      .then((result) => {
+        if (!cancelled) setLoaded(result);
       })
       .catch(() => {
         if (!cancelled) setLoaded({ state: "broken" });
@@ -141,23 +120,9 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
   }
 
   const { kit } = loaded;
-  const copyCaption = async () => {
-    const ok = await copyFromTap(kit.caption);
-    setCopied(ok);
-    setStatus(ok ? null : "Couldn't copy here. Press and hold the caption below, then choose Copy.");
-  };
-  const shareAll = () => {
-    if (!files) return;
-    // Straight from the tap, with nothing awaited first: Safari refuses a share after a wait.
-    navigator
-      .share({ files })
-      .then(() => setStatus(copied ? "Shared. In the app, paste the caption." : "Shared. Copy the caption next, then paste it in the app."))
-      .catch((error: Error) => {
-        if (error.name !== "AbortError") setStatus("Sharing didn't work here. Press and hold each photo to save it, then post from the app.");
-      });
-  };
-  const textOnly = kit.platforms.filter((p) => p === "threads" || p === "x" || p === "bluesky");
-
+  const ratio = FRAME_RATIO[kit.frame ?? "portrait"];
+  const aspect = kit.frame === "square" ? "aspect-square" : kit.frame === "landscape" ? "aspect-[1.91/1]" : "aspect-[4/5]";
+  const captionOf = (platform: (typeof kit.platforms)[number]) => kit.captions?.[platform] || kit.caption;
   return (
     <div className="cc-rise space-y-5">
       <div>
@@ -167,109 +132,54 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
 
       {kit.photos.length > 0 && (
         <ol className="grid grid-cols-3 gap-1.5" aria-label="Photos, in posting order">
-          {kit.photos.map((url, index) => (
-            <li key={url} className="relative aspect-[4/5] overflow-hidden rounded-md bg-stone-200">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={url} alt={`Photo ${index + 1}`} className="h-full w-full object-cover" />
-              <span className="absolute left-1.5 top-1.5 rounded-sm bg-black/55 px-1.5 text-[11px] font-medium text-white">
-                {index + 1}
-              </span>
-            </li>
-          ))}
+          {kit.photos.map((url, index) => {
+            const focus = kit.focus?.[index];
+            return (
+              <li key={url} className={`relative ${aspect} overflow-hidden rounded-md bg-stone-200`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={url}
+                  alt={`Photo ${index + 1}`}
+                  className="h-full w-full object-cover"
+                  style={focus ? { objectPosition: `${focus.x * 100}% ${focus.y * 100}%` } : undefined}
+                />
+                <span className="absolute left-1.5 top-1.5 rounded-sm bg-black/55 px-1.5 text-[11px] font-medium text-white">
+                  {index + 1}
+                </span>
+              </li>
+            );
+          })}
         </ol>
       )}
 
-      <div className="space-y-2">
-        <Button
-          variant={copied ? "secondary" : "primary"}
-          className="min-h-12 w-full justify-center text-base"
-          onClick={() => void copyCaption()}
-        >
-          {copied ? (
-            <>
-              <CheckIcon className="h-5 w-5" /> Caption copied
-            </>
-          ) : (
-            "1. Copy the caption"
-          )}
-        </Button>
-        {kit.photos.length > 0 &&
-          (shareable ? (
-            <Button
-              variant={copied ? "primary" : "secondary"}
-              className="min-h-12 w-full justify-center text-base"
-              disabled={!files}
-              onClick={shareAll}
-            >
-              2. Share the photos
-            </Button>
-          ) : !files ? (
-            <Button variant="secondary" className="min-h-12 w-full justify-center text-base" disabled>
-              Getting your photos ready…
-            </Button>
-          ) : (
-            <CompanionLine className="text-sm">
-              This browser can&apos;t hand photos to apps. Press and hold each photo to save it, then post from the app.
-            </CompanionLine>
-          ))}
-        {status && (
-          <p className="cc-rise text-sm text-stone-700" role="status">
-            {status}
-          </p>
-        )}
-        {shareable && (
-          <p className="text-sm text-stone-600">
-            Choose Instagram, keep this order, and paste the caption when asked.
-          </p>
-        )}
-      </div>
+      <PostToApp
+        targets={kit.platforms.map((platform) => ({ target: platform, caption: captionOf(platform) }))}
+        photos={kit.photos.map((url, index) => ({ url, focus: kit.focus?.[index] }))}
+        ratio={ratio}
+      />
 
       <div className="space-y-2">
         <h2 className="text-sm font-semibold text-[var(--ink)]">Caption</h2>
         <p className="select-all whitespace-pre-line rounded-xl border border-stone-200 bg-surface p-3 text-[15px] leading-relaxed text-stone-900">
           {kit.caption}
         </p>
+        <CopyLine label="Copy the caption" text={kit.caption} quiet />
       </div>
 
       {kit.reel && <ReelKit reel={kit.reel} />}
       {kit.blog && <BlogKit blog={kit.blog} />}
-
-      {textOnly.length > 0 && (
-        <div className="space-y-2">
-          <h2 className="text-sm font-semibold text-[var(--ink)]">Post the caption elsewhere</h2>
-          <div className="flex flex-wrap gap-2">
-            {textOnly.map((platform) => (
-              <a
-                key={platform}
-                className="inline-flex min-h-11 items-center rounded-md border border-stone-300 bg-surface px-3 text-sm font-medium text-stone-800 hover:bg-stone-100"
-                href={
-                  platform === "threads"
-                    ? `https://www.threads.com/intent/post?text=${encodeURIComponent(kit.caption)}`
-                    : platform === "bluesky"
-                      ? `https://bsky.app/intent/compose?text=${encodeURIComponent(kit.caption)}`
-                      : `https://x.com/intent/tweet?text=${encodeURIComponent(kit.caption)}`
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Open {PLATFORM_RULES[platform].name}
-              </a>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
 
 /** One tap to copy, with a short "Copied" after. */
-function CopyLine({ label, text }: { label: string; text: string }) {
+function CopyLine({ label, text, quiet = false }: { label: string; text: string; quiet?: boolean }) {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
   return (
     <>
       <Button
-        variant={copied ? "secondary" : "primary"}
+        variant={copied || quiet ? "secondary" : "primary"}
         className="min-h-12 w-full justify-center text-base"
         onClick={() =>
           void copyFromTap(text).then((ok) => {
@@ -296,21 +206,6 @@ function CopyLine({ label, text }: { label: string; text: string }) {
  * Instagram or CapCut, the caption, and what to say over each shot.
  */
 function ReelKit({ reel }: { reel: NonNullable<PostKit["reel"]> }) {
-  const [files, setFiles] = useState<File[] | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    if (reel.photos.length === 0) return;
-    loadFiles(reel.photos)
-      .then((ready) => {
-        if (!cancelled) setFiles(ready);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [reel.photos]);
-  const shareable = !!files && typeof navigator.canShare === "function" && navigator.canShare({ files });
   return (
     <section className="space-y-3 border-t border-stone-200 pt-5" aria-label="Your TikTok">
       <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]">Your TikTok</h2>
@@ -325,28 +220,8 @@ function ReelKit({ reel }: { reel: NonNullable<PostKit["reel"]> }) {
           ))}
         </ol>
       )}
-      <CopyLine label="1. Copy the reel caption" text={reel.caption} />
-      {shareable && (
-        <Button
-          variant="secondary"
-          className="min-h-12 w-full justify-center text-base"
-          onClick={() =>
-            navigator
-              .share({ files: files! })
-              .then(() => setStatus("Shared. Keep the photos in this order, and paste the caption when asked."))
-              .catch((error: Error) => {
-                if (error.name !== "AbortError") setStatus("Sharing didn't work here. Press and hold each photo to save it.");
-              })
-          }
-        >
-          2. Share the photos in shot order
-        </Button>
-      )}
-      {status && (
-        <p className="text-sm text-stone-700" role="status">
-          {status}
-        </p>
-      )}
+      <PostToApp targets={[{ target: "tiktok", caption: reel.caption }]} photos={reel.photos.map((url) => ({ url }))} ratio={null} />
+      <CopyLine label="Copy the TikTok caption" text={reel.caption} quiet />
       {reel.hook && (
         <p className="text-sm text-stone-900">
           <span className="text-stone-500">Hook, on screen first:</span> {reel.hook}

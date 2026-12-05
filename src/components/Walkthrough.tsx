@@ -93,7 +93,7 @@ const STEPS: Step[] = [
   },
   {
     title: "7. Post from your phone",
-    text: "Show the QR code here and scan it with your phone's camera. On your phone, copy the caption and share the photos to Instagram.",
+    text: "On a computer, show the QR code here and scan it with your phone. On your phone, one tap copies the caption and opens Instagram with the photos, cropped and in order. Paste, and post.",
     page: "shoot",
     target: "post-kit",
     next: "Next",
