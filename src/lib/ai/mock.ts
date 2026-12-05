@@ -70,6 +70,8 @@ export class MockProvider implements AIProvider {
             text: "",
             voiceover: photo.description.trim(),
           }));
+        } else if (id === "cover") {
+          revisions.cover = { photo: `P${project.photos.length}`, text: `${project.name} (placeholder revision)` };
         } else if (id === "photos") {
           revisions.photos = project.photos.map((_, i) => `P${project.photos.length - i}`).slice(0, 4);
         } else {
@@ -129,7 +131,8 @@ export class MockProvider implements AIProvider {
           camera: ["punch", "push", "panRight", "pull", "drift", "panLeft"][index % 6],
           sound: index === 0 ? "Placeholder: a soft whoosh on the cut" : "",
         })),
-        cover: "Placeholder: the first photo, with the shoot's name on it.",
+        coverPhoto: "P1",
+        cover: project.name,
         caption: narrative.split(/\n+/)[0] ?? "",
         music: "Placeholder: a warm, mid-tempo acoustic track.",
       });

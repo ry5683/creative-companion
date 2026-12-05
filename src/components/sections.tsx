@@ -15,7 +15,7 @@ import { BlogIcon, CheckIcon, CopyIcon, EditIcon, LearnIcon, MicIcon, PartsIcon,
 import { Collapsible, CompanionLine, Disclosure, Menu } from "./brand";
 import { BlogPreview, CopyForWebsite } from "./DraftPreviews";
 import { TikTokPreview, type TikTokJump } from "./TikTokPreview";
-import { beatStarts, CAMERA_NAMES, isCamera, isRole, ROLE_NAMES } from "@/lib/beats";
+import { beatStarts, CAMERA_NAMES, coverPhotoOf, isCamera, isRole, ROLE_NAMES } from "@/lib/beats";
 import { PhoneHandoff } from "./PhoneHandoff";
 import { PostPreview } from "./PostPreview";
 import { useLeavingList, usePresence } from "./usePresence";
@@ -1445,6 +1445,74 @@ function TikTokBeats({
   );
 }
 
+/**
+ * The reel's cover: the still people see on the profile grid. Pick its photo
+ * from the shoot (saved by id, so adding or reordering photos keeps it) and
+ * write the words on it.
+ */
+function ReelCover({
+  project,
+  draft,
+  change,
+}: {
+  project: Project;
+  draft: NonNullable<Project["reel"]>;
+  change: (patch: Partial<ReelContent>, apply: (r: NonNullable<Project["reel"]>) => void) => void;
+}) {
+  const photoId = coverPhotoOf(draft);
+  return (
+    <div data-tip-spot="reel-cover" className="flex gap-3 rounded-xl border border-stone-200 bg-surface p-3">
+      <div className="relative aspect-[9/16] w-24 shrink-0 overflow-hidden rounded-lg bg-stone-200">
+        {photoId && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={thumbUrl(project, photoId)} alt="Cover" className="h-full w-full object-cover" />
+        )}
+        {draft.cover && (
+          <span className="absolute inset-x-1.5 bottom-3 text-center text-[12px] font-extrabold leading-tight text-white [text-shadow:0_1px_3px_rgba(0,0,0,.7)]">
+            {draft.cover}
+          </span>
+        )}
+      </div>
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <b className="text-sm font-semibold text-stone-900">Cover</b>
+          {!draft.coverPhotoId && <span className="text-xs text-stone-500">First beat&apos;s photo</span>}
+        </div>
+        <input
+          className={inputClass}
+          aria-label="Words on the cover"
+          placeholder="No words on the cover"
+          value={draft.cover ?? ""}
+          maxLength={200}
+          onChange={(event) => {
+            const cover = event.target.value;
+            change({ cover }, (r) => (r.cover = cover));
+          }}
+        />
+        <div role="radiogroup" aria-label="Cover photo" className="flex gap-1.5 overflow-x-auto pb-1">
+          {project.photos.map((photo, index) => {
+            const chosen = photo.id === photoId;
+            return (
+              <button
+                key={photo.id}
+                type="button"
+                role="radio"
+                aria-checked={chosen}
+                aria-label={`Photo ${index + 1}`}
+                className={`aspect-[9/16] w-9 shrink-0 overflow-hidden rounded-md border-2 ${chosen ? "border-[var(--comp)]" : "border-transparent opacity-80 hover:opacity-100"}`}
+                onClick={() => change({ coverPhotoId: photo.id }, (r) => (r.coverPhotoId = photo.id))}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={thumbUrl(project, photo.id)} alt="" loading="lazy" className="h-full w-full object-cover" />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ReelFields({ project, actions }: SectionProps) {
   const draft = project.reel;
   // The reel plays as it will look; the script editor opens on request.
@@ -1472,11 +1540,6 @@ function ReelFields({ project, actions }: SectionProps) {
               <span className="font-medium">Sound to look for:</span> {draft.music}
             </p>
           )}
-          {draft.cover && (
-            <p className="text-xs text-stone-600">
-              <span className="font-medium">Cover:</span> {draft.cover}
-            </p>
-          )}
           <label className="flex min-h-9 items-center gap-2 pt-1 text-xs text-stone-700">
             <input
               type="checkbox"
@@ -1491,6 +1554,7 @@ function ReelFields({ project, actions }: SectionProps) {
           </label>
         </div>
       </div>
+      <ReelCover project={project} draft={draft} change={change} />
       {!editing && (
         <Button variant="quiet" onClick={() => setEditing(true)}>
           <EditIcon /> Edit the script

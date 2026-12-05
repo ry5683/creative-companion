@@ -217,8 +217,13 @@ export interface ReelContent {
   caption: string;
   /** The kind of sound to look for (mood, tempo, genre). Never a named song. */
   music: string;
-  /** Which frame to use as the cover, and the words on it. Missing on older reels. */
+  /**
+   * The words on the cover. Older reels hold a description of the whole
+   * cover here ("P1 with “Fog lifted”"), written before the photo had its own field.
+   */
   cover?: string;
+  /** The cover's photo, by id so it survives photos being added or reordered. Missing: the first beat's photo. */
+  coverPhotoId?: string;
   /** Burn the voiceover in as captions (most people watch with the sound off). */
   captions?: boolean;
 }

@@ -1,4 +1,5 @@
 import type { ComponentMark, DraftKind, Project } from "./types";
+import { coverPhotoOf } from "./beats";
 
 /**
  * Splits a draft into parts the creator can approve or reject on their own:
@@ -113,6 +114,15 @@ export function shotsText(project: Project): string {
     .join("\n");
 }
 
+/** The reel's cover as one part: its photo and the words on it. */
+export function coverText(project: Project): string {
+  const r = project.reel;
+  if (!r) return "";
+  const photoIndex = project.photos.findIndex((p) => p.id === coverPhotoOf(r));
+  const photo = photoIndex >= 0 ? `photo ${photoIndex + 1}${r.coverPhotoId ? "" : " (the first beat's)"}` : "no photo";
+  return `${photo}, ${r.cover ? `words: ${r.cover}` : "no words"}`;
+}
+
 export function listComponents(project: Project, kind: DraftKind): DraftComponent[] {
   if (kind === "narrative") {
     const n = project.narrative;
@@ -137,6 +147,7 @@ export function listComponents(project: Project, kind: DraftKind): DraftComponen
       { id: "shots", label: "Shots", text: shotsText(project) },
       { id: "caption", label: "Caption", text: r.caption },
       { id: "music", label: "Music", text: r.music },
+      { id: "cover", label: "Cover", text: coverText(project) },
     ];
   }
   const c = project.carousel;

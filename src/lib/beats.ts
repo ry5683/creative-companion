@@ -1,4 +1,4 @@
-import { BEAT_ROLES, CAMERA_MOVES, type BeatRole, type CameraMove, type ReelShot } from "./types";
+import { BEAT_ROLES, CAMERA_MOVES, type BeatRole, type CameraMove, type ReelContent, type ReelShot } from "./types";
 
 /**
  * TikTok beats: what each one is for, how its photo moves, and the sound
@@ -93,4 +93,9 @@ export function cameraAt(camera: CameraMove | undefined, u: number): { scale: nu
     default:
       return { scale: 1.1 + 0.03 * Math.sin(u * Math.PI), x: 1.5 * Math.sin(u * Math.PI * 2) };
   }
+}
+
+/** The cover's photo: the one chosen, else the first beat with a photo. */
+export function coverPhotoOf(reel: Pick<ReelContent, "coverPhotoId" | "shots">): string | null {
+  return reel.coverPhotoId ?? reel.shots.find((s) => s.photoId)?.photoId ?? null;
 }
