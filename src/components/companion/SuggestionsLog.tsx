@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { bornSoon } from "@/lib/companion/born";
-import { checkText, FAMILY_NAMES, undoChange } from "@/lib/companion/checks";
+import { checkParts, FAMILY_NAMES, undoChange } from "@/lib/companion/checks";
 import { companionReact, companionSay } from "@/lib/companion/store";
 import { entriesFor, isMuted, SESSION, setMuted, updateEntry, useSuggestionLog, type Entry, type LogKind, type Outcome } from "@/lib/companion/suggestions";
 import { closeTips, quiet, spotlight, unquiet } from "@/lib/companion/tips";
@@ -138,7 +138,7 @@ export function SuggestionsLog({
 
   const applyAfterAll = (entry: Entry) => {
     const now = latest.current ? draftText(latest.current, entry.kind) : null;
-    const check = now ? checkText(now.text).find((c) => c.id === entry.id) : null;
+    const check = now ? checkParts(now.text).find((c) => c.id === entry.id) : null;
     unquiet(source, `${entry.kind}:${entry.id}`);
     if (!now || !check) {
       companionSay("That one doesn't apply any more.", 1800);
