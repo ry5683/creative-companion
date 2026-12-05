@@ -1,6 +1,6 @@
 "use client";
 
-import { ViewTransition, addTransitionType, startTransition, useEffect, useState, type ReactNode } from "react";
+import { ViewTransition, addTransitionType, startTransition, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import { PLATFORMS, PLATFORM_RULES, foldCaption, platformWarnings, type Platform } from "@/lib/platforms";
 import { Collapsible } from "./brand";
@@ -328,20 +328,7 @@ function InstagramPost({ caption, photoIds, photoSrc, author }: PostProps) {
       {photoIds.length === 0 ? (
         <NoPhotos />
       ) : (
-        <div className="relative aspect-[4/5] bg-stone-200">
-          <div key={photoIds[at]} className="cc-appear-now h-full w-full">
-            <Photo src={photoSrc(photoIds[at])} />
-          </div>
-          {photoIds.length > 1 && (
-            <>
-              <span className="absolute right-2.5 top-2.5 rounded-full bg-black/60 px-2 py-0.5 text-xs font-medium text-white">
-                {at + 1}/{photoIds.length}
-              </span>
-              {at > 0 && <PhotoArrow label="Previous photo" onClick={() => setSlide(at - 1)} />}
-              {at < photoIds.length - 1 && <PhotoArrow next label="Next photo" onClick={() => setSlide(at + 1)} />}
-            </>
-          )}
-        </div>
+        <SwipeCarousel photoIds={photoIds} photoSrc={photoSrc} at={at} onChange={setSlide} />
       )}
       {photoIds.length > 1 && (
         <div className="flex justify-center gap-1 pt-2.5" aria-hidden>
@@ -363,6 +350,112 @@ function InstagramPost({ caption, photoIds, photoSrc, author }: PostProps) {
         <Caption platform="instagram" text={caption} lead={<span className="font-semibold">{username} </span>} />
         <p className="text-xs text-stone-500">Just now</p>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The post's photos, side by side: on a phone the strip follows your finger
+ * and settles on the nearest photo (a quick flick is enough); the arrows and
+ * the left and right keys work too. A vertical drag still scrolls the page.
+ */
+function SwipeCarousel({
+  photoIds,
+  photoSrc,
+  at,
+  onChange,
+}: {
+  photoIds: string[];
+  photoSrc: (id: string) => string;
+  at: number;
+  onChange: (index: number) => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; t: number; w: number; dx: number; axis: "x" | "y" | null; id: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const count = photoIds.length;
+  const go = (index: number) => onChange(Math.max(0, Math.min(count - 1, index)));
+
+  const place = (dx: number) => {
+    if (strip.current) strip.current.style.transform = `translateX(calc(${-at * 100}% + ${dx.toFixed(1)}px))`;
+  };
+
+  return (
+    <div
+      ref={box}
+      className="relative aspect-[4/5] touch-pan-y overflow-hidden bg-stone-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--comp-strong)]"
+      tabIndex={count > 1 ? 0 : undefined}
+      role={count > 1 ? "region" : undefined}
+      aria-roledescription={count > 1 ? "carousel" : undefined}
+      aria-label={count > 1 ? `Photo ${at + 1} of ${count}` : undefined}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowRight") go(at + 1);
+        else if (event.key === "ArrowLeft") go(at - 1);
+        else return;
+        event.preventDefault();
+      }}
+      onPointerDown={(event) => {
+        if (count < 2 || (event.pointerType === "mouse" && event.button !== 0)) return;
+        if ((event.target as HTMLElement).closest("button")) return;
+        drag.current = { x: event.clientX, y: event.clientY, t: performance.now(), w: box.current?.clientWidth ?? 1, dx: 0, axis: null, id: event.pointerId };
+      }}
+      onPointerMove={(event) => {
+        const d = drag.current;
+        if (!d || d.id !== event.pointerId) return;
+        const dx = event.clientX - d.x;
+        const dy = event.clientY - d.y;
+        if (!d.axis && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+          d.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+          if (d.axis === "x") {
+            box.current?.setPointerCapture(event.pointerId);
+            setDragging(true);
+          }
+        }
+        if (d.axis !== "x") return;
+        // Past the first or last photo it gives a little, like the real app.
+        const edge = (at === 0 && dx > 0) || (at === count - 1 && dx < 0);
+        d.dx = edge ? dx * 0.3 : dx;
+        place(d.dx);
+      }}
+      onPointerUp={(event) => {
+        const d = drag.current;
+        drag.current = null;
+        if (!d || d.id !== event.pointerId || d.axis !== "x") return;
+        setDragging(false);
+        const speed = d.dx / Math.max(50, performance.now() - d.t); // px per ms
+        let next = at;
+        if (d.dx < -d.w * 0.2 || speed < -0.5) next++;
+        else if (d.dx > d.w * 0.2 || speed > 0.5) next--;
+        place(0);
+        go(next);
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+        setDragging(false);
+        place(0);
+      }}
+    >
+      <div
+        ref={strip}
+        className={`flex h-full w-full ${dragging ? "" : "transition-transform duration-300 ease-out motion-reduce:transition-none"}`}
+        style={{ transform: `translateX(${-at * 100}%)` }}
+      >
+        {photoIds.map((id, i) => (
+          <div key={`${id}:${i}`} className="h-full w-full shrink-0" aria-hidden={i !== at}>
+            <Photo src={photoSrc(id)} className="pointer-events-none select-none" />
+          </div>
+        ))}
+      </div>
+      {count > 1 && (
+        <>
+          <span className="absolute right-2.5 top-2.5 rounded-full bg-black/60 px-2 py-0.5 text-xs font-medium text-white">
+            {at + 1}/{count}
+          </span>
+          {at > 0 && <PhotoArrow label="Previous photo" onClick={() => go(at - 1)} />}
+          {at < count - 1 && <PhotoArrow next label="Next photo" onClick={() => go(at + 1)} />}
+        </>
+      )}
     </div>
   );
 }
