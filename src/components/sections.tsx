@@ -13,7 +13,8 @@ import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
 import { BlogIcon, CheckIcon, CopyIcon, EditIcon, LearnIcon, MicIcon, PartsIcon, PhotoStackIcon, ReelIcon, RetryIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
 import { Collapsible, CompanionLine, Disclosure, Menu } from "./brand";
-import { BlogPreview, CopyForWebsite } from "./DraftPreviews";
+import { CopyForWebsite } from "./DraftPreviews";
+import { SitePreview } from "./site/SitePreview";
 import { TikTokPreview, type TikTokJump } from "./TikTokPreview";
 import { beatStarts, CAMERA_NAMES, isCamera, isRole, ROLE_NAMES } from "@/lib/beats";
 import { PhoneHandoff } from "./PhoneHandoff";
@@ -1272,7 +1273,7 @@ function BlogFields({ project, actions }: SectionProps) {
   return (
     <div className="space-y-4">
       <div data-tip-spot="blog">
-        <BlogPreview title={draft.title} body={draft.body} photos={photos} />
+        <SitePreview title={draft.title} body={draft.body} photos={photos} author={actions.creatorName ?? "You"} />
       </div>
       <div className="flex flex-wrap gap-2">
         {!editing && (

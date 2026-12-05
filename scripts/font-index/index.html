@@ -1,0 +1,19 @@
+<!doctype html><meta charset=utf-8><body><script src="feat.js"></script><script src="glyph.js"></script><script>
+const LOW="Our bread and butter is candid photography",CAP="WE LEAN INTO CANDID MOMENTS";
+const tc=document.createElement("canvas"),tx=tc.getContext("2d",{willReadFrequently:true});
+function draw(fam,wt,it,caps,sz,text){tc.width=Math.ceil(sz*24);tc.height=Math.ceil(sz*2);tx.fillStyle="#fff";tx.fillRect(0,0,tc.width,tc.height);tx.fillStyle="#000";tx.font=`${it?"italic ":""}${wt} ${sz}px "${fam}"`;tx.textBaseline="alphabetic";tx.fillText(text||(caps?CAP:LOW),4,sz*1.4);return fontFeat(tc)}
+function renderAt(fam,wt,it,caps,xh,text){const a=draw(fam,wt,it,caps,64,text);if(!a)return null;const sz=cl(64*xh/a.xhPx,6,160);return draw(fam,wt,it,caps,sz,text)||a}
+const loaded=new Set();
+async function loadVar(id,w,s,fn){const key=fn;if(loaded.has(key))return true;const ff=new FontFace("F_"+fn.replace(/\W/g,"_"),`url(files/${fn})`,{weight:String(w),style:s});try{await ff.load();document.fonts.add(ff);loaded.add(key);return true}catch(e){return false}}
+const fam=fn=>"F_"+fn.replace(/\W/g,"_");
+</script>
+<script>
+const ALPH="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+function alphaGlyphs(f,wt,it,xh,caps){const set=caps?ALPH.slice(26):ALPH;const ff=`${it?"italic ":""}${wt} PX "${f}"`;
+ /* size so the x-height matches */
+ const probe=document.createElement("canvas"),px=probe.getContext("2d");px.font=ff.replace("PX","100px");const xm=px.measureText(caps?"H":"x"),xr=(xm.actualBoundingBoxAscent||50)/100;const sz=Math.max(4,xh/xr);
+ const c=document.createElement("canvas"),x=c.getContext("2d");x.font=ff.replace("PX",sz+"px");c.width=Math.ceil(sz*1.6*(set.length+2)+sz*4);c.height=Math.ceil(sz*2.4);x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.fillStyle="#000";x.font=ff.replace("PX",sz+"px");x.textBaseline="alphabetic";
+ /* x first so the baseline/x-height band is found the same way; each letter well apart so none touch */
+ let X=sz*.3;for(const ch of set){x.fillText(ch,X,sz*1.75);X+=sz*1.6}
+ const r=glyphs(c,{xh,base:sz*1.75});if(!r)return null;return r.G}
+</script>
