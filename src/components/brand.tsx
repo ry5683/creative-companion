@@ -3,11 +3,8 @@
 import Link from "next/link";
 import { Children, Fragment, cloneElement, isValidElement, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { learningStage } from "@/lib/learningStage";
-import { MARK_COMPANION, MARK_YOU } from "./icons";
+import { CompanionMark } from "./icons";
 
-/** The two corners the learning mark adds, in the companion's line, as it learns. */
-const LEARN_TOP = "M35 7A2 2 0 0 1 37 9V16";
-const LEARN_BOTTOM = "M16 37H9.5A2.5 2.5 0 0 1 7 34.5V28";
 import type { Preference, Project } from "@/lib/types";
 import { FORWARD } from "./PageMotion";
 import { usePresence } from "./usePresence";
@@ -94,8 +91,9 @@ export function FramedSteps({ project }: { project: Project }) {
 }
 
 /**
- * The logo, growing as the companion learns your preferences: the corner
- * pair, then a third corner, then the full frame. Links to what it learned.
+ * The logo, its idea square growing as the companion learns your
+ * preferences: small when you've just met, full size once it knows them.
+ * Links to what it learned.
  */
 export function LearningMark({ preferences, href }: { preferences: Preference[]; href: string }) {
   const stage = learningStage(preferences);
@@ -106,14 +104,7 @@ export function LearningMark({ preferences, href }: { preferences: Preference[];
       className="inline-flex min-h-9 items-center gap-2 rounded-md px-2 text-xs font-medium text-violet-700 hover:bg-stone-100"
       title="What the companion has learned from your feedback"
     >
-      <svg viewBox="0 0 44 44" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="h-6 w-6">
-        <path d={MARK_YOU} stroke="var(--ink)" strokeWidth={6} />
-        <path d={MARK_COMPANION} stroke="var(--peri)" strokeWidth={4} />
-        <path d={LEARN_TOP} stroke="var(--line-strong)" strokeWidth={4} />
-        <path d={LEARN_BOTTOM} stroke="var(--line-strong)" strokeWidth={4} />
-        {stage.level >= 2 && <path className="cc-draw" d={LEARN_TOP} stroke="var(--peri)" strokeWidth={4} pathLength={20} />}
-        {stage.level >= 3 && <path className="cc-draw" d={LEARN_BOTTOM} stroke="var(--peri)" strokeWidth={4} pathLength={20} />}
-      </svg>
+      <CompanionMark className="h-6 w-6" idea={[0.4, 0.7, 1][stage.level - 1]} />
       <span>{stage.label}</span>
     </Link>
   );

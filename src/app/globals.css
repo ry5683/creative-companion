@@ -650,39 +650,54 @@ h2 {
   }
 }
 
-/* Sign-in: the logo draws itself, your corner first, then the companion's. */
+/* Sign-in: the squares slide together from either side, then the idea pops. */
+.cc-mark-you,
+.cc-mark-companion,
+.cc-mark-idea {
+  transform-box: fill-box;
+  transform-origin: center;
+}
 .cc-mark-you {
-  stroke-dasharray: 40 60;
   animation: cc-mark-you 1100ms var(--ease-move) 150ms both;
 }
 .cc-mark-companion {
-  stroke-dasharray: 30 50;
-  animation: cc-mark-companion 950ms var(--ease-move) 850ms both;
+  animation: cc-mark-companion 1100ms var(--ease-move) 150ms both;
+}
+.cc-mark-idea {
+  animation: cc-mark-idea 520ms cubic-bezier(0.34, 1.56, 0.64, 1) 1250ms both;
 }
 @keyframes cc-mark-you {
   0% {
-    stroke-dashoffset: 46;
+    transform: translate(-14px, 14px) rotate(-30deg);
     opacity: 0;
   }
-  18% {
+  25% {
     opacity: 1;
   }
   100% {
-    stroke-dashoffset: 0;
+    transform: none;
     opacity: 1;
   }
 }
 @keyframes cc-mark-companion {
   0% {
-    stroke-dashoffset: 36;
+    transform: translate(14px, -14px) rotate(-30deg);
     opacity: 0;
   }
-  22% {
+  25% {
     opacity: 1;
   }
   100% {
-    stroke-dashoffset: 0;
+    transform: none;
     opacity: 1;
+  }
+}
+@keyframes cc-mark-idea {
+  0% {
+    transform: scale(0);
+  }
+  100% {
+    transform: scale(1);
   }
 }
 
@@ -826,12 +841,6 @@ h2 {
 }
 
 /*
- * Working: the mark spins clockwise in bursts. Each cycle turns most of the
- * way fast (easing in and out, so it peaks mid-turn), then the last quarter
- * slowly. The corners draw in at the fastest point and settle back as it
- * slows, so both run on the same 1.4s cycle.
- */
-/*
  * Behind the voice bar: the page color fading in over the top third, then
  * deepening a step towards the bottom edge, so the page sinks away under the
  * bar instead of stopping at a hard band.
@@ -890,48 +899,13 @@ h2 {
   }
 }
 
-.cc-spin {
-  transform-box: view-box;
-  transform-origin: 22px 22px;
-  animation: cc-spin 1.4s infinite;
+/* Thinking: a dashed outline marches around the small idea. */
+.cc-mark-think {
+  animation: cc-mark-think 0.5s linear infinite;
 }
-@keyframes cc-spin {
-  0% {
-    transform: rotate(0deg);
-    animation-timing-function: cubic-bezier(0.6, 0, 0.4, 1);
-  }
-  65% {
-    transform: rotate(630deg);
-    animation-timing-function: cubic-bezier(0.2, 0.5, 0.4, 1);
-  }
-  100% {
-    transform: rotate(720deg);
-  }
-}
-.cc-spin-you {
-  animation: cc-draw-in-you 1.4s ease-in-out infinite;
-}
-.cc-spin-companion {
-  animation: cc-draw-in-companion 1.4s ease-in-out infinite;
-}
-@keyframes cc-draw-in-you {
-  0%,
-  65%,
-  100% {
-    transform: translate(0, 0);
-  }
-  32% {
-    transform: translate(4px, 4px);
-  }
-}
-@keyframes cc-draw-in-companion {
-  0%,
-  65%,
-  100% {
-    transform: translate(0, 0);
-  }
-  32% {
-    transform: translate(-4px, -4px);
+@keyframes cc-mark-think {
+  to {
+    stroke-dashoffset: -6;
   }
 }
 
@@ -954,9 +928,7 @@ h2 {
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
-  .cc-spin,
-  .cc-spin-you,
-  .cc-spin-companion,
+  .cc-mark-think,
   .cc-listen-edge rect {
     animation: none;
   }
