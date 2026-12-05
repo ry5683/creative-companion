@@ -3,7 +3,7 @@ import { getProvider, type AIProvider } from "./ai/provider";
 import { activeProfile, buildVoiceSection } from "./brandVoice";
 import { activeMarks, listComponents, splitParagraphs, splitSections, type DraftComponent } from "./components";
 import { creatorOf } from "./creators";
-import { applicablePreferences, buildLearningSection, getLearning, localInstructions, logEvent } from "./learning";
+import { applicablePreferences, buildLearningSection, buildSaidSection, getLearning, localInstructions, logEvent } from "./learning";
 import { SYSTEM_PROMPT, buildContext, buildLabels } from "./prompts";
 import { loadImages, parseJson, readPhotoLabels, readShots } from "./service";
 import { getProject, updateProject } from "./store";
@@ -202,8 +202,9 @@ export async function reviseDraft(
   }
   const creatorId = creatorOf(project);
   const voice = await activeProfile(creatorId);
-  const preferences = applicablePreferences(await getLearning(creatorId), project, kind);
-  const style = [voice ? buildVoiceSection(voice, kind) : "", buildLearningSection(preferences, localInstructions(project, kind))]
+  const learning = await getLearning(creatorId);
+  const preferences = applicablePreferences(learning, project, kind);
+  const style = [voice ? buildVoiceSection(voice, kind) : "", buildSaidSection(learning), buildLearningSection(preferences, localInstructions(project, kind))]
     .filter(Boolean)
     .join("\n\n");
   const provider = options.provider ?? (await getProvider());

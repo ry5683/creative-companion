@@ -442,4 +442,38 @@ export interface FeedbackEvent {
 export interface CreatorLearning {
   preferences: Preference[];
   events: FeedbackEvent[];
+  /** How each tone the companion offers has gone (lib/tones). Missing until one is offered. */
+  tones?: Partial<Record<ToneId, ToneState>>;
+  /** Things the creator said or typed to teach their voice ("Teach me"), newest last. Style only, never facts. */
+  said?: SaidSample[];
+}
+
+export type ToneId = "punchier" | "warmer" | "story" | "playful" | "lens" | "understated";
+
+export interface ToneState {
+  /** Times you said yes to it, and the shoots where you did (it settles after three). */
+  liked: number;
+  likedOn: string[];
+  /** Times you said Not now, and how many in a row. */
+  passed: number;
+  streak: number;
+  /** It rests until this many shoots have been reviewed (see lib/tones shootClock). */
+  restUntil: number;
+  /** When it was last passed on, so your own words since can bring it back early. */
+  passedAt?: string;
+  /** Three Not nows in a row: not for you, unless your own edits lean that way. */
+  retired?: boolean;
+  /** You turned it off on the learning page. Never offered until you turn it on. */
+  off?: boolean;
+  /** Settled: written that way by default (a preference was added). */
+  settled?: string;
+  /** Shoots it was offered on, for which draft, and what you said. */
+  offered: { projectId: string; kind: DraftKind; answer?: "yes" | "no" }[];
+}
+
+export interface SaidSample {
+  id: string;
+  text: string;
+  at: string;
+  how: "said" | "typed";
 }

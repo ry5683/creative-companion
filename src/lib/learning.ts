@@ -496,6 +496,15 @@ export function buildLearningSection(preferences: Preference[], local: { project
   return parts.length ? `${parts.join("\n\n")}\n\n${LEARNING_RULES}` : "";
 }
 
+/** For the prompts: how you talk, in your own words (style only). */
+export function buildSaidSection(learning: CreatorLearning): string {
+  const said = (learning.said ?? []).slice(-6);
+  if (!said.length) return "";
+  return `HOW THE CREATOR TALKS (things they said or typed to teach their voice; match the rhythm and word choice, never take facts from these)\n${said
+    .map((s) => `- "${s.text.replace(/\s+/g, " ").slice(0, 400)}"`)
+    .join("\n")}`;
+}
+
 /* ----------------------------------------------------------------- metrics */
 
 export interface ShootMetrics {
