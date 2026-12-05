@@ -358,8 +358,10 @@ export class LivelyEngine {
     this.next = now() + 12;
     this.go(flag ? "flag" : "perk");
     const t0 = now();
+    const mine = this.bub;
     const wait = () => {
-      if (!this.bub || this.bub.kind !== "tip") return;
+      // A newer tip took over: its own wait opens it.
+      if (this.bub !== mine) return;
       if (this.path && now() - t0 < 2.2) return this.later(0.06, wait);
       this.readyBubble();
     };
@@ -534,14 +536,19 @@ export class LivelyEngine {
     const cym = this.cy + S / 2;
     const TL = this.topLimit();
     const dk = this.dockTop() - 10;
-    if (this.bubHold && B.rx != null && B.ry != null) {
-      // Held: it keeps its place beside him and moves when he moves.
-      B.x = cl(cxm + B.rx, 8, Math.max(8, innerWidth - w - 8));
-      B.y = cl(cym + B.ry, TL, Math.max(TL, dk - h));
+    const guard = tip ? this.guardRect() : null;
+    const ov = (x: number, y: number, r: Rect) =>
+      Math.max(0, Math.min(x + w, r.right) - Math.max(x, r.left)) * Math.max(0, Math.min(y + h, r.bottom) - Math.max(y, r.top));
+    const onSpot = (x: number, y: number) => !!guard && ov(x, y, { left: guard.left - 10, right: guard.right + 10, top: guard.top - 10, bottom: guard.bottom + 10 }) > 0;
+    const heldX = B.rx != null ? cl(cxm + B.rx, 8, Math.max(8, innerWidth - w - 8)) : 0;
+    const heldY = B.ry != null ? cl(cym + B.ry, TL, Math.max(TL, dk - h)) : 0;
+    if (this.bubHold && B.rx != null && B.ry != null && !onSpot(heldX, heldY)) {
+      // Held: it keeps its place beside him and moves when he moves (never onto the spot).
+      B.x = heldX;
+      B.y = heldY;
     } else {
       const top = (merged ? Math.min(this.cy, this.yy) : this.cy) + S / 2 - ext - (this.st === "loop" ? 30 : 0);
       const bot = (merged ? Math.max(this.cy, this.yy) : this.cy) + S / 2 + ext;
-      const guard = tip ? this.guardRect() : null;
       const IMP = this.important();
       const G = 14;
       const A = w * h;
@@ -553,13 +560,12 @@ export class LivelyEngine {
         [cxm + ext + G, cy_, "r"],
         [cxm - ext - G - w, cy_, "l"],
       ];
-      const ov = (x: number, y: number, r: Rect) =>
-        Math.max(0, Math.min(x + w, r.right) - Math.max(x, r.left)) * Math.max(0, Math.min(y + h, r.bottom) - Math.max(y, r.top));
       let best = { x: cand[0][0], y: cand[0][1], sd: "a", sc: Infinity };
       for (const [x, y, sd] of cand) {
         let sc = 0;
         if (x < 8 || x + w > innerWidth - 8 || y < TL || y + h > dk) sc += 1e8;
-        if (guard) sc += ov(x, y, { left: guard.left - 10, right: guard.right + 10, top: guard.top - 10, bottom: guard.bottom + 10 }) * 40;
+        // Never on the spot itself.
+        if (onSpot(x, y)) sc += 1e8;
         for (const r of IMP) if (r !== guard) sc += ov(x, y, r);
         sc += A * (sd === "a" ? 0 : sd === "b" ? 0.03 : 0.06);
         if (sd === B.side) sc -= A * (this.holdStill() && b.hasAttribute("data-on") ? 0.9 : 0.12);
@@ -567,9 +573,15 @@ export class LivelyEngine {
       }
       let { x, y } = best;
       if (best.sc >= 1e8) {
+        if (B.fix && onSpot(B.fix.x, B.fix.y)) B.fix = null;
         if (!B.fix) {
+          // A free place above or below him, the side clear of the spot first.
+          const above = { x: cx_, y: cl(top - G - h, TL, Math.max(TL, dk - h)) };
+          const below = { x: cx_, y: cl(bot + G, TL, Math.max(TL, dk - h)) };
+          const clear = (p: { x: number; y: number }) => !onSpot(p.x, p.y);
           const up = top - G - TL >= dk - (bot + G);
-          B.fix = { x: cx_, y: up ? cl(top - G - h, TL, Math.max(TL, dk - h)) : cl(bot + G, TL, Math.max(TL, dk - h)) };
+          const [first, second] = up ? [above, below] : [below, above];
+          B.fix = clear(first) ? first : clear(second) ? second : guard && guard.top - TL > dk - guard.bottom ? { x: cx_, y: cl(guard.top - 10 - G - h, TL, dk - h) } : { x: cx_, y: cl(guard ? guard.bottom + 10 + G : bot + G, TL, Math.max(TL, dk - h)) };
         }
         x = B.fix.x;
         y = B.fix.y;

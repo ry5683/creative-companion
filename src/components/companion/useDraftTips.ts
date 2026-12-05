@@ -112,7 +112,8 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
         ],
       };
     });
-    setTips(source, tips, { announce: !typing && !busy });
+    // While a draft is being rewritten its fixes would edit the old text: they wait.
+    setTips(source, busy ? [] : tips, { announce: !typing && !busy });
     // `draft` changes identity every render; the text and kind are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checks, kind, typing, busy, edit, latest, source]);

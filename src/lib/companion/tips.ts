@@ -91,8 +91,9 @@ export function setTips(source: string, tips: Tip[], options: { announce?: boole
     const at = shown.findIndex((tip) => tip.id === id);
     if (!shown.length) open = null;
     else if (at >= 0) open = at === open.index ? open : { ...open, index: at };
-    // The one showing is gone (fixed, or another draft): the next one, aimed afresh.
-    else open = { ...open, index: 0, id: shown[0].id, lead: undefined, auto: false, key: ++key };
+    // The one showing is gone (fixed, or another draft): the next one, aimed
+    // afresh. While you're typing, it just closes and the rest wait.
+    else open = options.announce ? { ...open, index: 0, id: shown[0].id, lead: undefined, auto: false, key: ++key } : null;
   }
   // Brought up once, and only when actually brought up (not while you're typing).
   const fresh = options.announce ? shown.filter((tip) => !announced.has(`${source}:${tip.id}`)) : [];
@@ -122,7 +123,8 @@ export function nextTip(): void {
   if (!open) return;
   const list = state.lists[open.source] ?? [];
   const index = (open.index + 1) % Math.max(1, list.length);
-  emit({ ...state, open: { ...open, index, id: list[index]?.id ?? open.id, lead: undefined, key: ++key } });
+  // You asked for it, so it may scroll into view.
+  emit({ ...state, open: { ...open, index, id: list[index]?.id ?? open.id, lead: undefined, auto: false, key: ++key } });
 }
 
 /** "Not now": this one stays quiet; the next one, if any, shows. */

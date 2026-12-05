@@ -101,9 +101,13 @@ describe("the tips he holds", () => {
     setTips("draft", [tip("b")]);
     expect(openTip()?.tip.id).toBe("b");
     expect(openTip()?.key).toBe(key);
-    setTips("draft", [tip("c")]);
+    setTips("draft", [tip("c")], { announce: true });
     expect(openTip()?.tip.id).toBe("c");
     expect(openTip()?.key).not.toBe(key);
+    // Fixed while you type: it closes, and the rest wait.
+    setTips("draft", [tip("d")], { announce: false });
+    expect(openTip()).toBeNull();
+    expect(pendingCount()).toBe(1);
   });
 
   it("pages through, and Not now keeps one quiet", () => {
@@ -129,5 +133,18 @@ describe("the tips he holds", () => {
     setTips("draft", []);
     expect(openTip()).toBeNull();
     expect(pendingCount()).toBe(0);
+  });
+});
+
+describe("fixes leave clean text", () => {
+  it("takes a salesy sentence out with its punctuation", () => {
+    const fix = (t: string) => checkText(t).find((c) => c.id.startsWith("salesy"))!.fix(t);
+    expect(fix("Buy now! New prints are here.")).toBe("New prints are here.");
+    expect(fix("New prints are in. Buy now!")).toBe("New prints are in.");
+  });
+
+  it("counts and trims hashtags in any script", () => {
+    expect(fixAll("Love #a #b #c #d #e #café")).toBe("Love #a #b #c #d #e");
+    expect(checkText("#東京 #a #b #c #d #e").map((c) => c.id)).toContain("hashtags");
   });
 });

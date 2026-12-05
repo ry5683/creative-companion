@@ -161,6 +161,8 @@ export function LivelyCompanion() {
       return;
     }
     if (shown !== "lively") return;
+    // A new tip starts with its clock running (the old buttons are gone).
+    held.current = { hover: false, focus: false };
     const now = openTip(tipState());
     if (!now) return;
     let timer: ReturnType<typeof setTimeout> | undefined;

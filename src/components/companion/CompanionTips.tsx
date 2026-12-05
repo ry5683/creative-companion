@@ -55,11 +55,14 @@ export function CompanionTips() {
     let was = o.dataset.sel;
     const place = () => {
       raf = 0;
-      const el = Date.now() < until ? findSpot(target) : null;
+      const live = Date.now() < until;
+      const el = live ? findSpot(target) : null;
       if (lit && lit !== el) lit.removeAttribute("data-hot");
       if (!el) {
         o.removeAttribute("data-on");
         o.dataset.sel = "";
+        // Gone for a moment (a draft being rewritten): keep looking while it's lit.
+        if (live) raf = requestAnimationFrame(place);
         return;
       }
       lit = el;

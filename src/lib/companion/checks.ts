@@ -280,6 +280,8 @@ export function checkText(text: string, options: { script?: boolean } = {}): Che
       button: "Take it out",
       fix: (t) =>
         t
+          // Its own sentence ("Buy now!") goes with its punctuation; inside a sentence, just the words.
+          .replace(new RegExp(`(^|[.!?]\\s+)${escape(phrase)}[.!?]+[^\\S\\n]*`), "$1")
           .replace(phrase, "")
           .replace(/[^\S\n]{2,}/g, " ")
           .replace(/[^\S\n]+([.!?,])/g, "$1")
@@ -288,7 +290,8 @@ export function checkText(text: string, options: { script?: boolean } = {}): Che
     });
   }
 
-  const tags = text.match(/#\w+/g) ?? [];
+  // Hashtags in any script (#café, #東京).
+  const tags = text.match(/#[\p{L}\p{N}_]+/gu) ?? [];
   if (tags.length > 5) {
     out.push({
       id: "hashtags",
@@ -298,7 +301,7 @@ export function checkText(text: string, options: { script?: boolean } = {}): Che
       button: "Keep the first 5",
       fix: (t) => {
         let n = 0;
-        return t.replace(/\s*#\w+/g, (m) => (++n > 5 ? "" : m));
+        return t.replace(/\s*#[\p{L}\p{N}_]+/gu, (m) => (++n > 5 ? "" : m));
       },
     });
   }
