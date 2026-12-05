@@ -59,6 +59,11 @@ export function ProjectList() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Arriving from the top bar's New shoot (/#new-shoot): the cursor goes in the name.
+  useEffect(() => {
+    if (window.location.hash === "#new-shoot") document.getElementById("project-name")?.focus({ preventScroll: true });
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     api<{ creators: Creator[] }>("/api/creators")
@@ -226,7 +231,7 @@ export function ProjectList() {
   const shown = projects?.filter((p) => p.creatorId === creatorId) ?? null;
 
   const studioLinks = (
-    <section className="glass rounded-2xl p-4 sm:p-5">
+    <section className="cc-panel rounded-[18px] p-4 sm:p-5">
       <h2 className="text-base font-semibold text-stone-900">Make drafts sound like you</h2>
       <p className="mt-1 text-sm text-stone-600">
         Optional. Show the companion how you write, and see what it has picked up from your feedback.
@@ -253,7 +258,7 @@ export function ProjectList() {
           </>
         )}
         <LinkButton href={`/studio?creator=${creatorId}`} transitionTypes={FORWARD}>Brand voice</LinkButton>
-        <LinkButton href={`/learning?creator=${creatorId}`} transitionTypes={FORWARD}>What it has learned</LinkButton>
+        <LinkButton href={`/learning?creator=${creatorId}`} transitionTypes={FORWARD}>What I&apos;ve learned</LinkButton>
         {testingTools && creatorId !== "studio" && (
           <Button variant="quiet" onClick={() => void removeCreator()}>
             Delete this creator
@@ -286,7 +291,7 @@ export function ProjectList() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <form onSubmit={create} data-guide="new-shoot" className="glass rounded-2xl p-4 sm:p-5">
+      <form id="new-shoot" onSubmit={create} data-guide="new-shoot" className="glass scroll-mt-24 rounded-2xl p-4 sm:p-5">
         <label htmlFor="project-name" className="mb-1 block text-base font-semibold text-stone-900">
           New shoot
         </label>
@@ -322,7 +327,7 @@ export function ProjectList() {
         <ul className="space-y-2">
           {shown?.map((project) => (
             <ViewTransition key={project.id} enter="cc-item" exit="cc-item" default="none">
-            <li className="cc-loaded glass flex items-center gap-1 rounded-2xl p-2">
+            <li className="cc-loaded cc-panel flex items-center gap-1 rounded-[18px] p-2">
               <Link
                 href={`/projects/${project.id}`}
                 transitionTypes={FORWARD}
@@ -367,7 +372,7 @@ export function ProjectList() {
       {studioLinks}
 
       {transcription && !transcription.hosted && (
-        <section className="cc-rise glass rounded-2xl p-4 sm:p-5">
+        <section className="cc-rise cc-panel rounded-[18px] p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="transcription" className="text-sm font-medium text-stone-800">
               Voice notes are transcribed

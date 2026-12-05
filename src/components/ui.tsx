@@ -17,38 +17,48 @@ export function Badge({ tone, children }: { tone: keyof typeof TONES; children: 
   );
 }
 
+/*
+ * The prototype's buttons (.cc-b in globals.css): primary and yes are the
+ * lit companion color, secondary an ink outline, quiet has no outline.
+ * Size "lg" is the page's main action (46 px, with the small square); the
+ * default is the compact one (36 px).
+ */
 const VARIANTS = {
-  primary: "accent-gradient border border-transparent font-semibold hover:brightness-110 disabled:opacity-50",
-  secondary: "border border-stone-200 bg-transparent text-stone-900 hover:bg-stone-100 disabled:text-stone-400",
-  quiet: "text-stone-600 hover:bg-stone-100 disabled:text-stone-300",
-  yes: "accent-gradient border border-transparent font-semibold hover:brightness-110 disabled:opacity-50",
+  primary: "cc-b-go",
+  secondary: "",
+  quiet: "cc-b-ghost",
+  yes: "cc-b-go",
 } as const;
+
+export function buttonClass(variant: keyof typeof VARIANTS = "secondary", size: "sm" | "lg" = "sm") {
+  return `cc-b ${size === "sm" ? "cc-b-sm" : ""} ${VARIANTS[variant]}`;
+}
 
 export function Button({
   variant = "secondary",
+  size = "sm",
   className = "",
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof VARIANTS }) {
-  return (
-    <button
-      type="button"
-      {...props}
-      className={`${BUTTON_BASE} ${VARIANTS[variant]} ${className}`}
-    />
-  );
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof VARIANTS; size?: "sm" | "lg" }) {
+  return <button type="button" {...props} className={`${buttonClass(variant, size)} ${className}`} />;
 }
 
-/**
- * Buttons are at least 44 px tall on phones, a comfortable size for a thumb,
- * and a little smaller where there is a mouse.
- */
-const BUTTON_BASE =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-3.5 py-1.5 text-sm font-medium transition duration-150 ease-settle disabled:cursor-not-allowed sm:min-h-9";
-
 /** A link that looks like a secondary button. */
-export function LinkButton({ href, children, transitionTypes }: { href: string; children: ReactNode; transitionTypes?: string[] }) {
+export function LinkButton({
+  href,
+  children,
+  transitionTypes,
+  variant = "secondary",
+  size = "sm",
+}: {
+  href: string;
+  children: ReactNode;
+  transitionTypes?: string[];
+  variant?: keyof typeof VARIANTS;
+  size?: "sm" | "lg";
+}) {
   return (
-    <Link href={href} transitionTypes={transitionTypes} className={`${BUTTON_BASE} ${VARIANTS.secondary}`}>
+    <Link href={href} transitionTypes={transitionTypes} className={buttonClass(variant, size)}>
       {children}
     </Link>
   );
@@ -71,11 +81,11 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    <section id={id} data-guide={guide} className="glass scroll-mt-24 rounded-2xl p-4 sm:p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-3 text-base font-medium text-stone-900">
+    <section id={id} data-guide={guide} className="cc-card scroll-mt-24 !block">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="m-0 flex items-center gap-3 font-display text-[17px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)]">
           {step !== undefined && (
-            <span className="flex h-6 w-6 items-center justify-center rounded-sm border border-stone-300 text-xs text-stone-700">
+            <span className="grid h-7 w-7 place-items-center rounded-[9px] bg-[var(--raised)] font-mono text-xs font-semibold text-[var(--ink)]">
               {step}
             </span>
           )}
@@ -134,4 +144,37 @@ export function GrowingTextarea({
     };
   }, [value]);
   return <textarea ref={ref} value={value} className={`${className} resize-y overflow-hidden`} {...props} />;
+}
+
+/** A segmented choice (the prototype's .seg): the chosen option is ink. */
+export function Seg<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+  small = false,
+  className = "",
+}: {
+  value: T;
+  options: [T, string][];
+  onChange: (v: T) => void;
+  label: string;
+  small?: boolean;
+  className?: string;
+}) {
+  return (
+    <div role="group" aria-label={label} className={`cc-seg max-w-full ${className}`}>
+      {options.map(([k, text]) => (
+        <button
+          key={k}
+          type="button"
+          aria-pressed={value === k}
+          onClick={() => onChange(k)}
+          className={`max-w-[16rem] truncate transition-colors ${small ? "!px-2.5 !py-1.5 !text-[13px]" : ""} ${value === k ? "" : "hover:bg-stone-100"}`}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
 }

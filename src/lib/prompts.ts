@@ -195,12 +195,13 @@ TASK
 Write a script for a short vertical video (a TikTok or Instagram Reel) made from these photos, following the shoot as the approved narrative tells it. Build it the way TikToks that hold attention are built: a hook in the first 2 seconds, a setup, a turn or twist around the middle, a payoff, a call to action when there is something to act on, and an ending that loops cleanly back to the start.
 - "hook": the opening line shown on screen in the first two seconds, at most 10 words, specific to this shoot and using only supplied facts. No clickbait and no questions to the viewer.
 - "shots": between ${fewest} and ${most} shots (the beats of the video), in the order they play. A photo may be used for more than one beat. "photo" is the photo's label. "seconds" is how long the beat lasts, from 1.5 to 4. "role" is one of hook, setup, story, build, twist, payoff, cta, loop. "text" is on-screen text of at most 8 words, or "" for none. "voiceover" is what the photographer could say over that beat, at most 20 words, or "" for a music-only beat. "camera" is one of punch (punch in on the cut), push (slow push in), pull (slow pull out), panRight, panLeft, drift. "sound" is a short sound cue for the beat ("espresso machine hiss", "music cuts for half a beat"), or "". Keep the whole video between 12 and 30 seconds. The last beat should cut cleanly back to the first.
-- "cover": which photo makes the cover and the words on it, in one short line.
+- "coverPhoto": the label of the photo that makes the cover (the still people see on the profile grid).
+- "cover": the words on the cover, at most 8 words, or "" for none.
 - "caption": the post caption, 20 to 60 words. Do not walk through the beats one by one.
 - "music": one or two sentences on the sound to look for in TikTok's sound library: the mood, the tempo (slow, mid-tempo, upbeat, or a BPM range) and the genre or instruments, and how loud it sits under the voiceover. Never name a song, artist or album.
 
 FORMAT
-{"hook":"...","shots":[{"photo":"P1","seconds":2.5,"role":"hook","text":"","voiceover":"","camera":"punch","sound":""}],"cover":"...","caption":"...","music":"..."}`;
+{"hook":"...","shots":[{"photo":"P1","seconds":2.5,"role":"hook","text":"","voiceover":"","camera":"punch","sound":""}],"coverPhoto":"P1","cover":"...","caption":"...","music":"..."}`;
 }
 
 export function buildBlogPrompt(project: Project, narrative: string): string {

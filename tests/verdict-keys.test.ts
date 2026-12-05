@@ -12,7 +12,12 @@ const base: KeyContext = {
   reviewActive: true,
 };
 
-describe("P and X review keys", () => {
+describe("review keys", () => {
+  it("A approves, C asks for a change and S skips, in either case", () => {
+    expect(verdictKey({ ...base, key: "a" })).toBe("yes");
+    expect(verdictKey({ ...base, key: "C" })).toBe("no");
+    expect(verdictKey({ ...base, key: "s" })).toBe("skip");
+  });
   it("P is yes and X is no, in either case", () => {
     expect(verdictKey(base)).toBe("yes");
     expect(verdictKey({ ...base, key: "X" })).toBe("no");

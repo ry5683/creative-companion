@@ -1,4 +1,4 @@
-import { CAMERA_NAMES, ROLE_NAMES } from "./beats";
+import { CAMERA_NAMES, ROLE_NAMES, coverPhotoOf, coverWords } from "./beats";
 import type { BlogContent, CarouselContent, DraftKind, Project, ReelContent } from "./types";
 
 /** Pure helpers shared by the server and the browser. */
@@ -26,6 +26,7 @@ export function reelContent(r: ReelContent): ReelContent {
     caption: r.caption,
     music: r.music,
     ...(r.cover ? { cover: r.cover } : {}),
+    ...(r.coverPhotoId ? { coverPhotoId: r.coverPhotoId } : {}),
     ...(r.captions ? { captions: true } : {}),
   };
 }
@@ -61,7 +62,7 @@ export function checkTextOf(project: Project, kind: DraftKind): string {
   if (kind === "blog" && project.blog) return `# ${project.blog.title}\n${project.blog.body}`;
   if (kind === "reel" && project.reel) {
     const r = project.reel;
-    return [r.hook, ...r.shots.flatMap((s) => [s.text, s.voiceover]), r.caption].join("\n");
+    return [r.hook, ...r.shots.flatMap((s) => [s.text, s.voiceover]), r.caption, ...(r.cover ? [r.cover] : [])].join("\n");
   }
   if (kind === "narrative" && project.narrative) return project.narrative.text;
   return "";
@@ -107,7 +108,9 @@ export function reelToText(project: Project): string {
     if (direction) lines.push(`   Camera and sound: ${direction}`);
   });
   if (r.captions) lines.push("", "Captions: burn the voiceover in as captions.");
-  if (r.cover) lines.push("", `Cover: ${r.cover}`);
+  const coverPhoto = project.photos.find((p) => p.id === coverPhotoOf(r));
+  const words = coverWords(r);
+  if (words || coverPhoto) lines.push("", `Cover: ${[coverPhoto?.originalName, words].filter(Boolean).join(", with ")}`);
   lines.push("", "Sound to look for:", r.music, "", "Caption:", r.caption);
   return lines.join("\n");
 }

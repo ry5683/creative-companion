@@ -233,8 +233,13 @@ export interface ReelContent {
   caption: string;
   /** The kind of sound to look for (mood, tempo, genre). Never a named song. */
   music: string;
-  /** Which frame to use as the cover, and the words on it. Missing on older reels. */
+  /**
+   * The words on the cover. Older reels hold a description of the whole
+   * cover here ("P1 with “Fog lifted”"), written before the photo had its own field.
+   */
   cover?: string;
+  /** The cover's photo, by id so it survives photos being added or reordered. Missing: the first beat's photo. */
+  coverPhotoId?: string;
   /** Burn the voiceover in as captions (most people watch with the sound off). */
   captions?: boolean;
 }
@@ -343,6 +348,12 @@ export interface ProjectSummary {
   creatorId: string;
   /** The first photo, shown as the shoot's cover. */
   coverPhotoId?: string;
+  /** The first few photos (up to four), fanned out in lists. */
+  photoIds?: string[];
+  /** Where the shoot came from: the editing app of its latest session, or uploaded in the browser. */
+  source?: "lightroom" | "resolve" | "upload";
+  /** How many of the written drafts are still waiting for a yes. */
+  waitingCount?: number;
   /** Where the shoot stands, for the list: no story yet, story waiting, drafts waiting, or all approved. */
   stage: "start" | "drafts" | "done";
   /** How many of the drafts (social post, blog post) are written. */

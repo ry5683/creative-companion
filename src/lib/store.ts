@@ -66,6 +66,9 @@ export async function listProjects(): Promise<ProjectSummary[]> {
         photoCount: project.photos.length,
         creatorId: project.creatorId ?? "studio",
         ...(project.photos[0] ? { coverPhotoId: project.photos[0].id } : {}),
+        photoIds: project.photos.slice(0, 4).map((photo) => photo.id),
+        source: project.sessions?.length ? (project.sessions.at(-1)?.source ?? "lightroom") : "upload",
+        waitingCount: [project.carousel, project.blog, project.reel].filter((d) => d && !d.approved).length,
         stage: stageOf(project),
         draftCount: [project.carousel, project.blog, project.reel].filter(Boolean).length,
         ...(activeSession(project) ? { connected: true } : {}),
@@ -248,6 +251,12 @@ export async function removePhoto(
       for (const slide of project.carousel.slides) {
         if (slide.photoId === photoId) slide.photoId = null;
       }
+    }
+    if (project.reel) {
+      for (const shot of project.reel.shots) {
+        if (shot.photoId === photoId) shot.photoId = null;
+      }
+      if (project.reel.coverPhotoId === photoId) delete project.reel.coverPhotoId;
     }
     await getStorage().remove(`${photoPrefix(projectId)}/${photo.fileName}`);
     if (photo.hasThumb) await getStorage().remove(thumbKey(projectId, photo.id));

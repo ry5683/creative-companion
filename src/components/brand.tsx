@@ -2,10 +2,6 @@
 
 import Link from "next/link";
 import { Children, Fragment, cloneElement, isValidElement, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { learningStage } from "@/lib/learningStage";
-import { CompanionMark } from "./icons";
-
-import type { Preference, Project } from "@/lib/types";
 import { FORWARD } from "./PageMotion";
 import { usePresence } from "./usePresence";
 
@@ -47,66 +43,17 @@ function wordCount(node: ReactNode): number {
 }
 
 /**
- * The companion speaking: one or two short sentences between its corners.
+ * The companion speaking: one or two short sentences beside a small square
+ * in its color (the prototype's "why" line).
  * Short lines arrive a word at a time, like someone talking.
  */
 export function CompanionLine({ children, className = "" }: { children: ReactNode; className?: string }) {
   const body = wordCount(children) <= SPEAK_MAX_WORDS ? speak(children, { n: 0 }) : children;
-  return <p className={`cc-framed w-fit max-w-full px-4 py-2.5 text-[15px] leading-[22px] text-stone-900 ${className}`}>{body}</p>;
-}
-
-type StepState = "done" | "now" | "todo";
-
-/** Where a shoot stands, as steps framed by corners: Photos, Posts written, Approved. */
-export function FramedSteps({ project }: { project: Project }) {
-  const hasMaterial = project.photos.length > 0 || project.notes.some((n) => n.text.trim());
-  // The reel script is optional: it counts once it has been written.
-  const written = (["carousel", "blog", "reel"] as const).filter((k) => project[k]);
-  const approved = written.filter((k) => project[k]?.approved).length;
-  // A social post needs photos; without them only the blog post is expected.
-  const total = Math.max(project.photos.length > 0 ? 2 : 1, written.length);
-  const steps: { label: string; state: StepState }[] = [
-    { label: "Photos", state: hasMaterial ? "done" : "now" },
-    { label: "Posts written", state: written.length > 0 ? "done" : hasMaterial ? "now" : "todo" },
-    {
-      label: "Approved",
-      state: written.length > 0 && approved === total ? "done" : written.length > 0 ? "now" : "todo",
-    },
-  ];
   return (
-    <ol className="flex flex-wrap gap-3 text-[13px] leading-[18px]" aria-label="Where this shoot is">
-      {steps.map((step) => (
-        <li
-          key={`${step.label}:${step.state}`}
-          data-state={step.state}
-          aria-current={step.state === "now" ? "step" : undefined}
-          className={`cc-framed cc-step px-3 py-1.5 ${step.state === "todo" ? "text-stone-600" : "text-stone-900"} ${step.state === "now" ? "font-medium" : ""} ${step.state === "done" ? "cc-just-framed" : ""}`}
-        >
-          {step.label}
-          <span className="sr-only">{step.state === "done" ? " (done)" : step.state === "now" ? " (now)" : ""}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/**
- * The logo, its idea square growing as the companion learns your
- * preferences: small when you've just met, full size once it knows them.
- * Links to what it learned.
- */
-export function LearningMark({ preferences, href }: { preferences: Preference[]; href: string }) {
-  const stage = learningStage(preferences);
-  return (
-    <Link
-      href={href}
-      transitionTypes={FORWARD}
-      className="inline-flex min-h-9 items-center gap-2 rounded-md px-2 text-xs font-medium text-violet-700 hover:bg-stone-100"
-      title="What the companion has learned from your feedback"
-    >
-      <CompanionMark className="h-6 w-6" idea={[0.4, 0.7, 1][stage.level - 1]} />
-      <span>{stage.label}</span>
-    </Link>
+    <p className={`cc-why cc-why-comp w-fit max-w-full !text-[15px] !text-stone-900 ${className}`}>
+      <i aria-hidden />
+      <span>{body}</span>
+    </p>
   );
 }
 

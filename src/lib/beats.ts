@@ -1,4 +1,4 @@
-import { BEAT_ROLES, CAMERA_MOVES, type BeatRole, type CameraMove, type ReelShot } from "./types";
+import { BEAT_ROLES, CAMERA_MOVES, type BeatRole, type CameraMove, type ReelContent, type ReelShot } from "./types";
 
 /**
  * TikTok beats: what each one is for, how its photo moves, and the sound
@@ -93,4 +93,27 @@ export function cameraAt(camera: CameraMove | undefined, u: number): { scale: nu
     default:
       return { scale: 1.1 + 0.03 * Math.sin(u * Math.PI), x: 1.5 * Math.sin(u * Math.PI * 2) };
   }
+}
+
+/** The cover's photo: the one chosen, else the first beat with a photo. */
+export function coverPhotoOf(reel: Pick<ReelContent, "coverPhotoId" | "shots">): string | null {
+  return reel.coverPhotoId ?? reel.shots.find((s) => s.photoId)?.photoId ?? null;
+}
+
+/**
+ * A cover written before it had its own photo field names the photo inside
+ * its words ("P1 with “Fog lifted”"). Returns the label and just the words,
+ * or null for words alone.
+ */
+export function splitOldCover(cover: string | undefined): { label: string; words: string } | null {
+  const named = /^\s*(P\d+)\b\s*(?:with|:|,|-|–|—)?\s*/i.exec(cover ?? "");
+  if (!named || !cover) return null;
+  const words = cover.slice(named[0].length).replace(/^[“"'‘]([\s\S]*)[”"'’]\.?$/, "$1").trim();
+  return { label: named[1].toUpperCase(), words };
+}
+
+/** The words that go on the cover, without an older cover's photo label. */
+export function coverWords(reel: Pick<ReelContent, "cover" | "coverPhotoId">): string {
+  if (!reel.cover) return "";
+  return reel.coverPhotoId ? reel.cover : (splitOldCover(reel.cover)?.words ?? reel.cover);
 }

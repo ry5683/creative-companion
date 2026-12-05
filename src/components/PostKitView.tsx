@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { kitExtras, parseKit, readKitParams, type PostKit } from "@/lib/kit";
+import { CAMERA_NAMES, ROLE_NAMES } from "@/lib/beats";
 import { blogPlain } from "@/lib/blogFormat";
 import { PLATFORM_RULES, cleanPlatforms } from "@/lib/platforms";
 import type { Project } from "@/lib/types";
@@ -128,7 +129,7 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
   if (loaded.state !== "ready") {
     return (
       <div className="cc-rise space-y-2">
-        <h1 className="text-2xl font-medium tracking-tight text-stone-900">
+        <h1 className="font-display text-[28px] font-bold leading-[1.1] tracking-[-0.03em] text-[var(--ink)]">
           {loaded.state === "expired" ? "This post kit has expired" : "This post kit can't be opened"}
         </h1>
         <p className="text-sm text-stone-600">
@@ -161,7 +162,7 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
     <div className="cc-rise space-y-5">
       <div>
         <p className="text-xs font-medium uppercase tracking-wide text-violet-700">Post kit</p>
-        <h1 className="mt-1 text-2xl font-medium tracking-tight text-stone-900">{kit.name}</h1>
+        <h1 className="mt-1 font-display text-[28px] font-bold leading-[1.1] tracking-[-0.03em] text-[var(--ink)]">{kit.name}</h1>
       </div>
 
       {kit.photos.length > 0 && (
@@ -224,7 +225,7 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
       </div>
 
       <div className="space-y-2">
-        <h2 className="text-sm font-medium text-stone-900">Caption</h2>
+        <h2 className="text-sm font-semibold text-[var(--ink)]">Caption</h2>
         <p className="select-all whitespace-pre-line rounded-xl border border-stone-200 bg-surface p-3 text-[15px] leading-relaxed text-stone-900">
           {kit.caption}
         </p>
@@ -235,7 +236,7 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
 
       {textOnly.length > 0 && (
         <div className="space-y-2">
-          <h2 className="text-sm font-medium text-stone-900">Post the caption elsewhere</h2>
+          <h2 className="text-sm font-semibold text-[var(--ink)]">Post the caption elsewhere</h2>
           <div className="flex flex-wrap gap-2">
             {textOnly.map((platform) => (
               <a
@@ -311,8 +312,8 @@ function ReelKit({ reel }: { reel: NonNullable<PostKit["reel"]> }) {
   }, [reel.photos]);
   const shareable = !!files && typeof navigator.canShare === "function" && navigator.canShare({ files });
   return (
-    <section className="space-y-3 border-t border-stone-200 pt-5" aria-label="Your reel">
-      <h2 className="text-lg font-medium text-stone-900">Your reel</h2>
+    <section className="space-y-3 border-t border-stone-200 pt-5" aria-label="Your TikTok">
+      <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]">Your TikTok</h2>
       {reel.photos.length > 0 && (
         <ol className="grid grid-cols-4 gap-1.5" aria-label="Photos, in shot order">
           {reel.photos.map((url, index) => (
@@ -346,11 +347,24 @@ function ReelKit({ reel }: { reel: NonNullable<PostKit["reel"]> }) {
           {status}
         </p>
       )}
+      {reel.hook && (
+        <p className="text-sm text-stone-900">
+          <span className="text-stone-500">Hook, on screen first:</span> {reel.hook}
+        </p>
+      )}
+      {reel.captions && (
+        <p className="text-sm text-stone-700">Turn on auto captions in the app, so the voiceover shows as text.</p>
+      )}
       <ol className="space-y-2 text-sm">
         {reel.script.map((line, index) => (
-          <li key={index} className="rounded-lg border border-stone-200 bg-surface p-2.5">
+          <li key={index} className="flex gap-2.5 rounded-lg border border-stone-200 bg-surface p-2.5">
+            {line.photo !== undefined && reel.photos[line.photo] && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={reel.photos[line.photo]} alt="" className="aspect-[9/16] w-10 shrink-0 self-start rounded-sm object-cover" />
+            )}
+            <div className="min-w-0 flex-1">
             <p className="text-xs font-medium text-stone-500">
-              Shot {index + 1} · {line.seconds} s
+              Shot {index + 1} · {line.seconds} s{line.role ? ` · ${ROLE_NAMES[line.role]}` : ""}
             </p>
             {line.text && (
               <p className="text-stone-900">
@@ -362,9 +376,33 @@ function ReelKit({ reel }: { reel: NonNullable<PostKit["reel"]> }) {
                 <span className="text-stone-500">Say:</span> {line.voiceover}
               </p>
             )}
+            {(line.camera || line.sound) && (
+              <p className="text-xs text-stone-500">{[line.camera ? CAMERA_NAMES[line.camera] : "", line.sound ?? ""].filter(Boolean).join(" · ")}</p>
+            )}
+            </div>
           </li>
         ))}
       </ol>
+      {reel.cover && (
+        <div className="flex items-start gap-3 rounded-lg border border-stone-200 bg-surface p-2.5">
+          {reel.cover.photo && (
+            <div className="relative aspect-[9/16] w-20 shrink-0 overflow-hidden rounded-md bg-stone-200">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={reel.cover.photo} alt="Cover photo" className="h-full w-full object-cover" />
+              {reel.cover.text && (
+                <span className="absolute inset-x-1 bottom-2 text-center text-[11px] font-bold leading-tight text-white [text-shadow:0_1px_3px_rgba(0,0,0,.7)]">
+                  {reel.cover.text}
+                </span>
+              )}
+            </div>
+          )}
+          <div className="min-w-0 text-sm">
+            <p className="font-medium text-stone-900">Cover</p>
+            {reel.cover.text && <p className="text-stone-700">Words on it: {reel.cover.text}</p>}
+            <p className="text-xs text-stone-500">Pick it as the cover when you post{reel.cover.photo ? ". Press and hold the photo to save it." : "."}</p>
+          </div>
+        </div>
+      )}
       {reel.music && (
         <p className="text-sm text-stone-600">
           <span className="font-medium">Sound to look for:</span> {reel.music}
@@ -379,7 +417,7 @@ function BlogKit({ blog }: { blog: NonNullable<PostKit["blog"]> }) {
   const text = blogPlain(blog.title, blog.body);
   return (
     <section className="space-y-3 border-t border-stone-200 pt-5" aria-label="Your blog post">
-      <h2 className="text-lg font-medium text-stone-900">Your blog post</h2>
+      <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]">Your blog post</h2>
       <CopyLine label="Copy the blog post" text={text} />
       <p className="max-h-48 select-all overflow-y-auto whitespace-pre-line rounded-xl border border-stone-200 bg-surface p-3 text-sm leading-relaxed text-stone-800">
         {text}

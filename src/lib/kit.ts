@@ -3,8 +3,9 @@
  * reached by a QR code from the computer. Shared by the server (which makes
  * kits) and the kit page (which opens them).
  */
+import { coverPhotoOf, coverWords, isCamera, isRole } from "./beats";
 import { cleanPlatforms, type Platform } from "./platforms";
-import type { Project } from "./types";
+import type { BeatRole, CameraMove, Project } from "./types";
 
 /** How long a kit link works. */
 export const KIT_HOURS = 48;
@@ -28,8 +29,25 @@ export interface KitReel {
   caption: string;
   music: string;
   photos: string[];
-  /** One line per shot: on-screen text and what to say. */
-  script: { text: string; voiceover: string; seconds: number }[];
+  /** One line per shot: on-screen text and what to say, and (newer kits) its role, camera move and sound cue. */
+  script: KitBeat[];
+  /** The opening line on screen. Missing in kits made before it was carried. */
+  hook?: string;
+  /** The cover's photo link and the words on it. */
+  cover?: { photo?: string; text: string };
+  /** Burn the voiceover in as captions. */
+  captions?: boolean;
+}
+
+export interface KitBeat {
+  text: string;
+  voiceover: string;
+  seconds: number;
+  role?: BeatRole;
+  camera?: CameraMove;
+  sound?: string;
+  /** Which of the reel's photos this beat shows (an index into `photos`), when it has one. */
+  photo?: number;
 }
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -66,15 +84,32 @@ export function parseKit(value: unknown, photoOrigin: string): PostKit | null {
     const r = kit.reel as Record<string, unknown>;
     const reelPhotos = Array.isArray(r.photos) ? r.photos.filter((url): url is string => typeof url === "string" && url.startsWith(prefix)) : [];
     if (Array.isArray(r.photos) && reelPhotos.length !== r.photos.length) return null;
+    const photos = reelPhotos.slice(0, 12);
+    // Older kits have only text, voiceover and seconds per line: the rest is optional.
     reel = {
       caption: str(r.caption, 2200),
       music: str(r.music, 600),
-      photos: reelPhotos.slice(0, 12),
+      photos,
       script: (Array.isArray(r.script) ? r.script : []).slice(0, 12).map((line) => {
         const l = (typeof line === "object" && line !== null ? line : {}) as Record<string, unknown>;
-        return { text: str(l.text, 120), voiceover: str(l.voiceover, 400), seconds: typeof l.seconds === "number" ? l.seconds : 0 };
+        const beat: KitBeat = { text: str(l.text, 120), voiceover: str(l.voiceover, 400), seconds: typeof l.seconds === "number" ? l.seconds : 0 };
+        if (isRole(l.role)) beat.role = l.role;
+        if (isCamera(l.camera)) beat.camera = l.camera;
+        const sound = str(l.sound, 160);
+        if (sound) beat.sound = sound;
+        if (Number.isInteger(l.photo) && (l.photo as number) >= 0 && (l.photo as number) < photos.length) beat.photo = l.photo as number;
+        return beat;
       }),
     };
+    const hook = str(r.hook, 200);
+    if (hook) reel.hook = hook;
+    if (r.captions === true) reel.captions = true;
+    if (typeof r.cover === "object" && r.cover !== null) {
+      const c = r.cover as Record<string, unknown>;
+      if (c.photo !== undefined && !(typeof c.photo === "string" && c.photo.startsWith(prefix))) return null;
+      const cover = { ...(typeof c.photo === "string" ? { photo: c.photo } : {}), text: str(c.text, 200) };
+      if (cover.photo || cover.text) reel.cover = cover;
+    }
   }
   let blog: PostKit["blog"];
   if (typeof kit.blog === "object" && kit.blog !== null) {
@@ -100,16 +135,32 @@ export async function kitExtras(
 ): Promise<Pick<PostKit, "reel" | "blog">> {
   const out: Pick<PostKit, "reel" | "blog"> = {};
   if (project.reel) {
+    const r = project.reel;
     const photos: string[] = [];
-    for (const shot of project.reel.shots) {
+    const script: KitBeat[] = [];
+    for (const shot of r.shots) {
       const url = shot.photoId ? await link(shot.photoId) : null;
       if (url) photos.push(url);
+      script.push({
+        text: shot.text,
+        voiceover: shot.voiceover,
+        seconds: shot.seconds,
+        ...(shot.role ? { role: shot.role } : {}),
+        ...(shot.camera ? { camera: shot.camera } : {}),
+        ...(shot.sound ? { sound: shot.sound } : {}),
+        ...(url ? { photo: photos.length - 1 } : {}),
+      });
     }
+    const coverId = coverPhotoOf(r);
+    const coverUrl = coverId ? await link(coverId) : null;
     out.reel = {
-      caption: project.reel.caption,
-      music: project.reel.music,
+      caption: r.caption,
+      music: r.music,
       photos,
-      script: project.reel.shots.map((s) => ({ text: s.text, voiceover: s.voiceover, seconds: s.seconds })),
+      script,
+      ...(r.hook ? { hook: r.hook } : {}),
+      ...(coverUrl || coverWords(r) ? { cover: { ...(coverUrl ? { photo: coverUrl } : {}), text: coverWords(r) } } : {}),
+      ...(r.captions ? { captions: true } : {}),
     };
   }
   if (project.blog) out.blog = { title: project.blog.title, body: project.blog.body };

@@ -298,11 +298,11 @@ export function VoiceBar({
         stop, or send what was typed). While listening, a white and a
         periwinkle line, half the edge each, circle it clockwise.
       */}
-      <form onSubmit={submit} className="cc-voice-field relative flex min-h-12 items-center gap-3 rounded-md py-1.5 pl-3.5 pr-1.5">
+      <form onSubmit={submit} className="cc-bar relative flex min-h-14 items-center gap-2.5 py-1.5 pl-2 pr-1.5">
         {listening && (
           <svg className="cc-listen-edge" aria-hidden>
-            <rect className="cc-listen-you" x="0" y="0" width="100%" height="100%" rx="6" pathLength={100} />
-            <rect className="cc-listen-companion" x="0" y="0" width="100%" height="100%" rx="6" pathLength={100} />
+            <rect className="cc-listen-you" x="0" y="0" width="100%" height="100%" rx="18" pathLength={100} />
+            <rect className="cc-listen-companion" x="0" y="0" width="100%" height="100%" rx="18" pathLength={100} />
           </svg>
         )}
         {signal && (
@@ -316,26 +316,26 @@ export function VoiceBar({
           {signal?.label ?? ""}
         </span>
         {/* The companion lives here in Calm and Quiet: he listens while you talk and thinks while it turns into text. */}
-        <span aria-hidden className="cc-voice-mark -my-1 -ml-1 shrink-0" data-state={speaking ? "speaking" : "idle"}>
-          <BarCompanion className="h-9 w-9" hold={listening ? "listen" : busy ? "think" : null} />
+        <span aria-hidden className="cc-voice-mark shrink-0" data-state={speaking ? "speaking" : "idle"}>
+          <BarCompanion className="h-11 w-11" hold={listening ? "listen" : busy ? "think" : null} />
         </span>
         {signal?.tone === "miss" ? (
           // Why it didn't work, in the field itself, for a moment; tap to type instead.
           <button
             key={`why-${signal.key}`}
             type="button"
-            className="cc-rise min-w-0 flex-1 truncate text-left text-sm text-[var(--signal-miss)]"
+            className="cc-rise min-w-0 flex-1 truncate text-left text-[15px] text-[var(--signal-miss)]"
             title={signal.label}
             onClick={() => signal.onDismiss?.()}
           >
             {signal.label}
           </button>
         ) : listening ? (
-          <p key="listening" className="cc-rise flex-1 text-sm text-stone-900" role="status">
+          <p key="listening" className="cc-rise flex-1 text-[15px] text-stone-900" role="status">
             Listening…
           </p>
         ) : busy ? (
-          <p key={stage} className="cc-rise flex-1 text-sm text-stone-600" role="status">
+          <p key={stage} className="cc-rise flex-1 text-[15px] text-stone-600" role="status">
             {stage === "starting" ? "Waiting for the microphone…" : "Turning that into text…"}
           </p>
         ) : (
@@ -346,7 +346,7 @@ export function VoiceBar({
             <input
               id="command"
               key="command"
-              className="cc-appear-now min-w-0 flex-1 bg-transparent text-base text-stone-900 placeholder:text-stone-500 focus:outline-none sm:text-sm"
+              className="cc-appear-now min-h-[42px] min-w-0 flex-1 bg-transparent text-base text-stone-900 placeholder:text-stone-500 focus:outline-none sm:text-[15px]"
               placeholder={placeholder}
               value={typed}
               maxLength={300}
@@ -372,7 +372,7 @@ export function VoiceBar({
             type="submit"
             disabled={disabled}
             aria-label="Send"
-            className="cc-pop-in flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[var(--peri)] hover:bg-stone-100 disabled:opacity-50"
+            className="cc-pop-in cc-mic"
           >
             <SendIcon className="h-5 w-5" />
           </button>
@@ -384,9 +384,7 @@ export function VoiceBar({
             disabled={disabled || busy}
             aria-pressed={listening}
             aria-label={listening ? "Stop listening" : "Speak a command"}
-            className={`cc-pop-in flex h-9 w-9 shrink-0 items-center justify-center rounded-md hover:bg-stone-100 disabled:opacity-50 ${
-              listening ? "text-stone-900" : "text-[var(--peri)]"
-            }`}
+            className="cc-pop-in cc-mic"
           >
             {listening ? <StopIcon className="h-5 w-5" /> : <MicIcon className="h-5 w-5" />}
           </button>

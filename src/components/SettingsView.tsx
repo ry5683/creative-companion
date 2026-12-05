@@ -24,6 +24,7 @@ import type { ProjectSummary } from "@/lib/types";
 import { CompanionMark } from "./icons";
 import { WebsiteRow } from "./site/WebsiteRow";
 import { TeachVoice } from "./TeachVoice";
+import { Seg } from "./ui";
 
 /** Everything Settings changes: shown straight away, kept only on Save. */
 interface Snap {
@@ -81,30 +82,11 @@ const COLOR_HINT: Record<ColorFrom, string> = {
   pick: "Choose any two colors. Buttons use a deeper shade if one is too light.",
 };
 
-function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
-  return (
-    <div role="group" aria-label={label} className="inline-flex flex-wrap gap-1 rounded-[12px] bg-stone-100 p-1">
-      {options.map(([k, text]) => (
-        <button
-          key={k}
-          type="button"
-          aria-pressed={value === k}
-          onClick={() => onChange(k)}
-          className={`min-h-10 rounded-[9px] px-3 text-sm font-medium transition sm:min-h-8 ${
-            value === k ? "bg-surface text-stone-900 shadow-[var(--shadow-float)]" : "text-stone-600 hover:text-stone-900"
-          }`}
-        >
-          {text}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function Row({ label, children, top = false }: { label: string; children: ReactNode; top?: boolean }) {
   return (
-    <div className={`grid gap-2 border-t border-stone-200 py-3.5 first:border-t-0 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-4 ${top ? "sm:items-start" : "sm:items-center"}`}>
-      <span className={`text-sm font-medium text-stone-700 ${top ? "sm:pt-2" : ""}`}>{label}</span>
+    <div className={`grid gap-2 border-t border-[var(--line)] py-3 first:border-t-0 sm:grid-cols-[104px_minmax(0,1fr)] sm:gap-3.5 ${top ? "sm:items-start" : "sm:items-center"}`}>
+      <span className={`text-[14.5px] font-semibold text-[var(--ink)] ${top ? "sm:pt-[9px]" : ""}`}>{label}</span>
       <div className="min-w-0">{children}</div>
     </div>
   );
@@ -112,15 +94,15 @@ function Row({ label, children, top = false }: { label: string; children: ReactN
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="glass rounded-2xl px-4 py-2 sm:px-5">
-      <h2 className="font-display pt-2 text-lg font-bold text-stone-900">{title}</h2>
-      {children}
+    <section className="glass scroll-mt-36 rounded-[20px] px-[18px] pb-1.5 pt-1">
+      <h2 className="font-display mb-0.5 mt-3.5 text-[19px] font-bold leading-[1.1] text-[var(--ink)]">{title}</h2>
+      <div>{children}</div>
     </section>
   );
 }
 
 const hint = "mt-1.5 text-[13.5px] leading-snug text-stone-600";
-const field = "recessed w-full max-w-xs rounded-md border border-stone-300 px-3 py-2 text-base text-stone-900 placeholder:text-stone-500 focus:border-violet-600 sm:text-sm";
+const field = "w-full max-w-[280px] rounded-[11px] border-[1.5px] border-[var(--line)] bg-[var(--ground)] px-3 py-[9px] text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--ink)] focus:outline-none sm:text-[15px]";
 const smallBtn = "inline-flex min-h-10 items-center rounded-[10px] border border-stone-200 px-3 text-sm font-medium text-stone-800 hover:bg-stone-100 sm:min-h-8";
 
 /** A square crop of a photo, at most 512 px, as a JPEG data URL. */
@@ -317,33 +299,33 @@ function SettingsForm({ initial }: { initial: Snap }) {
 
   return (
     <div>
-      <header className="mb-6">
-        <h1 className="text-4xl font-bold text-stone-900 sm:text-5xl">Settings</h1>
-        <p className="mt-2 text-stone-600">Changes show straight away. Save to keep them.</p>
+      <header>
+        <h1 className="cc-h">Settings</h1>
+        <p className="cc-sub">Changes show straight away. Save to keep them.</p>
       </header>
 
-      <div className="grid items-start gap-5 md:grid-cols-[15rem_minmax(0,1fr)]">
+      <div className="mt-[18px] grid items-start gap-3 min-[860px]:grid-cols-[236px_minmax(0,1fr)] min-[860px]:gap-5">
         {/* The preview stays in view while the rows scroll: beside them, or along the top on a phone. */}
         <aside
           aria-label="Preview"
           data-companion-avoid=""
-          className="glass sticky top-[4.75rem] z-[2] flex items-center gap-3 rounded-2xl p-3 md:top-24 md:flex-col md:gap-3 md:p-5"
+          className="glass sticky top-[4.75rem] z-[2] flex items-center gap-3 rounded-[20px] p-3 min-[860px]:top-24 min-[860px]:flex-col min-[860px]:gap-2.5 min-[860px]:px-4 min-[860px]:py-[18px] min-[860px]:text-center"
         >
-          <CompanionMark className="h-14 w-14 shrink-0 md:h-28 md:w-28" />
-          <div className="flex min-w-0 flex-col gap-1 md:items-center md:gap-3">
-            <b className="font-display text-base text-stone-900 md:text-lg">{who}</b>
-            <div aria-hidden className="hidden w-full items-center gap-2 rounded-[14px] border border-stone-200 bg-surface py-1.5 pl-2 pr-1.5 md:flex">
+          <CompanionMark className="h-14 w-14 shrink-0 min-[860px]:h-[118px] min-[860px]:w-[118px]" />
+          <div className="flex min-w-0 flex-col gap-1 min-[860px]:items-center min-[860px]:gap-3">
+            <b className="font-display text-base text-stone-900 min-[860px]:text-lg">{who}</b>
+            <div aria-hidden className="hidden w-full items-center gap-2 rounded-[14px] border border-stone-200 bg-surface py-1.5 pl-2 pr-1.5 min-[860px]:flex">
               <CompanionMark className="h-7 w-7 shrink-0" />
               <span className="flex-1 text-[12.5px] text-stone-500">Say or type</span>
               <span className="h-[26px] w-[26px] rounded-[9px] bg-stone-900" />
             </div>
-            <p className="line-clamp-2 text-[13px] leading-snug text-stone-600 md:line-clamp-none md:text-[13.5px]">
-              <b className="font-medium text-stone-800">When he spots something,</b> {WHERE[draft.mode]}
+            <p className="line-clamp-2 text-[13px] leading-snug text-stone-600 min-[860px]:line-clamp-none min-[860px]:text-[13px]">
+              <b className="font-semibold text-[var(--ink)]">When he spots something,</b> {WHERE[draft.mode]}
             </p>
           </div>
         </aside>
 
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-3">
           <Group title="You">
             <Row label="Your name">
               <input
