@@ -462,6 +462,8 @@ export interface Decision {
   photos?: "yes" | "no";
   /** What should change in the writing, when it is a no. */
   reason?: string;
+  /** Approve even with a typo left (he already said so once). */
+  anyway?: boolean;
 }
 
 /**
@@ -479,6 +481,11 @@ export async function decide(
 ): Promise<void> {
   const v = verdicts(project, kind);
   const photos = v.photos === null ? undefined : decision.photos;
+  // About to approve with a typo still in it: he stops you once, with the fix and Approve anyway.
+  const rejecting = decision.writing === "no" || photos === "no";
+  if (!rejecting && !decision.anyway && kind !== "narrative" && actions.holdApproval?.(kind, () => void decide(project, actions, kind, { ...decision, anyway: true }, onYes))) {
+    return;
+  }
   const feedback = (group: "writing" | "photos", verdict: "approve" | "reject", text = "") =>
     actions.run(`feedback:${kind}`, () =>
       api<{ project: Project }>(`/api/projects/${project.id}/feedback`, jsonRequest("POST", { kind, component: group, verdict, text })),

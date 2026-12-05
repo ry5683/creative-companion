@@ -1567,3 +1567,96 @@ h2 {
 .cc-bubble:not([data-on]) .cc-bubble-card {
   transition-duration: 0.12s;
 }
+
+/*
+ * Idea-born, for a change he made (born.ts): your square and his fly in over
+ * what changed, meet, the idea pops with a ring, and the text develops in.
+ */
+.cc-born {
+  position: fixed;
+  z-index: 60;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  color: var(--comp);
+}
+.cc-born i {
+  position: absolute;
+  display: block;
+  left: -11px;
+  top: -11px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  box-shadow: 0 6px 14px -6px rgb(0 0 0 / 0.45);
+}
+.cc-born .cc-born-you {
+  background: var(--you);
+  animation: cc-born-you 0.95s cubic-bezier(0.5, 0, 0.2, 1) both;
+}
+.cc-born .cc-born-comp {
+  background: var(--comp);
+  animation: cc-born-comp 0.95s cubic-bezier(0.5, 0, 0.2, 1) both;
+}
+.cc-born .cc-born-idea {
+  z-index: 2;
+  left: -5px;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: #191816;
+  box-shadow: none;
+  animation: cc-born-idea 0.95s ease both;
+}
+.dark .cc-born .cc-born-idea {
+  background: #f3f0e8;
+}
+.cc-born .cc-born-ring {
+  left: -9px;
+  top: -9px;
+  width: 18px;
+  height: 18px;
+  border: 2px solid currentColor;
+  background: none;
+  box-shadow: none;
+  animation: cc-born-ring 0.95s ease-out both;
+}
+@keyframes cc-born-you {
+  0% { transform: translate(-80px, 30px) rotate(-20deg) scale(0.6); opacity: 0; }
+  15% { opacity: 1; }
+  45%, 68% { transform: translate(-6px, 6px) rotate(0) scale(1); opacity: 1; }
+  100% { transform: translate(-6px, 6px) scale(0.3); opacity: 0; }
+}
+@keyframes cc-born-comp {
+  0% { transform: translate(80px, -30px) rotate(20deg) scale(0.6); opacity: 0; }
+  15% { opacity: 1; }
+  45%, 68% { transform: translate(6px, -6px) rotate(0) scale(1); opacity: 1; }
+  100% { transform: translate(6px, -6px) scale(0.3); opacity: 0; }
+}
+@keyframes cc-born-idea {
+  0%, 44% { transform: scale(0); }
+  56% { transform: scale(1.6); }
+  70% { transform: scale(1); }
+  100% { transform: scale(0.2); opacity: 0; }
+}
+@keyframes cc-born-ring {
+  0%, 48% { transform: scale(0.3); opacity: 0; }
+  56% { opacity: 0.75; }
+  100% { transform: scale(6); opacity: 0; }
+}
+.cc-dev {
+  animation: cc-dev 1.05s ease both;
+}
+@keyframes cc-dev {
+  0%, 42% { filter: blur(5px) saturate(0.15) brightness(1.08); opacity: 0.4; }
+  100% { filter: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-born {
+    display: none;
+  }
+  .cc-dev {
+    animation: none;
+  }
+}

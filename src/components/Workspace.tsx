@@ -24,7 +24,8 @@ import { BACK } from "./PageMotion";
 import { usePresence } from "./usePresence";
 import { CompanionTipCard } from "./companion/CompanionTipCard";
 import { TipMarksContext } from "./companion/TipMarks";
-import { draftTipSource, useDraftTips } from "./companion/useDraftTips";
+import { bornSoon } from "@/lib/companion/born";
+import { draftSpot, draftTipSource, holdApproval, useDraftTips, warnTipSource } from "./companion/useDraftTips";
 
 /** A partial update sent to the server. Mirrors the PATCH route. */
 export type Patch = {
@@ -207,6 +208,11 @@ export interface WorkspaceActions {
   lessons: Partial<Record<DraftKind, Preference>>;
   /** Forgets a lesson just learned from edits. */
   undoLesson: (kind: DraftKind) => Promise<void>;
+  /**
+   * Before approving: true when he stopped you over a typo left in the
+   * draft (once per draft); `approve` runs if you approve anyway.
+   */
+  holdApproval?: (kind: OutputKind, approve: () => void) => boolean;
 }
 
 const SAVE_DELAY_MS = 700;
@@ -617,6 +623,7 @@ export function Workspace() {
     creatorName: creator?.name ?? null,
     lessons,
     undoLesson,
+    holdApproval: (kind, approve) => holdApproval(project, kind, edit, approve, latest),
   };
 
   const clearHeard = () => {
@@ -786,6 +793,7 @@ export function Workspace() {
         const changed = replaceInDraft(project, kind, action.from, action.to);
         if (!changed) return say(`I couldn't find “${action.from}” in the ${kind === "carousel" ? "post" : kind}.`);
         edit(changed.patch, changed.apply);
+        bornSoon(draftSpot(kind));
         return say(`Changed “${action.from}” to “${action.to}”.`);
       }
       case "qr":
@@ -929,6 +937,7 @@ export function Workspace() {
       <SuggestedDetails project={project} actions={actions} />
       {project.carousel || project.blog ? (
         <TipMarksContext value={tipMarks}>
+          <CompanionTipCard source={warnTipSource(project.id)} />
           <CompanionTipCard source={draftTipSource(project.id)} />
           <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} />
           <StoryCard project={project} actions={actions} />

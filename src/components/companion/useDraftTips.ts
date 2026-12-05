@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { checkText } from "@/lib/companion/checks";
-import { setTips, type Tip } from "@/lib/companion/tips";
+import { bornSoon } from "@/lib/companion/born";
+import { checkText, fixEverything } from "@/lib/companion/checks";
+import { companionReact, companionSay } from "@/lib/companion/store";
+import { closeTips, isQuieted, setTips, type Tip } from "@/lib/companion/tips";
 import type { Project } from "@/lib/types";
 import type { OutputKind } from "../sections";
 import type { WorkspaceActions } from "../Workspace";
 import { tipMarkSelector, type TipMark } from "./TipMarks";
 
 /** The text he reads in each draft, and how a fix is saved. */
-function draftText(project: Project, kind: OutputKind): { text: string; save: (text: string, edit: WorkspaceActions["edit"]) => void } | null {
+export function draftText(project: Project, kind: OutputKind): { text: string; save: (text: string, edit: WorkspaceActions["edit"]) => void } | null {
   if (kind === "carousel" && project.carousel) {
     return {
       text: project.carousel.postCaption,
@@ -47,6 +49,11 @@ function draftText(project: Project, kind: OutputKind): { text: string; save: (t
     };
   }
   return null;
+}
+
+/** Where a draft's text sits on the page: the squares meet there when he changes it. */
+export function draftSpot(kind: OutputKind): string {
+  return `[data-tip-spot="${kind}"]`;
 }
 
 /** Where a shoot's draft findings live in the tips store. */
@@ -106,19 +113,110 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
             primary: true,
             run: () => {
               const now = latest.current ? draftText(latest.current, kind) : null;
-              if (now) now.save(check.fix(now.text), edit);
+              if (!now) return;
+              now.save(check.fix(now.text), edit);
+              bornSoon(draftSpot(kind));
             },
           },
         ],
       };
     });
+    // Fix all: every finding still showing (not the ones you said Not now to), checked again after each fix.
+    const fixable = checks.filter((c) => !isQuieted(source, `${kind}:${c.id}`));
+    const fixAll = {
+      count: fixable.length,
+      run: () => {
+        const now = latest.current ? draftText(latest.current, kind) : null;
+        if (!now) return;
+        const result = fixEverything(now.text, (c) => !isQuieted(source, `${kind}:${c.id}`));
+        if (!result.fixed.length) return;
+        now.save(result.text, edit);
+        closeTips();
+        companionReact("joy");
+        companionSay(result.fixed.length > 1 ? `All fixed. That was ${result.fixed.length} things.` : "Fixed.", 2000);
+        bornSoon(draftSpot(kind));
+      },
+    };
     // While a draft is being rewritten its fixes would edit the old text: they wait.
-    setTips(source, busy ? [] : tips, { announce: !typing && !busy });
+    setTips(source, busy ? [] : tips, { announce: !typing && !busy, fixAll });
     // `draft` changes identity every render; the text and kind are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checks, kind, typing, busy, edit, latest, source]);
 
   // Leaving the shoot: nothing left to say about it.
-  useEffect(() => () => setTips(source, []), [source]);
+  useEffect(
+    () => () => {
+      setTips(source, []);
+      setTips(warnTipSource(project?.id), []);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [source],
+  );
   return marks;
 }
+
+/** Drafts he has already warned about (once each, per visit). */
+const warned = new Set<string>();
+
+/** Where the "still a typo" warning lives in the tips store. */
+export function warnTipSource(projectId: string | undefined): string {
+  return `warn:${projectId ?? ""}`;
+}
+
+/**
+ * Approving with a typo still in the draft: he stops you once ("Wait,
+ * there's still a typo") with the fix and Approve anyway. True when he
+ * did, so the approval waits. The second time, it goes through.
+ */
+export function holdApproval(project: Project, kind: OutputKind, edit: WorkspaceActions["edit"], approve: () => void, latest: { current: Project | null }): boolean {
+  const draft = draftText(project, kind);
+  if (!draft) return false;
+  const key = `${project.id}:${kind}`;
+  const typo = checkText(draft.text).find((c) => c.kind === "typo");
+  if (!typo || warned.has(key)) return false;
+  warned.add(key);
+  const source = warnTipSource(project.id);
+  const id = `${kind}:${typo.id}`;
+  setTips(
+    source,
+    [
+      {
+        id,
+        title: "Wait, there's still a typo.",
+        only: true,
+        text: `${typo.say} ${typo.text}`,
+        // Same id as the draft's own mark, so the spotlight sits on the word.
+        at: (typo.mark ? `${tipMarkSelector(id)} || ` : "") + draftSpot(kind),
+        actions: [
+          {
+            label: typo.button,
+            primary: true,
+            run: () => {
+              const now = latest.current ? draftText(latest.current, kind) : null;
+              setTips(source, []);
+              if (!now) return;
+              now.save(typo.fix(now.text), edit);
+              bornSoon(draftSpot(kind));
+            },
+          },
+          {
+            label: "Approve anyway",
+            run: () => {
+              setTips(source, []);
+              approve();
+            },
+          },
+        ],
+      },
+    ],
+    { announce: true },
+  );
+  companionReact("flag");
+  return true;
+}
+
+/** For tests: forget who was warned. */
+export function resetWarnings(): void {
+  warned.clear();
+}
+

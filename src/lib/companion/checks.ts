@@ -307,3 +307,29 @@ export function checkText(text: string, options: { script?: boolean } = {}): Che
   }
   return out;
 }
+
+/**
+ * Fix all: fixes one finding at a time and checks again, since one fix can
+ * change what the next one finds (taking out "Buy now!" can leave stray
+ * spaces). `keep` picks which findings may be fixed. Returns the text and
+ * what was fixed, in order.
+ */
+export function fixEverything(text: string, keep: (check: Check) => boolean = () => true, options: { script?: boolean } = {}): { text: string; fixed: Check[] } {
+  const fixed: Check[] = [];
+  const skip = new Set<string>();
+  let out = text;
+  // A guard: real drafts settle in a handful of passes.
+  for (let pass = 0; pass < 24; pass++) {
+    const next = checkText(out, options).find((c) => keep(c) && !skip.has(c.id));
+    if (!next) break;
+    const after = next.fix(out);
+    // A fix that changes nothing would come back forever: leave it.
+    if (after === out) {
+      skip.add(next.id);
+      continue;
+    }
+    out = after;
+    fixed.push(next);
+  }
+  return { text: out, fixed };
+}

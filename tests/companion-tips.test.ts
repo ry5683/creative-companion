@@ -148,3 +148,63 @@ describe("fixes leave clean text", () => {
     expect(checkText("#東京 #a #b #c #d #e").map((c) => c.id)).toContain("hashtags");
   });
 });
+
+describe("Fix all and the approve warning", () => {
+  beforeEach(() => resetTips());
+
+  it("fixes everything, checking again after each fix", async () => {
+    const { fixEverything } = await import("../src/lib/companion/checks");
+    const result = fixEverything("Definately the the best expresso!!! Buy now! #a #b #c #d #e #f");
+    expect(result.text).toBe("Definitely the best espresso! #a #b #c #d #e");
+    expect(result.fixed.map((c) => c.id)).toContain("typo:definately");
+  });
+
+  it("leaves alone what you said Not now to", async () => {
+    const { fixEverything } = await import("../src/lib/companion/checks");
+    const result = fixEverything("Definately an expresso.", (c) => c.id !== "typo:expresso");
+    expect(result.text).toBe("Definitely an expresso.");
+  });
+
+  it("offers Fix all for two or more, and drops it as you pass on them", async () => {
+    const { isQuieted } = await import("../src/lib/companion/tips");
+    let ran = 0;
+    setTips("draft:a", [tip("one"), tip("two"), tip("three")], { fixAll: { count: 3, run: () => ran++ } });
+    expect(tipState().fixAll["draft:a"]?.count).toBe(3);
+    notNow("draft:a", "one");
+    expect(isQuieted("draft:a", "one")).toBe(true);
+    expect(tipState().fixAll["draft:a"]?.count).toBe(2);
+    notNow("draft:a", "two");
+    expect(tipState().fixAll["draft:a"]).toBeUndefined();
+    setTips("draft:b", [tip("x")], { fixAll: { count: 1, run: () => ran++ } });
+    expect(tipState().fixAll["draft:b"]).toBeUndefined();
+    tipState().fixAll["draft:a"]?.run();
+    expect(ran).toBe(0);
+  });
+
+  it("stops an approval once when a typo is left", async () => {
+    const { holdApproval, resetWarnings, warnTipSource } = await import("../src/components/companion/useDraftTips");
+    resetWarnings();
+    // Only the selector string is built here; no page to query.
+    (globalThis as { CSS?: { escape: (s: string) => string } }).CSS ??= { escape: (s: string) => JSON.stringify(s) };
+    const project = {
+      id: "p1",
+      carousel: { postCaption: "Definately golden.", approved: false },
+    } as unknown as import("../src/lib/types").Project;
+    let approved = 0;
+    const edits: unknown[] = [];
+    const latest = { current: project };
+    const edit = (patch: unknown) => void edits.push(patch);
+    expect(holdApproval(project, "carousel", edit, () => approved++, latest)).toBe(true);
+    const warning = openTip();
+    expect(warning?.source).toBe(warnTipSource("p1"));
+    expect(warning?.tip.title).toMatch(/still a typo/);
+    // Approve anyway goes through.
+    warning?.tip.actions.find((a) => a.label === "Approve anyway")?.run();
+    expect(approved).toBe(1);
+    // Only once per draft.
+    expect(holdApproval(project, "carousel", edit, () => approved++, latest)).toBe(false);
+    // No typo, no warning.
+    const clean = { id: "p2", carousel: { postCaption: "All good.", approved: false } } as unknown as import("../src/lib/types").Project;
+    expect(holdApproval(clean, "carousel", edit, () => approved++, { current: clean })).toBe(false);
+  });
+});
