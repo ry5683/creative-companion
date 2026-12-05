@@ -81,7 +81,8 @@ export function BlogFlow({ body, photos, look }: { body: string; photos: { src: 
     if (every && next < photos.length && (index + 1) % every === 0 && block.type === "p") placed.push(img(photos[next++], `i${index}`));
   });
   for (; next < photos.length; next++) placed.push(img(photos[next], `end${next}`));
-  return <>{placed}</>;
+  // A styled flow carries the page's body type, so headings in em scale from the page's own text size.
+  return look ? <div style={look.text}>{placed}</div> : <>{placed}</>;
 }
 
 /**

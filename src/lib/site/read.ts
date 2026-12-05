@@ -66,6 +66,7 @@ export function isPrivateAddress(ip: string): boolean {
   return (
     (first & 0xfe00) === 0xfc00 || // fc00::/7 unique local
     (first & 0xffc0) === 0xfe80 || // fe80::/10 link-local
+    (first & 0xffc0) === 0xfec0 || // fec0::/10 site-local (deprecated, still routed on some networks)
     (first & 0xff00) === 0xff00 || // multicast
     (first === 0x2001 && parseInt(s.split(":")[1] || "0", 16) < 0x200) || // 2001::/23 special-purpose (Teredo, docs)
     first === 0x2002 // 6to4, which can wrap a private IPv4

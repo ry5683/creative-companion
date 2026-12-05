@@ -90,3 +90,19 @@ describe("reading a site's look", () => {
     expect(cssColor("white")).toBe("#ffffff");
   });
 });
+
+describe("the connected site's header", () => {
+  it("keeps the site name readable on a dark header band", async () => {
+    const { headerColors } = await import("@/components/site/SitePreview");
+    const site = parseSite("anaruiz.com", `<html><head><style>body{background:#faf8f4;color:#1f1d1a} header{background:#1f1d1a} a{color:#9a5b3c}</style></head><body></body></html>`, "");
+    expect(site.band).toBe("#1f1d1a");
+    const bar = headerColors(site);
+    expect(contrastOf(bar.fg, bar.bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastOf(bar.acc, bar.bg)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("refuses the old IPv6 site-local range", () => {
+    expect(isPrivateAddress("fec0::1")).toBe(true);
+    expect(isPrivateAddress("feff::1")).toBe(true);
+  });
+});

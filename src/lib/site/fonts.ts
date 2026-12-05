@@ -157,41 +157,48 @@ const shortlisted = new Set<number>();
 /** Just the letters the matcher draws, for each shortlisted family, eight families per request. */
 async function loadLetters(I: FontIndex, ids: number[]) {
   ids = ids.filter((i) => !shortlisted.has(i));
-  ids.forEach((i) => shortlisted.add(i));
   const batches: number[][] = [];
   for (let i = 0; i < ids.length; i += 8) batches.push(ids.slice(i, i + 8));
   await Promise.all(
     batches.map(async (b) => {
       const txt = [...new Set(GABC + " 0123456789·" + b.map((i) => I.fams[i].f).join(""))].join("");
       const tail = `&text=${encodeURIComponent(txt)}&display=block`;
-      if (!(await sheet(b.map((i) => familySpec(I, i)).join("&") + tail))) await Promise.all(b.map((i) => sheet(familySpec(I, i) + tail)));
+      if (await sheet(b.map((i) => familySpec(I, i)).join("&") + tail)) {
+        b.forEach((i) => shortlisted.add(i));
+        return;
+      }
+      // One family can spoil a batch: ask one by one, and remember only those that came.
+      await Promise.all(b.map(async (i) => (await sheet(familySpec(I, i) + tail)) && shortlisted.add(i)));
     }),
   );
 }
 
 /**
- * Loads a family in full so a preview can use it. Families the index knows
- * get exactly their styles; any other name (one read from a connected site)
- * is asked for plainly.
+ * Loads a family in full so a preview can use it, and resolves true once
+ * the stylesheet holding `style` has arrived. Families the index knows get
+ * exactly their styles; any other (one read from a connected site, or a
+ * saved pick before the index is fetched) is asked for its common styles
+ * plus the exact one wanted.
  */
-export function loadGoogleFont(f: string | null | undefined): void {
-  if (!f || typeof document === "undefined") return;
+export function loadGoogleFont(f: string | null | undefined, style: { w?: number; i?: boolean } = {}): Promise<boolean> {
+  if (!f || typeof document === "undefined") return Promise.resolve(false);
+  const name = f.replace(/ /g, "+");
+  const w = style.w ?? 400, it = style.i ? 1 : 0;
   const I = loaded;
   const fi = I?.byName.get(f);
   if (I && fi !== undefined) {
-    void sheet(familySpec(I, fi) + "&display=swap");
-    const ws = I.fams[fi].ws.filter((w) => w >= 100);
-    if (ws.length > 1) void sheet(`family=${f.replace(/ /g, "+")}:wght@${ws.join(";")}&display=swap`);
-    return;
+    const main = sheet(familySpec(I, fi) + "&display=swap");
+    const ws = I.fams[fi].ws.filter((x) => x >= 100);
+    // Every upright weight it comes in (headings are often 500 or 600).
+    const weights = ws.length > 1 ? sheet(`family=${name}:wght@${ws.join(";")}&display=swap`) : null;
+    const inMain = (I.byF.get(fi) ?? []).some((v) => v.w === w && v.it === !!it);
+    return inMain || !weights ? main : weights.then((ok) => ok || main);
   }
-  if (!I) {
-    // Without the index, ask for the common styles; a family that lacks one refuses the sheet, so fall back to plain.
-    void sheet(`family=${f.replace(/ /g, "+")}:ital,wght@0,400;0,700;1,400&display=swap`).then((ok) => {
-      if (!ok) void sheet(`family=${f.replace(/ /g, "+")}&display=swap`);
-    });
-    return;
-  }
-  void sheet(`family=${f.replace(/ /g, "+")}&display=swap`);
+  // A style the family lacks makes Google refuse the whole sheet, so each ask stands alone.
+  const common = sheet(`family=${name}:ital,wght@0,400;0,700;1,400&display=swap`).then((ok) => ok || sheet(`family=${name}&display=swap`));
+  if (w === 400 && !it) return common;
+  const exact = sheet(`family=${name}:ital,wght@${it},${w}&display=swap`);
+  return Promise.all([common, exact]).then(([a, b]) => b || a);
 }
 
 const loadAll = (specs: string[]) => Promise.all(specs.map((s) => document.fonts.load(s, "aHx").then((r) => r.length > 0, () => false)));
@@ -688,7 +695,8 @@ async function rank(I: FontIndex, cap: Line, sl: Shortlist, caps: boolean): Prom
 async function verify(list: Ranked[], cap: Line, caps: boolean) {
   for (let k = 0; k < Math.min(5, list.length); k++) {
     const o = list[k];
-    loadGoogleFont(o.f);
+    // Wait for the full font (not just the letters already loaded for matching).
+    if (!(await Promise.race([loadGoogleFont(o.f, { w: o.w, i: o.i }), new Promise<boolean>((r) => setTimeout(() => r(false), 4000))]))) continue;
     const spec = `${o.i ? "italic " : ""}${o.w} 40px "${o.f}"`;
     const ok = await Promise.race([
       document.fonts.load(spec, "Aaé").then((r) => r.length > 0, () => false),

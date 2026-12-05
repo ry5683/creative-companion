@@ -18,7 +18,7 @@ const hint = "mt-1.5 text-[13.5px] leading-snug text-stone-600";
 export function WebsiteRow() {
   const { site, fonts } = useSite();
   const capture = useCapture();
-  const { reading } = useReading();
+  const { reading, error: captureError } = useReading();
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +70,11 @@ export function WebsiteRow() {
       {error && (
         <p role="alert" className="text-[13px] text-red-700">
           {error}
+        </p>
+      )}
+      {capture && captureError && !reading && (
+        <p role="alert" className="text-[13px] text-red-700">
+          {captureError} Your earlier capture is still in use.
         </p>
       )}
       {reading ? (

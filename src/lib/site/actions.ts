@@ -68,9 +68,12 @@ export async function readBlogCapture(file: File | null | undefined): Promise<vo
 export async function connectWebsite(address: string): Promise<string | null> {
   try {
     const { site } = await api<{ site: SiteInfo }>("/api/site", jsonRequest("POST", { address }));
-    saveSite({ site, view: "site" });
+    const kept = saveSite({ site, view: "site" });
     companionReact("joy");
-    companionSay(`Connected. Blog posts now preview on ${site.host}.`, 2600);
+    companionSay(
+      kept ? `Connected. Blog posts now preview on ${site.host}.` : `Connected to ${site.host}, but this browser can't keep it after you reload.`,
+      kept ? 2600 : 3600,
+    );
     return null;
   } catch (error) {
     return error instanceof Error ? error.message : "I couldn't open that site.";

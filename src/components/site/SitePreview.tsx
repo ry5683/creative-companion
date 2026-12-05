@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { connectWebsite, readBlogCapture, useReading } from "@/lib/site/actions";
 import { CAPTURE_ACCEPT } from "@/lib/site/capture";
 import { findFont, fontNames, loadGoogleFont, previewFontName, type FontPick } from "@/lib/site/fonts";
-import { normalizeAddress } from "@/lib/site/read";
+import { contrastOf, normalizeAddress, type SiteInfo } from "@/lib/site/read";
 import { useProfile } from "@/lib/companion/store";
 import { saveSite, siteView, useCapture, useSite, type LoadedCapture, type SiteFonts, type SiteView } from "@/lib/site/store";
 import { BlogFlow, BlogPreview, type BlogLook } from "../DraftPreviews";
@@ -160,11 +160,21 @@ function ConnectCard() {
   );
 }
 
+/** Text colors for the site's header: the page's own where they read on its band, else light or dark ink. */
+export function headerColors(site: SiteInfo): { bg: string; fg: string; mut: string; acc: string } {
+  const bg = site.band ?? site.bg;
+  const ink = contrastOf("#ffffff", bg) >= contrastOf("#1b1b1b", bg) ? "#ffffff" : "#1b1b1b";
+  const fg = contrastOf(site.fg, bg) >= 4.5 ? site.fg : ink;
+  const mut = contrastOf(site.mut, bg) >= 3 ? site.mut : fg;
+  const acc = contrastOf(site.acc, bg) >= 3 ? site.acc : fg;
+  return { bg, fg, mut, acc };
+}
+
 function ConnectedPage({ title, body, photos, author, url }: { title: string; body: string; photos: Photo[]; author: string; url: string }) {
   const { site } = useSite();
   useEffect(() => {
-    loadGoogleFont(site?.head);
-    loadGoogleFont(site?.body);
+    void loadGoogleFont(site?.head, { w: 700 });
+    void loadGoogleFont(site?.body);
   }, [site?.head, site?.body]);
   if (!site) return null;
   const generic = site.serif ? "Georgia, serif" : "system-ui, sans-serif";
@@ -176,13 +186,14 @@ function ConnectedPage({ title, body, photos, author, url }: { title: string; bo
     gap: 18,
   };
   const [lead, ...rest] = photos;
+  const bar = headerColors(site);
   return (
     <Browser url={url} bg={site.bg}>
-      <header className="flex flex-wrap items-center justify-between gap-3 px-5 py-4" style={{ background: site.band ?? site.bg, borderBottom: `1px solid ${site.mut}33` }}>
-        <b style={{ fontFamily: family(site.head), color: site.fg, fontSize: 18 }}>{site.name}</b>
-        <nav className="flex flex-wrap gap-4 text-[13px]" style={{ fontFamily: family(site.body), color: site.mut }}>
+      <header className="flex flex-wrap items-center justify-between gap-3 px-5 py-4" style={{ background: bar.bg, borderBottom: `1px solid ${site.mut}33` }}>
+        <b style={{ fontFamily: family(site.head), color: bar.fg, fontSize: 18 }}>{site.name}</b>
+        <nav className="flex flex-wrap gap-4 text-[13px]" style={{ fontFamily: family(site.body), color: bar.mut }}>
           {(site.nav.length ? site.nav : [site.section, "About"]).map((n) => (
-            <span key={n} style={n === site.section ? { color: site.acc, fontWeight: 600 } : undefined}>
+            <span key={n} style={n === site.section ? { color: bar.acc, fontWeight: 600 } : undefined}>
               {n}
             </span>
           ))}
@@ -275,7 +286,7 @@ export function ReadingCard() {
 
 function CaptureView({ title, body, photos, author, url }: { title: string; body: string; photos: Photo[]; author: string; url: string }) {
   const capture = useCapture();
-  const { reading } = useReading();
+  const { reading, error } = useReading();
   const [show, setShow] = useState<"post" | "page">("post");
   const [zoom, setZoom] = useState<"fit" | "actual">("fit");
   if (reading) return <ReadingCard />;
@@ -287,6 +298,11 @@ function CaptureView({ title, body, photos, author, url }: { title: string; body
         <Seg label="What to show" value={show} onChange={setShow} options={[["post", "Your post"], ["page", "Your page as captured"]]} />
         <Seg label="Size" value={zoom} onChange={setZoom} options={[["fit", "Fit"], ["actual", "Actual size"]]} />
       </div>
+      {error && (
+        <p role="alert" className="text-[13px] text-red-700">
+          {error} Your earlier capture is still in use.
+        </p>
+      )}
       <CapturePage capture={capture} show={show} zoom={zoom} title={title} body={body} photos={photos} author={author} url={url} />
       <FontPicker capture={capture} />
       <label className={`${link} inline-block cursor-pointer text-[13px]`}>
@@ -307,9 +323,9 @@ function CaptureView({ title, body, photos, author, url }: { title: string; body
 
 function useFonts(fonts: SiteFonts) {
   useEffect(() => {
-    loadGoogleFont(fonts.head);
-    loadGoogleFont(fonts.body);
-  }, [fonts.head, fonts.body]);
+    void loadGoogleFont(fonts.head, { w: fonts.headWeight, i: fonts.headItalic });
+    void loadGoogleFont(fonts.body, { w: fonts.bodyWeight, i: fonts.bodyItalic });
+  }, [fonts.head, fonts.headWeight, fonts.headItalic, fonts.body, fonts.bodyWeight, fonts.bodyItalic]);
 }
 
 /**
@@ -363,6 +379,7 @@ function CapturePage({
   };
   const bS: CSSProperties = {
     fontFamily: `"${fonts.body ?? "Inter"}", system-ui, sans-serif`,
+    fontWeight: fonts.bodyWeight,
     fontStyle: fonts.bodyItalic ? "italic" : "normal",
     fontSize: C.bs,
     lineHeight: `${C.lh}px`,
@@ -441,7 +458,11 @@ function AnyFont({ label, onPick }: { label: string; onPick: (f: string) => void
   const [miss, setMiss] = useState(false);
   const id = `gf-${label.replace(/\W+/g, "-").toLowerCase()}`;
   const load = () => {
-    if (namesCache) return;
+    if (namesCache) {
+      // Another box may have fetched the list already.
+      if (names !== namesCache) setNames(namesCache);
+      return;
+    }
     fontNames()
       .then((n) => {
         namesCache = n;
@@ -519,8 +540,8 @@ function FontPicker({ capture }: { capture: LoadedCapture }) {
         </span>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {capture.bcrop && <img src={capture.bcrop} alt="Body text from your page" className="max-h-20 max-w-full rounded border border-stone-200 object-contain" />}
-        {M && M.body.length > 0 && <Chips ranked={M.body} current={fonts.body} onPick={(p) => setFonts({ body: p.f, bodyItalic: p.i })} />}
-        <AnyFont label="Try any Google Font for your body text" onPick={(f) => setFonts({ body: f })} />
+        {M && M.body.length > 0 && <Chips ranked={M.body} current={fonts.body} onPick={(p) => setFonts({ body: p.f, bodyWeight: p.w, bodyItalic: p.i })} />}
+        <AnyFont label="Try any Google Font for your body text" onPick={(f) => setFonts({ body: f, bodyWeight: 400 })} />
         <Seg label="Body style" value={fonts.bodyItalic ? "1" : "0"} onChange={(v) => setFonts({ bodyItalic: v === "1" })} options={[["0", "Upright"], ["1", "Italic"]]} />
       </div>
       <div className="space-y-2 sm:col-span-2">

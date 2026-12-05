@@ -273,8 +273,9 @@ export async function stackFromVideo(file: File, progress: (msg: string, pct: nu
       last = i;
     }
     // How far down the last frame the page goes: stop where it matches the first frame (bars that are in both).
+    // With nothing stitched there is no later frame to compare: keep the whole first frame.
     let tailEnd = Bt;
-    for (let r = Bt - 1; r > mB; r--) {
+    for (let r = Bt - 1; plan.length && r > mB; r--) {
       if (rowDiff(sig[last], sig[0], r, r) < 2.5) tailEnd = r;
       else break;
     }
@@ -358,7 +359,9 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 /** Measures a stitched page, crops its header, footer and sample lines, then matches its fonts. */
 export async function measureCapture(c: TileStack, kind: "screenshot" | "video", progress: (msg: string, pct: number) => void): Promise<Capture> {
   const CW = c.W, CH = c.H;
-  const AW = Math.min(600, CW), k = CW / AW, AH = Math.max(1, Math.round(CH / k));
+  // Measured on a small copy: at most 600 px wide and about 7 MP, however tall the page (the full capture stays as it is).
+  const k = Math.max(CW / 600, Math.sqrt((CW * CH) / 7_000_000), 1);
+  const AW = Math.max(1, Math.round(CW / k)), AH = Math.max(1, Math.round(CH / k));
   const a = document.createElement("canvas");
   a.width = AW;
   a.height = AH;
@@ -424,7 +427,8 @@ export async function measureCapture(c: TileStack, kind: "screenshot" | "video",
     let y = AH - 1;
     while (y > headEnd && rowMean[y] > 60) y--;
     const h = AH - 1 - y;
-    if (h > AH * 0.03 && h < AH * 0.45 && kind === "video") footStart = y + 1;
+    // A video is always a whole page; a screenshot only when it is clearly taller than the window (a full-page capture).
+    if (h > AH * 0.03 && h < AH * 0.45 && (kind === "video" || CH > CW * 1.5)) footStart = y + 1;
   }
   // Text lines between header and footer.
   type Band = { t: number; h: number; L: number; R: number; c: RGB };

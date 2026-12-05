@@ -73,9 +73,14 @@ function getOnce(url: URL, maxBytes: number, lookup: LookupFunction): Promise<{ 
         });
         res.on("end", () => resolve({ status, location, type, body: Buffer.concat(chunks).toString("utf8") }));
         res.on("error", reject);
+        // Cut off midway (the deadline): settles the request if neither of the above did.
+        res.on("close", () => reject(new Error("closed")));
       },
     );
     req.on("timeout", () => req.destroy(new Error("timeout")));
+    // A site that trickles bytes would never trip the idle timeout: give the whole request a deadline too.
+    const deadline = setTimeout(() => req.destroy(new Error("deadline")), TIMEOUT_MS);
+    req.on("close", () => clearTimeout(deadline));
     req.on("error", reject);
     req.end();
   });

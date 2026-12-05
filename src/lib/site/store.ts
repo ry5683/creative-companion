@@ -24,6 +24,7 @@ export interface SiteFonts {
   headWeight: number;
   headItalic: boolean;
   body: string | null;
+  bodyWeight: number;
   bodyItalic: boolean;
 }
 
@@ -38,13 +39,16 @@ export interface SiteState {
 
 const KEY = "cc-site";
 const EVENT = "cc-site";
-const NO_FONTS: SiteFonts = { head: null, headWeight: 700, headItalic: false, body: null, bodyItalic: false };
+const NO_FONTS: SiteFonts = { head: null, headWeight: 700, headItalic: false, body: null, bodyWeight: 400, bodyItalic: false };
 export const EMPTY_SITE: SiteState = { site: null, view: null, fonts: NO_FONTS, capturedAt: null };
 
 let cached: { raw: string | null; state: SiteState } | null = null;
+/** Settings this browser refused to keep: they still apply until the page is reloaded. */
+let unsaved: SiteState | null = null;
 
 export function readSite(): SiteState {
   if (typeof window === "undefined") return EMPTY_SITE;
+  if (unsaved) return unsaved;
   let raw: string | null = null;
   try {
     raw = localStorage.getItem(KEY);
@@ -76,8 +80,10 @@ export function saveSite(change: Partial<SiteState>): boolean {
   let kept = true;
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
+    unsaved = null;
   } catch {
     kept = false;
+    unsaved = next;
   }
   window.dispatchEvent(new Event(EVENT));
   return kept;
@@ -158,8 +164,13 @@ let loaded: LoadedCapture | null = null;
 let loadingAt: string | null = null;
 /** A capture this browser couldn't read back (storage off or cleared). */
 let failedAt: string | null = null;
+/** What the hook reads: a new object whenever the capture or its failure changes, so React notices both. */
+let snap: { loaded: LoadedCapture | null; failedAt: string | null } = { loaded: null, failedAt: null };
 const captureListeners = new Set<() => void>();
-const ping = () => captureListeners.forEach((l) => l());
+const ping = () => {
+  snap = { loaded, failedAt };
+  captureListeners.forEach((l) => l());
+};
 
 function release(c: LoadedCapture | null) {
   if (!c) return;
@@ -196,13 +207,13 @@ export async function keepCapture(c: Capture): Promise<boolean> {
   release(loaded);
   loaded = open({ ...c, at });
   const h = c.fonts?.head[0], b = c.fonts?.body[0];
-  saveSite({
+  const saved = saveSite({
     capturedAt: at,
     view: "shot",
-    fonts: { head: h?.f ?? null, headWeight: h?.w ?? 700, headItalic: !!h?.i, body: b?.f ?? null, bodyItalic: !!b?.i },
+    fonts: { head: h?.f ?? null, headWeight: h?.w ?? 700, headItalic: !!h?.i, body: b?.f ?? null, bodyWeight: b?.w ?? 400, bodyItalic: !!b?.i },
   });
   ping();
-  return kept;
+  return kept && saved;
 }
 
 export async function forgetCapture(): Promise<void> {
@@ -247,12 +258,14 @@ export function useCapture(): LoadedCapture | null | undefined {
       captureListeners.add(l);
       return () => captureListeners.delete(l);
     },
-    () => loaded,
+    () => snap,
     () => null,
   );
   useEffect(() => {
     if (capturedAt && capturedAt !== failedAt && (!loaded || loaded.at !== capturedAt)) void loadCapture(capturedAt);
   }, [capturedAt]);
-  if (!capturedAt || capturedAt === failedAt) return null;
-  return current && current.at === capturedAt ? current : undefined;
+  if (!capturedAt) return null;
+  if (!current) return undefined;
+  if (capturedAt === current.failedAt) return null;
+  return current.loaded && current.loaded.at === capturedAt ? current.loaded : undefined;
 }
