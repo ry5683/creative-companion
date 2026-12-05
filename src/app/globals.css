@@ -849,24 +849,6 @@ h2 {
 }
 
 /*
- * Behind the voice bar: the page color fading in over the top third, then
- * deepening a step towards the bottom edge, so the page sinks away under the
- * bar instead of stopping at a hard band.
- */
-.cc-voice-shade {
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--ground) 0%, transparent) 0%,
-    var(--ground) 38%,
-    var(--voice-shade) 100%
-  );
-}
-
-.cc-voice-field {
-  background-color: var(--voice-field);
-}
-
-/*
  * Listening: a line in your color and one in the companion's, half the
  * edge each, circle the field clockwise, one lap every 2s. The SVG sits on
  * the field's edge; overflow shows the half of the stroke outside it.
@@ -1659,4 +1641,383 @@ h2 {
   .cc-dev {
     animation: none;
   }
+}
+
+@layer components {
+/*
+ * The prototype's layout pieces (v40), shared by every page: the page
+ * column, eyebrows and headings, the four buttons, segmented choices, cards
+ * and rows. Class names follow the prototype's, with a cc- prefix.
+ */
+.cc-main {
+  max-width: 1040px;
+  margin-inline: auto;
+  padding: clamp(24px, 4vw, 48px) max(clamp(16px, 3vw, 32px), env(safe-area-inset-right, 0px)) 40px;
+}
+.cc-mono {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.cc-h {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  font-size: clamp(34px, 5vw, 60px);
+  line-height: 0.95;
+  margin: 6px 0 10px;
+  color: var(--ink);
+}
+.cc-sub {
+  color: var(--ink-muted);
+  margin: 0;
+  max-width: 40em;
+}
+
+/* Buttons: an ink outline with a small square that turns on hover. */
+.cc-b {
+  font: 600 15px/1 var(--font-sans);
+  min-height: 46px;
+  padding: 0 18px 0 15px;
+  border-radius: 13px;
+  border: 1.5px solid var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  cursor: pointer;
+  background: transparent;
+  color: var(--ink);
+  transition: filter 0.15s, background-color 0.15s;
+  text-align: center;
+  line-height: 1.15;
+}
+.cc-b::before {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2.5px;
+  background: currentColor;
+  transition: transform 0.2s;
+}
+.cc-b:hover::before {
+  transform: rotate(90deg);
+}
+.cc-b > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.cc-b:has(> svg:first-child)::before {
+  display: none;
+}
+.cc-b-pri {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ink) 86%, var(--ground)), var(--ink));
+  color: var(--ground);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.18) inset, 0 8px 16px -10px rgb(0 0 0 / 0.5);
+}
+.cc-b-go {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--peri) 80%, #fff), var(--peri) 70%);
+  border-color: var(--peri);
+  color: #fff;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.28) inset, 0 8px 18px -10px var(--peri);
+}
+.cc-b-go::before {
+  background: #fff;
+}
+.cc-b-go:hover,
+.cc-b-pri:hover {
+  filter: brightness(1.08);
+}
+.cc-b-ghost {
+  border-color: transparent;
+  padding: 0 12px;
+}
+.cc-b-ghost::before,
+.cc-b-sm::before {
+  display: none;
+}
+.cc-b-ghost:hover {
+  background: var(--raised);
+}
+.cc-b-sm {
+  min-height: 36px;
+  font-size: 14px;
+  padding: 0 14px;
+  border-radius: 11px;
+  gap: 8px;
+}
+.cc-b-sm > svg {
+  width: 16px;
+  height: 16px;
+}
+.cc-b kbd {
+  font: 500 11px var(--font-mono);
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  padding: 1px 5px;
+  opacity: 0.65;
+  margin-left: 4px;
+}
+.cc-b:focus-visible {
+  outline: 3px solid var(--comp);
+  outline-offset: 2px;
+}
+.cc-b:disabled,
+.cc-b[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+  filter: none;
+}
+.cc-b:disabled::before {
+  transform: none;
+}
+
+/* Segmented choices: the chosen one is ink. */
+.cc-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 3px;
+}
+.cc-seg > button,
+.cc-seg > a {
+  font: inherit;
+  font-size: 14px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  padding: 8px 12px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.cc-seg > [aria-pressed="true"],
+.cc-seg > [aria-checked="true"],
+.cc-seg > [aria-selected="true"],
+.cc-seg > [aria-current="page"] {
+  background: var(--ink);
+  color: var(--ground);
+}
+.cc-seg > :focus-visible {
+  outline: 2px solid var(--peri);
+  outline-offset: 2px;
+}
+
+/* Chips: a choice among a few (filters, platforms). */
+.cc-chip {
+  font: inherit;
+  font-size: 14px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--surface-color);
+  color: var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.cc-chip:hover {
+  border-color: var(--ink);
+}
+.cc-chip[aria-pressed="true"],
+.cc-chip[aria-selected="true"] {
+  border: 1.5px solid var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.cc-chip:focus-visible {
+  outline: 2px solid var(--peri);
+  outline-offset: 2px;
+}
+
+/* Cards and rows. */
+.cc-card {
+  background: var(--surface-color);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.cc-card > h2 {
+  margin: 0;
+  font: 700 17px/1.2 var(--font-display);
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+}
+.cc-card > h2 > a,
+.cc-card > h2 > button {
+  margin-left: auto;
+  font: 500 13.5px var(--font-sans);
+  letter-spacing: 0;
+  color: var(--ink-muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cc-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+  background: var(--surface-color);
+  box-shadow: var(--shadow-float);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 14px;
+}
+.cc-thumbs {
+  display: flex;
+}
+.cc-thumbs img {
+  width: 52px;
+  height: 52px;
+  border-radius: 11px;
+  object-fit: cover;
+  border: 2px solid var(--surface-color);
+}
+.cc-thumbs img + img {
+  margin-left: -18px;
+}
+.cc-badge {
+  font: 700 10.5px/1 var(--font-mono);
+  padding: 4px 5px;
+  border-radius: 5px;
+  color: #fff;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.cc-badge[data-src="lr"] {
+  background: #1f3a5f;
+}
+.cc-badge[data-src="dr"] {
+  background: #5b3d7a;
+}
+.cc-badge[data-src="up"] {
+  background: var(--ink-muted);
+}
+.cc-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.cc-stats > div {
+  background: var(--ground);
+  border-radius: 12px;
+  padding: 12px;
+}
+.cc-stats b {
+  display: block;
+  font: 700 26px/1 var(--font-display);
+  letter-spacing: -0.5px;
+  color: var(--ink);
+}
+.cc-stats span {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  margin-top: 6px;
+}
+.cc-hint {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+/* The top bar's buttons (New shoot, Feedback). */
+.cc-tfb {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-color);
+  color: var(--ink);
+  cursor: pointer;
+  flex: none;
+}
+.cc-tfb svg {
+  width: 17px;
+  height: 17px;
+}
+.cc-tfb:hover {
+  background: var(--raised);
+}
+.cc-tfb:focus-visible {
+  outline: 2px solid var(--peri);
+  outline-offset: 2px;
+}
+@media (max-width: 560px) {
+  .cc-tfb span {
+    display: none;
+  }
+  .cc-tfb {
+    padding: 0 10px;
+  }
+}
+.cc-count {
+  font: 600 11px var(--font-mono);
+  background: var(--ink);
+  color: var(--ground);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+
+/* The voice bar: frosted glass floating over the page, a dark mic on the right. */
+.cc-bar {
+  background: color-mix(in srgb, var(--surface-color) 72%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: 18px;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 16px 36px -18px rgb(0 0 0 / 0.45);
+}
+:root.dark .cc-bar {
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 16px 36px -14px rgb(0 0 0 / 0.8);
+}
+.cc-bar:focus-within {
+  border-color: var(--ink);
+}
+.cc-mic {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 13px;
+  border: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ink) 86%, var(--ground)), var(--ink));
+  color: var(--ground);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.18) inset, 0 6px 14px -8px rgb(0 0 0 / 0.5);
+}
+.cc-mic:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.cc-mic[aria-pressed="true"] {
+  background: var(--danger);
+  color: #fff;
+}
+.cc-mic:focus-visible {
+  outline: 2px solid var(--peri);
+  outline-offset: 2px;
+}
 }

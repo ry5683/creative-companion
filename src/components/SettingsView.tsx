@@ -24,6 +24,7 @@ import type { ProjectSummary } from "@/lib/types";
 import { CompanionMark } from "./icons";
 import { WebsiteRow } from "./site/WebsiteRow";
 import { TeachVoice } from "./TeachVoice";
+import { Seg } from "./ui";
 
 /** Everything Settings changes: shown straight away, kept only on Save. */
 interface Snap {
@@ -81,25 +82,6 @@ const COLOR_HINT: Record<ColorFrom, string> = {
   pick: "Choose any two colors. Buttons use a deeper shade if one is too light.",
 };
 
-function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
-  return (
-    <div role="group" aria-label={label} className="inline-flex flex-wrap gap-1 rounded-[12px] bg-stone-100 p-1">
-      {options.map(([k, text]) => (
-        <button
-          key={k}
-          type="button"
-          aria-pressed={value === k}
-          onClick={() => onChange(k)}
-          className={`min-h-10 rounded-[9px] px-3 text-sm font-medium transition sm:min-h-8 ${
-            value === k ? "bg-surface text-stone-900 shadow-[var(--shadow-float)]" : "text-stone-600 hover:text-stone-900"
-          }`}
-        >
-          {text}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function Row({ label, children, top = false }: { label: string; children: ReactNode; top?: boolean }) {
   return (

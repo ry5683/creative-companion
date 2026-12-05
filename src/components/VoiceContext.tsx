@@ -192,13 +192,11 @@ function SharedVoiceBar({ store }: { store: Store }) {
   };
 
   return (
-    // The bottom of the screen shades away under the bar (.cc-voice-shade):
-    // what scrolls underneath fades out, then the ground deepens a step
-    // towards the edge, in the theme's own colours.
+    // The bar floats over the page as frosted glass (.cc-bar), so what
+    // scrolls underneath shows through softly instead of under a band.
     <div className="pointer-events-none sticky bottom-0 z-10">
-      <div aria-hidden className="cc-voice-shade absolute inset-x-0 -top-14 bottom-0" />
-      <div className="relative px-4 pb-4 pt-1">
-      <div data-voice-dock="" className="pointer-events-auto relative mx-auto max-w-xl">
+      <div className="relative px-4 pb-[max(16px,env(safe-area-inset-bottom,0px))] pt-1">
+      <div data-voice-dock="" className="pointer-events-auto relative mx-auto max-w-[620px]">
         <CompanionSay />
         <LivelyCompanion />
         <CompanionTips />
