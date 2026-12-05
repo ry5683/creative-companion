@@ -1,36 +1,43 @@
 @import "tailwindcss";
 
 /*
- * The Framed Words brand (see the brand guide): neutral greys, one
- * periwinkle accent that always means the companion, precise corners, and
- * depth only where something floats. Albert Sans for everything, Geist Mono
- * for key hints and camera details (both self-hosted by next/font).
+ * The Companion brand (the redesign prototype, Dec 2026): paper and ink, a
+ * warm ground with faint film grain, and two personal colors that belong to
+ * the pair of squares in the mark: "you" (orange) and the companion (teal).
+ * Personal colors touch only the companion, progress and the one "yes"
+ * action. System colors (ground, ink, lines, danger) never change.
+ *
+ * Type: Bricolage Grotesque for display, Instrument Sans for reading, Geist
+ * Mono for metadata and shortcuts (all self-hosted by next/font).
  *
  * The app's components use Tailwind's stone, violet, emerald, amber and sky
  * classes. Rather than restyle each component, those palettes are mapped
  * onto the brand here, once for light and once for dark (the <html> element
- * gets the class "dark" from the Mac's setting or the switch in the top bar):
- * - stone: the neutral greys (ground, surfaces, lines, text);
- * - violet, emerald: periwinkle (the companion, approved, Yes);
- * - amber: periwinkle too, so "check these" reads as the companion asking;
+ * gets the class "dark" from the device setting or the switch in the top bar):
+ * - stone: the warm paper greys (ground, surfaces, lines, text);
+ * - violet, emerald, amber: the companion's teal (the companion, approved,
+ *   Yes, and "check these" read as the companion asking);
  * - sky: neutral (things you wrote yourself);
- * - red: the danger colour, only for errors and deleting.
+ * - red: the danger color, only for errors and deleting.
+ * The --peri* names are kept so existing components keep working; they now
+ * carry the companion color.
  */
 
 @theme {
   /* Panels, cards, menus and the top bar: solid, never see-through. */
   --color-surface: var(--surface-color);
-  --font-sans: var(--font-albert), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, Menlo, monospace;
 
-  /* Precise corners: the 3px viewfinder bend stays the sharpest on screen. */
-  --radius-xs: 2px;
-  --radius-sm: 2px;
-  --radius-md: 4px;
-  --radius-lg: 4px;
-  --radius-xl: 6px;
-  --radius-2xl: 8px;
-  --radius-3xl: 8px;
+  /* Soft, rounded corners, like the squares in the mark. */
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
+  --radius-3xl: 20px;
 
   --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -38,97 +45,107 @@
 :root {
   color-scheme: light;
 
+  /* Personal colors (defaults: the Cinema pair). Settings may override these on <html>. */
+  --you: #f28c38;
+  --on-you: #191816;
+  --comp: #17a398;
+  /* The companion color, deepened until text on white passes 4.6:1. */
+  --comp-strong: #12827a;
+
   /* Brand tokens. */
-  --ground: #f7f7f5;
-  --surface-color: #ffffff;
-  --raised: #f0f0ee;
-  --line: #e2e2df;
-  --line-strong: #c9c9c5;
-  --ink: #141414;
-  --ink-muted: #5f5f5b;
-  --peri: #4f5fd6;
-  --peri-ink: #3d4bbf;
-  --peri-tint: #eceeff;
-  --signal-ok: #1f9d63;
-  --signal-miss: #d98a14;
+  --ground: #f4f1ea;
+  --surface-color: #fffdf8;
+  --raised: #ebe7de;
+  --line: #ddd8cd;
+  --line-strong: #c8c2b6;
+  --ink: #191816;
+  --ink-muted: #6a675f;
+  --peri: var(--comp-strong);
+  --peri-ink: #0f6b64;
+  --peri-tint: #e6f5f3;
+  --signal-ok: #1d7f52;
+  --signal-miss: #c46a1c;
   --on-peri: #ffffff;
-  --input-ground: #f4f4f2;
-  --photo-mat: #e9e9e6;
+  --input-ground: #efebe3;
+  --photo-mat: #e6e1d7;
   /* The deepest point of the shade behind the voice bar: the ground, a step darker. */
-  --voice-shade: #f0f0ee;
+  --voice-shade: #ebe7de;
   /* The voice bar's field: recessed, a shade darker than the ground. */
-  --voice-field: #e8e8e5;
+  --voice-field: #e4dfd5;
   --danger: #c62828;
-  --shadow-float: 0 1px 2px rgb(20 20 20 / 0.08), 0 10px 28px rgb(20 20 20 / 0.1);
-  --shadow-menu: 0 12px 30px rgb(20 20 20 / 0.14);
+  --grain-opacity: 0.06;
+  --grain-blend: multiply;
+  --shadow-float: inset 0 1px 0 rgb(255 255 255 / 0.75), 0 1px 2px rgb(25 24 22 / 0.05), 0 12px 28px -18px rgb(25 24 22 / 0.28);
+  --shadow-menu: 0 12px 30px rgb(25 24 22 / 0.14);
   --shadow-edge: 0 0 #0000;
-  --shadow-inset: inset 0 1px 3px rgb(20 20 20 / 0.12);
+  --shadow-inset: inset 0 1px 3px rgb(25 24 22 / 0.1);
+  --shadow-lit: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 8px 18px -10px var(--peri);
 
   --color-accent-50: var(--peri-tint);
-  --color-accent-100: #e0e4ff;
+  --color-accent-100: #ccebe7;
   --color-accent-500: var(--peri);
   --color-accent-600: var(--peri);
   --color-accent-700: var(--peri-ink);
 
-  --color-stone-50: #f7f7f5;
-  --color-stone-100: #f0f0ee;
-  --color-stone-200: #e2e2df;
-  --color-stone-300: #c9c9c5;
-  --color-stone-400: #8f8f8a;
-  --color-stone-500: #6f6f6a;
-  --color-stone-600: #5f5f5b;
-  --color-stone-700: #3f3f3c;
-  --color-stone-800: #262624;
-  --color-stone-900: #141414;
-  --color-stone-950: #0a0a0a;
-  --color-neutral-900: #141414;
+  --color-stone-50: #f4f1ea;
+  --color-stone-100: #ebe7de;
+  --color-stone-200: #ddd8cd;
+  --color-stone-300: #c8c2b6;
+  --color-stone-400: #8f8b82;
+  --color-stone-500: #75716a;
+  --color-stone-600: #6a675f;
+  --color-stone-700: #3d3b36;
+  --color-stone-800: #26241f;
+  --color-stone-900: #191816;
+  --color-stone-950: #0d0d0c;
+  --color-neutral-900: #191816;
 
-  --color-violet-50: #eceeff;
-  --color-violet-100: #e0e4ff;
-  --color-violet-200: #c9d0ff;
-  --color-violet-300: #a7b4ff;
-  --color-violet-400: #8291f0;
-  --color-violet-500: #6271e3;
-  --color-violet-600: #4f5fd6;
-  --color-violet-700: #3d4bbf;
-  --color-violet-800: #313c9a;
-  --color-violet-900: #252d73;
+  --color-violet-50: #e6f5f3;
+  --color-violet-100: #ccebe7;
+  --color-violet-200: #9fd9d2;
+  --color-violet-300: #6cc4ba;
+  --color-violet-400: #3fb2a6;
+  --color-violet-500: #17a398;
+  --color-violet-600: #12827a;
+  --color-violet-700: #0f6b64;
+  --color-violet-800: #0c544f;
+  --color-violet-900: #093f3b;
 
-  --color-emerald-50: #eceeff;
-  --color-emerald-100: #e0e4ff;
-  --color-emerald-200: #c9d0ff;
-  --color-emerald-300: #a7b4ff;
-  --color-emerald-400: #8291f0;
-  --color-emerald-500: #6271e3;
-  --color-emerald-600: #4f5fd6;
-  --color-emerald-700: #3d4bbf;
-  --color-emerald-800: #313c9a;
-  --color-emerald-900: #252d73;
+  --color-emerald-50: #e6f5f3;
+  --color-emerald-100: #ccebe7;
+  --color-emerald-200: #9fd9d2;
+  --color-emerald-300: #6cc4ba;
+  --color-emerald-400: #3fb2a6;
+  --color-emerald-500: #17a398;
+  --color-emerald-600: #12827a;
+  --color-emerald-700: #0f6b64;
+  --color-emerald-800: #0c544f;
+  --color-emerald-900: #093f3b;
 
-  --color-amber-50: #eceeff;
-  --color-amber-100: #e0e4ff;
-  --color-amber-200: #c9d0ff;
-  --color-amber-300: #a7b4ff;
-  --color-amber-400: #8291f0;
-  --color-amber-500: #6271e3;
-  --color-amber-600: #4f5fd6;
-  --color-amber-700: #3d4bbf;
-  --color-amber-800: #313c9a;
-  --color-amber-900: #252d73;
-  --color-amber-950: #1b2156;
+  --color-amber-50: #e6f5f3;
+  --color-amber-100: #ccebe7;
+  --color-amber-200: #9fd9d2;
+  --color-amber-300: #6cc4ba;
+  --color-amber-400: #3fb2a6;
+  --color-amber-500: #17a398;
+  --color-amber-600: #12827a;
+  --color-amber-700: #0f6b64;
+  --color-amber-800: #0c544f;
+  --color-amber-900: #093f3b;
+  --color-amber-950: #062b28;
 
-  --color-sky-50: #f0f0ee;
-  --color-sky-100: #e2e2df;
-  --color-sky-200: #c9c9c5;
-  --color-sky-300: #8f8f8a;
-  --color-sky-600: #3f3f3c;
-  --color-sky-700: #262624;
-  --color-sky-800: #262624;
-  --color-sky-900: #141414;
+  --color-sky-50: #ebe7de;
+  --color-sky-100: #ddd8cd;
+  --color-sky-200: #c8c2b6;
+  --color-sky-300: #8f8b82;
+  --color-sky-600: #3d3b36;
+  --color-sky-700: #26241f;
+  --color-sky-800: #26241f;
+  --color-sky-900: #191816;
 
-  --color-pink-100: #eceeff;
-  --color-pink-600: #3d4bbf;
-  --color-orange-700: #3d4bbf;
+  --color-pink-100: #e6f5f3;
+  --color-pink-600: #0f6b64;
+  --color-orange-700: #0f6b64;
 
   --color-red-50: #fdecec;
   --color-red-200: #f3b9b9;
@@ -143,92 +160,96 @@
 :root.dark {
   color-scheme: dark;
 
-  --ground: #121212;
-  --surface-color: #1b1b1b;
-  --raised: #232323;
-  --line: #2c2c2b;
-  --line-strong: #3a3a39;
-  --ink: #f4f4f2;
-  --ink-muted: #a3a39f;
-  --peri: #a7b4ff;
-  --peri-ink: #c1caff;
-  --peri-tint: #20233a;
-  --signal-ok: #4cc98d;
-  --signal-miss: #f0b54a;
-  --on-peri: #141a3d;
-  --input-ground: #151515;
-  --photo-mat: #1f1f1f;
-  --voice-shade: #0e0e0e;
-  --voice-field: #070707;
+  --comp-strong: #2bb8ac;
+
+  --ground: #121210;
+  --surface-color: #1b1a18;
+  --raised: #24231f;
+  --line: #33312c;
+  --line-strong: #45423b;
+  --ink: #f3f0e8;
+  --ink-muted: #a6a299;
+  --peri: var(--comp-strong);
+  --peri-ink: #5fcdc2;
+  --peri-tint: #11211f;
+  --signal-ok: #46c28a;
+  --signal-miss: #f0a052;
+  --on-peri: #0d1f1d;
+  --input-ground: #161614;
+  --photo-mat: #1e1d1a;
+  --voice-shade: #0e0e0c;
+  --voice-field: #080807;
   --danger: #ff8a80;
-  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px rgb(0 0 0 / 0.3);
-  --shadow-menu: 0 12px 30px rgb(0 0 0 / 0.35);
+  --grain-opacity: 0.05;
+  --grain-blend: screen;
+  --shadow-float: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.35), 0 14px 30px -16px rgb(0 0 0 / 0.7);
+  --shadow-menu: 0 12px 30px rgb(0 0 0 / 0.4);
   --shadow-edge: inset 0 1px 0 rgb(255 255 255 / 0.05);
   --shadow-inset: inset 0 1px 3px rgb(0 0 0 / 0.45);
 
-  --color-accent-100: #262a46;
+  --color-accent-100: #142a27;
 
   /* Greys, inside out: dark text becomes light, light fills become dark. */
-  --color-stone-50: #161616;
-  --color-stone-100: #232323;
-  --color-stone-200: #2c2c2b;
-  --color-stone-300: #3a3a39;
-  --color-stone-400: #6b6b68;
-  --color-stone-500: #8a8a86;
-  --color-stone-600: #a3a39f;
-  --color-stone-700: #c8c8c4;
-  --color-stone-800: #e2e2df;
-  --color-stone-900: #f4f4f2;
-  --color-stone-950: #fafafa;
-  --color-neutral-900: #f4f4f2;
+  --color-stone-50: #161614;
+  --color-stone-100: #24231f;
+  --color-stone-200: #33312c;
+  --color-stone-300: #45423b;
+  --color-stone-400: #6e6a62;
+  --color-stone-500: #8c887f;
+  --color-stone-600: #a6a299;
+  --color-stone-700: #cbc7be;
+  --color-stone-800: #e4e0d7;
+  --color-stone-900: #f3f0e8;
+  --color-stone-950: #faf8f3;
+  --color-neutral-900: #f3f0e8;
 
-  /* Periwinkle: light tints become dark tints, dark text becomes light. */
-  --color-violet-50: #20233a;
-  --color-violet-100: #262a46;
-  --color-violet-200: #333a63;
-  --color-violet-300: #4b5590;
-  --color-violet-400: #7a87d6;
-  --color-violet-500: #93a0f0;
-  --color-violet-600: #a7b4ff;
-  --color-violet-700: #c1caff;
-  --color-violet-800: #d6dcff;
-  --color-violet-900: #e9ecff;
+  /* Teal: light tints become dark tints, dark text becomes light. */
+  --color-violet-50: #11211f;
+  --color-violet-100: #142a27;
+  --color-violet-200: #1b3a36;
+  --color-violet-300: #235049;
+  --color-violet-400: #2f7d74;
+  --color-violet-500: #22a99c;
+  --color-violet-600: #2bb8ac;
+  --color-violet-700: #5fcdc2;
+  --color-violet-800: #9de2da;
+  --color-violet-900: #d2f2ee;
 
-  --color-emerald-50: #20233a;
-  --color-emerald-100: #262a46;
-  --color-emerald-200: #333a63;
-  --color-emerald-300: #4b5590;
-  --color-emerald-400: #7a87d6;
-  --color-emerald-500: #93a0f0;
-  --color-emerald-600: #a7b4ff;
-  --color-emerald-700: #c1caff;
-  --color-emerald-800: #d6dcff;
-  --color-emerald-900: #e9ecff;
+  --color-emerald-50: #11211f;
+  --color-emerald-100: #142a27;
+  --color-emerald-200: #1b3a36;
+  --color-emerald-300: #235049;
+  --color-emerald-400: #2f7d74;
+  --color-emerald-500: #22a99c;
+  --color-emerald-600: #2bb8ac;
+  --color-emerald-700: #5fcdc2;
+  --color-emerald-800: #9de2da;
+  --color-emerald-900: #d2f2ee;
 
-  --color-amber-50: #20233a;
-  --color-amber-100: #262a46;
-  --color-amber-200: #333a63;
-  --color-amber-300: #4b5590;
-  --color-amber-400: #7a87d6;
-  --color-amber-500: #93a0f0;
-  --color-amber-600: #a7b4ff;
-  --color-amber-700: #c1caff;
-  --color-amber-800: #d6dcff;
-  --color-amber-900: #e9ecff;
-  --color-amber-950: #f4f5ff;
+  --color-amber-50: #11211f;
+  --color-amber-100: #142a27;
+  --color-amber-200: #1b3a36;
+  --color-amber-300: #235049;
+  --color-amber-400: #2f7d74;
+  --color-amber-500: #22a99c;
+  --color-amber-600: #2bb8ac;
+  --color-amber-700: #5fcdc2;
+  --color-amber-800: #9de2da;
+  --color-amber-900: #d2f2ee;
+  --color-amber-950: #eafaf8;
 
-  --color-sky-50: #232323;
-  --color-sky-100: #2c2c2b;
-  --color-sky-200: #3a3a39;
-  --color-sky-300: #6b6b68;
-  --color-sky-600: #c8c8c4;
-  --color-sky-700: #e2e2df;
-  --color-sky-800: #e2e2df;
-  --color-sky-900: #f4f4f2;
+  --color-sky-50: #24231f;
+  --color-sky-100: #33312c;
+  --color-sky-200: #45423b;
+  --color-sky-300: #6e6a62;
+  --color-sky-600: #cbc7be;
+  --color-sky-700: #e4e0d7;
+  --color-sky-800: #e4e0d7;
+  --color-sky-900: #f3f0e8;
 
-  --color-pink-100: #20233a;
-  --color-pink-600: #c1caff;
-  --color-orange-700: #c1caff;
+  --color-pink-100: #11211f;
+  --color-pink-600: #5fcdc2;
+  --color-orange-700: #5fcdc2;
 
   --color-red-50: #34151a;
   --color-red-200: #6b2730;
@@ -243,6 +264,32 @@
 body {
   font-family: var(--font-sans);
   background: var(--ground);
+  isolation: isolate;
+}
+
+/* Faint film grain over the ground, like a print. Never over photos' own pixels: it sits behind content. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--grain-opacity);
+  mix-blend-mode: var(--grain-blend);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Headings use the display face, set tight. */
+h1,
+h2 {
+  font-family: var(--font-display);
+  letter-spacing: -0.03em;
+}
+
+/* Display type on anything else that wants it. */
+@utility font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.03em;
 }
 
 /*
@@ -261,10 +308,12 @@ body {
   border: 1px solid var(--line);
 }
 
-/* The companion's colour, for its main action: solid, never a gradient. */
+/* The companion's color, for its main action: lit from within, with a soft sheen on top. */
 @utility accent-gradient {
   background-color: var(--peri);
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--peri) 80%, #fff), var(--peri) 70%);
   color: var(--on-peri);
+  box-shadow: var(--shadow-lit);
 }
 
 /* Text on a periwinkle fill. */
@@ -748,7 +797,7 @@ body {
 }
 
 /*
- * Every control responds smoothly: colours, borders and shadows ease
+ * Every control responds smoothly: colors, borders and shadows ease
  * instead of flipping, and a button gives a small press when tapped, so you
  * know it registered.
  */
@@ -783,7 +832,7 @@ body {
  * slows, so both run on the same 1.4s cycle.
  */
 /*
- * Behind the voice bar: the page colour fading in over the top third, then
+ * Behind the voice bar: the page color fading in over the top third, then
  * deepening a step towards the bottom edge, so the page sinks away under the
  * bar instead of stopping at a hard band.
  */
@@ -801,7 +850,7 @@ body {
 }
 
 /*
- * Listening: a line in your colour and one in the companion's, half the
+ * Listening: a line in your color and one in the companion's, half the
  * edge each, circle the field clockwise, one lap every 2s. The SVG sits on
  * the field's edge; overflow shows the half of the stroke outside it.
  */
@@ -945,7 +994,7 @@ body {
 }
 
 /*
- * The voice bar answers in colour, not words: green when a command was
+ * The voice bar answers in color, not words: green when a command was
  * done, amber when it couldn't be, a soft periwinkle pulse while working,
  * and steady green with a shrinking line while a command waits to be undone.
  */

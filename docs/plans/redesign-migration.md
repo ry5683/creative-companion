@@ -1,0 +1,58 @@
+# Bringing the redesign into the app
+
+The redesign was built as a single-file prototype (v40, `app-live.src.html` in
+the project's handoff folder) with mocked data. This plan moves it into the
+real app in reviewable pieces. Each piece ships behind nothing: it replaces the
+old look as it lands, and the app keeps working between pieces.
+
+Ground rules carried over from the prototype:
+
+- Personal colors (you and the companion) touch only the companion, progress
+  and the one "yes" action. System colors never change.
+- The companion's mood changes only its body language, never the quality or
+  speed of its help.
+- Uploads are stored as the original files, untouched. Any decoding (HEIC,
+  DNG previews, HEVC) is for on-screen previews only.
+- American spelling in all copy.
+- PR 88 (the earlier "living light" pass) is left as it is; this work replaces it.
+
+## Pieces, in order
+
+1. **Design system and fonts** (this PR). Paper-and-ink tokens, warm greys,
+   the Cinema pair (you #F28C38, companion #17A398), Bricolage Grotesque +
+   Instrument Sans + Geist Mono, rounder corners, film grain, lit primary
+   buttons. Done by remapping the palettes in `globals.css`, so components
+   pick it up without edits.
+2. **Marks and icons.** A `CompanionMark` component (two squares, negative
+   space cut, idea square; spacing PAIR_D 16.5, idea 86% of the overlap),
+   replacing the corner-pair logo, `icon.svg`, the dock and home-screen icons
+   (dark icon: ink ground, Cinema pair, cream idea) and the welcome animation
+   (slow clockwise orbit, idea pops, tap to skip).
+3. **App shell.** Top bar (Home, Review, Approved, Settings, Feedback, avatar
+   menu with Sign out), the Home page, Approved history, and the sign-in screens
+   plus the themed Supabase email templates.
+4. **The companion.** Lively, Calm and Quiet modes; flight, docking, sleep,
+   wake-up, reactions and quirks; tips as a speech bubble with spotlight
+   (Lively) or the in-page card (Calm, Quiet); holding still while a tip is
+   open; reduced-motion fallbacks. Shapes (295 built in, context picks, Free
+   spirit) follow as their own PR.
+5. **Review.** Draft review with live checks (typos, doubled words, hashtags,
+   salesy phrases), Fix all, the idea-born apply effect, suggestions log with
+   undo, touch carousel, and the 9:16 TikTok beat editor.
+6. **New shoot.** Upload (originals kept untouched in storage), photo
+   previews for phone formats, cover pick, own/client, outputs, typed or
+   spoken note, name suggestions. Needs the pending Supabase storage
+   migration to land first.
+7. **Settings.** Sticky preview beside compact rows: companion mode, name,
+   personality, Free spirit, colors (from my work, each shoot, I'll pick),
+   appearance (light, dark, match my editing app), you (name, photo), voice.
+8. **Voice and tones.** Map the prototype's habits, tone suggestions and
+   cooldowns onto the existing `brandVoice` and `learning` code, server side.
+9. **Previews.** Platform picker (Instagram, Facebook, X, Threads, LinkedIn,
+   Bluesky) with profile views, and the blog preview on your own site (capture
+   and Google Fonts matching, with `fontindex.json` as a static asset).
+
+## Open questions
+
+- Should the home-screen app icon get the new v40 square spacing?
+EOF

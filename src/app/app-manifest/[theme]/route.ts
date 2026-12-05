@@ -20,8 +20,8 @@ export async function GET(_request: Request, { params }: Context) {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#f7f7f5",
-    theme_color: "#f7f7f5",
+    background_color: "#f4f1ea",
+    theme_color: "#f4f1ea",
     icons: [
       { src: dockIconPath(theme, 192), sizes: "192x192", type: "image/png" },
       { src: dockIconPath(theme, 512), sizes: "512x512", type: "image/png" },
