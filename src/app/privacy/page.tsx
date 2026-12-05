@@ -28,7 +28,7 @@ export default function Privacy() {
       <h1 className="cc-h">How your data is handled</h1>
       <p className="cc-sub">
         Creative Companion is in a small, invite-only trial. This page explains what happens to the shoots you add.
-        Updated 25 November 2026.
+        Updated 5 December 2026.
       </p>
 
       <Section title="What is stored, and who can see it">
@@ -49,8 +49,15 @@ export default function Privacy() {
           hours. Nothing else in your account is reachable through it.
         </p>
         <p>
-          Photos are resized in your browser before upload, which also removes location data from them. Audio from
-          voice notes is never stored; only the transcript you approve is.
+          Each photo you upload is kept twice. The original is stored exactly as it came from your camera or phone,
+          at full quality and with everything the file carries, including location data if your camera recorded
+          it, so you can always get it back. A smaller copy is made in your browser, without location data, and
+          that copy is the only one the app shows or sends anywhere. Audio from voice notes is never stored; only
+          the transcript you approve is.
+        </p>
+        <p>
+          Your settings (the companion&apos;s mode, your colors, your name and photo, your website and a capture of
+          it, if you add one) are kept in your account too, so they follow you to any browser you sign in on.
         </p>
       </Section>
 

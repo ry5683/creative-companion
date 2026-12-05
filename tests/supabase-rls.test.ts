@@ -149,11 +149,29 @@ describe("documents table", () => {
 });
 
 describe("photos bucket", () => {
-  it("is private and limited to images of 5 MB", async () => {
+  it("is private, takes originals (phone, RAW, video) and leaves the size to the project's limit", async () => {
     const bucket = await db.query(`select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'photos'`);
     expect(bucket.rows).toEqual([
-      { public: false, file_size_limit: 5242880, allowed_mime_types: ["image/jpeg", "image/png", "image/webp"] },
+      {
+        public: false,
+        file_size_limit: null,
+        allowed_mime_types: [
+          "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif",
+          "image/x-adobe-dng", "image/dng", "video/quicktime", "video/mp4",
+        ],
+      },
     ]);
+  });
+
+  it("can run the originals migration again, and it never doubles the kits bucket's policies", async () => {
+    const dir = path.resolve(import.meta.dirname, "../supabase/migrations");
+    await db.exec(readFileSync(path.join(dir, "20261205000000_originals_and_account.sql"), "utf8"));
+    const kits = await db.query(
+      `select count(*)::int as n from pg_policies where schemaname = 'storage' and policyname like '%their own kits'`,
+    );
+    expect(kits.rows).toEqual([{ n: 4 }]);
+    const buckets = await db.query(`select id from storage.buckets order by id`);
+    expect(buckets.rows).toEqual([{ id: "kits" }, { id: "photos" }]);
   });
 
   it("lets a user see only the photos in their own folder", async () => {

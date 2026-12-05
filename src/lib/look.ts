@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Personality } from "./companion/lively";
 import { CINEMA } from "./mark";
 import { readThemeChoice, type ThemeChoice } from "./theme";
+import { prefsTouched } from "@/lib/prefsSync";
 
 /**
  * Make it yours: the pair's colors, the companion's name and personality,
@@ -91,7 +92,11 @@ export function readLook(): Look {
 export function saveLook(look: Look): boolean {
   let kept = true;
   try {
-    localStorage.setItem(LOOK_KEY, JSON.stringify(cleanLook(look)));
+    const next = JSON.stringify(cleanLook(look));
+    if (localStorage.getItem(LOOK_KEY) !== next) {
+      localStorage.setItem(LOOK_KEY, next);
+      prefsTouched();
+    }
   } catch {
     kept = false;
   }

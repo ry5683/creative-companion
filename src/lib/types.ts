@@ -48,6 +48,15 @@ export interface Note {
   transcription?: NoteTranscription;
 }
 
+export interface PhotoOriginal {
+  /** The stored type: JPEG, PNG, WebP, HEIC/HEIF or DNG. */
+  mimeType: string;
+  /** Size in bytes, as storage reported it. */
+  bytes: number;
+  /** Its name on the photographer's computer or phone, for downloading it again. */
+  name: string;
+}
+
 export interface Photo {
   id: string;
   fileName: string;
@@ -61,6 +70,13 @@ export interface Photo {
   hasThumb?: boolean;
   /** Lightroom Classic's id for the photo, when the plugin uploaded it. */
   lrId?: string;
+  /**
+   * The file exactly as it came from the camera or phone, kept untouched
+   * beside the working copy above (which is what the app shows and the AI
+   * reads). Absent for photos added before originals were kept, and for
+   * ones whose original couldn't be stored.
+   */
+  original?: PhotoOriginal;
   /**
    * Where "who is in it" came from when the companion filled it in from the
    * names tagged in Lightroom or Resolve (or said while editing). Cleared

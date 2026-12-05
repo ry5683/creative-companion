@@ -38,14 +38,14 @@ async function findUser(email) {
   return (await allUsers()).find((u) => u.email?.toLowerCase() === email);
 }
 
-async function objectPaths(folder) {
+async function objectPaths(folder, bucket = BUCKET) {
   const paths = [];
   for (let offset = 0; ; offset += 1000) {
-    const { data, error } = await admin.storage.from(BUCKET).list(folder, { limit: 1000, offset });
+    const { data, error } = await admin.storage.from(bucket).list(folder, { limit: 1000, offset });
     if (error) throw error;
     for (const item of data) {
       const full = `${folder}/${item.name}`;
-      if (item.id === null) paths.push(...(await objectPaths(full)));
+      if (item.id === null) paths.push(...(await objectPaths(full, bucket)));
       else paths.push(full);
     }
     if (data.length < 1000) return paths;
@@ -80,14 +80,19 @@ if (command === "list") {
     console.log("Not confirmed; nothing was deleted.");
     process.exit(1);
   }
-  // Photos first: deleting the account does not remove storage objects.
+  // Files first: deleting the account does not remove storage objects. The
+  // photos bucket holds photos, their originals and the website capture;
+  // the kits bucket holds phone post kits.
   const paths = await objectPaths(user.id);
-  for (let i = 0; i < paths.length; i += 1000) {
-    const { error } = await admin.storage.from(BUCKET).remove(paths.slice(i, i + 1000));
-    if (error) throw error;
+  for (const bucket of [BUCKET, "kits"]) {
+    const these = bucket === BUCKET ? paths : await objectPaths(user.id, bucket);
+    for (let i = 0; i < these.length; i += 1000) {
+      const { error } = await admin.storage.from(bucket).remove(these.slice(i, i + 1000));
+      if (error) throw error;
+    }
   }
-  const left = await objectPaths(user.id);
-  if (left.length) throw new Error(`${left.length} photos could not be deleted; the account was kept so you can retry.`);
+  const left = [...(await objectPaths(user.id)), ...(await objectPaths(user.id, "kits"))];
+  if (left.length) throw new Error(`${left.length} files could not be deleted; the account was kept so you can retry.`);
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) throw error;
   console.log(`Deleted ${email}: ${paths.length} photos, the account, and (by cascade) all their projects and settings.`);

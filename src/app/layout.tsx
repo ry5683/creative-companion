@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Geist_Mono, Instrument_Sans } from "next/font/google";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { AccountBar } from "@/components/AccountBar";
 import { DockIconLinks } from "@/components/DockIcon";
 import { LookPainter } from "@/components/LookPainter";
+import { PrefsSync } from "@/components/PrefsSync";
 import { Walkthrough } from "@/components/Walkthrough";
 import { VoiceProvider } from "@/components/VoiceContext";
 import { isHosted } from "@/lib/storage";
@@ -45,6 +46,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-screen text-stone-900 antialiased">
         <DockIconLinks />
         <LookPainter />
+        {/* It follows the page address, which isn't known while prerendering. */}
+        <Suspense fallback={null}>
+          <PrefsSync />
+        </Suspense>
         <HostedProvider hosted={hosted}>
           <VoiceProvider>
           <AccountBar />
