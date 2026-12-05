@@ -38,12 +38,15 @@ export function PostPreview({
   photoIds,
   photoSrc,
   author,
+  onPlatform,
 }: {
   caption: string;
   photoIds: string[];
   photoSrc: (photoId: string) => string;
   /** The photographer's name, as it would show on the post. */
   author: string;
+  /** Told which platform's preview is on screen. */
+  onPlatform?: (platform: Platform) => void;
 }) {
   const [platforms, setPlatforms] = useState<Platform[] | null>(null);
   const [active, setActive] = useState<Platform>("instagram");
@@ -70,10 +73,50 @@ export function PostPreview({
     };
   }, []);
 
-  if (!platforms) return <div className="min-h-[28rem]" aria-busy="true" />;
+  const index = platforms ? Math.max(0, platforms.indexOf(active)) : 0;
+  const current = platforms ? platforms[index] : active;
+  return <PostPreviewBody {...{ caption, photoIds, photoSrc, author, onPlatform, platforms, setPlatforms, index, current, setActive, saveError, setSaveError, choosing, setChoosing, view, setView }} />;
+}
 
-  const index = Math.max(0, platforms.indexOf(active));
-  const current = platforms[index];
+function PostPreviewBody({
+  caption,
+  photoIds,
+  photoSrc,
+  author,
+  onPlatform,
+  platforms,
+  setPlatforms,
+  index,
+  current,
+  setActive,
+  saveError,
+  setSaveError,
+  choosing,
+  setChoosing,
+  view,
+  setView,
+}: {
+  caption: string;
+  photoIds: string[];
+  photoSrc: (photoId: string) => string;
+  author: string;
+  onPlatform?: (platform: Platform) => void;
+  platforms: Platform[] | null;
+  setPlatforms: (p: Platform[]) => void;
+  index: number;
+  current: Platform;
+  setActive: (p: Platform) => void;
+  saveError: string | null;
+  setSaveError: (e: string | null) => void;
+  choosing: boolean;
+  setChoosing: (c: boolean) => void;
+  view: "post" | "profile";
+  setView: (v: "post" | "profile") => void;
+}) {
+  useEffect(() => {
+    onPlatform?.(current);
+  }, [current, onPlatform]);
+  if (!platforms) return <div className="min-h-[28rem]" aria-busy="true" />;
 
   const go = (to: number) => {
     const next = platforms[to];
@@ -111,48 +154,54 @@ export function PostPreview({
 
   return (
     <div className="space-y-3">
-      <div role="group" aria-labelledby="post-to-label" className="space-y-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <p id="post-to-label" className="text-sm text-stone-700">
-            Posting to{" "}
-            <span className="font-medium text-stone-900">
-              {platforms.map((p) => PLATFORM_RULES[p].name).join(", ")}
-            </span>
-          </p>
+      <div role="group" aria-label="Platforms" className="space-y-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {platforms.map((platform, i) => (
+            <button
+              key={platform}
+              type="button"
+              aria-pressed={i === index}
+              onClick={() => go(i)}
+              className="cc-chip"
+            >
+              <BrandMark brand={platform} className="h-4 w-4" />
+              {PLATFORM_RULES[platform].name}
+            </button>
+          ))}
           <button
             type="button"
             aria-expanded={choosing}
             onClick={() => setChoosing(!choosing)}
-            className="min-h-11 rounded-md px-2 text-sm font-medium text-violet-700 hover:bg-stone-100 sm:min-h-8"
+            className="cc-b cc-b-sm cc-b-ghost !text-stone-600"
           >
-            {choosing ? "Done" : "Change"}
+            {choosing ? "Done" : PLATFORMS.length > platforms.length ? "More" : "Change"}
           </button>
         </div>
         <Collapsible open={choosing}>
-        <div className="flex flex-wrap gap-1.5 pt-1">
-          {PLATFORMS.map((platform) => {
-            const on = platforms.includes(platform);
-            const last = on && platforms.length === 1;
-            return (
-              <button
-                key={platform}
-                type="button"
-                aria-pressed={on}
-                aria-disabled={last || undefined}
-                title={last ? "Keep at least one platform" : undefined}
-                onClick={() => toggle(platform)}
-                className={`min-h-11 rounded-full border px-3.5 text-sm sm:min-h-9 ${
-                  on
-                    ? "border-[var(--peri)] bg-[var(--peri-tint)] font-medium text-stone-900"
-                    : "border-stone-300 bg-surface text-stone-600 hover:border-stone-400 hover:text-stone-800"
-                } ${last ? "cursor-default" : ""} inline-flex items-center gap-1.5`}
-              >
-                <BrandMark brand={platform} className="h-3.5 w-3.5" />
-                {PLATFORM_RULES[platform].name}
-              </button>
-            );
-          })}
-        </div>
+          <div className="space-y-1.5 rounded-[14px] border border-stone-200 bg-surface p-3">
+            <p className="cc-mono">Where you post</p>
+            <div className="flex flex-wrap gap-1.5">
+              {PLATFORMS.map((platform) => {
+                const on = platforms.includes(platform);
+                const last = on && platforms.length === 1;
+                return (
+                  <button
+                    key={platform}
+                    type="button"
+                    aria-pressed={on}
+                    aria-disabled={last || undefined}
+                    title={last ? "Keep at least one platform" : undefined}
+                    onClick={() => toggle(platform)}
+                    className={`cc-chip ${on ? "" : "text-stone-500"} ${last ? "cursor-default" : ""}`}
+                  >
+                    <BrandMark brand={platform} className="h-3.5 w-3.5" />
+                    {PLATFORM_RULES[platform].name}
+                    {on && <span className="sr-only"> (on)</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </Collapsible>
         {saveError && (
           <p className="cc-rise text-sm text-red-700" role="alert">
@@ -161,85 +210,39 @@ export function PostPreview({
         )}
       </div>
 
-      <section aria-roledescription="carousel" aria-label="How the post will look" className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <NavButton label={index > 0 ? `Previous: ${PLATFORM_RULES[platforms[index - 1]].name}` : "Previous"} disabled={index === 0} onClick={() => go(index - 1)} />
-          <p className="text-center text-sm text-stone-600" aria-live="polite">
-            <span className="inline-flex items-center gap-1.5 align-middle font-medium text-stone-900">
-              <BrandMark brand={current} />
-              {PLATFORM_RULES[current].name}
-            </span>
-            {platforms.length > 1 && (
-              <span>
-                {" "}
-                · {index + 1} of {platforms.length}
-              </span>
-            )}
+      <section aria-roledescription="carousel" aria-label="How the post will look" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="cc-mono" aria-live="polite">
+            How it looks on {PLATFORM_RULES[current].name}
           </p>
-          <NavButton
-            next
-            label={index < platforms.length - 1 ? `Next: ${PLATFORM_RULES[platforms[index + 1]].name}` : "Next"}
-            disabled={index === platforms.length - 1}
-            onClick={() => go(index + 1)}
-          />
-        </div>
-
-        <div role="group" aria-label="Show" className="mx-auto flex w-fit gap-1 rounded-[12px] bg-stone-100 p-1">
-          {(["post", "profile"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={view === v}
-              onClick={() => setView(v)}
-              className={`min-h-10 rounded-[9px] px-3 text-sm font-medium sm:min-h-8 ${view === v ? "bg-surface text-stone-900 shadow-[var(--shadow-float)]" : "text-stone-600 hover:text-stone-900"}`}
-            >
-              {v === "post" ? "In the feed" : "On your profile"}
-            </button>
-          ))}
-        </div>
-
-        <div className="overflow-hidden rounded-2xl bg-[var(--photo-mat)] p-2 sm:p-4">
-          <ViewTransition
-            key={`${current}:${view}`}
-            enter={{ "preview-next": "cc-swipe-next", "preview-back": "cc-swipe-back", default: "cc-pane" }}
-            exit={{ "preview-next": "cc-swipe-next", "preview-back": "cc-swipe-back", default: "cc-pane" }}
-            default="none"
-          >
-            <div
-              role="group"
-              aria-roledescription="slide"
-              aria-label={`${PLATFORM_RULES[current].name} ${view === "post" ? "preview" : "profile"}`}
-              className="mx-auto w-full max-w-[26rem] overflow-hidden rounded-xl border border-stone-200 bg-surface text-[15px] leading-snug text-stone-900 shadow-[var(--shadow-float)]"
-            >
-              {view === "post" ? (
-                <PlatformPost platform={current} caption={caption} photoIds={shownPhotos} photoSrc={photoSrc} author={author} />
-              ) : (
-                <ProfileView platform={current} caption={caption} photoIds={shownPhotos} photoSrc={photoSrc} author={author} />
-              )}
-            </div>
-          </ViewTransition>
-        </div>
-
-        {platforms.length > 1 && (
-          <div className="flex justify-center gap-1" role="group" aria-label="Choose a preview">
-            {platforms.map((platform, i) => (
-              <button
-                key={platform}
-                type="button"
-                aria-label={`Show ${PLATFORM_RULES[platform].name}`}
-                aria-current={i === index || undefined}
-                onClick={() => go(i)}
-                className="flex h-8 w-8 items-center justify-center"
-              >
-                <span
-                  className={`block h-2 rounded-full transition-[width,background-color] duration-300 ${
-                    i === index ? "w-5 bg-[var(--peri)]" : "w-2 bg-stone-300"
-                  }`}
-                />
+          <div role="group" aria-label="Show" className="cc-seg">
+            {(["post", "profile"] as const).map((v) => (
+              <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
+                {v === "post" ? "In the feed" : "On your profile"}
               </button>
             ))}
           </div>
-        )}
+        </div>
+
+        <ViewTransition
+          key={`${current}:${view}`}
+          enter={{ "preview-next": "cc-swipe-next", "preview-back": "cc-swipe-back", default: "cc-pane" }}
+          exit={{ "preview-next": "cc-swipe-next", "preview-back": "cc-swipe-back", default: "cc-pane" }}
+          default="none"
+        >
+          <div
+            role="group"
+            aria-roledescription="slide"
+            aria-label={`${PLATFORM_RULES[current].name} ${view === "post" ? "preview" : "profile"}`}
+            className="w-full overflow-hidden rounded-[20px] border border-stone-200 bg-surface text-[15px] leading-snug text-stone-900 shadow-[var(--shadow-float)]"
+          >
+            {view === "post" ? (
+              <PlatformPost platform={current} caption={caption} photoIds={shownPhotos} photoSrc={photoSrc} author={author} />
+            ) : (
+              <ProfileView platform={current} caption={caption} photoIds={shownPhotos} photoSrc={photoSrc} author={author} />
+            )}
+          </div>
+        </ViewTransition>
 
         {warnings.map((warning) => (
           <p key={warning} className="cc-rise rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -248,20 +251,6 @@ export function PostPreview({
         ))}
       </section>
     </div>
-  );
-}
-
-function NavButton({ next, label, disabled, onClick }: { next?: boolean; label: string; disabled: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="flex h-11 w-11 items-center justify-center rounded-full border border-stone-300 bg-surface text-stone-700 hover:bg-stone-100 disabled:opacity-35 sm:h-9 sm:w-9"
-    >
-      <ChevronLeftIcon className={`h-5 w-5 ${next ? "rotate-180" : ""}`} />
-    </button>
   );
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { ViewTransition, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ViewTransition, startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, copyText, downloadText, jsonRequest, resizeImage } from "@/lib/client";
 import { verdicts } from "@/lib/components";
 import { keyContextFromEvent, verdictKey } from "@/lib/verdictKeys";
@@ -8,10 +8,11 @@ import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, che
 import { minutesBetween } from "@/lib/recording";
 import { BEAT_ROLES, CAMERA_MOVES, type DraftKind, type NoteTranscription, type Project, type ReelContent, type ReelShot } from "@/lib/types";
 import { contextOf, findUnconfirmedInProject, type Flag } from "@/lib/verify";
+import { PLATFORM_RULES, type Platform } from "@/lib/platforms";
 import { learnedFromEdits } from "@/lib/lessonView";
 import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
-import { BlogIcon, CheckIcon, CopyIcon, EditIcon, LearnIcon, MicIcon, PartsIcon, PhotoStackIcon, ReelIcon, RetryIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
+import { BlogIcon, CheckIcon, CopyIcon, EditIcon, LearnIcon, PartsIcon, PhotoStackIcon, ReelIcon, RetryIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
 import { Collapsible, CompanionLine, Disclosure, Menu } from "./brand";
 import { CopyForWebsite } from "./DraftPreviews";
 import { SitePreview } from "./site/SitePreview";
@@ -297,7 +298,7 @@ export type OutputKind = "carousel" | "blog" | "reel";
 export const DRAFT_TABS: { kind: OutputKind; label: string; noun: string; Icon: typeof SocialIcon; tint: string }[] = [
   { kind: "carousel", label: "Post", noun: "social post", Icon: SocialIcon, tint: "bg-stone-100 text-stone-700" },
   { kind: "blog", label: "Blog", noun: "blog post", Icon: BlogIcon, tint: "bg-stone-100 text-stone-700" },
-  { kind: "reel", label: "Reel", noun: "reel script", Icon: ReelIcon, tint: "bg-stone-100 text-stone-700" },
+  { kind: "reel", label: "TikTok", noun: "TikTok", Icon: ReelIcon, tint: "bg-stone-100 text-stone-700" },
 ];
 
 /** Grey: not written. Half-framed: waiting for the photographer. Periwinkle: approved. */
@@ -583,24 +584,24 @@ function nextStep(
 ): { label: string; go: () => void } | null {
   if (!onChoose) return null;
   const waiting = DRAFT_TABS.find((t) => t.kind !== kind && statusOf(project, t.kind) === "review");
-  return waiting ? { label: `Check the ${waiting.noun}`, go: () => onChoose(waiting.kind) } : null;
+  return waiting ? { label: `Next: the ${waiting.noun}`, go: () => onChoose(waiting.kind) } : null;
 }
 
-/** The P or X hint on a review button. Desktop only: phones have no keys. */
+/** The A, C or S hint on a review button. Desktop only: phones have no keys. */
 function KeyChip({ children }: { children: ReactNode }) {
   return (
-    <kbd aria-hidden className="hidden rounded-xs border border-current px-1.5 font-mono text-xs leading-4 font-medium opacity-75 sm:inline">
+    <kbd aria-hidden className="hidden sm:inline">
       {children}
     </kbd>
   );
 }
 
 /**
- * The review: one question, "Happy with this?", with Looks good and Change
- * something. Change something asks what should change and offers to rewrite
- * the writing or to try other photos. Copy, write again and part-by-part
- * review are in the menu. Spoken commands ("yes to the writing, no to the
- * photos") still answer the writing and photos separately, through decide().
+ * The decision, as in the prototype: Approve (A), Change (C) and Skip for
+ * now (S). Change asks what should change and offers to rewrite the words or
+ * to try other photos. Copy, write again and part-by-part review are in the
+ * menu. Spoken commands ("yes to the writing, no to the photos") still answer
+ * the writing and photos separately, through decide().
  */
 function ReviewCard({
   project,
@@ -609,6 +610,7 @@ function ReviewCard({
   onMore,
   getText,
   next,
+  skip,
   toCheck,
 }: SectionProps & {
   kind: DraftKind;
@@ -617,6 +619,8 @@ function ReviewCard({
   getText: () => string;
   /** Where to go once this draft is approved. */
   next: { label: string; go: () => void } | null;
+  /** Leaves this draft for later: the next one waiting, or the list. */
+  skip: () => void;
   /** Names or numbers still to check in the box above. */
   toCheck: number;
 }) {
@@ -643,17 +647,18 @@ function ReviewCard({
     setChanging(false);
     setReason("");
   };
-  const reviewActive = !!draft && !draft.approved && !working && !changing && !busy;
+  const reviewActive = !!draft && !draft.approved && !working && !busy;
 
-  // P and X, re-attached on every render so they always act on what is on screen.
+  // A, C and S (and the older P and X), re-attached on every render so they always act on what is on screen.
   useEffect(() => {
     if (!reviewActive) return;
     const onKey = (event: KeyboardEvent) => {
       const intent = verdictKey(keyContextFromEvent(event, true));
-      if (!intent) return;
+      if (!intent || (changing && intent !== "no")) return;
       event.preventDefault();
       if (intent === "yes") void looksGood();
-      else setChanging(true);
+      else if (intent === "skip") skip();
+      else setChanging(!changing);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -663,40 +668,58 @@ function ReviewCard({
 
   if (draft.approved) {
     return (
-      <div className="mt-4 space-y-3">
-      <div className="cc-appear flex flex-wrap items-center gap-2">
-        <span className="cc-pop inline-flex items-center gap-1.5 rounded-md bg-violet-50 px-3 py-1.5 text-sm font-medium text-violet-700">
-          <CheckIcon className="h-4 w-4" /> Approved
-        </span>
-        {next && (
-          <Button variant="primary" onClick={next.go}>
-            {next.label} →
+      <div className="grid gap-3">
+        <div className="cc-appear flex flex-wrap items-center gap-2">
+          <span className="cc-pop inline-flex min-h-[46px] items-center gap-2 rounded-[13px] bg-violet-50 px-4 text-[15px] font-semibold text-violet-700">
+            <CheckIcon className="h-4 w-4" /> Approved
+          </span>
+          {next && (
+            <Button variant="primary" size="lg" onClick={next.go}>
+              {next.label}
+            </Button>
+          )}
+          <CopyButton getText={getText} />
+          <Button variant="quiet" disabled={busy} onClick={() => actions.setApproved(kind, false)}>
+            Undo approval
           </Button>
-        )}
-        <CopyButton getText={getText} />
-        <Button variant="quiet" disabled={busy} onClick={() => actions.setApproved(kind, false)}>
-          Undo approval
-        </Button>
-      </div>
-      <LessonNote kind={kind} actions={actions} />
+        </div>
+        <LessonNote kind={kind} actions={actions} />
       </div>
     );
   }
 
-  if (working) {
-    return (
-      <div className="mt-4">
-        <Writing what={working === "photos" ? "new photo choice" : "changes"} />
-      </div>
-    );
-  }
+  if (working) return <Writing what={working === "photos" ? "new photo choice" : "changes"} />;
 
   return (
-    <div data-guide="review" className="cc-appear mt-4 space-y-3 rounded-xl border border-stone-200 bg-stone-50 p-3 sm:p-4">
-      <div className="flex items-start justify-between gap-2">
-        <CompanionLine>
-          <b className="font-medium text-violet-700">Happy with this?</b>
-        </CompanionLine>
+    <div data-guide="review" className="cc-appear grid gap-3">
+      {toCheck > 0 && (
+        <p className="cc-rise m-0 text-sm text-stone-700">
+          <a href={`#check-${kind}`} className="font-medium text-violet-700 underline">
+            {toCheck === 1 ? "1 detail" : `${toCheck} details`} to check
+          </a>{" "}
+          before you approve.
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="yes" size="lg" aria-label="Approve" disabled={busy} aria-keyshortcuts={reviewActive ? "A" : undefined} onClick={() => void looksGood()}>
+          Approve
+          {reviewActive && <KeyChip>A</KeyChip>}
+        </Button>
+        <Button
+          size="lg"
+          aria-label="Change"
+          disabled={busy}
+          aria-expanded={changing}
+          aria-keyshortcuts={reviewActive ? "C" : undefined}
+          onClick={() => setChanging(!changing)}
+        >
+          Change
+          {reviewActive && <KeyChip>C</KeyChip>}
+        </Button>
+        <Button variant="quiet" size="lg" aria-label="Skip for now" disabled={busy} aria-keyshortcuts={reviewActive ? "S" : undefined} onClick={skip}>
+          Skip for now
+          {reviewActive && <KeyChip>S</KeyChip>}
+        </Button>
         <Menu
           label="More options for this draft"
           items={[
@@ -711,47 +734,25 @@ function ReviewCard({
           ]}
         />
       </div>
-
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="yes"
-          className="min-h-11"
-          disabled={busy}
-          aria-keyshortcuts={reviewActive ? "P" : undefined}
-          onClick={() => void looksGood()}
-        >
-          {reviewActive && <KeyChip>P</KeyChip>}
-          Looks good
-        </Button>
-        <Button
-          className="min-h-11"
-          disabled={busy}
-          aria-expanded={changing}
-          aria-keyshortcuts={reviewActive ? "X" : undefined}
-          onClick={() => setChanging(!changing)}
-        >
-          {reviewActive && <KeyChip>X</KeyChip>}
-          Change something
-        </Button>
-      </div>
-      {toCheck > 0 && (
-        <p className="cc-rise px-1 text-sm text-stone-700">
-          <a href={`#check-${kind}`} className="font-medium text-violet-700 underline">
-            {toCheck === 1 ? "1 detail" : `${toCheck} details`} to check
-          </a>{" "}
-          before you approve.
-        </p>
-      )}
-      <p className="flex items-center gap-1.5 px-1 text-xs text-stone-500">
-        <MicIcon className="h-3.5 w-3.5" /> Or just say it.
-      </p>
       <UsingLessons project={project} actions={actions} kind={kind} />
 
       {askBox.mounted && (
-        <div className={`${askBox.leaving ? "cc-sink" : "cc-rise"} space-y-2 rounded-md border border-stone-200 bg-surface p-3`}>
-          <label className="block" htmlFor={`why-${kind}`}>
-            <CompanionLine className="text-sm">What should change?</CompanionLine>
+        <div className={`${askBox.leaving ? "cc-sink" : "cc-rise"} grid gap-2.5`}>
+          <label className="cc-mono" htmlFor={`why-${kind}`}>
+            What should change?
           </label>
+          <div className="flex flex-wrap gap-1.5">
+            {QUICK_CHANGES.map((quick) => (
+              <button
+                key={quick}
+                type="button"
+                className="cc-chip"
+                onClick={() => setReason((r) => (r.trim() ? `${r.replace(/\.?\s*$/, ".")} ${quick}.` : `${quick}.`))}
+              >
+                {quick}
+              </button>
+            ))}
+          </div>
           <GrowingTextarea
             id={`why-${kind}`}
             autoFocus
@@ -761,19 +762,7 @@ function ReviewCard({
             maxLength={1000}
             onChange={(event) => setReason(event.target.value)}
           />
-          <div className="flex flex-wrap gap-1.5">
-            {QUICK_CHANGES.map((quick) => (
-              <button
-                key={quick}
-                type="button"
-                className="min-h-11 rounded-md border border-stone-300 bg-surface px-3 text-sm text-stone-700 hover:bg-stone-100 sm:min-h-8 sm:text-xs"
-                onClick={() => setReason((r) => (r.trim() ? `${r.replace(/\.?\s*$/, ".")} ${quick}.` : `${quick}.`))}
-              >
-                {quick}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-2 pt-1">
+          <div className="flex flex-wrap gap-2">
             <Button variant="primary" disabled={busy} onClick={() => void rewriteWriting()}>
               Rewrite the words
             </Button>
@@ -786,6 +775,7 @@ function ReviewCard({
               Cancel
             </Button>
           </div>
+          <p className="cc-hint m-0">Or type or say it in the bar below. You can also just edit the text above.</p>
         </div>
       )}
     </div>
@@ -1103,10 +1093,13 @@ export function StoryCard({ project, actions }: SectionProps) {
 /** The photos chosen for a draft, in order, as a strip. */
 /* -------------------------------------------------------------- carousel */
 
-function CarouselFields({ project, actions }: SectionProps) {
+function CarouselFields({
+  project,
+  actions,
+  part,
+  onPlatform,
+}: SectionProps & { part: DeskPart; onPlatform?: (platform: Platform) => void }) {
   const draft = project.carousel;
-  // The caption reads best in the preview; the box to change it opens on request.
-  const [editingCaption, setEditingCaption] = useState(false);
   if (!draft) return null;
   const setSlides = (slides: { photoId: string | null; caption: string }[]) =>
     actions.edit({ carousel: { slides } }, (next) => {
@@ -1116,47 +1109,38 @@ function CarouselFields({ project, actions }: SectionProps) {
       }
     });
 
-  return (
-    <div className="space-y-4">
+  if (part === "preview") {
+    return (
       <div data-guide="post-preview" data-tip-spot="carousel">
-      <PostPreview
-        caption={draft.postCaption}
-        photoIds={draft.slides.map((s) => s.photoId).filter((id): id is string => !!id)}
-        photoSrc={(id) => thumbUrl(project, id)}
-        author={actions.creatorName ?? "You"}
-      />
-      </div>
-      {!editingCaption && (
-        <Button variant="quiet" onClick={() => setEditingCaption(true)}>
-          <EditIcon /> Edit the caption
-        </Button>
-      )}
-      <Collapsible open={editingCaption}>
-      <Field label="Caption">
-        <GrowingTextarea
-          autoFocus={editingCaption}
-          className={`${inputClass} min-h-32 leading-relaxed`}
-          value={draft.postCaption}
-          maxLength={4000}
-          onChange={(event) => {
-            const postCaption = event.target.value;
-            actions.edit({ carousel: { postCaption } }, (next) => {
-              if (next.carousel) {
-                next.carousel.postCaption = postCaption;
-                next.carousel.approved = false;
-              }
-            });
-          }}
+        <PostPreview
+          caption={draft.postCaption}
+          photoIds={draft.slides.map((s) => s.photoId).filter((id): id is string => !!id)}
+          photoSrc={(id) => thumbUrl(project, id)}
+          author={actions.creatorName ?? "You"}
+          onPlatform={onPlatform}
         />
-      </Field>
-      <div className="mt-1 flex justify-end">
-        <Button variant="quiet" onClick={() => setEditingCaption(false)}>
-          Done editing
-        </Button>
       </div>
-      </Collapsible>
-      <details className="rounded-xl border border-stone-200 bg-surface p-3">
-        <summary className="min-h-8 cursor-pointer text-sm font-medium text-stone-800 sm:min-h-0">
+    );
+  }
+
+  return (
+    <div className="grid gap-4">
+      <TextBox
+        label="Caption"
+        value={draft.postCaption}
+        maxLength={4000}
+        onChange={(postCaption) =>
+          actions.edit({ carousel: { postCaption } }, (next) => {
+            if (next.carousel) {
+              next.carousel.postCaption = postCaption;
+              next.carousel.approved = false;
+            }
+          })
+        }
+      />
+      {draft.concept.trim() && <Why>{draft.concept}</Why>}
+      <details className="cc-more">
+        <summary>
           Edit the slides ({draft.slides.length})
         </summary>
         <div className="mt-3 space-y-3">
@@ -1260,34 +1244,91 @@ function CarouselFields({ project, actions }: SectionProps) {
   );
 }
 
+/* ----------------------------------------------------------------- desk */
+
+/** The review desk has two sides: how the draft will look, and its words with the decision. */
+type DeskPart = "preview" | "edit";
+
+/**
+ * The draft's words in the prototype's text card. It reads with the
+ * companion's marks on flagged words; a tap (or Tab) turns it into a text
+ * box, and leaving the box shows the marks again, re-checked.
+ */
+function TextBox({
+  label,
+  value,
+  maxLength,
+  onChange,
+  clamp = false,
+}: {
+  label: string;
+  value: string;
+  maxLength: number;
+  onChange: (value: string) => void;
+  /** Long text (a blog post): shows the start until opened. */
+  clamp?: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  if (editing) {
+    return (
+      <GrowingTextarea
+        autoFocus
+        aria-label={label}
+        className="cc-text w-full"
+        value={value}
+        maxLength={maxLength}
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={() => setEditing(false)}
+      />
+    );
+  }
+  return (
+    <div
+      role="textbox"
+      tabIndex={0}
+      aria-label={label}
+      aria-multiline="true"
+      aria-readonly="false"
+      className={`cc-text cursor-text whitespace-pre-line ${clamp ? "max-h-[22rem] overflow-hidden [mask-image:linear-gradient(#000_80%,transparent)]" : ""}`}
+      onClick={() => setEditing(true)}
+      onFocus={() => setEditing(true)}
+    >
+      {value.trim() ? <Marked text={value} /> : <span className="text-stone-500">Nothing yet. Tap to write.</span>}
+    </div>
+  );
+}
+
+/** Why the draft is the way it is, beside a small square in your color. */
+function Why({ children }: { children: ReactNode }) {
+  return (
+    <p className="cc-why">
+      <i aria-hidden />
+      <span>{children}</span>
+    </p>
+  );
+}
+
 /* ------------------------------------------------------------------ blog */
 
-function BlogFields({ project, actions }: SectionProps) {
+function BlogFields({ project, actions, part }: SectionProps & { part: DeskPart }) {
   const draft = project.blog;
-  // The post reads best as it will be published; the editor opens on request.
-  const [editing, setEditing] = useState(false);
   if (!draft) return null;
-  const photos = (draft.photoIds ?? [])
-    .filter((id) => project.photos.some((p) => p.id === id))
-    .map((id, i) => ({ src: `/api/projects/${project.id}/photos/${id}`, alt: `Photo ${i + 1}` }));
-  return (
-    <div className="space-y-4">
+  if (part === "preview") {
+    const photos = (draft.photoIds ?? [])
+      .filter((id) => project.photos.some((p) => p.id === id))
+      .map((id, i) => ({ src: `/api/projects/${project.id}/photos/${id}`, alt: `Photo ${i + 1}` }));
+    return (
       <div data-tip-spot="blog">
         <SitePreview title={draft.title} body={draft.body} photos={photos} author={actions.creatorName ?? "You"} />
       </div>
-      <div className="flex flex-wrap gap-2">
-        {!editing && (
-          <Button variant="quiet" onClick={() => setEditing(true)}>
-            <EditIcon /> Edit the post
-          </Button>
-        )}
-        <CopyForWebsite title={draft.title} body={draft.body} />
-      </div>
-      <Collapsible open={editing}>
-      <div className="space-y-4">
-      <Field label="Title">
+    );
+  }
+  return (
+    <div className="grid gap-4">
+      <label className="block">
+        <span className="cc-mono mb-1.5 block">Title</span>
         <input
-          className={`${inputClass} font-medium`}
+          className="cc-text !min-h-0 w-full !py-2.5 font-semibold"
           value={draft.title}
           maxLength={300}
           onChange={(event) => {
@@ -1300,31 +1341,25 @@ function BlogFields({ project, actions }: SectionProps) {
             });
           }}
         />
-      </Field>
-      <Field label="Post text">
-        <GrowingTextarea
-          className={`${inputClass} min-h-72 leading-relaxed`}
-          value={draft.body}
-          maxLength={20000}
-          onChange={(event) => {
-            const body = event.target.value;
-            actions.edit({ blog: { body } }, (next) => {
-              if (next.blog) {
-                next.blog.body = body;
-                next.blog.approved = false;
-              }
-            });
-          }}
-        />
-      </Field>
-      <p className="text-xs text-stone-500">Start a line with ## for a heading, - for a list, and wrap words in **two stars** for bold.</p>
-      <div className="flex justify-end">
-        <Button variant="quiet" onClick={() => setEditing(false)}>
-          Done editing
-        </Button>
+      </label>
+      <TextBox
+        label="Post text"
+        value={draft.body}
+        maxLength={20000}
+        clamp
+        onChange={(body) =>
+          actions.edit({ blog: { body } }, (next) => {
+            if (next.blog) {
+              next.blog.body = body;
+              next.blog.approved = false;
+            }
+          })
+        }
+      />
+      <p className="cc-hint m-0">Start a line with ## for a heading, - for a list, and wrap words in **two stars** for bold.</p>
+      <div>
+        <CopyForWebsite title={draft.title} body={draft.body} />
       </div>
-      </div>
-      </Collapsible>
     </div>
   );
 }
@@ -1522,7 +1557,7 @@ function ReelCover({
   );
 }
 
-function ReelFields({ project, actions }: SectionProps) {
+function ReelFields({ project, actions, part }: SectionProps & { part: DeskPart }) {
   const draft = project.reel;
   // The reel plays as it will look; the script editor opens on request.
   const [editing, setEditing] = useState(false);
@@ -1537,35 +1572,40 @@ function ReelFields({ project, actions }: SectionProps) {
   const setShots = (shots: ReelShot[]) => change({ shots }, (r) => (r.shots = shots));
   const total = draft.shots.reduce((sum, s) => sum + s.seconds, 0);
 
-  return (
-    <div className="space-y-4">
-      <div data-tip-spot="reel" className="space-y-4">
+  if (part === "preview") {
+    return (
+      <div data-tip-spot="reel">
         <TikTokBeats project={project} draft={draft} setShots={setShots} author={actions.creatorName ?? ""} />
-        <div className="space-y-1 rounded-xl border border-stone-200 bg-surface p-3 text-sm">
-          <p className="text-xs font-medium text-stone-500">Caption</p>
-          <p className="whitespace-pre-line text-stone-800">{draft.caption ? <Marked text={draft.caption} /> : "No caption yet."}</p>
-          {draft.music && (
-            <p className="pt-2 text-xs text-stone-600">
-              <span className="font-medium">Sound to look for:</span> {draft.music}
-            </p>
-          )}
-          <label className="flex min-h-9 items-center gap-2 pt-1 text-xs text-stone-700">
-            <input
-              type="checkbox"
-              className="h-4 w-4 accent-[var(--comp-strong)]"
-              checked={!!draft.captions}
-              onChange={(event) => {
-                const captions = event.target.checked;
-                change({ captions }, (r) => (r.captions = captions));
-              }}
-            />
-            Burn the voiceover in as captions
-          </label>
-        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-4">
+      <TextBox label="Caption" value={draft.caption} maxLength={2200} onChange={(caption) => change({ caption }, (r) => (r.caption = caption))} />
+      {draft.hook.trim() && <Why>Opens on “{draft.hook}”, so the first second stops the scroll.</Why>}
+      <div className="grid gap-1 text-sm">
+        {draft.music && (
+          <p className="m-0 text-stone-600">
+            <span className="font-medium text-stone-800">Sound to look for:</span> {draft.music}
+          </p>
+        )}
+        <label className="flex min-h-9 items-center gap-2 text-stone-700">
+          <input
+            type="checkbox"
+            className="h-4 w-4 accent-[var(--comp-strong)]"
+            checked={!!draft.captions}
+            onChange={(event) => {
+              const captions = event.target.checked;
+              change({ captions }, (r) => (r.captions = captions));
+            }}
+          />
+          Burn the voiceover in as captions
+        </label>
       </div>
       <ReelCover project={project} draft={draft} change={change} />
       {!editing && (
-        <Button variant="quiet" onClick={() => setEditing(true)}>
+        <Button variant="quiet" className="justify-self-start" onClick={() => setEditing(true)}>
           <EditIcon /> Edit the script
         </Button>
       )}
@@ -1582,8 +1622,8 @@ function ReelFields({ project, actions }: SectionProps) {
           }}
         />
       </Field>
-      <details className="rounded-xl border border-stone-200 bg-surface p-3">
-        <summary className="min-h-8 cursor-pointer text-sm font-medium text-stone-800 sm:min-h-0">
+      <details className="cc-more">
+        <summary>
           Edit the shots ({draft.shots.length}, about {Math.round(total)} seconds)
         </summary>
         <ol className="mt-3 space-y-3">
@@ -1741,17 +1781,6 @@ function ReelFields({ project, actions }: SectionProps) {
           }}
         />
       </Field>
-      <Field label="Caption">
-        <GrowingTextarea
-          className={`${inputClass} min-h-24 leading-relaxed`}
-          value={draft.caption}
-          maxLength={2200}
-          onChange={(event) => {
-            const caption = event.target.value;
-            change({ caption }, (r) => (r.caption = caption));
-          }}
-        />
-      </Field>
       <div className="flex justify-end">
         <Button variant="quiet" onClick={() => setEditing(false)}>
           Done editing
@@ -1770,9 +1799,11 @@ function DraftBody({
   actions,
   kind,
   onChoose,
-}: SectionProps & { kind: OutputKind; onChoose?: (kind: OutputKind) => void }) {
+  onSkip,
+}: SectionProps & { kind: OutputKind; onChoose?: (kind: OutputKind) => void; onSkip: () => void }) {
   const draft = project[kind];
   const [suggesting, setSuggesting] = useState(false);
+  const [platform, setPlatform] = useState<Platform>("instagram");
   const tab = DRAFT_TABS.find((t) => t.kind === kind)!;
   const checkText = useMemo(() => checkTextOf(project, kind), [project, kind]);
   const flags = useMemo(() => (checkText ? findUnconfirmedInProject(project, checkText) : []), [project, checkText]);
@@ -1780,10 +1811,12 @@ function DraftBody({
   if (actions.busy === `generate:${kind}`) return <Writing what={tab.noun} />;
   if (!draft) {
     return (
-      <div className="space-y-3">
-        <Hint>Not written yet.</Hint>
+      <div className="grid justify-items-start gap-3">
+        <span className="cc-mono">{tab.noun}</span>
+        <h2 className="cc-edit-h">Not written yet</h2>
         <Button
           variant="primary"
+          size="lg"
           disabled={actions.busy !== null || !hasMaterial(project) || (kind !== "blog" && project.photos.length === 0)}
           onClick={() => actions.generate(kind)}
         >
@@ -1795,60 +1828,122 @@ function DraftBody({
   }
   const getText = () =>
     kind === "carousel" ? carouselToText(project) : kind === "reel" ? reelToText(project) : blogToMarkdown(project);
+  const slides = project.carousel?.slides.filter((s) => s.photoId).length ?? 0;
+  const label =
+    kind === "carousel"
+      ? `${PLATFORM_RULES[platform].name} ${slides > 1 && PLATFORM_RULES[platform].maxPhotos > 1 ? "carousel" : "post"}`
+      : kind === "blog"
+        ? "Blog post"
+        : "TikTok";
+  const title = kind === "carousel" ? "The post" : kind === "blog" ? "The blog" : "The TikTok";
   return (
-    <div className="cc-appear">
-      <StaleNotice project={project} actions={actions} kind={kind} />
-      {kind === "carousel" ? (
-        <CarouselFields project={project} actions={actions} />
-      ) : kind === "reel" ? (
-        <ReelFields project={project} actions={actions} />
-      ) : (
-        <BlogFields project={project} actions={actions} />
-      )}
-      <UnconfirmedList project={project} actions={actions} flags={flags} source={checkText} id={`check-${kind}`} />
-      <ReviewCard
-        project={project}
-        actions={actions}
-        kind={kind}
-        onMore={() => setSuggesting(true)}
-        getText={getText}
-        next={nextStep(project, kind, onChoose)}
-        toCheck={flags.length}
-      />
-      {/* The post kit is the reward for approving: it comes after, not before. */}
-      <Collapsible open={kind === "carousel" && !!draft.approved}>
-        {kind === "carousel" && draft.approved && (
-          <div className="mt-4" data-guide="post-kit">
-            <PhoneHandoff projectId={project.id} />
-          </div>
+    <div className="cc-appear cc-desk">
+      <div className="min-w-0">
+        {kind === "carousel" ? (
+          <CarouselFields project={project} actions={actions} part="preview" onPlatform={setPlatform} />
+        ) : kind === "reel" ? (
+          <ReelFields project={project} actions={actions} part="preview" />
+        ) : (
+          <BlogFields project={project} actions={actions} part="preview" />
         )}
-      </Collapsible>
-      <Collapsible open={suggesting}>
-        <FeedbackPanel project={project} actions={actions} kind={kind} open onOpenChange={setSuggesting} />
-      </Collapsible>
+      </div>
+      <div className="grid min-w-0 content-start gap-4">
+        <div>
+          <span className="cc-mono">{label}</span>
+          <h2 className="cc-edit-h">{title}</h2>
+        </div>
+        <StaleNotice project={project} actions={actions} kind={kind} />
+        {kind === "carousel" ? (
+          <CarouselFields project={project} actions={actions} part="edit" />
+        ) : kind === "reel" ? (
+          <ReelFields project={project} actions={actions} part="edit" />
+        ) : (
+          <BlogFields project={project} actions={actions} part="edit" />
+        )}
+        <UnconfirmedList project={project} actions={actions} flags={flags} source={checkText} id={`check-${kind}`} />
+        <ReviewCard
+          project={project}
+          actions={actions}
+          kind={kind}
+          onMore={() => setSuggesting(true)}
+          getText={getText}
+          next={nextStep(project, kind, onChoose)}
+          skip={onSkip}
+          toCheck={flags.length}
+        />
+        {/* The post kit is the reward for approving: it comes after, not before. */}
+        <Collapsible open={kind === "carousel" && !!draft.approved}>
+          {kind === "carousel" && draft.approved && (
+            <div data-guide="post-kit">
+              <PhoneHandoff projectId={project.id} />
+            </div>
+          )}
+        </Collapsible>
+        <Collapsible open={suggesting}>
+          <FeedbackPanel project={project} actions={actions} kind={kind} open onOpenChange={setSuggesting} />
+        </Collapsible>
+      </div>
     </div>
   );
 }
 
-/**
- * The drafts, one tab each, with a dot for where each one stands. Locked
- * until the story is approved, since they are written from it.
- */
 /** The tab to show when the photographer has not chosen one: the first draft waiting for them. */
 export function defaultTab(project: Project): OutputKind {
   return DRAFT_TABS.find((t) => statusOf(project, t.kind) === "review")?.kind ?? "carousel";
 }
 
+/**
+ * Where you are among the drafts, as in the prototype: "1 of 3" and a
+ * square for each (approved in the companion's color, the one on screen in
+ * ink). Each square opens its draft.
+ */
+export function DraftProgress({ project, active, onChoose }: { project: Project; active: OutputKind; onChoose: (kind: OutputKind) => void }) {
+  const index = DRAFT_TABS.findIndex((t) => t.kind === active);
+  return (
+    <div className="cc-prog" role="tablist" aria-label={`Draft ${index + 1} of ${DRAFT_TABS.length}`}>
+      <span className="cc-mono" aria-hidden>
+        {index + 1} of {DRAFT_TABS.length}
+      </span>
+      <span className="cc-prog-sq">
+        {DRAFT_TABS.map(({ kind, label }) => {
+          const status = statusOf(project, kind);
+          return (
+            <button
+              key={kind}
+              type="button"
+              role="tab"
+              aria-selected={kind === active}
+              aria-controls="draft-desk"
+              title={label}
+              data-state={kind === active ? "now" : status === "approved" ? "ok" : status}
+              onClick={() => startTransition(() => onChoose(kind))}
+            >
+              <span className="sr-only">
+                {label}
+                {status === "approved" ? " (approved)" : status === "review" ? " (waiting for you)" : " (not written yet)"}
+              </span>
+            </button>
+          );
+        })}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The draft on screen: its preview on the left and its words and the
+ * decision on the right (stacked on phones). Which draft is chosen with
+ * DraftProgress in the page header.
+ */
 export function DraftTabs({
   project,
   actions,
   chosen,
   onChoose,
-}: SectionProps & { chosen: OutputKind | null; onChoose: (kind: OutputKind) => void }) {
+  onDone,
+}: SectionProps & { chosen: OutputKind | null; onChoose: (kind: OutputKind) => void; onDone: () => void }) {
   const active = chosen ?? defaultTab(project);
   const setChosen = onChoose;
-  const tabList = useRef<HTMLDivElement>(null);
-  const pill = useRef<HTMLSpanElement>(null);
   // Approving keeps this draft on screen, with a button to the next one,
   // rather than jumping to whichever draft is waiting.
   const stayHere: WorkspaceActions = {
@@ -1858,77 +1953,29 @@ export function DraftTabs({
       await actions.setApproved(kind, approved);
     },
   };
-
-  // The highlight sits under the chosen tab and glides when you switch. It
-  // jumps into place the first time, so nothing moves when the page opens.
-  useLayoutEffect(() => {
-    const list = tabList.current;
-    const highlight = pill.current;
-    if (!list || !highlight) return;
-    const place = () => {
-      const tab = list.querySelector<HTMLElement>(`[data-kind="${active}"]`);
-      if (!tab) return;
-      highlight.style.width = `${tab.offsetWidth}px`;
-      highlight.style.transform = `translateX(${tab.offsetLeft}px)`;
-    };
-    place();
-    const glide = setTimeout(() => highlight.setAttribute("data-glide", ""), 50);
-    window.addEventListener("resize", place);
-    return () => {
-      clearTimeout(glide);
-      window.removeEventListener("resize", place);
-    };
-  }, [active]);
+  // Skip for now: the next draft along that is still waiting, else back to the list.
+  const skip = () => {
+    const from = DRAFT_TABS.findIndex((t) => t.kind === active);
+    const order = [...DRAFT_TABS.slice(from + 1), ...DRAFT_TABS.slice(0, from)];
+    const waiting = order.find((t) => statusOf(project, t.kind) === "review");
+    if (waiting) startTransition(() => setChosen(waiting.kind));
+    else onDone();
+  };
 
   return (
-    <section className="glass rounded-2xl p-3 sm:p-4" aria-label="Drafts">
-      <div ref={tabList} role="tablist" aria-label="Drafts" className="relative flex gap-1">
-        <span
-          ref={pill}
-          aria-hidden
-          className="absolute top-0 bottom-0 left-0 rounded-md bg-violet-50"
-          style={{ width: 0 }}
-        />
-        {DRAFT_TABS.map(({ kind, label, Icon }) => {
-          const selected = kind === active;
-          const status = statusOf(project, kind);
-          return (
-            <button
-              key={kind}
-              type="button"
-              role="tab"
-              data-kind={kind}
-              aria-selected={selected}
-              aria-controls={`panel-${kind}`}
-              onClick={() => startTransition(() => setChosen(kind))}
-              className={`relative inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm transition-colors duration-500 disabled:opacity-50 sm:min-h-9 ${
-                selected ? "font-semibold text-violet-700" : "font-medium text-stone-600 hover:bg-stone-100"
-              }`}
-            >
-              <Icon className="h-[17px] w-[17px]" />
-              {label}
-              {status === "approved" && <CheckIcon className="cc-pop h-3.5 w-3.5 text-violet-600" />}
-              <span className="sr-only">
-                {status === "approved" ? " (approved)" : status === "review" ? " (waiting for you)" : " (not written yet)"}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div id={`panel-${active}`} role="tabpanel" className="cc-rise mt-3 px-1 pb-1">
-        {/* The old draft fades out as the new one slides in after the highlight. */}
-        <ViewTransition key={active} enter="cc-pane" exit="cc-pane" default="none">
-          <div>
-            <DraftBody
-              project={project}
-              actions={stayHere}
-              kind={active}
-              onChoose={(kind) => startTransition(() => setChosen(kind))}
-            />
-          </div>
-        </ViewTransition>
-      </div>
+    <section id="draft-desk" role="tabpanel" aria-label={DRAFT_TABS.find((t) => t.kind === active)?.label} className="mt-6">
+      {/* The old draft fades out as the new one slides in. */}
+      <ViewTransition key={active} enter="cc-pane" exit="cc-pane" default="none">
+        <div>
+          <DraftBody
+            project={project}
+            actions={stayHere}
+            kind={active}
+            onChoose={(kind) => startTransition(() => setChosen(kind))}
+            onSkip={skip}
+          />
+        </div>
+      </ViewTransition>
     </section>
   );
 }

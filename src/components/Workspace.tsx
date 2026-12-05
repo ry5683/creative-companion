@@ -7,15 +7,16 @@ import { ApiError, api, jsonRequest } from "@/lib/client";
 import { BACKGROUND_HEADER, reportActivity } from "@/lib/idle";
 import { blogToMarkdown, carouselToText, checkTextOf, hasMaterial, isEdited, reelToText } from "@/lib/drafts";
 import type { Creator, DraftKind, NoteTranscription, Preference, Project, ReelShot } from "@/lib/types";
-import { ChevronLeftIcon, DeleteIcon, EditIcon, FollowIcon, PhotoStackIcon, TimelineIcon } from "./icons";
-import { FramedSteps, LearningMark, Menu } from "./brand";
+import { DeleteIcon, EditIcon, FollowIcon, PhotoStackIcon, TimelineIcon } from "./icons";
+import { Menu } from "./brand";
+import { SourceBadge } from "./ReviewList";
 import { companionHold, companionPet, companionReact } from "@/lib/companion/store";
 import { describeCommand, parseAction, parseCommand, parseNaming, replaceOnce, type Action } from "@/lib/commands";
 import { findUnconfirmedInProject } from "@/lib/verify";
 import { SHOW_QR_EVENT } from "./PhoneHandoff";
 import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
 import { verdicts } from "@/lib/components";
-import { DraftTabs, ExportBar, StartCard, StoryCard, SuggestedDetails, uploadPhotos, decide, defaultTab, type Decision, type OutputKind } from "./sections";
+import { DraftProgress, DraftTabs, ExportBar, StartCard, StoryCard, SuggestedDetails, uploadPhotos, decide, defaultTab, type Decision, type OutputKind } from "./sections";
 import { activeSession, sessionState } from "@/lib/sessionView";
 import { VoiceCommands } from "./VoiceContext";
 import { Hint } from "./ui";
@@ -873,27 +874,55 @@ export function Workspace() {
   const sheetOpen = sheet ?? false;
 
   return (
-    <div ref={root} className="cc-loaded space-y-3 sm:space-y-4">
-      <header className="glass rounded-2xl p-3 sm:p-4">
-        <div className="flex items-center justify-between gap-2 text-sm">
-          <Link
-            href="/"
-            transitionTypes={BACK}
-            className="inline-flex min-h-11 items-center gap-1 rounded-md pr-2 font-medium text-stone-600 hover:text-stone-900 sm:min-h-8"
-          >
-            <ChevronLeftIcon /> Shoots
+    <div ref={root} className="cc-loaded grid gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-3.5">
+        <div className="min-w-0 flex-1">
+          <Link href="/review" transitionTypes={BACK} className="cc-back">
+            ← Review
           </Link>
-          <span className="flex items-center gap-2">
+          <label className="block">
+            <span className="sr-only">Shoot name</span>
+            <input
+              ref={nameInput}
+              className="cc-h !mb-1 !mt-1.5 w-full rounded-[10px] border border-transparent bg-transparent hover:border-stone-200 focus:border-stone-900 focus:outline-none"
+              value={project.name}
+              maxLength={120}
+              onChange={(event) => {
+                const name = event.target.value;
+                if (name.trim()) {
+                  edit({ name }, (draft) => {
+                    draft.name = name;
+                  });
+                } else {
+                  setProject({ ...project, name });
+                }
+              }}
+            />
+          </label>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="inline-flex items-center gap-[7px]">
+              <SourceBadge source={sourceOf(project)} />
+              <span className="cc-mono">
+                {sourceOf(project) === "upload" ? "Uploaded" : "Exported"} {agoLabel(project.sessions?.at(-1)?.updatedAt ?? project.createdAt)} ·{" "}
+                {project.photos.length} {project.photos.length === 1 ? "photo" : "photos"}
+              </span>
+            </span>
+            {suggestionCount > 0 && (
+              <button type="button" className="cc-mono !text-violet-700 underline underline-offset-2" onClick={() => setLogOpen(true)}>
+                Suggestions ({suggestionCount})
+              </button>
+            )}
+            <button type="button" data-guide="add-photos" onClick={() => setSheet(true)} className="cc-mono underline underline-offset-2 hover:!text-stone-900">
+              Photos and notes
+            </button>
             <span
               key={saveState}
               aria-live="polite"
-              className={`cc-appear-now ${saveState === "failed" ? "font-medium text-red-700" : "text-xs text-stone-500"}`}
+              className={`cc-appear-now ${saveState === "failed" ? "text-sm font-medium text-red-700" : "cc-mono"}`}
             >
-              {saveState === "saved" && "Saved"}
               {saveState === "saving" && "Saving…"}
               {saveState === "failed" && "Not saved"}
             </span>
-            <LearningMark preferences={preferences} href={`/learning?creator=${creator?.id ?? "studio"}`} />
             <Menu
               label="More options for this shoot"
               items={[
@@ -902,55 +931,25 @@ export function Workspace() {
                 { label: "Delete shoot", icon: <DeleteIcon />, danger: true, separated: true, onSelect: () => void deleteShoot() },
               ]}
             />
-          </span>
+            {creator && (creator.fictional || creator.id !== "studio") && (
+              <span className="cc-rise text-xs text-stone-500">
+                {creator.name}
+                {creator.fictional ? " (fictional)" : ""}
+              </span>
+            )}
+          </div>
         </div>
-        <label className="mt-2 block">
-          <span className="sr-only">Shoot name</span>
-          <input
-            ref={nameInput}
-            className="w-full rounded-md border border-transparent bg-transparent px-2 py-1 text-xl font-medium tracking-tight text-stone-900 hover:border-stone-200 focus:border-violet-600 focus:bg-surface"
-            value={project.name}
-            maxLength={120}
-            onChange={(event) => {
-              const name = event.target.value;
-              if (name.trim()) {
-                edit({ name }, (draft) => {
-                  draft.name = name;
-                });
-              } else {
-                setProject({ ...project, name });
-              }
-            }}
-          />
-        </label>
-        <div className="mt-2 px-1">
-          <FramedSteps project={project} />
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2 px-1">
-          <button
-            type="button"
-            data-guide="add-photos"
-            onClick={() => setSheet(true)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-md border border-stone-200 bg-surface px-3 text-sm font-medium text-stone-800 hover:bg-surface sm:min-h-9"
-          >
-            <PhotoStackIcon />
-            Photos and notes
-          </button>
-          {creator && (creator.fictional || creator.id !== "studio") && (
-            <span className="cc-rise text-xs text-stone-500">
-              {creator.name}
-              {creator.fictional ? " (fictional)" : ""}
-            </span>
-          )}
-        </div>
-        {provider === "mock" && (
-          <p className="cc-rise mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            <strong>Demo mode.</strong> No AI key is configured, so drafts come from a built-in placeholder writer
-            that only rearranges what you typed. Add <code>ANTHROPIC_API_KEY</code> to <code>.env.local</code> and
-            restart for real drafts.
-          </p>
+        {(project.carousel || project.blog || project.reel) && (
+          <DraftProgress project={project} active={tab ?? defaultTab(project)} onChoose={setTab} />
         )}
       </header>
+      {provider === "mock" && (
+        <p className="cc-rise cc-hint m-0">
+          <strong>Demo mode.</strong> No AI key is configured, so drafts come from a built-in placeholder writer that
+          only rearranges what you typed. Add <code>ANTHROPIC_API_KEY</code> to <code>.env.local</code> and restart for
+          real drafts.
+        </p>
+      )}
 
       {errorBox.mounted && shownError && (
         <div
@@ -972,19 +971,14 @@ export function Workspace() {
           <CompanionTipCard source={warnTipSource(project.id)} />
           <CompanionTipCard source={draftTipSource(project.id)} />
           <CompanionTipCard source={toneTipSource(project.id)} />
-          {suggestionCount > 0 && (
-            <div className="-mb-2 flex justify-end px-1">
-              <button type="button" className="text-xs font-medium text-stone-500 hover:text-stone-800 hover:underline" onClick={() => setLogOpen(true)}>
-                Suggestions ({suggestionCount})
-              </button>
-            </div>
-          )}
           <SuggestionsLog open={logOpen} onClose={() => setLogOpen(false)} project={project} edit={edit} latest={latest} onShow={setTab} busy={busy !== null} />
-          <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} />
+          <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} onDone={() => router.push("/review", { transitionTypes: BACK })} />
           <StoryCard project={project} actions={actions} />
         </TipMarksContext>
       ) : (
-        <StartCard project={project} actions={actions} onOpenSheet={() => setSheet(true)} onError={setError} />
+        <div className="max-w-2xl">
+          <StartCard project={project} actions={actions} onOpenSheet={() => setSheet(true)} onError={setError} />
+        </div>
       )}
       <ExportBar project={project} actions={actions} />
 
@@ -1062,4 +1056,19 @@ function LightroomBanner({ project }: { project: Project }) {
       </div>
     </section>
   );
+}
+
+/** Where the shoot came from: the editing app of its latest session, or uploaded in the browser. */
+function sourceOf(project: Project): "lightroom" | "resolve" | "upload" {
+  const last = project.sessions?.at(-1);
+  return last ? (last.source ?? "lightroom") : "upload";
+}
+
+/** "just now", "12 min ago", "3 hours ago", "on Dec 2". */
+function agoLabel(iso: string): string {
+  const minutes = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (!Number.isFinite(minutes) || minutes < 2) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 24 * 60) return `${Math.round(minutes / 60)} ${Math.round(minutes / 60) === 1 ? "hour" : "hours"} ago`;
+  return `on ${new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" })}`;
 }
