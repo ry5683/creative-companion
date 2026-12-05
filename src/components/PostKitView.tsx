@@ -129,7 +129,7 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
   if (loaded.state !== "ready") {
     return (
       <div className="cc-rise space-y-2">
-        <h1 className="text-2xl font-medium tracking-tight text-stone-900">
+        <h1 className="font-display text-[28px] font-bold leading-[1.1] tracking-[-0.03em] text-[var(--ink)]">
           {loaded.state === "expired" ? "This post kit has expired" : "This post kit can't be opened"}
         </h1>
         <p className="text-sm text-stone-600">
@@ -162,7 +162,7 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
     <div className="cc-rise space-y-5">
       <div>
         <p className="text-xs font-medium uppercase tracking-wide text-violet-700">Post kit</p>
-        <h1 className="mt-1 text-2xl font-medium tracking-tight text-stone-900">{kit.name}</h1>
+        <h1 className="mt-1 font-display text-[28px] font-bold leading-[1.1] tracking-[-0.03em] text-[var(--ink)]">{kit.name}</h1>
       </div>
 
       {kit.photos.length > 0 && (
@@ -225,7 +225,7 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
       </div>
 
       <div className="space-y-2">
-        <h2 className="text-sm font-medium text-stone-900">Caption</h2>
+        <h2 className="text-sm font-semibold text-[var(--ink)]">Caption</h2>
         <p className="select-all whitespace-pre-line rounded-xl border border-stone-200 bg-surface p-3 text-[15px] leading-relaxed text-stone-900">
           {kit.caption}
         </p>
@@ -236,7 +236,7 @@ export function PostKitView({ k, t, project, storageUrl }: { k: string | null; t
 
       {textOnly.length > 0 && (
         <div className="space-y-2">
-          <h2 className="text-sm font-medium text-stone-900">Post the caption elsewhere</h2>
+          <h2 className="text-sm font-semibold text-[var(--ink)]">Post the caption elsewhere</h2>
           <div className="flex flex-wrap gap-2">
             {textOnly.map((platform) => (
               <a
@@ -312,8 +312,8 @@ function ReelKit({ reel }: { reel: NonNullable<PostKit["reel"]> }) {
   }, [reel.photos]);
   const shareable = !!files && typeof navigator.canShare === "function" && navigator.canShare({ files });
   return (
-    <section className="space-y-3 border-t border-stone-200 pt-5" aria-label="Your reel">
-      <h2 className="text-lg font-medium text-stone-900">Your reel</h2>
+    <section className="space-y-3 border-t border-stone-200 pt-5" aria-label="Your TikTok">
+      <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]">Your TikTok</h2>
       {reel.photos.length > 0 && (
         <ol className="grid grid-cols-4 gap-1.5" aria-label="Photos, in shot order">
           {reel.photos.map((url, index) => (
@@ -417,7 +417,7 @@ function BlogKit({ blog }: { blog: NonNullable<PostKit["blog"]> }) {
   const text = blogPlain(blog.title, blog.body);
   return (
     <section className="space-y-3 border-t border-stone-200 pt-5" aria-label="Your blog post">
-      <h2 className="text-lg font-medium text-stone-900">Your blog post</h2>
+      <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]">Your blog post</h2>
       <CopyLine label="Copy the blog post" text={text} />
       <p className="max-h-48 select-all overflow-y-auto whitespace-pre-line rounded-xl border border-stone-200 bg-surface p-3 text-sm leading-relaxed text-stone-800">
         {text}

@@ -60,9 +60,18 @@ function CurrentNavLinks({ ready }: { ready: boolean }) {
   return <NavLinks path={path} waiting={useWaiting(ready, path)} />;
 }
 
-/** How many shoots have posts waiting, checked again on each page. */
+/** Sent when a shoot's posts are approved or unapproved, so the Review count catches up without a page change. */
+export const SHOOTS_CHANGED = "cc-shoots-changed";
+
+/** How many shoots have posts waiting, checked again on each page and when a shoot changes. */
 function useWaiting(ready: boolean, path: string): number {
   const [waiting, setWaiting] = useState(0);
+  const [changed, setChanged] = useState(0);
+  useEffect(() => {
+    const bump = () => setChanged((n) => n + 1);
+    window.addEventListener(SHOOTS_CHANGED, bump);
+    return () => window.removeEventListener(SHOOTS_CHANGED, bump);
+  }, []);
   useEffect(() => {
     if (!ready || path.startsWith("/sign-in") || path.startsWith("/kit")) return;
     let live = true;
@@ -74,7 +83,7 @@ function useWaiting(ready: boolean, path: string): number {
     return () => {
       live = false;
     };
-  }, [ready, path]);
+  }, [ready, path, changed]);
   return waiting;
 }
 
@@ -169,7 +178,7 @@ export function AccountBar() {
                 { label: "Settings", icon: <SettingsIcon />, href: "/settings", separated: true },
                 { label: "Approved posts", icon: <AccountIcon />, href: "/approved" },
                 { label: "Brand voice", icon: <BrandVoiceIcon />, href: "/studio" },
-                { label: "What it has learned", icon: <LearnIcon />, href: "/learning" },
+                { label: "What I've learned", icon: <LearnIcon />, href: "/learning" },
                 { label: "Privacy", icon: <PrivacyIcon />, href: "/privacy" },
                 {
                   label: "Answer out loud",

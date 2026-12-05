@@ -81,11 +81,11 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    <section id={id} data-guide={guide} className="glass scroll-mt-24 rounded-2xl p-4 sm:p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-3 text-base font-medium text-stone-900">
+    <section id={id} data-guide={guide} className="cc-card scroll-mt-24 !block">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="m-0 flex items-center gap-3 font-display text-[17px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)]">
           {step !== undefined && (
-            <span className="flex h-6 w-6 items-center justify-center rounded-sm border border-stone-300 text-xs text-stone-700">
+            <span className="grid h-7 w-7 place-items-center rounded-[9px] bg-[var(--raised)] font-mono text-xs font-semibold text-[var(--ink)]">
               {step}
             </span>
           )}

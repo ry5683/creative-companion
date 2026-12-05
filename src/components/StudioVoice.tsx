@@ -166,7 +166,7 @@ export function StudioVoice() {
         {error}
       </p>
     ) : (
-      <p className="cc-rise text-stone-600">Loading…</p>
+      <p className="cc-rise cc-sub">Loading…</p>
     );
   }
 
@@ -178,23 +178,22 @@ export function StudioVoice() {
 
   return (
     <div className="cc-loaded space-y-6">
-      <header className="space-y-2">
-        <div className="flex items-center justify-between text-sm">
-          <Link href="/" transitionTypes={BACK} className="text-stone-600 hover:underline">
-            ← Shoots
+      <header>
+        <div className="flex items-center justify-between gap-3">
+          <Link href={creatorId === "studio" ? "/learning" : `/learning?creator=${encodeURIComponent(creatorId)}`} transitionTypes={BACK} className="cc-back">
+            ← What I&apos;ve learned
           </Link>
-          <span aria-live="polite" className={saveState === "failed" ? "font-medium text-red-700" : "text-stone-500"}>
+          <span aria-live="polite" className={saveState === "failed" ? "text-sm font-medium text-red-700" : "cc-mono"}>
             {saveState === "saved" && "Saved"}
             {saveState === "saving" && "Saving…"}
             {saveState === "failed" && "Not saved"}
           </span>
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight text-stone-900">Brand voice</h1>
-        {creatorName && creatorId !== "studio" && <p className="text-sm text-stone-600">For {creatorName}</p>}
-        <p className="text-stone-600">
-          Optional. Show it how you write, and new posts follow your style.
-        </p>
-        <p className="text-sm font-medium text-stone-800" data-voice-status={voice.approved ? "on" : "off"}>
+        <h1 className="cc-h mb-1">Brand voice</h1>
+        {creatorName && creatorId !== "studio" && <p className="cc-mono mb-1">For {creatorName}</p>}
+        <p className="cc-sub">Optional. Show it how you write, and new posts follow your style.</p>
+        <p className="cc-why mt-2.5" data-voice-status={voice.approved ? "on" : "off"}>
+          <i aria-hidden />
           {voice.approved
             ? "New drafts are being written in this voice."
             : profile

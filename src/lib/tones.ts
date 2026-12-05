@@ -357,7 +357,15 @@ export function rulesIn(text: string): string[] {
   const out: string[] = [];
   const t = text.replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
   for (const m of t.matchAll(/\b(?:never|don'?t|do not|please don'?t|stop)\s+(?:ever\s+)?(?:use|say|write)\s+(?:the\s+word\s+|the\s+phrase\s+)?"?([a-z][\w' -]{1,30}?)"?(?=[.,!?;\n]|$|\s+(?:again|anymore|please))/gi)) {
-    out.push(`Never use "${m[1].trim()}".`);
+    // Exclamation marks, emoji and hashtags ("don't use emoji or hashtags") have their own rules, so no "Never use" copy.
+    const what = m[1].trim();
+    if (/^(?:(?:exclamation (?:marks?|points?)|emojis?|hashtags?)(?:\s*,\s*|\s+(?:or|and)\s+|$))+$/i.test(what)) {
+      if (/exclamation/i.test(what)) out.push("No exclamation marks.");
+      if (/emoji/i.test(what)) out.push("No emoji.");
+      if (/hashtag/i.test(what)) out.push("No hashtags.");
+      continue;
+    }
+    out.push(`Never use "${what}".`);
   }
   if (/\bno exclamation (?:marks|points)\b|\b(?:never|don'?t) use exclamation/i.test(t)) out.push("No exclamation marks.");
   if (/\bno emoj(?:i|is)\b|\b(?:never|don'?t) use emoj/i.test(t)) out.push("No emoji.");

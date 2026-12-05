@@ -11,8 +11,8 @@ import { PageMotion } from "@/components/PageMotion";
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-8">
-      <h2 className="text-lg font-semibold text-stone-900">{title}</h2>
-      <div className="mt-2 space-y-2 text-sm leading-6 text-stone-700">{children}</div>
+      <h2 className="font-display text-[19px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)]">{title}</h2>
+      <div className="mt-2 space-y-2 text-[15px] leading-relaxed text-[var(--ink)]">{children}</div>
     </section>
   );
 }
@@ -20,13 +20,13 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export default function Privacy() {
   return (
     <PageMotion>
-    <main className="mx-auto max-w-2xl px-4 py-6 sm:py-10">
-      <div className="glass rounded-3xl p-5 sm:p-8">
-      <Link href="/" transitionTypes={["nav-back"]} className="text-sm text-stone-500 underline">
-        Back to your projects
+    <main className="cc-main">
+      <div className="mx-auto max-w-2xl">
+      <Link href="/" transitionTypes={["nav-back"]} className="cc-back">
+        ← Home
       </Link>
-      <h1 className="mt-4 text-3xl font-semibold tracking-tight text-stone-900">How your data is handled</h1>
-      <p className="mt-2 text-sm text-stone-600">
+      <h1 className="cc-h">How your data is handled</h1>
+      <p className="cc-sub">
         Creative Companion is in a small, invite-only trial. This page explains what happens to the shoots you add.
         Updated 25 November 2026.
       </p>

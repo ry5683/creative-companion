@@ -21,6 +21,8 @@ import { activeSession, sessionState } from "@/lib/sessionView";
 import { VoiceCommands } from "./VoiceContext";
 import { Hint } from "./ui";
 import { ShootSheet } from "./ShootSheet";
+import { AllDone } from "./AllDone";
+import { SHOOTS_CHANGED } from "./AccountBar";
 import { BACK } from "./PageMotion";
 import { usePresence } from "./usePresence";
 import { CompanionTipCard } from "./companion/CompanionTipCard";
@@ -247,6 +249,13 @@ export function Workspace() {
   const [tab, setTab] = useState<OutputKind | null>(null);
   /** The log of what he suggested on this shoot. */
   const [logOpen, setLogOpen] = useState(false);
+  /** The All done screen, once the last post is approved during this visit (with how long the review took). */
+  const [finished, setFinished] = useState<{ id: string; tookMs: number } | null>(null);
+  /** When this shoot was opened (again whenever the page moves to another shoot). */
+  const openedAt = useRef(0);
+  useEffect(() => {
+    openedAt.current = Date.now();
+  }, [id]);
   const suggestionCount = useSuggestionCount(id);
   /** A command that was heard, shown with a moment to undo before it acts. */
   const [heard, setHeardState] = useState<{ text: string; line: string; run: (() => Promise<void>) | null; key: number } | null>(null);
@@ -586,9 +595,13 @@ export function Workspace() {
         api<{ project: Project }>(`/api/projects/${id}`, jsonRequest("PATCH", { [kind]: { approved } })),
       );
       setLessons((current) => ({ ...current, [kind]: undefined }));
+      if (ok) window.dispatchEvent(new Event(SHOOTS_CHANGED));
       if (ok && approved) {
         // Everything approved: the pair rushes to center stage (Lively), or he celebrates in the bar.
-        if (allApproved(latest.current)) companionReact("joy", "stage");
+        if (allApproved(latest.current)) {
+          setFinished({ id, tookMs: Date.now() - openedAt.current });
+          companionReact("joy", "stage");
+        }
         else {
           companionReact("nod");
           // Sometimes a heart, when he has room.
@@ -641,6 +654,7 @@ export function Workspace() {
     );
   }
   if (!project) return <Hint>Loading…</Hint>;
+  const showDone = finished?.id === project.id && allApproved(project);
 
   const actions: WorkspaceActions = {
     edit,
@@ -875,112 +889,118 @@ export function Workspace() {
 
   return (
     <div ref={root} className="cc-loaded grid gap-4">
-      <header className="flex flex-wrap items-end justify-between gap-3.5">
-        <div className="min-w-0 flex-1">
-          <Link href="/review" transitionTypes={BACK} className="cc-back">
-            ← Review
-          </Link>
-          <label className="block">
-            <span className="sr-only">Shoot name</span>
-            <input
-              ref={nameInput}
-              className="cc-h !mb-1 !mt-1.5 w-full rounded-[10px] border border-transparent bg-transparent hover:border-stone-200 focus:border-stone-900 focus:outline-none"
-              value={project.name}
-              maxLength={120}
-              onChange={(event) => {
-                const name = event.target.value;
-                if (name.trim()) {
-                  edit({ name }, (draft) => {
-                    draft.name = name;
-                  });
-                } else {
-                  setProject({ ...project, name });
-                }
-              }}
-            />
-          </label>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="inline-flex items-center gap-[7px]">
-              <SourceBadge source={sourceOf(project)} />
-              <span className="cc-mono">
-                {sourceOf(project) === "upload" ? "Uploaded" : "Exported"} {agoLabel(project.sessions?.at(-1)?.updatedAt ?? project.createdAt)} ·{" "}
-                {project.photos.length} {project.photos.length === 1 ? "photo" : "photos"}
-              </span>
-            </span>
-            {suggestionCount > 0 && (
-              <button type="button" className="cc-mono !text-violet-700 underline underline-offset-2" onClick={() => setLogOpen(true)}>
-                Suggestions ({suggestionCount})
-              </button>
-            )}
-            <button type="button" data-guide="add-photos" onClick={() => setSheet(true)} className="cc-mono underline underline-offset-2 hover:!text-stone-900">
-              Photos and notes
-            </button>
-            <span
-              key={saveState}
-              aria-live="polite"
-              className={`cc-appear-now ${saveState === "failed" ? "text-sm font-medium text-red-700" : "cc-mono"}`}
-            >
-              {saveState === "saving" && "Saving…"}
-              {saveState === "failed" && "Not saved"}
-            </span>
-            <Menu
-              label="More options for this shoot"
-              items={[
-                { label: "Rename shoot", icon: <EditIcon />, onSelect: () => nameInput.current?.focus() },
-                { label: "Photos and notes", icon: <PhotoStackIcon />, onSelect: () => setSheet(true) },
-                { label: "Delete shoot", icon: <DeleteIcon />, danger: true, separated: true, onSelect: () => void deleteShoot() },
-              ]}
-            />
-            {creator && (creator.fictional || creator.id !== "studio") && (
-              <span className="cc-rise text-xs text-stone-500">
-                {creator.name}
-                {creator.fictional ? " (fictional)" : ""}
-              </span>
-            )}
-          </div>
-        </div>
-        {(project.carousel || project.blog || project.reel) && (
-          <DraftProgress project={project} active={tab ?? defaultTab(project)} onChoose={setTab} />
-        )}
-      </header>
-      {provider === "mock" && (
-        <p className="cc-rise cc-hint m-0">
-          <strong>Demo mode.</strong> No AI key is configured, so drafts come from a built-in placeholder writer that
-          only rearranges what you typed. Add <code>ANTHROPIC_API_KEY</code> to <code>.env.local</code> and restart for
-          real drafts.
-        </p>
-      )}
-
-      {errorBox.mounted && shownError && (
-        <div
-          role="alert"
-          className={`${errorBox.leaving ? "cc-sink" : "cc-rise"} flex items-start justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900`}
-        >
-          <span>{shownError}</span>
-          <button type="button" className="shrink-0 font-medium underline" onClick={() => setError(null)}>
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      <LightroomBanner project={project} />
-
-      <SuggestedDetails project={project} actions={actions} />
-      {project.carousel || project.blog || project.reel ? (
-        <TipMarksContext value={tipMarks}>
-          <CompanionTipCard source={warnTipSource(project.id)} />
-          <CompanionTipCard source={draftTipSource(project.id)} />
-          <CompanionTipCard source={toneTipSource(project.id)} />
-          <SuggestionsLog open={logOpen} onClose={() => setLogOpen(false)} project={project} edit={edit} latest={latest} onShow={setTab} busy={busy !== null} />
-          <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} onDone={() => router.push("/review", { transitionTypes: BACK })} />
-          <StoryCard project={project} actions={actions} />
-        </TipMarksContext>
+      {showDone ? (
+        <AllDone project={project} tookMs={finished.tookMs} onSeePosts={() => setFinished(null)} />
       ) : (
-        <div className="max-w-2xl">
-          <StartCard project={project} actions={actions} onOpenSheet={() => setSheet(true)} onError={setError} />
-        </div>
+        <>
+        <header className="flex flex-wrap items-end justify-between gap-3.5">
+          <div className="min-w-0 flex-1">
+            <Link href="/review" transitionTypes={BACK} className="cc-back">
+              ← Review
+            </Link>
+            <label className="block">
+              <span className="sr-only">Shoot name</span>
+              <input
+                ref={nameInput}
+                className="cc-h !mb-1 !mt-1.5 w-full rounded-[10px] border border-transparent bg-transparent hover:border-stone-200 focus:border-stone-900 focus:outline-none"
+                value={project.name}
+                maxLength={120}
+                onChange={(event) => {
+                  const name = event.target.value;
+                  if (name.trim()) {
+                    edit({ name }, (draft) => {
+                      draft.name = name;
+                    });
+                  } else {
+                    setProject({ ...project, name });
+                  }
+                }}
+              />
+            </label>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="inline-flex items-center gap-[7px]">
+                <SourceBadge source={sourceOf(project)} />
+                <span className="cc-mono">
+                  {sourceOf(project) === "upload" ? "Uploaded" : "Exported"} {agoLabel(project.sessions?.at(-1)?.updatedAt ?? project.createdAt)} ·{" "}
+                  {project.photos.length} {project.photos.length === 1 ? "photo" : "photos"}
+                </span>
+              </span>
+              {suggestionCount > 0 && (
+                <button type="button" className="cc-mono !text-violet-700 underline underline-offset-2" onClick={() => setLogOpen(true)}>
+                  Suggestions ({suggestionCount})
+                </button>
+              )}
+              <button type="button" data-guide="add-photos" onClick={() => setSheet(true)} className="cc-mono underline underline-offset-2 hover:!text-stone-900">
+                Photos and notes
+              </button>
+              <span
+                key={saveState}
+                aria-live="polite"
+                className={`cc-appear-now ${saveState === "failed" ? "text-sm font-medium text-red-700" : "cc-mono"}`}
+              >
+                {saveState === "saving" && "Saving…"}
+                {saveState === "failed" && "Not saved"}
+              </span>
+              <Menu
+                label="More options for this shoot"
+                items={[
+                  { label: "Rename shoot", icon: <EditIcon />, onSelect: () => nameInput.current?.focus() },
+                  { label: "Photos and notes", icon: <PhotoStackIcon />, onSelect: () => setSheet(true) },
+                  { label: "Delete shoot", icon: <DeleteIcon />, danger: true, separated: true, onSelect: () => void deleteShoot() },
+                ]}
+              />
+              {creator && (creator.fictional || creator.id !== "studio") && (
+                <span className="cc-rise text-xs text-stone-500">
+                  {creator.name}
+                  {creator.fictional ? " (fictional)" : ""}
+                </span>
+              )}
+            </div>
+          </div>
+          {(project.carousel || project.blog || project.reel) && (
+            <DraftProgress project={project} active={tab ?? defaultTab(project)} onChoose={setTab} />
+          )}
+        </header>
+        {provider === "mock" && (
+          <p className="cc-rise cc-hint m-0">
+            <strong>Demo mode.</strong> No AI key is configured, so drafts come from a built-in placeholder writer that
+            only rearranges what you typed. Add <code>ANTHROPIC_API_KEY</code> to <code>.env.local</code> and restart for
+            real drafts.
+          </p>
+        )}
+
+        {errorBox.mounted && shownError && (
+          <div
+            role="alert"
+            className={`${errorBox.leaving ? "cc-sink" : "cc-rise"} flex items-start justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900`}
+          >
+            <span>{shownError}</span>
+            <button type="button" className="shrink-0 font-medium underline" onClick={() => setError(null)}>
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        <LightroomBanner project={project} />
+
+        <SuggestedDetails project={project} actions={actions} />
+        {project.carousel || project.blog || project.reel ? (
+          <TipMarksContext value={tipMarks}>
+            <CompanionTipCard source={warnTipSource(project.id)} />
+            <CompanionTipCard source={draftTipSource(project.id)} />
+            <CompanionTipCard source={toneTipSource(project.id)} />
+            <SuggestionsLog open={logOpen} onClose={() => setLogOpen(false)} project={project} edit={edit} latest={latest} onShow={setTab} busy={busy !== null} />
+            <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} onDone={() => router.push("/review", { transitionTypes: BACK })} />
+            <StoryCard project={project} actions={actions} />
+          </TipMarksContext>
+        ) : (
+          <div className="max-w-2xl">
+            <StartCard project={project} actions={actions} onOpenSheet={() => setSheet(true)} onError={setError} />
+          </div>
+        )}
+        <ExportBar project={project} actions={actions} />
+        </>
       )}
-      <ExportBar project={project} actions={actions} />
 
       <PhotoDrop project={project} actions={actions} onError={setError} />
       <VoiceCommands
@@ -1036,7 +1056,7 @@ function LightroomBanner({ project }: { project: Project }) {
       : "In Lightroom, choose File > Plug-in Extras > Creative Companion > Start session to reconnect.";
   return (
     <section
-      className="glass flex items-center gap-3 rounded-2xl p-3 sm:p-4"
+      className="cc-panel flex items-center gap-3 rounded-[18px] p-3 sm:p-4"
       aria-label={resolve ? "DaVinci Resolve" : "Lightroom"}
     >
       <span
