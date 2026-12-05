@@ -6,7 +6,7 @@
  * screen size.
  */
 
-export const PLATFORMS = ["instagram", "facebook", "x", "threads", "linkedin"] as const;
+export const PLATFORMS = ["instagram", "facebook", "x", "threads", "linkedin", "bluesky"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
 export interface PlatformRules {
@@ -27,6 +27,7 @@ export const PLATFORM_RULES: Record<Platform, PlatformRules> = {
   x: { name: "X", limit: 280, fold: null, more: "", maxPhotos: 4 },
   threads: { name: "Threads", limit: 500, fold: null, more: "", maxPhotos: 20 },
   linkedin: { name: "LinkedIn", limit: 3000, fold: { chars: 210, lines: 3 }, more: "more", maxPhotos: 20 },
+  bluesky: { name: "Bluesky", limit: 300, fold: null, more: "", maxPhotos: 4 },
 };
 
 export const DEFAULT_PLATFORMS: Platform[] = ["instagram"];

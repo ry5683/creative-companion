@@ -124,3 +124,10 @@ Ground rules carried over from the prototype:
 9. **Previews.** Platform picker (Instagram, Facebook, X, Threads, LinkedIn,
    Bluesky) with profile views, and the blog preview on your own site (capture
    and Google Fonts matching, with `fontindex.json` as a static asset).
+   - 9a: Bluesky joins the platforms (300 characters, 4 photos, a compose
+     link in the phone kit). Official marks (`BrandMark` in
+     platformIcons.tsx) on the picker and the preview header. "In the feed"
+     or "On your profile": Instagram's grid with the new post first (3:4),
+     and for the others your header, the post, then earlier posts as soft
+     blanks. Your photo from Settings is the avatar.
+   - 9b: the blog on your own site (capture and font matching).
