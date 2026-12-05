@@ -13,6 +13,7 @@ import {
   useShownMode,
   type CompanionMode,
 } from "@/lib/companion/store";
+import { feelFor, moodNow } from "@/lib/companion/mood";
 import { pendingCount, subscribeTips } from "@/lib/companion/tips";
 
 /**
@@ -22,6 +23,9 @@ import { pendingCount, subscribeTips } from "@/lib/companion/tips";
  * closed and only the idea moves. Going Quiet, his eyes close and the idea
  * pops; waking, they open and he hops. In Quiet a red dot on the mark says
  * he noticed something (the in-page card has it).
+ *
+ * His mood shows here too: a soft glow in his color when he's happy, a
+ * dimmer, grayer mark when he's sad.
  *
  * With reduced motion he is drawn once per change, still.
  */
@@ -72,6 +76,7 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
     let raf = 0;
     let last = now();
     let drawn = "";
+    let filter = "";
 
     const held = (): CompanionState => heldState(L.holds) ?? "rest";
     const go = (state: CompanionState) => {
@@ -102,6 +107,12 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
       if (frame.svg !== drawn) {
         drawn = frame.svg;
         el.innerHTML = frame.svg;
+      }
+      const g = moodNow();
+      const fx = g > 0.05 ? `drop-shadow(0 0 ${(10 * g).toFixed(1)}px var(--comp))` : g < -0.05 ? `saturate(${(1 + 0.6 * g).toFixed(2)}) brightness(${(1 + 0.18 * g).toFixed(2)})` : "";
+      if (fx !== filter) {
+        filter = fx;
+        el.style.filter = fx;
       }
     };
 
@@ -137,7 +148,7 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
         L.gaze = { x: L.gaze.x + (L.target.x - L.gaze.x) * k, y: L.gaze.y + (L.target.y - L.gaze.y) * k };
       }
       draw(t);
-      const moving = !still && (L.alive || L.state !== "rest" || L.closing != null || L.opening != null);
+      const moving = !still && (L.alive || L.state !== "rest" || L.closing != null || L.opening != null || Math.abs(moodNow()) > 0.02 || filter !== "");
       if (moving && !document.hidden) raf = requestAnimationFrame(tick);
     };
     L.wake = () => {
@@ -152,7 +163,11 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
     L.wake();
     draw(now());
 
-    const offReact = onCompanionReact((state) => go(state));
+    const offReact = onCompanionReact((state) => {
+      // In Lively the flying one feels it; here, the bar mark does.
+      if (el.dataset.mode !== "lively") feelFor(state);
+      go(state);
+    });
     const offTips = subscribeTips(() => L.wake());
     const offHold = onCompanionHold((source, state) => {
       if (state) L.holds.set(source, state);

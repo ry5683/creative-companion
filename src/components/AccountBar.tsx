@@ -16,6 +16,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import { BACK } from "./PageMotion";
 import { Welcome } from "./companion/Welcome";
 import { MODE_LABEL, nextMode, setCompanionMode, useCompanionMode } from "@/lib/companion/store";
+import { FREE_SPIRIT_LABEL, nextFreeSpirit, setFreeSpirit, useFreeSpirit } from "@/lib/companion/mood";
 
 const NAV = [
   { href: "/", label: "Home", here: (path: string) => path === "/" },
@@ -61,6 +62,7 @@ export function AccountBar() {
   const [email, setEmail] = useState<string | null>(null);
   const [known, setKnown] = useState(false);
   const companionMode = useCompanionMode();
+  const freeSpirit = useFreeSpirit();
   const router = useRouter();
   const [feedback, setFeedback] = useState(false);
   const closeFeedback = useCallback(() => setFeedback(false), []);
@@ -140,6 +142,13 @@ export function AccountBar() {
                   hint: MODE_LABEL[companionMode],
                   separated: true,
                   onSelect: () => setCompanionMode(nextMode(companionMode)),
+                },
+                {
+                  // He turns into anything he fancies, and his color follows his mood. Settings will explain it beside a preview.
+                  label: "Free spirit",
+                  icon: <CompanionMark className="h-4 w-4" />,
+                  hint: FREE_SPIRIT_LABEL[freeSpirit],
+                  onSelect: () => setFreeSpirit(nextFreeSpirit(freeSpirit)),
                 },
                 {
                   label: "Answer out loud",

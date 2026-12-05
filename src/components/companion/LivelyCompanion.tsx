@@ -10,6 +10,7 @@ import {
   currentHold,
   effectiveMode,
   onCompanionHold,
+  onCompanionPet,
   onCompanionReact,
   onCompanionSay,
   onWelcome,
@@ -99,6 +100,12 @@ export function LivelyCompanion() {
       },
     });
     engine.current = lively;
+    // For testing by hand: localStorage cc-debug = 1 puts the engine on window.__lively.
+    try {
+      if (localStorage.getItem("cc-debug")) (window as unknown as { __lively?: LivelyEngine }).__lively = lively;
+    } catch {
+      // No storage, no hook.
+    }
     const offWelcome = onWelcome((detail) => {
       if (detail.phase === "start") {
         welcoming.current = true;
@@ -129,7 +136,25 @@ export function LivelyCompanion() {
       if (state === "listen") lively.react("listen", "meet", 0.6);
       if (state === "think") lively.go("ponder");
     });
+    // The helper pet: shapes you ask for, things you mention, a heart on approve.
+    const offPet = onCompanionPet((request) => {
+      const here = shownMode() === "lively" && lively.cx != null;
+      if (request.type === "shape" || request.type === "parade") {
+        if (!here) return companionSay(request.type === "shape" ? "I can only change shape in Lively mode." : "Switch me to Lively and I'll show you.", 2400);
+        if (request.type === "shape") void lively.pet.ask(request.noun);
+        else void lively.pet.showShapes(request.all);
+        return;
+      }
+      if (!here) return;
+      if (request.type === "approved") return lively.pet.approved();
+      // Something he loves in what you typed (only the core list, so everyday words don't set him off).
+      void lively.pet.load().then((S) => {
+        const k = S.likeOf(request.text, false);
+        if (k) setTimeout(() => lively.pet.sees(k, "word"), 1500);
+      });
+    });
     return () => {
+      offPet();
       offWelcome();
       offReact();
       offSay();

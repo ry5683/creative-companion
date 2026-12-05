@@ -42,7 +42,14 @@ export function TipBody({ open }: { open: { source: string; tip: Tip; index: num
             {action.label}
           </button>
         ))}
-        <button type="button" className="cc-bubble-btn" onClick={() => notNow(source, tip.id)}>
+        <button
+          type="button"
+          className="cc-bubble-btn"
+          onClick={() => {
+            notNow(source, tip.id);
+            companionReact("sad");
+          }}
+        >
           Not now
         </button>
         <button type="button" className="cc-bubble-btn" data-link="" title="Quiet on everything here until you reload" onClick={() => {

@@ -211,3 +211,41 @@ export function onWelcome(listener: (detail: { phase: "start" } | { phase: "hand
   window.addEventListener(WELCOME_EVENT, handler);
   return () => window.removeEventListener(WELCOME_EVENT, handler);
 }
+
+/* The helper pet (Lively): shapes you ask for, things you mention, a heart on approve. */
+const PET_EVENT = "cc-companion-pet";
+
+export type PetRequest =
+  | { type: "shape"; noun: string }
+  | { type: "parade"; all: boolean }
+  | { type: "mention"; text: string }
+  | { type: "approved" };
+
+export function companionPet(request: PetRequest): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(PET_EVENT, { detail: request }));
+}
+
+export function onCompanionPet(listener: (request: PetRequest) => void): () => void {
+  const handler = (event: Event) => listener((event as CustomEvent<PetRequest>).detail);
+  window.addEventListener(PET_EVENT, handler);
+  return () => window.removeEventListener(PET_EVENT, handler);
+}
+
+/** "turn into a giraffe", "become a whale" -> "giraffe"; null otherwise. */
+export function shapeAsk(text: string): string | null {
+  const t = text.trim();
+  const lead = "^(?:(?:can|could|will) you |please |hey |go )?";
+  const tail = "([a-z][a-z \\-]{1,24}?)[.!?]*$";
+  // "be" only with "a" or "an" ("be a cactus"), so "be quiet" or "be shorter" aren't taken for shapes.
+  const m =
+    new RegExp(`${lead}(?:turn into|turn yourself into|become|change into|shift into|transform into|morph into)\\s+(?:an? |the |some )?${tail}`, "i").exec(t) ??
+    new RegExp(`${lead}be\\s+an?\\s+${tail}`, "i").exec(t);
+  return m ? m[1] : null;
+}
+
+/** "show me your shapes" (and "all your shapes"). */
+export function paradeAsk(text: string): { all: boolean } | null {
+  const t = text.trim();
+  return /^(?:(?:can you |please )?show (?:me )?)?(?:all )?(?:of )?(?:your )?(?:shapes|costumes|disguises)[.!?]*$/i.test(t) ? { all: /\ball\b/i.test(t) } : null;
+}

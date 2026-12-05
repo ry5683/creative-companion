@@ -49,7 +49,14 @@ Ground rules carried over from the prototype:
      screen with `src/lib/companion/checks.ts` (typos, the same word twice,
      spaces, lowercase starts, exclamation marks, salesy phrases, hashtags);
      piece 5 adds Fix all and the approve warning on top.
-   - 4d: quirks, mood and shapes.
+   - 4d: quirks, mood and shapes. `src/lib/companion/pet.ts` (yawn, sneeze,
+     big sneeze, hiccups, shake, dizzy, adore, petting; waiting for room;
+     context picks), `mood.ts` (glow and dim, Free spirit and its mood
+     colors), and `shapes/` (294 built-in shapes as a lazy chunk; parts are
+     checked by `shapes/parts.ts`). Shapes Claude draws come from
+     `POST /api/companion/shape`. Free spirit sits in the account menu until
+     Settings. A photo can carry `data-companion-seen="cat, coffee cup"` for
+     him to notice; piece 6 fills it from Claude's "seen" and "fits" per photo.
 5. **Review.** Draft review with live checks (typos, doubled words, hashtags,
    salesy phrases), Fix all, the idea-born apply effect, suggestions log with
    undo, touch carousel, and the 9:16 TikTok beat editor.
