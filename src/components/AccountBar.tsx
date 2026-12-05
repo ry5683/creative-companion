@@ -87,6 +87,7 @@ export function AccountBar() {
 
   return (
     <div
+      data-top-bar=""
       className="sticky top-0 z-20 border-b border-stone-200 bg-[color-mix(in_srgb,var(--ground)_92%,transparent)] backdrop-blur-md"
       style={{ viewTransitionName: "site-header" }}
     >

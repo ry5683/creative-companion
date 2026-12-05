@@ -40,7 +40,10 @@ Ground rules carried over from the prototype:
    - 4a: the welcome, and Calm and Quiet in the voice bar (`src/lib/companion/`,
      `src/components/companion/`). Reactions go through `companionReact`,
      `companionHold` and `companionSay`, which Lively reuses.
-   - 4b: the Lively engine. 4c: the tips bubble and spotlight. 4d: shapes.
+   - 4b: the Lively engine (`src/lib/companion/lively.ts`, `LivelyCompanion`).
+     Lively is the default; reduced motion shows Calm. Pages can mark
+     `data-companion-focus`, `data-companion-avoid` and `data-companion-stage`.
+   - 4c: the tips bubble and spotlight. 4d: quirks, mood and shapes.
 5. **Review.** Draft review with live checks (typos, doubled words, hashtags,
    salesy phrases), Fix all, the idea-born apply effect, suggestions log with
    undo, touch carousel, and the 9:16 TikTok beat editor.
