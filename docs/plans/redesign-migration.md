@@ -37,6 +37,10 @@ Ground rules carried over from the prototype:
    open; reduced-motion fallbacks; the welcome (slow clockwise orbit, idea
    pops, he smiles and hops, tap to skip). Shapes (295 built in, context picks, Free
    spirit) follow as their own PR.
+   - 4a: the welcome, and Calm and Quiet in the voice bar (`src/lib/companion/`,
+     `src/components/companion/`). Reactions go through `companionReact`,
+     `companionHold` and `companionSay`, which Lively reuses.
+   - 4b: the Lively engine. 4c: the tips bubble and spotlight. 4d: shapes.
 5. **Review.** Draft review with live checks (typos, doubled words, hashtags,
    salesy phrases), Fix all, the idea-born apply effect, suggestions log with
    undo, touch carousel, and the 9:16 TikTok beat editor.

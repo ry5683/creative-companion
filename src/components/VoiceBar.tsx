@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "@/lib/client";
 import { describeMicrophoneError, pickRecordingType } from "@/lib/recording";
-import { CompanionMark, MicIcon, SendIcon, StopIcon, UndoIcon } from "./icons";
+import { MicIcon, SendIcon, StopIcon, UndoIcon } from "./icons";
+import { BarCompanion } from "./companion/BarCompanion";
 import { spokenLine, stopTalking, talk } from "@/lib/talk";
 import { useTalkBack } from "@/lib/talkBack";
 import { Button } from "./ui";
@@ -314,12 +315,9 @@ export function VoiceBar({
         <span className="sr-only" role="status" aria-live="polite">
           {signal?.label ?? ""}
         </span>
-        <span
-          aria-hidden
-          className="cc-voice-mark shrink-0"
-          data-state={speaking ? "speaking" : listening ? "listening" : "idle"}
-        >
-          <CompanionMark className="h-[18px] w-[18px]" />
+        {/* The companion lives here in Calm and Quiet: he listens while you talk and thinks while it turns into text. */}
+        <span aria-hidden className="cc-voice-mark -my-1 -ml-1 shrink-0" data-state={speaking ? "speaking" : "idle"}>
+          <BarCompanion className="h-9 w-9" hold={listening ? "listen" : busy ? "think" : null} />
         </span>
         {signal?.tone === "miss" ? (
           // Why it didn't work, in the field itself, for a moment; tap to type instead.
