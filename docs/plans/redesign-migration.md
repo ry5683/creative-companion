@@ -66,6 +66,13 @@ Ground rules carried over from the prototype:
      draft, with the fix and Approve anyway; `decide()` asks first), and the
      idea-born apply effect (`src/lib/companion/born.ts`, `.cc-born` and
      `.cc-dev` in globals.css) after every fix and spoken word change.
+   - 5b: the suggestions log (`src/lib/companion/suggestions.ts`, localStorage
+     `cc-sglog` per shoot and `cc-sg-mute` for families turned off;
+     `SuggestionsLog.tsx`, opened from "Suggestions (n)" above the drafts).
+     Undo it (`undoChange` swaps just that change back, even after other
+     edits), Use it after all, Stop suggesting this / Suggest this again;
+     Not now and Shoo are logged through a tip's `onQuiet`. Approved drafts
+     are locked. Settings (piece 7) should list the families turned off.
 6. **New shoot.** Upload (originals kept untouched in storage), photo
    previews for phone formats, cover pick, own/client, outputs, typed or
    spoken note, name suggestions. Needs the pending Supabase storage

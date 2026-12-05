@@ -23,6 +23,7 @@ import { ShootSheet } from "./ShootSheet";
 import { BACK } from "./PageMotion";
 import { usePresence } from "./usePresence";
 import { CompanionTipCard } from "./companion/CompanionTipCard";
+import { SuggestionsLog, useSuggestionCount } from "./companion/SuggestionsLog";
 import { TipMarksContext } from "./companion/TipMarks";
 import { bornSoon } from "@/lib/companion/born";
 import { draftSpot, draftTipSource, holdApproval, useDraftTips, warnTipSource } from "./companion/useDraftTips";
@@ -236,6 +237,9 @@ export function Workspace() {
   const [sheet, setSheet] = useState<boolean | null>(null);
   /** The draft tab on screen; null until chosen, which shows the first draft waiting. */
   const [tab, setTab] = useState<OutputKind | null>(null);
+  /** The log of what he suggested on this shoot. */
+  const [logOpen, setLogOpen] = useState(false);
+  const suggestionCount = useSuggestionCount(id);
   /** A command that was heard, shown with a moment to undo before it acts. */
   const [heard, setHeardState] = useState<{ text: string; line: string; run: (() => Promise<void>) | null; key: number } | null>(null);
   const heardKey = useRef(0);
@@ -939,6 +943,14 @@ export function Workspace() {
         <TipMarksContext value={tipMarks}>
           <CompanionTipCard source={warnTipSource(project.id)} />
           <CompanionTipCard source={draftTipSource(project.id)} />
+          {suggestionCount > 0 && (
+            <div className="-mb-2 flex justify-end px-1">
+              <button type="button" className="text-xs font-medium text-stone-500 hover:text-stone-800 hover:underline" onClick={() => setLogOpen(true)}>
+                Suggestions ({suggestionCount})
+              </button>
+            </div>
+          )}
+          <SuggestionsLog open={logOpen} onClose={() => setLogOpen(false)} project={project} edit={edit} latest={latest} onShow={setTab} />
           <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} />
           <StoryCard project={project} actions={actions} />
         </TipMarksContext>

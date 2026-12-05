@@ -1,0 +1,72 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { checkText, familyOf, fixEverything, undoChange } from "../src/lib/companion/checks";
+import { entriesFor, isMuted, logSuggestion, resetSuggestions, SESSION, setMuted, updateEntry } from "../src/lib/companion/suggestions";
+import { isQuieted, notNow, quiet, resetTips, setTips, shoo, unquiet, type Tip } from "../src/lib/companion/tips";
+
+describe("the suggestions log", () => {
+  beforeEach(() => {
+    resetSuggestions();
+    resetTips();
+  });
+
+  it("keeps one line per suggestion, updated as it goes", () => {
+    const [typo] = checkText("Best expresso.");
+    logSuggestion("p", "carousel", typo, "shown");
+    logSuggestion("p", "carousel", typo, "shown");
+    expect(entriesFor("p")).toHaveLength(1);
+    const entry = logSuggestion("p", "carousel", typo, "applied", { before: "Best expresso.", after: "Best espresso." });
+    expect(entriesFor("p")).toHaveLength(1);
+    expect(entry).toMatchObject({ out: "applied", fam: "typo", sess: SESSION, before: "Best expresso." });
+    updateEntry("p", entry.k, { out: "undone" });
+    expect(entriesFor("p")[0].out).toBe("undone");
+    expect(entriesFor("other")).toHaveLength(0);
+  });
+
+  it("turns a whole family off and on", () => {
+    expect(familyOf("typo:expresso")).toBe("typo");
+    setMuted("typo", true);
+    expect(isMuted("typo")).toBe(true);
+    setMuted("typo", false);
+    expect(isMuted("typo")).toBe(false);
+  });
+
+  it("hears Not now and Shoo from the tips", () => {
+    const heard: string[] = [];
+    const tip = (id: string): Tip => ({ id, title: id, actions: [], onQuiet: (how) => heard.push(`${id}:${how}`) });
+    setTips("s", [tip("a"), tip("b"), tip("c")]);
+    notNow("s", "a");
+    shoo("s");
+    expect(heard).toEqual(["a:notnow", "b:shooed", "c:shooed"]);
+  });
+
+  it("quiets and unquiets one tip", () => {
+    quiet("s", "x");
+    expect(isQuieted("s", "x")).toBe(true);
+    unquiet("s", "x");
+    expect(isQuieted("s", "x")).toBe(false);
+  });
+});
+
+describe("undoing one change", () => {
+  it("restores the text when nothing else changed", () => {
+    expect(undoChange("Best espresso.", "Best expresso.", "Best espresso.")).toBe("Best expresso.");
+  });
+
+  it("swaps just that part back after other edits", () => {
+    const before = "We went to the the beach at golden hour.";
+    const after = "We went to the beach at golden hour.";
+    const edited = "Hello! We went to the beach at golden hour. So lovely.";
+    expect(undoChange(edited, before, after)).toBe("Hello! We went to the the beach at golden hour. So lovely.");
+  });
+
+  it("gives up when the change is gone", () => {
+    expect(undoChange("Something else entirely.", "Best expresso cart.", "Best espresso cart.")).toBeNull();
+  });
+
+  it("undoes one step of Fix all and keeps the rest", () => {
+    const { text, steps } = fixEverything("Definately an expresso.");
+    expect(text).toBe("Definitely an espresso.");
+    const first = steps.find((s) => s.check.id === "typo:definately")!;
+    expect(undoChange(text, first.before, first.after)).toBe("Definately an espresso.");
+  });
+});

@@ -349,10 +349,14 @@ export function checkParts(text: string, options: PartOptions = {}): Check[] {
  * Fix all: fixes one finding at a time and checks again, since one fix can
  * change what the next one finds (taking out "Buy now!" can leave stray
  * spaces). `keep` picks which findings may be fixed. Returns the text and
- * what was fixed, in order.
+ * each fix with the text before and after it, in order.
  */
-export function fixEverything(text: string, keep: (check: Check) => boolean = () => true, options: PartOptions = {}): { text: string; fixed: Check[] } {
-  const fixed: Check[] = [];
+export function fixEverything(
+  text: string,
+  keep: (check: Check) => boolean = () => true,
+  options: PartOptions = {},
+): { text: string; fixed: Check[]; steps: { check: Check; before: string; after: string }[] } {
+  const steps: { check: Check; before: string; after: string }[] = [];
   const skip = new Set<string>();
   // Every text seen so far: two fixes undoing each other would go round forever.
   const seen = new Set<string>([text]);
@@ -367,8 +371,55 @@ export function fixEverything(text: string, keep: (check: Check) => boolean = ()
       continue;
     }
     seen.add(after);
+    steps.push({ check: next, before: out, after });
     out = after;
-    fixed.push(next);
   }
-  return { text: out, fixed };
+  return { text: out, fixed: steps.map((s) => s.check), steps };
+}
+
+/** The family a finding belongs to ("typo:expresso" is a spelling fix), for "Stop suggesting this". */
+export function familyOf(checkId: string): string {
+  return checkId.split(":")[0];
+}
+
+/** What each family is called in the suggestions log and in settings. */
+export const FAMILY_NAMES: Record<string, string> = {
+  typo: "Spelling fixes",
+  twice: "Doubled words",
+  spaces: "Stray spaces",
+  lowercase: "Capital letters at the start of sentences",
+  "missing-space": "Missing spaces",
+  exclamations: "Too many exclamation marks",
+  salesy: "Salesy phrases",
+  hashtags: "Too many hashtags",
+};
+
+/**
+ * Takes one change back out of text that may have been edited since: where
+ * the text is still exactly as he left it, the old text; otherwise the part
+ * he changed is swapped back if it appears once. Null when it can't be found.
+ */
+export function undoChange(current: string, before: string, after: string): string | null {
+  if (current === after) return before;
+  let start = 0;
+  while (start < before.length && start < after.length && before[start] === after[start]) start++;
+  let end = 0;
+  while (end < before.length - start && end < after.length - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
+  // Whole words: a one-letter fix is looked for as the word it's in.
+  const letter = /[\p{L}\p{N}']/u;
+  while (start > 0 && letter.test(after[start - 1])) start--;
+  while (end > 0 && letter.test(after[after.length - end])) end--;
+  // Just the changed part, with as little context either side as it takes
+  // to find it in exactly one place ("a a" -> "a" needs its neighbors).
+  for (let pad = 0; pad <= 24; pad++) {
+    const from = Math.max(0, start - pad);
+    const was = before.slice(from, before.length - Math.max(0, end - pad));
+    const now = after.slice(from, after.length - Math.max(0, end - pad));
+    if (!now) continue;
+    const at = current.indexOf(now);
+    // Gone: more context won't bring it back.
+    if (at < 0) return null;
+    if (current.indexOf(now, at + 1) < 0) return current.slice(0, at) + was + current.slice(at + now.length);
+  }
+  return null;
 }

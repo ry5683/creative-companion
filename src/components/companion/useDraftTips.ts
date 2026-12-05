@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { bornSoon } from "@/lib/companion/born";
-import { checkParts, fixEverything, PART_JOIN, type PartOptions } from "@/lib/companion/checks";
+import { checkParts, familyOf, fixEverything, PART_JOIN, type PartOptions } from "@/lib/companion/checks";
+import { isMuted, logSuggestion, useSuggestionLog } from "@/lib/companion/suggestions";
 import { companionReact, companionSay } from "@/lib/companion/store";
 import { closeTips, forgetSource, isQuieted, setTips, type Tip } from "@/lib/companion/tips";
 import type { Project } from "@/lib/types";
@@ -116,7 +117,15 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
   const text = draft?.text ?? "";
   // A key, so a new options array on each render doesn't check again.
   const optionsKey = JSON.stringify(draft?.options ?? {});
-  const checks = useMemo(() => checkParts(text, JSON.parse(optionsKey) as PartOptions), [text, optionsKey]);
+  // "Stop suggesting this" in the log turns a whole family off.
+  const logVersion = useSuggestionLog();
+  const checks = useMemo(
+    () => checkParts(text, JSON.parse(optionsKey) as PartOptions).filter((c) => !isMuted(familyOf(c.id))),
+    // The log's version is what changes when a family is turned off or on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [text, optionsKey, logVersion],
+  );
+  const projectId = project?.id ?? "";
   const marks = useMemo(() => checks.filter((c) => c.mark).map((c) => ({ id: `${kind}:${c.id}`, text: c.mark! })), [checks, kind]);
 
   useEffect(() => {
@@ -139,11 +148,14 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
             run: () => {
               const now = latest.current ? draftText(latest.current, kind) : null;
               if (!now) return;
-              now.save(check.fix(now.text), edit);
+              const after = check.fix(now.text);
+              now.save(after, edit);
+              logSuggestion(projectId, kind, check, "applied", { before: now.text, after });
               bornSoon(draftSpot(kind));
             },
           },
         ],
+        onQuiet: (how) => logSuggestion(projectId, kind, check, how),
       };
     });
     // Fix all: every finding still showing (not the ones you said Not now to), checked again after each fix.
@@ -156,6 +168,7 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
         const result = fixEverything(now.text, (c) => !isQuieted(source, `${kind}:${c.id}`), now.options);
         if (!result.fixed.length) return;
         now.save(result.text, edit);
+        for (const step of result.steps) logSuggestion(projectId, kind, step.check, "applied", { before: step.before, after: step.after });
         closeTips();
         companionReact("joy");
         companionSay(result.fixed.length > 1 ? `All fixed. That was ${result.fixed.length} things.` : "Fixed.", 2000);
@@ -164,9 +177,11 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
     };
     // While a draft is being rewritten its fixes would edit the old text: they wait.
     setTips(source, busy ? [] : tips, { announce: !typing && !busy, fixAll });
+    // In the log as waiting, once he has actually brought them up.
+    if (!typing && !busy) for (const check of checks) if (!isQuieted(source, `${kind}:${check.id}`)) logSuggestion(projectId, kind, check, "shown");
     // `draft` changes identity every render; the text and kind are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checks, kind, typing, busy, edit, latest, source]);
+  }, [checks, kind, typing, busy, edit, latest, source, projectId]);
 
   // Another draft, a change to this one, or a rewrite: a warning still up is
   // about text that's gone, so it goes too (he still won't warn twice).
@@ -240,7 +255,9 @@ export function holdApproval(project: Project, kind: OutputKind, edit: Workspace
               const now = latest.current ? draftText(latest.current, kind) : null;
               setTips(source, []);
               if (!now) return;
-              now.save(typo.fix(now.text), edit);
+              const after = typo.fix(now.text);
+              now.save(after, edit);
+              logSuggestion(project.id, kind, typo, "applied", { before: now.text, after });
               bornSoon(draftSpot(kind));
             },
           },
