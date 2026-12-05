@@ -9,6 +9,7 @@ import { blogToMarkdown, carouselToText, checkTextOf, hasMaterial, isEdited, ree
 import type { Creator, DraftKind, NoteTranscription, Preference, Project } from "@/lib/types";
 import { ChevronLeftIcon, DeleteIcon, EditIcon, FollowIcon, PhotoStackIcon, TimelineIcon } from "./icons";
 import { FramedSteps, LearningMark, Menu } from "./brand";
+import { companionHold, companionReact } from "@/lib/companion/store";
 import { describeCommand, parseAction, parseCommand, parseNaming, replaceOnce, type Action } from "@/lib/commands";
 import { findUnconfirmedInProject } from "@/lib/verify";
 import { SHOW_QR_EVENT } from "./PhoneHandoff";
@@ -48,6 +49,13 @@ export type Patch = {
   };
   blog?: { title?: string; body?: string; approved?: boolean };
 };
+
+/** Every written post is approved: the moment the companion celebrates. */
+function allApproved(project: Project | null): boolean {
+  if (!project) return false;
+  const posts = [project.carousel, project.blog, project.reel].filter((d) => !!d);
+  return posts.length > 0 && posts.every((d) => d?.approved);
+}
 
 function mergePatch(base: Patch | null, next: Patch): Patch {
   const merged: Patch = { ...(base ?? {}), ...next };
@@ -430,16 +438,21 @@ export function Workspace() {
     async (label, action) => {
       setBusy(label);
       setError(null);
+      // The companion thinks while a draft is written or revised, and nods when it's back.
+      const writing = /^(generate|revise):/.test(label);
+      if (writing) companionHold(`workspace:${label}`, "think");
       try {
         await flush();
         const result = await action();
         latest.current = result.project;
         setProject(result.project);
+        if (writing) companionReact("nod");
         return true;
       } catch (cause) {
         setError((cause as Error).message);
         return false;
       } finally {
+        if (writing) companionHold(`workspace:${label}`, null);
         setBusy(null);
       }
     },
@@ -533,6 +546,7 @@ export function Workspace() {
         api<{ project: Project }>(`/api/projects/${id}`, jsonRequest("PATCH", { [kind]: { approved } })),
       );
       setLessons((current) => ({ ...current, [kind]: undefined }));
+      if (ok && approved) companionReact(allApproved(latest.current) ? "joy" : "nod");
       if (!ok || !approved || kind === "narrative") return;
       // Approving never waits for this: what the edits teach arrives a moment later, if anything.
       void api<{ preference: Preference | null }>(`/api/projects/${id}/edit-lesson`, jsonRequest("POST", { kind }))

@@ -1104,3 +1104,171 @@ h2 {
     animation: none;
   }
 }
+
+/* The companion: the welcome when the app opens (see companion/Welcome.tsx). */
+.cc-hello {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: var(--ground);
+  color: var(--ink);
+  transition: opacity 0.7s ease;
+}
+.cc-hello[data-gone] {
+  opacity: 0;
+  pointer-events: none;
+}
+.cc-hello-in {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}
+.cc-hello-art {
+  width: min(220px, 52vw);
+  height: min(220px, 52vw);
+  overflow: visible;
+  transform-origin: 0 0;
+}
+.cc-hello-title {
+  margin: 10px 0 0;
+  font-size: clamp(36px, 6.4vw, 60px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.cc-hello-copy {
+  max-width: 24em;
+  margin: 0;
+  font-size: 17px;
+  color: var(--ink-muted);
+}
+.cc-hello-hint {
+  margin-top: 10px;
+  font: 500 12px var(--font-geist-mono), monospace;
+  color: var(--ink-muted);
+}
+.cc-hello-form {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.cc-hello-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.cc-hello-input {
+  width: min(300px, 78vw);
+  padding: 12px 14px;
+  border: 1.5px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 18px;
+  text-align: center;
+}
+.cc-hello-input[aria-invalid] {
+  border-color: #d6453d;
+}
+.cc-hello-start,
+.cc-hello-later {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cc-hello-start {
+  background: var(--ink);
+  color: var(--ground);
+}
+.cc-hello-later {
+  border: 1.5px solid color-mix(in srgb, currentColor 25%, transparent);
+  font-weight: 500;
+}
+/* The words rise in once the idea has popped, and lift away as it leaves. */
+.cc-hello-title,
+.cc-hello-copy,
+.cc-hello-hint,
+.cc-hello-form {
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.5s,
+    transform 0.5s;
+}
+.cc-hello-copy {
+  transition-delay: 0.18s;
+}
+.cc-hello-form {
+  transition-delay: 0.3s;
+}
+.cc-hello-hint {
+  transition-delay: 0.9s;
+}
+.cc-hello[data-text] :is(.cc-hello-title, .cc-hello-copy, .cc-hello-hint, .cc-hello-form) {
+  opacity: 1;
+  transform: none;
+}
+.cc-hello[data-leaving] :is(.cc-hello-title, .cc-hello-copy, .cc-hello-hint, .cc-hello-form) {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition-delay: 0s;
+}
+
+/* What he says in Calm and Quiet: a bubble just above the voice bar. */
+.cc-say-line {
+  position: relative;
+  display: inline-block;
+  max-width: min(320px, 80vw);
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-color);
+  color: var(--ink);
+  font-size: 14px;
+  box-shadow: 0 14px 30px -18px rgb(0 0 0 / 0.5);
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+.cc-say-tail {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 18px;
+  width: 22px;
+  height: 14px;
+  overflow: visible;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.cc-say-fill {
+  fill: var(--surface-color);
+}
+.cc-say-edge {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.cc-say[data-on] .cc-say-line {
+  opacity: 1;
+  transform: none;
+}
+.cc-say[data-on] .cc-say-tail {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-say-line {
+    transform: none;
+  }
+}

@@ -14,6 +14,8 @@ import { Menu } from "./brand";
 import { IdleSignOut } from "./IdleSignOut";
 import { ThemeToggle } from "./ThemeToggle";
 import { BACK } from "./PageMotion";
+import { Welcome } from "./companion/Welcome";
+import { MODE_LABEL, nextMode, setCompanionMode, useCompanionMode } from "@/lib/companion/store";
 
 const NAV = [
   { href: "/", label: "Home", here: (path: string) => path === "/" },
@@ -57,6 +59,8 @@ function CurrentNavLinks() {
 export function AccountBar() {
   const hosted = useHosted();
   const [email, setEmail] = useState<string | null>(null);
+  const [known, setKnown] = useState(false);
+  const companionMode = useCompanionMode();
   const router = useRouter();
   const [feedback, setFeedback] = useState(false);
   const closeFeedback = useCallback(() => setFeedback(false), []);
@@ -67,7 +71,8 @@ export function AccountBar() {
   useEffect(() => {
     api<{ hosted: boolean; email?: string | null }>("/api/auth/me")
       .then((me) => setEmail(me.email ?? null))
-      .catch(() => setEmail(null));
+      .catch(() => setEmail(null))
+      .finally(() => setKnown(true));
   }, []);
 
   async function signOut() {
@@ -97,6 +102,8 @@ export function AccountBar() {
         <div className="flex-1" />
         <div className="flex min-w-0 items-center gap-1">
           <ThemeToggle />
+          {/* The welcome plays once a visit, once someone is signed in (or always, run locally). */}
+          {known && (email || !hosted) && <WelcomeOnAppPages />}
           {email && <IdleSignOut />}
           {email && <Walkthrough />}
           {email && <FeedbackDialog open={feedback} onClose={closeFeedback} />}
@@ -127,10 +134,16 @@ export function AccountBar() {
                 { label: "What it has learned", icon: <LearnIcon />, href: "/learning" },
                 { label: "Privacy", icon: <PrivacyIcon />, href: "/privacy" },
                 {
+                  label: "Companion",
+                  icon: <CompanionMark className="h-4 w-4" />,
+                  hint: MODE_LABEL[companionMode],
+                  separated: true,
+                  onSelect: () => setCompanionMode(nextMode(companionMode)),
+                },
+                {
                   label: "Answer out loud",
                   icon: <SpeakerIcon muted={!talkBack} />,
                   hint: talkBack ? "On" : "Off",
-                  separated: true,
                   onSelect: () => setTalkBack(!talkBack),
                 },
                 { label: "Help and tour", icon: <TourIcon />, separated: true, onSelect: () => setHelp(true) },
@@ -143,4 +156,19 @@ export function AccountBar() {
       </div>
     </div>
   );
+}
+
+/** The welcome, on the app's own pages (not sign-in or the phone post kit). */
+function WelcomeOnAppPages() {
+  return (
+    <Suspense fallback={null}>
+      <WelcomeHere />
+    </Suspense>
+  );
+}
+
+function WelcomeHere() {
+  const path = usePathname() ?? "/";
+  if (path.startsWith("/sign-in") || path.startsWith("/kit")) return null;
+  return <Welcome />;
 }

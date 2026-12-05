@@ -1,0 +1,150 @@
+import { useEffect, useState } from "react";
+import type { CompanionState } from "./face";
+
+/**
+ * The companion's mode, what he's doing, and what he says, shared by the
+ * whole app in the browser.
+ *
+ * - Calm: he lives in the voice bar, watches, blinks and reacts in place.
+ * - Quiet: just the mark. His eyes are closed; the idea still listens,
+ *   thinks and celebrates.
+ * - Lively (arrives with the Lively engine): he flies around the app.
+ *
+ * The mode is remembered in this browser until Settings moves it to the account.
+ */
+
+export type CompanionMode = "lively" | "calm" | "quiet";
+
+/** The modes this build can show. Lively joins when its engine lands. */
+export const COMPANION_MODES: readonly CompanionMode[] = ["calm", "quiet"];
+export const DEFAULT_MODE: CompanionMode = "calm";
+export const MODE_LABEL: Record<CompanionMode, string> = { lively: "Lively", calm: "Calm", quiet: "Quiet" };
+
+const MODE_KEY = "cc-companion";
+const MODE_EVENT = "cc-companion-mode";
+const REACT_EVENT = "cc-companion-react";
+const HOLD_EVENT = "cc-companion-hold";
+const SAY_EVENT = "cc-companion-say";
+
+export function readMode(): CompanionMode {
+  try {
+    const saved = window.localStorage.getItem(MODE_KEY) as CompanionMode | null;
+    return saved && COMPANION_MODES.includes(saved) ? saved : DEFAULT_MODE;
+  } catch {
+    return DEFAULT_MODE;
+  }
+}
+
+export function setCompanionMode(mode: CompanionMode): void {
+  if (!COMPANION_MODES.includes(mode)) return;
+  try {
+    window.localStorage.setItem(MODE_KEY, mode);
+  } catch {
+    // Not remembered this time; still applies until the page closes.
+  }
+  window.dispatchEvent(new CustomEvent(MODE_EVENT, { detail: mode }));
+}
+
+/** The companion's mode, kept current when it is switched anywhere. */
+export function useCompanionMode(): CompanionMode {
+  // Calm until the browser says otherwise, so the server and first render agree.
+  const [mode, setMode] = useState<CompanionMode>(DEFAULT_MODE);
+  useEffect(() => {
+    const update = (event?: Event) => setMode(event instanceof CustomEvent ? (event.detail as CompanionMode) : readMode());
+    update();
+    window.addEventListener(MODE_EVENT, update);
+    return () => window.removeEventListener(MODE_EVENT, update);
+  }, []);
+  return mode;
+}
+
+/** The next mode in the account menu's switch. */
+export function nextMode(mode: CompanionMode): CompanionMode {
+  const at = COMPANION_MODES.indexOf(mode);
+  return COMPANION_MODES[(at + 1) % COMPANION_MODES.length];
+}
+
+/** A one-off reaction: a nod on approve, joy when everything's done, a droop on skip. */
+export function companionReact(state: CompanionState): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(REACT_EVENT, { detail: state }));
+}
+
+/**
+ * A state that lasts while something is going on, such as thinking while a
+ * draft is written. Each source holds its own; pass null to let go.
+ */
+export function companionHold(source: string, state: "listen" | "think" | null): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(HOLD_EVENT, { detail: { source, state } }));
+}
+
+/** A short line from him, beside the bar. */
+export function companionSay(text: string, ms = 2200): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(SAY_EVENT, { detail: { text, ms } }));
+}
+
+export function onCompanionReact(listener: (state: CompanionState) => void): () => void {
+  const handler = (event: Event) => listener((event as CustomEvent<CompanionState>).detail);
+  window.addEventListener(REACT_EVENT, handler);
+  return () => window.removeEventListener(REACT_EVENT, handler);
+}
+
+export function onCompanionHold(listener: (source: string, state: "listen" | "think" | null) => void): () => void {
+  const handler = (event: Event) => {
+    const { source, state } = (event as CustomEvent<{ source: string; state: "listen" | "think" | null }>).detail;
+    listener(source, state);
+  };
+  window.addEventListener(HOLD_EVENT, handler);
+  return () => window.removeEventListener(HOLD_EVENT, handler);
+}
+
+export function onCompanionSay(listener: (text: string, ms: number) => void): () => void {
+  const handler = (event: Event) => {
+    const { text, ms } = (event as CustomEvent<{ text: string; ms: number }>).detail;
+    listener(text, ms);
+  };
+  window.addEventListener(SAY_EVENT, handler);
+  return () => window.removeEventListener(SAY_EVENT, handler);
+}
+
+/** Listening wins over thinking when both are held. */
+export function heldState(holds: ReadonlyMap<string, "listen" | "think">): "listen" | "think" | null {
+  let state: "listen" | "think" | null = null;
+  for (const held of holds.values()) {
+    if (held === "listen") return "listen";
+    state = held;
+  }
+  return state;
+}
+
+/** Whether the person asked for less motion. Read once per mount. */
+export function prefersReducedMotion(): boolean {
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+}
+
+/* Your name, for the welcome. Settings moves it to the account later. */
+const PROFILE_KEY = "cc-profile";
+
+export function readProfileName(): string {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(PROFILE_KEY) ?? "{}") as { name?: unknown };
+    return typeof saved.name === "string" ? saved.name.slice(0, 24) : "";
+  } catch {
+    return "";
+  }
+}
+
+export function saveProfileName(name: string): void {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(PROFILE_KEY) ?? "{}") as Record<string, unknown>;
+    window.localStorage.setItem(PROFILE_KEY, JSON.stringify({ ...saved, name: name.trim().slice(0, 24) }));
+  } catch {
+    // Asked again next time.
+  }
+}
