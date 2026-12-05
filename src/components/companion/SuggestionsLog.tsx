@@ -219,7 +219,7 @@ export function SuggestionsLog({
                         {locked ? (
                           <p className="text-xs text-stone-500">Approved, so the text is locked. You can still tell him whether to suggest this again.</p>
                         ) : (
-                          !live && entry.out !== "shown" && <p className="text-xs text-stone-500">From an earlier review of this shoot.</p>
+                          !live && <p className="text-xs text-stone-500">From an earlier review of this shoot.</p>
                         )}
                         <div className="flex flex-wrap gap-2 pt-0.5">
                           {live && !locked && (entry.out === "applied" || entry.out === "used") && (
