@@ -4,11 +4,14 @@ import { useEffect, useId, useRef } from "react";
 import { HELD_STATES, eyeColorFor, faceFrame, type CompanionState } from "@/lib/companion/face";
 import {
   companionSay,
+  effectiveMode,
   heldState,
   onCompanionHold,
   onCompanionReact,
   prefersReducedMotion,
   useCompanionMode,
+  useShownMode,
+  type CompanionMode,
 } from "@/lib/companion/store";
 
 /**
@@ -21,7 +24,22 @@ import {
  * With reduced motion he is drawn once per change, still.
  */
 export function BarCompanion({ className = "h-9 w-9", hold = null }: { className?: string; hold?: "listen" | "think" | null }) {
-  const mode = useCompanionMode();
+  const shown = useShownMode();
+  const chosen = useCompanionMode();
+  // Lively: your square waits in the nest while he flies (drawn by LivelyCompanion).
+  if (shown === null || shown === "lively") {
+    return (
+      <span
+        aria-hidden
+        data-companion-nest={shown === "lively" ? "" : undefined}
+        className={`block rounded-[11px] border-[1.5px] border-dashed transition-colors duration-500 ${shown === "lively" && chosen === "lively" ? "border-stone-300" : "border-transparent"} ${className}`}
+      />
+    );
+  }
+  return <BarFace className={className} hold={hold} mode={shown} chosen={chosen} />;
+}
+
+function BarFace({ className, hold, mode, chosen }: { className: string; hold: "listen" | "think" | null; mode: CompanionMode; chosen: CompanionMode }) {
   const svg = useRef<SVGSVGElement>(null);
   const id = `cc${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const life = useRef({
@@ -215,6 +233,23 @@ export function BarCompanion({ className = "h-9 w-9", hold = null }: { className
       return () => clearTimeout(timer);
     }
   }, [mode]);
+
+  // Chosen Lively: he wakes up here first (eyes open from Quiet), then flies out.
+  useEffect(() => {
+    if (chosen !== "lively" || effectiveMode(chosen) !== "lively") return;
+    const L = life.current;
+    const now = performance.now() / 1000;
+    const fromQuiet = !L.alive;
+    if (fromQuiet) {
+      L.alive = true;
+      L.opening = now;
+    }
+    L.state = "wake";
+    L.t0 = fromQuiet ? now : now - 0.5;
+    L.wake();
+    const timer = setTimeout(() => companionSay(fromQuiet ? "Mm… I'm up!" : "Okay, let's go!", 1500), fromQuiet ? 1100 : 300);
+    return () => clearTimeout(timer);
+  }, [chosen]);
 
   return (
     <svg

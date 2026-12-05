@@ -6,6 +6,7 @@ import { parseAction } from "@/lib/commands";
 import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
 import { BACK, FORWARD } from "./PageMotion";
 import { CompanionSay } from "./companion/CompanionSay";
+import { LivelyCompanion } from "./companion/LivelyCompanion";
 import { VoiceBar, type VoiceSignal } from "./VoiceBar";
 
 /**
@@ -177,8 +178,9 @@ function SharedVoiceBar({ store }: { store: Store }) {
     <div className="pointer-events-none sticky bottom-0 z-10">
       <div aria-hidden className="cc-voice-shade absolute inset-x-0 -top-14 bottom-0" />
       <div className="relative px-4 pb-4 pt-1">
-      <div className="pointer-events-auto relative mx-auto max-w-xl">
+      <div data-voice-dock="" className="pointer-events-auto relative mx-auto max-w-xl">
         <CompanionSay />
+        <LivelyCompanion />
         <VoiceBar
           projectId={page?.projectId}
           provider={page?.provider ?? null}

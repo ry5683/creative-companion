@@ -1272,3 +1272,44 @@ h2 {
     transform: none;
   }
 }
+
+/* Lively: the layer he flies in, and the button to poke, drag or nudge him. */
+.cc-lively-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  width: 100vw;
+  height: 100vh;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.12));
+}
+.cc-lively-hit {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 31;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+}
+.cc-lively-hit:active {
+  cursor: grabbing;
+}
+/* Peeking in from an edge: a soft glow so he can still be found. */
+.cc-lively-hit[data-edge] {
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--comp) 22%, transparent), transparent);
+}
+.cc-lively-hit:focus-visible {
+  outline: 2px solid var(--comp-strong);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+/* The welcome sinks under him once it has handed the pair over. */
+.cc-hello[data-handed] {
+  z-index: 25;
+}

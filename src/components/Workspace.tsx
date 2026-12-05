@@ -546,7 +546,11 @@ export function Workspace() {
         api<{ project: Project }>(`/api/projects/${id}`, jsonRequest("PATCH", { [kind]: { approved } })),
       );
       setLessons((current) => ({ ...current, [kind]: undefined }));
-      if (ok && approved) companionReact(allApproved(latest.current) ? "joy" : "nod");
+      if (ok && approved) {
+        // Everything approved: the pair rushes to center stage (Lively), or he celebrates in the bar.
+        if (allApproved(latest.current)) companionReact("joy", "stage");
+        else companionReact("nod");
+      }
       if (!ok || !approved || kind === "narrative") return;
       // Approving never waits for this: what the edits teach arrives a moment later, if anything.
       void api<{ preference: Preference | null }>(`/api/projects/${id}/edit-lesson`, jsonRequest("POST", { kind }))

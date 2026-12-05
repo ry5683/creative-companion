@@ -97,8 +97,9 @@ describe("the companion's state", () => {
     expect(heldState(new Map([["a", "think"], ["b", "listen"]]))).toBe("listen");
   });
 
-  it("switches between the modes this build has", () => {
+  it("switches Lively, Calm, Quiet, and around again", () => {
+    expect(nextMode("lively")).toBe("calm");
     expect(nextMode("calm")).toBe("quiet");
-    expect(nextMode("quiet")).toBe("calm");
+    expect(nextMode("quiet")).toBe("lively");
   });
 });

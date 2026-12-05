@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { eyeColorFor, markDefs } from "@/lib/companion/face";
 import { INTRO_END_AT, INTRO_SETTLED_AT, INTRO_TEXT_AT, introFrame } from "@/lib/companion/intro";
-import { prefersReducedMotion, readProfileName, saveProfileName } from "@/lib/companion/store";
+import { announceWelcome, prefersReducedMotion, readProfileName, saveProfileName, shownMode } from "@/lib/companion/store";
 
 const SEEN_KEY = "cc-welcomed";
 const f = (n: number) => n.toFixed(1);
@@ -29,7 +29,8 @@ function markSeen() {
 /**
  * The welcome when the app opens: the squares orbit together, the idea pops,
  * he smiles and hops, and "Hi, <name>." appears. Tap or press a key to skip.
- * Then the mark flies into the voice bar, where he lives in Calm and Quiet.
+ * Then the mark flies into the voice bar (Calm and Quiet), or the pair
+ * splits off into the app from where it is (Lively).
  * The first time, it asks what to call you.
  *
  * Not shown with reduced motion.
@@ -58,6 +59,7 @@ function WelcomeScreen({ onDone }: { onDone: () => void }) {
   const [gone, setGone] = useState(false);
   const [error, setError] = useState(false);
   const [greeted, setGreeted] = useState(false);
+  const [handed, setHanded] = useState(false);
   const askingRef = useRef(asking);
   const exitRef = useRef<() => void>(() => {});
 
@@ -113,6 +115,15 @@ function WelcomeScreen({ onDone }: { onDone: () => void }) {
 
     const flyHome = () => {
       flown = true;
+      if (shownMode() === "lively") {
+        // Lively: the pair carries on from right here, flying off into the app.
+        announceWelcome({ phase: "handoff", rect: svg.getBoundingClientRect() });
+        svg.style.visibility = "hidden";
+        setHanded(true);
+        timers.push(setTimeout(() => setGone(true), 60));
+        timers.push(setTimeout(onDone, 900));
+        return;
+      }
       const home = document.querySelector("[data-companion-home]");
       const a = svg.getBoundingClientRect();
       if (home) {
@@ -133,7 +144,7 @@ function WelcomeScreen({ onDone }: { onDone: () => void }) {
       if (e > INTRO_TEXT_AT) setText(true);
       if (e > INTRO_END_AT && exitAt == null && !askingRef.current) exit();
       if (exitAt != null && e >= INTRO_SETTLED_AT && leavingSince == null) leavingSince = t;
-      if (leavingSince != null && !flown) flyHome();
+      if (leavingSince != null && !flown && (shownMode() !== "lively" || t - leavingSince > 0.28)) flyHome();
 
       const fr = introFrame(e, leavingSince == null ? null : t - leavingSince);
       const size = { width: f(fr.size), height: f(fr.size), rx: f(fr.radius) };
@@ -168,6 +179,7 @@ function WelcomeScreen({ onDone }: { onDone: () => void }) {
       }
       if (!flown || leavingSince == null || t - leavingSince < 1) raf = requestAnimationFrame(tick);
     };
+    announceWelcome({ phase: "start" });
     raf = requestAnimationFrame(tick);
 
     const skip = () => {
@@ -211,6 +223,7 @@ function WelcomeScreen({ onDone }: { onDone: () => void }) {
       data-text={text ? "" : undefined}
       data-leaving={leaving ? "" : undefined}
       data-gone={gone ? "" : undefined}
+      data-handed={handed ? "" : undefined}
     >
       <div className="cc-hello-in">
         <svg ref={art} viewBox="0 0 100 100" aria-hidden className="cc-hello-art">

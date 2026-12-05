@@ -8,16 +8,15 @@ import type { CompanionState } from "./face";
  * - Calm: he lives in the voice bar, watches, blinks and reacts in place.
  * - Quiet: just the mark. His eyes are closed; the idea still listens,
  *   thinks and celebrates.
- * - Lively (arrives with the Lively engine): he flies around the app.
+ * - Lively: he flies around the app (lib/companion/lively.ts).
  *
  * The mode is remembered in this browser until Settings moves it to the account.
  */
 
 export type CompanionMode = "lively" | "calm" | "quiet";
 
-/** The modes this build can show. Lively joins when its engine lands. */
-export const COMPANION_MODES: readonly CompanionMode[] = ["calm", "quiet"];
-export const DEFAULT_MODE: CompanionMode = "calm";
+export const COMPANION_MODES: readonly CompanionMode[] = ["lively", "calm", "quiet"];
+export const DEFAULT_MODE: CompanionMode = "lively";
 export const MODE_LABEL: Record<CompanionMode, string> = { lively: "Lively", calm: "Calm", quiet: "Quiet" };
 
 const MODE_KEY = "cc-companion";
@@ -25,6 +24,7 @@ const MODE_EVENT = "cc-companion-mode";
 const REACT_EVENT = "cc-companion-react";
 const HOLD_EVENT = "cc-companion-hold";
 const SAY_EVENT = "cc-companion-say";
+const SHOWN_EVENT = "cc-companion-shown";
 
 export function readMode(): CompanionMode {
   try {
@@ -47,7 +47,7 @@ export function setCompanionMode(mode: CompanionMode): void {
 
 /** The companion's mode, kept current when it is switched anywhere. */
 export function useCompanionMode(): CompanionMode {
-  // Calm until the browser says otherwise, so the server and first render agree.
+  // The default until the browser says otherwise, so the server and first render agree.
   const [mode, setMode] = useState<CompanionMode>(DEFAULT_MODE);
   useEffect(() => {
     const update = (event?: Event) => setMode(event instanceof CustomEvent ? (event.detail as CompanionMode) : readMode());
@@ -64,18 +64,65 @@ export function nextMode(mode: CompanionMode): CompanionMode {
   return COMPANION_MODES[(at + 1) % COMPANION_MODES.length];
 }
 
-/** A one-off reaction: a nod on approve, joy when everything's done, a droop on skip. */
-export function companionReact(state: CompanionState): void {
+/** With less motion asked for, Lively shows as Calm. */
+export function effectiveMode(mode: CompanionMode): CompanionMode {
+  return mode === "lively" && prefersReducedMotion() ? "calm" : mode;
+}
+
+/*
+ * The mode on screen. It trails the chosen mode while he changes: waking up
+ * in the bar before flying out, or gliding home and docking before the bar
+ * mark takes over.
+ */
+let shown: CompanionMode | null = null;
+
+export function shownMode(): CompanionMode {
+  if (shown === null) shown = effectiveMode(readMode());
+  return shown;
+}
+
+export function setShownMode(mode: CompanionMode): void {
+  shown = mode;
+  window.dispatchEvent(new CustomEvent(SHOWN_EVENT, { detail: mode }));
+}
+
+/** The mode on screen; null until the browser has said (the server can't know). */
+export function useShownMode(): CompanionMode | null {
+  const [mode, setMode] = useState<CompanionMode | null>(null);
+  useEffect(() => {
+    const update = () => setMode(shownMode());
+    update();
+    window.addEventListener(SHOWN_EVENT, update);
+    return () => window.removeEventListener(SHOWN_EVENT, update);
+  }, []);
+  return mode;
+}
+
+/**
+ * A one-off reaction: a nod on approve, joy when everything's done, a droop
+ * on skip. "stage" sends the pair to center stage in Lively (everything
+ * approved); elsewhere it plays as usual.
+ */
+export function companionReact(state: CompanionState, kind?: "stage"): void {
   if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent(REACT_EVENT, { detail: state }));
+  window.dispatchEvent(new CustomEvent(REACT_EVENT, { detail: { state, kind } }));
 }
 
 /**
  * A state that lasts while something is going on, such as thinking while a
  * draft is written. Each source holds its own; pass null to let go.
  */
+const holds = new Map<string, "listen" | "think">();
+
+/** What is held right now, from every source. */
+export function currentHold(): "listen" | "think" | null {
+  return heldState(holds);
+}
+
 export function companionHold(source: string, state: "listen" | "think" | null): void {
   if (typeof window === "undefined") return;
+  if (state) holds.set(source, state);
+  else holds.delete(source);
   window.dispatchEvent(new CustomEvent(HOLD_EVENT, { detail: { source, state } }));
 }
 
@@ -85,8 +132,11 @@ export function companionSay(text: string, ms = 2200): void {
   window.dispatchEvent(new CustomEvent(SAY_EVENT, { detail: { text, ms } }));
 }
 
-export function onCompanionReact(listener: (state: CompanionState) => void): () => void {
-  const handler = (event: Event) => listener((event as CustomEvent<CompanionState>).detail);
+export function onCompanionReact(listener: (state: CompanionState, kind?: "stage") => void): () => void {
+  const handler = (event: Event) => {
+    const { state, kind } = (event as CustomEvent<{ state: CompanionState; kind?: "stage" }>).detail;
+    listener(state, kind);
+  };
   window.addEventListener(REACT_EVENT, handler);
   return () => window.removeEventListener(REACT_EVENT, handler);
 }
@@ -147,4 +197,17 @@ export function saveProfileName(name: string): void {
   } catch {
     // Asked again next time.
   }
+}
+
+/* The welcome hands the pair to Lively where it drew them. */
+const WELCOME_EVENT = "cc-companion-welcome";
+
+export function announceWelcome(detail: { phase: "start" } | { phase: "handoff"; rect: DOMRect }): void {
+  window.dispatchEvent(new CustomEvent(WELCOME_EVENT, { detail }));
+}
+
+export function onWelcome(listener: (detail: { phase: "start" } | { phase: "handoff"; rect: DOMRect }) => void): () => void {
+  const handler = (event: Event) => listener((event as CustomEvent).detail);
+  window.addEventListener(WELCOME_EVENT, handler);
+  return () => window.removeEventListener(WELCOME_EVENT, handler);
 }
