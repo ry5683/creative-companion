@@ -46,6 +46,7 @@ export type Patch = {
     caption?: string;
     music?: string;
     cover?: string;
+    coverPhotoId?: string | null;
     captions?: boolean;
     approved?: boolean;
   };
@@ -113,6 +114,8 @@ function replaceInDraft(project: Project, kind: DraftKind, from: string, to: str
       );
       return { patch: { reel: { shots } }, apply: (p) => { if (p.reel) { p.reel.shots = shots; p.reel.approved = false; } } };
     }
+    const cover = r.cover ? replaceOnce(r.cover, from, to) : null;
+    if (cover !== null) return { patch: { reel: { cover } }, apply: (p) => { if (p.reel) { p.reel.cover = cover; p.reel.approved = false; } } };
   }
   return null;
 }

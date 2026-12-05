@@ -15,7 +15,7 @@ import { BlogIcon, CheckIcon, CopyIcon, EditIcon, LearnIcon, MicIcon, PartsIcon,
 import { Collapsible, CompanionLine, Disclosure, Menu } from "./brand";
 import { BlogPreview, CopyForWebsite } from "./DraftPreviews";
 import { TikTokPreview, type TikTokJump } from "./TikTokPreview";
-import { beatStarts, CAMERA_NAMES, coverPhotoOf, isCamera, isRole, ROLE_NAMES } from "@/lib/beats";
+import { beatStarts, CAMERA_NAMES, coverPhotoOf, isCamera, splitOldCover, isRole, ROLE_NAMES } from "@/lib/beats";
 import { PhoneHandoff } from "./PhoneHandoff";
 import { PostPreview } from "./PostPreview";
 import { useLeavingList, usePresence } from "./usePresence";
@@ -1460,6 +1460,9 @@ function ReelCover({
   change: (patch: Partial<ReelContent>, apply: (r: NonNullable<Project["reel"]>) => void) => void;
 }) {
   const photoId = coverPhotoOf(draft);
+  // Reels written before the cover had its own photo describe the whole cover in
+  // its words ("P1 with “Fog lifted”"): shown as a note, not printed on the photo.
+  const oldNote = !draft.coverPhotoId && !!splitOldCover(draft.cover);
   return (
     <div data-tip-spot="reel-cover" className="flex gap-3 rounded-xl border border-stone-200 bg-surface p-3">
       <div className="relative aspect-[9/16] w-24 shrink-0 overflow-hidden rounded-lg bg-stone-200">
@@ -1467,7 +1470,7 @@ function ReelCover({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={thumbUrl(project, photoId)} alt="Cover" className="h-full w-full object-cover" />
         )}
-        {draft.cover && (
+        {draft.cover && !oldNote && (
           <span className="absolute inset-x-1.5 bottom-3 text-center text-[12px] font-extrabold leading-tight text-white [text-shadow:0_1px_3px_rgba(0,0,0,.7)]">
             {draft.cover}
           </span>
@@ -1478,6 +1481,11 @@ function ReelCover({
           <b className="text-sm font-semibold text-stone-900">Cover</b>
           {!draft.coverPhotoId && <span className="text-xs text-stone-500">First beat&apos;s photo</span>}
         </div>
+        {oldNote && (
+          <p className="text-xs text-stone-600">
+            This cover was written as a note. Pick its photo below and keep only the words that go on it.
+          </p>
+        )}
         <input
           className={inputClass}
           aria-label="Words on the cover"

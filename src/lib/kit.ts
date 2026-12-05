@@ -3,7 +3,7 @@
  * reached by a QR code from the computer. Shared by the server (which makes
  * kits) and the kit page (which opens them).
  */
-import { coverPhotoOf, isCamera, isRole } from "./beats";
+import { coverPhotoOf, coverWords, isCamera, isRole } from "./beats";
 import { cleanPlatforms, type Platform } from "./platforms";
 import type { BeatRole, CameraMove, Project } from "./types";
 
@@ -159,7 +159,7 @@ export async function kitExtras(
       photos,
       script,
       ...(r.hook ? { hook: r.hook } : {}),
-      ...(coverUrl || r.cover ? { cover: { ...(coverUrl ? { photo: coverUrl } : {}), text: r.cover ?? "" } } : {}),
+      ...(coverUrl || coverWords(r) ? { cover: { ...(coverUrl ? { photo: coverUrl } : {}), text: coverWords(r) } } : {}),
       ...(r.captions ? { captions: true } : {}),
     };
   }

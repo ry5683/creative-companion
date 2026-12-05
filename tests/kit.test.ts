@@ -88,3 +88,13 @@ describe("makeKit", () => {
     await deleteProject(project.id);
   });
 });
+
+describe("older reel covers", () => {
+  it("lose their photo label when shown or sent to the phone", async () => {
+    const { coverWords, splitOldCover } = await import("@/lib/beats");
+    expect(splitOldCover("P2 with “Fog lifted”")).toEqual({ label: "P2", words: "Fog lifted" });
+    expect(splitOldCover("Fog lifted")).toBeNull();
+    expect(coverWords({ cover: "P2: Fog lifted" })).toBe("Fog lifted");
+    expect(coverWords({ cover: "P2 is the title", coverPhotoId: "x" })).toBe("P2 is the title");
+  });
+});

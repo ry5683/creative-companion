@@ -99,3 +99,21 @@ export function cameraAt(camera: CameraMove | undefined, u: number): { scale: nu
 export function coverPhotoOf(reel: Pick<ReelContent, "coverPhotoId" | "shots">): string | null {
   return reel.coverPhotoId ?? reel.shots.find((s) => s.photoId)?.photoId ?? null;
 }
+
+/**
+ * A cover written before it had its own photo field names the photo inside
+ * its words ("P1 with “Fog lifted”"). Returns the label and just the words,
+ * or null for words alone.
+ */
+export function splitOldCover(cover: string | undefined): { label: string; words: string } | null {
+  const named = /^\s*(P\d+)\b\s*(?:with|:|,|-|–|—)?\s*/i.exec(cover ?? "");
+  if (!named || !cover) return null;
+  const words = cover.slice(named[0].length).replace(/^[“"'‘]([\s\S]*)[”"'’]\.?$/, "$1").trim();
+  return { label: named[1].toUpperCase(), words };
+}
+
+/** The words that go on the cover, without an older cover's photo label. */
+export function coverWords(reel: Pick<ReelContent, "cover" | "coverPhotoId">): string {
+  if (!reel.cover) return "";
+  return reel.coverPhotoId ? reel.cover : (splitOldCover(reel.cover)?.words ?? reel.cover);
+}

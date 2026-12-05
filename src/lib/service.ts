@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readBeatExtras } from "./beats";
+import { readBeatExtras, splitOldCover } from "./beats";
 import { AppError, badRequest } from "./errors";
 import { getProvider, type AIImage, type AIProvider } from "./ai/provider";
 import { activeProfile, buildVoiceSection } from "./brandVoice";
@@ -158,13 +158,11 @@ export function readCover(project: Project, photo: unknown, words: unknown): Pic
   const labels = buildLabels(project);
   let cover = text(words, 200).trim();
   let coverPhotoId = typeof photo === "string" ? labels.photos.get(photo.trim()) : undefined;
-  if (!coverPhotoId) {
-    const named = /^\s*(P\d+)\b\s*(?:with|:|,|-|–|—)?\s*/i.exec(cover);
-    const id = named ? labels.photos.get(named[1].toUpperCase()) : undefined;
-    if (named && id) {
-      coverPhotoId = id;
-      cover = cover.slice(named[0].length).replace(/^[“"'‘]([\s\S]*)[”"'’]\.?$/, "$1").trim();
-    }
+  const old = coverPhotoId ? null : splitOldCover(cover);
+  const id = old ? labels.photos.get(old.label) : undefined;
+  if (old && id) {
+    coverPhotoId = id;
+    cover = old.words;
   }
   return { ...(cover ? { cover } : {}), ...(coverPhotoId ? { coverPhotoId } : {}) };
 }

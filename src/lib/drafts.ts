@@ -1,4 +1,4 @@
-import { CAMERA_NAMES, ROLE_NAMES, coverPhotoOf } from "./beats";
+import { CAMERA_NAMES, ROLE_NAMES, coverPhotoOf, coverWords } from "./beats";
 import type { BlogContent, CarouselContent, DraftKind, Project, ReelContent } from "./types";
 
 /** Pure helpers shared by the server and the browser. */
@@ -109,7 +109,8 @@ export function reelToText(project: Project): string {
   });
   if (r.captions) lines.push("", "Captions: burn the voiceover in as captions.");
   const coverPhoto = project.photos.find((p) => p.id === coverPhotoOf(r));
-  if (r.cover || coverPhoto) lines.push("", `Cover: ${[coverPhoto?.originalName, r.cover].filter(Boolean).join(", with ")}`);
+  const words = coverWords(r);
+  if (words || coverPhoto) lines.push("", `Cover: ${[coverPhoto?.originalName, words].filter(Boolean).join(", with ")}`);
   lines.push("", "Sound to look for:", r.music, "", "Caption:", r.caption);
   return lines.join("\n");
 }
