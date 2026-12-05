@@ -10,43 +10,71 @@ import type { OutputKind } from "../sections";
 import type { WorkspaceActions } from "../Workspace";
 import { tipMarkSelector, type TipMark } from "./TipMarks";
 
-/** The text he reads in each draft, and how a fix is saved. */
-export function draftText(project: Project, kind: OutputKind): { text: string; save: (text: string, edit: WorkspaceActions["edit"]) => void } | null {
+/**
+ * Between the parts of a draft (a caption and its slides, a title and its
+ * body): a line break either side keeps the checks from reading across
+ * parts, and the invisible separator keeps a part's own line breaks apart
+ * from the joins.
+ */
+const PART_JOIN = "\n\u2063\n";
+
+type DraftText = { text: string; save: (text: string, edit: WorkspaceActions["edit"]) => void };
+
+/** Several fields read as one text; a fix is saved back to each field. */
+function parts(fields: string[], save: (next: string[], edit: WorkspaceActions["edit"]) => void): DraftText {
+  return {
+    text: fields.join(PART_JOIN),
+    save: (joined, edit) => {
+      const next = joined.split(PART_JOIN);
+      if (next.length === fields.length) save(next, edit);
+    },
+  };
+}
+
+/**
+ * Everything he reads in each draft, and how a fix is saved: the post's
+ * caption and slide captions, the blog's body and title, and the reel's
+ * caption, hook and every shot's on-screen text and voiceover.
+ */
+export function draftText(project: Project, kind: OutputKind): DraftText | null {
   if (kind === "carousel" && project.carousel) {
-    return {
-      text: project.carousel.postCaption,
-      save: (postCaption, edit) =>
-        edit({ carousel: { postCaption } }, (next) => {
-          if (next.carousel) {
-            next.carousel.postCaption = postCaption;
-            next.carousel.approved = false;
-          }
-        }),
-    };
+    const c = project.carousel;
+    return parts([c.postCaption, ...c.slides.map((s) => s.caption)], ([postCaption, ...captions], edit) => {
+      const slides = c.slides.map((s, i) => ({ ...s, caption: captions[i] }));
+      edit({ carousel: { postCaption, slides } }, (next) => {
+        if (next.carousel) {
+          next.carousel.postCaption = postCaption;
+          next.carousel.slides = slides;
+          next.carousel.approved = false;
+        }
+      });
+    });
   }
   if (kind === "blog" && project.blog) {
-    return {
-      text: project.blog.body,
-      save: (body, edit) =>
-        edit({ blog: { body } }, (next) => {
-          if (next.blog) {
-            next.blog.body = body;
-            next.blog.approved = false;
-          }
-        }),
-    };
+    return parts([project.blog.body, project.blog.title], ([body, title], edit) =>
+      edit({ blog: { body, title } }, (next) => {
+        if (next.blog) {
+          next.blog.body = body;
+          next.blog.title = title;
+          next.blog.approved = false;
+        }
+      }),
+    );
   }
   if (kind === "reel" && project.reel) {
-    return {
-      text: project.reel.caption,
-      save: (caption, edit) =>
-        edit({ reel: { caption } }, (next) => {
-          if (next.reel) {
-            next.reel.caption = caption;
-            next.reel.approved = false;
-          }
-        }),
-    };
+    const r = project.reel;
+    const n = r.shots.length;
+    return parts([r.caption, r.hook, ...r.shots.map((s) => s.text), ...r.shots.map((s) => s.voiceover)], ([caption, hook, ...rest], edit) => {
+      const shots = r.shots.map((s, i) => ({ ...s, text: rest[i], voiceover: rest[n + i] }));
+      edit({ reel: { caption, hook, shots } }, (next) => {
+        if (next.reel) {
+          next.reel.caption = caption;
+          next.reel.hook = hook;
+          next.reel.shots = shots;
+          next.reel.approved = false;
+        }
+      });
+    });
   }
   return null;
 }
@@ -142,6 +170,13 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
     // `draft` changes identity every render; the text and kind are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checks, kind, typing, busy, edit, latest, source]);
+
+  // Another draft, a change to this one, or a rewrite: a warning still up is
+  // about text that's gone, so it goes too (he still won't warn twice).
+  const warnSource = warnTipSource(project?.id);
+  useEffect(() => {
+    setTips(warnSource, []);
+  }, [warnSource, kind, text, busy]);
 
   // Leaving the shoot: nothing left to say about it.
   useEffect(

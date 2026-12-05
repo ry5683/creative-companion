@@ -195,7 +195,7 @@ describe("Fix all and the approve warning", () => {
     (globalThis as { CSS?: { escape: (s: string) => string } }).CSS ??= { escape: (s: string) => JSON.stringify(s) };
     const project = {
       id: "p1",
-      carousel: { postCaption: "Definately golden.", approved: false },
+      carousel: { postCaption: "Definately golden.", slides: [], approved: false },
     } as unknown as import("../src/lib/types").Project;
     let approved = 0;
     const edits: unknown[] = [];
@@ -220,7 +220,27 @@ describe("Fix all and the approve warning", () => {
     expect(openTip()?.source).toBe(warnTipSource("p1"));
     expect(warning?.tip.actions.find((a) => a.label === "Approve anyway")?.notFix).toBe(true);
     // No typo, no warning.
-    const clean = { id: "p2", carousel: { postCaption: "All good.", approved: false } } as unknown as import("../src/lib/types").Project;
+    const clean = { id: "p2", carousel: { postCaption: "All good.", slides: [], approved: false } } as unknown as import("../src/lib/types").Project;
     expect(holdApproval(clean, "carousel", edit, () => approved++, { current: clean })).toBe(false);
+  });
+});
+
+describe("everything he reads before approving", () => {
+  it("reads the blog title and slide captions too, and saves each fix in its place", async () => {
+    const { draftText } = await import("../src/components/companion/useDraftTips");
+    const blog = { id: "b", blog: { title: "Definately golden", body: "A clean body." } } as unknown as import("../src/lib/types").Project;
+    const draft = draftText(blog, "blog")!;
+    expect(checkText(draft.text).map((c) => c.id)).toContain("typo:definately");
+    let saved: unknown = null;
+    draft.save(fixAll(draft.text), (patch) => (saved = patch));
+    expect(saved).toEqual({ blog: { body: "A clean body.", title: "Definitely golden" } });
+
+    const post = {
+      id: "c",
+      carousel: { postCaption: "Line one.\nLine two.", slides: [{ photoId: "x", caption: "Best expresso" }] },
+    } as unknown as import("../src/lib/types").Project;
+    const carousel = draftText(post, "carousel")!;
+    carousel.save(fixAll(carousel.text), (patch) => (saved = patch));
+    expect(saved).toEqual({ carousel: { postCaption: "Line one.\nLine two.", slides: [{ photoId: "x", caption: "Best espresso" }] } });
   });
 });

@@ -14,6 +14,14 @@ export function runTipAction(source: string, tip: Tip, action: TipAction): void 
     closeTips();
     return;
   }
+  // A one-off (the approve warning): it's done, but other findings may be left.
+  if (tip.only) {
+    action.run();
+    closeTips();
+    companionReact("nod");
+    companionSay("Fixed.", 1500);
+    return;
+  }
   action.run();
   companionReact("nod");
   setTimeout(() => {
