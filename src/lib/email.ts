@@ -8,7 +8,11 @@
  * - CC_EMAIL_FROM: the sender, on the domain already verified in Resend,
  *   for example "Creative Companion <app@your-domain>".
  * - CC_FOUNDER_EMAIL: where feedback and alerts go.
+ *
+ * Each email goes as plain text and, for mail apps that show it, as HTML in
+ * the app's look (lib/email-design). The mark comes from CC_SITE_URL.
  */
+import { plainTextEmail } from "@/lib/email-design";
 
 const API = "https://api.resend.com/emails";
 const TIMEOUT_MS = 4000;
@@ -19,7 +23,7 @@ export function emailConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY && process.env.CC_EMAIL_FROM && process.env.CC_FOUNDER_EMAIL);
 }
 
-/** Sends a plain-text email to the founder. True when Resend accepted it. Never throws. */
+/** Sends an email to the founder (plain text, with an HTML version in the app's look). True when Resend accepted it. Never throws. */
 export async function emailFounder(email: Email, fetcher: typeof fetch = fetch): Promise<boolean> {
   if (!emailConfigured()) return false;
   try {
@@ -32,6 +36,7 @@ export async function emailFounder(email: Email, fetcher: typeof fetch = fetch):
         // One line, short: a subject can't carry extra headers this way, but keep it tidy.
         subject: email.subject.replace(/[\r\n]+/g, " ").slice(0, 150),
         text: email.text,
+        html: plainTextEmail({ subject: email.subject, text: email.text, site: process.env.CC_SITE_URL }),
         ...(email.replyTo ? { reply_to: email.replyTo } : {}),
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),

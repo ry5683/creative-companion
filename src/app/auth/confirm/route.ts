@@ -4,7 +4,10 @@ import { markActive, safeNextPath, serverSupabase } from "@/lib/auth";
 import { allowedHosts } from "@/lib/http";
 import { isHosted } from "@/lib/storage";
 
-const OTP_TYPES: EmailOtpType[] = ["email", "magiclink", "invite", "signup"];
+// Every type the email templates link with (lib/email-design): a reset
+// password link signs in (there are no passwords), and email_change confirms
+// a new address.
+const OTP_TYPES: EmailOtpType[] = ["email", "magiclink", "invite", "signup", "recovery", "email_change"];
 
 /**
  * Where a sign-in link from the email lands. It accepts both link styles
