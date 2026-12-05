@@ -92,6 +92,18 @@ Ground rules carried over from the prototype:
 7. **Settings.** Sticky preview beside compact rows: companion mode, name,
    personality, Free spirit, colors (from my work, each shoot, I'll pick),
    appearance (light, dark, match my editing app), you (name, photo), voice.
+   `/settings` (`SettingsView.tsx`): every change shows straight away and is
+   kept only on Save (save bar, Cmd/Ctrl+S, Discard, and "Save your changes
+   before you go?" when leaving). Your look lives in `src/lib/look.ts`
+   (localStorage `cc-look`: colors and where they come from, his name and
+   personality, the editor to match); `paint()` puts it on `<html>` and leaves
+   a copy in `cc-paint` that `THEME_SCRIPT` replays before the first frame.
+   Colors from your work are pulled from each shoot's cover thumbnail
+   (`photoSwatches`); "Each shoot" and Match my editing app follow the shoot
+   on screen (`setShootLook` from Workspace). Free spirit and the mode moved
+   here from the account menu; the theme switch left the top bar. Your photo
+   is kept in `cc-profile`. Still in this browser only: moving it to the
+   account waits for the storage migration.
 8. **Voice and tones.** Map the prototype's habits, tone suggestions and
    cooldowns onto the existing `brandVoice` and `learning` code, server side.
 9. **Previews.** Platform picker (Instagram, Facebook, X, Threads, LinkedIn,

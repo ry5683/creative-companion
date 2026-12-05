@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Geist_Mono, Instrument_Sans } from "next/font/goog
 import type { ReactNode } from "react";
 import { AccountBar } from "@/components/AccountBar";
 import { DockIconLinks } from "@/components/DockIcon";
+import { LookPainter } from "@/components/LookPainter";
 import { Walkthrough } from "@/components/Walkthrough";
 import { VoiceProvider } from "@/components/VoiceContext";
 import { isHosted } from "@/lib/storage";
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="min-h-screen text-stone-900 antialiased">
         <DockIconLinks />
+        <LookPainter />
         <HostedProvider hosted={hosted}>
           <VoiceProvider>
           <AccountBar />

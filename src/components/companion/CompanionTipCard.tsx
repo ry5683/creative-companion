@@ -2,6 +2,7 @@
 
 import { useShownMode } from "@/lib/companion/store";
 import { notNow, openTip, shoo, spotlight, useTips } from "@/lib/companion/tips";
+import { companionName, useLook } from "@/lib/look";
 import { runTipAction } from "./TipBody";
 
 /**
@@ -9,8 +10,9 @@ import { runTipAction } from "./TipBody";
  * his speech bubble instead). Up to 3 at a time, each with its fix and Not
  * now; Shoo quiets the lot. Hovering or focusing one lights its spot.
  */
-export function CompanionTipCard({ source, name = "Your companion" }: { source: string; name?: string }) {
+export function CompanionTipCard({ source }: { source: string }) {
   const shown = useShownMode();
+  const name = companionName(useLook());
   const tips = useTips();
   const list = tips.lists[source] ?? [];
   if (shown === null || shown === "lively" || !list.length) return null;

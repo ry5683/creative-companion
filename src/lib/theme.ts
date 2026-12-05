@@ -1,32 +1,34 @@
 /**
- * Light, dark, or "auto" (follow the Mac's setting). The choice is kept in
- * this browser only. THEME_SCRIPT runs before the page paints, so a dark page
- * never flashes white first.
+ * Light, dark, "auto" (follow the device), or "tool" (match the editing app
+ * each shoot came from; see lib/look.ts). The choice is kept in this browser
+ * only. THEME_SCRIPT runs before the page paints, so a dark page never
+ * flashes white first, and your own colors (or your editor's greys) are
+ * there from the first frame: it replays what lib/look's paint() left in
+ * localStorage under "cc-paint".
  */
 
-export type ThemeChoice = "auto" | "light" | "dark";
+export type ThemeChoice = "auto" | "light" | "dark" | "tool";
 
 export const THEME_KEY = "cc-theme";
 
-export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("${THEME_KEY}");var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d)}catch(e){}})();`;
+export const THEME_SCRIPT = `(function(){try{var r=document.documentElement,t=localStorage.getItem("${THEME_KEY}"),m=window.matchMedia("(prefers-color-scheme: dark)").matches,p=null;try{p=JSON.parse(localStorage.getItem("cc-paint")||"null")}catch(e){}var d=t==="dark"||(t!=="light"&&t!=="tool"&&m);if(p&&t==="tool"&&p.editor)d=p.mode==="dark";r.classList.toggle("dark",d);if(p){var v=Object.assign({},t==="tool"&&p.editor?p.editor:{},d?p.dark:p.light);for(var k in v)r.style.setProperty(k,v[k])}}catch(e){}})();`;
 
 export function readThemeChoice(): ThemeChoice {
   try {
     const value = window.localStorage.getItem(THEME_KEY);
-    return value === "light" || value === "dark" ? value : "auto";
+    return value === "light" || value === "dark" || value === "tool" ? value : "auto";
   } catch {
     return "auto";
   }
 }
 
-/** Applies a choice to the page and remembers it. */
-export function applyTheme(choice: ThemeChoice): void {
+/** Remembers a choice; false when this browser couldn't. Call lib/look's paint() to show it. */
+export function saveThemeChoice(choice: ThemeChoice): boolean {
   try {
     if (choice === "auto") window.localStorage.removeItem(THEME_KEY);
     else window.localStorage.setItem(THEME_KEY, choice);
+    return true;
   } catch {
-    // Still applied for this visit.
+    return false;
   }
-  const dark = choice === "dark" || (choice === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.classList.toggle("dark", dark);
 }
