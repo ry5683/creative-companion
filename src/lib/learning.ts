@@ -455,8 +455,14 @@ export function withoutProjects(learning: CreatorLearning, removed: Set<string>)
     state.passed = Math.max(0, state.passed - declined);
     if (declined > 0) {
       // Rest and retirement come from the answers that are left.
+      // In the order you answered, not the order they were offered.
+      const answered = state.offered
+        .map((o, i) => ({ o, i }))
+        .filter(({ o }) => o.answer)
+        .sort((a, b) => (a.o.answeredAt ?? "").localeCompare(b.o.answeredAt ?? "") || a.i - b.i)
+        .map(({ o }) => o);
       let streak = 0;
-      for (const o of [...state.offered].reverse()) {
+      for (const o of answered.reverse()) {
         if (o.answer === "no") streak++;
         else if (o.answer === "yes") break;
       }

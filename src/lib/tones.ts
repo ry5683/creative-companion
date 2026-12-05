@@ -274,8 +274,8 @@ export async function answerTone(
     const made = s.offered.find((o) => o.projectId === projectId);
     // Already answered on this shoot: count it once.
     if (made?.answer) return { status: status(), settled, answer: made.answer };
-    if (made) made.answer = said;
-    else s.offered = [...s.offered, { projectId, kind, answer: said }].slice(-50);
+    if (made) Object.assign(made, { answer: said, answeredAt: at });
+    else s.offered = [...s.offered, { projectId, kind, answer: said, answeredAt: at }].slice(-50);
     if (said === "yes") {
       s.liked++;
       s.streak = 0;

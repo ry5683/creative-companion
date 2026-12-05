@@ -468,7 +468,8 @@ export interface ToneState {
   /** Settled: written that way by default (a preference was added). */
   settled?: string;
   /** Shoots it was offered on, for which draft, and what you said. */
-  offered: { projectId: string; kind: DraftKind; answer?: "yes" | "no" }[];
+  /** Offers made, and the answer and when it was given (offers are in the order they were made). */
+  offered: { projectId: string; kind: DraftKind; answer?: "yes" | "no"; answeredAt?: string }[];
 }
 
 export interface SaidSample {

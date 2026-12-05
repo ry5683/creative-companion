@@ -29,7 +29,8 @@ export interface RevisionPlan {
 export function planRevision(project: Project, kind: DraftKind, wordsOnly = false): RevisionPlan {
   const parts = listComponents(project, kind);
   const marks = activeMarks(project, kind);
-  const rejected = parts.filter((p) => marks[p.id]?.verdict === "rejected");
+  // Words only (a tone): the blog's photos are never a target, so a "no" to them alone doesn't stop the rewrite.
+  const rejected = parts.filter((p) => marks[p.id]?.verdict === "rejected" && !(wordsOnly && p.id === "photos"));
   const { draft: draftInstructions } = localInstructions(project, kind);
   // With instructions but nothing rejected, revise every part not approved.
   const targets = (
@@ -131,11 +132,15 @@ function readSlides(project: Project, value: unknown): CarouselSlide[] | null {
 /** New captions on the same slides, by position; a missing one keeps its old caption. */
 function captionsInPlace(slides: CarouselSlide[], value: unknown): CarouselSlide[] | null {
   if (!Array.isArray(value)) return null;
-  return slides.map((slide, i) => {
+  let fresh = 0;
+  const next = slides.map((slide, i) => {
     const entry = (value[i] ?? {}) as Record<string, unknown>;
     const caption = typeof entry.caption === "string" ? entry.caption.trim().slice(0, 600) : "";
+    if (caption && caption !== slide.caption) fresh++;
     return { ...slide, caption: caption || slide.caption };
   });
+  // Nothing usable came back: not a revision.
+  return fresh ? next : null;
 }
 
 /** Builds the next version: revised parts from the model, everything else unchanged. */
@@ -195,11 +200,15 @@ export function applyRevisions(project: Project, kind: DraftKind, plan: Revision
       if (Array.isArray(revisions.shots)) {
         const words = revisions.shots as Record<string, unknown>[];
         const text = (v: unknown, old: string) => (typeof v === "string" ? v.trim().slice(0, 300) : old);
-        r.shots = r.shots.map((shot, i) => {
+        const shots = r.shots.map((shot, i) => {
           const w = words[i] ?? {};
           return { ...shot, text: text(w.text, shot.text), voiceover: text(w.voiceover, shot.voiceover ?? ""), sound: text(w.sound, shot.sound ?? "") };
         });
-        changed += 1;
+        // Counts only if some beat's words actually changed.
+        if (shots.some((s, i) => s.text !== r.shots[i].text || s.voiceover !== r.shots[i].voiceover || (s.sound ?? "") !== (r.shots[i].sound ?? ""))) {
+          r.shots = shots;
+          changed += 1;
+        }
       }
     } else if (targetIds.has("shots")) {
       const shots = readShots(project, revisions.shots);

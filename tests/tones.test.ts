@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MockProvider } from "@/lib/ai/mock";
 import { buildSaidSection, getLearning, recordFeedback, updateLearning } from "@/lib/learning";
-import { reviseDraft } from "@/lib/revise";
+import { applyRevisions, planRevision, reviseDraft } from "@/lib/revise";
 import { applyPatch, generateDraft } from "@/lib/service";
 import { addPhoto, createProject } from "@/lib/store";
 import { deleteProjectCompletely } from "@/lib/deletion";
@@ -155,6 +155,30 @@ describe("tone offers", () => {
     const after = await reviseDraft(p.id, "carousel", { provider: mock, wordsOnly: true });
     expect(after.carousel!.slides.map((x) => x.photoId)).toEqual(p.carousel!.slides.map((x) => x.photoId));
     expect(after.carousel!.version).toBe((p.carousel!.version ?? 1) + 1);
+  });
+
+  it("doesn't count an empty words-only reply as a revision", async () => {
+    const p = await shoot("Empty");
+    await answerTone(p.id, "punchier", "carousel", "yes");
+    const { getProject } = await import("@/lib/store");
+    const project = await getProject(p.id);
+    const plan = planRevision(project, "carousel", true);
+    const onlySlides = { ...plan, targets: plan.targets.filter((t) => t.id === "slides") };
+    expect(() => applyRevisions(project, "carousel", onlySlides, JSON.stringify({ revisions: { slides: [] } }))).toThrow(/did not return/);
+  });
+
+  it("works out a decline streak in the order you answered", async () => {
+    const shoots: Project[] = [];
+    for (const name of ["G", "H", "I", "J"]) shoots.push(await shoot(name));
+    // Offered on G first, answered last (yes); H, I, J were declined before that.
+    await updateLearning("studio", (l) => {
+      l.tones = { story: { liked: 0, likedOn: [], passed: 0, streak: 0, restUntil: 0, offered: shoots.map((p) => ({ projectId: p.id, kind: "blog" as const })) } };
+    });
+    for (const p of shoots.slice(1)) await answerTone(p.id, "story", "blog", "no");
+    await answerTone(shoots[0].id, "story", "blog", "yes");
+    await deleteProjectCompletely(shoots[1].id);
+    const s = (await getLearning("studio")).tones?.story;
+    expect(s).toMatchObject({ streak: 0, retired: false });
   });
 
   it("adds a tone's instruction once, and not after Not now", async () => {
