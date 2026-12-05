@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, jsonRequest } from "@/lib/client";
 import { BACKGROUND_HEADER, reportActivity } from "@/lib/idle";
-import { blogToMarkdown, carouselToText, checkTextOf, hasMaterial, isEdited, reelToText } from "@/lib/drafts";
+import { blogToMarkdown, carouselToText, checkTextOf, hasMaterial, isEdited, postsToWrite, reelToText } from "@/lib/drafts";
 import type { Creator, DraftKind, NoteTranscription, Preference, Project, ReelShot } from "@/lib/types";
 import { DeleteIcon, EditIcon, FollowIcon, PhotoStackIcon, TimelineIcon } from "./icons";
 import { Menu } from "./brand";
@@ -32,6 +32,7 @@ import { bornSoon } from "@/lib/companion/born";
 import { photoSwatches, setShootLook } from "@/lib/look";
 import { draftSpot, draftTipSource, holdApproval, useDraftTips, warnTipSource } from "./companion/useDraftTips";
 import { toneTipSource, useToneTips } from "./companion/useToneTips";
+import { useSeenTags } from "./companion/useSeenTags";
 
 /** A partial update sent to the server. Mirrors the PATCH route. */
 export type Patch = {
@@ -556,10 +557,11 @@ export function Workspace() {
   const writePosts = useCallback(async () => {
     setWritingPosts(true);
     try {
-      for (const kind of ["carousel", "blog"] as const) {
+      // What was asked for when the shoot was made (New shoot), otherwise the social post and blog post.
+      for (const kind of postsToWrite(latest.current)) {
         const current = latest.current;
         if (!current || current[kind]) continue;
-        if (kind === "carousel" && current.photos.length === 0) continue;
+        if (kind !== "blog" && current.photos.length === 0) continue;
         if (!(await generate(kind))) return;
       }
     } finally {
@@ -569,14 +571,27 @@ export function Workspace() {
 
   // When a Lightroom or Resolve session has ended and there is something to
   // write from, the posts write themselves: no button to press. Once per visit.
+  // Likewise straight after New shoot (it opens the shoot with ?write=1), once.
   const autoWrote = useRef(false);
+  const [justMade, setJustMade] = useState(false);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("write") !== "1") return;
+    // Read once on arrival: the address isn't known while rendering on the server.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setJustMade(true);
+    // Gone from the address, so a reload or a shared link doesn't write again.
+    url.searchParams.delete("write");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, []);
   const canAutoWrite =
     !!project &&
     !project.carousel &&
     !project.blog &&
+    !project.reel &&
     project.photos.length > 0 &&
     hasMaterial(project) &&
-    (project.sessions ?? []).some((s) => s.endedAt) &&
+    (justMade || (project.sessions ?? []).some((s) => s.endedAt)) &&
     !following;
   useEffect(() => {
     if (!canAutoWrite || autoWrote.current || busy !== null || writingPosts) return;
@@ -638,6 +653,8 @@ export function Workspace() {
 
   // What he notices in the draft on screen, with a fix for each.
   const tipMarks = useDraftTips(project, tab ?? (project ? defaultTab(project) : "carousel"), edit, busy !== null, latest);
+  // What is in each photo, for the companion to react to.
+  useSeenTags(project);
   // Tones he thinks could suit the draft on screen (lib/tones).
   useToneTips(project, tab ?? (project ? defaultTab(project) : "carousel"), { run, busy });
 

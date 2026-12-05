@@ -8,10 +8,10 @@ import { VoiceCommands } from "./VoiceContext";
 import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
 import { ViewTransition, startTransition, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, jsonRequest } from "@/lib/client";
-import type { Creator, Project, ProjectSummary } from "@/lib/types";
+import type { Creator, ProjectSummary } from "@/lib/types";
 import { PhotoStackIcon } from "./icons";
 import { StatusDot } from "./sections";
-import { Button, Hint, LinkButton, inputClass } from "./ui";
+import { Button, Hint, LinkButton, buttonClass, inputClass } from "./ui";
 import { FORWARD } from "./PageMotion";
 
 const STAGE: Record<ProjectSummary["stage"], { dot: "none" | "review" | "approved"; text: (p: ProjectSummary) => string }> = {
@@ -55,14 +55,7 @@ export function ProjectList() {
   const [newCreator, setNewCreator] = useState("");
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
   const [transcription, setTranscription] = useState<TranscriptionState | null>(null);
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // Arriving from the top bar's New shoot (/#new-shoot): the cursor goes in the name.
-  useEffect(() => {
-    if (window.location.hash === "#new-shoot") document.getElementById("project-name")?.focus({ preventScroll: true });
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -88,20 +81,6 @@ export function ProjectList() {
       cancelled = true;
     };
   }, []);
-
-  async function create(event: FormEvent) {
-    event.preventDefault();
-    if (!name.trim() || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const { project } = await api<{ project: Project }>("/api/projects", jsonRequest("POST", { name, creatorId }));
-      router.push(`/projects/${project.id}`, { transitionTypes: FORWARD });
-    } catch (cause) {
-      setError((cause as Error).message);
-      setBusy(false);
-    }
-  }
 
   // The home page by voice: "new shoot, Maya and Jordan", "open Maya and Jordan".
   // Shown as colour in the voice bar, not text (the words go to screen readers).
@@ -136,14 +115,9 @@ export function ProjectList() {
       return setHeard(pressed.ok ? `Pressed ${pressed.label}.` : "I couldn't press that.", pressed.ok ? "ok" : "miss");
     }
     if (action.type === "new") {
-      if (!action.name) return setHeard("Say the shoot's name too: “new shoot, Maya and Jordan”.", "miss");
-      setHeard(`Starting “${action.name}”…`, "working");
-      try {
-        const { project } = await api<{ project: Project }>("/api/projects", jsonRequest("POST", { name: action.name, creatorId }));
-        router.push(`/projects/${project.id}`, { transitionTypes: FORWARD });
-      } catch (cause) {
-        setHeard((cause as Error).message, "miss");
-      }
+      // The rest (photos, what to make, a note) is on New shoot, with the name filled in.
+      setHeard(action.name ? `Starting “${action.name}”…` : "Starting a new shoot…", "working");
+      router.push(action.name ? `/new?name=${encodeURIComponent(action.name)}` : "/new", { transitionTypes: FORWARD });
       return;
     }
     if (action.type === "open") {
@@ -291,25 +265,19 @@ export function ProjectList() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <form id="new-shoot" onSubmit={create} data-guide="new-shoot" className="glass scroll-mt-24 rounded-2xl p-4 sm:p-5">
-        <label htmlFor="project-name" className="mb-1 block text-base font-semibold text-stone-900">
-          New shoot
-        </label>
-        <p className="mb-3 text-sm text-stone-600">Name it after the client or event, so you can find it later.</p>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            id="project-name"
-            className={inputClass}
-            placeholder="For example: Maya and Jordan, October 2026"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            maxLength={120}
-          />
-          <Button type="submit" variant="primary" disabled={!name.trim() || busy} className="shrink-0">
-            {busy ? "Creating…" : "Start"}
-          </Button>
+      <section id="new-shoot" data-guide="new-shoot" className="glass flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 sm:p-5">
+        <div className="min-w-0">
+          <h3 className="text-base font-semibold text-stone-900">New shoot</h3>
+          <p className="mt-1 text-sm text-stone-600">Add photos, say what to make, and he writes the drafts.</p>
         </div>
-      </form>
+        <Link
+          href="/new"
+          transitionTypes={FORWARD}
+          className={`${buttonClass("primary", "lg")} shrink-0`}
+        >
+          New shoot
+        </Link>
+      </section>
 
       {error && (
         <p role="alert" className="cc-rise rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
@@ -410,7 +378,7 @@ export function ProjectList() {
 
       <VoiceCommands
         provider={transcription ? transcription.transcription.active : null}
-        disabled={busy}
+        disabled={false}
         placeholder="Say or type: new shoot, Maya and Jordan"
         signal={signal}
         onCommand={(text) => {

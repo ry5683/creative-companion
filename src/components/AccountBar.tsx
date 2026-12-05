@@ -12,7 +12,7 @@ import { HelpDialog } from "./HelpDialog";
 import { Walkthrough } from "./Walkthrough";
 import { Menu } from "./brand";
 import { IdleSignOut } from "./IdleSignOut";
-import { BACK } from "./PageMotion";
+import { BACK, FORWARD } from "./PageMotion";
 import { Welcome } from "./companion/Welcome";
 import { useProfile } from "@/lib/companion/store";
 import type { ProjectSummary } from "@/lib/types";
@@ -149,7 +149,7 @@ export function AccountBar() {
           {email && <FeedbackDialog open={feedback} onClose={closeFeedback} />}
           {email && <HelpDialog open={help} onClose={closeHelp} />}
           {known && (email || !hosted) && (
-            <Link href="/#new-shoot" className="cc-tfb" aria-label="New shoot" onClick={openNewShoot}>
+            <Link href="/new" transitionTypes={FORWARD} className="cc-tfb" aria-label="New shoot">
               <PlusIcon />
               <span>New shoot</span>
             </Link>
@@ -197,16 +197,6 @@ export function AccountBar() {
       </div>
     </div>
   );
-}
-
-/** New shoot: the form on Home. Already there, it scrolls to it and puts the cursor in the name. */
-function openNewShoot(event: React.MouseEvent) {
-  if (window.location.pathname !== "/") return;
-  const box = document.getElementById("project-name");
-  if (!box) return;
-  event.preventDefault();
-  box.scrollIntoView({ block: "center", behavior: "smooth" });
-  box.focus({ preventScroll: true });
 }
 
 /** The welcome, on the app's own pages (not sign-in or the phone post kit). */

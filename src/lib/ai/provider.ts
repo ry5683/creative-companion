@@ -15,9 +15,11 @@ export interface AIRequest {
    * asks what the photographer's edits teach (see ../editLessons). "people"
    * fills in who is in photos from Lightroom or Resolve tags (see ../people).
    * "question" is used only by the question experiment, outside the app.
-   * "shape" draws the companion a costume (see ../shapeDraw).
+   * "shape" draws the companion a costume (see ../shapeDraw). "names"
+   * suggests names for a new shoot and "seen" notes what is in its photos
+   * (see ../newShoot).
    */
-  kind: DraftKind | "voice" | "question" | "lesson" | "people" | "suggest" | "shape";
+  kind: DraftKind | "voice" | "question" | "lesson" | "people" | "suggest" | "shape" | "names" | "seen";
   system: string;
   user: string;
   images: AIImage[];

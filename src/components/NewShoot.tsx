@@ -1,0 +1,739 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
+import { ApiError, api, jsonRequest, resizeImage } from "@/lib/client";
+import { bornSoon } from "@/lib/companion/born";
+import { companionHold, companionReact, companionSay } from "@/lib/companion/store";
+import { dayName, namesFromNote } from "@/lib/shootNames";
+import { OUTPUT_KINDS, type NoteTranscription, type OutputKind, type Project } from "@/lib/types";
+import { BACK, FORWARD } from "./PageMotion";
+import { MAX_PHOTOS, PHOTO_ACCEPT, keepOriginal, originalProblem } from "./sections";
+import { Button, GrowingTextarea, Hint, Seg, inputClass } from "./ui";
+import { VoiceNote } from "./VoiceNote";
+
+/**
+ * New shoot, in the browser. The main way in stays exporting from Lightroom
+ * Classic or DaVinci Resolve; this is for everything else. Add photos (the
+ * first is the cover), say who it's for and what to make, leave him a note,
+ * and he writes the drafts in your voice on the shoot's page.
+ *
+ * Photos are opened here as they're added, so a file this browser can't open
+ * (an iPhone photo outside Safari, say) is caught before anything is made.
+ * Nothing is sent until Write: then the shoot is made, each photo goes up
+ * (the app's copy, a small one for the screen, and the original untouched),
+ * and the shoot opens and starts writing.
+ */
+
+const MAKE: { kind: OutputKind; label: string; hint: string }[] = [
+  { kind: "carousel", label: "Social post", hint: "Instagram, Facebook, X, Threads, LinkedIn and Bluesky" },
+  { kind: "blog", label: "Blog post", hint: "For your website" },
+  { kind: "reel", label: "TikTok", hint: "A short vertical video script" },
+];
+
+/** Photos sent for a name: the first few, small. */
+const NAME_PHOTOS = 6;
+const NAME_EDGE = 384;
+const THUMB_EDGE = 640;
+const THUMB_LIMIT = 300 * 1024;
+const CREATOR_KEY = "cc-creator";
+
+interface Picked {
+  key: string;
+  file: File;
+  /** What the app shows and the writer reads: resized, location data gone. */
+  working: Blob;
+  thumb: Blob | null;
+  url: string;
+}
+
+interface Names {
+  list: string[];
+  at: number;
+  why: string;
+  busy: boolean;
+  error: string | null;
+  declined: string[];
+}
+
+type Progress = { what: string; done: number; of: number } | null;
+
+const savedCreator = () => {
+  try {
+    return window.localStorage.getItem(CREATOR_KEY) || "studio";
+  } catch {
+    return "studio";
+  }
+};
+
+function base64Of(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+const isPhotoFile = (f: File) => f.type.startsWith("image/") || /\.(hei[cf]|dng)$/i.test(f.name);
+
+export function NewShoot() {
+  const router = useRouter();
+  const [photos, setPhotos] = useState<Picked[]>([]);
+  const [opening, setOpening] = useState(0);
+  const [name, setName] = useState("");
+  const [mine, setMine] = useState(true);
+  const [client, setClient] = useState("");
+  const [make, setMake] = useState<OutputKind[]>(["carousel", "blog"]);
+  const [note, setNote] = useState("");
+  // A spoken note keeps what the transcriber heard, as on the shoot page; typing over it after makes it typed.
+  const [spoken, setSpoken] = useState<{ text: string; transcription: NoteTranscription } | null>(null);
+  const [names, setNames] = useState<Names>({ list: [], at: 0, why: "", busy: false, error: null, declined: [] });
+  const autoAsked = useRef(false);
+  const nameNow = useRef(name);
+  useEffect(() => {
+    nameNow.current = name;
+  }, [name]);
+  // What he saw in each photo while naming the shoot, by photo key, so it isn't asked again.
+  const seenBy = useRef(new Map<string, string[]>());
+  const [problems, setProblems] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<Progress>(null);
+  // Once made, a retry carries on with the same shoot instead of making another.
+  const made = useRef<{ project: Project; added: Map<string, string> } | null>(null);
+  const [isMade, setIsMade] = useState(false);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [provider, setProvider] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+
+  // "New shoot, Maya and Jordan" said on Home arrives as ?name=.
+  useEffect(() => {
+    const said = new URLSearchParams(window.location.search).get("name")?.trim();
+    // Read once on arrival: the address isn't known while rendering ahead of time.
+    if (said) setName(said.slice(0, 120));
+  }, []);
+
+  useEffect(() => {
+    api<{ transcription: { active: string } }>("/api/settings")
+      .then((s) => setProvider(s.transcription.active))
+      .catch(() => undefined);
+  }, []);
+
+  // The preview copies are this page's; let them go with it.
+  const urls = useRef(new Set<string>());
+  useEffect(() => {
+    const held = urls.current;
+    return () => held.forEach((u) => URL.revokeObjectURL(u));
+  }, []);
+
+  // Leaving while photos are going up would leave a half-made shoot.
+  useEffect(() => {
+    if (!busy) return;
+    const stay = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", stay);
+    return () => window.removeEventListener("beforeunload", stay);
+  }, [busy]);
+
+  const locked = busy || isMade;
+
+  async function add(files: FileList | File[] | null) {
+    if (locked) return;
+    const all = [...(files ?? [])];
+    const list = all.filter(isPhotoFile);
+    const skipped: string[] = [];
+    if (all.length > list.length) {
+      skipped.push(
+        all.some((f) => f.type.startsWith("video/"))
+          ? "Videos can't be added here yet. Add photos: JPEG, PNG, WebP, DNG, or HEIC in Safari."
+          : "Some of those weren't photos. Add JPEG, PNG, WebP, DNG, or HEIC in Safari.",
+      );
+    }
+    const room = MAX_PHOTOS - photos.length - opening;
+    if (list.length > room) {
+      skipped.push(
+        room <= 0
+          ? `A shoot holds up to ${MAX_PHOTOS} photos.`
+          : `A shoot holds up to ${MAX_PHOTOS} photos, so only the first ${room} were added.`,
+      );
+    }
+    const taking = list.slice(0, Math.max(0, room));
+    setProblems(skipped);
+    setError(null);
+    if (taking.length === 0) return;
+    setOpening((n) => n + taking.length);
+    for (const file of taking) {
+      try {
+        const working = await resizeImage(file);
+        const small = await resizeImage(working, THUMB_EDGE, 0.8).catch(() => null);
+        const thumb = small && small.size <= THUMB_LIMIT ? small : null;
+        const url = URL.createObjectURL(thumb ?? working);
+        urls.current.add(url);
+        setPhotos((list) => [...list, { key: crypto.randomUUID(), file, working, thumb, url }]);
+      } catch (cause) {
+        setProblems((p) => [...p, (cause as Error).message]);
+      } finally {
+        setOpening((n) => n - 1);
+      }
+    }
+    companionReact("nod");
+  }
+
+  function remove(key: string) {
+    setPhotos((list) => {
+      const gone = list.find((p) => p.key === key);
+      if (gone) {
+        URL.revokeObjectURL(gone.url);
+        urls.current.delete(gone.url);
+      }
+      return list.filter((p) => p.key !== key);
+    });
+  }
+
+  function makeCover(key: string) {
+    setPhotos((list) => {
+      const chosen = list.find((p) => p.key === key);
+      return chosen ? [chosen, ...list.filter((p) => p.key !== key)] : list;
+    });
+    bornSoon(`[data-photo-key="${key}"]`);
+  }
+
+  const suggest = useCallback(
+    async (auto: boolean, declined: string[]) => {
+      const trimmed = note.trim();
+      if (photos.length === 0 && !trimmed) {
+        setNames((n) => ({ ...n, error: "Add a photo or a note first, so he has something to go on." }));
+        return;
+      }
+      setNames((n) => ({ ...n, busy: true, error: null, declined }));
+      companionHold("new-shoot:names", "think");
+      const sent = photos.slice(0, NAME_PHOTOS);
+      const who = mine ? "" : client.trim();
+      let list: string[] = [];
+      let why = "";
+      try {
+        const images = await Promise.all(
+          sent.map(async (p) => base64Of(await resizeImage(p.thumb ?? p.working, NAME_EDGE, 0.7))),
+        );
+        const reply = await api<{ names: string[]; why: string; seen: string[][] }>(
+          "/api/shoots/names",
+          jsonRequest("POST", { photos: images, note: trimmed, client: who, declined, creatorId: savedCreator() }),
+        );
+        sent.forEach((p, i) => {
+          if (reply.seen[i]) seenBy.current.set(p.key, reply.seen[i]);
+        });
+        list = reply.names;
+        why = reply.why;
+      } catch (cause) {
+        // Unasked, a failure stays quiet; asked, he still offers something plain.
+        if (auto) {
+          setNames((n) => ({ ...n, busy: false, declined }));
+          companionHold("new-shoot:names", null);
+          return;
+        }
+        list = namesFromNote(trimmed, who, declined);
+        why =
+          cause instanceof ApiError && cause.status === 429
+            ? "He's busy right now, so this one is from your note."
+            : "He couldn't look at the photos just now, so this one is from your note.";
+      }
+      companionHold("new-shoot:names", null);
+      // Unasked, and they've named it themselves meanwhile: keep it to himself.
+      if (auto && nameNow.current.trim()) {
+        setNames((n) => ({ ...n, busy: false }));
+        return;
+      }
+      if (list.length === 0) {
+        setNames((n) => ({ ...n, busy: false, list: [], error: "Nothing good came to mind. Try adding a short note." }));
+        return;
+      }
+      setNames({ list, at: 0, why, busy: false, error: null, declined });
+      companionReact("bounce");
+      companionSay(`How about “${list[0]}”?`, 3200);
+    },
+    [photos, note, mine, client],
+  );
+
+  // Photos in and no name yet: once, a moment later, he offers one.
+  useEffect(() => {
+    if (autoAsked.current || locked || name.trim() || photos.length === 0 || opening > 0) return;
+    const timer = setTimeout(() => {
+      autoAsked.current = true;
+      void suggest(true, []);
+    }, 1400);
+    return () => clearTimeout(timer);
+  }, [photos.length, opening, name, locked, suggest]);
+
+  function another() {
+    const current = names.list[names.at];
+    const declined = current ? [...names.declined, current] : names.declined;
+    // Another from this set first; a new set only once they're used up.
+    if (names.at < names.list.length - 1) setNames({ ...names, at: names.at + 1, declined });
+    else void suggest(false, declined);
+  }
+
+  function chooseName(chosen: string) {
+    setName(chosen);
+    setNames((n) => ({ ...n, list: [], error: null }));
+    bornSoon("[data-ns-name]");
+    companionReact("nod");
+  }
+
+  function notNow() {
+    const current = names.list[names.at];
+    setNames((n) => ({ ...n, list: [], error: null, declined: current ? [...n.declined, current] : n.declined }));
+  }
+
+  function toggle(kind: OutputKind) {
+    setMake((list) => (list.includes(kind) ? list.filter((k) => k !== kind) : OUTPUT_KINDS.filter((k) => k === kind || list.includes(k))));
+    setError(null);
+  }
+
+  async function write() {
+    if (busy) return;
+    const who = client.trim();
+    const text = note.trim();
+    const problem =
+      photos.length === 0
+        ? "Add at least one photo."
+        : opening > 0
+          ? "Wait a moment: some photos are still opening."
+          : make.length === 0
+            ? "Pick at least one thing to make."
+            : !mine && !who
+              ? "Who's the client?"
+              : !text && mine
+                ? "Add a line about the shoot in the note, so he has something to write from."
+                : null;
+    if (problem && !made.current) {
+      setError(problem);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setWarnings([]);
+    companionHold("new-shoot:write", "think");
+    const kept: string[] = [];
+    try {
+      if (!made.current) {
+        setProgress({ what: "Making the shoot", done: 0, of: photos.length });
+        const chosen = name.trim() || dayName();
+        const { project } = await api<{ project: Project }>(
+          "/api/projects",
+          jsonRequest("POST", {
+            name: chosen,
+            creatorId: savedCreator(),
+            client: mine ? "" : who,
+            make,
+            note: text
+              ? spoken && spoken.text === text
+                ? { text, source: "voice", transcription: spoken.transcription }
+                : { text, source: "manual" }
+              : undefined,
+          }),
+        );
+        made.current = { project, added: new Map() };
+        setIsMade(true);
+      }
+      const shoot = made.current;
+      for (const [index, photo] of photos.entries()) {
+        if (shoot.added.has(photo.key)) continue;
+        setProgress({ what: "Adding your photos", done: index, of: photos.length });
+        const form = new FormData();
+        form.append("photo", photo.working, photo.file.name);
+        if (photo.thumb) form.append("thumb", photo.thumb, "thumb.jpg");
+        const before = new Set(shoot.project.photos.map((p) => p.id));
+        const { project } = await api<{ project: Project }>(`/api/projects/${shoot.project.id}/photos`, {
+          method: "POST",
+          body: form,
+        });
+        shoot.project = project;
+        const added = project.photos.find((p) => !before.has(p.id));
+        if (!added) continue;
+        shoot.added.set(photo.key, added.id);
+        try {
+          shoot.project = (await keepOriginal(project.id, added.id, photo.file)).project;
+        } catch (cause) {
+          // The photo is in; only its untouched original is missing.
+          kept.push(originalProblem(photo.file, cause));
+        }
+      }
+      setProgress({ what: "Opening your shoot", done: photos.length, of: photos.length });
+      // What he saw while naming it goes with the photos; the rest he looks at on the shoot's page.
+      const seen = photos
+        .map((p) => ({ id: shoot.added.get(p.key), seen: seenBy.current.get(p.key) }))
+        .filter((p): p is { id: string; seen: string[] } => !!p.id && !!p.seen);
+      if (seen.length) {
+        await api(`/api/projects/${shoot.project.id}`, jsonRequest("PATCH", { photos: seen })).catch(() => undefined);
+      }
+      if (seen.length < shoot.added.size) {
+        void api(`/api/projects/${shoot.project.id}/seen`, { method: "POST" }).catch(() => undefined);
+      }
+      companionHold("new-shoot:write", null);
+      if (kept.length) {
+        // Said before leaving, so it isn't lost: the shoot is ready all the same.
+        setWarnings(kept);
+        setBusy(false);
+        setProgress(null);
+        return;
+      }
+      router.push(`/projects/${shoot.project.id}?write=1`, { transitionTypes: FORWARD });
+    } catch (cause) {
+      companionHold("new-shoot:write", null);
+      companionReact("sad");
+      setError(
+        made.current
+          ? `${(cause as Error).message} Your shoot is made; press Try again to finish adding the photos.`
+          : (cause as Error).message,
+      );
+      setBusy(false);
+      setProgress(null);
+    }
+  }
+
+  const onDrop = (event: DragEvent) => {
+    if (![...event.dataTransfer.types].includes("Files")) return;
+    event.preventDefault();
+    setOver(false);
+    void add(event.dataTransfer.files);
+  };
+  const onDragOver = (event: DragEvent) => {
+    if (![...event.dataTransfer.types].includes("Files")) return;
+    // Always taken, so a photo dropped while locked doesn't open in the tab instead.
+    event.preventDefault();
+    if (!locked) setOver(true);
+  };
+
+  const suggestion = names.list[names.at];
+  const others = names.list.filter((_, i) => i !== names.at);
+  const count = make.length;
+
+  return (
+    <div onDrop={onDrop} onDragOver={onDragOver} onDragLeave={() => setOver(false)}>
+      <Link href="/" transitionTypes={BACK} className="text-sm font-medium text-stone-600 hover:text-stone-900">
+        ← Home
+      </Link>
+      <h1 className="mt-2 text-4xl font-bold leading-[0.95] text-stone-900 sm:text-5xl">New shoot</h1>
+      <p className="mt-3 text-stone-600">
+        Add photos and tell him what to make. He writes the drafts in your voice, and nothing posts until you approve
+        it.
+      </p>
+
+      <div className="mt-8 grid items-start gap-4 md:grid-cols-2">
+        <section aria-labelledby="ns-photos" data-guide="new-photos" className="glass space-y-4 rounded-2xl p-4 sm:p-5">
+          <h2 id="ns-photos" className="flex items-baseline justify-between gap-2 text-base font-semibold text-stone-900">
+            Photos
+            {photos.length > 0 && (
+              <span className="font-mono text-[11px] font-normal uppercase tracking-[0.06em] text-stone-500">
+                {photos.length} of {MAX_PHOTOS} · first is the cover
+              </span>
+            )}
+          </h2>
+          <input
+            ref={picker}
+            type="file"
+            accept={PHOTO_ACCEPT}
+            multiple
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden
+            onChange={(event) => {
+              void add(event.target.files);
+              event.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            disabled={locked || photos.length >= MAX_PHOTOS}
+            onClick={() => picker.current?.click()}
+            className={`flex w-full flex-col items-center gap-1 rounded-xl border-2 border-dashed px-4 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+              photos.length ? "py-4" : "py-10"
+            } ${over ? "border-violet-600 bg-violet-50" : "border-stone-300 hover:border-stone-400 hover:bg-stone-100"}`}
+          >
+            <b className="font-semibold text-stone-900">
+              {opening > 0
+                ? `Opening ${opening} ${opening === 1 ? "photo" : "photos"}…`
+                : photos.length >= MAX_PHOTOS
+                  ? "That's the most a shoot holds"
+                  : photos.length
+                    ? "Add more photos"
+                    : "Drop photos here, or tap to choose"}
+            </b>
+            <span className="text-sm text-stone-600">
+              JPEG, PNG, WebP, DNG, and iPhone photos (HEIC) in Safari. Your originals are kept at full quality.
+            </span>
+          </button>
+          {problems.length > 0 && (
+            <ul role="alert" className="cc-rise space-y-1 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950">
+              {problems.map((p, i) => (
+                <li key={i}>{p}</li>
+              ))}
+            </ul>
+          )}
+          {photos.length > 0 && (
+            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+              {photos.map((photo, index) => (
+                <li key={photo.key} data-photo-key={photo.key} className="cc-rise group relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a local preview made in this browser */}
+                  <img
+                    src={photo.url}
+                    alt={`Photo ${index + 1}${index === 0 ? ", the cover" : ""}: ${photo.file.name}`}
+                    className={`aspect-square w-full rounded-lg object-cover ${index === 0 ? "ring-2 ring-[var(--peri)] ring-offset-2 ring-offset-[var(--ground)]" : ""}`}
+                  />
+                  {index === 0 ? (
+                    <span className="absolute bottom-1 left-1 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] font-medium text-white">
+                      Cover
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={locked}
+                      onClick={() => makeCover(photo.key)}
+                      aria-label={`Make photo ${index + 1} the cover`}
+                      className="absolute bottom-1 left-1 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] font-medium text-white opacity-100 hover:bg-black/80 disabled:hidden sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+                    >
+                      Cover
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={locked}
+                    onClick={() => remove(photo.key)}
+                    aria-label={`Remove photo ${index + 1}`}
+                    className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/65 text-base leading-none text-white hover:bg-black/80 disabled:hidden"
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Hint>
+            Usually shoots arrive by themselves when you export from Lightroom Classic or DaVinci Resolve. This is for
+            everything else.
+          </Hint>
+        </section>
+
+        <section aria-labelledby="ns-about" data-guide="new-about" className="glass space-y-5 rounded-2xl p-4 sm:p-5">
+          <h2 id="ns-about" className="text-base font-semibold text-stone-900">
+            About it
+          </h2>
+
+          <div className="grid gap-2 sm:grid-cols-[4.5rem_1fr]">
+            <label htmlFor="ns-name" className="pt-2 text-sm font-medium text-stone-800">
+              Name
+            </label>
+            <div className="min-w-0 space-y-2">
+              <div className="flex gap-2">
+                <input
+                  id="ns-name"
+                  data-ns-name=""
+                  className={inputClass}
+                  value={name}
+                  maxLength={120}
+                  disabled={locked}
+                  placeholder="Name it, or let him suggest one"
+                  onChange={(event) => setName(event.target.value)}
+                />
+                <Button
+                  className="shrink-0"
+                  disabled={locked || names.busy}
+                  onClick={() => (suggestion ? another() : void suggest(false, names.declined))}
+                >
+                  {names.busy ? "Thinking…" : suggestion ? "Another" : "Suggest a name"}
+                </Button>
+              </div>
+              {names.busy && (
+                <p role="status" className="text-sm text-stone-600">
+                  Looking at your photos and note…
+                </p>
+              )}
+              {!names.busy && names.error && (
+                <p role="status" className="text-sm text-stone-600">
+                  {names.error}
+                </p>
+              )}
+              {!names.busy && suggestion && !locked && (
+                <div role="status" className="cc-rise space-y-2 rounded-xl bg-stone-100 px-3 py-2.5">
+                  <p className="text-sm text-stone-900">
+                    <span className="mr-2 font-mono text-[11px] uppercase tracking-[0.06em] text-stone-500">He suggests</span>
+                    <b className="font-semibold">{suggestion}</b>
+                  </p>
+                  {names.why && <p className="text-xs text-stone-600">{names.why}</p>}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="primary" onClick={() => chooseName(suggestion)}>
+                      Use it
+                    </Button>
+                    <Button variant="quiet" onClick={notNow}>
+                      Not now
+                    </Button>
+                    {others.map((o) => (
+                      <button
+                        key={o}
+                        type="button"
+                        onClick={() => chooseName(o)}
+                        className="rounded-full border border-stone-300 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-surface"
+                      >
+                        {o}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-[4.5rem_1fr]">
+            <span id="ns-for" className="pt-2 text-sm font-medium text-stone-800">
+              For
+            </span>
+            <div className="min-w-0 space-y-2">
+              <fieldset disabled={locked} className="min-w-0">
+                <Seg
+                  label="For"
+                  value={mine ? "mine" : "client"}
+                  options={[
+                    ["mine", "My own work"],
+                    ["client", "A client"],
+                  ]}
+                  onChange={(v) => {
+                    setMine(v === "mine");
+                    setError(null);
+                    if (v === "client") setTimeout(() => document.getElementById("ns-client")?.focus(), 30);
+                  }}
+                />
+              </fieldset>
+              {!mine && (
+                <input
+                  id="ns-client"
+                  className={`${inputClass} cc-rise`}
+                  value={client}
+                  maxLength={80}
+                  disabled={locked}
+                  aria-label="Client name"
+                  placeholder="Client name"
+                  onChange={(event) => setClient(event.target.value)}
+                />
+              )}
+              {!mine && <p className="text-xs text-stone-500">He writes as you, and names the client naturally.</p>}
+            </div>
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-[4.5rem_1fr]">
+            <span id="ns-make" className="pt-2 text-sm font-medium text-stone-800">
+              Make
+            </span>
+            <div role="group" aria-labelledby="ns-make" className="flex flex-wrap gap-2">
+              {MAKE.map((m) => {
+                const on = make.includes(m.kind);
+                return (
+                  <button
+                    key={m.kind}
+                    type="button"
+                    disabled={locked}
+                    aria-pressed={on}
+                    title={m.hint}
+                    onClick={() => toggle(m.kind)}
+                    className={`min-h-9 rounded-full border px-3.5 text-sm font-medium transition-colors ${
+                      on
+                        ? "border-transparent bg-[var(--peri)] text-[var(--on-peri)]"
+                        : "border-stone-300 text-stone-700 hover:bg-stone-100"
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-[4.5rem_1fr]">
+            <label htmlFor="ns-note" className="pt-2 text-sm font-medium text-stone-800">
+              Note
+            </label>
+            <div className="min-w-0">
+              <GrowingTextarea
+                id="ns-note"
+                className={`${inputClass} min-h-24`}
+                value={note}
+                maxLength={4000}
+                disabled={locked}
+                placeholder="Anything he should know? Who's in it, what it's for, a moment you loved, anything to mention."
+                onChange={(event) => {
+                  setNote(event.target.value);
+                  setError(null);
+                }}
+              />
+              {!locked && (
+                <VoiceNote
+                  provider={provider}
+                  disabled={locked}
+                  cues={[]}
+                  intro="Talk like you're telling a friend about the shoot."
+                  onSave={async (words, transcription) => {
+                    const before = note.trim();
+                    const next = before ? `${before} ${words}` : words;
+                    setNote(next);
+                    // Only a note that's all spoken is kept as spoken.
+                    setSpoken(before ? null : { text: next.trim(), transcription });
+                  }}
+                />
+              )}
+            </div>
+          </div>
+
+          {error && (
+            <p role="alert" className="cc-rise rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900">
+              {error}
+            </p>
+          )}
+          {warnings.length > 0 && (
+            <div role="alert" className="cc-rise space-y-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+              <ul className="space-y-1">
+                {warnings.map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
+              </ul>
+              <p>Your shoot is ready all the same.</p>
+            </div>
+          )}
+
+          {progress ? (
+            <div role="status" aria-live="polite" className="space-y-2">
+              <p className="text-sm font-medium text-stone-800">
+                {progress.what}
+                {progress.what === "Adding your photos" ? ` (${progress.done + 1} of ${progress.of})` : ""}…
+              </p>
+              <div className="h-1.5 overflow-hidden rounded-full bg-stone-200">
+                <div
+                  className="h-full rounded-full bg-[var(--peri)] transition-[width] duration-300"
+                  style={{ width: `${Math.round(((progress.done + 0.5) / Math.max(1, progress.of)) * 100)}%` }}
+                />
+              </div>
+            </div>
+          ) : warnings.length > 0 && made.current ? (
+            <Button
+              variant="primary"
+              onClick={() => made.current && router.push(`/projects/${made.current.project.id}?write=1`, { transitionTypes: FORWARD })}
+            >
+              Open the shoot
+            </Button>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="primary" disabled={busy || opening > 0} onClick={() => void write()}>
+                {isMade ? "Try again" : count > 1 ? `Write ${count} drafts` : "Write the draft"}
+              </Button>
+              {!isMade && (
+                <Link href="/" transitionTypes={BACK} className="px-2 text-sm font-medium text-stone-600 hover:text-stone-900">
+                  Cancel
+                </Link>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

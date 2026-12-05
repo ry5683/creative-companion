@@ -24,7 +24,7 @@ type Step = {
   title: string;
   text: string;
   /** Which page the step belongs on. */
-  page: "home" | "shoot" | "any";
+  page: "home" | "new" | "shoot" | "any";
   /** The data-guide name of what to point at. */
   target?: string;
   /** Moves on by itself once this returns true. */
@@ -34,8 +34,6 @@ type Step = {
   /** When the target isn't on screen (Photos and notes is closed, say): what to say and point at instead. */
   missing?: { text: string; target: string };
 };
-
-const REOPEN = { text: "Open Photos and notes to carry on.", target: "add-photos" };
 
 const present = (name: string) => document.querySelector(`[data-guide="${name}"]`) !== null;
 
@@ -48,37 +46,29 @@ const STEPS: Step[] = [
   },
   {
     title: "1. Start a shoot",
-    text: "Name it after the couple or the event, then press Start.",
+    text: "Press New shoot.",
     page: "home",
     target: "new-shoot",
-    done: () => window.location.pathname.startsWith("/projects/"),
+    done: () => window.location.pathname === "/new" || window.location.pathname.startsWith("/projects/"),
   },
   {
     title: "2. Add your photos",
-    text: "Press Add photos, or drop them anywhere on the page. 5 to 10 finished photos that cover the whole day.",
-    page: "shoot",
-    target: "start-photos",
-    done: () => !present("start-photos"),
-  },
-  {
-    title: "3. Say who is in them",
-    text: "Choose your photos here. Under each one, say who is in it, so the posts name people correctly.",
-    page: "shoot",
-    target: "photos-card",
+    text: "Drop them here or tap to choose. 5 to 10 finished photos that cover the whole day. The first one is the cover.",
+    page: "new",
+    target: "new-photos",
     next: "Next",
-    missing: REOPEN,
+    done: () => window.location.pathname.startsWith("/projects/"),
   },
   {
-    title: "4. A line or two about the day",
-    text: "Type or say a few notes: the venue, a moment you loved. Then press Done at the bottom.",
-    page: "shoot",
-    target: "notes-card",
-    missing: REOPEN,
-    done: () => !present("sheet"),
+    title: "3. A line or two about the day",
+    text: "Pick what to make, then type or say a few notes: who it was for, the venue, a moment you loved. Then press Write.",
+    page: "new",
+    target: "new-about",
+    done: () => window.location.pathname.startsWith("/projects/"),
   },
   {
-    title: "5. Write your posts",
-    text: "Press Write my posts. It takes about a minute to write your social post and blog post.",
+    title: "4. Your posts",
+    text: "He writes your posts now. It takes about a minute. If he asks for a line about the shoot first, add one and press Write my posts.",
     page: "shoot",
     target: "write-posts",
     missing: {
@@ -88,21 +78,21 @@ const STEPS: Step[] = [
     done: () => present("review"),
   },
   {
-    title: "6. See how it will look",
+    title: "5. See how it will look",
     text: "This is your post as it will appear. To change any words, tap Edit the caption under it.",
     page: "shoot",
     target: "post-preview",
     next: "Next",
   },
   {
-    title: "7. Happy with it?",
+    title: "6. Happy with it?",
     text: "Press Approve (A), or Change (C) and say what. Skip for now (S) leaves it for later. You can also just say it out loud with the mic at the bottom.",
     page: "shoot",
     target: "review",
     done: () => present("post-kit"),
   },
   {
-    title: "8. Post from your phone",
+    title: "7. Post from your phone",
     text: "Show the QR code here and scan it with your phone's camera. On your phone, copy the caption and share the photos to Instagram.",
     page: "shoot",
     target: "post-kit",
@@ -137,6 +127,7 @@ function save(value: Saved): void {
 
 function pageOf(path: string): Step["page"] | null {
   if (path === "/") return "home";
+  if (path === "/new") return "new";
   if (path.startsWith("/projects/")) return "shoot";
   return null;
 }

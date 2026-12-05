@@ -4,9 +4,9 @@ import { ViewTransition, startTransition, useEffect, useMemo, useRef, useState, 
 import { api, copyText, downloadText, jsonRequest, resizeImage, sendDirect } from "@/lib/client";
 import { verdicts } from "@/lib/components";
 import { keyContextFromEvent, verdictKey } from "@/lib/verdictKeys";
-import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, checkTextOf, hasMaterial, isStale, reelToText } from "@/lib/drafts";
+import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, checkTextOf, hasMaterial, isStale, postsToWrite, reelToText } from "@/lib/drafts";
 import { minutesBetween } from "@/lib/recording";
-import { BEAT_ROLES, CAMERA_MOVES, type DraftKind, type NoteTranscription, type Project, type ReelContent, type ReelShot } from "@/lib/types";
+import { BEAT_ROLES, CAMERA_MOVES, type DraftKind, type OutputKind, type NoteTranscription, type Project, type ReelContent, type ReelShot } from "@/lib/types";
 import { contextOf, findUnconfirmedInProject, type Flag } from "@/lib/verify";
 import { PLATFORM_RULES, type Platform } from "@/lib/platforms";
 import { learnedFromEdits } from "@/lib/lessonView";
@@ -25,7 +25,8 @@ import { Badge, Button, Card, GrowingTextarea, Hint, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
 import { Marked } from "./companion/TipMarks";
 
-const MAX_PHOTOS = 12;
+/** Must match MAX_PHOTOS in lib/store. */
+export const MAX_PHOTOS = 12;
 
 interface SectionProps {
   project: Project;
@@ -293,7 +294,7 @@ export function ContextSection({ project, actions }: SectionProps) {
 
 /* ------------------------------------------------------- shared draft UI */
 
-export type OutputKind = "carousel" | "blog" | "reel";
+export type { OutputKind } from "@/lib/types";
 
 export const DRAFT_TABS: { kind: OutputKind; label: string; noun: string; Icon: typeof SocialIcon; tint: string }[] = [
   { kind: "carousel", label: "Post", noun: "social post", Icon: SocialIcon, tint: "bg-stone-100 text-stone-700" },
@@ -891,6 +892,8 @@ export async function uploadPhotos(
       }
     });
   }
+  // He has a look at what's in the new photos, quietly (shown next time the shoot opens).
+  void api(`/api/projects/${project.id}/seen`, { method: "POST" }).catch(() => undefined);
 }
 
 /** Sends a photo's untouched original straight to storage and records it. */
@@ -904,7 +907,7 @@ export async function keepOriginal(projectId: string, photoId: string, file: Fil
   return api<{ project: Project }>(base, jsonRequest("PATCH", { name: file.name, type: mimeType }));
 }
 
-function originalProblem(file: File, error: unknown): string {
+export function originalProblem(file: File, error: unknown): string {
   const name = `"${file.name}"`;
   if (error instanceof Error && error.message === "too-large") {
     return `${name} was added, but it's bigger than your storage plan takes in one file, so only the app's copy was kept.`;
@@ -917,11 +920,21 @@ function originalProblem(file: File, error: unknown): string {
 
 /* ----------------------------------------------------------------- start */
 
-/** What the companion is doing right now, while it writes the posts. */
-function writingStep(actions: WorkspaceActions): { what: string; step: number } {
-  if (actions.busy === "generate:narrative") return { what: "notes on the shoot", step: 1 };
-  if (actions.busy === "generate:carousel") return { what: "social post", step: 2 };
-  return { what: "blog post", step: 3 };
+/** What the companion is doing right now, while it writes the posts, and how far along it is. */
+function writingStep(project: Project, actions: WorkspaceActions): { what: string; step: number; of: number } {
+  const kinds = postsToWrite(project);
+  const of = kinds.length + 1;
+  if (actions.busy === "generate:narrative") return { what: "notes on the shoot", step: 1, of };
+  const kind = DRAFT_TABS.find((t) => actions.busy === `generate:${t.kind}`)?.kind ?? kinds[0];
+  const at = kinds.indexOf(kind);
+  return { what: DRAFT_TABS.find((t) => t.kind === kind)?.noun ?? "post", step: (at < 0 ? 0 : at) + 2, of };
+}
+
+/** "your social post and blog post", for what this shoot will get. */
+function postsPhrase(project: Project): string {
+  const nouns = postsToWrite(project).map((k) => DRAFT_TABS.find((t) => t.kind === k)?.noun ?? k);
+  if (nouns.length === 1) return `your ${nouns[0]}`;
+  return `your ${nouns.slice(0, -1).join(", ")} and ${nouns.at(-1)}`;
 }
 
 /**
@@ -952,7 +965,9 @@ export function StartCard({
     void actions.writePosts();
   };
   const writing = actions.writingPosts || (actions.busy?.startsWith("generate:") ?? false);
-  const { what, step } = writingStep(actions);
+  const { what, step, of } = writingStep(project, actions);
+  const posts = postsPhrase(project);
+  const first = DRAFT_TABS.find((t) => t.kind === postsToWrite(project)[0])?.noun ?? "post";
   return (
     <section
       className="glass rounded-2xl p-4 sm:p-5"
@@ -963,14 +978,14 @@ export function StartCard({
         <div className="cc-rise space-y-2">
           <Writing what={what} />
           <p className="px-1 text-xs text-stone-500" aria-live="polite">
-            Step {step} of 3. Your social post shows here as soon as it&apos;s ready.
+            Step {step} of {of}. Your {first} shows here as soon as it&apos;s ready.
           </p>
         </div>
       ) : ready ? (
         <div className="cc-rise space-y-3">
           <CompanionLine>
-            <b className="font-medium text-violet-700">Ready when you are.</b> I&apos;ll write your social post and blog
-            post from your photos and notes.
+            <b className="font-medium text-violet-700">Ready when you are.</b> I&apos;ll write {posts} from your photos and
+            notes.
           </CompanionLine>
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -1016,7 +1031,7 @@ export function StartCard({
       ) : (
         <div className="cc-rise space-y-3" data-guide="start-photos">
           <CompanionLine>
-            Add your photos and a line or two about the shoot. I&apos;ll write your social post and blog post from them.
+            Add your photos and a line or two about the shoot. I&apos;ll write {posts} from them.
           </CompanionLine>
           <input
             ref={picker}

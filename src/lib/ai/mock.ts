@@ -1,4 +1,5 @@
 import { listComponents } from "../components";
+import { namesFromNote } from "../shootNames";
 import type { AIProvider, AIRequest } from "./provider";
 
 /**
@@ -47,6 +48,18 @@ export class MockProvider implements AIProvider {
     if (request.kind === "shape") {
       // Offline stand-in: a little party hat, whatever was asked for.
       return JSON.stringify({ back: [{ t: "poly", pts: [14, 2, 26, -24, 38, 2], fill: "you" }, { t: "circle", cx: 26, cy: -25, r: 3.5, fill: "light" }], front: [], say: "ta-da" });
+    }
+    if (request.kind === "seen") {
+      // Offline stand-in: it can't look at photos.
+      return JSON.stringify({ seen: [] });
+    }
+    if (request.kind === "names") {
+      // Offline stand-in: names from the note and client, as the app's own fallback does.
+      const note = /^Their note: (.*)$/m.exec(request.user)?.[1] ?? "";
+      const client = /client work for "([^"]*)"/.exec(request.user)?.[1] ?? "";
+      const declined = [...(/They turned down: (.*)\. Go/.exec(request.user)?.[1] ?? "").matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+      const names = namesFromNote(note === "(none)" ? "" : note, client, declined);
+      return JSON.stringify({ names, why: "Placeholder: from your note. With an AI key he'd look at the photos too.", seen: [] });
     }
     if (request.kind === "question") {
       return JSON.stringify({ photo: "P1", question: "Who is in this photo, and what was happening just before it?", why: "Placeholder question." });
