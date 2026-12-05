@@ -1,8 +1,11 @@
 /**
  * The brand's icon set (see the brand guide): a 24px grid, 1.5px outline,
- * round ends, corners bent at 1.5px like the logo. Drawn here, not taken
+ * round ends, corners rounded at 1.5px. Drawn here, not taken
  * from an icon package, and never another company's logo.
  */
+
+import { useId } from "react";
+import { COMPANION_AT, ideaRect, MOAT_RECT, OVERLAP, SQUARE, SQUARE_R, YOU_AT } from "@/lib/mark";
 
 type IconProps = { className?: string };
 
@@ -16,28 +19,74 @@ const base = {
   "aria-hidden": true,
 };
 
-/** The logo's two corners: yours leads (bolder, reaching forward), the companion's follows. */
-export const MARK_YOU = "M7 23V9.5A2.5 2.5 0 0 1 9.5 7H29";
-export const MARK_COMPANION = "M37 25v9.5a2.5 2.5 0 0 1-2.5 2.5H25";
-
 /**
- * The logo: two viewfinder corners, a frame and a pair of quotes. Yours
- * (top-left, in ink) is bolder and its top arm reaches forward; the
- * companion's (bottom-right, in periwinkle) is thinner and follows.
- * "small" draws heavier lines so the thin one never disappears (top bar,
- * menus). "draw" plays the draw-in, used only on the sign-in page.
+ * The logo: two rounded squares, yours (bottom-left, your color) and the
+ * companion's (top-right, its color). Where they overlap, a moat is cut out
+ * of both and the idea square sits inside it. "idea" scales the idea square
+ * (0 hides it). "draw" plays the arrival used on the sign-in page: the
+ * squares slide together, then the idea pops. "thinking" shrinks the idea
+ * and marches a dashed outline around it.
  */
 export function CompanionMark({
   className = "h-6 w-6",
-  size = "small",
+  idea = 1,
   draw = false,
-}: IconProps & { size?: "small" | "large"; draw?: boolean }) {
-  const you = size === "small" ? 6 : 4.5;
-  const companion = size === "small" ? 4 : 2.25;
+  thinking = false,
+}: IconProps & { idea?: number; draw?: boolean; thinking?: boolean }) {
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const i = ideaRect(thinking ? 0.5 : idea);
+  const square = (p: { x: number; y: number }, fill: string, shadow: number, cls?: string) => (
+    <g className={cls}>
+      <rect x={p.x} y={p.y + 3} width={SQUARE} height={SQUARE} rx={SQUARE_R} fill="#000" opacity={shadow} />
+      <rect x={p.x} y={p.y} width={SQUARE} height={SQUARE} rx={SQUARE_R} fill={`url(#${id}${fill})`} />
+      <rect x={p.x} y={p.y} width={SQUARE} height={SQUARE} rx={SQUARE_R} fill={`url(#${id}h)`} />
+    </g>
+  );
+  const lit = (key: string, color: string) => (
+    <linearGradient id={`${id}${key}`} x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" style={{ stopColor: `color-mix(in srgb, ${color}, #fff 16%)` }} />
+      <stop offset="1" style={{ stopColor: `color-mix(in srgb, ${color}, #000 12%)` }} />
+    </linearGradient>
+  );
   return (
-    <svg viewBox="0 0 44 44" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={className}>
-      <path className={draw ? "cc-mark-you" : undefined} pathLength={40} d={MARK_YOU} stroke="var(--ink)" strokeWidth={you} />
-      <path className={draw ? "cc-mark-companion" : undefined} pathLength={30} d={MARK_COMPANION} stroke="var(--peri)" strokeWidth={companion} />
+    <svg viewBox="0 0 100 100" aria-hidden className={className}>
+      <defs>
+        {lit("y", "var(--you)")}
+        {lit("c", "var(--comp)")}
+        <linearGradient id={`${id}h`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity=".36" />
+          <stop offset=".08" stopColor="#fff" stopOpacity=".2" />
+          <stop offset=".5" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+        <mask id={`${id}m`} maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120">
+          <rect x="-10" y="-10" width="120" height="120" fill="#fff" />
+          <rect x={MOAT_RECT.x} y={MOAT_RECT.y} width={MOAT_RECT.size} height={MOAT_RECT.size} rx={SQUARE_R} fill="#000" />
+        </mask>
+      </defs>
+      <g mask={`url(#${id}m)`}>
+        {square(YOU_AT, "y", 0.16, draw ? "cc-mark-you" : undefined)}
+        {square(COMPANION_AT, "c", 0.2, draw ? "cc-mark-companion" : undefined)}
+      </g>
+      {i.size > 0.5 && (
+        <g className={draw ? "cc-mark-idea" : undefined}>
+          <rect x={i.x} y={i.y} width={i.size} height={i.size} rx={i.rx} fill="var(--ink)" />
+          <rect x={i.x} y={i.y} width={i.size} height={i.size} rx={i.rx} fill={`url(#${id}h)`} />
+        </g>
+      )}
+      {thinking && (
+        <rect
+          className="cc-mark-think"
+          x={OVERLAP.x + 0.5}
+          y={OVERLAP.y + 0.5}
+          width={OVERLAP.size - 1}
+          height={OVERLAP.size - 1}
+          rx={5}
+          fill="none"
+          stroke="var(--ink)"
+          strokeWidth={1.8}
+          strokeDasharray="3 3"
+        />
+      )}
     </svg>
   );
 }
@@ -146,20 +195,12 @@ export function CloseIcon({ className = "h-4 w-4" }: IconProps) {
 }
 
 /**
- * Shown while the companion works: the logo's two corners spin clockwise,
- * fast then slow, over and over. While fast they draw in towards each
- * other; as they slow they settle back. The only animation that loops; for
- * people who turn off motion it is the still logo.
+ * Shown while the companion works: the mark thinking, a small idea inside a
+ * dashed outline that marches around it. For people who turn off motion it
+ * holds still.
  */
 export function ThinkingFrame({ className = "h-9 w-9" }: IconProps) {
-  return (
-    <svg viewBox="0 0 44 44" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={className}>
-      <g className="cc-spin">
-        <path className="cc-spin-you" d={MARK_YOU} stroke="var(--ink)" strokeWidth={6} />
-        <path className="cc-spin-companion" d={MARK_COMPANION} stroke="var(--peri)" strokeWidth={4} />
-      </g>
-    </svg>
-  );
+  return <CompanionMark className={className} thinking />;
 }
 
 /** Copy. */

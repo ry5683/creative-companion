@@ -11,25 +11,19 @@ import {
   saveDockTheme,
 } from "@/lib/dockIcon";
 
-/** The Dock icon in use here: the saved choice, else the Mac's current appearance. */
+/** The Dock icon in use here: the saved choice, else the dark icon (the main one). */
 function useDockTheme(): [DockTheme, boolean] {
-  // Light until the browser says otherwise, so the server and first render agree.
-  const [theme, setTheme] = useState<DockTheme>("light");
+  const [theme, setTheme] = useState<DockTheme>("dark");
   const [chosen, setChosen] = useState(false);
   useEffect(() => {
-    const dark = window.matchMedia("(prefers-color-scheme: dark)");
     const update = () => {
       const saved = savedDockTheme();
       setChosen(saved !== null);
-      setTheme(saved ?? (dark.matches ? "dark" : "light"));
+      setTheme(saved ?? "dark");
     };
     update();
     window.addEventListener(DOCK_ICON_EVENT, update);
-    dark.addEventListener("change", update);
-    return () => {
-      window.removeEventListener(DOCK_ICON_EVENT, update);
-      dark.removeEventListener("change", update);
-    };
+    return () => window.removeEventListener(DOCK_ICON_EVENT, update);
   }, []);
   return [theme, chosen];
 }
@@ -71,7 +65,7 @@ export function DockIconChoice() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={dockIconPath(option, 192)} alt="" width={56} height={56} className="h-14 w-14 rounded-[13px]" />
             {LABEL[option]}
-            {selected && !chosen && <span className="sr-only"> (matches your Mac right now)</span>}
+            {selected && !chosen && <span className="sr-only"> (the main icon)</span>}
           </button>
         );
       })}

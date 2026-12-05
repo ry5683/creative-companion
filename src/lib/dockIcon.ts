@@ -7,14 +7,19 @@
  * only counts when someone adds the app to the Dock (again).
  */
 
+import { CINEMA, CREAM, INK } from "./mark";
+
 export type DockTheme = "light" | "dark";
 
 export const DOCK_THEMES: readonly DockTheme[] = ["light", "dark"];
 
-/** The mark on its ground, as the brand guide sets it: mark-on-light and mark-on-dark. */
-export const DOCK_COLOURS: Record<DockTheme, { ground: string; you: string; companion: string }> = {
-  light: { ground: "#f7f7f5", you: "#141414", companion: "#4f5fd6" },
-  dark: { ground: "#121212", you: "#f4f4f2", companion: "#a7b4ff" },
+/**
+ * The mark on its ground. Dark is the main icon: ink ground, the Cinema pair
+ * and a cream idea. Light is cream with an ink idea.
+ */
+export const DOCK_COLORS: Record<DockTheme, { ground: string; you: string; companion: string; idea: string }> = {
+  light: { ground: "#f4f1ea", you: CINEMA.you, companion: CINEMA.companion, idea: INK },
+  dark: { ground: INK, you: CINEMA.you, companion: CINEMA.companion, idea: CREAM },
 };
 
 /** 180 for Safari, 192 and 512 for the manifest. */
@@ -31,7 +36,7 @@ export const DOCK_ICON_KEY = "cc-dock-icon";
 /** Fired when the choice changes, so the page's install links follow. */
 export const DOCK_ICON_EVENT = "cc-dock-icon-change";
 
-/** The saved choice, or null when there is none (then the Mac's appearance decides). */
+/** The saved choice, or null when there is none (then the dark icon is used). */
 export function savedDockTheme(): DockTheme | null {
   try {
     return dockThemeOf(localStorage.getItem(DOCK_ICON_KEY));

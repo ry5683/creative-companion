@@ -26,15 +26,16 @@ Ground rules carried over from the prototype:
 2. **Marks and icons.** A `CompanionMark` component (two squares, negative
    space cut, idea square; spacing PAIR_D 16.5, idea 86% of the overlap),
    replacing the corner-pair logo, `icon.svg`, the dock and home-screen icons
-   (dark icon: ink ground, Cinema pair, cream idea) and the welcome animation
-   (slow clockwise orbit, idea pops, tap to skip).
+   (dark icon: ink ground, Cinema pair, cream idea). The home-screen icon uses
+   the same spacing as the app (Ryan, Dec 5).
 3. **App shell.** Top bar (Home, Review, Approved, Settings, Feedback, avatar
    menu with Sign out), the Home page, Approved history, and the sign-in screens
    plus the themed Supabase email templates.
 4. **The companion.** Lively, Calm and Quiet modes; flight, docking, sleep,
    wake-up, reactions and quirks; tips as a speech bubble with spotlight
    (Lively) or the in-page card (Calm, Quiet); holding still while a tip is
-   open; reduced-motion fallbacks. Shapes (295 built in, context picks, Free
+   open; reduced-motion fallbacks; the welcome (slow clockwise orbit, idea
+   pops, he smiles and hops, tap to skip). Shapes (295 built in, context picks, Free
    spirit) follow as their own PR.
 5. **Review.** Draft review with live checks (typos, doubled words, hashtags,
    salesy phrases), Fix all, the idea-born apply effect, suggestions log with
@@ -51,7 +52,3 @@ Ground rules carried over from the prototype:
 9. **Previews.** Platform picker (Instagram, Facebook, X, Threads, LinkedIn,
    Bluesky) with profile views, and the blog preview on your own site (capture
    and Google Fonts matching, with `fontindex.json` as a static asset).
-
-## Open questions
-
-- Should the home-screen app icon get the new v40 square spacing?
