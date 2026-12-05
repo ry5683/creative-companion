@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { bornSoon } from "@/lib/companion/born";
-import { checkParts, fixEverything, PART_JOIN } from "@/lib/companion/checks";
+import { checkParts, fixEverything, PART_JOIN, type PartOptions } from "@/lib/companion/checks";
 import { companionReact, companionSay } from "@/lib/companion/store";
 import { closeTips, forgetSource, isQuieted, setTips, type Tip } from "@/lib/companion/tips";
 import type { Project } from "@/lib/types";
@@ -10,12 +10,13 @@ import type { OutputKind } from "../sections";
 import type { WorkspaceActions } from "../Workspace";
 import { tipMarkSelector, type TipMark } from "./TipMarks";
 
-type DraftText = { text: string; save: (text: string, edit: WorkspaceActions["edit"]) => void };
+type DraftText = { text: string; options: PartOptions; save: (text: string, edit: WorkspaceActions["edit"]) => void };
 
 /** Several fields read as one text; a fix is saved back to each field. */
-function parts(fields: string[], save: (next: string[], edit: WorkspaceActions["edit"]) => void): DraftText {
+function parts(fields: string[], save: (next: string[], edit: WorkspaceActions["edit"]) => void, options: PartOptions = {}): DraftText {
   return {
     text: fields.join(PART_JOIN),
+    options,
     save: (joined, edit) => {
       const next = joined.split(PART_JOIN);
       if (next.length === fields.length) save(next, edit);
@@ -66,7 +67,9 @@ export function draftText(project: Project, kind: OutputKind): DraftText | null 
           next.reel.approved = false;
         }
       });
-    });
+    },
+    // The caption reads as sentences; the hook and script lines may start lowercase.
+    [{}, ...Array.from({ length: 1 + 2 * n }, () => ({ script: true }))]);
   }
   return null;
 }
@@ -111,7 +114,9 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
   const source = draftTipSource(project?.id);
   const draft = project ? draftText(project, kind) : null;
   const text = draft?.text ?? "";
-  const checks = useMemo(() => checkParts(text), [text]);
+  // A key, so a new options array on each render doesn't check again.
+  const optionsKey = JSON.stringify(draft?.options ?? {});
+  const checks = useMemo(() => checkParts(text, JSON.parse(optionsKey) as PartOptions), [text, optionsKey]);
   const marks = useMemo(() => checks.filter((c) => c.mark).map((c) => ({ id: `${kind}:${c.id}`, text: c.mark! })), [checks, kind]);
 
   useEffect(() => {
@@ -148,7 +153,7 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
       run: () => {
         const now = latest.current ? draftText(latest.current, kind) : null;
         if (!now) return;
-        const result = fixEverything(now.text, (c) => !isQuieted(source, `${kind}:${c.id}`));
+        const result = fixEverything(now.text, (c) => !isQuieted(source, `${kind}:${c.id}`), now.options);
         if (!result.fixed.length) return;
         now.save(result.text, edit);
         closeTips();
@@ -206,7 +211,7 @@ export function holdApproval(project: Project, kind: OutputKind, edit: Workspace
   if (!draft) return false;
   const key = `${project.id}:${kind}`;
   const source = warnTipSource(project.id);
-  const typo = checkParts(draft.text).find((c) => c.kind === "typo");
+  const typo = checkParts(draft.text, draft.options).find((c) => c.kind === "typo");
   if (!typo || warned.has(key)) {
     // Going ahead: the warning, if it's still up, has done its job.
     setTips(source, []);

@@ -256,3 +256,20 @@ describe("each field on its own", () => {
     expect(fixed[0]).not.toContain("!");
   });
 });
+
+describe("a reel's script lines", () => {
+  it("lets the hook and script start lowercase but still checks the caption's sentences", async () => {
+    const { draftText } = await import("../src/components/companion/useDraftTips");
+    const { checkParts, fixEverything, PART_JOIN } = await import("../src/lib/companion/checks");
+    const reel = {
+      id: "r",
+      reel: { caption: "Fine caption.", hook: "golden hour", shots: [{ photoId: "x", text: "wait for it", voiceover: "so calm here" }] },
+    } as unknown as import("../src/lib/types").Project;
+    const draft = draftText(reel, "reel")!;
+    expect(checkParts(draft.text, draft.options).map((c) => c.id)).not.toContain("lowercase");
+    expect(fixEverything(draft.text, () => true, draft.options).text).toBe(draft.text);
+
+    const lower = draftText({ ...reel, reel: { ...reel.reel!, caption: "it was calm." } }, "reel")!;
+    expect(fixEverything(lower.text, () => true, lower.options).text.split(PART_JOIN)).toEqual(["It was calm.", "golden hour", "wait for it", "so calm here"]);
+  });
+});

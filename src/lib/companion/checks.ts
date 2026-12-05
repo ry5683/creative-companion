@@ -315,24 +315,28 @@ export function checkText(text: string, options: { script?: boolean } = {}): Che
  */
 export const PART_JOIN = "\n\u2063\n";
 
+/** Options for every field alike, or one per field (a reel's script lines start lowercase). */
+export type PartOptions = { script?: boolean } | { script?: boolean }[];
+
 /**
  * The findings in a draft made of fields joined with PART_JOIN: each field
  * checked by itself, the same finding in several fields listed once (typos
  * first), and its fix applied in every field that has it.
  */
-export function checkParts(text: string, options: { script?: boolean } = {}): Check[] {
+export function checkParts(text: string, options: PartOptions = {}): Check[] {
   const parts = text.split(PART_JOIN);
-  if (parts.length === 1) return checkText(text, options);
+  const of = (i: number) => (Array.isArray(options) ? (options[i] ?? {}) : options);
+  if (parts.length === 1) return checkText(text, of(0));
   const found = new Map<string, Check>();
-  for (const part of parts) {
-    for (const check of checkText(part, options)) {
+  for (const [i, part] of parts.entries()) {
+    for (const check of checkText(part, of(i))) {
       if (found.has(check.id)) continue;
       found.set(check.id, {
         ...check,
         fix: (t) =>
           t
             .split(PART_JOIN)
-            .map((field) => checkText(field, options).find((c) => c.id === check.id)?.fix(field) ?? field)
+            .map((field, j) => checkText(field, of(j)).find((c) => c.id === check.id)?.fix(field) ?? field)
             .join(PART_JOIN),
       });
     }
@@ -347,7 +351,7 @@ export function checkParts(text: string, options: { script?: boolean } = {}): Ch
  * spaces). `keep` picks which findings may be fixed. Returns the text and
  * what was fixed, in order.
  */
-export function fixEverything(text: string, keep: (check: Check) => boolean = () => true, options: { script?: boolean } = {}): { text: string; fixed: Check[] } {
+export function fixEverything(text: string, keep: (check: Check) => boolean = () => true, options: PartOptions = {}): { text: string; fixed: Check[] } {
   const fixed: Check[] = [];
   const skip = new Set<string>();
   // Every text seen so far: two fixes undoing each other would go round forever.
