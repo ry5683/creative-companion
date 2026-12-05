@@ -86,6 +86,12 @@ describe("undo, as Copilot's examples", () => {
     expect(undoChange("We serve espressos.", "Best expresso.", "Best espresso.")).toBeNull();
   });
 
+  it("leaves the same word alone when it turns up somewhere new", () => {
+    expect(undoChange("Best coffee. We like espresso.", "Best expresso. We like tea.", "Best espresso. We like tea.")).toBeNull();
+    expect(undoChange("We love Espresso a lot.", "Expresso is great.", "Espresso is great.")).toBeNull();
+    expect(undoChange("Best espresso. We like coffee now.", "Best expresso. We like tea.", "Best espresso. We like tea.")).toBe("Best expresso. We like coffee now.");
+  });
+
   it("logs a finding that comes back as a new line", () => {
     const [twice] = checkText("the the beach and the the sea");
     logSuggestion("q", "carousel", twice, "applied", { before: "x", after: "y" });

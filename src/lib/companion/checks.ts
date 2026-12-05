@@ -483,8 +483,10 @@ export function undoChange(current: string, before: string, after: string): stri
   for (const h of changes) {
     let placed: { from: number; to: number } | null = null;
     // The fewest words around it, as he left them, that pin it to one place.
-    // A removal needs a word on each side (where there is one), so it can't
-    // land somewhere new; a changed word can stand on its own.
+    // The same word somewhere else, or in a sentence written since, is not
+    // the one he changed, so it always needs a neighbor as he left it: a
+    // word on one side (or the start or end of the text), and for a
+    // removal a word on each side, so nothing lands somewhere new.
     search: for (let total = 0; total <= 12; total++) {
       for (let l = 0; l <= total; l++) {
         const r = total - l;
@@ -493,8 +495,13 @@ export function undoChange(current: string, before: string, after: string): stri
         const right = a.slice(h.end, h.end + r);
         const leftOk = left.some(isWord) || h.at - l === 0;
         const rightOk = right.some(isWord) || h.end + r === a.length;
-        if (h.added.some(isWord) ? !(left.length || right.length || h.added.length) : !(leftOk && rightOk)) continue;
-        const at = findAll(c, [...left, ...h.added, ...right]);
+        const anchored = h.added.some(isWord) ? leftOk || rightOk : leftOk && rightOk;
+        if (!anchored) continue;
+        const needle = [...left, ...h.added, ...right];
+        // The start or end of the text only counts if it's still the start or end.
+        const at = findAll(c, needle).filter(
+          (k) => (left.some(isWord) || h.at - l !== 0 || k === 0) && (right.some(isWord) || h.end + r !== a.length || k + needle.length === c.length),
+        );
         if (at.length === 1) {
           placed = { from: at[0] + l, to: at[0] + l + h.added.length };
           break search;
