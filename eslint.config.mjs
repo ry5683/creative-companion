@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Browser tools that rebuild public/fontindex.json, run by hand (see their README).
+    "scripts/font-index/**",
   ]),
 ]);
 

@@ -3,7 +3,8 @@
  *
  * The content security policy limits what a page may load or contact: only
  * this site, plus the Supabase project (the phone post kit loads its photos
- * and caption from there). So even if some text were ever shown unescaped,
+ * and caption from there), plus Google Fonts stylesheets and font files
+ * (the blog preview uses the fonts of the photographer's own site). So even if some text were ever shown unescaped,
  * it could not load a script from elsewhere or send data to another site.
  * Inline scripts stay allowed: Next.js and the theme script need them, and
  * a per-request nonce would turn every page dynamic.
@@ -26,10 +27,11 @@ export function contentSecurityPolicy(supabase: string | null): string {
   return [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline'",
-    "style-src 'self' 'unsafe-inline'",
+    // Google Fonts: the blog preview shows a post in the fonts the photographer's own site uses.
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     `img-src 'self' data: blob:${extra}`,
     `connect-src 'self'${extra}`,
-    "font-src 'self'",
+    "font-src 'self' https://fonts.gstatic.com",
     "media-src 'self' blob:",
     "worker-src 'self' blob:",
     "object-src 'none'",

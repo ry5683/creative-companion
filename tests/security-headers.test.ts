@@ -17,6 +17,14 @@ describe("security headers", () => {
     expect(csp).not.toContain("unsafe-eval");
   });
 
+  it("allows Google Fonts stylesheets and font files, and nothing else from Google", () => {
+    const csp = contentSecurityPolicy(null);
+    expect(csp).toContain("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;");
+    expect(csp).toContain("font-src 'self' https://fonts.gstatic.com;");
+    expect(csp).toContain("connect-src 'self';");
+    expect(csp).toContain("script-src 'self' 'unsafe-inline';");
+  });
+
   it("keeps the app out of other sites' frames and stops type guessing", () => {
     const headers = securityHeaders(true, supabase);
     expect(value(headers, "X-Frame-Options")).toBe("DENY");
