@@ -92,6 +92,10 @@ describe("undo, as Copilot's examples", () => {
     expect(undoChange("Best espresso. We like coffee now.", "Best expresso. We like tea.", "Best espresso. We like tea.")).toBe("Best expresso. We like coffee now.");
   });
 
+  it("refuses when the fixed word was edited away and the same words written elsewhere", () => {
+    expect(undoChange("A hot coffee. We also like hot espresso.", "A hot expresso. We also like espresso.", "A hot espresso. We also like espresso.")).toBeNull();
+  });
+
   it("logs a finding that comes back as a new line", () => {
     const [twice] = checkText("the the beach and the the sea");
     logSuggestion("q", "carousel", twice, "applied", { before: "x", after: "y" });

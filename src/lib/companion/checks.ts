@@ -481,6 +481,11 @@ export function undoChange(current: string, before: string, after: string): stri
   const changes = hunks(b, a);
   if (!changes?.length) return null;
   for (const h of changes) {
+    // If the words he put in now show up a different number of times than
+    // he left them, one was edited away or written anew, and an anchor can
+    // land on the wrong one ("hot espresso" written since). Leave it be.
+    const put = h.added.filter(isWord);
+    if (put.length && findAll(c, h.added).length !== findAll(a, h.added).length) return null;
     let placed: { from: number; to: number } | null = null;
     // The fewest words around it, as he left them, that pin it to one place.
     // The same word somewhere else, or in a sentence written since, is not
