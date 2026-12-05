@@ -1,0 +1,603 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { api, isHeic, unreadablePhoto } from "@/lib/client";
+import { companionReact, companionSay, readMode, readProfile, saveProfile, setCompanionMode, type CompanionMode, type Profile } from "@/lib/companion/store";
+import { readFreeSpirit, setFreeSpirit, type FreeSpirit } from "@/lib/companion/mood";
+import {
+  companionName,
+  EDITOR_KEYS,
+  EDITORS,
+  editorNow,
+  photoSwatches,
+  readLook,
+  saveLook,
+  type ColorFrom,
+  type EditorMode,
+  type Look,
+  type Personality,
+} from "@/lib/look";
+import { readThemeChoice, saveThemeChoice, type ThemeChoice } from "@/lib/theme";
+import type { ProjectSummary } from "@/lib/types";
+import { CompanionMark } from "./icons";
+
+/** Everything Settings changes: shown straight away, kept only on Save. */
+interface Snap {
+  mode: CompanionMode;
+  fs: FreeSpirit;
+  theme: ThemeChoice;
+  look: Look;
+  profile: Profile;
+}
+
+function readSnap(): Snap {
+  return { mode: readMode(), fs: readFreeSpirit(), theme: readThemeChoice(), look: readLook(), profile: readProfile() };
+}
+
+/** Puts a snapshot on the page (and in this browser), so every change previews for real. */
+function apply(snap: Snap, was?: Snap) {
+  if (!was || was.mode !== snap.mode) setCompanionMode(snap.mode);
+  if (!was || was.fs !== snap.fs) setFreeSpirit(snap.fs);
+  if (!was || was.profile.name !== snap.profile.name || was.profile.photo !== snap.profile.photo) saveProfile(snap.profile);
+  saveThemeChoice(snap.theme);
+  saveLook(snap.look);
+}
+
+const same = (a: Snap, b: Snap) => JSON.stringify(a) === JSON.stringify(b);
+
+const MODE_HINT: Record<CompanionMode, string> = {
+  lively: "Flies around with you and joins your square when you act. Drag or nudge him anywhere.",
+  calm: "Stays in the bar. Watches and reacts.",
+  quiet: "Just the icon, eyes closed.",
+};
+const WHERE: Record<CompanionMode, string> = {
+  lively: "he flies over and tells you himself, in a bubble that stays up for 10 seconds.",
+  calm: "a card appears under your draft, and he points it out from the bar.",
+  quiet: "a card appears under your draft, and a small dot shows on his icon.",
+};
+const PERSONALITY_HINT: Record<Personality, string> = {
+  curious: "Watches what you're doing and points things out early.",
+  easy: "Rests in the box more and moves slowly.",
+  playful: "Circles your square more and does more loops.",
+};
+const FREE_HINT: Record<FreeSpirit, string> = {
+  off: "He turns into the things he loves when there's room, and into anything you ask for. Your colors stay put.",
+  him: "He's his own little self. He turns into whatever catches his eye, whenever he likes, and his color follows his mood: warm when he's happy, gray when he's sad, dusky when he dozes, then back to your colors.",
+  both: "Your square joins in too, more gently. Warm when he's happy, gray when he's sad, then back to your colors.",
+};
+const COLOR_HINT: Record<ColorFrom, string> = {
+  work: "Colors pulled from your shoots. Pick a square, then a color.",
+  shoot: "Your square stays yours. He takes on the color of the shoot you're reviewing.",
+  pick: "Choose any two colors. Buttons use a deeper shade if one is too light.",
+};
+
+function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex flex-wrap gap-1 rounded-[12px] bg-stone-100 p-1">
+      {options.map(([k, text]) => (
+        <button
+          key={k}
+          type="button"
+          aria-pressed={value === k}
+          onClick={() => onChange(k)}
+          className={`min-h-10 rounded-[9px] px-3 text-sm font-medium transition sm:min-h-8 ${
+            value === k ? "bg-surface text-stone-900 shadow-[var(--shadow-float)]" : "text-stone-600 hover:text-stone-900"
+          }`}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Row({ label, children, top = false }: { label: string; children: ReactNode; top?: boolean }) {
+  return (
+    <div className={`grid gap-2 border-t border-stone-200 py-3.5 first:border-t-0 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-4 ${top ? "sm:items-start" : "sm:items-center"}`}>
+      <span className={`text-sm font-medium text-stone-700 ${top ? "sm:pt-2" : ""}`}>{label}</span>
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="glass rounded-2xl px-4 py-2 sm:px-5">
+      <h2 className="font-display pt-2 text-lg font-bold text-stone-900">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+const hint = "mt-1.5 text-[13.5px] leading-snug text-stone-600";
+const field = "recessed w-full max-w-xs rounded-md border border-stone-300 px-3 py-2 text-base text-stone-900 placeholder:text-stone-500 focus:border-violet-600 sm:text-sm";
+const smallBtn = "inline-flex min-h-10 items-center rounded-[10px] border border-stone-200 px-3 text-sm font-medium text-stone-800 hover:bg-stone-100 sm:min-h-8";
+
+/** A square crop of a photo, at most 512 px, as a JPEG data URL. */
+async function avatarFrom(file: File): Promise<string> {
+  if (isHeic(file)) throw new Error(unreadablePhoto(file));
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error(unreadablePhoto(file));
+  });
+  const m = Math.min(bitmap.width, bitmap.height);
+  const n = Math.min(512, m);
+  const c = document.createElement("canvas");
+  c.width = c.height = n;
+  const x = c.getContext("2d");
+  if (!x) throw new Error("This browser can't crop photos.");
+  x.imageSmoothingQuality = "high";
+  x.drawImage(bitmap, (bitmap.width - m) / 2, (bitmap.height - m) / 2, m, m, 0, 0, n, n);
+  return c.toDataURL("image/jpeg", 0.9);
+}
+
+interface ShootPalette {
+  id: string;
+  name: string;
+  thumb: string;
+  colors: string[];
+}
+
+/** Colors from your five latest shoots with a photo. */
+function useShootPalettes(): ShootPalette[] | null {
+  const [list, setList] = useState<ShootPalette[] | null>(null);
+  useEffect(() => {
+    let off = false;
+    api<{ projects: ProjectSummary[] }>("/api/projects")
+      .then(async ({ projects }) => {
+        const shoots = projects.filter((p) => p.coverPhotoId).slice(0, 5);
+        const out = await Promise.all(
+          shoots.map(async (p) => {
+            const thumb = `/api/projects/${p.id}/photos/${p.coverPhotoId}?size=thumb`;
+            return { id: p.id, name: p.name || "Untitled shoot", thumb, colors: await photoSwatches(thumb) };
+          }),
+        );
+        if (!off) setList(out.filter((s) => s.colors.length));
+      })
+      .catch(() => !off && setList([]));
+    return () => {
+      off = true;
+    };
+  }, []);
+  return list;
+}
+
+const subscribeNothing = () => () => {};
+
+/** Settings live in this browser, so the form starts once the page is running. */
+export function SettingsView() {
+  const mounted = useSyncExternalStore(subscribeNothing, () => true, () => false);
+  if (!mounted) return <p className="text-stone-600">Loading…</p>;
+  return <SettingsForm initial={readSnap()} />;
+}
+
+function SettingsForm({ initial }: { initial: Snap }) {
+  const router = useRouter();
+  const [saved, setSavedState] = useState<Snap>(initial);
+  const [draft, setDraftState] = useState<Snap>(initial);
+  const [slot, setSlot] = useState<"you" | "comp">("comp");
+  const [justSaved, setJustSaved] = useState(false);
+  const [leaving, setLeaving] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState("");
+  const [shapes, setShapes] = useState<number | null>(null);
+  const palettes = useShootPalettes();
+  // The latest of each, for handlers that run between renders.
+  const savedRef = useRef<Snap>(initial);
+  const draftRef = useRef<Snap>(initial);
+  const setSaved = (s: Snap) => {
+    savedRef.current = s;
+    setSavedState(s);
+  };
+  const setDraft = (s: Snap) => {
+    draftRef.current = s;
+    setDraftState(s);
+  };
+
+  useEffect(() => {
+    void import("@/lib/companion/shapes").then((m) => setShapes(m.BUILT.length)).catch(() => undefined);
+  }, []);
+
+  const dirty = !same(saved, draft);
+
+  const change = (patch: (s: Snap) => Snap) => {
+    const was = draftRef.current;
+    const next = patch(was);
+    apply(next, was);
+    setDraft(next);
+    setJustSaved(false);
+  };
+  const setLook = (p: Partial<Look>) => change((s) => ({ ...s, look: { ...s.look, ...p } }));
+
+  const save = useCallback(() => {
+    const d = draftRef.current;
+    const changed = !same(savedRef.current, d);
+    setSaved(d);
+    if (changed) {
+      setJustSaved(true);
+      setTimeout(() => setJustSaved(false), 2600);
+      companionReact("joy");
+      companionSay("Saved. I'll remember that.", 2000);
+    }
+  }, []);
+
+  const discard = () => {
+    const s = savedRef.current;
+    apply(s, draftRef.current);
+    setDraft(s);
+    companionSay("Back to how it was.", 1600);
+  };
+
+  // Cmd/Ctrl+S saves.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        save();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [save]);
+
+  // Leaving with changes not saved: in the app, ask; closing the tab, the browser asks, and nothing unsaved is kept.
+  useEffect(() => {
+    if (!dirty) return;
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin || url.pathname === location.pathname) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setLeaving(url.pathname + url.search + url.hash);
+    };
+    const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    const onHide = () => apply(savedRef.current, draftRef.current);
+    document.addEventListener("click", onClick, true);
+    window.addEventListener("beforeunload", onUnload);
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("beforeunload", onUnload);
+      window.removeEventListener("pagehide", onHide);
+    };
+  }, [dirty]);
+
+  // Going elsewhere any other way (the back button, a spoken "go to"): what wasn't saved is put back.
+  useEffect(
+    () => () => {
+      const s = savedRef.current;
+      const d = draftRef.current;
+      if (!same(s, d)) apply(s, d);
+    },
+    [],
+  );
+
+  const go = (href: string) => {
+    setLeaving(null);
+    router.push(href);
+  };
+
+  const who = companionName(draft.look);
+  const { look, profile } = draft;
+  const pickColor = (c: string) => setLook(slot === "you" ? { you: c } : { comp: c });
+  const his = look.name ? `${look.name}’s` : "His";
+
+  return (
+    <div>
+      <header className="mb-6">
+        <h1 className="text-4xl font-bold text-stone-900 sm:text-5xl">Settings</h1>
+        <p className="mt-2 text-stone-600">Changes show straight away. Save to keep them.</p>
+      </header>
+
+      <div className="grid items-start gap-5 md:grid-cols-[15rem_minmax(0,1fr)]">
+        {/* The preview stays in view while the rows scroll: beside them, or along the top on a phone. */}
+        <aside
+          aria-label="Preview"
+          data-companion-avoid=""
+          className="glass sticky top-[4.75rem] z-[2] flex items-center gap-3 rounded-2xl p-3 md:top-24 md:flex-col md:gap-3 md:p-5"
+        >
+          <CompanionMark className="h-14 w-14 shrink-0 md:h-28 md:w-28" />
+          <div className="flex min-w-0 flex-col gap-1 md:items-center md:gap-3">
+            <b className="font-display text-base text-stone-900 md:text-lg">{who}</b>
+            <div aria-hidden className="hidden w-full items-center gap-2 rounded-[14px] border border-stone-200 bg-surface py-1.5 pl-2 pr-1.5 md:flex">
+              <CompanionMark className="h-7 w-7 shrink-0" />
+              <span className="flex-1 text-[12.5px] text-stone-500">Say or type</span>
+              <span className="h-[26px] w-[26px] rounded-[9px] bg-stone-900" />
+            </div>
+            <p className="line-clamp-2 text-[13px] leading-snug text-stone-600 md:line-clamp-none md:text-[13.5px]">
+              <b className="font-medium text-stone-800">When he spots something,</b> {WHERE[draft.mode]}
+            </p>
+          </div>
+        </aside>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          <Group title="You">
+            <Row label="Your name">
+              <input
+                className={field}
+                value={profile.name}
+                maxLength={24}
+                placeholder="What should he call you?"
+                aria-label="Your name"
+                onChange={(e) => change((s) => ({ ...s, profile: { ...s.profile, name: e.target.value } }))}
+              />
+            </Row>
+            <Row label="Photo">
+              <div className="flex flex-wrap items-center gap-2.5">
+                {profile.photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- a small data URL made here
+                  <img src={profile.photo} alt="" className="h-11 w-11 rounded-[12px] object-cover" />
+                ) : (
+                  <span className="grid h-11 w-11 place-items-center rounded-[12px] bg-[var(--you)] font-display text-lg font-bold text-[var(--on-you)]">
+                    {(profile.name || "Y").slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <label className={`${smallBtn} cursor-pointer focus-within:outline-2`}>
+                  {profile.photo ? "Change photo" : "Upload a photo"}
+                  <input
+                    type="file"
+                    accept="image/*,.heic,.heif"
+                    className="sr-only"
+                    aria-label="Upload a profile photo"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!file) return;
+                      try {
+                        const photo = await avatarFrom(file);
+                        setPhotoError("");
+                        change((s) => ({ ...s, profile: { ...s.profile, photo } }));
+                        companionReact("joy");
+                        companionSay("Nice photo.", 1500);
+                      } catch (err) {
+                        setPhotoError(err instanceof Error ? err.message : "That photo couldn't be read.");
+                      }
+                    }}
+                  />
+                </label>
+                {profile.photo && (
+                  <button type="button" className={smallBtn} onClick={() => change((s) => ({ ...s, profile: { ...s.profile, photo: "" } }))}>
+                    Remove
+                  </button>
+                )}
+              </div>
+              <p className={hint}>{photoError || "Shown on your post previews and in the top bar."}</p>
+            </Row>
+          </Group>
+
+          <Group title="Companion">
+            <Row label="Mode" top>
+              <Seg label="Mode" value={draft.mode} onChange={(mode) => change((s) => ({ ...s, mode }))} options={[["lively", "Lively"], ["calm", "Calm"], ["quiet", "Quiet"]]} />
+              <p className={hint}>{MODE_HINT[draft.mode]} He&apos;s just as helpful in every mode.</p>
+            </Row>
+            <Row label="Name">
+              <input className={field} value={look.name} maxLength={16} placeholder="Give him a name" aria-label="Companion name" onChange={(e) => setLook({ name: e.target.value })} />
+            </Row>
+            <Row label="Personality" top>
+              <Seg label="Personality" value={look.personality} onChange={(personality) => setLook({ personality })} options={[["curious", "Curious"], ["easy", "Easygoing"], ["playful", "Playful"]]} />
+              <p className={hint}>{PERSONALITY_HINT[look.personality]} Only how he moves changes.</p>
+            </Row>
+            <Row label="Free spirit" top>
+              <Seg label="Free spirit" value={draft.fs} onChange={(fs) => change((s) => ({ ...s, fs }))} options={[["off", "Off"], ["him", "Just him"], ["both", "Both of you"]]} />
+              <p className={hint}>
+                {FREE_HINT[draft.fs]} His help never changes.{shapes ? ` He knows ${shapes} shapes.` : ""} Type “show me your shapes” to see some.
+              </p>
+            </Row>
+          </Group>
+
+          <Group title="Colors">
+            <Row label="Taken from" top>
+              <Seg label="Colors taken from" value={look.from} onChange={(from) => setLook({ from })} options={[["work", "My recent work"], ["shoot", "Each shoot"], ["pick", "I'll pick"]]} />
+              <p className={hint}>{COLOR_HINT[look.from]}</p>
+            </Row>
+            {look.from === "work" && (
+              <Row label="Square">
+                <div role="group" aria-label="Which square" className="flex flex-wrap gap-1.5">
+                  {(["you", "comp"] as const).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      aria-pressed={slot === k}
+                      onClick={() => setSlot(k)}
+                      className={`inline-flex min-h-10 items-center gap-2 rounded-[10px] border px-3 text-sm font-medium sm:min-h-8 ${slot === k ? "border-stone-900 text-stone-900" : "border-stone-200 text-stone-600"}`}
+                    >
+                      <i className="h-3.5 w-3.5 rounded-[4px]" style={{ background: k === "you" ? look.you : look.comp }} />
+                      {k === "you" ? "Yours" : his}
+                    </button>
+                  ))}
+                </div>
+              </Row>
+            )}
+            {look.from === "pick" ? (
+              <Row label="Colors">
+                <div className="flex flex-wrap gap-4">
+                  {(["you", "comp"] as const).map((k) => (
+                    <label key={k} className="inline-flex items-center gap-2 text-sm text-stone-700">
+                      <input type="color" value={look[k]} onChange={(e) => setLook({ [k]: e.target.value })} className="h-9 w-12 cursor-pointer rounded-md border border-stone-200 bg-transparent" />
+                      {k === "you" ? "Yours" : his}
+                    </label>
+                  ))}
+                </div>
+              </Row>
+            ) : (
+              <Row label="Shoots" top>
+                {palettes === null ? (
+                  <p className={hint}>Looking at your shoots…</p>
+                ) : palettes.length === 0 ? (
+                  <p className={hint}>Colors appear here once a shoot has photos. Until then he wears the Cinema pair.</p>
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    {palettes.map((p) => (
+                      <li key={p.id} className="flex items-center gap-3">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- the shoot's own thumbnail */}
+                        <img src={p.thumb} alt="" className="h-9 w-9 shrink-0 rounded-[8px] object-cover" />
+                        <span className="min-w-0 flex-1 truncate text-sm text-stone-700">{p.name}</span>
+                        <span className="flex gap-1.5">
+                          {p.colors.map((c) => {
+                            const on = look.from === "work" && (slot === "you" ? look.you : look.comp) === c;
+                            return (
+                              <button
+                                key={c}
+                                type="button"
+                                disabled={look.from === "shoot"}
+                                aria-label={`Use ${c}`}
+                                aria-pressed={on}
+                                onClick={() => pickColor(c)}
+                                className={`h-7 w-7 rounded-[8px] border border-black/10 disabled:cursor-default ${on ? "ring-2 ring-stone-900 ring-offset-2 ring-offset-[var(--surface-color)]" : ""}`}
+                                style={{ background: c }}
+                              />
+                            );
+                          })}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Row>
+            )}
+            {(look.you !== "#f28c38" || look.comp !== "#17a398") && (
+              <Row label="">
+                <button type="button" className={smallBtn} onClick={() => setLook({ you: "#f28c38", comp: "#17a398" })}>
+                  Back to the Cinema pair
+                </button>
+              </Row>
+            )}
+          </Group>
+
+          <Group title="App">
+            <Row label="Appearance" top>
+              <Seg
+                label="Appearance"
+                value={draft.theme}
+                onChange={(theme) => change((s) => ({ ...s, theme }))}
+                options={[["auto", "Match device"], ["light", "Light"], ["dark", "Dark"], ["tool", "Match my editing app"]]}
+              />
+              <p className={hint}>
+                {draft.theme === "tool"
+                  ? "The app takes the look of the editor each shoot came from. Other pages follow the editor you used last."
+                  : draft.theme === "auto"
+                    ? "Follows your computer or phone."
+                    : `Always ${draft.theme}.`}
+              </p>
+              {draft.theme === "tool" && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <span className="text-sm text-stone-600">
+                    Now matching <b className="font-medium text-stone-900">{EDITORS[editorNow(look)].name}</b>.
+                  </span>
+                  <select
+                    aria-label="Editing app"
+                    value={look.editor}
+                    onChange={(e) => setLook({ editor: e.target.value as Look["editor"] })}
+                    className="recessed min-h-10 rounded-md border border-stone-300 px-2 text-sm text-stone-900 sm:min-h-8"
+                  >
+                    <option value="auto">The shoot&apos;s app</option>
+                    {EDITOR_KEYS.map((k) => (
+                      <option key={k} value={k}>
+                        {EDITORS[k].name}
+                      </option>
+                    ))}
+                  </select>
+                  <Seg<EditorMode> label="Editor's look" value={look.editorMode} onChange={(editorMode) => setLook({ editorMode })} options={[["dark", "Editor in dark"], ["light", "Editor in light"]]} />
+                </div>
+              )}
+            </Row>
+            <Row label="Export from">
+              <div className="flex flex-wrap gap-1.5">
+                {["Lightroom Classic", "DaVinci Resolve", "Browser upload"].map((t) => (
+                  <span key={t} className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 px-2.5 py-1 text-[13px] text-stone-700">
+                    <i className="h-1.5 w-1.5 rounded-full bg-[var(--signal-ok)]" />
+                    {t}
+                  </span>
+                ))}
+              </div>
+            </Row>
+            <Row label="Your voice">
+              <div className="flex flex-wrap items-center gap-2">
+                <Link href="/studio" className={smallBtn}>
+                  Brand voice
+                </Link>
+                <Link href="/learning" className={smallBtn}>
+                  What I&apos;ve learned
+                </Link>
+              </div>
+            </Row>
+          </Group>
+        </div>
+      </div>
+
+      <div
+        role="region"
+        aria-label="Save settings"
+        data-companion-avoid=""
+        className="sticky bottom-[calc(max(16px,env(safe-area-inset-bottom,0px))+78px)] z-[3] mt-5 flex flex-wrap items-center gap-2 rounded-2xl border border-stone-200 bg-[color-mix(in_srgb,var(--surface-color)_86%,transparent)] py-2 pl-4 pr-2 shadow-[var(--shadow-float)] backdrop-blur-md"
+      >
+        {leaving && dirty ? (
+          <>
+            <span className="inline-flex items-center gap-2 text-sm font-medium text-stone-900" role="status">
+              <i className="h-2 w-2 rounded-full bg-[var(--signal-miss)]" />
+              Save your changes before you go?
+            </span>
+            <span className="flex-1" />
+            <button type="button" className={smallBtn} onClick={() => setLeaving(null)}>
+              Keep editing
+            </button>
+            <button
+              type="button"
+              className={smallBtn}
+              onClick={() => {
+                discard();
+                go(leaving);
+              }}
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              className="accent-gradient inline-flex min-h-10 items-center rounded-[10px] px-3.5 text-sm font-semibold sm:min-h-8"
+              onClick={() => {
+                save();
+                go(leaving);
+              }}
+            >
+              Save and go
+            </button>
+          </>
+        ) : (
+          <>
+            <span className={`inline-flex items-center gap-2 text-sm ${dirty ? "font-medium text-stone-900" : justSaved ? "font-medium text-[var(--signal-ok)]" : "text-stone-600"}`} role="status">
+              {dirty && <i className="h-2 w-2 rounded-full bg-[var(--signal-miss)]" />}
+              {dirty ? (
+                <>
+                  <span className="hidden sm:inline">You have unsaved changes</span>
+                  <span className="sm:hidden">Unsaved</span>
+                </>
+              ) : justSaved ? (
+                "Settings saved"
+              ) : (
+                "All settings saved"
+              )}
+            </span>
+            <span className="flex-1" />
+            {dirty && (
+              <button type="button" className={smallBtn} onClick={discard}>
+                Discard
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={!dirty}
+              onClick={save}
+              title="Save settings (Cmd or Ctrl+S)"
+              className="accent-gradient inline-flex min-h-10 items-center rounded-[10px] px-3.5 text-sm font-semibold disabled:opacity-45 disabled:saturate-50 sm:min-h-8"
+            >
+              {justSaved && !dirty ? "Saved" : "Save settings"}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

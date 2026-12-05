@@ -5,23 +5,22 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { useHosted } from "@/lib/useHosted";
-import { AccountIcon, BrandVoiceIcon, CompanionMark, FeedbackIcon, LearnIcon, PrivacyIcon, SignOutIcon, SpeakerIcon, TourIcon } from "./icons";
+import { AccountIcon, BrandVoiceIcon, CompanionMark, FeedbackIcon, LearnIcon, PrivacyIcon, SettingsIcon, SignOutIcon, SpeakerIcon, TourIcon } from "./icons";
 import { setTalkBack, useTalkBack } from "@/lib/talkBack";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { HelpDialog } from "./HelpDialog";
 import { Walkthrough } from "./Walkthrough";
 import { Menu } from "./brand";
 import { IdleSignOut } from "./IdleSignOut";
-import { ThemeToggle } from "./ThemeToggle";
 import { BACK } from "./PageMotion";
 import { Welcome } from "./companion/Welcome";
-import { MODE_LABEL, nextMode, setCompanionMode, useCompanionMode } from "@/lib/companion/store";
-import { FREE_SPIRIT_LABEL, nextFreeSpirit, setFreeSpirit, useFreeSpirit } from "@/lib/companion/mood";
+import { useProfile } from "@/lib/companion/store";
 
 const NAV = [
   { href: "/", label: "Home", here: (path: string) => path === "/" },
   { href: "/review", label: "Review", here: (path: string) => path === "/review" || path.startsWith("/projects/") },
   { href: "/approved", label: "Approved", here: (path: string) => path === "/approved" },
+  { href: "/settings", label: "Settings", here: (path: string) => path === "/settings" },
 ];
 
 /** The main links; the page you're on is marked once the path is known. */
@@ -61,8 +60,7 @@ export function AccountBar() {
   const hosted = useHosted();
   const [email, setEmail] = useState<string | null>(null);
   const [known, setKnown] = useState(false);
-  const companionMode = useCompanionMode();
-  const freeSpirit = useFreeSpirit();
+  const profile = useProfile();
   const router = useRouter();
   const [feedback, setFeedback] = useState(false);
   const closeFeedback = useCallback(() => setFeedback(false), []);
@@ -104,7 +102,6 @@ export function AccountBar() {
         </nav>
         <div className="flex-1" />
         <div className="flex min-w-0 items-center gap-1">
-          <ThemeToggle />
           {/* The welcome plays once a visit, once someone is signed in (or always, run locally). */}
           {known && (email || !hosted) && <WelcomeOnAppPages />}
           {email && <IdleSignOut />}
@@ -126,32 +123,25 @@ export function AccountBar() {
             <Menu
               label={`Your account (${email})`}
               trigger={
-                <span className="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-[var(--you)] font-display text-[15px] font-bold text-[var(--on-you)]">
-                  {email.slice(0, 1).toUpperCase()}
-                </span>
+                profile.photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- a small data URL from this browser
+                  <img src={profile.photo} alt="" className="h-[34px] w-[34px] rounded-[10px] object-cover" />
+                ) : (
+                  <span className="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-[var(--you)] font-display text-[15px] font-bold text-[var(--on-you)]">
+                    {(profile.name || email).slice(0, 1).toUpperCase()}
+                  </span>
+                )
               }
               items={[
                 { label: email, disabled: true },
-                { label: "Approved posts", icon: <AccountIcon />, href: "/approved", separated: true },
+                { label: "Settings", icon: <SettingsIcon />, href: "/settings", separated: true },
+                { label: "Approved posts", icon: <AccountIcon />, href: "/approved" },
                 { label: "Brand voice", icon: <BrandVoiceIcon />, href: "/studio" },
                 { label: "What it has learned", icon: <LearnIcon />, href: "/learning" },
                 { label: "Privacy", icon: <PrivacyIcon />, href: "/privacy" },
                 {
-                  label: "Companion",
-                  icon: <CompanionMark className="h-4 w-4" />,
-                  hint: MODE_LABEL[companionMode],
-                  separated: true,
-                  onSelect: () => setCompanionMode(nextMode(companionMode)),
-                },
-                {
-                  // He turns into anything he fancies, and his color follows his mood. Settings will explain it beside a preview.
-                  label: "Free spirit",
-                  icon: <CompanionMark className="h-4 w-4" />,
-                  hint: FREE_SPIRIT_LABEL[freeSpirit],
-                  onSelect: () => setFreeSpirit(nextFreeSpirit(freeSpirit)),
-                },
-                {
                   label: "Answer out loud",
+                  separated: true,
                   icon: <SpeakerIcon muted={!talkBack} />,
                   hint: talkBack ? "On" : "Off",
                   onSelect: () => setTalkBack(!talkBack),

@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { eyeColorFor } from "@/lib/companion/face";
-import { LivelyEngine, type Personality } from "@/lib/companion/lively";
+import { LivelyEngine } from "@/lib/companion/lively";
+import { companionName, readLook, useLook } from "@/lib/look";
 import {
   companionReact,
   companionSay,
@@ -24,8 +25,6 @@ import {
 import { closeTips, openTip, openTips, pendingCount, tipState, useTips } from "@/lib/companion/tips";
 import { TipBody } from "./TipBody";
 
-/** The personality changes only how he moves. Settings will let you pick; curious until then. */
-const PERSONALITY: Personality = "curious";
 
 const subscribeNothing = () => () => {};
 
@@ -52,6 +51,7 @@ export function LivelyCompanion() {
   const tail = useRef<SVGSVGElement>(null);
   const tips = useTips();
   const open = openTip(tips);
+  const who = companionName(useLook());
   /** A short line in the bubble (Lively's companionSay). */
   const [line, setLine] = useState<{ text: string; key: number } | null>(null);
   // Hovered or focused (either one): the bubble's clock stops.
@@ -70,7 +70,8 @@ export function LivelyCompanion() {
     const lively = new LivelyEngine({
       overlay: ov,
       hit: hit.current,
-      personality: () => PERSONALITY,
+      // The personality (Settings) changes only how he moves.
+      personality: () => readLook().personality,
       eyeColor: () => {
         const t = performance.now();
         if (t - eyesAt > 1000) {
@@ -240,7 +241,7 @@ export function LivelyCompanion() {
       <button
         ref={hit}
         type="button"
-        aria-label={pendingCount() ? `Your companion noticed ${pendingCount()} ${pendingCount() === 1 ? "thing" : "things"}` : "Your companion"}
+        aria-label={pendingCount() ? `${who} noticed ${pendingCount()} ${pendingCount() === 1 ? "thing" : "things"}` : who}
         className="cc-lively-hit"
         style={{ display: on ? "block" : "none" }}
       />
@@ -260,7 +261,7 @@ export function LivelyCompanion() {
         }}
       >
         {open ? (
-          <div key={open.key} className="cc-bubble-card" role="dialog" aria-label="Your companion noticed something">
+          <div key={open.key} className="cc-bubble-card" role="dialog" aria-label={`${who} noticed something`}>
             <TipBody open={open} />
             <button type="button" className="cc-bubble-x" aria-label="Dismiss" onClick={() => closeTips()}>
               ×

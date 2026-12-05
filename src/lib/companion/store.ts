@@ -178,25 +178,59 @@ export function prefersReducedMotion(): boolean {
   }
 }
 
-/* Your name, for the welcome. Settings moves it to the account later. */
+/* You: your name (asked by the welcome) and an optional photo, both set in Settings. */
 const PROFILE_KEY = "cc-profile";
+const PROFILE_EVENT = "cc-profile";
 
-export function readProfileName(): string {
+export interface Profile {
+  name: string;
+  /** A small square JPEG as a data URL, or "". */
+  photo: string;
+}
+
+export function readProfile(): Profile {
   try {
-    const saved = JSON.parse(window.localStorage.getItem(PROFILE_KEY) ?? "{}") as { name?: unknown };
-    return typeof saved.name === "string" ? saved.name.slice(0, 24) : "";
+    const saved = JSON.parse(window.localStorage.getItem(PROFILE_KEY) ?? "{}") as { name?: unknown; photo?: unknown };
+    return {
+      name: typeof saved.name === "string" ? saved.name.slice(0, 24) : "",
+      photo: typeof saved.photo === "string" && saved.photo.startsWith("data:image/") ? saved.photo : "",
+    };
   } catch {
-    return "";
+    return { name: "", photo: "" };
   }
 }
 
-export function saveProfileName(name: string): void {
+export function readProfileName(): string {
+  return readProfile().name;
+}
+
+export function saveProfile(profile: Partial<Profile>): void {
   try {
     const saved = JSON.parse(window.localStorage.getItem(PROFILE_KEY) ?? "{}") as Record<string, unknown>;
-    window.localStorage.setItem(PROFILE_KEY, JSON.stringify({ ...saved, name: name.trim().slice(0, 24) }));
+    const next = { ...saved, ...profile };
+    if (typeof next.name === "string") next.name = next.name.trim().slice(0, 24);
+    if (!next.photo) delete next.photo;
+    window.localStorage.setItem(PROFILE_KEY, JSON.stringify(next));
   } catch {
-    // Asked again next time.
+    // Asked again next time (a photo can be too big for this browser's storage).
   }
+  window.dispatchEvent(new CustomEvent(PROFILE_EVENT));
+}
+
+export function saveProfileName(name: string): void {
+  saveProfile({ name });
+}
+
+/** Your name and photo, kept current when Settings changes them. */
+export function useProfile(): Profile {
+  const [profile, setProfile] = useState<Profile>({ name: "", photo: "" });
+  useEffect(() => {
+    const update = () => setProfile(readProfile());
+    update();
+    window.addEventListener(PROFILE_EVENT, update);
+    return () => window.removeEventListener(PROFILE_EVENT, update);
+  }, []);
+  return profile;
 }
 
 /* The welcome hands the pair to Lively where it drew them. */

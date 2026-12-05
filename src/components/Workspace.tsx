@@ -26,6 +26,7 @@ import { CompanionTipCard } from "./companion/CompanionTipCard";
 import { SuggestionsLog, useSuggestionCount } from "./companion/SuggestionsLog";
 import { TipMarksContext } from "./companion/TipMarks";
 import { bornSoon } from "@/lib/companion/born";
+import { photoSwatches, setShootLook } from "@/lib/look";
 import { draftSpot, draftTipSource, holdApproval, useDraftTips, warnTipSource } from "./companion/useDraftTips";
 
 /** A partial update sent to the server. Mirrors the PATCH route. */
@@ -285,6 +286,25 @@ export function Workspace() {
   }, [busy]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef<Promise<void>>(Promise.resolve());
+
+  // Match my editing app follows the editor this shoot came from; "Each shoot" colors him from its first photo.
+  const shootSource = project?.sessions?.at(-1)?.source ?? (project?.sessions?.length ? "lightroom" : undefined);
+  const coverId = project?.photos[0]?.id;
+  useEffect(() => {
+    if (!project) return;
+    let off = false;
+    setShootLook({ source: shootSource });
+    if (coverId) {
+      void photoSwatches(`/api/projects/${id}/photos/${coverId}?size=thumb`).then((colors) => {
+        if (!off && colors[0]) setShootLook({ source: shootSource, color: colors[0] });
+      });
+    }
+    return () => {
+      off = true;
+      setShootLook(null);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once the shoot is known, and when its source or cover changes
+  }, [id, !!project, shootSource, coverId]);
 
   useEffect(() => {
     let cancelled = false;
