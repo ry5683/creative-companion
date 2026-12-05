@@ -313,7 +313,6 @@ export function ProjectList() {
       )}
 
       <div>
-        <h2 className="sr-only">Your shoots</h2>
         {shown === null && !error && <Hint>Loading…</Hint>}
         {shown?.length === 0 && (
           <div className="cc-loaded">

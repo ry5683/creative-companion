@@ -28,9 +28,9 @@ Ground rules carried over from the prototype:
    replacing the corner-pair logo, `icon.svg`, the dock and home-screen icons
    (dark icon: ink ground, Cinema pair, cream idea). The home-screen icon uses
    the same spacing as the app (Ryan, Dec 5).
-3. **App shell.** Top bar (Home, Review, Approved, Settings, Feedback, avatar
-   menu with Sign out), the Home page, Approved history, and the sign-in screens
-   plus the themed Supabase email templates.
+3. **App shell.** Top bar (Home, Review, Approved, Feedback, avatar menu with
+   Sign out; Settings joins with piece 7), the Home page, Approved history, and
+   the themed Supabase email templates (docs/email-templates).
 4. **The companion.** Lively, Calm and Quiet modes; flight, docking, sleep,
    wake-up, reactions and quirks; tips as a speech bubble with spotlight
    (Lively) or the in-page card (Calm, Quiet); holding still while a tip is
