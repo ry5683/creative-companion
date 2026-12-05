@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
-import { paint } from "@/lib/look";
+import { LOOK_KEY, paint } from "@/lib/look";
+import { THEME_KEY } from "@/lib/theme";
+
+const WATCHED = [LOOK_KEY, THEME_KEY];
 
 /**
  * Keeps the page painted with your look (lib/look): once React has started,
@@ -13,11 +16,15 @@ export function LookPainter() {
     paint();
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const again = () => paint();
+    // Only your settings: paint() writes its own replay copy, and repainting on that would bounce between tabs.
+    const changed = (e: StorageEvent) => {
+      if (e.key === null || WATCHED.includes(e.key)) paint();
+    };
     media.addEventListener("change", again);
-    window.addEventListener("storage", again);
+    window.addEventListener("storage", changed);
     return () => {
       media.removeEventListener("change", again);
-      window.removeEventListener("storage", again);
+      window.removeEventListener("storage", changed);
     };
   }, []);
   return null;

@@ -204,7 +204,9 @@ export function readProfileName(): string {
   return readProfile().name;
 }
 
-export function saveProfile(profile: Partial<Profile>): void {
+/** False when this browser couldn't keep it (storage full or off). */
+export function saveProfile(profile: Partial<Profile>): boolean {
+  let kept = true;
   try {
     const saved = JSON.parse(window.localStorage.getItem(PROFILE_KEY) ?? "{}") as Record<string, unknown>;
     const next = { ...saved, ...profile };
@@ -213,12 +215,14 @@ export function saveProfile(profile: Partial<Profile>): void {
     window.localStorage.setItem(PROFILE_KEY, JSON.stringify(next));
   } catch {
     // Asked again next time (a photo can be too big for this browser's storage).
+    kept = false;
   }
   window.dispatchEvent(new CustomEvent(PROFILE_EVENT));
+  return kept;
 }
 
 export function saveProfileName(name: string): void {
-  saveProfile({ name });
+  void saveProfile({ name });
 }
 
 /** Your name and photo, kept current when Settings changes them. */

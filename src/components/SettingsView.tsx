@@ -36,13 +36,18 @@ function readSnap(): Snap {
   return { mode: readMode(), fs: readFreeSpirit(), theme: readThemeChoice(), look: readLook(), profile: readProfile() };
 }
 
-/** Puts a snapshot on the page (and in this browser), so every change previews for real. */
-function apply(snap: Snap, was?: Snap) {
+/**
+ * Puts a snapshot on the page (and in this browser), so every change
+ * previews for real. False when your name and photo couldn't be kept.
+ */
+function apply(snap: Snap, was?: Snap): boolean {
   if (!was || was.mode !== snap.mode) setCompanionMode(snap.mode);
   if (!was || was.fs !== snap.fs) setFreeSpirit(snap.fs);
-  if (!was || was.profile.name !== snap.profile.name || was.profile.photo !== snap.profile.photo) saveProfile(snap.profile);
+  let kept = true;
+  if (!was || was.profile.name !== snap.profile.name || was.profile.photo !== snap.profile.photo) kept = saveProfile(snap.profile);
   saveThemeChoice(snap.theme);
   saveLook(snap.look);
+  return kept;
 }
 
 const same = (a: Snap, b: Snap) => JSON.stringify(a) === JSON.stringify(b);
@@ -200,18 +205,33 @@ function SettingsForm({ initial }: { initial: Snap }) {
 
   const dirty = !same(saved, draft);
 
-  const change = (patch: (s: Snap) => Snap) => {
+  const change = (patch: (s: Snap) => Snap): boolean => {
     const was = draftRef.current;
     const next = patch(was);
-    apply(next, was);
+    if (!apply(next, was)) {
+      // This browser couldn't keep it (a photo too big for its storage): put it back as it was.
+      apply(was, next);
+      return false;
+    }
     setDraft(next);
     setJustSaved(false);
+    return true;
   };
+  // A photo still being read when the page closes is dropped.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const setLook = (p: Partial<Look>) => change((s) => ({ ...s, look: { ...s.look, ...p } }));
 
   const save = useCallback(() => {
     const d = draftRef.current;
     const changed = !same(savedRef.current, d);
+    // What's kept is this form's draft, even if another tab changed things since.
+    apply(d);
     setSaved(d);
     if (changed) {
       setJustSaved(true);
@@ -348,12 +368,16 @@ function SettingsForm({ initial }: { initial: Snap }) {
                       if (!file) return;
                       try {
                         const photo = await avatarFrom(file);
+                        if (!alive.current) return;
+                        if (!change((s) => ({ ...s, profile: { ...s.profile, photo } }))) {
+                          setPhotoError("This browser couldn't keep that photo. Try a smaller one.");
+                          return;
+                        }
                         setPhotoError("");
-                        change((s) => ({ ...s, profile: { ...s.profile, photo } }));
                         companionReact("joy");
                         companionSay("Nice photo.", 1500);
                       } catch (err) {
-                        setPhotoError(err instanceof Error ? err.message : "That photo couldn't be read.");
+                        if (alive.current) setPhotoError(err instanceof Error ? err.message : "That photo couldn't be read.");
                       }
                     }}
                   />

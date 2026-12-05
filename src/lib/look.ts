@@ -57,7 +57,7 @@ export const EDITORS: Record<EditorKey, { name: string; dark: string[]; light: s
 };
 export const EDITOR_KEYS = Object.keys(EDITORS) as EditorKey[];
 
-const LOOK_KEY = "cc-look";
+export const LOOK_KEY = "cc-look";
 const LOOK_EVENT = "cc-look";
 /** What paint() last put on the page, for THEME_SCRIPT. */
 export const PAINT_KEY = "cc-paint";
@@ -356,8 +356,8 @@ export function swatchesFrom(data: ArrayLike<number>): string[] {
       const min = Math.min(...c);
       const sat = max === 0 ? 0 : (max - min) / max;
       const light = max / 255;
-      // Mid-bright, saturated colors make good squares; near-black and near-white don't.
-      const usable = light > 0.28 && light < 0.97 && sat > 0.22;
+      // Bright enough and saturated: near-black and grays (white included) don't make good squares.
+      const usable = light > 0.28 && sat > 0.22;
       return { c, score: usable ? Math.sqrt(bin.n) * (0.4 + sat) * (0.5 + light) : 0 };
     })
     .filter((s) => s.score > 0)
