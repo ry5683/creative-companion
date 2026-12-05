@@ -244,3 +244,15 @@ describe("everything he reads before approving", () => {
     expect(saved).toEqual({ carousel: { postCaption: "Line one.\nLine two.", slides: [{ photoId: "x", caption: "Best espresso" }] } });
   });
 });
+
+describe("each field on its own", () => {
+  it("treats each field's start as a sentence start and keeps fields apart when fixing", async () => {
+    const { checkParts, fixEverything, PART_JOIN } = await import("../src/lib/companion/checks");
+    const text = ["Buy now!", "it was lovely.", "Buy now!"].join(PART_JOIN);
+    expect(checkParts(text).map((c) => c.id)).toEqual(expect.arrayContaining(["lowercase", "salesy:buy now"]));
+    const fixed = fixEverything(text).text.split(PART_JOIN);
+    expect(fixed).toHaveLength(3);
+    expect(fixed[1]).toBe("It was lovely.");
+    expect(fixed[0]).not.toContain("!");
+  });
+});

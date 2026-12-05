@@ -309,6 +309,39 @@ export function checkText(text: string, options: { script?: boolean } = {}): Che
 }
 
 /**
+ * Between the fields of one draft (a caption and its slides, a title and its
+ * body). Each field is checked and fixed on its own, so a field's first word
+ * is a sentence start and no fix can reach across into the next field.
+ */
+export const PART_JOIN = "\n\u2063\n";
+
+/**
+ * The findings in a draft made of fields joined with PART_JOIN: each field
+ * checked by itself, the same finding in several fields listed once (typos
+ * first), and its fix applied in every field that has it.
+ */
+export function checkParts(text: string, options: { script?: boolean } = {}): Check[] {
+  const parts = text.split(PART_JOIN);
+  if (parts.length === 1) return checkText(text, options);
+  const found = new Map<string, Check>();
+  for (const part of parts) {
+    for (const check of checkText(part, options)) {
+      if (found.has(check.id)) continue;
+      found.set(check.id, {
+        ...check,
+        fix: (t) =>
+          t
+            .split(PART_JOIN)
+            .map((field) => checkText(field, options).find((c) => c.id === check.id)?.fix(field) ?? field)
+            .join(PART_JOIN),
+      });
+    }
+  }
+  const all = [...found.values()];
+  return [...all.filter((c) => c.kind === "typo"), ...all.filter((c) => c.kind !== "typo")];
+}
+
+/**
  * Fix all: fixes one finding at a time and checks again, since one fix can
  * change what the next one finds (taking out "Buy now!" can leave stray
  * spaces). `keep` picks which findings may be fixed. Returns the text and
@@ -321,7 +354,7 @@ export function fixEverything(text: string, keep: (check: Check) => boolean = ()
   const seen = new Set<string>([text]);
   let out = text;
   for (;;) {
-    const next = checkText(out, options).find((c) => keep(c) && !skip.has(c.id));
+    const next = checkParts(out, options).find((c) => keep(c) && !skip.has(c.id));
     if (!next) break;
     const after = next.fix(out);
     // A fix that changes nothing, or brings back an earlier text, is left alone.

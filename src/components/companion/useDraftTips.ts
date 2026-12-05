@@ -2,21 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { bornSoon } from "@/lib/companion/born";
-import { checkText, fixEverything } from "@/lib/companion/checks";
+import { checkParts, fixEverything, PART_JOIN } from "@/lib/companion/checks";
 import { companionReact, companionSay } from "@/lib/companion/store";
 import { closeTips, forgetSource, isQuieted, setTips, type Tip } from "@/lib/companion/tips";
 import type { Project } from "@/lib/types";
 import type { OutputKind } from "../sections";
 import type { WorkspaceActions } from "../Workspace";
 import { tipMarkSelector, type TipMark } from "./TipMarks";
-
-/**
- * Between the parts of a draft (a caption and its slides, a title and its
- * body): a line break either side keeps the checks from reading across
- * parts, and the invisible separator keeps a part's own line breaks apart
- * from the joins.
- */
-const PART_JOIN = "\n\u2063\n";
 
 type DraftText = { text: string; save: (text: string, edit: WorkspaceActions["edit"]) => void };
 
@@ -119,7 +111,7 @@ export function useDraftTips(project: Project | null, kind: OutputKind, edit: Wo
   const source = draftTipSource(project?.id);
   const draft = project ? draftText(project, kind) : null;
   const text = draft?.text ?? "";
-  const checks = useMemo(() => checkText(text), [text]);
+  const checks = useMemo(() => checkParts(text), [text]);
   const marks = useMemo(() => checks.filter((c) => c.mark).map((c) => ({ id: `${kind}:${c.id}`, text: c.mark! })), [checks, kind]);
 
   useEffect(() => {
@@ -214,7 +206,7 @@ export function holdApproval(project: Project, kind: OutputKind, edit: Workspace
   if (!draft) return false;
   const key = `${project.id}:${kind}`;
   const source = warnTipSource(project.id);
-  const typo = checkText(draft.text).find((c) => c.kind === "typo");
+  const typo = checkParts(draft.text).find((c) => c.kind === "typo");
   if (!typo || warned.has(key)) {
     // Going ahead: the warning, if it's still up, has done its job.
     setTips(source, []);
