@@ -55,6 +55,15 @@ class MemoryStorage implements Storage {
     this.docs.delete(key);
     this.blobs.delete(key);
   }
+  async uploadTarget(key: string, mimeType: string) {
+    return { url: `memory://${key}`, headers: { "Content-Type": mimeType } };
+  }
+  async blobSize(key: string) {
+    return this.blobs.get(key)?.length ?? null;
+  }
+  async blobLink() {
+    return null;
+  }
   kits = new Set<string>();
   async removeKit(projectId: string) {
     this.kits.delete(projectId);

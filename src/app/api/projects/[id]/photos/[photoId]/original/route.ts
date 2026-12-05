@@ -1,0 +1,36 @@
+import { handle, readJson } from "@/lib/http";
+import { finishOriginal, readOriginal, startOriginal } from "@/lib/store";
+
+type Context = { params: Promise<{ id: string; photoId: string }> };
+
+/**
+ * A photo's untouched original. POST says where to send it (straight to
+ * storage, never through this server), PATCH records it once it's there,
+ * GET downloads it.
+ */
+export const POST = handle(async (request: Request, { params }: Context) => {
+  const { id, photoId } = await params;
+  const body = await readJson(request);
+  return Response.json(await startOriginal(id, photoId, { name: body.name, type: body.type, size: body.size }));
+});
+
+export const PATCH = handle(async (request: Request, { params }: Context) => {
+  const { id, photoId } = await params;
+  const body = await readJson(request);
+  return Response.json({ project: await finishOriginal(id, photoId, { name: body.name, type: body.type }) });
+});
+
+export const GET = handle(async (_request: Request, { params }: Context) => {
+  const { id, photoId } = await params;
+  const found = await readOriginal(id, photoId);
+  if ("link" in found) return Response.redirect(found.link, 302);
+  return new Response(new Uint8Array(found.bytes), {
+    headers: {
+      "Content-Type": found.mimeType,
+      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(found.name)}`,
+      "Cache-Control": "private, no-store",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+});

@@ -14,6 +14,7 @@
 
 import { useEffect, useState } from "react";
 import { clamp as cl } from "./face";
+import { prefsTouched } from "@/lib/prefsSync";
 
 const now = () => performance.now() / 1000;
 
@@ -92,7 +93,10 @@ export function readFreeSpirit(): FreeSpirit {
 
 export function setFreeSpirit(v: FreeSpirit): void {
   try {
-    localStorage.setItem(FS_KEY, v);
+    if (localStorage.getItem(FS_KEY) !== v) {
+      localStorage.setItem(FS_KEY, v);
+      prefsTouched();
+    }
   } catch {
     // Off again next time.
   }

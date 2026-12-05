@@ -87,8 +87,15 @@ Ground rules carried over from the prototype:
      hook, each beat; `PART_JOIN` keeps parts apart) and offers captions.
 6. **New shoot.** Upload (originals kept untouched in storage), photo
    previews for phone formats, cover pick, own/client, outputs, typed or
-   spoken note, name suggestions. Needs the pending Supabase storage
-   migration to land first.
+   spoken note, name suggestions. The storage it needs is in
+   `20261205000000_originals_and_account.sql`: originals go from the browser
+   straight to storage (`keepOriginal` in sections.tsx, `startOriginal` /
+   `finishOriginal` in store.ts, `uploadTarget` in the storage interface), a
+   DNG's working copy comes from its embedded JPEG preview
+   (`lib/rawPreview.ts`). Settings (`lib/prefs.ts`, `lib/prefsSync.ts`,
+   `/api/prefs`) and the website capture (`lib/siteCapture.ts`,
+   `/api/site/capture`) are kept in the account, with localStorage as the
+   first-frame copy.
 7. **Settings.** Sticky preview beside compact rows: companion mode, name,
    personality, Free spirit, colors (from my work, each shoot, I'll pick),
    appearance (light, dark, match my editing app), you (name, photo), voice.
@@ -102,8 +109,8 @@ Ground rules carried over from the prototype:
    (`photoSwatches`); "Each shoot" and Match my editing app follow the shoot
    on screen (`setShootLook` from Workspace). Free spirit and the mode moved
    here from the account menu; the theme switch left the top bar. Your photo
-   is kept in `cc-profile`. Still in this browser only: moving it to the
-   account waits for the storage migration.
+   is kept in `cc-profile`. All of it is also kept in the account
+   (`lib/prefsSync.ts`).
 8. **Voice and tones.** Map the prototype's habits, tone suggestions and
    cooldowns onto the existing `brandVoice` and `learning` code, server side.
    Habits were already there (`learning.ts`: preferences said straight out

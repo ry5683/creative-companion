@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError } from "./errors";
-import { assertKey, type Storage } from "./storage";
+import { assertKey, type Storage, type UploadTarget } from "./storage";
 
 /**
  * One signed-in user's data in Supabase (see
@@ -42,7 +42,7 @@ export class SupabaseStorage implements Storage {
   constructor(
     /** The signed-in user's own client; the usage ledger uses it too. */
     readonly db: SupabaseClient,
-    private readonly userId: string,
+    readonly userId: string,
   ) {
     if (!UUID.test(userId)) throw new Error("SupabaseStorage needs the signed-in user's id.");
   }
@@ -113,6 +113,59 @@ export class SupabaseStorage implements Storage {
       .from(PHOTO_BUCKET)
       .upload(this.objectPath(key), bytes, { contentType: mimeType, upsert: true });
     if (error) throw failure("upload", error);
+  }
+
+  /**
+   * A signed upload link for one key in the user's own folder. Made with
+   * the user's token, so the bucket's insert policy still decides; the
+   * bucket's allowed types and the project's size limit apply to the upload.
+   */
+  async uploadTarget(key: string, mimeType: string): Promise<UploadTarget> {
+    if (!isBlobKey(key)) throw new Error("Only uploads can be sent straight to storage.");
+    const { data, error } = await this.db.storage
+      .from(PHOTO_BUCKET)
+      .createSignedUploadUrl(this.objectPath(key), { upsert: true });
+    if (error || !data) throw failure("upload link", error ?? {});
+    const apikey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    return {
+      url: data.signedUrl,
+      headers: {
+        "Content-Type": mimeType,
+        "x-upsert": "true",
+        "cache-control": "max-age=3600",
+        // The publishable key is public; the gateway asks for it on every call.
+        ...(apikey ? { apikey } : {}),
+      },
+    };
+  }
+
+  async blobSize(key: string): Promise<number | null> {
+    const full = this.objectPath(key);
+    const slash = full.lastIndexOf("/");
+    const folder = full.slice(0, slash);
+    const name = full.slice(slash + 1);
+    const { data, error } = await this.db.storage.from(PHOTO_BUCKET).list(folder, { limit: 100, search: name });
+    if (error) {
+      if (isNotFound(error)) return null;
+      throw failure("list", error);
+    }
+    // search matches by prefix, so look for the exact name.
+    const item = (data ?? []).find((f) => f.name === name && f.id !== null);
+    if (!item) return null;
+    const size = Number((item.metadata as { size?: unknown } | null)?.size);
+    return Number.isFinite(size) ? size : 0;
+  }
+
+  async blobLink(key: string, seconds: number, downloadName?: string): Promise<string | null> {
+    if (!isBlobKey(key)) throw new Error("Only uploads have links.");
+    const { data, error } = await this.db.storage
+      .from(PHOTO_BUCKET)
+      .createSignedUrl(this.objectPath(key), seconds, downloadName ? { download: downloadName } : undefined);
+    if (error || !data) {
+      if (error && isNotFound(error)) return null;
+      throw failure("link", error ?? {});
+    }
+    return data.signedUrl;
   }
 
   /**

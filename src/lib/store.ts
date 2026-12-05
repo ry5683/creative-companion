@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { badRequest, notFound } from "./errors";
 import { getStorage } from "./storage";
 import type { Photo, Project, ProjectSummary } from "./types";
+import { checkDeclaredSize, MAX_ORIGINAL_BYTES, ORIGINAL_TYPES, originalType } from "./uploads";
+import type { UploadTarget } from "./storage";
 import { activeSession } from "./sessionView";
 
 export { dataDir, writeJsonAtomic } from "./storage";
@@ -249,5 +251,95 @@ export async function removePhoto(
     }
     await getStorage().remove(`${photoPrefix(projectId)}/${photo.fileName}`);
     if (photo.hasThumb) await getStorage().remove(thumbKey(projectId, photo.id));
+    if (photo.original) await getStorage().remove(originalKey(projectId, photo.id, photo.original.mimeType));
   });
+}
+
+/* -------------------------------------------------------------- originals */
+
+/**
+ * Where a photo's original is kept. Like the thumbnail, the name comes from
+ * the photo id and an extension from a fixed list, never from the document.
+ */
+function originalKey(projectId: string, photoId: string, mimeType: string): string {
+  assertId(photoId, "Photo");
+  const extension = ORIGINAL_TYPES[mimeType];
+  if (!extension) throw badRequest("That kind of file can't be kept.");
+  return `${photoPrefix(projectId)}/${photoId}-original.${extension}`;
+}
+
+async function photoOf(projectId: string, photoId: string): Promise<Photo> {
+  const photo = (await getProject(projectId)).photos.find((p) => p.id === photoId);
+  if (!photo) throw notFound("Photo");
+  return photo;
+}
+
+/**
+ * Starts keeping a photo's original: says where the browser should send it.
+ * Nothing is recorded until finishOriginal() finds it there.
+ */
+export async function startOriginal(
+  projectId: string,
+  photoId: string,
+  file: { name: unknown; type: unknown; size: unknown },
+): Promise<{ target: UploadTarget; mimeType: string }> {
+  const name = typeof file.name === "string" ? file.name : "";
+  const mimeType = originalType(name, typeof file.type === "string" ? file.type : "");
+  if (!mimeType || mimeType.startsWith("video/")) {
+    throw badRequest("Originals can be JPEG, PNG, WebP, HEIC or DNG photos.");
+  }
+  checkDeclaredSize(file.size, MAX_ORIGINAL_BYTES);
+  await photoOf(projectId, photoId);
+  const target = await getStorage().uploadTarget(originalKey(projectId, photoId, mimeType), mimeType);
+  return { target, mimeType };
+}
+
+/** Records an original once it is in storage. Replaces an earlier one of another type. */
+export async function finishOriginal(
+  projectId: string,
+  photoId: string,
+  file: { name: unknown; type: unknown },
+): Promise<Project> {
+  const name = typeof file.name === "string" ? file.name : "";
+  const mimeType = typeof file.type === "string" && ORIGINAL_TYPES[file.type] ? file.type : null;
+  if (!mimeType || mimeType.startsWith("video/")) throw badRequest("That kind of file can't be kept.");
+  const key = originalKey(projectId, photoId, mimeType);
+  const bytes = await getStorage().blobSize(key);
+  if (bytes === null || bytes === 0) throw badRequest("The original didn't arrive. Try adding the photo again.");
+  let stale = null as string | null;
+  let gone = false;
+  const project = await updateProject(projectId, async (project) => {
+    const photo = project.photos.find((p) => p.id === photoId);
+    if (!photo) {
+      gone = true;
+      throw notFound("Photo");
+    }
+    if (photo.original && photo.original.mimeType !== mimeType) stale = originalKey(projectId, photoId, photo.original.mimeType);
+    photo.original = { mimeType, bytes, name: path.basename(name || photo.originalName).slice(0, 200) };
+  }).catch(async (error: unknown) => {
+    // The photo was removed while its original was on the way: don't leave the file behind.
+    if (gone) await getStorage().remove(key);
+    throw error;
+  });
+  if (stale) await getStorage().remove(stale);
+  return project;
+}
+
+/**
+ * A photo's original, to download: a short-lived link when storage can give
+ * one (hosted, where files are too big to pass through a response), else
+ * the bytes themselves.
+ */
+export async function readOriginal(
+  projectId: string,
+  photoId: string,
+): Promise<{ link: string } | { bytes: Buffer; mimeType: string; name: string }> {
+  const photo = await photoOf(projectId, photoId);
+  if (!photo.original) throw notFound("Original");
+  const key = originalKey(projectId, photoId, photo.original.mimeType);
+  const link = await getStorage().blobLink(key, 300, photo.original.name);
+  if (link) return { link };
+  const bytes = await getStorage().readBlob(key);
+  if (!bytes) throw notFound("Original");
+  return { bytes, mimeType: photo.original.mimeType, name: photo.original.name };
 }

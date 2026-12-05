@@ -1,3 +1,5 @@
+import { prefsTouched } from "@/lib/prefsSync";
+
 /**
  * Light, dark, "auto" (follow the device), or "tool" (match the editing app
  * each shoot came from; see lib/look.ts). The choice is kept in this browser
@@ -25,8 +27,10 @@ export function readThemeChoice(): ThemeChoice {
 /** Remembers a choice; false when this browser couldn't. Call lib/look's paint() to show it. */
 export function saveThemeChoice(choice: ThemeChoice): boolean {
   try {
+    const was = window.localStorage.getItem(THEME_KEY);
     if (choice === "auto") window.localStorage.removeItem(THEME_KEY);
     else window.localStorage.setItem(THEME_KEY, choice);
+    if (was !== window.localStorage.getItem(THEME_KEY)) prefsTouched();
     return true;
   } catch {
     return false;

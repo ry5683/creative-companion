@@ -1,5 +1,7 @@
 /** Browser-side helpers: calling the API and preparing photos for upload. */
 
+import { findRawPreview, isRaw } from "./rawPreview";
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -55,15 +57,35 @@ export const jsonRequest = (method: string, body: unknown): RequestInit => ({
 });
 
 /** iPhone photos (HEIC) open in Safari but not in Chrome or Firefox. */
+export { isRaw };
+
 export function isHeic(file: Blob & { name?: string }): boolean {
   return /^image\/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name ?? "");
 }
 
 export function unreadablePhoto(file: Blob & { name?: string }): string {
   const name = file.name ? `"${file.name}"` : "That photo";
-  return isHeic(file)
-    ? `${name} is an iPhone photo (HEIC), which this browser can't open. Add it from Safari, or export it as a JPEG from Photos or Lightroom first.`
-    : `${name} could not be opened. Photos must be JPEG, PNG, WebP or, in Safari, HEIC.`;
+  if (isHeic(file)) {
+    return `${name} is an iPhone photo (HEIC), which this browser can't open. Add it from Safari, or export it as a JPEG from Photos or Lightroom first.`;
+  }
+  if (isRaw(file)) return `${name} is a RAW file without a preview this browser can show. Export it as a JPEG first.`;
+  return `${name} could not be opened. Photos must be JPEG, PNG, WebP, DNG or, in Safari, HEIC.`;
+}
+
+/**
+ * Opens a photo for drawing. A DNG is opened through the JPEG preview it
+ * carries, turned the way the camera was held.
+ */
+async function openPhoto(file: Blob): Promise<{ image: ImageBitmap; orientation: number }> {
+  if (isRaw(file as Blob & { name?: string })) {
+    const preview = findRawPreview(await file.arrayBuffer());
+    if (!preview) throw new Error(unreadablePhoto(file));
+    const jpeg = file.slice(preview.offset, preview.offset + preview.length, "image/jpeg");
+    // The preview has no orientation of its own: turn it here, not from its (absent) EXIF.
+    const image = await createImageBitmap(jpeg, { imageOrientation: "none" });
+    return { image, orientation: preview.orientation };
+  }
+  return { image: await createImageBitmap(file, { imageOrientation: "from-image" }), orientation: 1 };
 }
 
 /**
@@ -73,18 +95,24 @@ export function unreadablePhoto(file: Blob & { name?: string }): string {
  */
 export async function resizeImage(file: Blob, maxEdge = 1568, quality = 0.85): Promise<Blob> {
   let bitmap: ImageBitmap;
+  let orientation = 1;
   try {
-    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    ({ image: bitmap, orientation } = await openPhoto(file));
   } catch {
     throw new Error(unreadablePhoto(file));
   }
   const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+  const w = Math.round(bitmap.width * scale);
+  const h = Math.round(bitmap.height * scale);
+  // Orientations 5 to 8 turn the picture on its side.
+  const sideways = orientation >= 5;
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
+  canvas.width = sideways ? h : w;
+  canvas.height = sideways ? w : h;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("This browser cannot resize images.");
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  context.setTransform(...orientationMatrix(orientation, w, h));
+  context.drawImage(bitmap, 0, 0, w, h);
   bitmap.close();
   return new Promise((resolve, reject) => {
     canvas.toBlob(
@@ -92,6 +120,48 @@ export async function resizeImage(file: Blob, maxEdge = 1568, quality = 0.85): P
       "image/jpeg",
       quality,
     );
+  });
+}
+
+/** The canvas transform that shows a w x h image the right way up for an EXIF orientation. */
+export function orientationMatrix(orientation: number, w: number, h: number): [number, number, number, number, number, number] {
+  switch (orientation) {
+    case 2: return [-1, 0, 0, 1, w, 0];
+    case 3: return [-1, 0, 0, -1, w, h];
+    case 4: return [1, 0, 0, -1, 0, h];
+    case 5: return [0, 1, 1, 0, 0, 0];
+    case 6: return [0, 1, -1, 0, h, 0];
+    case 7: return [0, -1, -1, 0, h, w];
+    case 8: return [0, -1, 1, 0, 0, w];
+    default: return [1, 0, 0, 1, 0, 0];
+  }
+}
+
+/**
+ * Sends a file straight to storage through a link the server made for it
+ * (see lib/uploads.ts), never through the app's own server when hosted.
+ * Reports progress from 0 to 1 when asked.
+ */
+export function sendDirect(
+  target: { url: string; headers: Record<string, string> },
+  body: Blob,
+  onProgress?: (done: number) => void,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", target.url);
+    for (const [k, v] of Object.entries(target.headers)) xhr.setRequestHeader(k, v);
+    if (onProgress) xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) return resolve();
+      // Storage refuses files over the plan's upload limit with 413 (or a 400 that says so).
+      if (xhr.status === 413 || /exceeded the maximum allowed size|too large/i.test(xhr.responseText)) {
+        return reject(new Error("too-large"));
+      }
+      reject(new Error(`upload-${xhr.status}`));
+    };
+    xhr.onerror = () => reject(new Error("offline"));
+    xhr.send(body);
   });
 }
 

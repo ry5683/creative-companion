@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { CompanionState } from "./face";
+import { prefsTouched } from "@/lib/prefsSync";
 
 /**
  * The companion's mode, what he's doing, and what he says, shared by the
@@ -38,7 +39,10 @@ export function readMode(): CompanionMode {
 export function setCompanionMode(mode: CompanionMode): void {
   if (!COMPANION_MODES.includes(mode)) return;
   try {
-    window.localStorage.setItem(MODE_KEY, mode);
+    if (window.localStorage.getItem(MODE_KEY) !== mode) {
+      window.localStorage.setItem(MODE_KEY, mode);
+      prefsTouched();
+    }
   } catch {
     // Not remembered this time; still applies until the page closes.
   }
@@ -212,7 +216,9 @@ export function saveProfile(profile: Partial<Profile>): boolean {
     const next = { ...saved, ...profile };
     if (typeof next.name === "string") next.name = next.name.trim().slice(0, 24);
     if (!next.photo) delete next.photo;
+    const was = window.localStorage.getItem(PROFILE_KEY);
     window.localStorage.setItem(PROFILE_KEY, JSON.stringify(next));
+    if (was !== window.localStorage.getItem(PROFILE_KEY)) prefsTouched();
   } catch {
     // Asked again next time (a photo can be too big for this browser's storage).
     kept = false;

@@ -1,7 +1,7 @@
 "use client";
 
 import { ViewTransition, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, copyText, downloadText, jsonRequest, resizeImage } from "@/lib/client";
+import { api, copyText, downloadText, jsonRequest, resizeImage, sendDirect } from "@/lib/client";
 import { verdicts } from "@/lib/components";
 import { keyContextFromEvent, verdictKey } from "@/lib/verdictKeys";
 import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, checkTextOf, hasMaterial, isStale, reelToText } from "@/lib/drafts";
@@ -855,11 +855,13 @@ export function SuggestedDetails({ project, actions }: SectionProps) {
 }
 
 /** The kinds of photo the picker and drag-and-drop take. */
-export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
+export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,image/x-adobe-dng,.dng";
 
 /**
- * Adds photos to a shoot: resized in the browser (which also removes
- * location data), each with a small copy for the screen. Used by the
+ * Adds photos to a shoot. Each gets a working copy made in the browser
+ * (resized, which also removes location data: this is what the app shows and
+ * the AI reads) and a small copy for the screen. The file itself is then
+ * kept untouched as the original, sent straight to storage. Used by the
  * picker, the start card and drag-and-drop anywhere on the page.
  */
 export async function uploadPhotos(
@@ -868,7 +870,7 @@ export async function uploadPhotos(
   files: FileList | File[] | null,
   onError: (message: string) => void,
 ): Promise<void> {
-  const list = [...(files ?? [])].filter((f) => f.type.startsWith("image/") || /\.hei[cf]$/i.test(f.name));
+  const list = [...(files ?? [])].filter((f) => f.type.startsWith("image/") || /\.(hei[cf]|dng)$/i.test(f.name));
   if (list.length === 0) return;
   const remaining = MAX_PHOTOS - project.photos.length;
   if (remaining <= 0) return onError(`A shoot holds up to ${MAX_PHOTOS} photos.`);
@@ -883,9 +885,44 @@ export async function uploadPhotos(
       // A small copy for the screen. If it cannot be made, the full photo is shown instead.
       const thumb = await resizeImage(resized, THUMB_EDGE, 0.8).catch(() => null);
       if (thumb && thumb.size <= THUMB_LIMIT) form.append("thumb", thumb, "thumb.jpg");
-      return api<{ project: Project }>(`/api/projects/${project.id}/photos`, { method: "POST", body: form });
+      const before = new Set(project.photos.map((p) => p.id));
+      const added = await api<{ project: Project }>(`/api/projects/${project.id}/photos`, { method: "POST", body: form });
+      project = added.project;
+      const photo = added.project.photos.find((p) => !before.has(p.id));
+      if (!photo) return added;
+      try {
+        const kept = await keepOriginal(added.project.id, photo.id, file);
+        project = kept.project;
+        return kept;
+      } catch (error) {
+        // The photo is in; only its full-quality copy is missing. Say so once, plainly.
+        onError(originalProblem(file, error));
+        return added;
+      }
     });
   }
+}
+
+/** Sends a photo's untouched original straight to storage and records it. */
+export async function keepOriginal(projectId: string, photoId: string, file: File): Promise<{ project: Project }> {
+  const base = `/api/projects/${projectId}/photos/${photoId}/original`;
+  const { target, mimeType } = await api<{ target: { url: string; headers: Record<string, string> }; mimeType: string }>(
+    base,
+    jsonRequest("POST", { name: file.name, type: file.type, size: file.size }),
+  );
+  await sendDirect(target, file);
+  return api<{ project: Project }>(base, jsonRequest("PATCH", { name: file.name, type: mimeType }));
+}
+
+function originalProblem(file: File, error: unknown): string {
+  const name = `"${file.name}"`;
+  if (error instanceof Error && error.message === "too-large") {
+    return `${name} was added, but it's bigger than your storage plan takes in one file, so only the app's copy was kept.`;
+  }
+  if (error instanceof Error && error.message === "offline") {
+    return `${name} was added, but the connection dropped before its full-quality original was kept.`;
+  }
+  return `${name} was added, but its full-quality original couldn't be kept.`;
 }
 
 /* ----------------------------------------------------------------- start */

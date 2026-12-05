@@ -31,6 +31,25 @@ export interface Storage {
   removeAll(prefix: string): Promise<void>;
   /** Removes a shoot's post kit (hosted only; there are none locally). */
   removeKit(projectId: string): Promise<void>;
+  /**
+   * Where the browser can send a file of any size straight to a key, so
+   * large originals never pass through a server request (Vercel caps those
+   * at 4.5 MB). The upload is a PUT of the raw bytes with these headers.
+   */
+  uploadTarget(key: string, mimeType: string): Promise<UploadTarget>;
+  /** The size of what is stored at a key, or null when there is nothing. */
+  blobSize(key: string): Promise<number | null>;
+  /**
+   * A short-lived link the browser can download a key from, for files too
+   * large to send back through a server response. Null when the server
+   * should send the bytes itself (locally).
+   */
+  blobLink(key: string, seconds: number, downloadName?: string): Promise<string | null>;
+}
+
+export interface UploadTarget {
+  url: string;
+  headers: Record<string, string>;
 }
 
 const KEY = /^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/;
@@ -121,6 +140,26 @@ export class LocalStorage implements Storage {
 
   /** Kits are hosted only: a phone cannot reach this computer's private server. */
   async removeKit(): Promise<void> {}
+
+  /** Locally the app's own server takes the upload, through a link signed for this key only. */
+  async uploadTarget(key: string, mimeType: string): Promise<UploadTarget> {
+    const { localUploadUrl } = await import("./uploads");
+    return { url: localUploadUrl(assertKey(key), mimeType), headers: { "Content-Type": mimeType } };
+  }
+
+  async blobSize(key: string): Promise<number | null> {
+    try {
+      const stat = await fs.stat(this.file(key));
+      return stat.isFile() ? stat.size : null;
+    } catch (error) {
+      if (missing(error)) return null;
+      throw error;
+    }
+  }
+
+  async blobLink(): Promise<string | null> {
+    return null;
+  }
 }
 
 const local = new LocalStorage();

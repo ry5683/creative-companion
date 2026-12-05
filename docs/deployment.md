@@ -15,14 +15,31 @@ in this file.
 | ElevenLabs | Voice-note transcription | An account with enough speech-to-text quota (approval). |
 | Email sender (SMTP) | Sign-in emails | Required (approval), see section 3. |
 
-## 2. Database (done)
+## 2. Database
 
-Both migrations in `supabase/migrations/` are applied to the project and were
-verified live on 2026-11-23/24:
+The first two migrations in `supabase/migrations/` are applied to the
+project and were verified live on 2026-11-23/24:
 
 - `20261124000000_hosted_storage.sql`: documents table, private photos
   bucket, row-level security.
 - `20261124120000_ai_usage.sql`: AI usage ledger and limits.
+
+- `20261127000000_post_kits.sql`: private `kits` bucket for the phone
+  post kit.
+- `20261205000000_originals_and_account.sql` (**to apply**): lets the
+  photos bucket keep untouched originals (HEIC/HEIF, DNG, MOV/MP4 as well as
+  JPEG/PNG/WebP) with no size of its own, so the project's upload limit
+  decides, and creates the `kits` bucket if it was never applied. Safe to
+  run twice. Paste it into the SQL editor
+  (https://supabase.com/dashboard/project/_/sql/new) and run it; the last
+  comment in the file says how to check it.
+
+Originals go from the browser straight to Supabase, so their size is
+limited by **Storage → Settings → Upload file size limit**
+(https://supabase.com/dashboard/project/_/storage/settings), not by Vercel.
+On the Free plan that is at most 50 MB per file and 1 GB in all; on Pro it
+can be raised well past RAW and video sizes. A file over the limit is still
+added to the shoot; only its original is skipped, and the app says so.
 
 To change the AI limits later, run this in the SQL editor:
 `update public.ai_limits set calls_per_user_per_day = 60;`
