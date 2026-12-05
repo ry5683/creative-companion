@@ -392,6 +392,7 @@ export const FAMILY_NAMES: Record<string, string> = {
   exclamations: "Too many exclamation marks",
   salesy: "Salesy phrases",
   hashtags: "Too many hashtags",
+  captions: "Burned-in captions on TikToks",
 };
 
 /** Words and the runs between them, so matching never splits a word. */

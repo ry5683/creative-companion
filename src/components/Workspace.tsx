@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, jsonRequest } from "@/lib/client";
 import { BACKGROUND_HEADER, reportActivity } from "@/lib/idle";
 import { blogToMarkdown, carouselToText, checkTextOf, hasMaterial, isEdited, reelToText } from "@/lib/drafts";
-import type { Creator, DraftKind, NoteTranscription, Preference, Project } from "@/lib/types";
+import type { Creator, DraftKind, NoteTranscription, Preference, Project, ReelShot } from "@/lib/types";
 import { ChevronLeftIcon, DeleteIcon, EditIcon, FollowIcon, PhotoStackIcon, TimelineIcon } from "./icons";
 import { FramedSteps, LearningMark, Menu } from "./brand";
 import { companionHold, companionPet, companionReact } from "@/lib/companion/store";
@@ -41,9 +41,11 @@ export type Patch = {
   narrative?: { text?: string; approved?: boolean };
   reel?: {
     hook?: string;
-    shots?: { photoId: string | null; seconds: number; text: string; voiceover: string }[];
+    shots?: ReelShot[];
     caption?: string;
     music?: string;
+    cover?: string;
+    captions?: boolean;
     approved?: boolean;
   };
   carousel?: {

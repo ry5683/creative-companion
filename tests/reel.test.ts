@@ -97,4 +97,41 @@ describe("TikTok Reel script", () => {
     expect(text).toContain("Hook (on screen first): A new hook");
     expect(text).toContain("Sound to look for:");
   });
+
+  it("keeps each beat's role, camera move and sound cue, and the cover and captions", async () => {
+    const id = await ready();
+    const reply = JSON.stringify({
+      hook: "Fog lifted just in time",
+      shots: [
+        { photo: "P1", seconds: 1.5, role: "Hook", text: "Fog", voiceover: "It lifted.", camera: "punch in", sound: "Low rumble" },
+        { photo: "P2", seconds: 3, role: "call to action", text: "", voiceover: "", camera: "panR", sound: "" },
+        { photo: "P1", seconds: 2, role: "dance", text: "", voiceover: "", camera: "zoom", sound: "x".repeat(300) },
+      ],
+      cover: "P1 with “Fog lifted”",
+      caption: "Ana and Theo.",
+      music: "Slow, warm acoustic guitar.",
+    });
+    const project = await generateDraft(id, "reel", { provider: scripted(reply) });
+    const [a, b, c] = project.reel!.shots;
+    expect(a).toMatchObject({ role: "hook", camera: "punch", sound: "Low rumble" });
+    expect(b).toMatchObject({ role: "cta", camera: "panRight" });
+    // Unknown roles and moves are left out; a photo can come back for another beat.
+    expect(c.role).toBeUndefined();
+    expect(c.camera).toBeUndefined();
+    expect(c.sound).toHaveLength(160);
+    expect(c.photoId).toBe(a.photoId);
+    expect(project.reel!.cover).toBe("P1 with “Fog lifted”");
+
+    const edited = await applyPatch(id, {
+      reel: { captions: true, shots: [{ ...a, role: "twist", camera: "pull", sound: "Record scratch" }, { ...b, role: "nonsense" }] },
+    });
+    expect(edited.reel!.captions).toBe(true);
+    expect(edited.reel!.shots[0]).toMatchObject({ role: "twist", camera: "pull", sound: "Record scratch" });
+    expect(edited.reel!.shots[1].role).toBeUndefined();
+    expect(isEdited(edited, "reel")).toBe(true);
+    const text = reelToText(edited);
+    expect(text).toContain("(Twist)");
+    expect(text).toContain("Camera and sound: Slow pull out. Record scratch");
+    expect(text).toContain("Captions: burn the voiceover in");
+  });
 });

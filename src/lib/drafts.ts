@@ -1,3 +1,4 @@
+import { CAMERA_NAMES, ROLE_NAMES } from "./beats";
 import type { BlogContent, CarouselContent, DraftKind, Project, ReelContent } from "./types";
 
 /** Pure helpers shared by the server and the browser. */
@@ -13,9 +14,19 @@ export function carouselContent(c: CarouselContent): CarouselContent {
 export function reelContent(r: ReelContent): ReelContent {
   return {
     hook: r.hook,
-    shots: r.shots.map((s) => ({ photoId: s.photoId, seconds: s.seconds, text: s.text, voiceover: s.voiceover })),
+    shots: r.shots.map((s) => ({
+      photoId: s.photoId,
+      seconds: s.seconds,
+      text: s.text,
+      voiceover: s.voiceover,
+      ...(s.role ? { role: s.role } : {}),
+      ...(s.camera ? { camera: s.camera } : {}),
+      ...(s.sound ? { sound: s.sound } : {}),
+    })),
     caption: r.caption,
     music: r.music,
+    ...(r.cover ? { cover: r.cover } : {}),
+    ...(r.captions ? { captions: true } : {}),
   };
 }
 
@@ -88,10 +99,15 @@ export function reelToText(project: Project): string {
   const lines = [`Hook (on screen first): ${r.hook}`, "", `Shots (about ${Math.round(total)} seconds):`];
   r.shots.forEach((shot, index) => {
     const photo = project.photos.find((p) => p.id === shot.photoId);
-    lines.push(`${index + 1}. ${photo ? photo.originalName : "No photo"}, ${shot.seconds} s`);
+    const role = shot.role ? ` (${ROLE_NAMES[shot.role]})` : "";
+    lines.push(`${index + 1}. ${photo ? photo.originalName : "No photo"}, ${shot.seconds} s${role}`);
     if (shot.text) lines.push(`   On screen: ${shot.text}`);
     if (shot.voiceover) lines.push(`   Voiceover: ${shot.voiceover}`);
+    const direction = [shot.camera ? CAMERA_NAMES[shot.camera] : "", shot.sound ?? ""].filter(Boolean).join(". ");
+    if (direction) lines.push(`   Camera and sound: ${direction}`);
   });
+  if (r.captions) lines.push("", "Captions: burn the voiceover in as captions.");
+  if (r.cover) lines.push("", `Cover: ${r.cover}`);
   lines.push("", "Sound to look for:", r.music, "", "Caption:", r.caption);
   return lines.join("\n");
 }

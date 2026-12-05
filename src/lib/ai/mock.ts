@@ -120,12 +120,16 @@ export class MockProvider implements AIProvider {
     if (request.kind === "reel") {
       return JSON.stringify({
         hook: project.name,
-        shots: project.photos.slice(0, 6).map((photo, index) => ({
+        shots: project.photos.slice(0, 6).map((photo, index, all) => ({
           photo: `P${index + 1}`,
           seconds: 2.5,
+          role: index === 0 ? "hook" : index === all.length - 1 ? "loop" : index === 1 ? "setup" : "story",
           text: index === 0 ? project.name : "",
           voiceover: photo.description.trim(),
+          camera: ["punch", "push", "panRight", "pull", "drift", "panLeft"][index % 6],
+          sound: index === 0 ? "Placeholder: a soft whoosh on the cut" : "",
         })),
+        cover: "Placeholder: the first photo, with the shoot's name on it.",
         caption: narrative.split(/\n+/)[0] ?? "",
         music: "Placeholder: a warm, mid-tempo acoustic track.",
       });
