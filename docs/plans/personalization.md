@@ -1,0 +1,76 @@
+# Personalization and growth
+
+The plan for helping the companion learn each photographer faster, making
+the first five minutes feel personal, and reaching new photographers, with
+measured results at each step. The full assessment Ryan approved on Dec 6,
+2026 lives outside the repo; this file keeps the parts the code needs: the
+phases, the baseline, and the decisions made along the way.
+
+The rule throughout: the creator leads. The companion assists without
+replacing their voice or interrupting their work, and every learned thing
+can be seen, edited and forgotten.
+
+## Phases
+
+| Phase | What | Done when |
+| --- | --- | --- |
+| 0 | Measure today's learning with three fictional creators (`experiments/personalization`). | The study runs in one command, its mechanics run in `npm test`, and the baseline below is recorded. |
+| 1 | Smarter learning: matching by meaning, contradictions surfaced, better filing, fewer repeated questions. | Against the labeled examples: 90%+ paraphrases merged, 5% or fewer wrong merges, every seeded contradiction surfaced with nothing changed without a tap, 90%+ filed right, no question about a known fact. At most one extra AI call per saved preference, never per draft. |
+| 2 | "That actually sounds like me" in five minutes: optional samples, up to two tap-to-answer questions, a sample caption, one correction that rewrites it at once. In-app measures ship with it. | Median under 3 minutes to the first sample, at most 3 AI calls before it, 70%+ of starters finish, 3 of 5 testers rate it 4 or 5. |
+| 3 | Public landing page and a demo with no sign-up, protected against abuse and cost. | Mobile Lighthouse 90+ performance and 95+ accessibility, demo p95 under 6 s, a 1,000-request flood bills no more than the daily cap, visitor text never stored. |
+| 4 | Privacy-first funnel and retention dashboard: no cookies, no third-party trackers, no content or emails in events. | All six measures visible daily; a test proves events carry no content, emails or IP addresses. |
+
+## Baseline (Phase 0, Dec 6, 2026, main at 3d1dfc2)
+
+From `npm run eval:personalization` with the placeholder writer. The voice
+check needs an AI key and has not been run yet.
+
+| Measure | Today |
+| --- | --- |
+| Paraphrases kept as one preference | 2 of 24 (8%) |
+| Unrelated or conflicting pairs wrongly merged | 2 of 36 (6%). Both were contradictions ("Use more exclamation marks" / "No exclamation marks ever"), so the later one silently replaced the earlier. |
+| Contradictions flagged | 0 of 16 |
+| Feedback filed in the right place | 31 of 40 (78%). Misses are mostly forever preferences phrased without "always", "never" or "remember", and shoot-wide instructions without "this shoot". |
+| Stated preferences saved twice or more in a journey | 5 of 15 |
+| Stated preferences lost | 0 of 15 |
+| Fixes repeated on 2+ shoots learned as a habit | 0 of 3 (each repeat used different words) |
+| Contradictions left active with no question | 3 of 3 |
+| "All writing" preferences missing from the blog | 1 of 6 |
+| Shoot-only instructions leaked to another shoot | 0 |
+| Known venue facts visible to the next shoot's question | 0 of 3 |
+| Other creators' preferences in a creator's prompts | 0 |
+
+What the numbers say:
+
+- Separation works: nothing leaked between creators or between shoots.
+- Matching by shared words is the main weakness. It misses most
+  paraphrases, so habits said in different words are never learned and the
+  same preference is saved more than once.
+- Contradictions are never noticed, and when two opposite instructions
+  share words they are merged, so the newer one replaces the older without
+  asking.
+- A preference switched from "this draft" to "forever" in the feedback
+  panel keeps the format it was said on (captions only) unless the
+  photographer also changes "applies to". That is why "Avoid hype words"
+  never reached Studio Kestrel's blog.
+- "Repeated corrections" in `creatorMetrics()` uses the same word matching,
+  so it under-counts repeats said in different words. It will read better
+  once matching improves; compare it only within the same matcher.
+
+## Decisions
+
+- **Dec 6, Phase 0.** The study drives the app's real learning code in its
+  own data folder, rather than a copy of the logic, so it measures what
+  ships. Journeys use the placeholder writer to stay free and fast; only
+  the voice check uses the real model.
+- **Dec 6, Phase 1 (planned).** Meaning is judged by one small model call
+  when a forever preference is saved, not by embeddings: preference lists
+  are short, and it avoids a new vendor and a vector database. Word overlap
+  stays as the fast path and the fallback.
+
+## Open questions
+
+- Before Phase 3 goes public: waitlist or open sign-ups, moving Vercel from
+  Hobby to Pro (Hobby is non-commercial only, see `docs/deployment.md`),
+  the demo's daily budget, and which bot check to use.
+- Phase 2's satisfaction target needs 3 to 5 working photographers.
