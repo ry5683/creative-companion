@@ -9,7 +9,8 @@ import { blogToMarkdown, carouselToText, checkTextOf, hasMaterial, isEdited, pos
 import type { Creator, DraftKind, NoteTranscription, Preference, Project, ReelShot } from "@/lib/types";
 import { DeleteIcon, EditIcon, FollowIcon, PhotoStackIcon, TimelineIcon } from "./icons";
 import { Menu } from "./brand";
-import { SourceBadge } from "./ReviewList";
+import { SourceBadge } from "./ShootQueue";
+import { stageOf } from "@/lib/stage";
 import { companionHold, companionPet, companionReact } from "@/lib/companion/store";
 import { describeCommand, parseAction, parseCommand, parseNaming, replaceOnce, type Action } from "@/lib/commands";
 import { findUnconfirmedInProject } from "@/lib/verify";
@@ -84,11 +85,9 @@ export type Patch = {
   blog?: { title?: string; body?: string; approved?: boolean };
 };
 
-/** Every written post is approved: the moment the companion celebrates. */
+/** Every post the shoot should have is written and approved: the moment the companion celebrates. */
 function allApproved(project: Project | null): boolean {
-  if (!project) return false;
-  const posts = [project.carousel, project.blog, project.reel].filter((d) => !!d);
-  return posts.length > 0 && posts.every((d) => d?.approved);
+  return !!project && stageOf(project) === "done";
 }
 
 function mergePatch(base: Patch | null, next: Patch): Patch {
@@ -937,8 +936,8 @@ export function Workspace() {
         {/* On phones the name takes the whole width and the progress goes under it, so neither is squeezed. */}
         <header className="flex flex-wrap items-end justify-between gap-3.5">
           <div className="min-w-0 flex-1 basis-full sm:basis-0">
-            <Link href="/review" transitionTypes={BACK} className="cc-back">
-              ← Review
+            <Link href="/#waiting" transitionTypes={BACK} className="cc-back">
+              ← Home
             </Link>
             <label className="block">
               <span className="sr-only">Shoot name</span>
@@ -1030,7 +1029,7 @@ export function Workspace() {
             <CompanionTipCard source={draftTipSource(project.id)} />
             <CompanionTipCard source={toneTipSource(project.id)} />
             <SuggestionsLog open={logOpen} onClose={() => setLogOpen(false)} project={project} edit={edit} latest={latest} onShow={setTab} busy={busy !== null} />
-            <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} onDone={() => router.push("/review", { transitionTypes: BACK })} />
+            <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} onDone={() => router.push("/#waiting", { transitionTypes: BACK })} />
             <StoryCard project={project} actions={actions} />
           </TipMarksContext>
         ) : (

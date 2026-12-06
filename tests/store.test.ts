@@ -184,6 +184,39 @@ describe("store", () => {
     expect(await summary()).toMatchObject({ stage: "done", draftCount: 3 });
   });
 
+  it("counts a shoot as waiting until every post it asked for is approved", async () => {
+    const meta = { approved: false, generatedAt: "", provider: "mock" };
+    const reel = { hook: "H", shots: [], caption: "C", music: "M" };
+    const project = await createProject("TikTok only");
+    const summary = async () => (await listProjects()).find((p) => p.id === project.id)!;
+    await updateProject(project.id, (p) => {
+      p.make = ["reel"];
+      p.reel = { ...meta, ...reel, generated: reel, narrativeSnapshot: "Story" };
+    });
+    // A shoot that only asked for a TikTok is waiting once the script is written.
+    expect(await summary()).toMatchObject({ stage: "drafts", waitingCount: 1 });
+    await updateProject(project.id, (p) => {
+      p.reel!.approved = true;
+    });
+    expect(await summary()).toMatchObject({ stage: "done", waitingCount: 0 });
+
+    const post = await createProject("Post only");
+    await updateProject(post.id, (p) => {
+      p.make = ["carousel"];
+      p.carousel = {
+        ...meta,
+        approved: true,
+        concept: "C",
+        slides: [],
+        postCaption: "P",
+        generated: { concept: "C", slides: [], postCaption: "P" },
+        narrativeSnapshot: "Story",
+      };
+    });
+    // It never asked for a blog post, so the approved social post finishes it.
+    expect((await listProjects()).find((p) => p.id === post.id)).toMatchObject({ stage: "done", waitingCount: 0 });
+  });
+
   it("deletes a project and its photos", async () => {
     const project = await createProject("Test");
     await addPhoto(project.id, { bytes: PHOTO_BYTES, mimeType: "image/jpeg", originalName: "a.jpg" });

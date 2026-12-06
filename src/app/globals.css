@@ -1980,7 +1980,7 @@ h2 {
   .cc-tfb span {
     display: none;
   }
-  /* Tighter on small phones (8px at 375 wide), so Review and Approved still fit beside them. */
+  /* Tighter on small phones (8px at 375 wide), so Home and Approved still fit beside them. */
   .cc-tfb {
     padding: 0 clamp(8px, 2.4vw - 1px, 10px);
   }
@@ -2123,6 +2123,168 @@ h2 {
 }
 .cc-conn i[data-on] {
   background: var(--signal-ok);
+}
+
+/* Home's "Waiting for you": one big row per shoot, the whole row a link. */
+.cc-q-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 22px/1.2 var(--font-display);
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.cc-q-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+.cc-q-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+  background: var(--surface-color);
+  box-shadow: var(--shadow-float);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 14px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.cc-q-row:hover {
+  border-color: var(--ink);
+}
+.cc-q-row:hover .cc-q-go::before {
+  transform: rotate(90deg);
+}
+.cc-q-row:focus-visible {
+  outline: 2px solid var(--peri);
+  outline-offset: 2px;
+}
+.cc-q-row:active {
+  transform: scale(0.995);
+}
+.cc-q-thumbs {
+  display: flex;
+}
+.cc-q-thumbs img,
+.cc-q-blank {
+  width: 64px;
+  height: 64px;
+  border-radius: 13px;
+  object-fit: cover;
+  border: 2px solid var(--surface-color);
+  background: var(--raised);
+  flex: none;
+}
+.cc-q-blank {
+  display: block;
+}
+.cc-q-thumbs img + img {
+  margin-left: -26px;
+}
+.cc-q-text {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.cc-q-name {
+  font: 700 21px/1.1 var(--font-display);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cc-q-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 11.5px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  min-width: 0;
+}
+.cc-q-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cc-q-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  padding: 3px 9px 3px 7px;
+  border-radius: 8px;
+  background: var(--ground);
+  color: var(--ink);
+}
+.cc-q-tag i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--you);
+}
+.cc-q-tag[data-state="write"] i {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--ink-muted);
+}
+.cc-q-tag[data-state="approved"] {
+  color: var(--ink-muted);
+}
+.cc-q-tag[data-state="approved"] i {
+  background: var(--signal-ok);
+}
+.cc-q-state {
+  color: var(--ink-muted);
+}
+.cc-q-go {
+  pointer-events: none;
+}
+/* Phones: photos beside the name and source, then the drafts and the button across the whole row. */
+@media (max-width: 560px) {
+  .cc-q-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 14px;
+    padding: 12px;
+  }
+  .cc-q-text {
+    display: contents;
+  }
+  .cc-q-thumbs,
+  .cc-q-blank {
+    grid-row: span 2;
+  }
+  .cc-q-name {
+    align-self: end;
+  }
+  .cc-q-meta {
+    align-self: start;
+  }
+  .cc-q-tags,
+  .cc-q-go {
+    grid-column: 1 / -1;
+    margin-top: 6px;
+  }
+  .cc-q-go {
+    width: 100%;
+  }
+  .cc-q-thumbs img,
+  .cc-q-blank {
+    width: 52px;
+    height: 52px;
+    border-radius: 11px;
+  }
+  .cc-q-thumbs img + img {
+    margin-left: -30px;
+  }
+  .cc-q-name {
+    font-size: 19px;
+  }
 }
 
 .cc-past summary {

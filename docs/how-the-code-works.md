@@ -56,7 +56,11 @@ Following one shoot through the code is the quickest way to learn it.
    photographer never gave. In the browser, the companion reads the draft
    with `src/lib/companion/checks.ts` and `src/lib/companion/spell.ts` and
    shows what he found as tips.
-6. **The photographer reviews.** The shoot page
+6. **The photographer reviews.** Home lists every shoot waiting
+   (`src/components/ShootQueue.tsx`; there is no separate Review page, and
+   `/review` redirects to Home). Whether a shoot is waiting or done is worked
+   out in `src/lib/stage.ts`: done means every post it asked for (`make`, or
+   the social post and blog post) is written and approved. The shoot page
    (`src/app/projects/[id]/page.tsx`) shows `src/components/Workspace.tsx`,
    which holds the shoot's state and lays out the review desk from the
    pieces in `src/components/sections.tsx`. Previews come from

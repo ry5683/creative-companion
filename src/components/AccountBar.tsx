@@ -20,20 +20,19 @@ import type { ProjectSummary } from "@/lib/types";
 
 /**
  * The top bar on every page: the mark, the main links (with how many shoots are
- * waiting in Review), Feedback, and the account menu. Also starts the welcome
+ * waiting on Home), Feedback, and the account menu. Also starts the welcome
  * when the app opens.
  */
 
 const NAV = [
-  { href: "/", label: "Home", here: (path: string) => path === "/" },
-  { href: "/review", label: "Review", here: (path: string) => path === "/review" || path.startsWith("/projects/") },
+  { href: "/", label: "Home", here: (path: string) => path === "/" || path.startsWith("/projects/") },
   { href: "/approved", label: "Approved", here: (path: string) => path === "/approved" },
   { href: "/settings", label: "Settings", here: (path: string) => path === "/settings" },
 ];
 
 /**
- * The main links; the page you're on is marked once the path is known. Review
- * carries how many shoots are waiting. Home is the mark on phones. When the
+ * The main links; the page you're on is marked once the path is known. Home
+ * carries how many shoots are waiting (Home is also the review list). When the
  * account menu is there (signed in), Settings (and on the smallest phones,
  * Approved) are reached from it instead, so the bar isn't crowded: the links
  * would otherwise run under the buttons.
@@ -49,9 +48,7 @@ function NavLinks({ path, waiting, menu }: { path: string | null; waiting: numbe
             href={item.href}
             aria-current={here ? "page" : undefined}
             className={`min-h-10 shrink-0 items-center gap-2 rounded-[10px] px-[9px] text-[14.5px] font-medium min-[561px]:px-3 ${
-              item.href === "/"
-                ? "hidden min-[561px]:inline-flex"
-                : item.href === "/settings" && menu
+              item.href === "/settings" && menu
                   ? "hidden min-[481px]:inline-flex"
                   : item.href === "/approved" && menu
                     ? "hidden min-[361px]:inline-flex"
@@ -59,7 +56,7 @@ function NavLinks({ path, waiting, menu }: { path: string | null; waiting: numbe
             } ${here ? "bg-stone-100 text-stone-900" : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"}`}
           >
             {item.label}
-            {item.href === "/review" && waiting > 0 && (
+            {item.href === "/" && waiting > 0 && (
               <>
                 <span className="cc-count" aria-hidden>
                   {waiting}
@@ -79,7 +76,7 @@ function CurrentNavLinks({ ready, menu }: { ready: boolean; menu: boolean }) {
   return <NavLinks path={path} waiting={useWaiting(ready, path)} menu={menu} />;
 }
 
-/** Sent when a shoot's posts are approved or unapproved, so the Review count catches up without a page change. */
+/** Sent when a shoot's posts are approved or unapproved, so the waiting count catches up without a page change. */
 export const SHOOTS_CHANGED = "cc-shoots-changed";
 
 /** How many shoots have posts waiting, checked again on each page and when a shoot changes. */
@@ -107,8 +104,8 @@ function useWaiting(ready: boolean, path: string): number {
 }
 
 /**
- * The bar at the top of every page: the mark (it goes home), Home, Review
- * and Approved, and once someone is signed in, Feedback (always in view) and
+ * The bar at the top of every page: the mark (it goes home), Home and
+ * Approved, and once someone is signed in, Feedback (always in view) and
  * their account menu. It keeps its height while loading, so the page does
  * not jump.
  */

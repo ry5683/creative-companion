@@ -1,13 +1,9 @@
-import { PageMotion } from "@/components/PageMotion";
-import { ReviewList } from "@/components/ReviewList";
+import { redirect } from "next/navigation";
 
-/** Review: the shoots with drafts waiting for you. */
+/**
+ * Review used to be its own page. Home now lists every shoot waiting for
+ * you, so old links and bookmarks land there.
+ */
 export default function ReviewPage() {
-  return (
-    <PageMotion>
-      <main className="cc-main">
-        <ReviewList />
-      </main>
-    </PageMotion>
-  );
+  redirect("/#waiting");
 }
