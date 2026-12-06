@@ -30,6 +30,13 @@ vi.mock("@/lib/auth", async (importOriginal) => {
   };
 });
 
+// Plans are read from the database, which these tests don't have (tests/supabase-rls.test.ts covers them).
+vi.mock("@/lib/billing/plan", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/billing/plan")>()),
+  currentPlanId: async () => "studio",
+  countNewShoot: async () => {},
+}));
+
 /** A whole user's storage in memory: enough to run the real routes against. */
 class MemoryStorage implements Storage {
   docs = new Map<string, unknown>();
@@ -199,6 +206,8 @@ describe("no route can skip the check", () => {
       "app/api/auth/me/route.ts",
       "app/api/auth/sign-in/route.ts",
       "app/api/auth/sign-out/route.ts",
+      // Stripe's messages about subscriptions, checked by their signature (lib/billing/stripe.ts).
+      "app/api/billing/webhook/route.ts",
       // The landing page's demo and early-access list, with their own limits (lib/publicLimits.ts).
       "app/api/demo/route.ts",
       // The Lightroom plugin's sign-in: checking the emailed code, renewing and ending its login.

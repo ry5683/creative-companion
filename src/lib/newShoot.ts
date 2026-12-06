@@ -1,7 +1,9 @@
 import { getProvider, type AIImage, type AIProvider } from "./ai/provider";
 import { activeProfile } from "./brandVoice";
 import { getCreator } from "./creators";
+import { countNewShoot, requireOutputs } from "./billing/plan";
 import { badRequest } from "./errors";
+import { PLANS, type PlanId } from "./plans";
 import { cleanSeen } from "./seen";
 import { namesFromNote } from "./shootNames";
 import { applyPatch } from "./service";
@@ -40,6 +42,8 @@ export interface NewShoot {
   client?: unknown;
   make?: unknown;
   note?: { text?: unknown; source?: unknown; transcription?: unknown };
+  /** The photographer's plan: what it can make, and its shoots a month are counted. */
+  plan?: PlanId;
 }
 
 /**
@@ -47,10 +51,16 @@ export interface NewShoot {
  * client), its note and what to make. Photos are added afterwards.
  */
 export async function createShoot(input: NewShoot): Promise<Project> {
-  const make = readMake(input.make);
+  let make = readMake(input.make);
   if (input.make !== undefined && make.length === 0) throw badRequest("Pick at least one thing to make.");
+  // A shoot that doesn't say (one from Lightroom or Resolve) makes the usual social post and blog
+  // post; on a plan without blog posts, just the social post.
+  if (make.length === 0 && input.plan && !PLANS[input.plan].outputs.includes("blog")) make = ["carousel"];
   const client = clean(input.client, MAX_CLIENT);
   const note = typeof input.note?.text === "string" ? input.note.text.trim().slice(0, MAX_NOTE) : "";
+  if (input.plan) requireOutputs(make, input.plan);
+  // Counted last, once the request is known to be good, so a mistake doesn't use up a shoot.
+  await countNewShoot();
   const project = await createProject(clean(input.name, MAX_NAME), input.creatorId);
   if (client || note) {
     await applyPatch(project.id, {
