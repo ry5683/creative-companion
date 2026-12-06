@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import { MAX_FEEDBACK_CHARS } from "@/lib/feedback";
 import { Button, GrowingTextarea, inputClass } from "./ui";
+import { useDialogFocus } from "./useDialogFocus";
 import { usePresence } from "./usePresence";
 
 /**
@@ -16,6 +17,8 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
   const [state, setState] = useState<"writing" | "sending" | "sent">("writing");
   const [error, setError] = useState<string | null>(null);
   const presence = usePresence(open, 280);
+  const box = useRef<HTMLFormElement>(null);
+  useDialogFocus(open && presence.mounted, box);
 
   // Fresh each time it opens; a note that didn't send is kept.
   const [wasOpen, setWasOpen] = useState(open);
@@ -57,10 +60,11 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
   }
 
   if (!presence.mounted) return null;
+  // Above the tour card (z-50), so the form is never covered while it's open.
   const leaving = presence.leaving;
   return (
     <div
-      className={`fixed inset-0 z-40 flex items-end justify-center p-4 sm:items-center ${leaving ? "pointer-events-none" : ""}`}
+      className={`fixed inset-0 z-[55] flex items-end justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] sm:items-center ${leaving ? "pointer-events-none" : ""}`}
       role={leaving ? undefined : "dialog"}
       aria-modal={leaving ? undefined : true}
       aria-labelledby="feedback-title"
@@ -72,8 +76,10 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
         onClick={onClose}
       />
       <form
+        ref={box}
+        tabIndex={-1}
         onSubmit={send}
-        className={`${leaving ? "cc-sink" : "cc-rise"} relative w-full max-w-md rounded-2xl bg-surface p-4 shadow-[var(--shadow-float)] sm:p-5`}
+        className={`${leaving ? "cc-sink" : "cc-rise"} relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl outline-none bg-surface p-4 shadow-[var(--shadow-float)] sm:p-5`}
       >
         <h2 id="feedback-title" className="text-base font-semibold text-stone-900">
           Send feedback
@@ -93,7 +99,7 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
             </label>
             <GrowingTextarea
               id="feedback-message"
-              autoFocus
+              data-autofocus
               value={message}
               onChange={(event) => setMessage(event.target.value)}
               maxLength={MAX_FEEDBACK_CHARS}

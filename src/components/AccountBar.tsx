@@ -8,6 +8,7 @@ import { useHosted } from "@/lib/useHosted";
 import { AccountIcon, BrandVoiceIcon, CompanionMark, FeedbackIcon, PlusIcon, LearnIcon, PrivacyIcon, SettingsIcon, SignOutIcon, SpeakerIcon, TourIcon } from "./icons";
 import { setTalkBack, useTalkBack } from "@/lib/talkBack";
 import { FeedbackDialog } from "./FeedbackDialog";
+import { OnPage } from "./OnPage";
 import { HelpDialog } from "./HelpDialog";
 import { Walkthrough } from "./Walkthrough";
 import { Menu } from "./brand";
@@ -163,10 +164,14 @@ export function AccountBar() {
         <div className="flex shrink-0 items-center gap-1.5">
           {/* The welcome plays once a visit, once someone is signed in (or always, run locally). */}
           {known && (email || !hosted) && <WelcomeOnAppPages />}
-          {email && <IdleSignOut />}
-          {email && <Walkthrough />}
-          {email && <FeedbackDialog open={feedback} onClose={closeFeedback} />}
-          {email && <HelpDialog open={help} onClose={closeHelp} />}
+          {email && (
+            <OnPage>
+              <IdleSignOut />
+              <Walkthrough />
+              <FeedbackDialog open={feedback} onClose={closeFeedback} />
+              <HelpDialog open={help} onClose={closeHelp} />
+            </OnPage>
+          )}
           {known && (email || !hosted) && (
             <Link href="/new" transitionTypes={FORWARD} className="cc-tfb" aria-label="New shoot">
               <PlusIcon />
