@@ -23,11 +23,13 @@ import {
   useCompanionMode,
   useShownMode,
 } from "@/lib/companion/store";
-import { closeTips, openTip, openTips, pendingCount, tipState, useTips } from "@/lib/companion/tips";
+import { anyTips, closeTips, findSpot, openTip, openTips, pendingCount, tipState, useTips } from "@/lib/companion/tips";
 import { TipBody } from "./TipBody";
 
 
 const subscribeNothing = () => () => {};
+/** How long a tip that stays until answered (a tour stop) may stay: a day. */
+const STAY_MS = 86_400_000;
 
 /**
  * Lively mode: the overlay he flies in and the button that lets you poke,
@@ -90,7 +92,7 @@ export function LivelyCompanion() {
         else setLine(null);
       },
       poke: () => {
-        if (!pendingCount()) return false;
+        if (!anyTips()) return false;
         openTips("Still open:");
         return true;
       },
@@ -130,6 +132,7 @@ export function LivelyCompanion() {
       const b = lively.bub;
       if (!b || b.kind !== "tip" || !b.ready || innerWidth > 700 || performance.now() / 1000 - b.at < 0.8) return;
       if (event.target instanceof Element && event.target.closest(".cc-bubble, .cc-lively-hit")) return;
+      if (openTip()?.tip.stay) return;
       closeTips();
     };
     addEventListener("touchstart", onTouch, { passive: true });
@@ -199,7 +202,11 @@ export function LivelyCompanion() {
         return;
       }
       setLine(null);
-      lively.point(now.tip.at, now.auto, 10000);
+      // Something in the bottom bar (a tour stop) is lit where it is: he
+      // talks from where he is rather than squeezing in beside his own nest.
+      const inBar = now.tip.at ? findSpot(now.tip.at)?.closest("[data-voice-dock]") : null;
+      // A tour stop stays until it's answered.
+      lively.point(inBar ? undefined : now.tip.at, now.auto, now.tip.stay ? STAY_MS : 10000);
     };
     const go = () => {
       // A fix just landed: the next one waits until its idea-born burst has
@@ -210,7 +217,7 @@ export function LivelyCompanion() {
         return;
       }
       // You asked to see it: the exact spot scrolls into view first.
-      const spot = !now.auto && now.tip.at ? document.querySelector(now.tip.at.split(" || ")[0]) : null;
+      const spot = !now.auto && !now.tip.stay && now.tip.at ? document.querySelector(now.tip.at.split(" || ")[0]) : null;
       const r = spot?.getBoundingClientRect();
       if (spot && r && (r.top < 90 || r.bottom > innerHeight - 120)) {
         spot.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
@@ -272,14 +279,18 @@ export function LivelyCompanion() {
         }}
       >
         {open ? (
-          <div key={open.key} className="cc-bubble-card" role="dialog" aria-label={`${who} noticed something`}>
+          <div key={open.key} className="cc-bubble-card" role="dialog" aria-label={open.tip.stay ? `${who}'s tour` : `${who} noticed something`}>
             <TipBody open={open} />
-            <button type="button" className="cc-bubble-x" aria-label="Dismiss" onClick={() => closeTips()}>
-              ×
-            </button>
-            <i className="cc-bubble-time" aria-hidden>
-              <b data-bubble-time="" />
-            </i>
+            {!open.tip.stay && (
+              <>
+                <button type="button" className="cc-bubble-x" aria-label="Dismiss" onClick={() => closeTips()}>
+                  ×
+                </button>
+                <i className="cc-bubble-time" aria-hidden>
+                  <b data-bubble-time="" />
+                </i>
+              </>
+            )}
           </div>
         ) : (
           <div key={line?.key ?? 0} className="cc-bubble-card" role="status" aria-live="polite">

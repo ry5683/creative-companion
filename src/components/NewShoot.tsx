@@ -621,7 +621,7 @@ export function NewShoot() {
             </div>
           </div>
 
-          <div className="grid gap-2 sm:grid-cols-[4.5rem_1fr]">
+          <div data-guide="new-make" className="grid gap-2 sm:grid-cols-[4.5rem_1fr]">
             <span id="ns-make" className="pt-2 text-sm font-medium text-stone-800">
               Make
             </span>

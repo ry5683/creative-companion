@@ -85,9 +85,9 @@ const COLOR_HINT: Record<ColorFrom, string> = {
 };
 
 
-function Row({ label, children, top = false }: { label: string; children: ReactNode; top?: boolean }) {
+function Row({ label, children, top = false, guide }: { label: string; children: ReactNode; top?: boolean; guide?: string }) {
   return (
-    <div className={`grid gap-2 border-t border-[var(--line)] py-3 first:border-t-0 sm:grid-cols-[104px_minmax(0,1fr)] sm:gap-3.5 ${top ? "sm:items-start" : "sm:items-center"}`}>
+    <div data-guide={guide} className={`grid gap-2 border-t border-[var(--line)] py-3 first:border-t-0 sm:grid-cols-[104px_minmax(0,1fr)] sm:gap-3.5 ${top ? "sm:items-start" : "sm:items-center"}`}>
       <span className={`text-[14.5px] font-semibold text-[var(--ink)] ${top ? "sm:pt-[9px]" : ""}`}>{label}</span>
       <div className="min-w-0">{children}</div>
     </div>
@@ -388,7 +388,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
           </Group>
 
           <Group title="Companion">
-            <Row label="Mode" top>
+            <Row label="Mode" top guide="settings-mode">
               <Seg label="Mode" value={draft.mode} onChange={(mode) => change((s) => ({ ...s, mode }))} options={[["lively", "Lively"], ["calm", "Calm"], ["quiet", "Quiet"]]} />
               <p className={hint}>{MODE_HINT[draft.mode]} He&apos;s just as helpful in every mode.</p>
             </Row>

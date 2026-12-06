@@ -187,7 +187,7 @@ export function ApprovedView() {
         <p className="cc-sub">Loading…</p>
       ) : (
         <>
-          <div className="cc-afl" role="group" aria-label="Show">
+          <div className="cc-afl" role="group" aria-label="Show" data-guide="approved">
             {FILTERS.map((f) => (
               <button key={f.value} type="button" aria-pressed={filter === f.value} onClick={() => setFilter(f.value)}>
                 {f.label}

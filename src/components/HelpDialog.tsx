@@ -175,7 +175,7 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
           <h2 id="help-title" className="text-base font-semibold text-stone-900">
             How it works
           </h2>
-          <p className="mt-1 text-sm text-stone-600">Choose a topic, or let it walk you through your first shoot.</p>
+          <p className="mt-1 text-sm text-stone-600">Choose a topic, or take the tour and your companion will show you around.</p>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-5">
           <ul className="divide-y divide-stone-200">

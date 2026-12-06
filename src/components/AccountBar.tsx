@@ -97,6 +97,7 @@ export function AccountBar() {
             </button>
           )}
           {known && (email || !hosted) && (
+            <span data-guide="account" className="contents">
             <Menu
               label={email ? `Your account (${email})` : "Your account"}
               trigger={
@@ -121,6 +122,7 @@ export function AccountBar() {
                 ...(email ? [{ label: "Sign out", icon: <SignOutIcon />, separated: true, onSelect: () => void signOut() }] : []),
               ]}
             />
+            </span>
           )}
         </div>
       </div>
