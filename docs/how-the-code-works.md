@@ -111,6 +111,13 @@ and hands him things to point out with `setTips()` in
 `src/lib/companion/tips.ts`. The rule throughout: his mood changes how he
 moves, never how well or how fast he helps.
 
+The guided tour is his too. Its script (each stop's page, what he points
+at, and what he says) is `src/lib/companion/tour.ts`, and
+`src/components/Walkthrough.tsx` runs it: it opens each page, scrolls the
+spot into the clear part of the screen, and shows the stop as a tip that
+stays until you press Next. To point the tour at something new, give it a
+`data-guide="..."` name and add a stop.
+
 ## Where data is kept
 
 Everything goes through the `Storage` interface in `src/lib/storage.ts`,

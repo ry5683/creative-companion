@@ -10,6 +10,11 @@ import { afterFix, closeTips, nextTip, notNow, shoo, tipState, useTips, type Tip
  * the change, so this looks a moment later.
  */
 export function runTipAction(source: string, tip: Tip, action: TipAction): void {
+  // A tour stop: its own buttons decide what shows next.
+  if (tip.stay) {
+    action.run();
+    return;
+  }
   // A change he made: the idea-born burst meets over the exact words he
   // pointed at (when the tip has them and they're on screen), else over the
   // field that changed.

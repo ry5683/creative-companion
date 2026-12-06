@@ -35,16 +35,18 @@ export function CompanionTips() {
   useEffect(() => {
     if (openKey === null || shown === null || shown === "lively") return;
     const now = openTip();
-    if (!now) return;
+    // A tour stop says itself (Walkthrough.tsx) and stays until answered.
+    if (!now || now.tip.stay) return;
     if (shown === "calm" && now.auto) companionReact("flag");
     if (now.tip.at) spotlight(now.tip.at, 7000);
     const timer = setTimeout(() => closeTips(), 7000);
     return () => clearTimeout(timer);
   }, [openKey, shown]);
 
-  // Lively lights the open tip's spot; any mode lights a spot asked for a moment.
-  const target = shown === "lively" && open?.tip.at ? open.tip.at : tips.spot?.sel ?? null;
-  const until = shown === "lively" && open?.tip.at ? Infinity : tips.spot?.until ?? 0;
+  // Lively lights the open tip's spot, and every mode a tour stop's; any mode lights a spot asked for a moment.
+  const lit = (shown === "lively" || open?.tip.stay) && open?.tip.at ? open.tip.at : null;
+  const target = lit ?? tips.spot?.sel ?? null;
+  const until = lit ? Infinity : tips.spot?.until ?? 0;
 
   useEffect(() => {
     const o = box.current;

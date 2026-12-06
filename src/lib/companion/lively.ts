@@ -830,8 +830,10 @@ export class LivelyEngine {
     const out: Rect[] = [];
     const H = innerHeight;
     const W = innerWidth;
+    const bubble = this.host.bubble();
     document.querySelectorAll(SHIELD).forEach((el) => {
-      if (el === this.host.hit) return;
+      // Not himself, and not his own speech bubble (it moves with him).
+      if (el === this.host.hit || bubble?.contains(el)) return;
       const r = el.getBoundingClientRect();
       if (r.width < 2 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) return;
       out.push(r);

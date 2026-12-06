@@ -943,28 +943,6 @@ h2 {
 }
 
 /*
- * The walkthrough points at one thing at a time: a periwinkle ring that
- * breathes gently. Still for people who turn off motion.
- */
-[data-guide-active] {
-  outline: 2px solid var(--peri);
-  outline-offset: 4px;
-  border-radius: 12px;
-  animation: cc-guide-pulse 1.8s ease-in-out infinite;
-}
-@keyframes cc-guide-pulse {
-  50% {
-    outline-offset: 7px;
-    outline-color: color-mix(in oklab, var(--peri) 55%, transparent);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-guide-active] {
-    animation: none;
-  }
-}
-
-/*
  * The voice bar answers in color, not words: green when a command was
  * done, amber when it couldn't be, a soft periwinkle pulse while working,
  * and steady green with a shrinking line while a command waits to be undone.
@@ -1555,6 +1533,50 @@ h2 {
   }
   .cc-bubble-card {
     transform: none;
+  }
+}
+/*
+ * The tour in Calm and Quiet (Walkthrough.tsx): the same bubble, standing
+ * just above the voice bar with its tail down to him. Centered when the
+ * bar has no companion to point at.
+ */
+.cc-bubble.cc-tour-bar {
+  top: auto;
+  right: 0;
+  bottom: calc(var(--cc-dock-h, 0px) + 14px);
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  will-change: auto;
+}
+.cc-tour-bar .cc-bubble-card {
+  position: fixed;
+  bottom: calc(var(--cc-dock-h, 0px) + 14px);
+  animation: cc-tour-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+.cc-tour-bar .cc-bubble-card:not([style]) {
+  position: relative;
+}
+.cc-tour-tail {
+  position: fixed;
+  bottom: calc(var(--cc-dock-h, 0px) + 1px);
+  width: 22px;
+  height: 14px;
+  overflow: visible;
+}
+/* Touring: room to scroll the last things on a page clear of his bubble. */
+html[data-touring] body {
+  padding-bottom: 40vh;
+}
+@keyframes cc-tour-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-tour-bar .cc-bubble-card {
+    animation: none;
   }
 }
 /* Going away (answered, or he's off to the next spot), it fades quickly. */

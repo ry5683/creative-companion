@@ -41,6 +41,12 @@ export type Tip = {
   notFix?: boolean;
   /** Told when you pass on it with Not now, or Shoo the lot (for the suggestions log). */
   onQuiet?: (how: "notnow" | "shooed") => void;
+  /**
+   * Stays until answered (a tour stop): no countdown, touching the page
+   * doesn't put it away, the page is already scrolled for it, and its
+   * buttons leave the bubble to whoever showed it.
+   */
+  stay?: boolean;
 };
 
 /** One button that fixes every finding in a source at once. */
@@ -132,6 +138,14 @@ export function openTips(lead?: string): boolean {
   return true;
 }
 
+/**
+ * Shows exactly this one tip from `source`, opened as if you asked for it
+ * (the tour, one stop at a time). `lead` is the small line above it.
+ */
+export function showTip(source: string, tip: Tip, lead?: string): void {
+  emit({ ...state, lists: { ...state.lists, [source]: [tip] }, open: { source, id: tip.id, index: 0, lead, key: ++key } });
+}
+
 /** Puts the bubble away. What's left waits on his badge. */
 export function closeTips(): void {
   if (state.open) emit({ ...state, open: null });
@@ -216,10 +230,11 @@ export function findSpot(at: string | null | undefined): Element | null {
   if (!at) return null;
   let first: Element | null = null;
   for (const sel of at.split(" || ")) {
-    const el = document.querySelector(sel);
+    // Skips hidden copies (the same control can sit in the top bar on a computer and the bottom bar on a phone).
+    const el = [...document.querySelectorAll(sel)].find((e) => e.getBoundingClientRect().width > 1);
     if (!el) continue;
     const r = el.getBoundingClientRect();
-    if (r.width > 1 && r.bottom > 60 && r.top < innerHeight - 80) return el;
+    if (r.bottom > 60 && r.top < innerHeight - 80) return el;
     first ??= el;
   }
   return first;
@@ -230,9 +245,14 @@ export function spotlight(sel: string | null, ms = 4000): void {
   emit({ ...state, spot: sel ? { sel, until: Date.now() + ms } : null });
 }
 
-/** How many things are waiting, for his badge. */
+/** How many things he noticed are waiting, for his badge (a tour stop isn't one). */
 export function pendingCount(s: State = state): number {
-  return Object.values(s.lists).reduce((n, list) => n + list.length, 0);
+  return Object.values(s.lists).reduce((n, list) => n + list.filter((tip) => !tip.stay).length, 0);
+}
+
+/** Whether anything at all waits to be said, a tour stop included (tapping him brings it back). */
+export function anyTips(s: State = state): boolean {
+  return Object.values(s.lists).some((list) => list.length > 0);
 }
 
 /** The tip that is open, with its place in the list. */
