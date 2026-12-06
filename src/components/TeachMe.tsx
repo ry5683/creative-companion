@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import type { CreatorMetrics } from "@/lib/learning";
@@ -12,6 +12,7 @@ import { Button, Hint, inputClass } from "./ui";
 import { BACK, FORWARD } from "./PageMotion";
 import { HowYouSound, PostSamples, useBrandVoice } from "./BrandVoicePanel";
 import { TeachVoice } from "./TeachVoice";
+import { VoicePicker } from "./VoicePicker";
 import type { ToneView } from "@/lib/tones";
 
 /**
@@ -269,6 +270,7 @@ type VoiceReply = { tones: ToneView[]; said: SaidSample[] };
 
 export function TeachMe() {
   const creatorId = useSearchParams().get("creator") || "studio";
+  const router = useRouter();
   const [data, setData] = useState<Reply | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [voice, setVoice] = useState<VoiceReply | null>(null);
@@ -324,6 +326,17 @@ export function TeachMe() {
     }
   }
 
+  /** Removes a client voice that has no shoots left, with everything it learned. */
+  async function removeVoice() {
+    if (!data || !window.confirm(`Remove ${data.creator.name}'s voice? Its samples and habits are deleted. This can't be undone.`)) return;
+    try {
+      await api(`/api/creators/${encodeURIComponent(creatorId)}`, { method: "DELETE" });
+      router.push("/learning");
+    } catch (cause) {
+      setError((cause as Error).message);
+    }
+  }
+
   const forgetSaid = (id: string) => void api(`${voiceUrl}?said=${encodeURIComponent(id)}`, { method: "DELETE" }).then(load);
   const setTone = (tone: string, action: "again" | "off") =>
     void api<{ tones: ToneView[] }>(voiceUrl, jsonRequest("PATCH", { tone, action })).then((r) => setVoice((v) => (v ? { ...v, tones: r.tones } : v)));
@@ -335,7 +348,15 @@ export function TeachMe() {
           ← Home
         </Link>
         <h1 className="cc-h mb-1">Teach me</h1>
-        {data && (data.creator.id !== "studio" || data.creator.fictional) ? (
+        {data?.creator.client ? (
+          <p className="cc-sub">
+            {data.creator.name}&apos;s voice, for posts on their own accounts. Only feedback on their shoots is here, and it is
+            used only for their shoots. Your own voice is kept apart.{" "}
+            <button type="button" className="underline underline-offset-2" onClick={() => void removeVoice()}>
+              Remove this voice
+            </button>
+          </p>
+        ) : data && (data.creator.id !== "studio" || data.creator.fictional) ? (
           <p className="cc-sub">
             For {data.creator.name}
             {data.creator.fictional ? " (fictional)" : ""}. Only this creator&apos;s feedback is here, and it is used only for this
@@ -347,6 +368,7 @@ export function TeachMe() {
             the words, never how hard {name === "Your companion" ? "I work" : "he works"}. Everything here is yours to change.
           </p>
         )}
+        <VoicePicker current={creatorId} />
       </div>
       <span className="flex items-center gap-2">
         {brand.saveState !== "saved" && (

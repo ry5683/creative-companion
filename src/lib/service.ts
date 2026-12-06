@@ -4,6 +4,7 @@ import { readBeatExtras, splitOldCover } from "./beats";
 import { AppError, badRequest } from "./errors";
 import { getProvider, type AIImage, type AIProvider } from "./ai/provider";
 import { activeProfile, buildVoiceSection } from "./brandVoice";
+import { whoseAccountSection } from "./clientVoices";
 import { creatorOf } from "./creators";
 import { confirmUsedLessons } from "./editLessons";
 import { hasMaterial, isEdited } from "./drafts";
@@ -302,7 +303,7 @@ export async function generateDraft(
   const learning = await getLearning(creatorId);
   const preferences = applicablePreferences(learning, project, kind);
   const learned = buildLearningSection(preferences, localInstructions(project, kind));
-  const style = [voiceSection, buildSaidSection(learning), learned].filter(Boolean).join("\n\n");
+  const style = [await whoseAccountSection(creatorId), voiceSection, buildSaidSection(learning), learned].filter(Boolean).join("\n\n");
   const raw = await requestDraft(project, kind, provider, style);
 
   const meta = {

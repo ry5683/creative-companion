@@ -46,6 +46,17 @@ is on Free unless it pays, and keeps everything it made.
 - **The local app** (on the photographer's Mac) has no accounts or
   billing: it is always Studio, with nothing counted.
 
+## Studio features
+
+- **Client voices** (`src/lib/clientVoices.ts`). On New shoot, "A client"
+  then "In their voice" writes the posts as the client, for the client's
+  own accounts. Each client voice is a creator marked `client`, with its
+  own brand voice and learning, taught on Teach me (`/learning?creator=<id>`,
+  switched with the chips under the title). The AI is told whose account
+  the posts go on (`whoseAccountSection()`). At most `clientVoices` per plan
+  (25 on Studio); a voice with no shoots can be removed on Teach me. After
+  a downgrade the voices stay, but new drafts for their shoots need Studio.
+
 ## Setting up Stripe (test mode first)
 
 Do all of this in a **sandbox** first (Stripe dashboard, account menu,
