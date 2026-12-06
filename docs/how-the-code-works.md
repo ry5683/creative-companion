@@ -42,6 +42,15 @@ access" adds an email to the early-access list (`POST /api/waitlist`).
 Pages that show none of the app around them (sign-in, the post kit, the
 landing page) are listed in `src/lib/publicPages.ts`.
 
+The founder's `/insights` page (`src/components/InsightsView.tsx`,
+`GET /api/insights`) shows six numbers, from landing page to early access
+through people coming back each week. They are counted by
+`src/lib/analytics.ts` without cookies or trackers: website visitors by the
+same daily code as the demo, signed-in people as an event name with at most
+one number. Nothing is counted with Do Not Track or Global Privacy Control.
+To count something new, add its name to the `kind` check in the funnel
+migration and to `AppKind`, then call `recordAppEvent()` where it happens.
+
 ## Getting around the app
 
 Each place is reached from one spot. On a computer, Home and Approved sit in

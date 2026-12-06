@@ -570,7 +570,12 @@ function FeedbackStats({ metrics }: { metrics: CreatorMetrics }) {
       </summary>
       <div className="mt-3">
       <Hint>
-        Whether later shoots need fewer of the same corrections.
+        Whether later shoots need fewer of the same corrections. For everyone together, from the website to returning
+        each week, see{" "}
+        <Link href="/insights" className="underline underline-offset-2">
+          Insights
+        </Link>
+        .
       </Hint>
       <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
         <div>

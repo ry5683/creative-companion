@@ -52,6 +52,11 @@ added to the shoot; only its original is skipped, and the app says so.
   and after inviting someone with `npm run accounts -- add <email>`:
   `update public.waitlist set invited_at = now() where email = '<email>';`
 
+- `20261206120000_funnel.sql` (**to apply**, after the one above): the
+  founder's Insights page (`/insights`). Uses the same `CC_DEMO_KEY`.
+  Only counts are kept: daily website visitors per step, and signed-in
+  events with at most one number, deleted with the account.
+
 To change the AI limits later, run this in the SQL editor:
 `update public.ai_limits set calls_per_user_per_day = 60;`
 

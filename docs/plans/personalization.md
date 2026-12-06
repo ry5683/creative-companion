@@ -161,6 +161,29 @@ Measured (Dec 6, local production build, Lighthouse mobile):
 | Under half a cent a demo | Worst case about $0.002 (Haiku 5.5 at $0.10 / $0.50 per million tokens, 4,000-token cap including thinking); typical about $0.0003 |
 | Demo p95 under 6 s | Not measured yet: needs the real model. The 12-second cutoff shows an example instead of waiting longer |
 
+## Phase 4 (Dec 6, 2026)
+
+`/insights`, founder only (`CC_FOUNDER_EMAIL`), linked from Teach me's
+feedback numbers. Counted by `src/lib/analytics.ts` into
+`supabase/migrations/20261206120000_funnel.sql`:
+
+| Measure | Counted from |
+| --- | --- |
+| Landing page to early access (and to the demo) | Different visitors per day per step: `view` (a beacon from the page), `demo`, `early` |
+| Quick start finished | `qs_open`, `qs_finish`, `qs_skip` |
+| Time to the first sample | `qs_sample` with the seconds since opening; the page shows the median |
+| Approved as first written, revisions | `approve` with the version approved, `approve_unedited`, `revise` |
+| Came back the next week | `active`, once a day per person (from the account bar's `/api/auth/me`) |
+| "That sounds like me" | `qs_finish` with the 1 to 5 rating |
+
+Privacy: no cookies and no outside scripts. Website visitor codes rotate
+daily and are thrown away after two days, leaving daily counts. App events
+have no text column but their name (tested), are deleted with the account,
+and are capped at 500 a person a day. Do Not Track and Global Privacy
+Control stop all counting, in the browser and on the server. The report
+the founder sees holds counts only (tested: no account ids or visitor
+codes in it).
+
 ## Decisions
 
 - **Dec 6, Phase 0.** The study drives the app's real learning code in its

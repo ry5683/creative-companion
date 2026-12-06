@@ -6,6 +6,7 @@ import { badRequest } from "./errors";
 import { addPreference, buildLearningSection, getLearning } from "./learning";
 import { getStorage } from "./storage";
 import type { Preference, VoiceSample } from "./types";
+import { recordAppEvent } from "./analytics";
 
 /**
  * The first five minutes: a new photographer pastes two or three things they
@@ -94,6 +95,8 @@ export const ANSWERS: Record<QuickQuestion, Record<string, string>> = {
 /** Marks the quick start as opened (for measuring how long it takes). */
 export async function openQuickStart(creatorId: string): Promise<QuickStartState> {
   await getCreator(creatorId);
+  const before = await getQuickStart(creatorId);
+  if (!before.openedAt) await recordAppEvent("qs_open");
   return note(creatorId, (s) => {
     s.openedAt ??= now();
   });
@@ -159,9 +162,14 @@ export async function writeSample(
     images: [],
   });
   const caption = raw.trim().replace(/^"([\s\S]*)"$/, "$1");
-  await note(creatorId, (s) => {
+  const before = await getQuickStart(creatorId);
+  const state = await note(creatorId, (s) => {
     s.firstSampleAt ??= now();
   });
+  // Time to the first sample, for the founder's Insights page: seconds only.
+  if (!before.firstSampleAt && state.openedAt && state.firstSampleAt) {
+    await recordAppEvent("qs_sample", (Date.parse(state.firstSampleAt) - Date.parse(state.openedAt)) / 1000);
+  }
   return { caption, generic: GENERIC_CAPTION };
 }
 
@@ -185,6 +193,8 @@ export async function finishQuickStart(creatorId: string, ratingIn: unknown): Pr
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw badRequest("Pick a number from 1 to 5.");
   const voice = await getBrandVoice(creatorId);
   if (voice.profile && !voice.approved) await applyBrandVoicePatch({ approved: true }, creatorId);
+  const before = await getQuickStart(creatorId);
+  if (!before.finishedAt) await recordAppEvent("qs_finish", rating);
   return note(creatorId, (s) => {
     s.rating = rating;
     s.finishedAt ??= now();
@@ -192,7 +202,9 @@ export async function finishQuickStart(creatorId: string, ratingIn: unknown): Pr
 }
 
 /** "Not now": the card stops showing. Nothing else changes. */
-export function skipQuickStart(creatorId: string): Promise<QuickStartState> {
+export async function skipQuickStart(creatorId: string): Promise<QuickStartState> {
+  const before = await getQuickStart(creatorId);
+  if (!before.skippedAt && !before.finishedAt) await recordAppEvent("qs_skip");
   return note(creatorId, (s) => {
     s.skippedAt ??= now();
   });
