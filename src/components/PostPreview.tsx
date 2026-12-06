@@ -257,7 +257,7 @@ function PostPreviewBody({
             role="group"
             aria-roledescription="slide"
             aria-label={`${PLATFORM_RULES[current].name} ${view === "post" ? "preview" : "profile"}`}
-            className="w-full overflow-hidden rounded-[20px] border border-stone-200 bg-surface text-[15px] leading-snug text-stone-900 shadow-[var(--shadow-float)]"
+            className="mx-auto w-full max-w-[30rem] overflow-hidden rounded-[20px] border border-stone-200 bg-surface text-[15px] leading-snug text-stone-900 shadow-[var(--shadow-float)]"
           >
             {view === "post" ? (
               <PlatformPost platform={current} caption={caption} photoIds={shownPhotos} photoSrc={photoSrc} author={author} />

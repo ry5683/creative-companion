@@ -171,7 +171,7 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
         onClick={onClose}
       />
       <div
-        className={`${leaving ? "cc-sink" : "cc-rise"} relative flex max-h-[85vh] w-full max-w-md flex-col rounded-2xl bg-surface shadow-[var(--shadow-float)]`}
+        className={`${leaving ? "cc-sink" : "cc-rise"} relative flex max-h-[85dvh] w-full max-w-md flex-col rounded-2xl bg-surface shadow-[var(--shadow-float)]`}
       >
         <div className="p-4 pb-2 sm:p-5 sm:pb-2">
           <h2 id="help-title" className="text-base font-semibold text-stone-900">

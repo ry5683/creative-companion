@@ -2123,6 +2123,16 @@ h2 {
     display: none;
   }
 }
+/* The smallest phones (iPhone SE, zoomed-in displays): smaller tab names so "Approved" never runs into the companion. */
+@media (max-width: 359px) {
+  .cc-tab-name {
+    font-size: 10px;
+    letter-spacing: -0.01em;
+  }
+  .cc-bar:not([data-open]):has(.cc-bar-side) .cc-bar-btn {
+    width: 32px;
+  }
+}
 @media (max-width: 760px) {
   /* On phones the folded bar runs the full width: Home, Approved, the companion and mic, New shoot. */
   .cc-bar:not([data-open]):has(.cc-bar-side) {
@@ -2199,6 +2209,14 @@ h2 {
   }
   .cc-fan img {
     width: 28%;
+    /* Above the greeting on tablets the fan would otherwise grow taller than the greeting itself. */
+    max-width: 7rem;
+  }
+}
+/* A short window (a phone on its side, or a desktop zoomed in) keeps its height for the greeting and the list. */
+@media (max-height: 560px) {
+  .cc-fan {
+    display: none;
   }
 }
 .cc-hrow {
