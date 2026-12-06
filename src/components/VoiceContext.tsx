@@ -13,6 +13,7 @@ import { CompanionTips } from "./companion/CompanionTips";
 import { LivelyCompanion } from "./companion/LivelyCompanion";
 import { VoiceBar, type VoiceSignal } from "./VoiceBar";
 import { TabsLeft, TabsRight } from "./NavTabs";
+import { isPublicPage } from "@/lib/publicPages";
 
 /**
  * One voice bar for the whole app, in the page frame, so it stays put as
@@ -105,8 +106,6 @@ const PAGES: [RegExp, string][] = [
   [/^privacy$/, "/privacy"],
 ];
 
-/** Pages without the bar: signing in, and the phone post kit. */
-const NO_BAR = ["/sign-in", "/kit"];
 
 export function VoiceProvider({ children }: { children: ReactNode }) {
   const [store] = useState(createStore);
@@ -133,7 +132,8 @@ function SharedVoiceBar({ store }: { store: Store }) {
     setShownPath(path);
     setOwn(null);
   }
-  const noBar = NO_BAR.some((p) => path.startsWith(p));
+  // Signing in, the phone post kit and the landing page have no bar.
+  const noBar = isPublicPage(path);
   const dockRef = useDockHeight(!noBar);
   if (noBar) return null;
 

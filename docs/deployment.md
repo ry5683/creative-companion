@@ -41,6 +41,17 @@ On the Free plan that is at most 50 MB per file and 1 GB in all; on Pro it
 can be raised well past RAW and video sizes. A file over the limit is still
 added to the shoot; only its original is skipped, and the app says so.
 
+- `20261206000000_public_site.sql` (**to apply**): the landing page's
+  demo limits (3 tries per visitor a day, 300 in all) and the early-access
+  list. Then set the demo key: choose one with `openssl rand -hex 32`, put
+  it in Vercel as `CC_DEMO_KEY`, and run
+  `update public.public_limits set key_hash = encode(sha256(convert_to('<the key>', 'UTF8')), 'hex');`.
+  Until both are done the demo shows prepared examples and early access is
+  closed. To see who asked for early access:
+  `select email, joined_at from public.waitlist where invited_at is null order by joined_at;`
+  and after inviting someone with `npm run accounts -- add <email>`:
+  `update public.waitlist set invited_at = now() where email = '<email>';`
+
 To change the AI limits later, run this in the SQL editor:
 `update public.ai_limits set calls_per_user_per_day = 60;`
 
@@ -90,6 +101,7 @@ Environment variables (Production only):
 | `RESEND_API_KEY` | a Resend key with **Sending access** only, for feedback and error alerts (optional: without the three email settings nothing is sent) |
 | `CC_EMAIL_FROM` | the sender on the domain verified in Resend, e.g. `Creative Companion <app@your-domain>` |
 | `CC_FOUNDER_EMAIL` | where testers' feedback and server error alerts go |
+| `CC_DEMO_KEY` | a long random string (`openssl rand -hex 32`) whose hash is set in the database (section 2). The landing page's demo and early-access list use it to prove they are the server |
 | `ELEVENLABS_TTS_API_KEY` | optional: an ElevenLabs key with **Text to Speech** access only, for the companion's spoken replies. Without it the browser's own voice is used |
 
 Do **not** set these on Vercel:

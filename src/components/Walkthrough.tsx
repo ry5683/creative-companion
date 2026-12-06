@@ -9,6 +9,7 @@ import { companionReact, companionSay, prefersReducedMotion, useShownMode } from
 import { setTips, showTip, type Tip, type TipAction } from "@/lib/companion/tips";
 import { TOUR, pathOf, pickShoot, scrollFor, type TourSpot } from "@/lib/companion/tour";
 import type { ProjectSummary } from "@/lib/types";
+import { isPublicPage } from "@/lib/publicPages";
 
 /**
  * The guided tour, told by the companion. It walks you through the app by
@@ -197,12 +198,12 @@ function Tour() {
     void goTo(0);
   }, [goTo]);
 
-  // First visit: start (after the welcome). Help starts it again any time.
+  // First visit: start (after the welcome), but never on the public pages. Help starts it again any time.
   useEffect(() => {
     const replay = () => void start();
     window.addEventListener(WALKTHROUGH_EVENT, replay);
     let timer: ReturnType<typeof setTimeout> | undefined;
-    if (!seen()) timer = setTimeout(replay, 1200);
+    if (!seen() && !isPublicPage(pathRef.current)) timer = setTimeout(replay, 1200);
     return () => {
       clearTimeout(timer);
       window.removeEventListener(WALKTHROUGH_EVENT, replay);

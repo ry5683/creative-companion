@@ -16,6 +16,7 @@ import { IdleSignOut } from "./IdleSignOut";
 import { BACK, FORWARD } from "./PageMotion";
 import { Welcome } from "./companion/Welcome";
 import { useProfile } from "@/lib/companion/store";
+import { isPublicPage } from "@/lib/publicPages";
 
 /**
  * The top bar on every page: the mark (it goes home), Home and Approved as
@@ -131,7 +132,7 @@ export function AccountBar() {
   );
 }
 
-/** The welcome, on the app's own pages (not sign-in or the phone post kit). */
+/** The welcome, on the app's own pages (not sign-in, the phone post kit or the landing page). */
 function WelcomeOnAppPages() {
   return (
     <Suspense fallback={null}>
@@ -142,6 +143,6 @@ function WelcomeOnAppPages() {
 
 function WelcomeHere() {
   const path = usePathname() ?? "/";
-  if (path.startsWith("/sign-in") || path.startsWith("/kit")) return null;
+  if (isPublicPage(path)) return null;
   return <Welcome />;
 }

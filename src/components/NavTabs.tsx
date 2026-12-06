@@ -7,6 +7,7 @@ import { api } from "@/lib/client";
 import type { ProjectSummary } from "@/lib/types";
 import { ApprovedIcon, HomeIcon, PlusIcon } from "./icons";
 import { BACK, FORWARD } from "./PageMotion";
+import { isPublicPage } from "@/lib/publicPages";
 
 /**
  * The app's main places, each in one spot: Home (with how many shoots are
@@ -34,7 +35,7 @@ function useWaiting(): number {
     return () => window.removeEventListener(SHOOTS_CHANGED, bump);
   }, []);
   useEffect(() => {
-    if (path.startsWith("/sign-in") || path.startsWith("/kit")) return;
+    if (isPublicPage(path)) return;
     let live = true;
     api<{ projects: ProjectSummary[] }>("/api/projects")
       .then(({ projects }) => {

@@ -29,7 +29,7 @@ export default function Privacy() {
       <h1 className="cc-h">How your data is handled</h1>
       <p className="cc-sub">
         Creative Companion is in a small, invite-only trial. This page explains what happens to the shoots you add.
-        Updated 5 December 2026.
+        Updated 6 December 2026.
       </p>
 
       <Section title="What is stored, and who can see it">
@@ -131,6 +131,20 @@ export default function Privacy() {
           its type, time and size, not its content.
         </p>
         <p>Your email address is used only to send you sign-in links.</p>
+      </Section>
+
+      <Section title="The website and its demo">
+        <p>
+          The demo on the home page needs no account. What you paste into it is sent once to Anthropic&apos;s Claude
+          API to write the example caption, under the same terms as above, and is then dropped: the app does not store
+          or log it. To keep the demo from being overused, the server counts tries with a code made from your
+          connection and the date. The code changes every day, cannot be turned back into your IP address, and is
+          deleted after two days. The site sets no cookies for visitors and uses no outside trackers.
+        </p>
+        <p>
+          If you ask for early access, your email address is kept on the early-access list so you can be invited, and
+          for nothing else. To be taken off it, reply to your invitation, or ask the person running the trial.
+        </p>
       </Section>
 
       <Section title="Deleting your work">

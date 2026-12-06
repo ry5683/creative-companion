@@ -131,6 +131,36 @@ Not yet measured: time to the first caption and the "sounds like me" score
 need real people and the real model. The 3 to 5 photographer test is the
 next step for this phase.
 
+## Phase 3 (Dec 6, 2026)
+
+Landing page at `/welcome` (`src/components/landing/`), where hosted
+signed-out visitors to `/` are sent (`src/proxy.ts`). Sections: hero
+("Your work. Your voice. More time to create." and "Right beside you, every
+shoot."), how it works, the demo, Lightroom Classic and Resolve Studio
+(claims checked against `docs/lightroom-plugin.md` and
+`docs/resolve-script.md`), how it learns, privacy and control, and
+"Request early access".
+
+Demo (`src/lib/demo.ts`): three fictional shoots, one pasted caption (40
+to 1,200 characters), one Claude Haiku 5.5 call at low effort. Protection:
+a hidden field for bots, then the database counts the run before the AI is
+asked (`supabase/migrations/20261206000000_public_site.sql`): 3 a day per
+visitor and 300 a day in all, checked one at a time under a lock. The
+database functions refuse anyone without the server's `CC_DEMO_KEY`. Past
+any limit, on a failure or after 12 seconds, a prepared example from a
+fictional photographer is shown instead.
+
+Measured (Dec 6, local production build, Lighthouse mobile):
+
+| Target | Result |
+| --- | --- |
+| Performance 90+ | 92 to 99 over runs |
+| Accessibility 95+ | 100 |
+| A 1,000-request flood bills no more than the cap | 300 of 1,000 reach the AI, against the real migration in PGlite and in memory |
+| Visitor text never stored | Only kind, a daily visitor code and the time are kept; a test checks logs and the limits never see the text, even when the AI's error quotes it |
+| Under half a cent a demo | Worst case about $0.002 (Haiku 5.5 at $0.10 / $0.50 per million tokens, 4,000-token cap including thinking); typical about $0.0003 |
+| Demo p95 under 6 s | Not measured yet: needs the real model. The 12-second cutoff shows an example instead of waiting longer |
+
 ## Decisions
 
 - **Dec 6, Phase 0.** The study drives the app's real learning code in its
@@ -152,6 +182,20 @@ next step for this phase.
   emojis, hashtags) clearly. The voice profile stays unapproved until the
   person rates the sample, so nobody's real drafts change before they have
   seen what their voice produces.
+- **Dec 6, Phase 3.** The demo's limits live in the database, not in the
+  server's memory, because Vercel runs many instances. The hosted app still
+  never uses the Supabase secret key: the database functions are open to
+  signed-out callers but refuse anyone without `CC_DEMO_KEY`, whose hash
+  only the database owner can set.
+- **Dec 6, Phase 3.** A visitor is a keyed hash of their address, browser
+  and the date. It rotates daily, can't be reversed without the key, and is
+  deleted after two days. No cookies.
+- **Dec 6, Phase 3.** The bot check is a hidden field for now. The database
+  limits are what cap the cost; a challenge such as Cloudflare Turnstile can
+  be added later, and would add an outside script to the page.
+- **Dec 6, Phase 3.** The main button is "Request early access" (the
+  recommended choice while Ryan's answer is open): sign-ups stay invite
+  only.
 - **Dec 6, Phase 1.** Until a contradiction is settled the newer preference
   wins in drafts, because it is the photographer's latest word. The older
   one is paused, not changed, so choosing "The earlier one" restores it
@@ -159,7 +203,8 @@ next step for this phase.
 
 ## Open questions
 
-- Before Phase 3 goes public: waitlist or open sign-ups, moving Vercel from
-  Hobby to Pro (Hobby is non-commercial only, see `docs/deployment.md`),
-  the demo's daily budget, and which bot check to use.
+- Before Phase 3 goes public: confirm waitlist over open sign-ups, move
+  Vercel from Hobby to Pro (Hobby is non-commercial only, see
+  `docs/deployment.md`), confirm the demo's daily total (300, at most about
+  $0.60 a day), and whether to add Turnstile.
 - Phase 2's satisfaction target needs 3 to 5 working photographers.

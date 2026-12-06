@@ -182,7 +182,7 @@ describe("no route can skip the check", () => {
       return statSync(full).isDirectory() ? files(full) : [full];
     });
 
-  it("wraps every API route in handle(), and only sign-in routes run signed out", () => {
+  it("wraps every API route in handle(), and only sign-in and public-site routes run signed out", () => {
     const routes = files(path.join(root, "app/api")).filter((f) => f.endsWith("route.ts"));
     expect(routes.length).toBeGreaterThan(15);
     const signedOut: string[] = [];
@@ -199,10 +199,13 @@ describe("no route can skip the check", () => {
       "app/api/auth/me/route.ts",
       "app/api/auth/sign-in/route.ts",
       "app/api/auth/sign-out/route.ts",
+      // The landing page's demo and early-access list, with their own limits (lib/publicLimits.ts).
+      "app/api/demo/route.ts",
       // The Lightroom plugin's sign-in: checking the emailed code, renewing and ending its login.
       "app/api/plugin/refresh/route.ts",
       "app/api/plugin/sign-out/route.ts",
       "app/api/plugin/verify/route.ts",
+      "app/api/waitlist/route.ts",
     ]);
   });
 
