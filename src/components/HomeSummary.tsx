@@ -9,13 +9,15 @@ import type { ProjectSummary } from "@/lib/types";
 import { KIND_LABEL, useApproved } from "./ApprovedView";
 import { PlusIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
+import { ShootQueue, photoUrl, reviewMinutes } from "./ShootQueue";
 import { TeachVoice } from "./TeachVoice";
 import { buttonClass } from "./ui";
 
 /**
- * The top of Home: a greeting, the shoots waiting for review, this week,
- * recent approvals, how your voice is coming along, and where shoots come
- * from. Exports the photo address and shoot label helpers that Review reuses.
+ * The top of Home: a greeting with the way in (the first shoot waiting),
+ * every shoot waiting for you, then this week, recent approvals, how your
+ * voice is coming along, and where shoots come from. Home is also the
+ * review list: there is no separate Review page.
  */
 
 const HOUR = 60 * 60 * 1000;
@@ -35,26 +37,7 @@ function greeting(hour: number): string {
   return "Good evening";
 }
 
-/** About how long a shoot takes to review: a minute a draft, at least one. */
-export function reviewMinutes(project: ProjectSummary): number {
-  return Math.max(1, project.waitingCount ?? project.draftCount);
-}
-
-export function photoUrl(projectId: string, photoId: string) {
-  return `/api/projects/${projectId}/photos/${photoId}?size=thumb`;
-}
-
-/** "4 photos · 3 drafts · about 3 min" */
-export function shootMeta(project: ProjectSummary): string {
-  const drafts = project.waitingCount ?? project.draftCount;
-  return [
-    `${project.photoCount} ${project.photoCount === 1 ? "photo" : "photos"}`,
-    `${drafts} ${drafts === 1 ? "draft" : "drafts"}`,
-    `about ${reviewMinutes(project)} min`,
-  ].join(" · ");
-}
-
-export function whenLabel(iso: string, now: number): string {
+function whenLabel(iso: string, now: number): string {
   const at = new Date(iso);
   const time = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const age = now - at.getTime();
@@ -99,8 +82,9 @@ export function HomeSummary() {
   useEffect(loadVoice, []);
 
   const ready = projects?.filter((p) => p.stage === "drafts") ?? [];
-  const writing = projects?.filter((p) => p.stage === "start" && p.photoCount > 0) ?? [];
   const first = ready[0];
+  /** A shoot with no posts yet, mentioned when nothing is ready to check. */
+  const toStart = projects?.find((p) => p.stage === "start");
   const posts: ApprovedPost[] = Array.isArray(approved) ? approved : [];
   const thisWeek = now === null ? 0 : posts.filter((p) => now + HOUR - Date.parse(p.at) < WEEK).length;
   const fan = (first?.photoIds ?? []).slice(0, 3).map((id) => photoUrl(first!.id, id));
@@ -130,7 +114,9 @@ export function HomeSummary() {
               ? "Checking what's new…"
               : first
                 ? `${ready.length === 1 ? "One shoot is" : `${ready.length} shoots are`} ready for you. ${first.name} first? About ${reviewMinutes(first)} ${reviewMinutes(first) === 1 ? "minute" : "minutes"}.`
-                : "You're all caught up. New shoots show up here when you export from Lightroom or Resolve."}
+                : toStart
+                  ? `Nothing to check yet. ${toStart.name} is waiting for its posts to be written.`
+                  : "You're all caught up. New shoots show up here when you export from Lightroom or Resolve."}
           </p>
           <div className="flex flex-wrap gap-2">
             {first ? (
@@ -138,14 +124,14 @@ export function HomeSummary() {
                 <Link href={`/projects/${first.id}`} transitionTypes={FORWARD} className={buttonClass("primary", "lg")}>
                   Review {first.name}
                 </Link>
-                <Link href="/new" transitionTypes={FORWARD} className={buttonClass("secondary", "lg")}>
+                <Link href="/new" transitionTypes={FORWARD} data-guide="new-shoot" className={buttonClass("secondary", "lg")}>
                   <PlusIcon />
                   New shoot
                 </Link>
               </>
             ) : (
               <>
-                <Link href="/new" transitionTypes={FORWARD} className={buttonClass("primary", "lg")}>
+                <Link href="/new" transitionTypes={FORWARD} data-guide="new-shoot" className={buttonClass("primary", "lg")}>
                   <PlusIcon />
                   New shoot
                 </Link>
@@ -156,8 +142,9 @@ export function HomeSummary() {
             )}
           </div>
         </div>
+        {/* On phones the fan is left out when shoots are waiting: their rows show the photos, and the list starts higher. */}
         {fanShown.length > 0 && (
-          <div aria-hidden className="cc-fan max-[760px]:order-first">
+          <div aria-hidden className={`cc-fan max-[760px]:order-first ${first ? "max-[560px]:hidden" : ""}`}>
             {fanShown.map((src) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img key={src} src={src} alt="" decoding="async" />
@@ -166,51 +153,9 @@ export function HomeSummary() {
         )}
       </section>
 
-      <div className="grid gap-4 min-[761px]:grid-cols-2">
-        <section className="cc-card" aria-labelledby="home-waiting">
-          <h2 id="home-waiting">
-            Waiting for you
-            <Link href="/review" transitionTypes={FORWARD}>
-              All
-            </Link>
-          </h2>
-          {projects !== null && ready.length === 0 && writing.length === 0 && <p className="cc-hint m-0">Nothing waiting. Nice.</p>}
-          {ready.slice(0, 3).map((p) => (
-            <div key={p.id} className="cc-hrow">
-              {p.coverPhotoId ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={photoUrl(p.id, p.coverPhotoId)} alt="" decoding="async" />
-              ) : (
-                <span className="cc-hrow-blank" />
-              )}
-              <div>
-                <b>{p.name}</b>
-                <small>{shootMeta(p)}</small>
-              </div>
-              <Link href={`/projects/${p.id}`} transitionTypes={FORWARD} className={buttonClass("secondary")} aria-label={`Review ${p.name}`}>
-                Review
-              </Link>
-            </div>
-          ))}
-          {writing.slice(0, 2).map((p) => (
-            <div key={p.id} className="cc-hrow">
-              {p.coverPhotoId ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={photoUrl(p.id, p.coverPhotoId)} alt="" decoding="async" />
-              ) : (
-                <span className="cc-hrow-blank" />
-              )}
-              <div>
-                <b>{p.name}</b>
-                <small>Waiting for a line about the shoot</small>
-              </div>
-              <Link href={`/projects/${p.id}`} transitionTypes={FORWARD} className={buttonClass("quiet")}>
-                Open
-              </Link>
-            </div>
-          ))}
-        </section>
+      <ShootQueue projects={projects} />
 
+      <div className="grid gap-4 min-[761px]:grid-cols-2">
         <section className="cc-card" aria-labelledby="home-week">
           <h2 id="home-week">This week</h2>
           <div className="cc-stats">
@@ -286,7 +231,7 @@ export function HomeSummary() {
           </div>
         </section>
 
-        <section className="cc-card min-[761px]:col-span-2" aria-labelledby="home-connected">
+        <section className="cc-card" aria-labelledby="home-connected">
           <h2 id="home-connected">Connected</h2>
           <div className="cc-conn">
             <span>
@@ -298,7 +243,7 @@ export function HomeSummary() {
               DaVinci Resolve
             </span>
           </div>
-          <p className="cc-hint m-0">Export a shoot from either one and it shows up here, ready to review.</p>
+          <p className="cc-hint m-0">Export a shoot from either one and it shows up under Waiting for you.</p>
         </section>
       </div>
     </div>

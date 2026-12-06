@@ -1,0 +1,127 @@
+"use client";
+
+import Link from "next/link";
+import type { ReactNode } from "react";
+import type { DraftState, ProjectSummary } from "@/lib/types";
+import { FORWARD } from "./PageMotion";
+
+/**
+ * "Waiting for you" on Home: every shoot that needs you, one row each, in
+ * the order to do them. A row is one big link to the shoot: its photos, its
+ * name and where it came from, which drafts are waiting (to check, or still
+ * to write), and a Review button. Shoots without posts yet follow, asking
+ * for photos or for their posts to be written. Also exports the small source badge
+ * (Lr, DR, Up) that the shoot page reuses.
+ */
+
+const BADGE = { lightroom: ["lr", "Lr", "Lightroom"], resolve: ["dr", "DR", "DaVinci Resolve"], upload: ["up", "Up", "Uploaded"] } as const;
+
+/** Where a shoot came from, as a small badge: Lr, DR or Up. */
+export function SourceBadge({ source }: { source: ProjectSummary["source"] }) {
+  const [key, short, long] = BADGE[source ?? "upload"];
+  return (
+    <span className="cc-badge" data-src={key} title={long}>
+      {short}
+      <span className="sr-only"> ({long})</span>
+    </span>
+  );
+}
+
+export function photoUrl(projectId: string, photoId: string) {
+  return `/api/projects/${projectId}/photos/${photoId}?size=thumb`;
+}
+
+/** Up to three photos of the shoot, overlapping; a blank tile when it has none. */
+function Thumbs({ project }: { project: ProjectSummary }) {
+  const ids = (project.photoIds?.length ? project.photoIds : project.coverPhotoId ? [project.coverPhotoId] : []).slice(0, 3);
+  if (ids.length === 0) return <span className="cc-q-blank" aria-hidden />;
+  return (
+    <span className="cc-q-thumbs" aria-hidden>
+      {ids.map((id) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={id} src={photoUrl(project.id, id)} alt="" decoding="async" />
+      ))}
+    </span>
+  );
+}
+
+const DRAFT_NAME: Record<DraftState["kind"], string> = { carousel: "Social post", blog: "Blog post", reel: "TikTok" };
+const STATE_NAME: Record<DraftState["state"], string> = { check: "to check", write: "to write", approved: "approved" };
+
+/** The shoot's drafts as small tags: "Social post · to check", "Blog post · approved". */
+function DraftTags({ drafts }: { drafts: DraftState[] }) {
+  return (
+    <span className="cc-q-tags">
+      {drafts.map((d) => (
+        <span key={d.kind} className="cc-q-tag" data-state={d.state}>
+          <i aria-hidden />
+          {DRAFT_NAME[d.kind]}
+          <span className="cc-q-state"> · {STATE_NAME[d.state]}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** About how long a shoot takes to review: a minute a draft left, at least one. */
+export function reviewMinutes(project: ProjectSummary): number {
+  return Math.max(1, project.waitingCount ?? project.draftCount);
+}
+
+function photosLabel(count: number): string {
+  return `${count} ${count === 1 ? "photo" : "photos"}`;
+}
+
+/** One row: the whole row opens the shoot. */
+function Row({ project, action, children }: { project: ProjectSummary; action: string; children: ReactNode }) {
+  return (
+    <Link href={`/projects/${project.id}`} transitionTypes={FORWARD} className="cc-q-row cc-loaded" aria-label={`${action}: ${project.name}`}>
+      <Thumbs project={project} />
+      <span className="cc-q-text">
+        <span className="cc-q-name">{project.name}</span>
+        {children}
+      </span>
+      <span className="cc-b cc-q-go" aria-hidden>
+        {action}
+      </span>
+    </Link>
+  );
+}
+
+/**
+ * Every shoot that needs you: shoots with drafts first, most recently
+ * changed first, then shoots that still need photos or posts written.
+ */
+export function ShootQueue({ projects }: { projects: ProjectSummary[] | null }) {
+  const ready = projects?.filter((p) => p.stage === "drafts") ?? [];
+  const starting = projects?.filter((p) => p.stage === "start") ?? [];
+  // While loading, and when nothing is waiting, the greeting above says so: no empty box here.
+  if (ready.length + starting.length === 0) return null;
+
+  return (
+    <section id="waiting" aria-labelledby="waiting-title" className="scroll-mt-24">
+      <h2 id="waiting-title" className="cc-q-title">
+        Waiting for you
+      </h2>
+      <div className="cc-q-list">
+        {ready.map((p) => (
+          <Row key={p.id} project={p} action="Review">
+            <span className="cc-q-meta">
+              <SourceBadge source={p.source} />
+              {photosLabel(p.photoCount)} · about {reviewMinutes(p)} min
+            </span>
+            {p.drafts && p.drafts.length > 0 && <DraftTags drafts={p.drafts} />}
+          </Row>
+        ))}
+        {starting.map((p) => (
+          <Row key={p.id} project={p} action={p.photoCount === 0 ? "Add photos" : "Write posts"}>
+            <span className="cc-q-meta">
+              <SourceBadge source={p.source} />
+              {p.photoCount === 0 ? "No photos yet" : `${photosLabel(p.photoCount)} · posts to write`}
+            </span>
+          </Row>
+        ))}
+      </div>
+    </section>
+  );
+}

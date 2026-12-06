@@ -19,7 +19,7 @@ function took(ms: number): string {
  * The prototype's All done screen: every post on the shoot is approved. In
  * Lively the pair rushes to the stage above the title (data-companion-stage);
  * in Calm and Quiet the big mark stands there. Then the tally, sending the
- * posts to your phone, and the next shoot waiting (or back to Review).
+ * posts to your phone, and the next shoot waiting (or back home).
  */
 export function AllDone({
   project,
@@ -89,8 +89,8 @@ export function AllDone({
             Next: {next.name}
           </Link>
         ) : (
-          <Link href="/review" transitionTypes={BACK} className="cc-b">
-            Back to review
+          <Link href="/" transitionTypes={BACK} className="cc-b">
+            Back home
           </Link>
         )}
       </div>

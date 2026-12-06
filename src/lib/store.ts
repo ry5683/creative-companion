@@ -6,6 +6,7 @@ import type { Photo, Project, ProjectSummary } from "./types";
 import { checkDeclaredSize, MAX_ORIGINAL_BYTES, ORIGINAL_TYPES, originalType } from "./uploads";
 import type { UploadTarget } from "./storage";
 import { activeSession } from "./sessionView";
+import { draftStates, draftsLeft, stageOf } from "./stage";
 
 export { dataDir, writeJsonAtomic } from "./storage";
 
@@ -49,17 +50,6 @@ function photoPrefix(projectId: string): string {
   return `uploads/${projectId}`;
 }
 
-/**
- * Where a shoot stands: no posts yet, posts to check, or done. Done means the
- * social post and blog post are approved; the reel script is optional, but
- * once written it must be approved too.
- */
-function stageOf(project: Project): ProjectSummary["stage"] {
-  if (!project.carousel && !project.blog) return "start";
-  const written = [project.carousel, project.blog, project.reel].filter((d) => d != null);
-  return project.carousel?.approved && project.blog?.approved && written.every((d) => d.approved) ? "done" : "drafts";
-}
-
 /** Every shoot as a short summary (name, stage, cover photo, where it came from), most recently changed first. */
 export async function listProjects(): Promise<ProjectSummary[]> {
   const summaries: ProjectSummary[] = [];
@@ -74,8 +64,9 @@ export async function listProjects(): Promise<ProjectSummary[]> {
         ...(project.photos[0] ? { coverPhotoId: project.photos[0].id } : {}),
         photoIds: project.photos.slice(0, 4).map((photo) => photo.id),
         source: project.sessions?.length ? (project.sessions.at(-1)?.source ?? "lightroom") : "upload",
-        waitingCount: [project.carousel, project.blog, project.reel].filter((d) => d && !d.approved).length,
+        waitingCount: draftsLeft(project),
         stage: stageOf(project),
+        drafts: draftStates(project),
         draftCount: [project.carousel, project.blog, project.reel].filter(Boolean).length,
         ...(activeSession(project) ? { connected: true } : {}),
       });

@@ -11,11 +11,11 @@ import { api, jsonRequest } from "@/lib/client";
 import type { Creator, ProjectSummary } from "@/lib/types";
 import { PhotoStackIcon } from "./icons";
 import { StatusDot } from "./sections";
-import { Button, Hint, LinkButton, buttonClass, inputClass } from "./ui";
+import { Button, Hint, LinkButton, inputClass } from "./ui";
 import { FORWARD } from "./PageMotion";
 
 /**
- * "All your shoots" on Home: every shoot with its stage, a Delete button, and
+ * "All your shoots" on Home (folded away): every shoot with its stage, a Delete button, and
  * (with testing tools on) a picker to switch between creator profiles. Also
  * shows which transcriber voice notes use.
  */
@@ -271,20 +271,6 @@ export function ProjectList() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <section id="new-shoot" data-guide="new-shoot" className="glass flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 sm:p-5">
-        <div className="min-w-0">
-          <h3 className="text-base font-semibold text-stone-900">New shoot</h3>
-          <p className="mt-1 text-sm text-stone-600">Add photos, say what to make, and he writes the drafts.</p>
-        </div>
-        <Link
-          href="/new"
-          transitionTypes={FORWARD}
-          className={`${buttonClass("primary", "lg")} shrink-0`}
-        >
-          New shoot
-        </Link>
-      </section>
-
       {error && (
         <p role="alert" className="cc-rise rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
           {error}
@@ -295,7 +281,7 @@ export function ProjectList() {
         {shown === null && !error && <Hint>Loading…</Hint>}
         {shown?.length === 0 && (
           <div className="cc-loaded">
-            <Hint>No shoots yet. Start one above.</Hint>
+            <Hint>No shoots yet. Start one with New shoot.</Hint>
           </div>
         )}
         <ul className="space-y-2">

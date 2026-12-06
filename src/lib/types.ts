@@ -370,6 +370,12 @@ export interface BrandVoice {
   provider: string | null;
 }
 
+/** One draft of a shoot, for lists: to check (written, not approved), to write (asked for, not written yet), or approved. */
+export interface DraftState {
+  kind: OutputKind;
+  state: "check" | "write" | "approved";
+}
+
 export interface ProjectSummary {
   id: string;
   name: string;
@@ -382,10 +388,12 @@ export interface ProjectSummary {
   photoIds?: string[];
   /** Where the shoot came from: the editing app of its latest session, or uploaded in the browser. */
   source?: "lightroom" | "resolve" | "upload";
-  /** How many of the written drafts are still waiting for a yes. */
+  /** How many drafts are left: written but not approved yet, or asked for and not written yet. */
   waitingCount?: number;
   /** Where the shoot stands, for the list: no story yet, story waiting, drafts waiting, or all approved. */
   stage: "start" | "drafts" | "done";
+  /** Each draft the shoot should have, and where it stands. */
+  drafts?: DraftState[];
   /** How many of the drafts (social post, blog post) are written. */
   draftCount: number;
   /** True while Lightroom is connected to this shoot (a session running and heard from recently). */
