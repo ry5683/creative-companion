@@ -1,5 +1,6 @@
 import { AppError, badRequest } from "@/lib/errors";
 import { checkBodySize, handle, readJson } from "@/lib/http";
+import { recordSiteVisit } from "@/lib/analytics";
 import { normalizeEmail } from "@/lib/auth";
 import { currentGate, publicKey, visitorCode } from "@/lib/publicLimits";
 
@@ -20,7 +21,9 @@ export const POST = handle(
     if (!email) throw badRequest("That doesn't look like an email address.");
     const gate = currentGate();
     if (!gate) throw new AppError(503, "WAITLIST_OFF", "Sign-ups aren't open right now. Please try again later.");
-    await gate.joinWaitlist(visitorCode(request, publicKey() ?? "no-key"), email);
+    const visitor = visitorCode(request, publicKey() ?? "no-key");
+    await gate.joinWaitlist(visitor, email);
+    await recordSiteVisit(request, visitor, "early");
     return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   },
   { signedOut: true },

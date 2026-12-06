@@ -9,6 +9,7 @@ import { reelContent } from "./drafts";
 import { loadImages, parseJson, readCover, readPhotoLabels, readShots } from "./service";
 import { getProject, updateProject } from "./store";
 import type { CarouselSlide, DraftKind, Project } from "./types";
+import { recordAppEvent } from "./analytics";
 
 /**
  * Revises only the parts of a draft the creator rejected. Approved parts
@@ -317,5 +318,6 @@ export async function reviseDraft(
     version: saved[kind]?.version ?? 1,
     snapshot: plan.targets.map((t) => t.id).join(","),
   });
+  await recordAppEvent("revise");
   return saved;
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { CompanionMark } from "@/components/icons";
 import { DEMO_SHOOTS } from "@/lib/demo";
+import { CountVisit } from "./CountVisit";
 import { DemoBox } from "./DemoBox";
 import { EarlyAccess } from "./EarlyAccess";
 
@@ -45,6 +46,7 @@ export function Landing() {
   const shoots = DEMO_SHOOTS.map(({ id, label, facts, generic }) => ({ id, label, facts, generic }));
   return (
     <div className="cc-land" data-landing="">
+      <CountVisit />
       <header className="cc-land-top">
         <Link href="/welcome" className="cc-land-brand" aria-label="Creative Companion">
           <CompanionMark className="h-[30px] w-[30px]" />

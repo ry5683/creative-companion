@@ -205,6 +205,8 @@ describe("no route can skip the check", () => {
       "app/api/plugin/refresh/route.ts",
       "app/api/plugin/sign-out/route.ts",
       "app/api/plugin/verify/route.ts",
+      // Counts a landing page view (lib/analytics.ts).
+      "app/api/site-visit/route.ts",
       "app/api/waitlist/route.ts",
     ]);
   });

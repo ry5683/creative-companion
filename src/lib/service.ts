@@ -37,6 +37,7 @@ import type {
   TranscriptToken,
   VoiceProfile,
 } from "./types";
+import { recordAppEvent } from "./analytics";
 
 /** The rules of the workflow: what may be generated, edited and approved. */
 
@@ -404,7 +405,12 @@ export async function applyPatch(projectId: string, patch: ProjectPatch): Promis
     const was = before[kind]?.approved === true;
     const now = after[kind]?.approved === true;
     if (!was && now) {
-      await logEvent(after, kind, "approve", { edited: isEdited(after, kind) });
+      const edited = isEdited(after, kind);
+      await logEvent(after, kind, "approve", { edited });
+      // For the founder's Insights page: which version was approved, and whether it was taken as written.
+      const version = after[kind]?.version ?? 1;
+      await recordAppEvent("approve", version);
+      if (!edited) await recordAppEvent("approve_unedited", version);
       // Lessons from edits that were in use and kept count this shoot in their favour.
       await confirmUsedLessons(after, kind);
     }

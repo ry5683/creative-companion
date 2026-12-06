@@ -380,3 +380,77 @@ describe("the public site's limits (demo and early access)", () => {
     await expect(as(anon, `select public.check_public_key('x')`)).rejects.toThrow(/permission denied/);
   });
 });
+
+describe("the founder's funnel numbers", () => {
+  const KEY = "test-demo-key";
+  const v = (n: number) => n.toString(16).padStart(32, "0");
+
+  beforeEach(async () => {
+    await db.exec(`delete from public.site_visits; delete from public.site_daily; delete from public.app_events;`);
+    await db.query(`update public.public_limits set key_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex')`, [KEY]);
+  });
+
+  it("counts each website visitor once a day, keeps only daily counts after two days, and needs the key", async () => {
+    await as(anon, `select public.record_site_visit($1, $2, 'view')`, [KEY, v(1)]);
+    await as(anon, `select public.record_site_visit($1, $2, 'view')`, [KEY, v(1)]);
+    await as(anon, `select public.record_site_visit($1, $2, 'view')`, [KEY, v(2)]);
+    await expect(as(anon, `select public.record_site_visit('wrong', $1, 'view')`, [v(3)])).rejects.toThrow(/cc_public_key/);
+    await db.exec(`update public.site_visits set day = current_date - 5`);
+    await as(anon, `select public.record_site_visit($1, $2, 'demo')`, [KEY, v(9)]);
+    const daily = await db.query(`select kind, visitors from public.site_daily`);
+    expect(daily.rows).toEqual([{ kind: "view", visitors: 2 }]);
+    const left = await db.query(`select kind from public.site_visits`);
+    expect(left.rows).toEqual([{ kind: "demo" }]);
+  });
+
+  it("records a signed-in person's events only for themselves, with no room for content", async () => {
+    await as(alice, `select public.record_app_event('active')`);
+    await as(alice, `select public.record_app_event('active')`);
+    await as(alice, `select public.record_app_event('qs_finish', 4)`);
+    await expect(as(alice, `select public.record_app_event('my caption text')`)).rejects.toThrow(/app_events_kind_check/);
+    await expect(as(anon, `select public.record_app_event('active')`)).rejects.toThrow(/permission denied/);
+    await expect(as(alice, `select * from public.app_events`)).rejects.toThrow(/permission denied/);
+    const rows = await db.query<{ user_id: string; kind: string }>(`select user_id, kind from public.app_events order by id`);
+    expect(rows.rows).toEqual([
+      { user_id: ALICE, kind: "active" },
+      { user_id: ALICE, kind: "qs_finish" },
+    ]);
+    const columns = await db.query<{ column_name: string; data_type: string }>(
+      `select column_name, data_type from information_schema.columns where table_schema = 'public' and table_name = 'app_events' order by column_name`,
+    );
+    // Only a name, when, whose and one number: no text column can carry writing or an email.
+    expect(columns.rows.filter((c) => c.data_type === "text").map((c) => c.column_name)).toEqual(["kind"]);
+  });
+
+  it("reports counts only, to the server alone", async () => {
+    await as(alice, `select public.record_app_event('active')`);
+    await as(bob, `select public.record_app_event('active')`);
+    await as(alice, `select public.record_app_event('approve', 1)`);
+    await as(bob, `select public.record_app_event('approve', 3)`);
+    await as(anon, `select public.record_site_visit($1, $2, 'view')`, [KEY, v(1)]);
+    await expect(as(alice, `select public.funnel_report('wrong')`)).rejects.toThrow(/cc_public_key/);
+    const { rows } = await as<{ r: Record<string, unknown> }>(anon, `select public.funnel_report($1, 28) as r`, [KEY]);
+    const report = rows[0].r;
+    const text = JSON.stringify(report);
+    expect(text).not.toContain(ALICE);
+    expect(text).not.toContain(BOB);
+    expect(text).not.toContain(v(1));
+    expect(report.app).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "active", people: 2 }),
+        expect.objectContaining({ kind: "approve", events: 2, total: 4, ones: 1 }),
+      ]),
+    );
+    expect(report.site).toEqual([expect.objectContaining({ kind: "view", visitors: 1 })]);
+  });
+
+  it("counts people who came back the week after", async () => {
+    await db.query(
+      `insert into public.app_events (user_id, kind, day) values
+        ($1, 'active', current_date - 7), ($1, 'active', current_date), ($2, 'active', current_date)`,
+      [ALICE, BOB],
+    );
+    const { rows } = await as<{ r: { weeks: { week: string; active: number; returning: number }[] } }>(anon, `select public.funnel_report($1, 28) as r`, [KEY]);
+    expect(rows[0].r.weeks.at(-1)).toMatchObject({ active: 2, returning: 1 });
+  });
+});

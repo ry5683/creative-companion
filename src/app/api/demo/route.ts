@@ -1,4 +1,5 @@
 import { getDemoProvider } from "@/lib/ai/provider";
+import { recordSiteVisit } from "@/lib/analytics";
 import { runDemo } from "@/lib/demo";
 import { checkBodySize, handle, readJson } from "@/lib/http";
 import { currentGate, publicKey, visitorCode } from "@/lib/publicLimits";
@@ -17,6 +18,8 @@ export const POST = handle(
     const body = await readJson(request);
     const visitor = visitorCode(request, publicKey() ?? "no-key");
     const result = await runDemo(body, visitor, { gate: currentGate(), provider: getDemoProvider });
+    // Counted for the funnel, except bots (the hidden field filled in).
+    if (!body.website) await recordSiteVisit(request, visitor, "demo");
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   },
   { signedOut: true },
