@@ -17,6 +17,7 @@
 
 import { clamp as cl, lerp, type EyeKind } from "./face";
 import { feel, readFreeSpirit } from "./mood";
+import { noteFeeling } from "./feelings";
 import type { LivelyEngine, LivelyState } from "./lively";
 
 type Shapes = typeof import("./shapes");
@@ -516,6 +517,7 @@ export class Pet {
         this.L.go("adore");
         feel(1, 5);
         this.txt = { s: "purr", t0: t, d: 1.2 };
+        noteFeeling("pet");
       }
     } else if (this.stroke < 0 && t - this.strokeT > 4) this.stroke = 0;
   }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { CompanionState } from "./face";
+import { noteFeeling } from "./feelings";
 import { prefsTouched } from "@/lib/prefsSync";
 
 /**
@@ -113,6 +114,10 @@ export function useShownMode(): CompanionMode | null {
  */
 export function companionReact(state: CompanionState, kind?: "stage"): void {
   if (typeof window === "undefined") return;
+  // His longer feelings (feelings.ts): approving makes him proud, a skip stings a little.
+  if (kind === "stage") noteFeeling("alldone");
+  else if (state === "nod" || state === "joy") noteFeeling("approve");
+  else if (state === "sad") noteFeeling("skip");
   window.dispatchEvent(new CustomEvent(REACT_EVENT, { detail: { state, kind } }));
 }
 

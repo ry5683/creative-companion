@@ -80,6 +80,10 @@ three modes, chosen in Settings:
   `pet.ts` and `shapes/`, and his mood glow is in `mood.ts`. With Free
   spirit on, `spirit.ts` lets him pick a new favorite color every few
   minutes; the app's accent colors (not text or backgrounds) follow it.
+  His longer feelings (grumpy, hurt, fond, proud, playful) are in
+  `feelings.ts`: they build up from what happens to him, fade over minutes,
+  last across reloads, and show on his face, in how he moves and, with Free
+  spirit on, in his colors.
 - **Calm**: he stays in the voice bar at the bottom and reacts in place
   (`src/components/companion/BarCompanion.tsx`).
 - **Quiet**: just the icon, eyes closed.
