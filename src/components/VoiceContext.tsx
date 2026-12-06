@@ -12,6 +12,7 @@ import { CompanionSay } from "./companion/CompanionSay";
 import { CompanionTips } from "./companion/CompanionTips";
 import { LivelyCompanion } from "./companion/LivelyCompanion";
 import { VoiceBar, type VoiceSignal } from "./VoiceBar";
+import { TabsLeft, TabsRight } from "./NavTabs";
 
 /**
  * One voice bar for the whole app, in the page frame, so it stays put as
@@ -213,7 +214,7 @@ function SharedVoiceBar({ store }: { store: Store }) {
     <div aria-hidden className="h-[var(--cc-dock-h)]" />
     <div ref={dockRef} className="pointer-events-none fixed inset-x-0 bottom-0 z-10">
       <div className="relative px-4 pb-[max(16px,env(safe-area-inset-bottom,0px))] pt-1">
-      <div data-voice-dock="" className="pointer-events-auto relative mx-auto max-w-[620px]">
+      <div data-voice-dock="" className="pointer-events-none relative mx-auto max-w-[620px] [&>*]:pointer-events-auto">
         <CompanionSay />
         <LivelyCompanion />
         <CompanionTips />
@@ -224,6 +225,8 @@ function SharedVoiceBar({ store }: { store: Store }) {
           placeholder={page?.placeholder ?? "Say or type a button's name, or “go to brand voice”"}
           onCommand={onCommand}
           signal={own ?? page?.signal ?? null}
+          left={<TabsLeft />}
+          right={<TabsRight />}
         />
       </div>
       </div>

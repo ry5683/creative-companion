@@ -28,6 +28,16 @@ Outside the web app:
 | `public/` | Files served as-is: the spell-check dictionary, the Google Fonts index used to match a blog's fonts, email images. |
 | `docs/` | Plans, deployment steps and this guide. |
 
+## Getting around the app
+
+Each place is reached from one spot. On a computer, Home and Approved sit in
+the top bar (`src/components/NavTabs.tsx`, used by `AccountBar.tsx`), with
+New shoot, Feedback and the account menu (Settings, Teach me, Help and tour,
+Sign out). On a phone, Home, Approved and New shoot move into the bar at the
+bottom, either side of the companion and the mic. That bar
+(`VoiceBar.tsx`, placed by `VoiceContext.tsx`) is voice first: it opens into
+a text field only when you tap the keyboard button.
+
 ## What happens when a photographer makes a post
 
 Following one shoot through the code is the quickest way to learn it.

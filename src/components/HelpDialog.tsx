@@ -91,7 +91,7 @@ const TOPICS: Topic[] = [
     body: (
       <p>
         Use the mic at the bottom of a shoot to say what you’d press or type: “looks good”, “make it shorter”, or who is in a photo.
-        It answers out loud too; turn that on or off with Answer out loud in the account menu.
+        It can answer out loud too; turn that on or off with Answer out loud in Settings.
       </p>
     ),
   },
@@ -101,6 +101,18 @@ const TOPICS: Topic[] = [
       <p>
         In the account menu, Brand voice is where you show it how you write. What it has learned lists what it has picked up from
         your notes, and you can change or remove anything there.
+      </p>
+    ),
+  },
+  {
+    title: "Your privacy",
+    body: (
+      <p>
+        Only what you export is sent, and nothing posts until you approve it. The details are on the{" "}
+        <a href="/privacy" className="underline underline-offset-2">
+          privacy page
+        </a>
+        .
       </p>
     ),
   },
