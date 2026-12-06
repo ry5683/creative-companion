@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { groupOf, listComponents } from "./components";
-import { SIMILAR, similarity, suggestScope } from "./scope";
+import type { AIProvider } from "./ai/provider";
+import { judgeByWords, judgeMeaning, MAX_CANDIDATES, type Candidate, type Judgment } from "./meaning";
+import { SIMILAR, similarity, suggestScope, targetFrom } from "./scope";
 import { creatorKey, creatorOf, getCreator } from "./creators";
 import { badRequest, notFound } from "./errors";
 import { getStorage } from "./storage";
@@ -91,34 +93,54 @@ export function preferenceText(text: string): string {
   return stripped ? stripped[0].toUpperCase() + stripped.slice(1) : text.trim();
 }
 
-/** Adds a preference the creator asked to remember, or reinforces a matching one. */
-function rememberExplicit(learning: CreatorLearning, event: FeedbackEvent, appliesTo: PreferenceTarget): Preference {
+/**
+ * Adds a preference the creator asked to remember, or reinforces the one that
+ * means the same. `judged` is what the meaning check found (null when it
+ * could not run: then shared words decide, as before). A preference it
+ * contradicts is noted on the new one, and nothing else changes until the
+ * creator says which wins (the `resolve` choice in editPreference).
+ */
+function rememberExplicit(learning: CreatorLearning, event: FeedbackEvent, appliesTo: PreferenceTarget, judged: Judgment | null): Preference {
   const text = preferenceText(event.text);
-  const match = learning.preferences.find(
-    (p) => p.status !== "retired" && p.appliesTo === appliesTo && similarity(p.text, event.text) >= SIMILAR,
-  );
+  const live = learning.preferences.filter((p) => p.status !== "retired");
+  const match = judged
+    ? live.find((p) => judged.same.includes(p.id))
+    : live.find((p) => p.appliesTo === appliesTo && similarity(p.text, event.text) >= SIMILAR);
+  let preference: Preference;
   if (match) {
     match.evidence.push(evidence(event, "stated"));
     match.origin = "explicit";
     match.strength = "established";
     match.status = "active";
     match.text = text;
+    // The same wish said about two kinds of writing is a wish for all of them.
+    if (match.appliesTo !== appliesTo) match.appliesTo = "all";
     match.updatedAt = event.at;
-    return match;
+    preference = match;
+  } else {
+    preference = {
+      id: randomUUID(),
+      text,
+      appliesTo,
+      origin: "explicit",
+      strength: "established",
+      status: "active",
+      evidence: [evidence(event, "stated")],
+      createdAt: event.at,
+      updatedAt: event.at,
+    };
+    learning.preferences.push(preference);
   }
-  const preference: Preference = {
-    id: randomUUID(),
-    text,
-    appliesTo,
-    origin: "explicit",
-    strength: "established",
-    status: "active",
-    evidence: [evidence(event, "stated")],
-    createdAt: event.at,
-    updatedAt: event.at,
-  };
-  learning.preferences.push(preference);
+  noteConflicts(learning, preference, judged);
   return preference;
+}
+
+/** Marks `preference` as disagreeing with the live preferences the meaning check said it contradicts. */
+function noteConflicts(learning: CreatorLearning, preference: Preference, judged: Judgment | null): void {
+  const against = learning.preferences
+    .filter((p) => p.id !== preference.id && p.status !== "retired" && judged?.conflicts.includes(p.id))
+    .map((p) => p.id);
+  if (against.length) preference.conflictsWith = [...new Set([...(preference.conflictsWith ?? []), ...against])];
 }
 
 /**
@@ -126,10 +148,11 @@ function rememberExplicit(learning: CreatorLearning, event: FeedbackEvent, appli
  * tentative preference (two shoots) and then an established one (three).
  * Only instructions are counted: approvals and silence are not.
  */
-function inferFromRepeats(learning: CreatorLearning, event: FeedbackEvent): Preference | null {
+function inferFromRepeats(learning: CreatorLearning, event: FeedbackEvent, judged: Judgment | null): Preference | null {
   const appliesTo: PreferenceTarget = event.kind === "question" ? "all" : event.kind;
+  const means = (id: string, text: string) => (judged ? judged.same.includes(id) : similarity(text, event.text) >= SIMILAR);
   const existing = learning.preferences.find(
-    (p) => p.status !== "retired" && (p.appliesTo === appliesTo || p.appliesTo === "all") && similarity(p.text, event.text) >= SIMILAR,
+    (p) => p.status !== "retired" && (p.appliesTo === appliesTo || p.appliesTo === "all") && means(p.id, p.text),
   );
   if (existing) {
     if (!existing.evidence.some((e) => e.projectId === event.projectId)) {
@@ -143,6 +166,8 @@ function inferFromRepeats(learning: CreatorLearning, event: FeedbackEvent): Pref
     }
     return existing;
   }
+  // The meaning check saw one event per wording; every event with a matching wording counts.
+  const sameWords = new Set(learning.events.filter((e) => judged?.same.includes(e.id)).map((e) => e.text));
   const earlier = learning.events.filter(
     (e) =>
       !e.forgotten &&
@@ -151,7 +176,7 @@ function inferFromRepeats(learning: CreatorLearning, event: FeedbackEvent): Pref
       e.kind === event.kind &&
       (e.scope === "draft" || e.scope === "project") &&
       e.text &&
-      similarity(e.text, event.text) >= SIMILAR,
+      (judged ? sameWords.has(e.text) : similarity(e.text, event.text) >= SIMILAR),
   );
   if (earlier.length === 0) return null;
   const preference: Preference = {
@@ -169,6 +194,44 @@ function inferFromRepeats(learning: CreatorLearning, event: FeedbackEvent): Pref
   return preference;
 }
 
+/**
+ * What a new instruction is compared with: live preferences and, for a
+ * one-off fix, the fixes of the same kind given on other shoots (one per
+ * wording, newest first), which is how a habit is spotted.
+ */
+function candidatesFor(learning: CreatorLearning, event: Pick<FeedbackEvent, "kind" | "projectId" | "scope">): Candidate[] {
+  const live = learning.preferences.filter((p) => p.status !== "retired").map((p) => ({ id: p.id, text: p.text }));
+  if (event.scope === "creator") return live.slice(0, MAX_CANDIDATES);
+  const seen = new Set<string>();
+  const fixes: Candidate[] = [];
+  for (const e of [...learning.events].reverse()) {
+    if (e.forgotten || !e.text || e.projectId === event.projectId || e.kind !== event.kind) continue;
+    if ((e.scope !== "draft" && e.scope !== "project") || seen.has(e.text)) continue;
+    seen.add(e.text);
+    fixes.push({ id: e.id, text: e.text });
+  }
+  // Leave room for the fixes: they are how a habit is spotted.
+  return [...live.slice(0, MAX_CANDIDATES / 2), ...fixes].slice(0, MAX_CANDIDATES);
+}
+
+/**
+ * Decides, before saving, what a new instruction matches. A forever
+ * preference always gets the meaning check, because only it can see a
+ * contradiction. A one-off fix gets it only when shared words found
+ * nothing, so most fixes cost no extra call. Null means "use shared words".
+ */
+async function judgeNew(
+  learning: CreatorLearning,
+  event: Pick<FeedbackEvent, "kind" | "projectId" | "scope" | "text">,
+  provider?: AIProvider,
+): Promise<Judgment | null> {
+  if (!event.text || (event.scope !== "creator" && event.scope !== "draft" && event.scope !== "project")) return null;
+  const candidates = candidatesFor(learning, event);
+  if (candidates.length === 0) return { same: [], conflicts: [] };
+  if (event.scope !== "creator" && judgeByWords(event.text, candidates).same.length > 0) return null;
+  return judgeMeaning(event.text, candidates, provider);
+}
+
 export interface FeedbackResult {
   project: Project;
   event: FeedbackEvent;
@@ -176,7 +239,11 @@ export interface FeedbackResult {
 }
 
 /** Records one piece of feedback and files what it teaches. */
-export async function recordFeedback(projectId: string, input: FeedbackInput): Promise<FeedbackResult> {
+export async function recordFeedback(
+  projectId: string,
+  input: FeedbackInput,
+  options: { provider?: AIProvider } = {},
+): Promise<FeedbackResult> {
   const before = await getProject(projectId);
   const creatorId = creatorOf(before);
   const draft = before[input.kind];
@@ -192,7 +259,8 @@ export async function recordFeedback(projectId: string, input: FeedbackInput): P
   const text = (input.text ?? "").trim().slice(0, MAX_TEXT);
   if (input.verdict === "comment" && !text) throw badRequest("Say what should change.");
   const scope = text ? (input.scope ?? suggestScope(text, input.kind).scope) : null;
-  const appliesTo = input.appliesTo ?? suggestScope(text, input.kind).appliesTo;
+  // Only used for a forever preference: the kinds of writing its words name, or all of them.
+  const appliesTo = input.appliesTo ?? targetFrom(text);
   const source: ContextSource = input.source === "voice" ? "voice" : "manual";
   const at = new Date().toISOString();
   const event: FeedbackEvent = {
@@ -254,11 +322,12 @@ export async function recordFeedback(projectId: string, input: FeedbackInput): P
     }
   });
 
+  const judged = await judgeNew(await getLearning(creatorId), event, options.provider);
   const preference = await updateLearning(creatorId, (learning) => {
     learning.events.push(event);
     if (!text || !scope) return null;
-    if (scope === "creator") return rememberExplicit(learning, event, appliesTo);
-    if (scope === "draft" || scope === "project") return inferFromRepeats(learning, event);
+    if (scope === "creator") return rememberExplicit(learning, event, appliesTo, judged);
+    if (scope === "draft" || scope === "project") return inferFromRepeats(learning, event, judged);
     return null;
   });
   return { project, event, preference };
@@ -353,6 +422,12 @@ export interface PreferencePatch {
   retire?: unknown;
   /** Use it again after retiring it. */
   restore?: unknown;
+  /**
+   * Settles a disagreement this preference has with earlier ones: "this"
+   * keeps this one and turns the others off, "other" turns this one off,
+   * "both" keeps all of them (for different kinds of writing, say).
+   */
+  resolve?: unknown;
 }
 
 const TARGETS: PreferenceTarget[] = ["all", "narrative", "carousel", "blog", "reel"];
@@ -387,6 +462,23 @@ export async function editPreference(creatorId: string, id: string, patch: Prefe
     }
     if (patch.retire === true) p.status = "retired";
     if (patch.restore === true) p.status = "active";
+    if (patch.resolve === "this" || patch.resolve === "other" || patch.resolve === "both") {
+      const others = learning.preferences.filter((o) => p.conflictsWith?.includes(o.id));
+      if (patch.resolve === "this") {
+        for (const o of others) {
+          o.status = "retired";
+          o.evidence.push({ eventId: "", at, projectId: "", type: "contradicted", text: `You chose "${p.text}" instead.` });
+          o.updatedAt = at;
+        }
+        note("confirmed", "You chose this over the habit it disagreed with.");
+      } else if (patch.resolve === "other") {
+        p.status = "retired";
+        note("contradicted", "You kept the earlier habit instead.");
+      } else {
+        note("confirmed", "You kept both.");
+      }
+      delete p.conflictsWith;
+    }
     p.updatedAt = at;
     return p;
   });
@@ -402,13 +494,18 @@ export async function addPreference(creatorId: string, textIn: unknown, appliesT
   const text = typeof textIn === "string" ? textIn.trim().slice(0, MAX_TEXT) : "";
   if (!text) throw badRequest("Write the habit first.");
   const appliesTo = TARGETS.find((t) => t === appliesToIn) ?? "all";
+  const judged = await judgeNew(await getLearning(creatorId), { kind: "question", projectId: "", scope: "creator", text });
   return updateLearning(creatorId, (learning) => {
     const at = new Date().toISOString();
     const stated: PreferenceEvidence = { eventId: "", at, projectId: "", type: "stated", text: "Added by you." };
-    const same = learning.preferences.find((p) => p.text.toLowerCase() === text.toLowerCase() && p.appliesTo === appliesTo);
+    // The same words bring back even a habit that was turned off; the same meaning confirms a live one.
+    const same =
+      learning.preferences.find((p) => p.text.toLowerCase() === text.toLowerCase() && p.appliesTo === appliesTo) ??
+      learning.preferences.find((p) => p.status !== "retired" && judged?.same.includes(p.id));
     if (same) {
       Object.assign(same, { origin: "explicit", strength: "established", status: "active", updatedAt: at });
       same.evidence.push(stated);
+      noteConflicts(learning, same, judged);
       return same;
     }
     const preference: Preference = {
@@ -423,6 +520,7 @@ export async function addPreference(creatorId: string, textIn: unknown, appliesT
       updatedAt: at,
     };
     learning.preferences.push(preference);
+    noteConflicts(learning, preference, judged);
     return preference;
   });
 }
@@ -548,6 +646,8 @@ export async function forgetProjects(creatorId: string, projectIds: Set<string>)
 /** Preferences that apply to this kind of writing on this shoot, strongest first. */
 export function applicablePreferences(learning: CreatorLearning, project: Project, kind: DraftKind): Preference[] {
   const excluded = new Set(project.excludedPreferences ?? []);
+  // Until the creator says which wins, the newer of two disagreeing preferences applies.
+  for (const p of learning.preferences) if (p.status === "active") for (const id of p.conflictsWith ?? []) excluded.add(id);
   const rank = (p: Preference) => (p.origin === "explicit" ? 0 : p.strength === "established" ? 1 : 2);
   return learning.preferences
     .filter((p) => p.status !== "retired" && !excluded.has(p.id) && (p.appliesTo === "all" || p.appliesTo === kind))

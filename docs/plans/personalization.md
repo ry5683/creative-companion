@@ -57,16 +57,70 @@ What the numbers say:
   so it under-counts repeats said in different words. It will read better
   once matching improves; compare it only within the same matcher.
 
+## Phase 1 results (Dec 6, 2026)
+
+What changed:
+
+- `src/lib/meaning.ts`: when something is learned, one short call to the
+  small model (Claude Haiku 5.5, `size: "small"`, low effort) says which
+  earlier instructions mean the same and which contradict it. Forever
+  preferences always get it (only it can see a contradiction); one-off
+  fixes only when shared words found nothing. If the call fails or the
+  daily AI limit is reached, shared words decide, as before.
+- Contradictions: the new preference records `conflictsWith`. Until the
+  photographer chooses on Teach me ("This one", "The earlier one", "Both,
+  for different posts"), the newer one applies and the older is paused.
+  Nothing is turned off without a tap.
+- The same preference said about two kinds of writing becomes "all
+  writing".
+- Filing rules in `src/lib/scope.ts` recognize more forever wording ("my
+  posts", "stop using", "in general", "don't ever"), shoot-wide wording
+  ("this family", "all of these") and fact corrections ("That was the first
+  look", "was in Napa, not Sonoma").
+- A note switched to "every shoot" in the feedback panel now applies to the
+  writing its words name (all writing unless they name one), instead of
+  only the draft it was said on.
+- The companion's question now sees facts confirmed on the photographer's
+  earlier shoots at the same venue and does not ask them again.
+
+Measured with the placeholder writer:
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Filed right, labeled comments | 31/40 | 40/40 |
+| Filed right, 20 held-out comments | not measured | 20/20 (written by the same author after the rules, so still optimistic) |
+| "All writing" preferences missing from the blog | 1/6 | 0/6 |
+| Known venue facts visible to the next question | 0/3 | 3/3 |
+| Leaks between creators or shoots | 0 | 0 |
+
+Not yet measured: paraphrase merging, contradictions caught and habits
+learned depend on the real small model, and this environment has no AI
+key. Run `npm run eval:personalization` with `ANTHROPIC_API_KEY` in
+`.env.local`: the report puts shared words and the meaning check side by
+side on the 60 labeled pairs, and the journeys then use the meaning check.
+The Phase 1 targets (90% of paraphrases merged, 5% or fewer wrong merges,
+every contradiction surfaced) are judged on that run.
+
 ## Decisions
 
 - **Dec 6, Phase 0.** The study drives the app's real learning code in its
   own data folder, rather than a copy of the logic, so it measures what
   ships. Journeys use the placeholder writer to stay free and fast; only
   the voice check uses the real model.
-- **Dec 6, Phase 1 (planned).** Meaning is judged by one small model call
-  when a forever preference is saved, not by embeddings: preference lists
-  are short, and it avoids a new vendor and a vector database. Word overlap
-  stays as the fast path and the fallback.
+- **Dec 6, Phase 1.** Meaning is judged by one small model call when
+  something is learned, not by embeddings: preference lists are short, and
+  it avoids a new vendor and a vector database. Word overlap stays as the
+  fast path and the fallback. The call counts toward the person's daily AI
+  limit like any other; when the limit is reached, matching quietly falls
+  back to shared words.
+- **Dec 6, Phase 1.** Filing stays rules, not a model: the guess is shown
+  while typing, so it must be instant and free, and the rules now reach the
+  target on both labeled sets. A model can be added later if real feedback
+  shows misses.
+- **Dec 6, Phase 1.** Until a contradiction is settled the newer preference
+  wins in drafts, because it is the photographer's latest word. The older
+  one is paused, not changed, so choosing "The earlier one" restores it
+  exactly.
 
 ## Open questions
 

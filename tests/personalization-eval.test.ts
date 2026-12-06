@@ -19,6 +19,8 @@ describe("personalization study", () => {
       expect(score.leaksFromOthers).toEqual([]);
       expect(score.shootOnlyLeaks).toEqual([]);
       expect(score.lost).toEqual([]);
+      expect(score.missingEverywhere).toEqual([]);
+      expect(score.knownFactsVisible.hit).toBe(score.knownFactsVisible.of);
     }
   }, 60_000);
 
@@ -27,5 +29,9 @@ describe("personalization study", () => {
     const scopes = await scoreScopes();
     expect(pairs.paraphrasesMerged.of).toBe(24);
     expect(scopes.of).toBe(40);
+    // Filing is rules, not a model: hold it at 90% or better on both sets.
+    expect(scopes.right / scopes.of).toBeGreaterThanOrEqual(0.9);
+    const heldOut = await scoreScopes(undefined, "held-out");
+    expect(heldOut.right / heldOut.of).toBeGreaterThanOrEqual(0.9);
   });
 });

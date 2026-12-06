@@ -1,4 +1,5 @@
 import { listComponents } from "../components";
+import { SIMILAR, similarity } from "../scope";
 import { namesFromNote } from "../shootNames";
 import type { AIProvider, AIRequest } from "./provider";
 
@@ -24,6 +25,12 @@ export class MockProvider implements AIProvider {
         blog: { conventions: none, openings: "", closings: "" },
         caption: { conventions: none, openings: "", closings: "" },
       });
+    }
+    if (request.kind === "match") {
+      // Offline stand-in: shared words only, as matching worked before meaning.ts. It never sees a conflict.
+      const [, fresh = ""] = /^NEW: (.*)$/m.exec(request.user) ?? [];
+      const same = [...request.user.matchAll(/^(E\d+): (.*)$/gm)].filter(([, , text]) => similarity(text, fresh) >= SIMILAR).map(([, label]) => label);
+      return JSON.stringify({ same, conflicts: [] });
     }
     if (request.kind === "lesson") {
       // Offline stand-in: notices only one thing, a noticeably shorter approved version.

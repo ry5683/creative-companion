@@ -118,3 +118,30 @@ export const SCOPES: [string, FeedbackScope][] = [
   ["Stop using exclamation marks in my posts", "creator"],
   ["In general I like shorter blog posts", "creator"],
 ];
+
+/**
+ * More comments, written after the filing rules were improved against
+ * SCOPES and never used to tune them. A score here is the honest one.
+ */
+export const HELD_OUT_SCOPES: [string, FeedbackScope][] = [
+  ["Make the second slide punchier", "draft"],
+  ["That was too long", "draft"],
+  ["Lose the hashtags on this one", "draft"],
+  ["Start with the kiss instead", "draft"],
+  ["Not a fan of this ending", "draft"],
+  ["This client hates puns", "project"],
+  ["For this wedding, keep their surname out", "project"],
+  ["Everything from this session should mention the fundraiser", "project"],
+  ["Their kids are in all of these, name them each time", "project"],
+  ["That was her grandmother, not her aunt", "fact"],
+  ["The venue was in Napa, not Sonoma", "fact"],
+  ["He's the best man", "fact"],
+  ["That was the first look", "fact"],
+  ["I always write in the past tense", "creator"],
+  ["Never use the word gorgeous", "creator"],
+  ["Stop saying dreamy in my captions", "creator"],
+  ["We don't do emojis", "creator"],
+  ["My blog posts always end with the vendor list", "creator"],
+  ["Generally I keep captions under three lines", "creator"],
+  ["From now on, no exclamation marks", "creator"],
+];

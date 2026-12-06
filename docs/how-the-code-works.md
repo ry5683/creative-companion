@@ -78,7 +78,9 @@ Following one shoot through the code is the quickest way to learn it.
 7. **Changes and approval.** "Change this" goes to `src/lib/revise.ts`,
    which rewrites only the parts that were turned down. Every yes, no and
    comment is logged by `src/lib/learning.ts`, and edits the photographer
-   made become lessons (`src/lib/editLessons.ts`).
+   made become lessons (`src/lib/editLessons.ts`). Whether a new
+   instruction means the same as, or contradicts, something already learned
+   is decided by `src/lib/meaning.ts`.
 8. **Posting.** Approved posts are listed by `src/lib/approved.ts`. On a
    phone, `src/lib/shareToApp.ts` copies the caption and opens the share
    sheet with the photos cropped as previewed. On a computer, the

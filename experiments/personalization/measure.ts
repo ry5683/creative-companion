@@ -2,14 +2,15 @@ import type { AIProvider, AIRequest } from "@/lib/ai/provider";
 import { MockProvider } from "@/lib/ai/mock";
 import { createCreator } from "@/lib/creators";
 import { creatorMetrics, getLearning, recordFeedback } from "@/lib/learning";
-import { buildQuestionPrompt } from "@/lib/questions";
+import { buildQuestionPrompt, knownFromEarlierShoots } from "@/lib/questions";
 import { SIMILAR, similarity, suggestScope } from "@/lib/scope";
 import { applyPatch, generateDraft } from "@/lib/service";
 import { addPhoto, createProject, getProject } from "@/lib/store";
 import type { FeedbackScope, Preference } from "@/lib/types";
 import { placeholderPng } from "../learning-transfer/transfer";
 import type { FictionalCreator } from "./creators";
-import { PAIRS, SCOPES, type PairLabel } from "./labeled";
+import { HELD_OUT_SCOPES, PAIRS, SCOPES, type PairLabel } from "./labeled";
+import { judgeMeaning } from "@/lib/meaning";
 
 /**
  * The measurements behind the personalization plan's Phase 0 baseline.
@@ -33,6 +34,15 @@ export type Matcher = (a: string, b: string) => PairLabel | Promise<PairLabel>;
 
 /** Today's behavior: shared meaningful words, 0.6 or more counts as the same (src/lib/scope.ts). */
 export const wordOverlap: Matcher = (a, b) => (similarity(a, b) >= SIMILAR ? "same" : "different");
+
+/** The proposed matcher: the app's meaning check (src/lib/meaning.ts), one pair at a time. */
+export function meaningMatcher(provider: AIProvider): Matcher {
+  return async (a, b) => {
+    const judged = await judgeMeaning(b, [{ id: "earlier", text: a }], provider);
+    if (!judged) return wordOverlap(a, b);
+    return judged.same.length ? "same" : judged.conflicts.length ? "conflict" : "different";
+  };
+}
 
 export interface PairScore {
   /** Paraphrases the matcher kept as one preference. */
@@ -82,9 +92,11 @@ export interface ScopeScore {
   misses: { text: string; expected: FeedbackScope; got: FeedbackScope }[];
 }
 
-export async function scoreScopes(guess: ScopeGuesser = regexScope): Promise<ScopeScore> {
-  const score: ScopeScore = { right: 0, of: SCOPES.length, misses: [] };
-  for (const [text, expected] of SCOPES) {
+/** Scores filing on the labeled comments, or on the held-out ones that were never used to tune it. */
+export async function scoreScopes(guess: ScopeGuesser = regexScope, set: "tuning" | "held-out" = "tuning"): Promise<ScopeScore> {
+  const examples = set === "held-out" ? HELD_OUT_SCOPES : SCOPES;
+  const score: ScopeScore = { right: 0, of: examples.length, misses: [] };
+  for (const [text, expected] of examples) {
     const got = await guess(text);
     if (got === expected) score.right += 1;
     else score.misses.push({ text, expected, got });
@@ -221,7 +233,8 @@ export async function scoreJourney(run: JourneyRun, others: JourneyRun[]): Promi
       const left = byConcept.get(a) ?? [];
       const right = byConcept.get(b) ?? [];
       const bothActive = left.some((p) => p.status === "active") && right.some((p) => p.status === "active");
-      return bothActive;
+      const asked = [...left, ...right].some((p) => (p.conflictsWith ?? []).some((id) => [...left, ...right].some((o) => o.id === id)));
+      return bothActive && !asked;
     })
     .map(([a, b]) => `${a} vs ${b}`);
 
@@ -235,7 +248,8 @@ export async function scoreJourney(run: JourneyRun, others: JourneyRun[]): Promi
     .slice(0, -1)
     .filter((s) => s.venue === lastShoot.venue)
     .flatMap((s) => s.known ?? []);
-  const questionPrompt = buildQuestionPrompt(await getProject(last));
+  const lastProject = await getProject(last);
+  const questionPrompt = buildQuestionPrompt(lastProject, await knownFromEarlierShoots(lastProject));
   const knownFactsVisible = { hit: known.filter((k) => questionPrompt.includes(k.value)).length, of: known.length };
 
   const otherTexts = (

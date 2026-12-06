@@ -9,6 +9,10 @@ import type { AIProvider, AIRequest } from "./provider";
  */
 
 const DEFAULT_MODEL = "claude-sonnet-5-5";
+/** For requests marked size "small": short judgments where speed and cost matter more than depth. */
+const SMALL_MODEL = "claude-haiku-5-5";
+/** Room for a small request's thinking and its short JSON reply. */
+const SMALL_MAX_TOKENS = 4_000;
 
 /**
  * The limit covers the model's thinking as well as its reply. Claude Sonnet
@@ -50,12 +54,13 @@ export class AnthropicProvider implements AIProvider {
     }
     content.push({ type: "text", text: request.user });
 
-    const model = process.env.ANTHROPIC_MODEL || DEFAULT_MODEL;
+    const small = request.size === "small";
+    const model = small ? process.env.ANTHROPIC_SMALL_MODEL || SMALL_MODEL : process.env.ANTHROPIC_MODEL || DEFAULT_MODEL;
     const started = performance.now();
     try {
       const message = await client.messages.create({
         model,
-        max_tokens: MAX_TOKENS,
+        max_tokens: small ? SMALL_MAX_TOKENS : MAX_TOKENS,
         system: request.system,
         messages: [{ role: "user", content }],
         ...(request.effort ? { output_config: { effort: request.effort } } : {}),

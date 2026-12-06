@@ -5,9 +5,15 @@ import type { DraftKind, FeedbackScope, PreferenceTarget } from "./types";
 /* --------------------------------------------------------- classification */
 
 const FACT = /^(that'?s|that is|this is|those are|these are|she'?s|he'?s|they'?re|she is|he is|they are|her name|his name|their name|it was|it's actually|actually,? (it|she|he|they))\b/i;
-const REMEMBER = /\b(remember|from now on|in (the )?future|going forward|every time|for all (my|our|future)|always|never)\b/i;
+/** "That was the second dance": a correction about what happened, unlike "That was too long". */
+const FACT_WAS = /^(that|this|it) (was|were) (the|her|his|their|our|a|an) (?!bit\b|little\b|lot\b)/i;
+/** "The ceremony was at 4, not 3": a fact set right. */
+const FACT_NOT = /\b(was|were|is|are)\b[^.?!]*,\s*not\b/i;
+const REMEMBER =
+  /\b(remember|from now on|in (the )?future|going forward|every time|for all (my|our|future)|always|never|don'?t ever|stop (using|saying|writing)|in general|generally|my (posts|captions|writing|blogs?|blog posts|style))\b/i;
 const HABIT = /^(i|we) (don'?t|do not|never|always|usually|prefer|like to|love to|avoid|hate|rarely)\b/i;
-const PROJECT = /\b(this shoot|this session|this wedding|this event|this client|this couple|this one only|for them|this project|this (whole )?day)\b/i;
+const PROJECT =
+  /\b(this shoot|this session|this wedding|this event|this client|this couple|this family|this set|these posts|all of these|this one only|for them|this project|this (whole )?day)\b/i;
 
 /**
  * A first guess at where feedback belongs. The creator sees it and can change
@@ -16,20 +22,20 @@ const PROJECT = /\b(this shoot|this session|this wedding|this event|this client|
 export function suggestScope(text: string, kind: DraftKind | null): { scope: FeedbackScope; appliesTo: PreferenceTarget } {
   const t = text.trim();
   let scope: FeedbackScope = "draft";
-  if (FACT.test(t)) scope = "fact";
+  if (FACT.test(t) || FACT_WAS.test(t) || FACT_NOT.test(t)) scope = "fact";
   else if (REMEMBER.test(t) || HABIT.test(t)) scope = PROJECT.test(t) && !/\bremember\b/i.test(t) ? "project" : "creator";
   else if (PROJECT.test(t)) scope = "project";
-  return { scope, appliesTo: scope === "creator" ? targetFrom(t, kind) : kind ?? "all" };
+  return { scope, appliesTo: scope === "creator" ? targetFrom(t) : kind ?? "all" };
 }
 
-function targetFrom(text: string, kind: DraftKind | null): PreferenceTarget {
+/** The kind of writing a forever preference names ("captions", "blog"), or all writing when it names none. */
+export function targetFrom(text: string): PreferenceTarget {
   if (/\b(tiktok|reels?|videos?|shots?|hook|music|sound)\b/i.test(text)) return "reel";
   if (/\b(captions?|instagram|carousel|slides?|social)\b/i.test(text)) return "carousel";
   if (/\b(blogs?|posts?|articles?)\b/i.test(text)) return "blog";
   if (/\b(narratives?)\b/i.test(text)) return "narrative";
   // A preference stated while reviewing one draft still applies to every kind
   // of writing unless it names one; the creator can narrow it.
-  void kind;
   return "all";
 }
 
