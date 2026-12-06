@@ -145,7 +145,7 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
   };
   return (
     <div
-      className={`fixed inset-0 z-40 flex items-end justify-center p-4 sm:items-center ${leaving ? "pointer-events-none" : ""}`}
+      className={`fixed inset-0 z-[55] flex items-end justify-center p-4 sm:items-center ${leaving ? "pointer-events-none" : ""}`}
       role={leaving ? undefined : "dialog"}
       aria-modal={leaving ? undefined : true}
       aria-labelledby="help-title"
