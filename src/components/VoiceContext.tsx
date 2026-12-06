@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, createContext, useContext, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { parseAction } from "@/lib/commands";
 import { feel, justKind, wordsFeel } from "@/lib/companion/mood";
+import { describe as describeFeelings, feelingsNow, noteFeeling } from "@/lib/companion/feelings";
 import { companionPet, companionReact, companionSay, paradeAsk, shapeAsk } from "@/lib/companion/store";
 import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
 import { BACK, FORWARD } from "./PageMotion";
@@ -150,10 +151,19 @@ function SharedVoiceBar({ store }: { store: Store }) {
     const parade = paradeAsk(text);
     if (parade) return companionPet({ type: "parade", all: parade.all });
     // Kind words light him up and harsh ones dim him (his help stays the same). A plain thanks gets a reply.
+    // Asking how he is: he says how he feels (feelings.ts).
+    if (/^(?:hey |so )?(?:how (?:are|r) (?:you|u)(?: feeling| doing)?|how(?:'s| is) it going|are (?:you|u) (?:ok|okay|mad|angry|upset|grumpy|sad|happy)|what(?:'s| is) (?:wrong|up with you))\b/i.test(text.trim())) {
+      companionSay(describeFeelings(feelingsNow()), 3200);
+      return;
+    }
     const felt = wordsFeel(text);
-    if (felt === "neg") feel(-1, 9);
+    if (felt === "neg") {
+      feel(-1, 9);
+      noteFeeling("harsh");
+    }
     if (felt === "pos") {
       feel(1, 5);
+      noteFeeling("kind");
       if (justKind(text)) {
         companionReact("joy");
         companionSay(["Anytime.", "Happy to help.", "Hehe. You're welcome.", "That made my day."][Math.floor(Math.random() * 4)], 2000);
