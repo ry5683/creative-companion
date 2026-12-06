@@ -77,7 +77,9 @@ three modes, chosen in Settings:
 
 - **Lively**: he flies freely around the screen. The motion engine is
   `src/lib/companion/lively.ts`, his pet-like quirks and shapes are in
-  `pet.ts` and `shapes/`, and his mood glow is in `mood.ts`.
+  `pet.ts` and `shapes/`, and his mood glow is in `mood.ts`. With Free
+  spirit on, `spirit.ts` lets him pick a new favorite color every few
+  minutes; the app's accent colors (not text or backgrounds) follow it.
 - **Calm**: he stays in the voice bar at the bottom and reacts in place
   (`src/components/companion/BarCompanion.tsx`).
 - **Quiet**: just the icon, eyes closed.
