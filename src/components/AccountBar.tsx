@@ -62,7 +62,8 @@ export function AccountBar() {
       className="sticky top-0 z-20 border-b border-stone-200 bg-[color-mix(in_srgb,var(--ground)_92%,transparent)] backdrop-blur-md"
       style={{ viewTransitionName: "site-header" }}
     >
-      <div className="flex h-16 items-center gap-1.5 px-[max(clamp(14px,3vw,28px),env(safe-area-inset-left,0px))] text-sm">
+      {/* On wide screens the bar's contents stay near the page instead of drifting to the far edges. */}
+      <div className="mx-auto flex h-16 max-w-[1280px] items-center gap-1.5 px-[max(clamp(14px,3vw,28px),env(safe-area-inset-left,0px))] text-sm">
         <Link href="/" transitionTypes={BACK} aria-label="Creative Companion, home" className="mr-1.5 grid shrink-0 rounded-[10px]">
           <CompanionMark className="h-[30px] w-[30px]" />
         </Link>
