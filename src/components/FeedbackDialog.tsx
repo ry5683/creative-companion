@@ -6,6 +6,7 @@ import { MAX_FEEDBACK_CHARS } from "@/lib/feedback";
 import { Button, GrowingTextarea, inputClass } from "./ui";
 import { useDialogFocus } from "./useDialogFocus";
 import { usePresence } from "./usePresence";
+import { useVisibleArea } from "./useVisibleArea";
 
 /**
  * A short note to the founder from wherever the tester is: what broke, what
@@ -19,6 +20,8 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
   const presence = usePresence(open, 280);
   const box = useRef<HTMLFormElement>(null);
   useDialogFocus(open && presence.mounted, box);
+  // Above the phone keyboard, not under it.
+  const visible = useVisibleArea(presence.mounted);
 
   // Fresh each time it opens; a note that didn't send is kept.
   const [wasOpen, setWasOpen] = useState(open);
@@ -65,6 +68,7 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
   return (
     <div
       className={`fixed inset-0 z-[55] flex items-end justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] sm:items-center ${leaving ? "pointer-events-none" : ""}`}
+      style={visible}
       role={leaving ? undefined : "dialog"}
       aria-modal={leaving ? undefined : true}
       aria-labelledby="feedback-title"
@@ -79,7 +83,7 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
         ref={box}
         tabIndex={-1}
         onSubmit={send}
-        className={`${leaving ? "cc-sink" : "cc-rise"} relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl outline-none bg-surface p-4 shadow-[var(--shadow-float)] sm:p-5`}
+        className={`${leaving ? "cc-sink" : "cc-rise"} relative max-h-full w-full max-w-md overflow-y-auto rounded-2xl outline-none bg-surface p-4 shadow-[var(--shadow-float)] sm:p-5`}
       >
         <h2 id="feedback-title" className="text-base font-semibold text-stone-900">
           Send feedback
