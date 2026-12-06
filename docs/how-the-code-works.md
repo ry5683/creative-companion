@@ -1,0 +1,161 @@
+# How the code works
+
+A guide for someone who has never seen this code. Read the
+[README](../README.md) first for what the app does. This page explains how
+it is built, where each piece lives, and what the code's own words mean.
+
+## The big picture
+
+Creative Companion is one [Next.js](https://nextjs.org) app written in
+TypeScript. It has three layers, and each lives in its own folder:
+
+| Layer | Folder | What it does |
+| --- | --- | --- |
+| Screens | `src/app/*/page.tsx` and `src/components/` | What the photographer sees and clicks. These run in the browser. |
+| API | `src/app/api/` | Small HTTP routes the screens call (for example `POST /api/projects/<id>/generate`). Each route reads the request, calls one function in `src/lib/`, and returns JSON. Routes hold almost no logic of their own. |
+| Logic and data | `src/lib/` | The rules of the app: writing drafts with the AI, saving shoots, learning the photographer's style, checking drafts. Most files here are plain functions with no screen. |
+
+Outside the web app:
+
+| Folder | What it is |
+| --- | --- |
+| `lightroom/` | The Lightroom Classic plugin (Lua). It sends a summary of an editing session and copies of the best photos to the app. See [lightroom-plugin.md](lightroom-plugin.md). |
+| `resolve/` | The DaVinci Resolve script (Python). It sends an edited timeline. See [resolve-script.md](resolve-script.md). |
+| `supabase/migrations/` | The database setup for the hosted version (tables, private file buckets, who may read what). |
+| `scripts/` | Command-line helpers: tester setup, packaging the plugin, adding accounts, building the email templates. |
+| `tests/` | Automated tests, run with `npm test`. Each file is named after the part of the app it checks. |
+| `experiments/` | One-off studies (for example, "does a brand-voice profile improve drafts?"). Not part of the app. |
+| `public/` | Files served as-is: the spell-check dictionary, the Google Fonts index used to match a blog's fonts, email images. |
+| `docs/` | Plans, deployment steps and this guide. |
+
+## What happens when a photographer makes a post
+
+Following one shoot through the code is the quickest way to learn it.
+
+1. **A shoot is created.** From the browser, `src/components/NewShoot.tsx`
+   posts to `src/app/api/projects/route.ts`, which calls `createShoot()` in
+   `src/lib/newShoot.ts`. From Lightroom or Resolve, the plugin sends its
+   editing session to `src/app/api/projects/[id]/lightroom/route.ts`. Either
+   way the shoot is saved by `src/lib/store.ts`.
+2. **Photos are added.** The browser shrinks each photo
+   (`resizeImage()` in `src/lib/client.ts`) and uploads it to
+   `src/app/api/projects/[id]/photos/route.ts`. When hosted, the untouched
+   original goes straight from the browser to storage
+   (`src/lib/uploads.ts`).
+3. **Notes and details.** Typed or spoken notes go to the shoot. Spoken ones
+   are transcribed by `src/lib/voice.ts` through a provider in
+   `src/lib/transcription/`. `src/lib/suggestDetails.ts` offers facts found
+   in the notes ("Venue: Rosewood Barn") as one-tap confirmed details.
+4. **Drafts are written.** `generateDraft()` in `src/lib/service.ts` builds
+   the request with `src/lib/prompts.ts`, adds the photographer's brand
+   voice (`src/lib/brandVoice.ts`) and what was learned about them
+   (`src/lib/learning.ts`), and sends it through an AI provider in
+   `src/lib/ai/`. The "story" (`narrative`) is written first, then the posts
+   from it.
+5. **The draft is checked.** `src/lib/verify.ts` flags names and numbers the
+   photographer never gave. In the browser, the companion reads the draft
+   with `src/lib/companion/checks.ts` and `src/lib/companion/spell.ts` and
+   shows what he found as tips.
+6. **The photographer reviews.** The shoot page
+   (`src/app/projects/[id]/page.tsx`) shows `src/components/Workspace.tsx`,
+   which holds the shoot's state and lays out the review desk from the
+   pieces in `src/components/sections.tsx`. Previews come from
+   `PostPreview.tsx`, `TikTokPreview.tsx` and `site/SitePreview.tsx`.
+7. **Changes and approval.** "Change this" goes to `src/lib/revise.ts`,
+   which rewrites only the parts that were turned down. Every yes, no and
+   comment is logged by `src/lib/learning.ts`, and edits the photographer
+   made become lessons (`src/lib/editLessons.ts`).
+8. **Posting.** Approved posts are listed by `src/lib/approved.ts`. On a
+   phone, `src/lib/shareToApp.ts` copies the caption and opens the share
+   sheet with the photos cropped as previewed.
+
+## The companion
+
+The character is browser-only code in `src/lib/companion/` (logic and
+drawing) and `src/components/companion/` (what puts him on the page). He has
+three modes, chosen in Settings:
+
+- **Lively**: he flies freely around the screen. The motion engine is
+  `src/lib/companion/lively.ts`, his pet-like quirks and shapes are in
+  `pet.ts` and `shapes/`, and his mood glow is in `mood.ts`.
+- **Calm**: he stays in the voice bar at the bottom and reacts in place
+  (`src/components/companion/BarCompanion.tsx`).
+- **Quiet**: just the icon, eyes closed.
+
+Any part of the app talks to him through a small set of calls in
+`src/lib/companion/store.ts` (`companionReact`, `companionSay`, and so on),
+and hands him things to point out with `setTips()` in
+`src/lib/companion/tips.ts`. The rule throughout: his mood changes how he
+moves, never how well or how fast he helps.
+
+## Where data is kept
+
+Everything goes through the `Storage` interface in `src/lib/storage.ts`,
+which names each piece of data by a key such as `projects/<id>.json`.
+
+- **Local:** each key is a file in the `data/` folder.
+- **Hosted:** each key is a row or file in Supabase, scoped to the signed-in
+  person (`src/lib/supabaseStorage.ts`). Row-level security in the database
+  stops one account reading another's data even if the app had a bug.
+
+Small personal settings (the companion's mode, colors, theme) live in the
+browser's `localStorage` under keys that start with `cc-`, and are copied to
+the person's account by `src/lib/prefsSync.ts` so every device matches.
+
+## Security, in one place
+
+- **Sign-in** (hosted only): email links, no passwords (`src/lib/auth.ts`,
+  `src/app/api/auth/`). The Lightroom and Resolve tools sign in with an
+  emailed code (`src/lib/pluginAuth.ts`, `src/app/api/plugin/`).
+- **Who may call the API:** every route is wrapped in `handle()` from
+  `src/lib/http.ts`. It refuses requests sent by other websites and, locally,
+  from anything but this computer. When hosted it also requires a signed-in
+  person and gives the route only that person's storage.
+- **What pages may load:** `src/lib/securityHeaders.ts`.
+- **Fetching other websites** (to match a blog's look) refuses private
+  network addresses: `src/lib/site/fetchSite.ts`.
+- **AI limits** per person when hosted: `src/lib/usage.ts`.
+- **Keys** are read only on the server and never sent to the browser.
+
+## Words the code uses
+
+The code grew from an earlier, wedding-only version, so some names inside
+the code differ from what the screen says. This table maps them.
+
+| In the code | On screen / meaning |
+| --- | --- |
+| `Project` | A **shoot**: one job's photos, notes and drafts. |
+| `Creator` | The person whose voice is learned. Locally the default one is `"studio"`. |
+| `narrative` | The **story** of the shoot, written first. Every post is written from it. |
+| `carousel` | The **social post** (Instagram, Facebook, X and so on): a cover, the photos in order, and the caption. |
+| `blog` | The blog post. |
+| `reel` | The **TikTok**: a 9:16 script of beats (hook, setup, twist, payoff...). `src/lib/beats.ts` describes each beat. |
+| `DraftKind` / `OutputKind` | Which draft: all four kinds / the three the photographer can ask for (not the story). |
+| Confirmed detail | A fact the photographer confirmed. Only these may be stated as fact in a draft. |
+| Context / note | The photographer's own words about the shoot, typed (`manual`) or spoken (`voice`). |
+| Preference / lesson | Something learned about the photographer's style ("no emojis"). |
+| Tone | A style the companion offers to try on a draft ("warmer", "punchier"). `src/lib/tones.ts`. |
+| Tip | One thing the companion noticed, with its fix. |
+| Kit / post kit | Everything a phone needs to post a shoot, reached by a QR code. `src/lib/kit.ts`. |
+| Look | The person's colors, the companion's name and personality, and the app's theme. `src/lib/look.ts`. |
+| Prefs | Settings kept in the person's account so all their devices match. `src/lib/prefs.ts`. |
+| Lively / Calm / Quiet | The companion's three modes (see above). |
+| Free spirit | A setting that lets the companion change shape and color on his own. |
+| Hosted | Running at creative-companion.app with accounts (`CC_STORAGE=supabase`), as opposed to local. |
+| "Prototype v40" (in comments) | The design prototype the redesign was ported from. Version numbers point to where a behavior came from. |
+
+## Conventions
+
+- **Every file starts with a short comment** saying what it is for. Start
+  there when opening a file.
+- **"Pure"** in a comment means the file has no side effects (no network, no
+  storage, no screen), so it runs in both the browser and the server and is
+  easy to test.
+- **"Server only"** means the file must never be imported by a browser
+  component, usually because it reads a secret key.
+- `@/` in an import means `src/`.
+- Errors that are safe to show the person are thrown as `AppError`
+  (`src/lib/errors.ts`). Anything else is logged and shown as a generic
+  error.
+- This uses a newer Next.js than most guides describe. Read
+  `node_modules/next/dist/docs/` before changing how routes or pages work.
