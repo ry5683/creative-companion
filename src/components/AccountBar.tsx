@@ -24,8 +24,14 @@ const NAV = [
   { href: "/settings", label: "Settings", here: (path: string) => path === "/settings" },
 ];
 
-/** The main links; the page you're on is marked once the path is known. Review carries how many shoots are waiting. */
-function NavLinks({ path, waiting }: { path: string | null; waiting: number }) {
+/**
+ * The main links; the page you're on is marked once the path is known. Review
+ * carries how many shoots are waiting. Home is the mark on phones. When the
+ * account menu is there (signed in), Settings (and on the smallest phones,
+ * Approved) are reached from it instead, so the bar isn't crowded: the links
+ * would otherwise run under the buttons.
+ */
+function NavLinks({ path, waiting, menu }: { path: string | null; waiting: number; menu: boolean }) {
   return (
     <>
       {NAV.map((item) => {
@@ -36,7 +42,13 @@ function NavLinks({ path, waiting }: { path: string | null; waiting: number }) {
             href={item.href}
             aria-current={here ? "page" : undefined}
             className={`min-h-10 shrink-0 items-center gap-2 rounded-[10px] px-[9px] text-[14.5px] font-medium min-[561px]:px-3 ${
-              item.href === "/" ? "hidden min-[561px]:inline-flex" : "inline-flex"
+              item.href === "/"
+                ? "hidden min-[561px]:inline-flex"
+                : item.href === "/settings" && menu
+                  ? "hidden min-[481px]:inline-flex"
+                  : item.href === "/approved" && menu
+                    ? "hidden min-[361px]:inline-flex"
+                    : "inline-flex"
             } ${here ? "bg-stone-100 text-stone-900" : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"}`}
           >
             {item.label}
@@ -55,9 +67,9 @@ function NavLinks({ path, waiting }: { path: string | null; waiting: number }) {
   );
 }
 
-function CurrentNavLinks({ ready }: { ready: boolean }) {
+function CurrentNavLinks({ ready, menu }: { ready: boolean; menu: boolean }) {
   const path = usePathname() ?? "/";
-  return <NavLinks path={path} waiting={useWaiting(ready, path)} />;
+  return <NavLinks path={path} waiting={useWaiting(ready, path)} menu={menu} />;
 }
 
 /** Sent when a shoot's posts are approved or unapproved, so the Review count catches up without a page change. */
@@ -136,12 +148,13 @@ export function AccountBar() {
           aria-label="Main"
           className={`flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] ${hosted && !email ? "invisible" : ""}`}
         >
-          <Suspense fallback={<NavLinks path={null} waiting={0} />}>
-            <CurrentNavLinks ready={known && (!hosted || !!email)} />
+          <Suspense fallback={<NavLinks path={null} waiting={0} menu={!!email} />}>
+            <CurrentNavLinks ready={known && (!hosted || !!email)} menu={!!email} />
           </Suspense>
         </nav>
         <div className="flex-1" />
-        <div className="flex min-w-0 items-center gap-1.5">
+        {/* The buttons never shrink: on a narrow phone the links give way, not your account menu. */}
+        <div className="flex shrink-0 items-center gap-1.5">
           {/* The welcome plays once a visit, once someone is signed in (or always, run locally). */}
           {known && (email || !hosted) && <WelcomeOnAppPages />}
           {email && <IdleSignOut />}

@@ -68,6 +68,34 @@ type Path = { x0: number; y0: number; x1: number; y1: number; qx: number; qy: nu
 /** What he must never rest on. The bars count too (see topLimit and dockTop). */
 const SHIELD =
   "img,video,canvas,h1,h2,h3,h4,p,li,dt,dd,label,button,a,input,textarea,select,summary,table,form,[role=dialog],[role=menu],[data-companion-avoid]";
+/**
+ * Text he skips when looking for words to stay off: his own drawings and
+ * bubble, and the two bars (they're kept clear as whole bands in shields()).
+ */
+const NOT_PAGE_TEXT = ".cc-lively-overlay,.cc-bubble,.cc-bubble-tail,.cc-born,[data-voice-dock],[data-top-bar]";
+
+/**
+ * Where every visible piece of text on the page is. SHIELD lists tags, but
+ * plenty of words live in a plain <span> or <div> (the "SATURDAY · 0
+ * WAITING" line, the "2 approved" pill), and he must not sit on those either.
+ */
+function textRects(W: number, H: number): Rect[] {
+  const out: Rect[] = [];
+  const range = document.createRange();
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) =>
+      !node.nodeValue?.trim() || node.parentElement?.closest(NOT_PAGE_TEXT) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+  });
+  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+    range.selectNodeContents(node);
+    const r = range.getBoundingClientRect();
+    // Tiny boxes are screen-reader-only text; the rest must be in the window.
+    if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) continue;
+    out.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+  }
+  return out;
+}
+
 /** What a bubble should rather not cover (the tip's own spot counts most). */
 const IMPORTANT = "main h1,main h2,main img,main video,main textarea,main input,main [data-companion-focus],main [data-guide],[data-companion-avoid]";
 /** What he likes to be near, on any page. */
@@ -764,6 +792,7 @@ export class LivelyEngine {
       if (r.width < 2 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) return;
       out.push(r);
     });
+    out.push(...textRects(W, H));
     const top = this.topLimit();
     out.push({ left: 0, right: W, top: -999, bottom: top - 6 });
     out.push({ left: 0, right: W, top: this.dockTop() - 8, bottom: H + 999 });
@@ -860,7 +889,7 @@ export class LivelyEngine {
       for (const [x, yy, edge] of row) {
         // With something to tell you, he doesn't hide at the edges.
         if (edge && news) continue;
-        if (this.hitsC(x, yy, size, rs, edge ? 0 : TP ? 16 : 10)) continue;
+        if (this.hitsC(x, yy, size, rs, edge ? 4 : TP ? 16 : 10)) continue;
         const cx = x + S / 2;
         const cy = yy + S / 2;
         let sc = Math.random() * 60 - (edge ? (W < 700 ? 10 : 120) : 0);

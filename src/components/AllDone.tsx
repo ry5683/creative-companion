@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { useShownMode } from "@/lib/companion/store";
 import type { Project, ProjectSummary } from "@/lib/types";
@@ -37,9 +37,13 @@ export function AllDone({
   const heading = useRef<HTMLHeadingElement>(null);
   const approved = [project.carousel, project.blog, project.reel].filter((d) => d?.approved).length;
 
-  useEffect(() => {
+  // This screen replaces a long page of posts, so you arrive scrolled far
+  // down. Jump to the top before it paints: a smooth scroll here could be
+  // cut short on phones (the page shrinks under it), leaving the title
+  // hidden under the top bar and the stage for the companion off screen.
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
     heading.current?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
   useEffect(() => {

@@ -43,7 +43,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="min-h-screen text-stone-900 antialiased">
+      <body className="min-h-dvh text-stone-900 antialiased">
         <DockIconLinks />
         <LookPainter />
         {/* It follows the page address, which isn't known while prerendering. */}

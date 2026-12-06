@@ -556,7 +556,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
         role="region"
         aria-label="Save settings"
         data-companion-avoid=""
-        className="sticky bottom-[calc(max(16px,env(safe-area-inset-bottom,0px))+78px)] z-[3] mt-5 flex flex-wrap items-center gap-2 rounded-2xl border border-stone-200 bg-[color-mix(in_srgb,var(--surface-color)_86%,transparent)] py-2 pl-4 pr-2 shadow-[var(--shadow-float)] backdrop-blur-md"
+        className="sticky bottom-[calc(var(--cc-dock-h)+8px)] z-[3] mt-5 flex flex-wrap items-center gap-2 rounded-2xl border border-stone-200 bg-[color-mix(in_srgb,var(--surface-color)_86%,transparent)] py-2 pl-4 pr-2 shadow-[var(--shadow-float)] backdrop-blur-md"
       >
         {saveError && (
           <span role="alert" className="w-full text-sm text-red-700">
