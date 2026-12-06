@@ -6,6 +6,12 @@ import { eyeColorFor, markDefs } from "@/lib/companion/face";
 import { INTRO_END_AT, INTRO_SETTLED_AT, INTRO_TEXT_AT, introFrame } from "@/lib/companion/intro";
 import { announceWelcome, prefersReducedMotion, readProfileName, saveProfileName, shownMode } from "@/lib/companion/store";
 
+/**
+ * The welcome when the app opens, once per visit: the two squares orbit and
+ * meet, the idea pops, he says hello (asking your name the first time). Then
+ * he flies off into the app, or into the bar in Calm and Quiet.
+ */
+
 const SEEN_KEY = "cc-welcomed";
 const f = (n: number) => n.toFixed(1);
 

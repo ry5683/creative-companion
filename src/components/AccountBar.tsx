@@ -17,6 +17,12 @@ import { Welcome } from "./companion/Welcome";
 import { useProfile } from "@/lib/companion/store";
 import type { ProjectSummary } from "@/lib/types";
 
+/**
+ * The top bar on every page: the mark, the main links (with how many shoots are
+ * waiting in Review), Feedback, and the account menu. Also starts the welcome
+ * when the app opens.
+ */
+
 const NAV = [
   { href: "/", label: "Home", here: (path: string) => path === "/" },
   { href: "/review", label: "Review", here: (path: string) => path === "/review" || path.startsWith("/projects/") },

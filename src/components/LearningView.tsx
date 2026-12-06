@@ -14,6 +14,12 @@ import { TeachVoice } from "./TeachVoice";
 import type { ToneView } from "@/lib/tones";
 import type { SaidSample } from "@/lib/types";
 
+/**
+ * The "What I've learned" page: the habits the companion follows (each can be
+ * corrected, confirmed, retired or forgotten), how you sound, the tones he suggests, what you
+ * told him, recent feedback, and, for the founder only, feedback numbers.
+ */
+
 interface Reply {
   creator: Creator;
   preferences: Preference[];

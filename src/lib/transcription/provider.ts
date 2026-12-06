@@ -5,6 +5,12 @@ import { AppError } from "../errors";
 import { isHosted } from "../storage";
 import { metered as meter } from "../usage";
 
+/**
+ * Picks who turns a voice note into text: Whisper on this computer, ElevenLabs
+ * in the cloud (only when allowed), or a placeholder. The rest of the app only
+ * sees the TranscriptionProvider interface below.
+ */
+
 export interface TranscriptionInput {
   bytes: Buffer;
   mimeType: string;

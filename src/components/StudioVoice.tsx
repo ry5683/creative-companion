@@ -8,6 +8,12 @@ import type { BrandVoice, FormatVoice, VoiceProfile, VoiceSample } from "@/lib/t
 import { Badge, Button, Card, Hint, inputClass } from "./ui";
 import { BACK } from "./PageMotion";
 
+/**
+ * The Brand voice page: paste a few pieces you have published, make a profile
+ * of how you write from them, then edit and approve it. Drafts follow the
+ * approved profile.
+ */
+
 interface Reply {
   voice: BrandVoice;
   leaks: string[];

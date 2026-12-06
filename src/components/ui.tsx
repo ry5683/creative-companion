@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 
+/**
+ * Small building blocks shared by every screen: badges, buttons, cards, hints,
+ * a text box that grows as you type, and a segmented switch.
+ */
+
 const TONES = {
   confirmed: "bg-violet-50 text-violet-700 border-violet-200",
   yours: "bg-stone-100 text-stone-800 border-stone-200",
