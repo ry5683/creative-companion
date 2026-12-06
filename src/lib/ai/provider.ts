@@ -23,9 +23,10 @@ export interface AIRequest {
    * "question" is used only by the question experiment, outside the app.
    * "shape" draws the companion a costume (see ../shapeDraw). "names"
    * suggests names for a new shoot and "seen" notes what is in its photos
-   * (see ../newShoot).
+   * (see ../newShoot). "match" compares a new instruction with what was
+   * already learned (see ../meaning).
    */
-  kind: DraftKind | "voice" | "question" | "lesson" | "people" | "suggest" | "shape" | "names" | "seen";
+  kind: DraftKind | "voice" | "question" | "lesson" | "people" | "suggest" | "shape" | "names" | "seen" | "match";
   system: string;
   user: string;
   images: AIImage[];
@@ -39,6 +40,12 @@ export interface AIRequest {
    * ("high" on Claude Sonnet 5.5). Lower is faster and cheaper.
    */
   effort?: "low" | "medium" | "high";
+  /**
+   * "small" runs on the small, fast model (Claude Haiku 5.5 unless
+   * ANTHROPIC_SMALL_MODEL says otherwise), for quick judgments such as
+   * "do these two instructions mean the same thing?". Unset uses the main model.
+   */
+  size?: "small";
   /** Called once with what the request cost, for measuring. */
   onUsage?: (usage: AIUsage) => void;
 }

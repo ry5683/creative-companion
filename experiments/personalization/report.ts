@@ -8,13 +8,19 @@ const list = (items: string[]) => (items.length ? items.join(", ") : "none");
 
 export function report(input: {
   provider: string;
+  /** Word overlap, as matching worked before the meaning check. */
   pairs: PairScore;
+  /** The meaning check with the real model, or null with the placeholder writer. */
+  meaning: PairScore | null;
   scopes: ScopeScore;
+  heldOut: ScopeScore;
   journeys: JourneyScore[];
   voices: VoiceScore[] | null;
   calls: CallLog[];
 }): string {
-  const { pairs, scopes, journeys, voices, calls } = input;
+  const { pairs, meaning, scopes, heldOut, journeys, voices, calls } = input;
+  const both = (f: (p: PairScore) => { hit: number; of: number }) =>
+    `${pct(f(pairs).hit, f(pairs).of)} | ${meaning ? pct(f(meaning).hit, f(meaning).of) : "needs an AI key"}`;
   const sum = (f: (j: JourneyScore) => number) => journeys.reduce((n, j) => n + f(j), 0);
   const lines = [
     "# Personalization study",
@@ -23,12 +29,16 @@ export function report(input: {
     "",
     "## Matching and filing (labeled examples)",
     "",
-    "| Measure | Result |",
+    "| Measure | Shared words | Meaning check |",
+    "| --- | --- | --- |",
+    `| Paraphrases kept as one preference | ${both((p) => p.paraphrasesMerged)} |`,
+    `| Unrelated or conflicting pairs wrongly merged | ${both((p) => p.wrongMerges)} |`,
+    `| Contradictions flagged | ${both((p) => p.conflictsCaught)} |`,
+    "",
+    "| Filing (draft, shoot, fact, forever) | Right |",
     "| --- | --- |",
-    `| Paraphrases kept as one preference | ${pct(pairs.paraphrasesMerged.hit, pairs.paraphrasesMerged.of)} |`,
-    `| Unrelated or conflicting pairs wrongly merged | ${pct(pairs.wrongMerges.hit, pairs.wrongMerges.of)} |`,
-    `| Contradictions flagged | ${pct(pairs.conflictsCaught.hit, pairs.conflictsCaught.of)} |`,
-    `| Feedback filed in the right place (draft, shoot, fact, forever) | ${pct(scopes.right, scopes.of)} |`,
+    `| Labeled comments (used to tune the rules) | ${pct(scopes.right, scopes.of)} |`,
+    `| Held-out comments (never used to tune) | ${pct(heldOut.right, heldOut.of)} |`,
     "",
     "## Four-shoot journeys",
     "",
@@ -78,8 +88,8 @@ export function report(input: {
     lines.push("");
   }
   lines.push("## Misses, for whoever improves them", "", "Pairs:", "");
-  lines.push(...pairs.misses.map((m) => `- "${m.a}" / "${m.b}": expected ${m.expected}, got ${m.got}`), "", "Filing:", "");
-  lines.push(...scopes.misses.map((m) => `- "${m.text}": expected ${m.expected}, got ${m.got}`), "");
+  lines.push(...(meaning ?? pairs).misses.map((m) => `- "${m.a}" / "${m.b}": expected ${m.expected}, got ${m.got}`), "", "Filing:", "");
+  lines.push(...[...scopes.misses, ...heldOut.misses].map((m) => `- "${m.text}": expected ${m.expected}, got ${m.got}`), "");
   return lines.join("\n");
 }
 

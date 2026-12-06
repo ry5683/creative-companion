@@ -473,6 +473,11 @@ export interface Preference {
   strength: "tentative" | "established";
   /** "review" means later feedback disagreed with an explicit preference. */
   status: "active" | "review" | "retired";
+  /**
+   * Earlier preferences this one contradicts, found when it was saved. Until
+   * the creator says which wins, this one applies and those are held back.
+   */
+  conflictsWith?: string[];
   evidence: PreferenceEvidence[];
   createdAt: string;
   updatedAt: string;

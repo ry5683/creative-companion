@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import { activeMarks, listComponents } from "@/lib/components";
-import { suggestScope } from "@/lib/scope";
+import { suggestScope, targetFrom } from "@/lib/scope";
 import type { DraftKind, FeedbackScope, Preference, PreferenceTarget, Project } from "@/lib/types";
 import { Button, GrowingTextarea, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
@@ -52,6 +52,16 @@ function withText(lesson: Lesson, text: string, kind: DraftKind): Lesson {
   if (lesson.chosen) return { ...lesson, text };
   const guess = suggestScope(text, kind);
   return { ...lesson, text, scope: guess.scope, appliesTo: guess.appliesTo };
+}
+
+/**
+ * The creator picks where a note belongs. Switching a one-off fix to "every
+ * shoot" also widens it from the draft it was said on to the writing its
+ * words name (all writing unless they name one), as if guessed that way.
+ */
+function withScope(lesson: Lesson, scope: FeedbackScope): Lesson {
+  const widen = scope === "creator" && lesson.scope !== "creator";
+  return { ...lesson, scope, chosen: true, ...(widen ? { appliesTo: targetFrom(lesson.text) } : {}) };
 }
 
 function LessonEditor({
@@ -110,7 +120,7 @@ function LessonEditor({
             className="min-h-11 rounded-lg border border-stone-300 bg-surface px-2 text-sm sm:min-h-8"
             aria-label="Where this applies"
             value={lesson.scope}
-            onChange={(event) => onChange({ ...lesson, scope: event.target.value as FeedbackScope, chosen: true })}
+            onChange={(event) => onChange(withScope(lesson, event.target.value as FeedbackScope))}
           >
             {SCOPES.map((s) => (
               <option key={s.value} value={s.value}>
@@ -227,8 +237,10 @@ export function FeedbackPanel({
     setNotice(
       learned
         ? learned.origin === "inferred"
-          ? `You have asked for this on another shoot too, so it is now a tentative preference: “${learned.text}”. Confirm or forget it on the learning page.`
-          : `Remembered for future shoots: “${learned.text}”.`
+          ? `You have asked for this on another shoot too, so it is now a tentative preference: “${learned.text}”. Confirm or forget it on the Teach me page.`
+          : learned.conflictsWith?.length
+            ? `Remembered: “${learned.text}”. It disagrees with an earlier habit, so I'll follow this one for now. Pick which wins on the Teach me page.`
+            : `Remembered for future shoots: “${learned.text}”.`
         : null,
     );
   }

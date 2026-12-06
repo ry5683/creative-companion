@@ -55,21 +55,36 @@ const KIND_NOUN: Record<FeedbackEvent["kind"], string> = {
   question: "question",
 };
 
-/** Where a habit stands, as the prototype's pill and line under it. */
-function habitState(p: Preference): { pill: string; tone: string; why: string } {
+/** Where a habit stands, as the prototype's pill and line under it. `heldBy` is a newer habit that disagrees with it. */
+function habitState(p: Preference, heldBy?: Preference): { pill: string; tone: string; why: string } {
   if (p.status === "retired") return { pill: "", tone: "", why: "Turned off. I won't do this." };
+  if (heldBy) return { pill: "Paused", tone: "rest", why: "A newer habit disagrees, so I'm following that one for now." };
   if (p.status === "review") return { pill: "Check this", tone: "rest", why: "Later notes disagreed with this." };
   if (p.origin === "explicit") return { pill: "Settled", tone: "ok", why: "You told me." };
   if (p.strength === "tentative") return { pill: "Trying", tone: "", why: "Trying this out. Noticed from your notes." };
   return { pill: "Settled", tone: "ok", why: "Noticed on more than one shoot." };
 }
 
-/** One habit: what it is, where it stands, Undo, and Edit for the wording, where it applies and where it came from. */
-function HabitRow({ preference, onChange }: { preference: Preference; onChange: (body: Record<string, unknown> | null) => Promise<void> }) {
+/**
+ * One habit: what it is, where it stands, Undo, and Edit for the wording,
+ * where it applies and where it came from. When it disagrees with earlier
+ * habits (`against`), it asks which one wins; nothing changes until you answer.
+ */
+function HabitRow({
+  preference,
+  against = [],
+  heldBy,
+  onChange,
+}: {
+  preference: Preference;
+  against?: Preference[];
+  heldBy?: Preference;
+  onChange: (body: Record<string, unknown> | null) => Promise<void>;
+}) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(preference.text);
   const off = preference.status === "retired";
-  const state = habitState(preference);
+  const state = habitState(preference, heldBy);
   return (
     <div className={`cc-vrow${off ? " cc-vrow-off" : ""}`}>
       <div>
@@ -88,6 +103,22 @@ function HabitRow({ preference, onChange }: { preference: Preference; onChange: 
           {off ? "Turn back on" : "Undo"}
         </button>
       </span>
+      {!off && against.length > 0 && (
+        <div className="cc-rise col-span-full grid gap-2 text-sm" role="group" aria-label="Which habit wins?">
+          <span>
+            This disagrees with {against.map((o) => `“${o.text}”`).join(" and ")}. Which one should I follow?
+          </span>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" onClick={() => void onChange({ resolve: "this" })}>
+              This one
+            </Button>
+            <Button onClick={() => void onChange({ resolve: "other" })}>{against.length > 1 ? "The earlier ones" : "The earlier one"}</Button>
+            <Button variant="quiet" onClick={() => void onChange({ resolve: "both" })}>
+              Both, for different posts
+            </Button>
+          </div>
+        </div>
+      )}
       {editing && (
         <div className="cc-rise col-span-full grid gap-2">
           <textarea className={`${inputClass} min-h-12`} aria-label="Habit" value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} />
@@ -403,7 +434,13 @@ export function TeachMe() {
           ) : (
             <div className="cc-rise">
               {habits.map((p) => (
-                <HabitRow key={`${p.id}:${p.updatedAt}`} preference={p} onChange={(body) => change(p.id, body)} />
+                <HabitRow
+                  key={`${p.id}:${p.updatedAt}`}
+                  preference={p}
+                  against={habits.filter((o) => o.status !== "retired" && p.conflictsWith?.includes(o.id))}
+                  heldBy={habits.find((o) => o.status === "active" && o.conflictsWith?.includes(p.id))}
+                  onChange={(body) => change(p.id, body)}
+                />
               ))}
             </div>
           )}

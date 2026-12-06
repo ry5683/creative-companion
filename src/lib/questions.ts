@@ -4,7 +4,8 @@ import { AppError, badRequest, notFound } from "./errors";
 import { logEvent } from "./learning";
 import { buildContext } from "./prompts";
 import { loadImages } from "./service";
-import { getProject, updateProject } from "./store";
+import { creatorOf } from "./creators";
+import { getProject, listProjects, updateProject } from "./store";
 import type { CompanionQuestion, ContextSource, Project } from "./types";
 
 /**
@@ -25,10 +26,19 @@ Rules you must follow:
 6. One or two short sentences that can be answered in one or two sentences. No lists, no multi-part questions.
 7. Reply with a single JSON object exactly matching the format requested, and nothing else.`;
 
-export function buildQuestionPrompt(project: Project): string {
+/**
+ * The question request. `known` lists facts confirmed on this creator's
+ * earlier shoots at the same place (see knownFromEarlierShoots), so the
+ * companion doesn't ask again what it was already told there.
+ */
+export function buildQuestionPrompt(project: Project, known: string[] = []): string {
   const asked = (project.questions ?? []).map((q) => `- ${q.question}`);
   return `${buildContext(project)}
-${asked.length ? `\nALREADY ASKED (do not ask these again or ask the same thing in other words)\n${asked.join("\n")}\n` : ""}
+${asked.length ? `\nALREADY ASKED (do not ask these again or ask the same thing in other words)\n${asked.join("\n")}\n` : ""}${
+    known.length
+      ? `\nALREADY KNOWN FROM EARLIER SHOOTS AT THIS PLACE (do not ask about these; they are not facts about this shoot unless the notes say so)\n${known.map((k) => `- ${k}`).join("\n")}\n`
+      : ""
+  }
 TASK
 Ask the one question that would most improve the writing about this shoot.
 
@@ -74,12 +84,52 @@ export function parseQuestion(project: Project, raw: string): Question {
   };
 }
 
+const MAX_KNOWN = 12;
+/** The detail that names where a shoot happened. */
+const PLACE_LABEL = /^\s*(venue|location|place)\s*$/i;
+
+/** Where a shoot happened, from its confirmed details, lowercased for comparing. Empty when no detail says. */
+function placeOf(project: Pick<Project, "details">): string {
+  return project.details.find((d) => PLACE_LABEL.test(d.label))?.value.trim().toLowerCase() ?? "";
+}
+
+/**
+ * Facts the creator confirmed on their earlier shoots at the same place as
+ * this one ("Fern Hollow only allows photos in the orchard after 5 pm"),
+ * newest first. Only this creator's shoots are read.
+ */
+export async function knownFromEarlierShoots(project: Project): Promise<string[]> {
+  const place = placeOf(project);
+  if (!place) return [];
+  const creatorId = creatorOf(project);
+  const known: string[] = [];
+  const others = (await listProjects())
+    .filter((s) => s.id !== project.id && s.creatorId === creatorId)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  for (const summary of others) {
+    let other: Project;
+    try {
+      other = await getProject(summary.id);
+    } catch {
+      continue; // Deleted while reading.
+    }
+    if (placeOf(other) !== place) continue;
+    for (const detail of other.details) {
+      if (PLACE_LABEL.test(detail.label) || !detail.value.trim()) continue;
+      const line = `${detail.label}: ${detail.value}`.replace(/\s+/g, " ").slice(0, 300);
+      if (!known.includes(line)) known.push(line);
+      if (known.length >= MAX_KNOWN) return known;
+    }
+  }
+  return known;
+}
+
 export async function askQuestion(project: Project, provider: AIProvider): Promise<Question> {
   if (project.photos.length === 0) throw new Error("This project has no photos to ask about.");
   const raw = await provider.complete({
     kind: "question",
     system: QUESTION_SYSTEM,
-    user: buildQuestionPrompt(project),
+    user: buildQuestionPrompt(project, await knownFromEarlierShoots(project)),
     images: await loadImages(project),
     project,
   });
