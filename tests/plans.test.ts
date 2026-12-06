@@ -136,3 +136,49 @@ describe("reading Stripe", () => {
     expect(() => readWebhook(payload, null)).toThrow(/Missing/);
   });
 });
+
+describe("the plan in the browser", () => {
+  const base = {
+    plan: "free",
+    source: "free",
+    paidPlan: "free",
+    status: "none",
+    interval: null,
+    periodEnd: null,
+    cancelAtPeriodEnd: false,
+    trialEndsAt: null,
+    hasBilling: false,
+    shootsUsed: 0,
+    shootsLimit: 3,
+    nextShootFreesAt: null,
+    aiUsedToday: 0,
+    aiLimit: 25,
+    clientVoices: 0,
+    billingOn: true,
+  } as const;
+  const now = Date.parse("2026-12-06T12:00:00Z");
+
+  it("turns a plan refusal into the next plan up, and nothing else into an upgrade", async () => {
+    const { upgradeAskFor } = await import("@/lib/planClient");
+    expect(upgradeAskFor("NEEDS_STUDIO", "Review links…", "creator")).toEqual({ plan: "studio", message: "Review links…" });
+    expect(upgradeAskFor("SHOOT_LIMIT", "All 3", "free")).toMatchObject({ plan: "creator" });
+    expect(upgradeAskFor("SHOOT_LIMIT", "All 30", "creator")).toMatchObject({ plan: "studio" });
+    expect(upgradeAskFor("SHOOT_LIMIT", "Fair use", "studio")).toBeNull();
+    expect(upgradeAskFor("AI_DAILY_LIMIT", "x", "free")).toBeNull();
+  });
+
+  it("says where the plan stands in one line", async () => {
+    const { planStatusLine } = await import("@/lib/planClient");
+    expect(planStatusLine({ ...base, plan: "studio", source: "trial", trialEndsAt: "2026-12-15T12:00:00Z" }, now)).toMatch(
+      /^Studio free for 9 more days\. After that you're on Free/,
+    );
+    expect(planStatusLine({ ...base, plan: "creator", source: "paid", paidPlan: "creator", status: "active", interval: "year", periodEnd: "2027-01-06T00:00:00Z" }, now)).toMatch(
+      /^Billed yearly\. Renews Jan [56]\.$/,
+    );
+    expect(planStatusLine({ ...base, plan: "creator", source: "paid", paidPlan: "creator", status: "active", cancelAtPeriodEnd: true, periodEnd: "2027-01-06T12:00:00Z" }, now)).toMatch(
+      /^Ends Jan 6, then you're on Free/,
+    );
+    expect(planStatusLine({ ...base, plan: "creator", source: "paid", paidPlan: "creator", status: "past_due" }, now)).toMatch(/didn't go through/);
+    expect(planStatusLine(base, now)).toMatch(/^Free forever/);
+  });
+});

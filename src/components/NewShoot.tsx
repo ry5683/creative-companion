@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState, type DragEvent } from "react"
 import { ApiError, api, jsonRequest, resizeImage } from "@/lib/client";
 import { bornSoon } from "@/lib/companion/born";
 import { companionHold, companionReact, companionSay } from "@/lib/companion/store";
+import { askUpgrade, planChanged, usePlan } from "@/lib/planClient";
+import { PLANS, planForOutput } from "@/lib/plans";
 import { dayName, namesFromNote } from "@/lib/shootNames";
 import { OUTPUT_KINDS, type NoteTranscription, type OutputKind, type Project } from "@/lib/types";
 import { BACK, FORWARD } from "./PageMotion";
@@ -86,6 +88,10 @@ export function NewShoot() {
   const [mine, setMine] = useState(true);
   const [client, setClient] = useState("");
   const [make, setMake] = useState<OutputKind[]>(["carousel", "blog"]);
+  const plan = usePlan();
+  /** Kinds of post the plan can make. Until the plan is known, everything shows as open; the server checks anyway. */
+  const canMake = (kind: OutputKind) => !plan || PLANS[plan.plan].outputs.includes(kind);
+  const shootsLeft = plan && plan.plan !== "studio" ? Math.max(0, plan.shootsLimit - plan.shootsUsed) : null;
   const [note, setNote] = useState("");
   // A spoken note keeps what the transcriber heard, as on the shoot page; typing over it after makes it typed.
   const [spoken, setSpoken] = useState<{ text: string; transcription: NoteTranscription } | null>(null);
@@ -287,6 +293,11 @@ export function NewShoot() {
   }
 
   function toggle(kind: OutputKind) {
+    if (!canMake(kind)) {
+      const needs = planForOutput(kind);
+      if (needs !== "free") askUpgrade({ plan: needs, message: "Blog posts and TikTok scripts come with Creator." });
+      return;
+    }
     setMake((list) => (list.includes(kind) ? list.filter((k) => k !== kind) : OUTPUT_KINDS.filter((k) => k === kind || list.includes(k))));
     setError(null);
   }
@@ -300,7 +311,7 @@ export function NewShoot() {
         ? "Add at least one photo."
         : opening > 0
           ? "Wait a moment: some photos are still opening."
-          : make.length === 0
+          : make.filter(canMake).length === 0
             ? "Pick at least one thing to make."
             : !mine && !who
               ? "Who's the client?"
@@ -326,7 +337,7 @@ export function NewShoot() {
             name: chosen,
             creatorId: savedCreator(),
             client: mine ? "" : who,
-            make,
+            make: make.filter(canMake),
             note: text
               ? spoken && spoken.text === text
                 ? { text, source: "voice", transcription: spoken.transcription }
@@ -335,6 +346,8 @@ export function NewShoot() {
           }),
         );
         made.current = { project, added: new Map() };
+        // One of this month's shoots is used: the counts elsewhere read it again.
+        planChanged();
         setIsMade(true);
       }
       const shoot = made.current;
@@ -408,7 +421,7 @@ export function NewShoot() {
 
   const suggestion = names.list[names.at];
   const others = names.list.filter((_, i) => i !== names.at);
-  const count = make.length;
+  const count = make.filter(canMake).length;
 
   return (
     <div onDrop={onDrop} onDragOver={onDragOver} onDragLeave={() => setOver(false)}>
@@ -420,6 +433,29 @@ export function NewShoot() {
         Add photos and tell him what to make. He writes the drafts in your voice, and nothing posts until you approve
         it.
       </p>
+      {shootsLeft !== null && plan && (
+        <p className="mt-2 text-sm text-stone-600">
+          {shootsLeft === 0 ? (
+            <>
+              That&apos;s all {plan.shootsLimit} shoots for this month on {PLANS[plan.plan].name}.{" "}
+              <button
+                type="button"
+                className="font-medium text-stone-900 underline underline-offset-2"
+                onClick={() =>
+                  askUpgrade({
+                    plan: plan.plan === "free" ? "creator" : "studio",
+                    message: plan.plan === "free" ? "Creator gives you 30 shoots a month." : "Studio gives you unlimited shoots.",
+                  })
+                }
+              >
+                See what&apos;s next
+              </button>
+            </>
+          ) : (
+            `${shootsLeft} of ${plan.shootsLimit} shoots left this month on ${PLANS[plan.plan].name}.`
+          )}
+        </p>
+      )}
 
       <div className="mt-8 grid items-start gap-4 md:grid-cols-2">
         <section aria-labelledby="ns-photos" data-guide="new-photos" className="glass space-y-4 rounded-2xl p-4 sm:p-5">
@@ -627,14 +663,15 @@ export function NewShoot() {
             </span>
             <div role="group" aria-labelledby="ns-make" className="flex flex-wrap gap-2">
               {MAKE.map((m) => {
-                const on = make.includes(m.kind);
+                const open = canMake(m.kind);
+                const on = open && make.includes(m.kind);
                 return (
                   <button
                     key={m.kind}
                     type="button"
                     disabled={locked}
                     aria-pressed={on}
-                    title={m.hint}
+                    title={open ? m.hint : `${m.hint}. Comes with ${PLANS[planForOutput(m.kind)].name}.`}
                     onClick={() => toggle(m.kind)}
                     className={`min-h-9 rounded-full border px-3.5 text-sm font-medium transition-colors ${
                       on
@@ -643,6 +680,11 @@ export function NewShoot() {
                     }`}
                   >
                     {m.label}
+                    {!open && (
+                      <span className="ml-1.5 rounded-full bg-stone-100 px-1.5 py-0.5 text-[11px] font-semibold text-stone-600">
+                        {PLANS[planForOutput(m.kind)].name}
+                      </span>
+                    )}
                   </button>
                 );
               })}

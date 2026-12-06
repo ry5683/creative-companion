@@ -23,7 +23,9 @@ import { readThemeChoice, saveThemeChoice, type ThemeChoice } from "@/lib/theme"
 import { setTalkBack, useTalkBack } from "@/lib/talkBack";
 import type { ProjectSummary } from "@/lib/types";
 import { CompanionMark } from "./icons";
+import { useHosted } from "@/lib/useHosted";
 import { MyWords } from "./companion/MyWords";
+import { PlanSection } from "./PlanSection";
 import { WebsiteRow } from "./site/WebsiteRow";
 import { Seg } from "./ui";
 
@@ -166,6 +168,7 @@ export function SettingsView() {
 function SettingsForm({ initial }: { initial: Snap }) {
   const router = useRouter();
   const talkBack = useTalkBack();
+  const hosted = useHosted();
   const [saved, setSavedState] = useState<Snap>(initial);
   const [draft, setDraftState] = useState<Snap>(initial);
   const [slot, setSlot] = useState<"you" | "comp">("comp");
@@ -551,6 +554,9 @@ function SettingsForm({ initial }: { initial: Snap }) {
               <MyWords field={field} hint={hint} smallBtn={smallBtn} />
             </Row>
           </Group>
+
+          {/* Plans exist only online. Not part of Save: plan changes happen at Stripe. */}
+          {hosted && <PlanSection />}
         </div>
       </div>
 
