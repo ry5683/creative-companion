@@ -323,8 +323,7 @@ export class Pet {
     const h = new Date().getHours();
     if (path === "/") add(h < 11 && h >= 5 ? ["latte", "croissant"] : h >= 18 || h < 5 ? ["moon", "lantern"] : ["sunhat", "latte"]);
     else if (path.startsWith("/approved")) add(["trophy", "medal"]);
-    else if (path.startsWith("/studio")) add(["microphone", "books"]);
-    else if (path.startsWith("/learning")) add(["books", "lightbulb"]);
+    else if (path.startsWith("/learning")) add(["microphone", "books", "lightbulb"]);
     else if (path.startsWith("/projects/")) {
       // What's in the photo on screen (once shoots carry those tags), then the drafts' own words, then one per kind of post.
       for (const el of document.querySelectorAll<HTMLElement>("[data-companion-seen]")) if (onScreen(el)) add((el.dataset.companionSeen ?? "").split(",").map((n) => S.shapeKey(n)));

@@ -1,18 +1,11 @@
-import { Suspense } from "react";
-import { StudioVoice } from "@/components/StudioVoice";
-import { PageMotion } from "@/components/PageMotion";
+import { redirect } from "next/navigation";
 
-/** Brand voice: samples of your published writing and the profile made from them. */
-export default function StudioPage() {
-  return (
-    <PageMotion>
-      <main className="cc-main">
-        <div className="mx-auto max-w-3xl">
-          <Suspense fallback={<p className="cc-sub">Loading…</p>}>
-            <StudioVoice />
-          </Suspense>
-        </div>
-      </main>
-    </PageMotion>
-  );
+/**
+ * Brand voice used to be its own page. Its samples and profile now live on
+ * Teach me (/learning), so old links land on the samples there.
+ */
+export default async function StudioPage({ searchParams }: { searchParams: Promise<{ creator?: string | string[] }> }) {
+  const { creator } = await searchParams;
+  const id = typeof creator === "string" && creator ? creator : null;
+  redirect(id ? `/learning?creator=${encodeURIComponent(id)}#samples` : "/learning#samples");
 }

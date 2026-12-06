@@ -237,8 +237,7 @@ export function ProjectList() {
             </select>
           </>
         )}
-        <LinkButton href={`/studio?creator=${creatorId}`} transitionTypes={FORWARD}>Brand voice</LinkButton>
-        <LinkButton href={`/learning?creator=${creatorId}`} transitionTypes={FORWARD}>What I&apos;ve learned</LinkButton>
+        <LinkButton href={`/learning?creator=${creatorId}`} transitionTypes={FORWARD}>Teach me</LinkButton>
         {testingTools && creatorId !== "studio" && (
           <Button variant="quiet" onClick={() => void removeCreator()}>
             Delete this creator

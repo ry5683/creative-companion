@@ -100,8 +100,9 @@ const TOPICS: Topic[] = [
     title: "Teach it your style",
     body: (
       <p>
-        In the account menu, Brand voice is where you show it how you write. What it has learned lists what it has picked up from
-        your notes, and you can change or remove anything there.
+        Teach me, in the account menu, is the one place to show it how you write. Paste a few posts you&apos;re proud of, or tap
+        Talk to me and just talk. The habits it has picked up from your edits are listed there too, and you can add, change or
+        remove any of them.
       </p>
     ),
   },

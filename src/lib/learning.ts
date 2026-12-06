@@ -393,6 +393,41 @@ export async function editPreference(creatorId: string, id: string, patch: Prefe
 }
 
 /**
+ * Adds a habit you wrote yourself on the Teach me page ("Always name the
+ * venue"). It is yours from the start, so it is settled at once. Writing one
+ * that already exists confirms that one instead of making a copy.
+ */
+export async function addPreference(creatorId: string, textIn: unknown, appliesToIn: unknown): Promise<Preference> {
+  await getCreator(creatorId);
+  const text = typeof textIn === "string" ? textIn.trim().slice(0, MAX_TEXT) : "";
+  if (!text) throw badRequest("Write the habit first.");
+  const appliesTo = TARGETS.find((t) => t === appliesToIn) ?? "all";
+  return updateLearning(creatorId, (learning) => {
+    const at = new Date().toISOString();
+    const stated: PreferenceEvidence = { eventId: "", at, projectId: "", type: "stated", text: "Added by you." };
+    const same = learning.preferences.find((p) => p.text.toLowerCase() === text.toLowerCase() && p.appliesTo === appliesTo);
+    if (same) {
+      Object.assign(same, { origin: "explicit", strength: "established", status: "active", updatedAt: at });
+      same.evidence.push(stated);
+      return same;
+    }
+    const preference: Preference = {
+      id: randomUUID(),
+      text,
+      appliesTo,
+      origin: "explicit",
+      strength: "established",
+      status: "active",
+      evidence: [stated],
+      createdAt: at,
+      updatedAt: at,
+    };
+    learning.preferences.push(preference);
+    return preference;
+  });
+}
+
+/**
  * Forgets a preference completely: it is deleted, and the feedback that
  * taught it has its text erased so it cannot be inferred again.
  */

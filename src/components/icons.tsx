@@ -275,15 +275,6 @@ export function LearnIcon({ className = "h-4 w-4" }: IconProps) {
   );
 }
 
-/** Brand voice. */
-export function BrandVoiceIcon({ className = "h-4 w-4" }: IconProps) {
-  return (
-    <svg {...base} className={className}>
-      <path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" />
-    </svg>
-  );
-}
-
 /** Privacy. */
 export function PrivacyIcon({ className = "h-4 w-4" }: IconProps) {
   return (
