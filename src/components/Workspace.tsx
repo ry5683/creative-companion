@@ -32,6 +32,8 @@ import { SuggestionsLog, useSuggestionCount } from "./companion/SuggestionsLog";
 import { TipMarksContext } from "./companion/TipMarks";
 import { bornSoon, bornWatch } from "@/lib/companion/born";
 import { photoSwatches, setShootLook } from "@/lib/look";
+import { usePlan } from "@/lib/planClient";
+import { PLANS } from "@/lib/plans";
 import { draftSpot, draftTipSource, holdApproval, useDraftTips, warnTipSource } from "./companion/useDraftTips";
 import { toneTipSource, useToneTips } from "./companion/useToneTips";
 import { useSeenTags } from "./companion/useSeenTags";
@@ -577,11 +579,14 @@ export function Workspace() {
   );
 
   const [writingPosts, setWritingPosts] = useState(false);
+  const plan = usePlan();
   const writePosts = useCallback(async () => {
     setWritingPosts(true);
     try {
       // What was asked for when the shoot was made (New shoot), otherwise the social post and blog post.
+      // Kinds the plan doesn't make (a shoot from the trial, now on Free) are left for the photographer to unlock.
       for (const kind of postsToWrite(latest.current)) {
+        if (plan && !PLANS[plan.plan].outputs.includes(kind)) continue;
         const current = latest.current;
         if (!current || current[kind]) continue;
         if (kind !== "blog" && current.photos.length === 0) continue;
@@ -590,7 +595,7 @@ export function Workspace() {
     } finally {
       setWritingPosts(false);
     }
-  }, [generate]);
+  }, [generate, plan]);
 
   // When a Lightroom or Resolve session has ended and there is something to
   // write from, the posts write themselves: no button to press. Once per visit.

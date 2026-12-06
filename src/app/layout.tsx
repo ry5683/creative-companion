@@ -7,6 +7,7 @@ import { LookPainter } from "@/components/LookPainter";
 import { SpiritColors } from "@/components/companion/SpiritColors";
 import { PrefsSync } from "@/components/PrefsSync";
 import { Walkthrough } from "@/components/Walkthrough";
+import { UpgradeSheet } from "@/components/UpgradeSheet";
 import { VoiceProvider } from "@/components/VoiceContext";
 import { isHosted } from "@/lib/storage";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -62,6 +63,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           {/* Hosted, the account bar shows it once someone is signed in. */}
           {!hosted && <Walkthrough />}
           {children}
+          {/* Plans exist only online; the local app is never refused for its plan. */}
+          {hosted && <UpgradeSheet />}
           </VoiceProvider>
         </HostedProvider>
       </body>

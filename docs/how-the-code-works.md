@@ -58,8 +58,11 @@ server checks them in `src/lib/billing/plan.ts` (`requireFeature()`,
 `countNewShoot()`), and the counted allowances live in the database
 (`plan_limits`). Payments go through Stripe (`src/lib/billing/stripe.ts`
 and `account.ts`, routes under `src/app/api/billing/`). The companion is
-never behind a plan. Details and the Stripe setup are in
-[plans-and-billing.md](plans-and-billing.md).
+never behind a plan. In the browser, `src/lib/planClient.ts` reads the
+plan (`usePlan()`); Settings shows it in `PlanSection.tsx`, and whenever
+the server refuses something for the plan, `UpgradeSheet.tsx` opens by
+itself with one button to the next plan. Details and the Stripe setup are
+in [plans-and-billing.md](plans-and-billing.md).
 
 ## Getting around the app
 

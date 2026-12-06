@@ -14,6 +14,15 @@ export class ApiError extends Error {
 }
 
 /**
+ * Fired when the server refuses something because of the person's plan
+ * (codes NEEDS_CREATOR, NEEDS_STUDIO, SHOOT_LIMIT). The upgrade sheet
+ * listens for it (components/UpgradeSheet.tsx), so every screen gets the
+ * same friendly answer without handling it itself. Detail: `{ code, message }`.
+ */
+export const PLAN_REFUSED_EVENT = "cc:plan-refused";
+const PLAN_CODES = new Set(["NEEDS_CREATOR", "NEEDS_STUDIO", "SHOOT_LIMIT"]);
+
+/**
  * Calls one of the app's API routes and returns its JSON. Every failure becomes an ApiError with a readable message.
  * When hosted and the sign-in has ended, it also sends the person to the sign-in page.
  */
@@ -45,6 +54,9 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     if (response.status === 401 && ended && window.location.pathname !== "/sign-in") {
       // A full page load on purpose, so nothing from the ended session stays in memory.
       window.location.href = error?.code === "SIGNED_OUT_IDLE" ? "/sign-in?reason=idle" : "/sign-in";
+    }
+    if (error?.code && PLAN_CODES.has(error.code)) {
+      window.dispatchEvent(new CustomEvent(PLAN_REFUSED_EVENT, { detail: { code: error.code, message: error.message ?? "" } }));
     }
     throw new ApiError(
       response.status,

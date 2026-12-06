@@ -1,7 +1,8 @@
 "use client";
 
 import { ViewTransition, addTransitionType, createContext, startTransition, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { api, jsonRequest } from "@/lib/client";
+import { ApiError, api, jsonRequest } from "@/lib/client";
+import { askUpgrade } from "@/lib/planClient";
 import { notePlatforms } from "@/lib/companion/readContext";
 import { PLATFORMS, PLATFORM_RULES, foldCaption, platformWarnings, type Platform } from "@/lib/platforms";
 import type { PhotoFocus } from "@/lib/types";
@@ -64,6 +65,8 @@ export function PostPreview({
   onPlatform?: (platform: Platform) => void;
 }) {
   const [platforms, setPlatforms] = useState<Platform[] | null>(null);
+  /** How many platforms the plan previews at once; null for all. */
+  const [limit, setLimit] = useState<number | null>(null);
   const [active, setActive] = useState<Platform>("instagram");
   const [saveError, setSaveError] = useState<string | null>(null);
   /** The platform choice is saved and rarely changes, so it stays folded away until asked for. */
@@ -73,9 +76,10 @@ export function PostPreview({
 
   useEffect(() => {
     let cancelled = false;
-    api<{ settings: { platforms?: Platform[] } }>("/api/settings")
+    api<{ settings: { platforms?: Platform[] }; platformLimit?: number | null }>("/api/settings")
       .then((result) => {
         if (cancelled) return;
+        setLimit(typeof result.platformLimit === "number" ? result.platformLimit : null);
         const chosen = result.settings.platforms?.length ? result.settings.platforms : (["instagram"] as Platform[]);
         setPlatforms(chosen);
         setActive(chosen[0]);
@@ -96,7 +100,7 @@ export function PostPreview({
   const current = platforms ? platforms[index] : active;
   return (
     <Look.Provider value={look}>
-      <PostPreviewBody {...{ caption: typeof caption === "function" ? caption(current) : caption, photoIds, photoSrc, author, onPlatform, platforms, setPlatforms, index, current, setActive, saveError, setSaveError, choosing, setChoosing, view, setView }} />
+      <PostPreviewBody {...{ caption: typeof caption === "function" ? caption(current) : caption, photoIds, photoSrc, author, onPlatform, platforms, setPlatforms, limit, index, current, setActive, saveError, setSaveError, choosing, setChoosing, view, setView }} />
     </Look.Provider>
   );
 }
@@ -109,6 +113,7 @@ function PostPreviewBody({
   onPlatform,
   platforms,
   setPlatforms,
+  limit,
   index,
   current,
   setActive,
@@ -126,6 +131,7 @@ function PostPreviewBody({
   onPlatform?: (platform: Platform) => void;
   platforms: Platform[] | null;
   setPlatforms: (p: Platform[]) => void;
+  limit: number | null;
   index: number;
   current: Platform;
   setActive: (p: Platform) => void;
@@ -153,6 +159,10 @@ function PostPreviewBody({
   const toggle = (platform: Platform) => {
     const on = platforms.includes(platform);
     if (on && platforms.length === 1) return;
+    if (!on && limit !== null && platforms.length >= limit) {
+      askUpgrade({ plan: "creator", message: `Free previews ${limit} platforms at a time. Every platform comes with Creator.` });
+      return;
+    }
     const next = PLATFORMS.filter((p) => (p === platform ? !on : platforms.includes(p)));
     const previous = platforms;
     setPlatforms(next);
@@ -166,9 +176,10 @@ function PostPreviewBody({
     } else if (platform === current) {
       setActive(next[Math.min(index, next.length - 1)]);
     }
-    api("/api/settings", jsonRequest("PATCH", { platforms: next })).catch(() => {
+    api("/api/settings", jsonRequest("PATCH", { platforms: next })).catch((error) => {
       setPlatforms(previous);
-      setSaveError("Couldn't save your platforms. Try again.");
+      // A plan refusal opens the upgrade sheet on its own; anything else is a real failure.
+      if (!(error instanceof ApiError && error.status === 402)) setSaveError("Couldn't save your platforms. Try again.");
     });
   };
 
