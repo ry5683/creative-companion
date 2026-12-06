@@ -7,6 +7,7 @@ import type { Preference, SaidSample } from "@/lib/types";
 import { Button, GrowingTextarea, buttonClass, inputClass } from "./ui";
 import { useDialogFocus } from "./useDialogFocus";
 import { usePresence } from "./usePresence";
+import { useVisibleArea } from "./useVisibleArea";
 import { VoiceNote } from "./VoiceNote";
 
 /**
@@ -55,6 +56,8 @@ function TeachDialog({ open, onClose, creatorId, onTaught }: { open: boolean; on
   const presence = usePresence(open, 280);
   const box = useRef<HTMLDivElement>(null);
   useDialogFocus(open && presence.mounted, box);
+  // Above the phone keyboard, not under it.
+  const visible = useVisibleArea(presence.mounted);
 
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -100,12 +103,13 @@ function TeachDialog({ open, onClose, creatorId, onTaught }: { open: boolean; on
   return (
     <div
       className={`fixed inset-0 z-40 flex items-end justify-center p-4 sm:items-center ${leaving ? "pointer-events-none" : ""}`}
+      style={visible}
       role={leaving ? undefined : "dialog"}
       aria-modal={leaving ? undefined : true}
       aria-labelledby="teach-title"
     >
       <button type="button" aria-label="Close" className={`absolute inset-0 bg-black/30 ${leaving ? "cc-shade-out" : "cc-shade-in"}`} onClick={onClose} />
-      <div ref={box} tabIndex={-1} className={`${leaving ? "cc-sink" : "cc-rise"} relative max-h-[calc(100dvh-2rem)] w-full overflow-y-auto overscroll-contain outline-none max-w-md rounded-2xl bg-surface p-4 shadow-[var(--shadow-float)] sm:p-5`}>
+      <div ref={box} tabIndex={-1} className={`${leaving ? "cc-sink" : "cc-rise"} relative max-h-full w-full overflow-y-auto overscroll-contain outline-none max-w-md rounded-2xl bg-surface p-4 shadow-[var(--shadow-float)] sm:p-5`}>
         <h2 id="teach-title" className="font-display text-lg font-bold text-stone-900">
           Teach me your voice
         </h2>
