@@ -14,6 +14,7 @@ import type { BrandVoice, DraftKind, FormatVoice, VoiceProfile, VoiceSample } fr
  */
 
 export const MIN_SAMPLES = 2;
+/** At most this many writing samples, each at most MAX_SAMPLE_CHARS long. */
 export const MAX_SAMPLES = 8;
 export const MAX_SAMPLE_CHARS = 12_000;
 const MAX_FIELD_CHARS = 1500;
@@ -33,11 +34,13 @@ const voiceKey = (creatorId: string) =>
 
 const queues = new Map<string, Promise<unknown>>();
 
+/** A creator's samples and profile, or an empty voice when nothing is saved yet. */
 export async function getBrandVoice(creatorId: string = DEFAULT_CREATOR_ID): Promise<BrandVoice> {
   const saved = await getStorage().readJson<Partial<BrandVoice>>(voiceKey(creatorId));
   return { ...structuredClone(EMPTY), ...(saved ?? {}) };
 }
 
+/** Changes a creator's voice and saves it. Changes to the same voice run one after another, never at the same time. */
 function updateBrandVoice(creatorId: string, change: (voice: BrandVoice) => void): Promise<BrandVoice> {
   const key = voiceKey(creatorId);
   const next = (queues.get(key) ?? Promise.resolve()).then(async () => {
@@ -68,11 +71,13 @@ function field(value: unknown): string {
   return text(value, MAX_FIELD_CHARS).trim();
 }
 
+/** The blog-only or caption-only part of a profile, read safely from untrusted JSON. */
 function formatVoice(value: unknown): FormatVoice {
   const entry = record(value);
   return { conventions: field(entry.conventions), openings: field(entry.openings), closings: field(entry.closings) };
 }
 
+/** A whole profile, read safely from untrusted JSON (the AI's reply or an edit from the page). Missing fields become empty. */
 function toProfile(value: unknown): VoiceProfile {
   const entry = record(value);
   return {
@@ -86,6 +91,7 @@ function toProfile(value: unknown): VoiceProfile {
   };
 }
 
+/** Every field of a profile as one text, for searching it (for example, for names borrowed from the samples). */
 export function profileText(profile: VoiceProfile): string {
   return [
     profile.tone,
@@ -98,6 +104,7 @@ export function profileText(profile: VoiceProfile): string {
   ].join("\n");
 }
 
+/** Reads the profile the AI wrote. An empty or unreadable reply becomes an AI_UNREADABLE error the person can retry. */
 export function parseProfile(raw: string): VoiceProfile {
   const unreadable = new AppError(502, "AI_UNREADABLE", "The AI returned something this app could not read. Try again.");
   unreadable.aiReply = raw.slice(0, 20_000);
@@ -123,6 +130,7 @@ export interface BrandVoicePatch {
   approved?: unknown;
 }
 
+/** Saves changes from the Brand voice page: the samples, edits to the profile (which withdraw approval), and approval itself. */
 export function applyBrandVoicePatch(patch: BrandVoicePatch, creatorId: string = DEFAULT_CREATOR_ID): Promise<BrandVoice> {
   return updateBrandVoice(creatorId, (voice) => {
     if (Array.isArray(patch.samples)) {
@@ -149,6 +157,7 @@ export function applyBrandVoicePatch(patch: BrandVoicePatch, creatorId: string =
   });
 }
 
+/** Removes the profile and its approval. The samples stay. */
 export function deleteProfile(creatorId: string = DEFAULT_CREATOR_ID): Promise<BrandVoice> {
   return updateBrandVoice(creatorId, (voice) => {
     voice.profile = null;
@@ -173,6 +182,7 @@ Rules you must follow:
 7. Keep every field under 90 words.
 8. Reply with a single JSON object exactly matching the format requested, and nothing else.`;
 
+/** The request that asks the AI to describe how the samples are written. */
 export function buildVoicePrompt(samples: VoiceSample[]): string {
   const blocks = samples.map(
     (sample, index) => `SAMPLE ${index + 1} (${sample.kind === "caption" ? "CAPTION" : "BLOG"})\n${sample.text.trim()}`,
@@ -186,6 +196,10 @@ FORMAT
 {"tone":"...","vocabulary":"...","sentences":"...","storytelling":"...","avoid":"one per line","blog":{"conventions":"...","openings":"one per line","closings":"one per line"},"caption":{"conventions":"...","openings":"one per line","closings":"one per line"}}`;
 }
 
+/**
+ * Asks the AI to describe how the creator writes, from their samples (at least MIN_SAMPLES of 80 characters or more),
+ * and saves it as a new, unapproved profile. Refuses to replace an edited or approved profile unless `force` is set.
+ */
 export async function extractProfile(
   options: { force?: boolean; provider?: AIProvider; creatorId?: string } = {},
 ): Promise<BrandVoice> {
@@ -239,6 +253,7 @@ interface Specific {
   strong: boolean;
 }
 
+/** Names, places and years in the samples: words the profile must not carry over. */
 function specifics(samples: VoiceSample[]): Specific[] {
   const all = samples.map((sample) => sample.text).join("\n");
   const matches = [...all.matchAll(WORD)];

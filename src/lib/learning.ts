@@ -40,6 +40,7 @@ const MAX_TEXT = 1000;
 
 const learningKey = (creatorId: string) => `${creatorKey(creatorId)}/learning.json`;
 
+/** Everything learned about a creator: their preferences and the log of feedback. Empty when nothing is saved yet. */
 export async function getLearning(creatorId: string): Promise<CreatorLearning> {
   const saved = await getStorage().readJson<Partial<CreatorLearning>>(learningKey(creatorId));
   return { ...structuredClone(EMPTY), ...(saved ?? {}) };
@@ -47,6 +48,10 @@ export async function getLearning(creatorId: string): Promise<CreatorLearning> {
 
 const queues = new Map<string, Promise<unknown>>();
 
+/**
+ * Changes a creator's learning and saves it, keeping only the latest MAX_EVENTS feedback events.
+ * Changes for the same creator run one after another, never at the same time.
+ */
 export function updateLearning<T>(creatorId: string, change: (learning: CreatorLearning) => T): Promise<T> {
   const key = learningKey(creatorId);
   const next = (queues.get(key) ?? Promise.resolve()).then(async () => {
@@ -75,6 +80,7 @@ export interface FeedbackInput {
   reason?: string;
 }
 
+/** A note on a preference saying which feedback event supports it. */
 function evidence(event: FeedbackEvent, type: PreferenceEvidence["type"], text = event.text): PreferenceEvidence {
   return { eventId: event.id, at: event.at, projectId: event.projectId, type, text };
 }
@@ -351,6 +357,7 @@ export interface PreferencePatch {
 
 const TARGETS: PreferenceTarget[] = ["all", "narrative", "carousel", "blog", "reel"];
 
+/** Changes one preference from the learning page: correct its text or where it applies, confirm it, retire it or bring it back. */
 export async function editPreference(creatorId: string, id: string, patch: PreferencePatch): Promise<Preference> {
   await getCreator(creatorId);
   return updateLearning(creatorId, (learning) => {
@@ -513,6 +520,7 @@ export function applicablePreferences(learning: CreatorLearning, project: Projec
     .slice(0, 20);
 }
 
+/** Instructions the photographer gave for this shoot only, and for this draft only. */
 export function localInstructions(project: Project, kind: DraftKind): { project: string[]; draft: string[] } {
   const list = project.instructions ?? [];
   return {
@@ -526,6 +534,10 @@ const LEARNING_RULES = `How to use what the creator has taught you:
 - Where they conflict, follow: instructions for this draft, then instructions for this shoot, then stated preferences, then STUDIO VOICE, then tentative preferences. A tentative preference is a lean, not a rule.
 - Follow them quietly. Never mention them in the writing.`;
 
+/**
+ * The part of a draft request that carries what was learned: firm preferences, tentative ones, then instructions for this
+ * shoot and this draft, with rules on which wins. Empty when there is nothing, so the request is unchanged.
+ */
 export function buildLearningSection(preferences: Preference[], local: { project: string[]; draft: string[] }): string {
   const parts: string[] = [];
   const stated = preferences.filter((p) => p.origin === "explicit" || p.strength === "established");

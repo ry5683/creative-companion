@@ -45,6 +45,10 @@ const MAX_AI_PHOTOS = 12;
 const text = (value: unknown, max: number): string =>
   typeof value === "string" ? value.slice(0, max) : "";
 
+/**
+ * The JSON object in an AI reply, even with text around it. Anything unreadable becomes an AI_UNREADABLE error the person can retry,
+ * with the raw reply kept on the error for diagnosis (never sent to the browser).
+ */
 export function parseJson(raw: string): Record<string, unknown> {
   const unreadable = new AppError(
     502,
@@ -64,6 +68,7 @@ export function parseJson(raw: string): Record<string, unknown> {
   }
 }
 
+/** Turns the AI's labels for what a paragraph drew on (D2, N1, P3) into words the photographer recognizes ("Venue", "Your note 1", "Photo 3"). */
 function readableBasis(project: Project, labels: unknown): string[] {
   if (!Array.isArray(labels)) return [];
   const out: string[] = [];
@@ -81,6 +86,7 @@ function readableBasis(project: Project, labels: unknown): string[] {
   return [...new Set(out)];
 }
 
+/** Reads the story the AI wrote: its paragraphs, each with what it drew on. */
 export function parseNarrative(project: Project, raw: string): NarrativeParagraph[] {
   const parsed = parseJson(raw);
   const list = Array.isArray(parsed.paragraphs) ? parsed.paragraphs : [];
@@ -96,6 +102,7 @@ export function parseNarrative(project: Project, raw: string): NarrativeParagrap
   return paragraphs;
 }
 
+/** Reads the social post the AI wrote: the idea, up to 12 slides (photo and caption) and the post caption. */
 export function parseCarousel(project: Project, raw: string): CarouselContent {
   const parsed = parseJson(raw);
   const labels = buildLabels(project);
@@ -170,6 +177,7 @@ export function readCover(project: Project, photo: unknown, words: unknown): Pic
   return { ...(cover ? { cover } : {}), ...(coverPhotoId ? { coverPhotoId } : {}) };
 }
 
+/** Reads the TikTok the AI wrote: the hook, the beats, the caption, the music idea and the cover. */
 export function parseReel(project: Project, raw: string): ReelContent {
   const parsed = parseJson(raw);
   const content: ReelContent = {
@@ -185,6 +193,7 @@ export function parseReel(project: Project, raw: string): ReelContent {
   return content;
 }
 
+/** Reads the blog post the AI wrote: title, body and up to 6 photos to go with it. */
 export function parseBlog(project: Project, raw: string): BlogContent {
   const parsed = parseJson(raw);
   const photoIds = readPhotoLabels(project, parsed.photos, 6);
@@ -199,6 +208,7 @@ export function parseBlog(project: Project, raw: string): BlogContent {
   return content;
 }
 
+/** The shoot's photos (up to 12) to send to the AI, each labeled P1, P2... in order. */
 export async function loadImages(project: Project): Promise<AIImage[]> {
   const images: AIImage[] = [];
   for (const [index, photo] of project.photos.slice(0, MAX_AI_PHOTOS).entries()) {
@@ -208,6 +218,10 @@ export async function loadImages(project: Project): Promise<AIImage[]> {
   return images;
 }
 
+/**
+ * Refuses to write a draft when it can't be written yet (no notes, no story, no photos),
+ * or when it would replace the photographer's own edits or approval without `force`.
+ */
 function checkPreconditions(project: Project, kind: DraftKind, force: boolean): void {
   const hasContext = hasMaterial(project);
   if (!hasContext) {
@@ -264,6 +278,10 @@ export async function requestDraft(
   });
 }
 
+/**
+ * Writes one draft and saves it. The request carries the shoot's facts, the brand voice, and what was learned about the
+ * photographer. Refuses to overwrite edits or approval unless `force` is set, checked again just before saving.
+ */
 export async function generateDraft(
   projectId: string,
   kind: DraftKind,
