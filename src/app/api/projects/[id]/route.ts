@@ -5,11 +5,13 @@ import { getProject } from "@/lib/store";
 
 type Context = { params: Promise<{ id: string }> };
 
+/** One shoot, with its photos, notes, details and drafts. */
 export const GET = handle(async (_request: Request, { params }: Context) => {
   const { id } = await params;
   return Response.json({ project: await getProject(id) });
 });
 
+/** Saves edits to a shoot (name, details, notes, draft text, approvals). See applyPatch in lib/service.ts. */
 export const PATCH = handle(async (request: Request, { params }: Context) => {
   const { id } = await params;
   return Response.json({ project: await applyPatch(id, await readJson(request)) });

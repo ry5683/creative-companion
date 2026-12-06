@@ -3,6 +3,7 @@ import { handle, readJson } from "@/lib/http";
 import { createShoot } from "@/lib/newShoot";
 import { listProjects } from "@/lib/store";
 
+/** Every shoot, as a short summary for lists. */
 export const GET = handle(async () => Response.json({ projects: await listProjects() }));
 
 /**

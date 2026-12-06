@@ -10,14 +10,17 @@ function reply(voice: BrandVoice): Response {
   return Response.json({ voice, leaks });
 }
 
+/** The creator named by ?creator= (the studio by default), checked to exist. */
 async function creator(request: Request): Promise<string> {
   const id = creatorParam(request);
   await getCreator(id);
   return id;
 }
 
+/** The brand voice: writing samples and the profile made from them. */
 export const GET = handle(async (request: Request) => reply(await getBrandVoice(await creator(request))));
 
+/** Adds or removes samples, makes the profile, edits it or approves it (see applyBrandVoicePatch). */
 export const PATCH = handle(async (request: Request) => {
   const id = await creator(request);
   return reply(await applyBrandVoicePatch(await readJson(request), id));

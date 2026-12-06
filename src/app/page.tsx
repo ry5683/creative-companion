@@ -3,6 +3,7 @@ import { PrivacyNote } from "@/components/PrivacyNote";
 import { ProjectList } from "@/components/ProjectList";
 import { PageMotion } from "@/components/PageMotion";
 
+/** Home: what's waiting for you, then all your shoots. */
 export default function Home() {
   return (
     <PageMotion>
