@@ -5,8 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { useHosted } from "@/lib/useHosted";
-import { AccountIcon, BrandVoiceIcon, CompanionMark, FeedbackIcon, PlusIcon, LearnIcon, PrivacyIcon, SettingsIcon, SignOutIcon, SpeakerIcon, TourIcon } from "./icons";
-import { setTalkBack, useTalkBack } from "@/lib/talkBack";
+import { AccountIcon, CompanionMark, FeedbackIcon, PlusIcon, LearnIcon, SettingsIcon, SignOutIcon, TourIcon } from "./icons";
+import { MainNav } from "./NavTabs";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { OnPage } from "./OnPage";
 import { HelpDialog } from "./HelpDialog";
@@ -16,99 +16,18 @@ import { IdleSignOut } from "./IdleSignOut";
 import { BACK, FORWARD } from "./PageMotion";
 import { Welcome } from "./companion/Welcome";
 import { useProfile } from "@/lib/companion/store";
-import type { ProjectSummary } from "@/lib/types";
 
 /**
- * The top bar on every page: the mark, the main links (with how many shoots are
- * waiting on Home), Feedback, and the account menu. Also starts the welcome
- * when the app opens.
+ * The top bar on every page: the mark (it goes home), Home and Approved as
+ * icons (computers only: on phones they're in the bottom bar), New shoot,
+ * Feedback, and the account menu. Also starts the welcome when the app
+ * opens. Each place in the app is reached from one spot only: Settings,
+ * Teach me and Help from the account menu.
  */
 
-const NAV = [
-  { href: "/", label: "Home", here: (path: string) => path === "/" || path.startsWith("/projects/") },
-  { href: "/approved", label: "Approved", here: (path: string) => path === "/approved" },
-  { href: "/settings", label: "Settings", here: (path: string) => path === "/settings" },
-];
+export { SHOOTS_CHANGED } from "./NavTabs";
 
-/**
- * The main links; the page you're on is marked once the path is known. Home
- * carries how many shoots are waiting (Home is also the review list). When the
- * account menu is there (signed in), Settings (and on the smallest phones,
- * Approved) are reached from it instead, so the bar isn't crowded: the links
- * would otherwise run under the buttons.
- */
-function NavLinks({ path, waiting, menu }: { path: string | null; waiting: number; menu: boolean }) {
-  return (
-    <>
-      {NAV.map((item) => {
-        const here = path !== null && item.here(path);
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={here ? "page" : undefined}
-            className={`min-h-10 shrink-0 items-center gap-2 rounded-[10px] px-[9px] text-[14.5px] font-medium min-[561px]:px-3 ${
-              item.href === "/settings" && menu
-                  ? "hidden min-[481px]:inline-flex"
-                  : item.href === "/approved" && menu
-                    ? "hidden min-[361px]:inline-flex"
-                    : "inline-flex"
-            } ${here ? "bg-stone-100 text-stone-900" : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"}`}
-          >
-            {item.label}
-            {item.href === "/" && waiting > 0 && (
-              <>
-                <span className="cc-count" aria-hidden>
-                  {waiting}
-                </span>
-                <span className="sr-only">, {waiting} waiting</span>
-              </>
-            )}
-          </Link>
-        );
-      })}
-    </>
-  );
-}
-
-function CurrentNavLinks({ ready, menu }: { ready: boolean; menu: boolean }) {
-  const path = usePathname() ?? "/";
-  return <NavLinks path={path} waiting={useWaiting(ready, path)} menu={menu} />;
-}
-
-/** Sent when a shoot's posts are approved or unapproved, so the waiting count catches up without a page change. */
-export const SHOOTS_CHANGED = "cc-shoots-changed";
-
-/** How many shoots have posts waiting, checked again on each page and when a shoot changes. */
-function useWaiting(ready: boolean, path: string): number {
-  const [waiting, setWaiting] = useState(0);
-  const [changed, setChanged] = useState(0);
-  useEffect(() => {
-    const bump = () => setChanged((n) => n + 1);
-    window.addEventListener(SHOOTS_CHANGED, bump);
-    return () => window.removeEventListener(SHOOTS_CHANGED, bump);
-  }, []);
-  useEffect(() => {
-    if (!ready || path.startsWith("/sign-in") || path.startsWith("/kit")) return;
-    let live = true;
-    api<{ projects: ProjectSummary[] }>("/api/projects")
-      .then(({ projects }) => {
-        if (live) setWaiting(projects.filter((p) => p.stage === "drafts").length);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [ready, path, changed]);
-  return waiting;
-}
-
-/**
- * The bar at the top of every page: the mark (it goes home), Home and
- * Approved, and once someone is signed in, Feedback (always in view) and
- * their account menu. It keeps its height while loading, so the page does
- * not jump.
- */
+/** The top bar. It keeps its height while loading, so the page does not jump. */
 export function AccountBar() {
   const hosted = useHosted();
   const [email, setEmail] = useState<string | null>(null);
@@ -119,7 +38,6 @@ export function AccountBar() {
   const closeFeedback = useCallback(() => setFeedback(false), []);
   const [help, setHelp] = useState(false);
   const closeHelp = useCallback(() => setHelp(false), []);
-  const talkBack = useTalkBack();
 
   useEffect(() => {
     api<{ hosted: boolean; email?: string | null }>("/api/auth/me")
@@ -148,14 +66,9 @@ export function AccountBar() {
         <Link href="/" transitionTypes={BACK} aria-label="Creative Companion, home" className="mr-1.5 grid shrink-0 rounded-[10px]">
           <CompanionMark className="h-[30px] w-[30px]" />
         </Link>
-        <nav
-          aria-label="Main"
-          className={`flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] ${hosted && !email ? "invisible" : ""}`}
-        >
-          <Suspense fallback={<NavLinks path={null} waiting={0} menu={!!email} />}>
-            <CurrentNavLinks ready={known && (!hosted || !!email)} menu={!!email} />
-          </Suspense>
-        </nav>
+        <div className={hosted && !email ? "invisible" : ""}>
+          <Suspense fallback={null}>{known && (!hosted || !!email) && <MainNav />}</Suspense>
+        </div>
         <div className="flex-1" />
         {/* The buttons never shrink: on a narrow phone the links give way, not your account menu. */}
         <div className="flex shrink-0 items-center gap-1.5">
@@ -166,11 +79,13 @@ export function AccountBar() {
               <IdleSignOut />
               <Walkthrough />
               <FeedbackDialog open={feedback} onClose={closeFeedback} />
-              <HelpDialog open={help} onClose={closeHelp} />
             </OnPage>
           )}
+          <OnPage>
+            <HelpDialog open={help} onClose={closeHelp} />
+          </OnPage>
           {known && (email || !hosted) && (
-            <Link href="/new" transitionTypes={FORWARD} className="cc-tfb" aria-label="New shoot">
+            <Link href="/new" transitionTypes={FORWARD} className="cc-tfb max-[760px]:!hidden" aria-label="New shoot">
               <PlusIcon />
               <span>New shoot</span>
             </Link>
@@ -181,36 +96,29 @@ export function AccountBar() {
               <span>Feedback</span>
             </button>
           )}
-          {email && (
+          {known && (email || !hosted) && (
             <Menu
-              label={`Your account (${email})`}
+              label={email ? `Your account (${email})` : "Your account"}
               trigger={
                 profile.photo ? (
                   // eslint-disable-next-line @next/next/no-img-element -- a small data URL from this browser
                   <img src={profile.photo} alt="" className="ml-1 h-[34px] w-[34px] rounded-[10px] object-cover" />
-                ) : (
+                ) : profile.name || email ? (
                   <span className="ml-1 grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-[var(--you)] font-display text-[15px] font-bold text-[var(--on-you)]">
-                    {(profile.name || email).slice(0, 1).toUpperCase()}
+                    {(profile.name || email || "").slice(0, 1).toUpperCase()}
+                  </span>
+                ) : (
+                  <span className="ml-1 grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-[var(--you)] text-[var(--on-you)]">
+                    <AccountIcon className="h-[18px] w-[18px]" />
                   </span>
                 )
               }
               items={[
-                { label: email, disabled: true },
-                { label: "Settings", icon: <SettingsIcon />, href: "/settings", separated: true },
-                { label: "Approved posts", icon: <AccountIcon />, href: "/approved" },
-                { label: "Brand voice", icon: <BrandVoiceIcon />, href: "/studio" },
-                { label: "What I've learned", icon: <LearnIcon />, href: "/learning" },
-                { label: "Privacy", icon: <PrivacyIcon />, href: "/privacy" },
-                {
-                  label: "Answer out loud",
-                  separated: true,
-                  icon: <SpeakerIcon muted={!talkBack} />,
-                  hint: talkBack ? "On" : "Off",
-                  onSelect: () => setTalkBack(!talkBack),
-                },
-                { label: "Help and tour", icon: <TourIcon />, separated: true, onSelect: () => setHelp(true) },
-                { label: "Send feedback", icon: <FeedbackIcon />, onSelect: () => setFeedback(true) },
-                { label: "Sign out", icon: <SignOutIcon />, separated: true, onSelect: () => void signOut() },
+                ...(email ? [{ label: email, disabled: true }] : []),
+                { label: "Settings", icon: <SettingsIcon />, href: "/settings", separated: !!email },
+                { label: "Teach me", icon: <LearnIcon />, href: "/learning" },
+                { label: "Help and tour", icon: <TourIcon />, onSelect: () => setHelp(true) },
+                ...(email ? [{ label: "Sign out", icon: <SignOutIcon />, separated: true, onSelect: () => void signOut() }] : []),
               ]}
             />
           )}

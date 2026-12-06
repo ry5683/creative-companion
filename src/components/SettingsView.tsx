@@ -20,6 +20,7 @@ import {
   type Personality,
 } from "@/lib/look";
 import { readThemeChoice, saveThemeChoice, type ThemeChoice } from "@/lib/theme";
+import { setTalkBack, useTalkBack } from "@/lib/talkBack";
 import type { ProjectSummary } from "@/lib/types";
 import { CompanionMark } from "./icons";
 import { MyWords } from "./companion/MyWords";
@@ -165,6 +166,7 @@ export function SettingsView() {
 
 function SettingsForm({ initial }: { initial: Snap }) {
   const router = useRouter();
+  const talkBack = useTalkBack();
   const [saved, setSavedState] = useState<Snap>(initial);
   const [draft, setDraftState] = useState<Snap>(initial);
   const [slot, setSlot] = useState<"you" | "comp">("comp");
@@ -389,6 +391,10 @@ function SettingsForm({ initial }: { initial: Snap }) {
             <Row label="Mode" top>
               <Seg label="Mode" value={draft.mode} onChange={(mode) => change((s) => ({ ...s, mode }))} options={[["lively", "Lively"], ["calm", "Calm"], ["quiet", "Quiet"]]} />
               <p className={hint}>{MODE_HINT[draft.mode]} He&apos;s just as helpful in every mode.</p>
+            </Row>
+            <Row label="Answer out loud" top>
+              <Seg label="Answer out loud" value={talkBack ? "on" : "off"} onChange={(v) => setTalkBack(v === "on")} options={[["off", "Off"], ["on", "On"]]} />
+              <p className={hint}>He says his replies when you talk to him. Changes right away.</p>
             </Row>
             <Row label="Name">
               <input className={field} value={look.name} maxLength={16} placeholder="Give him a name" aria-label="Companion name" onChange={(e) => setLook({ name: e.target.value })} />

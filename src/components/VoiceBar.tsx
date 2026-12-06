@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "@/lib/client";
 import { describeMicrophoneError, pickRecordingType } from "@/lib/recording";
-import { MicIcon, SendIcon, StopIcon, UndoIcon } from "./icons";
+import { CloseIcon, KeyboardIcon, MicIcon, SendIcon, StopIcon, UndoIcon } from "./icons";
 import { BarCompanion } from "./companion/BarCompanion";
 import { spokenLine, stopTalking, talk } from "@/lib/talk";
 import { useTalkBack } from "@/lib/talkBack";
@@ -27,10 +27,14 @@ function noticeAccepted(): boolean {
 type Stage = "idle" | "notice" | "starting" | "recording" | "transcribing";
 
 /**
- * The bar at the bottom of the companion: tap the microphone and say "yes to
- * the writing, no to the photos", or type it. The words go to `onCommand`;
- * nothing is recorded until the microphone is tapped, and a red dot shows
- * while it listens.
+ * The bar at the bottom of the companion, voice first: tap the microphone
+ * and say "yes to the writing, no to the photos". Typing is one tap away
+ * (the keyboard button), and the bar widens into a text field only while
+ * you type, listen, or read why something didn't work. The words go to
+ * `onCommand`; nothing is recorded until the microphone is tapped.
+ *
+ * On phones the bar also holds the main tabs (`left` and `right`: Home,
+ * Approved, New shoot), so there is one bar at the bottom, not two.
  */
 /** How a command was taken, shown as colour in the bar (the words go to screen readers only). */
 export type VoiceSignal = {
@@ -57,8 +61,13 @@ export function VoiceBar({
   onCommand,
   placeholder = "Say or type: yes to the writing, no to the photos",
   signal = null,
+  left,
+  right,
 }: {
   signal?: VoiceSignal | null;
+  /** Shown either side of the companion while the bar is folded (the phone's tabs). */
+  left?: ReactNode;
+  right?: ReactNode;
   /** The shoot the command is about; none on the home page. */
   projectId?: string;
   placeholder?: string;
@@ -69,6 +78,9 @@ export function VoiceBar({
 }) {
   const [stage, setStage] = useState<Stage>("idle");
   const [typed, setTyped] = useState("");
+  /** Typing was asked for (the keyboard button), so the bar opens into a text field. */
+  const [typing, setTyping] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   // The notice and any error rise in and sink away; a leaving error keeps its words.
   const noticeBox = usePresence(stage === "notice", 280);
@@ -256,6 +268,18 @@ export function VoiceBar({
 
   const listening = stage === "recording";
   const busy = stage === "starting" || stage === "transcribing";
+  /** The bar opens into a field while there's something to read or type; otherwise it's folded to the mic. */
+  const open = typing || !!typed.trim() || listening || busy || signal?.tone === "miss" || !!signal?.onUndo;
+
+  const startTyping = () => {
+    setTyping(true);
+    // Already open (after a "didn't catch that"): just put the cursor in it. Otherwise autoFocus does.
+    input.current?.focus();
+  };
+  const stopTyping = () => {
+    setTyping(false);
+    setTyped("");
+  };
 
   return (
     <div className="space-y-2" data-voice-bar>
@@ -298,7 +322,11 @@ export function VoiceBar({
         stop, or send what was typed). While listening, a white and a
         periwinkle line, half the edge each, circle it clockwise.
       */}
-      <form onSubmit={submit} className="cc-bar relative flex min-h-14 items-center gap-2.5 py-1.5 pl-2 pr-1.5">
+      <form
+        onSubmit={submit}
+        data-open={open ? "" : undefined}
+        className="cc-bar relative flex min-h-14 items-center gap-1.5 py-1.5 pl-2 pr-1.5"
+      >
         {listening && (
           <svg className="cc-listen-edge" aria-hidden>
             <rect className="cc-listen-you" x="0" y="0" width="100%" height="100%" rx="18" pathLength={100} />
@@ -315,18 +343,22 @@ export function VoiceBar({
         <span className="sr-only" role="status" aria-live="polite">
           {signal?.label ?? ""}
         </span>
+        {!open && left && <div className="cc-bar-side">{left}</div>}
         {/* The companion lives here in Calm and Quiet: he listens while you talk and thinks while it turns into text. */}
         <span aria-hidden className="cc-voice-mark shrink-0" data-state={speaking ? "speaking" : "idle"}>
           <BarCompanion className="h-11 w-11" hold={listening ? "listen" : busy ? "think" : null} />
         </span>
-        {signal?.tone === "miss" ? (
+        {!open ? null : signal?.tone === "miss" ? (
           // Why it didn't work, in the field itself, for a moment; tap to type instead.
           <button
             key={`why-${signal.key}`}
             type="button"
             className="cc-rise min-w-0 flex-1 truncate text-left text-[15px] text-[var(--signal-miss)]"
             title={signal.label}
-            onClick={() => signal.onDismiss?.()}
+            onClick={() => {
+              signal.onDismiss?.();
+              startTyping();
+            }}
           >
             {signal.label}
           </button>
@@ -344,6 +376,9 @@ export function VoiceBar({
               Type a command
             </label>
             <input
+              ref={input}
+              // Opened with the keyboard button: the cursor goes straight in.
+              autoFocus={typing}
               id="command"
               key="command"
               className="cc-appear-now min-h-[42px] min-w-0 flex-1 bg-transparent text-base text-stone-900 placeholder:text-stone-500 focus:outline-none sm:text-[15px]"
@@ -352,6 +387,13 @@ export function VoiceBar({
               maxLength={300}
               disabled={disabled}
               onChange={(event) => setTyped(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") stopTyping();
+              }}
+              onBlur={(event) => {
+                // Leaving an empty field folds the bar again (but not when tapping its own buttons).
+                if (!typed.trim() && !event.currentTarget.form?.contains(event.relatedTarget as Node | null)) setTyping(false);
+              }}
             />
           </>
         )}
@@ -384,10 +426,25 @@ export function VoiceBar({
             disabled={disabled || busy}
             aria-pressed={listening}
             aria-label={listening ? "Stop listening" : "Speak a command"}
+            data-guide="voice"
             className="cc-pop-in cc-mic"
           >
             {listening ? <StopIcon className="h-5 w-5" /> : <MicIcon className="h-5 w-5" />}
           </button>
+        )}
+        {!open && right && <div className="cc-bar-side">{right}</div>}
+        {!open ? (
+          <button type="button" onClick={startTyping} aria-label="Type instead" title="Type instead" className="cc-bar-btn">
+            <KeyboardIcon className="h-5 w-5" />
+          </button>
+        ) : (
+          typing &&
+          !listening &&
+          !busy && (
+            <button type="button" onClick={stopTyping} aria-label="Close typing" title="Close" className="cc-bar-btn">
+              <CloseIcon className="h-5 w-5" />
+            </button>
+          )
         )}
       </form>
     </div>
