@@ -72,22 +72,39 @@ def _keychain(*args):
     )
 
 
+def login_matches_site(login, current_site):
+    """
+    A login is only ever sent back to the address that issued it. If the
+    address in the settings is changed (by mistake, or because someone
+    talked the photographer into it), the saved login is not handed to the
+    new address; the photographer signs in there afresh. Logins saved before
+    this check carry no address and belong to the default site.
+    """
+    issued = (login.get("site") or DEFAULT_SITE).rstrip("/")
+    return issued == current_site
+
+
 def load_login():
-    """The saved login from the macOS keychain, or None."""
+    """The saved login from the macOS keychain, if it belongs to the current address; else None."""
     if not shutil.which("security"):
         return None
     result = _keychain("find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", "login", "-w")
     if result.returncode != 0 or not result.stdout.strip():
         return None
     try:
-        return json.loads(result.stdout.strip())
+        login = json.loads(result.stdout.strip())
     except ValueError:
         return None
+    if not isinstance(login, dict) or not login_matches_site(login, site()):
+        return None
+    return login
 
 
 def save_login(login):
+    """Keeps the login in the macOS keychain, noting which address it came from."""
     if not shutil.which("security"):
         raise RuntimeError("The macOS keychain is not available, so the login cannot be kept safely.")
+    login = dict(login, site=site())
     _keychain("add-generic-password", "-U", "-s", KEYCHAIN_SERVICE, "-a", "login", "-w", json.dumps(login))
 
 
