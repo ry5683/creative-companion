@@ -19,6 +19,7 @@ export const GET = handle(async (request: Request, { params }: Context) => {
   });
 });
 
+/** Removes a photo from the shoot. */
 export const DELETE = handle(async (_request: Request, { params }: Context) => {
   const { id, photoId } = await params;
   return Response.json({ project: await removePhoto(id, photoId) });

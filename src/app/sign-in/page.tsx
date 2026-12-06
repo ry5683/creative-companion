@@ -6,6 +6,10 @@ import { PageMotion } from "@/components/PageMotion";
 
 type Props = { searchParams: Promise<{ error?: string; reason?: string }> };
 
+/**
+ * Sign-in (hosted only): enter your email and get a sign-in link.
+ * `?error=link` means a sign-in link did not work (expired or already used); `?reason=idle` means you were signed out after a while away.
+ */
 export default function SignIn({ searchParams }: Props) {
   return (
     <PageMotion>

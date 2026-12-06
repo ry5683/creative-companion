@@ -34,6 +34,10 @@ export const viewport: Viewport = {
   ],
 };
 
+/**
+ * The frame around every page: fonts, the theme (set before the page paints), your colors, settings sync,
+ * the top bar and the voice bar with the companion. Each page's own content goes in `children`.
+ */
 export default function RootLayout({ children }: { children: ReactNode }) {
   // CC_STORAGE is set at build time on the host, so this is fixed per deployment.
   const hosted = isHosted();

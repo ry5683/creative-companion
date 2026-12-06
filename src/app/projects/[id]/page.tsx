@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { Workspace } from "@/components/Workspace";
 import { PageMotion } from "@/components/PageMotion";
 
+/** One shoot: the review desk where drafts are written, checked, changed and approved (components/Workspace.tsx). */
 export default function ProjectPage() {
   return (
     <PageMotion>
