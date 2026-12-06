@@ -160,7 +160,7 @@ describe("helpers", () => {
   it("only follows links within this site after sign-in", async () => {
     const { safeNextPath } = await import("@/lib/auth");
     expect(safeNextPath("/projects/abc")).toBe("/projects/abc");
-    for (const bad of [null, "", "https://evil.example", "//evil.example", "/\\evil.example", "projects"]) {
+    for (const bad of [null, "", "https://evil.example", "//evil.example", "/\\evil.example", "projects", "/\t/evil.example", "/\n/evil.example", "/ /evil.example"]) {
       expect(safeNextPath(bad)).toBe("/");
     }
   });

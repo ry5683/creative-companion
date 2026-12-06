@@ -141,9 +141,14 @@ export async function signedInStorage(request?: Request): Promise<SupabaseStorag
   return new SupabaseStorage(supabase, user.id);
 }
 
-/** Only same-site paths, so a sign-in link cannot send someone to another website. */
+/**
+ * Only same-site paths, so a sign-in link cannot send someone to another
+ * website. Browsers drop tabs and line breaks from an address before
+ * reading it, so "/<tab>/evil.example" would become "//evil.example" (a
+ * link to another site): any control character or space is refused too.
+ */
 export function safeNextPath(next: string | null): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return "/";
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\") || /[\u0000-\u0020\u007f]/.test(next)) return "/";
   return next;
 }
 
