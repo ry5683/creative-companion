@@ -18,7 +18,6 @@ export type CompanionMode = "lively" | "calm" | "quiet";
 
 export const COMPANION_MODES: readonly CompanionMode[] = ["lively", "calm", "quiet"];
 export const DEFAULT_MODE: CompanionMode = "lively";
-export const MODE_LABEL: Record<CompanionMode, string> = { lively: "Lively", calm: "Calm", quiet: "Quiet" };
 
 const MODE_KEY = "cc-companion";
 const MODE_EVENT = "cc-companion-mode";

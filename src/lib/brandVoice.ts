@@ -3,7 +3,7 @@ import { AppError, badRequest } from "./errors";
 import { getProvider, type AIProvider } from "./ai/provider";
 import { DEFAULT_CREATOR_ID, creatorKey } from "./creators";
 import { getStorage } from "./storage";
-import type { BrandVoice, DraftKind, FormatVoice, SampleKind, VoiceProfile, VoiceSample } from "./types";
+import type { BrandVoice, DraftKind, FormatVoice, VoiceProfile, VoiceSample } from "./types";
 
 /**
  * The studio's brand voice: a few samples of its published writing and a
@@ -327,5 +327,3 @@ export function buildVoiceSection(profile: VoiceProfile, kind: DraftKind): strin
   if (lines.length === 0) return "";
   return `STUDIO VOICE (how this studio writes; approved by the photographer)\n${lines.join("\n")}\n\n${VOICE_RULES}`;
 }
-
-export const SAMPLE_KINDS: SampleKind[] = ["blog", "caption"];

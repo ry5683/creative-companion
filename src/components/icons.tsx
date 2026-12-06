@@ -230,15 +230,6 @@ export function EditIcon({ className = "h-4 w-4" }: IconProps) {
   );
 }
 
-/** Export. */
-export function ExportIcon({ className = "h-4 w-4" }: IconProps) {
-  return (
-    <svg {...base} className={className}>
-      <path d="M12 15V4M8 8l4-4 4 4" /><path d="M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" />
-    </svg>
-  );
-}
-
 /** Delete. */
 export function DeleteIcon({ className = "h-4 w-4" }: IconProps) {
   return (

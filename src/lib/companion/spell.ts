@@ -210,11 +210,6 @@ export function loadSpeller(): Promise<Speller | null> {
   return loading;
 }
 
-/** For tests: use this speller as if it had loaded. */
-export function setSpeller(speller: Speller | null): void {
-  ready = speller;
-}
-
 /**
  * British spellings with an American one: “colour” is “color”. The
  * dictionary is American, so it suggests the American form; this says why.

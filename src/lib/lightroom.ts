@@ -177,10 +177,3 @@ export async function stopSession(projectId: string, sessionId: string): Promise
   });
   return result!;
 }
-
-/** Every photo from every session, latest wins, for the drafts. */
-export function sessionPhotos(project: Project): LightroomPhoto[] {
-  const byId = new Map<string, LightroomPhoto>();
-  for (const session of project.sessions ?? []) for (const photo of session.photos) byId.set(photo.lrId, photo);
-  return [...byId.values()];
-}
