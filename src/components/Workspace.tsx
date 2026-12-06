@@ -24,6 +24,7 @@ import { Hint } from "./ui";
 import { ShootSheet } from "./ShootSheet";
 import { AllDone } from "./AllDone";
 import { ReviewLinkPanel } from "./ReviewLinkPanel";
+import { WeekPlanner } from "./WeekPlanner";
 import { ShootNameField } from "./ShootNameField";
 import { SHOOTS_CHANGED } from "./AccountBar";
 import { BACK } from "./PageMotion";
@@ -1037,6 +1038,7 @@ export function Workspace() {
             <SuggestionsLog open={logOpen} onClose={() => setLogOpen(false)} project={project} edit={edit} latest={latest} onShow={setTab} busy={busy !== null} />
             <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} onDone={() => router.push("/#waiting", { transitionTypes: BACK })} />
             <StoryCard project={project} actions={actions} />
+            <WeekPlanner project={project} actions={actions} />
             <ReviewLinkPanel project={project} actions={actions} />
           </TipMarksContext>
         ) : (

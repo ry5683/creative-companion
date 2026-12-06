@@ -34,6 +34,7 @@ import type {
   DraftKind,
   NarrativeParagraph,
   NoteTranscription,
+  Preference,
   Project,
   TranscriptToken,
   VoiceProfile,
@@ -281,6 +282,27 @@ export async function requestDraft(
 }
 
 /**
+ * How to write for this shoot's creator: whose account it goes on, their
+ * brand voice, what they've said and what was learned. Without an approved
+ * profile or anything learned, it is empty and the request reads exactly as
+ * it did before. `voice` overrides the saved profile (null: none).
+ */
+export async function writingStyle(
+  project: Project,
+  kind: DraftKind,
+  voiceOverride?: VoiceProfile | null,
+): Promise<{ style: string; voiceSection: string; preferences: Preference[] }> {
+  const creatorId = creatorOf(project);
+  const voice = voiceOverride === undefined ? await activeProfile(creatorId) : voiceOverride;
+  const voiceSection = voice ? buildVoiceSection(voice, kind) : "";
+  const learning = await getLearning(creatorId);
+  const preferences = applicablePreferences(learning, project, kind);
+  const learned = buildLearningSection(preferences, localInstructions(project, kind));
+  const style = [await whoseAccountSection(creatorId), voiceSection, buildSaidSection(learning), learned].filter(Boolean).join("\n\n");
+  return { style, voiceSection, preferences };
+}
+
+/**
  * Writes one draft and saves it. The request carries the shoot's facts, the brand voice, and what was learned about the
  * photographer. Refuses to overwrite edits or approval unless `force` is set, checked again just before saving.
  */
@@ -295,15 +317,7 @@ export async function generateDraft(
 
   const provider = options.provider ?? (await getProvider());
   const narrative = project.narrative?.text ?? "";
-  const creatorId = creatorOf(project);
-  // Without an approved profile or anything learned, the request is exactly
-  // what it was before.
-  const voice = options.voice === undefined ? await activeProfile(creatorId) : options.voice;
-  const voiceSection = voice ? buildVoiceSection(voice, kind) : "";
-  const learning = await getLearning(creatorId);
-  const preferences = applicablePreferences(learning, project, kind);
-  const learned = buildLearningSection(preferences, localInstructions(project, kind));
-  const style = [await whoseAccountSection(creatorId), voiceSection, buildSaidSection(learning), learned].filter(Boolean).join("\n\n");
+  const { style, voiceSection, preferences } = await writingStyle(project, kind, options.voice);
   const raw = await requestDraft(project, kind, provider, style);
 
   const meta = {

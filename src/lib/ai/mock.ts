@@ -78,6 +78,20 @@ export class MockProvider implements AIProvider {
     }
     const { project } = request;
     if (!project) throw new Error("A draft request needs a project.");
+    if (request.kind === "week") {
+      // One plain post per line of THE WEEK, from the shoot's own words, keeping the suggested photos.
+      const slots = [...request.user.matchAll(/^(S\d+)\. /gm)].map((m) => m[1]);
+      const angles = ["The main post", "A favorite moment", "The details", "The people", "Behind the scenes", "The place", "One last look"];
+      const lines = project.notes.map((n) => n.text.trim()).filter(Boolean);
+      return JSON.stringify({
+        posts: slots.map((slot, index) => ({
+          slot,
+          angle: angles[index % angles.length],
+          caption: index === 0 ? (project.carousel?.postCaption ?? lines[0] ?? project.name) : (lines[index % Math.max(lines.length, 1)] ?? project.name),
+        })),
+      });
+    }
+
     if (request.revise) {
       // Placeholder revision: marks each part it was asked to rewrite.
       const parts = new Map(listComponents(project, request.kind).map((c) => [c.id, c.text]));
