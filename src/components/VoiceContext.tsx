@@ -97,11 +97,11 @@ export function useVoicePage(page: VoicePage): void {
   }, [store]);
 }
 
-/** Pages anyone can go to by voice: "go to privacy", "open brand voice". */
+/** Pages anyone can go to by voice: "go to privacy", "open teach me". */
 const PAGES: [RegExp, string][] = [
   [/^(?:my )?shoots|home$/, "/"],
-  [/^(?:the )?(?:brand )?voice|studio$/, "/studio"],
-  [/^(?:what it(?:'s| has) learned|learning|what you(?:'ve| have) learned)$/, "/learning"],
+  [/^(?:the )?(?:brand )?voice|studio|samples$/, "/learning#samples"],
+  [/^(?:teach me|habits|what it(?:'s| has) learned|learning|what you(?:'ve| have) learned)$/, "/learning"],
   [/^privacy$/, "/privacy"],
 ];
 
@@ -222,7 +222,7 @@ function SharedVoiceBar({ store }: { store: Store }) {
           projectId={page?.projectId}
           provider={page?.provider ?? null}
           disabled={page?.disabled ?? false}
-          placeholder={page?.placeholder ?? "Say or type a button's name, or “go to brand voice”"}
+          placeholder={page?.placeholder ?? "Say or type a button's name, or “go to teach me”"}
           onCommand={onCommand}
           signal={own ?? page?.signal ?? null}
           left={<TabsLeft />}

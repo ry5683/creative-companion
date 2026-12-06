@@ -35,8 +35,8 @@ the words the code uses for things (for example, a "shoot" on screen is a
    phone's share sheet.
 
 Everything approved is kept under **Approved**. What the companion has
-learned about the photographer's style is shown, and can be edited or
-forgotten, under **What I've learned**.
+learned about the photographer's style (samples, habits, how they sound)
+is shown, and can be added to, edited or forgotten, under **Teach me**.
 
 ## Two ways it runs
 
@@ -137,7 +137,7 @@ draft still needs reading before it is approved.
 - **Deleting a shoot** removes its photos, drafts and notes, and everything
   the companion learned from it. A preference the photographer explicitly
   asked it to remember is kept, because it's their standing rule; it can be
-  forgotten on the What I've learned page.
+  forgotten on the Teach me page.
 - **Photos:** the copy shown in the app is resized in the browser and
   re-encoded as JPEG, which removes embedded metadata such as GPS location.
   When hosted, the untouched original is also kept in the account's private

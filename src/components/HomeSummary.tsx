@@ -46,8 +46,9 @@ function whenLabel(iso: string, now: number): string {
   return at.toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
-type Voice = { tones: { id: string; name: string; status: string }[]; said: { text: string; at: string }[] };
+type Voice = { said: { text: string; at: string }[] };
 type Learning = { preferences: { status: string }[] };
+type Studio = { voice: { samples: { text: string }[] } };
 
 /**
  * Home, as in the prototype: the day and what's waiting, a greeting, the way
@@ -63,6 +64,7 @@ export function HomeSummary() {
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
   const [voice, setVoice] = useState<Voice | null>(null);
   const [habits, setHabits] = useState<number | null>(null);
+  const [posted, setPosted] = useState<number | null>(null);
   const approved = useApproved();
 
   useEffect(() => {
@@ -78,6 +80,9 @@ export function HomeSummary() {
     api<Learning>("/api/creators/studio/learning")
       .then((r) => setHabits(r.preferences.filter((p) => p.status === "active").length))
       .catch(() => setHabits(null));
+    api<Studio>("/api/studio")
+      .then((r) => setPosted(r.voice.samples.filter((s) => s.text.trim()).length))
+      .catch(() => setPosted(null));
   };
   useEffect(loadVoice, []);
 
@@ -94,6 +99,8 @@ export function HomeSummary() {
   const day = now === null ? "" : new Date(now).toLocaleDateString([], { weekday: "long" });
   const name = profile.name?.trim();
   const latest = voice?.said.at(-1)?.text;
+  /** Samples are posts you pasted plus things you told me; null until both have loaded. */
+  const samples = voice && posted !== null ? voice.said.length + posted : null;
   /** A session from that app is running right now. */
   const liveFrom = (app: "lightroom" | "resolve") => projects?.some((p) => p.connected && p.source === app) ?? false;
 
@@ -208,26 +215,23 @@ export function HomeSummary() {
           <h2 id="home-voice">
             Learning your voice
             <Link href="/learning" transitionTypes={FORWARD}>
-              See all
+              Teach me
             </Link>
           </h2>
           <p className="m-0">{latest ? `“${latest}”` : "Nothing yet. Talk to me for a minute and I'll start sounding like you."}</p>
-          <div className="cc-stats">
-            <div>
-              <b>{voice ? voice.said.length : "–"}</b>
-              <span>samples</span>
-            </div>
-            <div>
+          {/* Each number opens Teach me at its own list, to see, add or change what's there. */}
+          <div className="cc-stats !grid-cols-2">
+            <Link href="/learning#samples" transitionTypes={FORWARD} className="cc-stat-link">
+              <b>{samples ?? "–"}</b>
+              <span>{samples === 0 ? "samples · add one" : samples === 1 ? "sample" : "samples"}</span>
+            </Link>
+            <Link href="/learning#habits" transitionTypes={FORWARD} className="cc-stat-link">
               <b>{habits ?? "–"}</b>
-              <span>habits</span>
-            </div>
-            <div>
-              <b>{voice ? voice.tones.filter((t) => t.status === "resting").length : "–"}</b>
-              <span>tones resting</span>
-            </div>
+              <span>{habits === 0 ? "habits · add one" : habits === 1 ? "habit" : "habits"}</span>
+            </Link>
           </div>
           <div>
-            <TeachVoice label="Teach me your voice" onTaught={loadVoice} />
+            <TeachVoice label="Talk to me" onTaught={loadVoice} />
           </div>
         </section>
 

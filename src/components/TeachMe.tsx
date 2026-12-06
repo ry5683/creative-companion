@@ -5,19 +5,22 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import type { CreatorMetrics } from "@/lib/learning";
-import type { BrandVoice, Creator, FeedbackEvent, Preference, PreferenceTarget, ProjectSummary } from "@/lib/types";
+import type { Creator, FeedbackEvent, Preference, PreferenceTarget, ProjectSummary, SaidSample } from "@/lib/types";
 import { companionName, useLook } from "@/lib/look";
 import { approvedWhen } from "./ApprovedView";
 import { Button, Hint, inputClass } from "./ui";
 import { BACK, FORWARD } from "./PageMotion";
+import { HowYouSound, PostSamples, useBrandVoice } from "./BrandVoicePanel";
 import { TeachVoice } from "./TeachVoice";
 import type { ToneView } from "@/lib/tones";
-import type { SaidSample } from "@/lib/types";
 
 /**
- * The "What I've learned" page: the habits the companion follows (each can be
- * corrected, confirmed, retired or forgotten), how you sound, the tones he suggests, what you
- * told him, recent feedback, and, for the founder only, feedback numbers.
+ * The Teach me page, the one place to show the companion how you write:
+ * your samples (posts you've published and things you told him), how you
+ * sound (the profile made from your posts), the habits he follows (each can
+ * be edited, confirmed, turned off or forgotten), other tones he offers,
+ * recent feedback, and, for the founder only, feedback numbers.
+ * It used to be two pages, Brand voice (/studio) and What I've learned.
  */
 
 interface Reply {
@@ -138,6 +141,81 @@ function HabitRow({ preference, onChange }: { preference: Preference; onChange: 
   );
 }
 
+/** Write a habit yourself ("Always name the venue"). It settles at once, since you said it. */
+function AddHabit({ creatorId, onAdded }: { creatorId: string; onAdded: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [appliesTo, setAppliesTo] = useState<PreferenceTarget>("all");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!open)
+    return (
+      <div>
+        <Button onClick={() => setOpen(true)}>Add a habit</Button>
+      </div>
+    );
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await api(`/api/creators/${encodeURIComponent(creatorId)}/preferences`, jsonRequest("POST", { text, appliesTo }));
+      setText("");
+      setOpen(false);
+      await onAdded();
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <form
+      className="cc-rise grid gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (text.trim() && !saving) void save();
+      }}
+    >
+      <input
+        className={inputClass}
+        aria-label="New habit"
+        placeholder="Like “Always name the venue” or “No emoji”"
+        autoFocus
+        value={text}
+        maxLength={1000}
+        onChange={(event) => setText(event.target.value)}
+      />
+      <label className="flex flex-wrap items-center gap-2 text-sm text-[var(--ink-muted)]">
+        For
+        <select
+          className="rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--surface-color)] px-2 py-1 text-sm text-[var(--ink)]"
+          value={appliesTo}
+          onChange={(event) => setAppliesTo(event.target.value as PreferenceTarget)}
+        >
+          {Object.entries(TARGET_LABEL).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {error && (
+        <p role="alert" className="m-0 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" disabled={!text.trim() || saving}>
+          {saving ? "Saving…" : "Add"}
+        </Button>
+        <Button variant="quiet" onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 /** One line of Lately, from a yes, no or change you asked for. */
 function lately(event: FeedbackEvent, shoot: string | undefined): string | null {
   if (event.forgotten) return null;
@@ -155,12 +233,16 @@ function lately(event: FeedbackEvent, shoot: string | undefined): string | null 
   }
 }
 
-export function LearningView() {
+/** The voice data the companion keeps besides habits: tones he tries and what you told him. */
+type VoiceReply = { tones: ToneView[]; said: SaidSample[] };
+
+export function TeachMe() {
   const creatorId = useSearchParams().get("creator") || "studio";
   const [data, setData] = useState<Reply | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [voiceKey, setVoiceKey] = useState(0);
+  const [voice, setVoice] = useState<VoiceReply | null>(null);
   const [shoots, setShoots] = useState<Map<string, string>>(new Map());
+  const brand = useBrandVoice(creatorId);
   useEffect(() => {
     api<{ projects: ProjectSummary[] }>("/api/projects")
       .then((r) => setShoots(new Map(r.projects.map((p) => [p.id, p.name]))))
@@ -168,6 +250,7 @@ export function LearningView() {
   }, []);
   const look = useLook();
   const name = companionName(look);
+  const voiceUrl = `/api/creators/${encodeURIComponent(creatorId)}/voice`;
 
   const load = useCallback(async () => {
     try {
@@ -175,13 +258,29 @@ export function LearningView() {
     } catch (cause) {
       setError((cause as Error).message);
     }
-  }, [creatorId]);
+    // Tones and what you told me load again too: stopping or forgetting a
+    // settled tone's habit unsettles the tone.
+    setVoice(await api<VoiceReply>(voiceUrl).catch(() => null));
+  }, [creatorId, voiceUrl]);
 
   useEffect(() => {
     // Loading on mount is the point of this page.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
+
+  // Links from Home (#samples, #habits) arrive before the cards exist: scroll once they do.
+  const ready = data !== null && brand.voice !== null && voice !== null;
+  useEffect(() => {
+    if (!ready) return;
+    const id = window.location.hash.slice(1);
+    const card = id ? document.getElementById(id) : null;
+    if (!card) return;
+    card.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    card.setAttribute("data-flash", "");
+    const done = setTimeout(() => card.removeAttribute("data-flash"), 1600);
+    return () => clearTimeout(done);
+  }, [ready]);
 
   async function change(id: string, body: Record<string, unknown> | null) {
     setError(null);
@@ -194,13 +293,17 @@ export function LearningView() {
     }
   }
 
+  const forgetSaid = (id: string) => void api(`${voiceUrl}?said=${encodeURIComponent(id)}`, { method: "DELETE" }).then(load);
+  const setTone = (tone: string, action: "again" | "off") =>
+    void api<{ tones: ToneView[] }>(voiceUrl, jsonRequest("PATCH", { tone, action })).then((r) => setVoice((v) => (v ? { ...v, tones: r.tones } : v)));
+
   const head = (
     <div className="cc-rhead">
       <div className="min-w-0">
-        <Link href="/settings" transitionTypes={BACK} className="cc-back">
-          ← Settings
+        <Link href="/" transitionTypes={BACK} className="cc-back">
+          ← Home
         </Link>
-        <h1 className="cc-h mb-1">What I&apos;ve learned</h1>
+        <h1 className="cc-h mb-1">Teach me</h1>
         {data && (data.creator.id !== "studio" || data.creator.fictional) ? (
           <p className="cc-sub">
             For {data.creator.name}
@@ -209,21 +312,36 @@ export function LearningView() {
           </p>
         ) : (
           <p className="cc-sub">
-            How {name === "Your companion" ? "your companion" : name} writes like you. It only changes the words, never how hard he
-            works. Everything here is yours to change.
+            Show {name === "Your companion" ? "me" : name} how you write: paste posts you&apos;re proud of, or just talk. It only changes
+            the words, never how hard {name === "Your companion" ? "I work" : "he works"}. Everything here is yours to change.
           </p>
         )}
       </div>
-      <TeachVoice
-        creatorId={creatorId}
-        label="Teach me your voice"
-        variant="primary"
-        size="lg"
-        onTaught={() => {
-          setVoiceKey((k) => k + 1);
-          void load();
+      <span className="flex items-center gap-2">
+        {brand.saveState !== "saved" && (
+          <span aria-live="polite" className={brand.saveState === "failed" ? "text-sm font-medium text-red-700" : "cc-mono"}>
+            {brand.saveState === "saving" ? "Saving…" : "Not saved"}
+          </span>
+        )}
+        <TeachVoice creatorId={creatorId} label="Talk to me" variant="primary" size="lg" onTaught={() => void load()} />
+      </span>
+    </div>
+  );
+
+  const shownError = error ?? brand.error;
+  const alert = shownError && (
+    <div role="alert" className="cc-rise flex items-start justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+      <span>{shownError}</span>
+      <button
+        type="button"
+        className="shrink-0 font-medium underline"
+        onClick={() => {
+          setError(null);
+          brand.setError(null);
         }}
-      />
+      >
+        Dismiss
+      </button>
     </div>
   );
 
@@ -231,7 +349,7 @@ export function LearningView() {
     return (
       <div className="grid gap-[22px]">
         {head}
-        {error ? <p role="alert">{error}</p> : <Hint>Loading…</Hint>}
+        {alert || <Hint>Loading…</Hint>}
       </div>
     );
   const habits = [...data.preferences].sort((a, b) => Number(a.status === "retired") - Number(b.status === "retired"));
@@ -240,22 +358,47 @@ export function LearningView() {
     .map((e) => ({ at: e.at, id: e.id, text: lately(e, shoots.get(e.projectId)) }))
     .filter((e): e is { at: string; id: string; text: string } => e.text !== null)
     .slice(0, 8);
+  const said = voice?.said ?? [];
+  const sampleCount = (brand.voice?.samples.filter((s) => s.text.trim()).length ?? 0) + said.length;
 
   return (
     <div className="cc-loaded grid gap-[22px]">
       {head}
-      {error && (
-        <p role="alert" className="cc-rise rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
-          {error}
-        </p>
-      )}
+      {alert}
       <div className="cc-hgrid">
-        <HowYouSound creatorId={creatorId} />
-        <section className="cc-card" aria-labelledby="vh2">
-          <h2 id="vh2">Habits I follow</h2>
+        <section id="samples" className="cc-card col-span-full scroll-mt-24" aria-labelledby="vh-samples">
+          <h2 id="vh-samples" className="!justify-between">
+            Your samples
+            <span className="cc-mono !text-[11px]">{sampleCount}</span>
+          </h2>
+          <p className="cc-hint m-0">Anything that shows how you write. I learn your style from these, never the facts in them.</p>
+          <div className="grid gap-5 min-[761px]:grid-cols-2">
+            <PostSamples brand={brand} />
+            <div className="grid content-start gap-2">
+              <h3 className="m-0 text-sm font-semibold text-[var(--ink)]">Things you told me</h3>
+              {said.length === 0 ? (
+                <p className="cc-hint m-0">Nothing yet. Tap Talk to me and tell me about a shoot the way you would a friend.</p>
+              ) : (
+                <SaidList said={said} onForget={forgetSaid} />
+              )}
+              <div>
+                <TeachVoice creatorId={creatorId} label="Say or type something" onTaught={() => void load()} />
+              </div>
+            </div>
+          </div>
+        </section>
+        <section className="cc-card" aria-labelledby="vh-sound">
+          <h2 id="vh-sound">How you sound</h2>
+          <HowYouSound brand={brand} />
+        </section>
+        <section id="habits" className="cc-card scroll-mt-24" aria-labelledby="vh-habits">
+          <h2 id="vh-habits" className="!justify-between">
+            Habits I follow
+            <span className="cc-mono !text-[11px]">{data.preferences.filter((p) => p.status === "active").length}</span>
+          </h2>
           {habits.length === 0 ? (
             <p className="cc-hint m-0">
-              No habits yet. They show up as you edit drafts, or when you choose “Remember for future shoots” on a change.
+              None yet. They show up as you edit drafts, or tell me one straight out, like “never use exclamation marks”.
             </p>
           ) : (
             <div className="cc-rise">
@@ -264,14 +407,11 @@ export function LearningView() {
               ))}
             </div>
           )}
-          <p className="cc-hint m-0">
-            Habits I notice are tried out before they settle. Tell me straight out (“never use exclamation marks”) and it settles
-            right away.
-          </p>
+          <AddHabit creatorId={creatorId} onAdded={load} />
         </section>
-        <VoiceCards key={voiceKey} creatorId={creatorId} preferences={data.preferences} />
-        <section className="cc-card col-span-full" aria-labelledby="vh5">
-          <h2 id="vh5">Lately</h2>
+        {voice && voice.tones.length > 0 && <ToneCard tones={voice.tones} onSet={setTone} />}
+        <section className="cc-card" aria-labelledby="vh-lately">
+          <h2 id="vh-lately">Lately</h2>
           {log.length === 0 ? (
             <p className="cc-hint m-0">Nothing yet. What you approve and ask for on each shoot shows up here.</p>
           ) : (
@@ -291,156 +431,95 @@ export function LearningView() {
   );
 }
 
+/** What you told me (said or typed into Talk to me), newest first, each one forgettable. */
+function SaidList({ said, onForget }: { said: SaidSample[]; onForget: (id: string) => void }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? said : said.slice(0, 6);
+  return (
+    <div className="cc-rise">
+      {shown.map((s) => (
+        <div key={s.id} className="cc-vrow cc-vrow-smp">
+          <span className="cc-vsrc">{s.how === "said" ? "Said" : "Typed"}</span>
+          <p title={s.text.length > 140 ? s.text : undefined}>{s.text.length > 140 ? `${s.text.slice(0, 137)}…` : s.text}</p>
+          <button type="button" className="cc-b cc-b-ghost cc-b-sm" aria-label="Forget this" onClick={() => onForget(s.id)}>
+            Forget
+          </button>
+        </div>
+      ))}
+      {said.length > 6 && (
+        <button type="button" className="cc-b cc-b-ghost cc-b-sm mt-2" onClick={() => setAll((v) => !v)}>
+          {all ? "Show fewer" : `Show all ${said.length}`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Tones he tries, in plain words. Now and then he offers a post in another
+ * tone; a yes makes it more likely, a pass puts it on hold for a few shoots.
+ * ("Resting" in the code is "on hold" here.)
+ */
 const TONE_STATUS: Record<ToneView["status"], (t: ToneView) => string> = {
-  new: () => "Not tried yet",
-  liked: (t) => `You liked it ${t.liked === 1 ? "once" : `${t.liked} times`}`,
-  resting: (t) => `Resting for ${t.restsFor === 1 ? "1 more shoot" : `${t.restsFor} more shoots`}`,
-  retired: () => "Not for you (it may come back if your own edits lean that way)",
-  off: () => "Never suggested",
-  settled: () => "Settled: new drafts are written this way",
+  new: () => "Not offered yet.",
+  liked: (t) => `You said yes ${t.liked === 1 ? "once" : `${t.liked} times`}.`,
+  resting: (t) => `You passed, so I'll wait ${t.restsFor === 1 ? "1 more shoot" : `${t.restsFor} more shoots`} before offering it again.`,
+  retired: () => "You passed a few times, so I stopped offering it.",
+  off: () => "You turned it off.",
+  settled: () => "New drafts are written this way.",
 };
 const TONE_PILL: Record<ToneView["status"], [string, string]> = {
   new: ["New", ""],
   liked: ["Liked", "ok"],
-  resting: ["Resting", "rest"],
-  retired: ["Not for you", "out"],
+  resting: ["On hold", "rest"],
+  retired: ["Stopped", "out"],
   off: ["Off", "out"],
-  settled: ["Settled", "ok"],
+  settled: ["Yours", "ok"],
 };
 
-/** How you sound: the brand voice written from your samples, edited on the Brand voice page. */
-function HowYouSound({ creatorId }: { creatorId: string }) {
-  const [voice, setVoice] = useState<BrandVoice | null | "none">(null);
-  useEffect(() => {
-    let live = true;
-    api<{ voice: BrandVoice }>(`/api/studio?creator=${encodeURIComponent(creatorId)}`)
-      .then((r) => live && setVoice(r.voice))
-      .catch(() => live && setVoice("none"));
-    return () => {
-      live = false;
-    };
-  }, [creatorId]);
-  const profile = voice && voice !== "none" && voice.approved ? voice.profile : null;
-  const rows = profile
-    ? ([
-        ["Tone", profile.tone],
-        ["Words", profile.vocabulary],
-        ["Sentences", profile.sentences],
-        ["Stories", profile.storytelling],
-        ["Stays away from", profile.avoid],
-      ] as const).filter(([, v]) => v.trim())
-    : [];
-  const samples = voice && voice !== "none" ? voice.samples.length : 0;
-  const studio = `/studio?creator=${encodeURIComponent(creatorId)}`;
+function ToneCard({ tones, onSet }: { tones: ToneView[]; onSet: (tone: string, action: "again" | "off") => void }) {
+  const tried = tones.filter((t) => t.status !== "new");
+  const untried = tones.filter((t) => t.status === "new");
   return (
-    <section className="cc-card" aria-labelledby="vh1">
-      <h2 id="vh1" className="!justify-between">
-        How you sound
-        {samples > 0 && <span className="cc-mono !text-[11px] !no-underline">{samples} {samples === 1 ? "sample" : "samples"}</span>}
-      </h2>
-      {voice === null ? (
-        <p className="cc-hint m-0">Loading…</p>
-      ) : rows.length > 0 ? (
-        <div className="cc-vtr">
-          {rows.map(([label, value]) => (
-            <div key={label}>
-              <span>{label}</span>
-              <b>{value.split("\n")[0].slice(0, 160)}</b>
+    <section className="cc-card" aria-labelledby="vh-tones">
+      <h2 id="vh-tones">Other tones I offer</h2>
+      <p className="cc-hint m-0">
+        Now and then I offer a post written another way. Say yes three times and it becomes how I write. Pass and I&apos;ll hold off for a
+        while.
+      </p>
+      {/* Tones not offered yet are named on one line; only tones with a history get a row. */}
+      <div className="cc-rise">
+        {tried.map((t) => {
+          const [pill, tone] = TONE_PILL[t.status];
+          const again = t.status === "off" || t.status === "retired" || t.status === "resting";
+          return (
+            <div key={t.id} className="cc-vrow">
+              <div>
+                <b>{t.name}</b>
+                <small>{TONE_STATUS[t.status](t)}</small>
+              </div>
+              <span className="flex items-center gap-1.5">
+                <span className={`cc-vst${tone ? ` cc-vst-${tone}` : ""}`}>{pill}</span>
+                {again ? (
+                  <button type="button" className="cc-b cc-b-ghost cc-b-sm" onClick={() => onSet(t.id, "again")}>
+                    Offer again
+                  </button>
+                ) : t.status !== "settled" ? (
+                  <button type="button" className="cc-b cc-b-ghost cc-b-sm" onClick={() => onSet(t.id, "off")}>
+                    Don&apos;t offer
+                  </button>
+                ) : null}
+              </span>
             </div>
-          ))}
-        </div>
-      ) : (
+          );
+        })}
+      </div>
+      {untried.length > 0 && (
         <p className="cc-hint m-0">
-          {voice !== "none" && voice.profile && !voice.approved
-            ? "Your brand voice is written but not turned on yet."
-            : "Nothing yet. Talk to me for a minute, or share a few posts you're proud of."}
+          {tried.length > 0 ? "Not offered yet" : "None offered yet. Ones I may try"}: {untried.map((t) => t.name).join(", ")}.
         </p>
       )}
-      <p className="cc-hint m-0">
-        From the posts you shared. More samples make this sharper.{" "}
-        <Link href={studio} transitionTypes={FORWARD} className="underline underline-offset-2 hover:text-[var(--ink)]">
-          {rows.length > 0 ? "Edit your brand voice" : "Share a few posts"}
-        </Link>
-      </p>
     </section>
-  );
-}
-
-/** Tones I suggest, and What you've told me. */
-function VoiceCards({ creatorId, preferences }: { creatorId: string; preferences: Preference[] }) {
-  const [voice, setVoice] = useState<{ tones: ToneView[]; said: SaidSample[] } | null>(null);
-  const url = `/api/creators/${encodeURIComponent(creatorId)}/voice`;
-  const load = useCallback(async () => {
-    setVoice(await api<{ tones: ToneView[]; said: SaidSample[] }>(url).catch(() => null));
-  }, [url]);
-  useEffect(() => {
-    // Loading on mount is the point of these cards, and again when a preference
-    // changes (stopping or forgetting a settled tone's preference unsettles it).
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
-  }, [load, preferences]);
-  if (!voice) return null;
-  const setTone = (tone: string, action: "again" | "off") =>
-    void api<{ tones: ToneView[] }>(url, jsonRequest("PATCH", { tone, action })).then((r) => setVoice({ ...voice, tones: r.tones }));
-  return (
-    <>
-      <section className="cc-card" aria-labelledby="vh3">
-        <h2 id="vh3">Tones I suggest</h2>
-        <div className="cc-rise">
-          {voice.tones.map((t) => {
-            const [pill, tone] = TONE_PILL[t.status];
-            const again = t.status === "off" || t.status === "retired" || t.status === "resting";
-            return (
-              <div key={t.id} className="cc-vrow">
-                <div>
-                  <b>{t.name}</b>
-                  <small>{TONE_STATUS[t.status](t)}</small>
-                </div>
-                <span className="flex items-center gap-1.5">
-                  <span className={`cc-vst${tone ? ` cc-vst-${tone}` : ""}`}>{pill}</span>
-                  {again ? (
-                    <button type="button" className="cc-b cc-b-ghost cc-b-sm" onClick={() => setTone(t.id, "again")}>
-                      Suggest again
-                    </button>
-                  ) : t.status !== "settled" ? (
-                    <button type="button" className="cc-b cc-b-ghost cc-b-sm" onClick={() => setTone(t.id, "off")}>
-                      Don&apos;t suggest
-                    </button>
-                  ) : null}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-        <p className="cc-hint m-0">
-          He offers at most two a shoot. Pass on a tone and it rests for a while; say yes on three shoots and it settles.
-        </p>
-      </section>
-      <section className="cc-card" aria-labelledby="vh4">
-        <h2 id="vh4">What you&apos;ve told me</h2>
-        {voice.said.length === 0 ? (
-          <p className="cc-hint m-0">Nothing yet. Tap Teach me your voice and talk about a shoot the way you would to a friend.</p>
-        ) : (
-          <div className="cc-rise">
-            {voice.said.slice(0, 6).map((s) => (
-              <div key={s.id} className="cc-vrow cc-vrow-smp">
-                <span className="cc-vsrc">{s.how === "said" ? "Said" : "Typed"}</span>
-                <p title={s.text.length > 140 ? s.text : undefined}>{s.text.length > 140 ? `${s.text.slice(0, 137)}…` : s.text}</p>
-                <button
-                  type="button"
-                  className="cc-b cc-b-ghost cc-b-sm"
-                  aria-label="Forget this"
-                  onClick={() => void api(`${url}?said=${encodeURIComponent(s.id)}`, { method: "DELETE" }).then(load)}
-                >
-                  Forget
-                </button>
-              </div>
-            ))}
-            {voice.said.length > 6 && <p className="cc-hint m-0 pt-2">And {voice.said.length - 6} more.</p>}
-          </div>
-        )}
-      </section>
-    </>
   );
 }
 

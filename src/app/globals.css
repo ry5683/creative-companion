@@ -1943,6 +1943,43 @@ h2 {
   color: var(--ink-muted);
   margin-top: 6px;
 }
+/* A number you can open (Home's samples and habits): a tile that lifts a little on hover. */
+.cc-stats > .cc-stat-link {
+  display: block;
+  background: var(--ground);
+  border-radius: 12px;
+  padding: 12px;
+  border: 1px solid transparent;
+  text-decoration: none;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.cc-stats > .cc-stat-link:hover {
+  border-color: var(--line);
+  transform: translateY(-1px);
+}
+.cc-stats > .cc-stat-link span::after {
+  content: " →";
+}
+/* Teach me: the card a Home link pointed at glows once when the page scrolls to it. */
+.cc-card[data-flash] {
+  animation: cc-flash 1.6s ease-out;
+}
+@keyframes cc-flash {
+  0%,
+  30% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--you) 45%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-stats > .cc-stat-link,
+  .cc-card[data-flash] {
+    transition: none;
+    animation: none;
+  }
+}
 .cc-hint {
   font-size: 13px;
   color: var(--ink-muted);

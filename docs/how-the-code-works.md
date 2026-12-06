@@ -156,7 +156,10 @@ the code differ from what the screen says. This table maps them.
 | `DraftKind` / `OutputKind` | Which draft: all four kinds / the three the photographer can ask for (not the story). |
 | Confirmed detail | A fact the photographer confirmed. Only these may be stated as fact in a draft. |
 | Context / note | The photographer's own words about the shoot, typed (`manual`) or spoken (`voice`). |
-| Preference / lesson | Something learned about the photographer's style ("no emojis"). |
+| Preference / lesson | A **habit**: something learned about the photographer's style ("no emojis"), or one they added themselves. |
+| Brand voice / `/api/studio` | **How you sound**: the profile written from posts the photographer pasted in (`VoiceSample`). Shown on **Teach me** (`/learning`, `src/components/TeachMe.tsx`). `/studio` only redirects there. |
+| Said sample | Something the photographer said or typed into **Talk to me**. Kept as a sample of how they sound. |
+| Resting tone | A tone the photographer passed on; on screen it is **on hold** for a few shoots. |
 | Tone | A style the companion offers to try on a draft ("warmer", "punchier"). `src/lib/tones.ts`. |
 | Tip | One thing the companion noticed, with its fix. |
 | Kit / post kit | Everything a phone needs to post a shoot, reached by a QR code. `src/lib/kit.ts`. |

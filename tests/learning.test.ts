@@ -7,6 +7,7 @@ import { applyBrandVoicePatch } from "@/lib/brandVoice";
 import { listComponents } from "@/lib/components";
 import { createCreator } from "@/lib/creators";
 import {
+  addPreference,
   contradictPreference,
   creatorMetrics,
   editPreference,
@@ -351,5 +352,25 @@ describe("learning loop", () => {
     ]);
     expect(metrics.shoots[0].approvals[0]).toMatchObject({ kind: "narrative", version: 2, feedbackBefore: 2 });
     expect(metrics.totals).toMatchObject({ approvals: 2, firstDraftApproved: 0, repeatedCorrections: 1, factFlags: 1 });
+  });
+});
+
+describe("adding a habit yourself", () => {
+  useTempDataDir();
+
+  it("settles at once, and writing it again confirms it rather than copying it", async () => {
+    const first = await addPreference("studio", "  Always name the venue  ", "blog");
+    expect(first).toMatchObject({ text: "Always name the venue", appliesTo: "blog", origin: "explicit", strength: "established", status: "active" });
+    await editPreference("studio", first.id, { retire: true });
+    const again = await addPreference("studio", "always name the venue", "blog");
+    expect(again.id).toBe(first.id);
+    expect(again.status).toBe("active");
+    const { preferences } = await getLearning("studio");
+    expect(preferences.filter((p) => p.text.toLowerCase() === "always name the venue")).toHaveLength(1);
+  });
+
+  it("applies to all writing unless told otherwise, and refuses an empty habit", async () => {
+    expect((await addPreference("studio", "Short sentences", "nonsense")).appliesTo).toBe("all");
+    await expect(addPreference("studio", "   ", "all")).rejects.toThrow(/Write the habit/);
   });
 });

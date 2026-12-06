@@ -1,14 +1,14 @@
 import { Suspense } from "react";
-import { LearningView } from "@/components/LearningView";
+import { TeachMe } from "@/components/TeachMe";
 import { PageMotion } from "@/components/PageMotion";
 
-/** What I've learned: the preferences and voice the companion has learned, to check, edit or forget. */
-export default function LearningPage() {
+/** Teach me: your samples, how you sound, and the habits the companion follows, to check, edit or forget. */
+export default function TeachMePage() {
   return (
     <PageMotion>
       <main className="cc-main">
         <Suspense fallback={<p className="cc-sub">Loading…</p>}>
-          <LearningView />
+          <TeachMe />
         </Suspense>
       </main>
     </PageMotion>

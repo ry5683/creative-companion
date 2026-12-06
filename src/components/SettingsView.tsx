@@ -25,7 +25,6 @@ import type { ProjectSummary } from "@/lib/types";
 import { CompanionMark } from "./icons";
 import { MyWords } from "./companion/MyWords";
 import { WebsiteRow } from "./site/WebsiteRow";
-import { TeachVoice } from "./TeachVoice";
 import { Seg } from "./ui";
 
 /** Everything Settings changes: shown straight away, kept only on Save. */
@@ -542,13 +541,10 @@ function SettingsForm({ initial }: { initial: Snap }) {
             </Row>
             <Row label="Your voice">
               <div className="flex flex-wrap items-center gap-2">
-                <TeachVoice />
-                <Link href="/studio" className={smallBtn}>
-                  Brand voice
-                </Link>
                 <Link href="/learning" className={smallBtn}>
-                  What I&apos;ve learned
+                  Teach me
                 </Link>
+                <span className="text-[13px] text-[var(--ink-muted)]">Samples of your work, habits, and how you sound.</span>
               </div>
             </Row>
             <Row label="My words" top>
