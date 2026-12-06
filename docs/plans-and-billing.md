@@ -81,6 +81,17 @@ is on Free unless it pays, and keeps everything it made.
   on the shoot as `weekPlan`; each post's words can be edited, copied and
   ticked off, and "Add to my calendar" downloads an .ics file with a
   reminder per post at local time.
+- **Monthly report** (`src/lib/monthlyReport.ts`, `src/lib/monthlyReportServer.ts`,
+  `GET /api/report`, page `/report`, in the account menu). A month read
+  back from what the photographer already did, with no AI call: posts
+  approved (and against the month before), how many went out as first
+  written, writing time saved (an estimate: 20 minutes a caption, 30 a
+  TikTok, 60 a blog post), rewrites asked for, the words that kept coming
+  back in approved posts (names and venues left out), the words they
+  brought in or took out when editing, what they asked to change most
+  (grouped when said again in other words), the tones they said yes or no
+  to, and what the companion learned. One report for the photographer and
+  one per client voice. Months start at the photographer's local midnight.
 
 ## Setting up Stripe (test mode first)
 
