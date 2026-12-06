@@ -2,6 +2,7 @@ import { DEFAULT_CREATOR_ID, assertCreatorId, creatorKey, creatorOf, getCreator,
 import { AppError, badRequest } from "./errors";
 import { forgetProjects, getLearning, mentionedProjects } from "./learning";
 import { getStorage } from "./storage";
+import { stopReviewLinks } from "./reviewServer";
 import { deleteProject, getProject, listProjects } from "./store";
 
 /**
@@ -37,6 +38,8 @@ export async function deleteProjectCompletely(id: string): Promise<void> {
     if (other !== id && !(await projectExists(other))) removed.add(other);
   }
   await forgetProjects(creatorId, removed);
+  // A client's review link stops working with the shoot (its photos are deleted anyway).
+  await stopReviewLinks(id);
   await deleteProject(id);
 }
 

@@ -56,6 +56,19 @@ is on Free unless it pays, and keeps everything it made.
   the posts go on (`whoseAccountSection()`). At most `clientVoices` per plan
   (25 on Studio); a voice with no shoots can be removed on Teach me. After
   a downgrade the voices stay, but new drafts for their shoots need Studio.
+- **Client review links** (`src/lib/review.ts`, `src/lib/reviewServer.ts`,
+  migration `20261208000000_review_links.sql`). On a shoot, "Share for
+  review" makes a link (`/approve?t=…`) the photographer sends to their
+  client. The client sees each post as it was when shared (a snapshot, with
+  photo links that expire with it), approves it or asks for a change, and
+  needs no account. Answers show under Client review on the shoot, and a
+  request for changes can go straight to "Rewrite with this note". Links
+  work for 14 days; sharing again or deleting the shoot switches the old
+  one off. Only a hash of the link's token is stored. The plan is checked
+  in the database (`create_review_link()`), and the client's page reads and
+  answers through `open_review_link()` / `answer_review_link()`, which need
+  `CC_DEMO_KEY`. A link takes at most 60 answers, and an account can make 50
+  links a day.
 
 ## Setting up Stripe (test mode first)
 

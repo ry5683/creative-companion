@@ -1,9 +1,9 @@
 /**
  * Pages that work without an account and show none of the app around them
  * (no voice bar, no settings sync, no welcome): signing in, the phone post
- * kit, and the public landing page.
+ * kit, a client's review link, and the public landing page.
  */
-export const PUBLIC_PAGES = ["/sign-in", "/kit", "/welcome"];
+export const PUBLIC_PAGES = ["/sign-in", "/kit", "/approve", "/welcome"];
 
 export function isPublicPage(path: string | null | undefined): boolean {
   return !!path && PUBLIC_PAGES.some((page) => path === page || path.startsWith(`${page}/`) || path.startsWith(`${page}?`));

@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: securityHeaders(process.env.CC_STORAGE === "supabase") },
       { source: "/kit", headers: KIT_HEADERS },
+      { source: "/approve", headers: KIT_HEADERS },
       // The spell checker's dictionary (about 550 KB) rarely changes: keep it a day, refresh in the background after.
       // The emails' mark and fonts (lib/email-design): mail apps load them from another origin, and they rarely change.
       {

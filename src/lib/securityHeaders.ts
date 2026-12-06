@@ -55,5 +55,5 @@ export function securityHeaders(hosted: boolean, supabase = supabaseOrigin()): H
   return headers;
 }
 
-/** The post kit link carries its key in the address: never pass it on to another site. */
+/** Post kit and client review links carry their key in the address: never pass it on to another site. */
 export const KIT_HEADERS: Header[] = [{ key: "Referrer-Policy", value: "no-referrer" }];

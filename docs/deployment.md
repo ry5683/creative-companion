@@ -62,6 +62,10 @@ added to the shoot; only its original is skipped, and the app says so.
   plan's AI allowance. Stripe setup is in
   [plans-and-billing.md](plans-and-billing.md).
 
+- `20261208000000_review_links.sql` (**to apply**, after the plans one):
+  Studio's client review links. Uses the same `CC_DEMO_KEY` for the
+  client's signed-out page. Deleted with the account.
+
 To change a plan's AI allowance later, run this in the SQL editor:
 `update public.plan_limits set ai_calls_per_day = 60 where plan = 'creator';`
 The site-wide ceiling is `update public.ai_limits set calls_per_day_total = 2000;`.
