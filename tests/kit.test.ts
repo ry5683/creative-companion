@@ -77,12 +77,22 @@ describe("parseKit", () => {
 describe("makeKit", () => {
   useTempDataDir();
 
-  it("needs a social post, and locally opens the shoot on this computer", async () => {
+  it("needs a social post or a TikTok, and locally opens the shoot on this computer", async () => {
     const project = await createProject("Local shoot");
     await expect(makeKit(project.id)).rejects.toMatchObject({ code: "NO_POST" });
     await updateProject(project.id, (p) => {
       const content = { concept: "C", slides: [], postCaption: "Caption" };
       p.carousel = { approved: false, generatedAt: "", provider: "mock", ...content, generated: content, narrativeSnapshot: "" };
+    });
+    expect(await makeKit(project.id)).toEqual({ path: `/kit?project=${project.id}`, expiresAt: null });
+    await deleteProject(project.id);
+  });
+
+  it("makes a kit for a shoot with only a TikTok", async () => {
+    const project = await createProject("TikTok only");
+    await updateProject(project.id, (p) => {
+      const content = { concept: "C", caption: "Reel words", hook: "Look", music: "", shots: [] };
+      p.reel = { approved: true, generatedAt: "", provider: "mock", ...content, generated: content, narrativeSnapshot: "" } as unknown as typeof p.reel;
     });
     expect(await makeKit(project.id)).toEqual({ path: `/kit?project=${project.id}`, expiresAt: null });
     await deleteProject(project.id);

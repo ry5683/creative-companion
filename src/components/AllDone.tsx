@@ -79,7 +79,7 @@ export function AllDone({
           : "Everything here is approved. Copy it from Approved whenever you're ready to post."}
       </p>
       <div className="flex flex-wrap justify-center gap-2.5">
-        {project.carousel && (
+        {(project.carousel?.approved || project.reel?.approved) && (
           <button type="button" className="cc-b cc-b-go" aria-expanded={phone} onClick={() => setPhone((v) => !v)}>
             Send to phone
           </button>
@@ -94,9 +94,9 @@ export function AllDone({
           </Link>
         )}
       </div>
-      {phone && project.carousel && (
+      {phone && (
         <div className="cc-rise w-full text-left">
-          <PhoneHandoff projectId={project.id} />
+          <PhoneHandoff project={project} />
         </div>
       )}
       <button type="button" className="min-h-10 text-sm text-[var(--ink-muted)] underline underline-offset-4 hover:text-[var(--ink)]" onClick={onSeePosts}>

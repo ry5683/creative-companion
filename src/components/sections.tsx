@@ -10,6 +10,7 @@ import { BEAT_ROLES, CAMERA_MOVES, POST_FRAMES, type PhotoFocus, type DraftKind,
 import { contextOf, findUnconfirmedInProject, type Flag } from "@/lib/verify";
 import { PLATFORM_RULES, type Platform } from "@/lib/platforms";
 import { FRAME_CSS, FRAME_NAMES, FRAME_RATIO, captionFor, fitCaption, focusOf, frameOf, needsOwnCaption } from "@/lib/postFrame";
+import { STORY_APPS, STORY_RATIO, type PostFormat } from "@/lib/postTo";
 import { learnedFromEdits } from "@/lib/lessonView";
 import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
@@ -21,7 +22,7 @@ import { TikTokPreview, type TikTokJump } from "./TikTokPreview";
 import { beatStarts, CAMERA_NAMES, coverPhotoOf, isCamera, splitOldCover, isRole, ROLE_NAMES } from "@/lib/beats";
 import { PhoneHandoff } from "./PhoneHandoff";
 import { PostPreview } from "./PostPreview";
-import { PostToApp, usePhoneShare } from "./PostToApp";
+import { CopyCaption, PostToApp, usePhoneShare } from "./PostToApp";
 import { useLeavingList, usePresence } from "./usePresence";
 import { Badge, Button, Card, GrowingTextarea, Hint, Seg, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
@@ -1171,6 +1172,8 @@ function CarouselFields({
   onPlatform,
 }: SectionProps & { part: DeskPart; platform?: Platform; onPlatform?: (platform: Platform) => void }) {
   const phone = usePhoneShare();
+  // Instagram and Facebook can take the post as a story too; the phone asks which.
+  const [format, setFormat] = useState<PostFormat>("post");
   const draft = project.carousel;
   if (!draft) return null;
   const change = (patch: Record<string, unknown>, apply: (c: NonNullable<Project["carousel"]>) => void) =>
@@ -1200,14 +1203,27 @@ function CarouselFields({
             look={{ aspect: FRAME_CSS[frame], focus: (id) => focusOf(draft, id) }}
           />
         </div>
+        <CopyCaption text={captionFor(draft, platform)} label={`Copy the ${PLATFORM_RULES[platform].name} caption`} />
         {/* On a phone, the post goes straight to the app from here. Approving comes first, as with the QR code. */}
         {phone &&
           (draft.approved ? (
-            <div data-guide="post-kit">
+            <div data-guide="post-kit" className="space-y-3">
+              {STORY_APPS.includes(platform) && (
+                <Seg
+                  label={`Post to ${PLATFORM_RULES[platform].name} as`}
+                  value={format}
+                  options={[
+                    ["post", "Post"],
+                    ["story", "Story"],
+                  ]}
+                  onChange={setFormat}
+                  small
+                />
+              )}
               <PostToApp
-                targets={[{ target: platform, caption: captionFor(draft, platform) }]}
+                targets={[{ target: platform, caption: captionFor(draft, platform), as: STORY_APPS.includes(platform) ? format : "post" }]}
                 photos={photoIds.map((id) => ({ url: photoUrl(project, id), focus: focusOf(draft, id) }))}
-                ratio={FRAME_RATIO[frame]}
+                ratio={STORY_APPS.includes(platform) && format === "story" ? STORY_RATIO : FRAME_RATIO[frame]}
               />
             </div>
           ) : (
@@ -1839,6 +1855,7 @@ function ReelFields({ project, actions, part }: SectionProps & { part: DeskPart 
         <div data-tip-spot="reel">
           <TikTokBeats project={project} draft={draft} setShots={setShots} author={actions.creatorName ?? ""} />
         </div>
+        <CopyCaption text={draft.caption} label="Copy the TikTok caption" />
         {phone &&
           (draft.approved ? (
             // TikTok takes the photos in shot order as a photo post; the sound and text are added in the app.
@@ -2148,10 +2165,10 @@ function DraftBody({
         />
         {/* The post kit is the reward for approving: it comes after, not before. */}
         {/* On a phone the post goes to the app from under the preview, so the QR code is for computers. */}
-        <Collapsible open={kind === "carousel" && !!draft.approved && !phone}>
-          {kind === "carousel" && draft.approved && !phone && (
+        <Collapsible open={kind !== "blog" && !!draft.approved && !phone}>
+          {kind !== "blog" && draft.approved && !phone && (
             <div data-guide="post-kit">
-              <PhoneHandoff projectId={project.id} />
+              <PhoneHandoff project={project} />
             </div>
           )}
         </Collapsible>

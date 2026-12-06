@@ -53,8 +53,9 @@ const TOPICS: Topic[] = [
     title: "Post from your phone",
     body: (
       <p>
-        Once a post is approved, show its QR code and scan it with your phone’s camera. On your phone, copy the caption and share the
-        photos to Instagram.
+        Once a post or TikTok is approved, pick where it’s going (an Instagram post or story, TikTok, X and so on) and scan the QR
+        code with your phone’s camera. Your phone opens on that app: one tap copies the caption and hands it the photos. If the app
+        isn’t on your phone, it shows you where to get it.
       </p>
     ),
   },
