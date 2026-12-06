@@ -128,6 +128,7 @@ describe("choosing where transcription happens", () => {
   it("reports what is installed through the settings route", async () => {
     const body = await (await getSettingsRoute(new Request("http://localhost/api/settings"))).json();
     expect(body).toEqual({ settings: { transcription: "auto", platforms: ["instagram"] }, transcription: { active: "whisper", localReady: true, cloudReady: false, cloudAllowed: false },
+      platformLimit: null,
       testingTools: false,
       hosted: false,
     });

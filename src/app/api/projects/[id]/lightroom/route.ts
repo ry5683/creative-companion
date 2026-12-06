@@ -1,3 +1,4 @@
+import { requireFeature } from "@/lib/billing/plan";
 import { badRequest } from "@/lib/errors";
 import { handle, readJson } from "@/lib/http";
 import { startSession, stopSession, updateSession } from "@/lib/lightroom";
@@ -14,6 +15,8 @@ export const POST = handle(async (request: Request, { params }: Context) => {
   const body = await readJson(request);
   const sessionId = typeof body.sessionId === "string" ? body.sessionId : "";
   if (body.action === "start") {
+    // Only starting is checked: a session already running can always send its last update and stop.
+    await requireFeature("editorPlugins");
     const { session } = await startSession(id, { source: body.source, timeline: body.timeline });
     return Response.json({ session: { id: session.id, startedAt: session.startedAt } }, { status: 201 });
   }

@@ -238,8 +238,9 @@ describe("AI usage limits", () => {
     as(caller, `select public.finish_ai_call($1, $2, 100, 50)`, [id, outcome]);
 
   beforeEach(async () => {
-    await db.exec(`delete from public.ai_calls;
-      update public.ai_limits set calls_per_user_per_day = 40, calls_per_day_total = 400, running_per_user = 1, stale_after = interval '5 minutes';`);
+    await db.exec(`delete from public.ai_calls; delete from public.subscriptions;
+      update public.ai_limits set calls_per_day_total = 400, stale_after = interval '5 minutes';
+      update public.plan_limits set ai_calls_per_day = 40, running_ai_calls = 1;`);
   });
 
   it("records a user's calls where only they can see them", async () => {
@@ -260,14 +261,14 @@ describe("AI usage limits", () => {
 
   it("stops blocking after a call is stuck past stale_after, but still counts it", async () => {
     await db.query(`insert into public.ai_calls (user_id, kind, started_at) values ($1, 'narrative', now() - interval '10 minutes')`, [ALICE]);
-    await db.exec(`update public.ai_limits set calls_per_user_per_day = 2`);
+    await db.exec(`update public.plan_limits set ai_calls_per_day = 2`);
     const id = await start(alice);
     await finish(alice, id);
     await expect(start(alice)).rejects.toThrow(/cc_daily_limit/);
   });
 
   it("enforces the per-user daily limit, counting failed calls, without affecting others", async () => {
-    await db.exec(`update public.ai_limits set calls_per_user_per_day = 3`);
+    await db.exec(`update public.plan_limits set ai_calls_per_day = 3`);
     for (const outcome of ["ok", "failed", "ok"]) await finish(alice, await start(alice), outcome);
     await expect(start(alice)).rejects.toThrow(/cc_daily_limit/);
     await expect(start(bob)).resolves.toBeTruthy();
@@ -452,5 +453,115 @@ describe("the founder's funnel numbers", () => {
     );
     const { rows } = await as<{ r: { weeks: { week: string; active: number; returning: number }[] } }>(anon, `select public.funnel_report($1, 28) as r`, [KEY]);
     expect(rows[0].r.weeks.at(-1)).toMatchObject({ active: 2, returning: 1 });
+  });
+});
+
+describe("plans: trial, shoots a month, AI allowance and billing", () => {
+  const KEY = "test-demo-key";
+  const myPlan = (caller: Caller) =>
+    as<{ p: Record<string, unknown> }>(caller, `select public.my_plan() as p`).then((r) => r.rows[0].p);
+  const shoot = (caller: Caller) => as(caller, `select public.start_shoot()`);
+  const apply = (customer: string, plan: string, status: string, key = KEY) =>
+    as(anon, `select public.billing_apply($1, $2, 'sub_1', $3, $4, 'month', now() + interval '30 days', false) as found`, [
+      key,
+      customer,
+      plan,
+      status,
+    ]).then((r) => (r.rows[0] as { found: boolean }).found);
+  const endTrial = (user: string) =>
+    db.query(`update public.subscriptions set trial_ends_at = now() - interval '1 day' where user_id = $1`, [user]);
+
+  beforeEach(async () => {
+    await db.exec(`delete from public.subscriptions; delete from public.shoot_starts; delete from public.ai_calls;
+      update public.plan_limits set shoots_per_month = 3, ai_calls_per_day = 25, running_ai_calls = 1 where plan = 'free';
+      update public.plan_limits set shoots_per_month = 30, ai_calls_per_day = 80, running_ai_calls = 1 where plan = 'creator';
+      update public.plan_limits set shoots_per_month = 300, ai_calls_per_day = 200, running_ai_calls = 2 where plan = 'studio';
+      update public.ai_limits set calls_per_day_total = 4000;`);
+    await db.query(`update public.public_limits set key_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex')`, [KEY]);
+  });
+
+  it("starts every new account on a 14-day Studio trial, then Free", async () => {
+    const first = await myPlan(alice);
+    expect(first).toMatchObject({ plan: "studio", source: "trial", shootsLimit: 300, clientVoices: 25, hasBilling: false });
+    const days = (Date.parse(first.trialEndsAt as string) - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(13.9);
+    await endTrial(ALICE);
+    expect(await myPlan(alice)).toMatchObject({ plan: "free", source: "free", shootsLimit: 3, aiLimit: 25 });
+  });
+
+  it("allows Free 3 shoots in 30 days, counting deleted ones, and frees one as each passes 30 days", async () => {
+    await myPlan(alice);
+    await endTrial(ALICE);
+    for (let i = 0; i < 3; i++) await shoot(alice);
+    await expect(shoot(alice)).rejects.toThrow(/cc_shoot_limit/);
+    expect(await myPlan(alice)).toMatchObject({ shootsUsed: 3 });
+    await expect(shoot(bob)).resolves.toBeTruthy();
+    await db.query(`update public.shoot_starts set at = now() - interval '31 days' where id = (select min(id) from public.shoot_starts where user_id = $1)`, [ALICE]);
+    await expect(shoot(alice)).resolves.toBeTruthy();
+  });
+
+  it("gives each plan its own AI allowance, and Studio two calls at once", async () => {
+    await db.exec(`update public.plan_limits set ai_calls_per_day = 1 where plan = 'free'`);
+    await myPlan(alice);
+    const one = await as<{ id: string }>(alice, `select public.start_ai_call('narrative') as id`);
+    await expect(as(alice, `select public.start_ai_call('narrative')`)).resolves.toBeTruthy();
+    await as(alice, `select public.finish_ai_call($1, 'ok')`, [one.rows[0].id]);
+    await endTrial(ALICE);
+    await db.exec(`update public.ai_calls set finished_at = now()`);
+    await expect(as(alice, `select public.start_ai_call('narrative')`)).rejects.toThrow(/cc_daily_limit/);
+  });
+
+  it("can't be changed by the person: no writes, no billing functions without the server's key", async () => {
+    await myPlan(alice);
+    await expect(as(alice, `update public.subscriptions set plan = 'studio', status = 'active'`)).rejects.toThrow(/permission denied/);
+    await expect(as(alice, `insert into public.shoot_starts (user_id) values ($1)`, [ALICE])).rejects.toThrow(/permission denied/);
+    await expect(as(alice, `delete from public.shoot_starts`)).rejects.toThrow(/permission denied/);
+    await expect(as(alice, `select * from public.plan_limits`)).rejects.toThrow(/permission denied/);
+    await expect(as(alice, `select public.billing_link_customer('wrong', 'cus_abc')`)).rejects.toThrow(/cc_public_key/);
+    await expect(as(alice, `select public.billing_apply($1, 'cus_abc', 'sub_1', 'studio', 'active', 'month', null, false)`, [KEY])).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(as(anon, `select public.my_plan()`)).rejects.toThrow(/permission denied/);
+    await expect(as(anon, `select public.start_shoot()`)).rejects.toThrow(/permission denied/);
+    expect((await as(bob, `select * from public.subscriptions`)).rows).toEqual([]);
+  });
+
+  it("links a Stripe customer once, and never to a second account", async () => {
+    await as(alice, `select public.billing_link_customer($1, 'cus_alice')`, [KEY]);
+    await as(alice, `select public.billing_link_customer($1, 'cus_alice')`, [KEY]);
+    await expect(as(alice, `select public.billing_link_customer($1, 'cus_other')`, [KEY])).rejects.toThrow(/cc_customer_taken/);
+    await expect(as(bob, `select public.billing_link_customer($1, 'cus_alice')`, [KEY])).rejects.toThrow(/unique/);
+    expect(await myPlan(alice)).toMatchObject({ hasBilling: true });
+  });
+
+  it("follows what Stripe reports: paid, a grace period while a card is retried, then Free when it ends", async () => {
+    await as(alice, `select public.billing_link_customer($1, 'cus_alice')`, [KEY]);
+    await endTrial(ALICE);
+    expect(await apply("cus_alice", "creator", "active")).toBe(true);
+    expect(await myPlan(alice)).toMatchObject({ plan: "creator", source: "paid", shootsLimit: 30, status: "active" });
+    await apply("cus_alice", "creator", "past_due");
+    expect(await myPlan(alice)).toMatchObject({ plan: "creator", source: "paid" });
+    await apply("cus_alice", "free", "canceled");
+    expect(await myPlan(alice)).toMatchObject({ plan: "free", source: "free" });
+    expect(await apply("cus_nobody", "studio", "active")).toBe(false);
+    await expect(apply("cus_alice", "studio", "active", "wrong")).rejects.toThrow(/cc_public_key/);
+  });
+
+  it("keeps the trial when it is higher than what's paid, and a founder's gift on top of Free", async () => {
+    await as(alice, `select public.billing_link_customer($1, 'cus_alice')`, [KEY]);
+    await apply("cus_alice", "creator", "active");
+    expect(await myPlan(alice)).toMatchObject({ plan: "studio", source: "trial", paidPlan: "creator" });
+    await endTrial(ALICE);
+    await db.query(`update public.subscriptions set granted_plan = 'studio' where user_id = $1`, [ALICE]);
+    expect(await myPlan(alice)).toMatchObject({ plan: "studio", source: "gift" });
+  });
+
+  it("removes the plan and shoot counts with the account", async () => {
+    const CAROL = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    await db.query(`insert into auth.users (id) values ($1)`, [CAROL]);
+    await shoot({ role: "authenticated", user: CAROL });
+    await db.query(`delete from auth.users where id = $1`, [CAROL]);
+    const left = await db.query(`select 1 from public.subscriptions where user_id = $1 union all select 1 from public.shoot_starts where user_id = $1`, [CAROL]);
+    expect(left.rows).toEqual([]);
   });
 });

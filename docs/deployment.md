@@ -57,8 +57,14 @@ added to the shoot; only its original is skipped, and the app says so.
   Only counts are kept: daily website visitors per step, and signed-in
   events with at most one number, deleted with the account.
 
-To change the AI limits later, run this in the SQL editor:
-`update public.ai_limits set calls_per_user_per_day = 60;`
+- `20261207000000_plans.sql` (**to apply**, after the two above): the
+  Free, Creator and Studio plans, the 14-day trial, shoots a month and each
+  plan's AI allowance. Stripe setup is in
+  [plans-and-billing.md](plans-and-billing.md).
+
+To change a plan's AI allowance later, run this in the SQL editor:
+`update public.plan_limits set ai_calls_per_day = 60 where plan = 'creator';`
+The site-wide ceiling is `update public.ai_limits set calls_per_day_total = 2000;`.
 
 ## 3. Supabase settings (approval)
 
@@ -107,6 +113,8 @@ Environment variables (Production only):
 | `CC_EMAIL_FROM` | the sender on the domain verified in Resend, e.g. `Creative Companion <app@your-domain>` |
 | `CC_FOUNDER_EMAIL` | where testers' feedback and server error alerts go |
 | `CC_DEMO_KEY` | a long random string (`openssl rand -hex 32`) whose hash is set in the database (section 2). The landing page's demo and early-access list use it to prove they are the server |
+| `STRIPE_SECRET_KEY` | a Stripe restricted key (`rk_...`) for plans and billing ([plans-and-billing.md](plans-and-billing.md)). Optional: without it plans still apply but can't be bought |
+| `STRIPE_WEBHOOK_SECRET` | the signing secret of the Stripe webhook (`whsec_...`) |
 | `ELEVENLABS_TTS_API_KEY` | optional: an ElevenLabs key with **Text to Speech** access only, for the companion's spoken replies. Without it the browser's own voice is used |
 
 Do **not** set these on Vercel:

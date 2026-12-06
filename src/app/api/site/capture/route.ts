@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { requireFeature } from "@/lib/billing/plan";
 import { handle, readJson } from "@/lib/http";
 import { finishCapture, forgetCaptureDoc, getCaptureDoc, startCapture } from "@/lib/siteCapture";
 
@@ -12,7 +13,10 @@ export const GET = handle(async () => {
 });
 
 /** Says where to upload the capture's images (straight to storage). */
-export const POST = handle(async (request: Request) => Response.json(await startCapture(await readJson(request))));
+export const POST = handle(async (request: Request) => {
+  await requireFeature("siteMatch");
+  return Response.json(await startCapture(await readJson(request)));
+});
 
 /** Records the capture once its images are there. */
 export const PUT = handle(async (request: Request) => Response.json({ capture: await finishCapture(await readJson(request)) }));

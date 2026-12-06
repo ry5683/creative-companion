@@ -51,6 +51,16 @@ one number. Nothing is counted with Do Not Track or Global Privacy Control.
 To count something new, add its name to the `kind` check in the funnel
 migration and to `AppKind`, then call `recordAppEvent()` where it happens.
 
+## Plans and billing
+
+Free, Creator and Studio are described once in `src/lib/plans.ts`. The
+server checks them in `src/lib/billing/plan.ts` (`requireFeature()`,
+`countNewShoot()`), and the counted allowances live in the database
+(`plan_limits`). Payments go through Stripe (`src/lib/billing/stripe.ts`
+and `account.ts`, routes under `src/app/api/billing/`). The companion is
+never behind a plan. Details and the Stripe setup are in
+[plans-and-billing.md](plans-and-billing.md).
+
 ## Getting around the app
 
 Each place is reached from one spot. On a computer, Home and Approved sit in

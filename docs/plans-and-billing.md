@@ -1,0 +1,110 @@
+# Plans and billing
+
+Creative Companion has three plans. What each one is called, costs and
+unlocks is written once, in `src/lib/plans.ts`; the counted allowances are
+also kept in the database (`supabase/migrations/20261207000000_plans.sql`,
+table `plan_limits`), where they are enforced.
+
+| | Free | Creator | Studio |
+| --- | --- | --- | --- |
+| Price | $0 | $15/mo or $144/yr | $39/mo or $372/yr |
+| Shoots (rolling 30 days) | 3 | 30 | Unlimited (300 fair use) |
+| What a shoot makes | Social post | + blog post, TikTok script | same |
+| Platforms previewed at once | 2 | all 6 | all 6 |
+| AI requests a day | 25 | 80 | 200, two at once |
+| Lightroom and Resolve | no | yes | yes |
+| Blog matched to your site | no | yes | yes |
+| Client voices | no | no | up to 25 |
+| Client review links, week planner, monthly report | no | no | yes |
+| The companion (modes, moods, shapes, colors) | **always, for everyone** | | |
+
+Every new account gets **14 days of Studio, with no card**. After that it
+is on Free unless it pays, and keeps everything it made.
+
+## How it works
+
+- **Who's on what:** `public.subscriptions`, one row per account, made the
+  first time the app asks (`my_plan()`). Nobody can write their own row.
+  The plan in force is, highest first: what they pay for (active, or past
+  due while Stripe retries the card), a plan the founder gave them
+  (`granted_plan`), and the 14-day trial.
+- **Limits:** a shoot is counted when it's made (`start_shoot()`), and
+  deleting one doesn't give it back. AI requests are counted by the
+  existing ledger (`start_ai_call()`), which now takes each plan's daily
+  allowance. The site-wide daily ceiling in `ai_limits` still applies.
+- **Features:** `requireFeature()` and `requireOutputs()` in
+  `src/lib/billing/plan.ts`, called by the routes. A refusal has status
+  402 and code `NEEDS_CREATOR` or `NEEDS_STUDIO`; a used-up month has
+  code `SHOOT_LIMIT`.
+- **Paying:** `POST /api/billing/checkout` opens Stripe Checkout;
+  `POST /api/billing/portal` opens Stripe's billing page, where people
+  switch plans, change cards, see invoices and cancel. The app never sees
+  a card.
+- **Stripe tells the app:** `POST /api/billing/webhook`. The message is
+  checked against the signing secret, then the customer's subscriptions
+  are read fresh from Stripe and saved with `billing_apply()`.
+- **The local app** (on the photographer's Mac) has no accounts or
+  billing: it is always Studio, with nothing counted.
+
+## Setting up Stripe (test mode first)
+
+Do all of this in a **sandbox** first (Stripe dashboard, account menu,
+"Create sandbox"), then repeat it in live mode when going public.
+
+1. **Products and prices.** Product catalog, Add product, twice:
+   - "Creator", recurring prices **$15 / month** with lookup key
+     `creator_monthly` and **$144 / year** with lookup key `creator_yearly`.
+   - "Studio", recurring prices **$39 / month** with lookup key
+     `studio_monthly` and **$372 / year** with lookup key `studio_yearly`.
+
+   The lookup key is under "Advanced" when adding a price. The app finds
+   prices only by these keys, so a price can be changed later by making a
+   new one and moving the key to it ("Transfer lookup key").
+2. **The billing page.** Settings, Billing, Customer portal: turn on
+   "Customers can switch plans" with both products and all four prices,
+   cancellations ("at end of billing period"), payment methods and invoice
+   history. Set the business name and the link to
+   `https://<your domain>/privacy`.
+3. **A key for the app.** Developers, API keys, Create restricted key, with
+   **Write** on: Customers, Checkout Sessions, Customer portal,
+   Subscriptions; **Read** on: Prices, Products. Nothing else. Put it in
+   Vercel as `STRIPE_SECRET_KEY` (it starts `rk_test_`).
+4. **The webhook.** Developers, Webhooks, Add destination: endpoint
+   `https://<your domain>/api/billing/webhook`, events
+   `checkout.session.completed`, `customer.subscription.created`,
+   `customer.subscription.updated`, `customer.subscription.deleted`,
+   `customer.subscription.paused`, `customer.subscription.resumed`,
+   `invoice.paid`, `invoice.payment_failed`. Copy its signing secret into
+   Vercel as `STRIPE_WEBHOOK_SECRET` (`whsec_...`).
+5. **The database.** Apply `20261207000000_plans.sql` in the SQL editor.
+   It uses the same `CC_DEMO_KEY` as the landing page, so that must be set
+   too (docs/deployment.md, section 2).
+6. **Early-access discount (optional).** Product catalog, Coupons: 30% off,
+   duration "repeating", 12 months. Add a promotion code, e.g. `EARLY30`,
+   and send it with invitations. Checkout has a box for codes.
+7. **Try it.** Sign in, Settings, Plan, pick Creator. Pay with the test
+   card `4242 4242 4242 4242`, any future date, any CVC. Back in Settings
+   the plan says Creator. Open "Manage billing" and switch to Studio, then
+   cancel, and watch the plan follow.
+
+Without `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` the app still
+works: plans and limits apply, and the buttons to pay say plans can't be
+bought yet.
+
+**Sales tax** is not switched on. Decide before going live whether to use
+Stripe Tax: it needs a registration in each place you collect, or it
+collects nothing while looking switched on.
+
+## Useful SQL
+
+```sql
+-- Someone's plan, as the app sees it (run as them, or read the row):
+select * from public.subscriptions where user_id = '<id>';
+
+-- Give a tester Studio for free, or take it back:
+update public.subscriptions set granted_plan = 'studio' where user_id = '<id>';
+update public.subscriptions set granted_plan = null where user_id = '<id>';
+
+-- Change an allowance (keep src/lib/plans.ts in step, it's what pages show):
+update public.plan_limits set shoots_per_month = 5 where plan = 'free';
+```
