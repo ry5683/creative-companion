@@ -308,11 +308,11 @@ function SettingsForm({ initial }: { initial: Snap }) {
       </header>
 
       <div className="mt-[18px] grid items-start gap-3 min-[860px]:grid-cols-[236px_minmax(0,1fr)] min-[860px]:gap-5">
-        {/* The preview stays in view while the rows scroll: beside them, or along the top on a phone. */}
+        {/* The preview stays in view while the rows scroll: beside them, or along the top on a phone. In a short window it scrolls away with the page, so the rows keep room. */}
         <aside
           aria-label="Preview"
           data-companion-avoid=""
-          className="glass sticky top-[4.75rem] z-[2] flex items-center gap-3 rounded-[20px] p-3 min-[860px]:top-24 min-[860px]:flex-col min-[860px]:gap-2.5 min-[860px]:px-4 min-[860px]:py-[18px] min-[860px]:text-center"
+          className="glass sticky top-[4.75rem] z-[2] [@media(max-height:560px)]:static flex items-center gap-3 rounded-[20px] p-3 min-[860px]:top-24 min-[860px]:flex-col min-[860px]:gap-2.5 min-[860px]:px-4 min-[860px]:py-[18px] min-[860px]:text-center"
         >
           <CompanionMark className="h-14 w-14 shrink-0 min-[860px]:h-[118px] min-[860px]:w-[118px]" />
           <div className="flex min-w-0 flex-col gap-1 min-[860px]:items-center min-[860px]:gap-3">

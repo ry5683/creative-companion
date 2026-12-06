@@ -208,7 +208,7 @@ export function SuggestionsLog({
       />
       <div
         ref={box}
-        className={`${leaving ? "cc-sink" : "cc-rise"} relative flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl bg-surface shadow-[var(--shadow-float)]`}
+        className={`${leaving ? "cc-sink" : "cc-rise"} relative flex max-h-[85dvh] w-full max-w-lg flex-col rounded-2xl bg-surface shadow-[var(--shadow-float)]`}
       >
         <div className="p-4 pb-2 sm:p-5 sm:pb-2">
           <h2 id="sg-title" tabIndex={-1} className="text-base font-semibold text-stone-900 outline-none">
