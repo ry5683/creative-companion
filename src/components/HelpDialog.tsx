@@ -91,7 +91,7 @@ const TOPICS: Topic[] = [
     title: "Talk to it",
     body: (
       <p>
-        Use the mic at the bottom of a shoot to say what you’d press or type: “looks good”, “make it shorter”, or who is in a photo.
+        Tap your square at the bottom (it’s the mic) to say what you’d press or type: “looks good”, “make it shorter”, or who is in a photo.
         It can answer out loud too; turn that on or off with Answer out loud in Settings.
       </p>
     ),

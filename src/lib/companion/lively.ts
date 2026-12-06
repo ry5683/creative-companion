@@ -14,7 +14,7 @@
  *   nearest diagonal to react together; alone he reacts where he is (flip,
  *   perk, ponder, loop, droop, flag).
  * - When everything's approved, the pair rushes to center stage, grows big
- *   and plays the idea-born moment.
+ *   and plays the idea-born moment, then flies back down into the bar.
  * - He dozes after 35 s idle (only breathing), gets curious about the
  *   pointer, moves away when it comes too close, and can be dragged or
  *   nudged with a quick swipe.
@@ -1423,7 +1423,13 @@ export class LivelyEngine {
         this.cvx += (this.yvx - this.cvx) * a;
         this.cvy += (this.yvy - this.cvy) * a;
       }
-      if (this.merged && now() > this.merge.until && (this.st === "rest" || this.st === "listen") && !this.sticky()) {
+      if (this.merged && this.merge.kind === "stage" && now() > this.merge.until) {
+        // The finale is over: the pair flies back down into the bar together,
+        // stays docked a moment, then he goes about his day.
+        this.merge = { kind: "home", state: "rest", until: now() + 2.5, hold: 2.5 };
+        this.stageSc = null;
+        if (this.st !== "joy") this.go("rest");
+      } else if (this.merged && now() > this.merge.until && (this.st === "rest" || this.st === "listen") && !this.sticky()) {
         // They separate: he springs off, then circles or flies somewhere.
         if (this.merge.kind === "home") this.leftAt = t;
         this.go("rest");
@@ -1631,6 +1637,8 @@ export class LivelyEngine {
     hit.style.transform = `translate(${f(cl(cx + S / 2 - HS / 2, 2, innerWidth - HS - 2))}px,${f(cl(this.cy + S / 2 - HS / 2, 2, innerHeight - HS - 2))}px)`;
     const edge = cx < 0 || cx > innerWidth - S;
     hit.toggleAttribute("data-edge", edge);
+    // Docked with your square, a tap goes to your square: it's the microphone.
+    hit.style.pointerEvents = this.merged && this.merge?.kind === "home" ? "none" : "";
     // Peeking from an edge with news: he comes out.
     if (edge && (this.host.pending() > 0 || this.bub?.kind === "tip") && !this.path && !this.drag && !this.merged && now() - this.edgeOut > 1.2) {
       this.edgeOut = now();

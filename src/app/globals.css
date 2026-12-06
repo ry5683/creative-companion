@@ -1034,12 +1034,83 @@ h2 {
 }
 
 /*
- * The companion's mark in the voice bar: still when idle, breathing slowly
- * while it listens, and moving with its voice while it talks.
+ * Your square in the voice bar, which is also the microphone: still when
+ * idle, breathing slowly while it listens (its edge moving with your voice),
+ * and moving with his voice while he talks. --m is the mark's size.
  */
 .cc-voice-mark {
-  display: inline-flex;
+  --m: 44px;
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   transition: opacity 300ms var(--ease-arrive);
+}
+.cc-voice-mark:disabled {
+  cursor: default;
+}
+.cc-voice-mark:focus-visible {
+  outline: 2px solid var(--peri);
+  outline-offset: 2px;
+}
+.cc-voice-mark-size {
+  width: var(--m);
+  height: var(--m);
+}
+/* Open, the field starts a little way off, so the moving edge never touches its words. */
+.cc-bar[data-open] .cc-voice-mark {
+  margin-right: 6px;
+}
+/* Your edge in your color, his a step further out; both swell with your voice (--cc-level, set by VoiceBar). */
+.cc-voice-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--m) + 4px);
+  height: calc(var(--m) + 4px);
+  translate: -50% -50%;
+  border: 2px solid var(--you);
+  border-radius: 32%;
+  opacity: 0.85;
+  pointer-events: none;
+  transform: scale(calc(1 + var(--cc-level, 0) * 0.14));
+  transition: transform 120ms linear;
+}
+.cc-voice-ring-comp {
+  width: calc(var(--m) + 10px);
+  height: calc(var(--m) + 10px);
+  border-color: var(--comp);
+  opacity: 0.55;
+  transform: scale(calc(1 + var(--cc-level, 0) * 0.2));
+  transition-duration: 240ms;
+}
+/* Open (computers, typing), the edges hug closer, so they stay inside the bar. */
+.cc-bar[data-open] .cc-voice-ring {
+  width: calc(var(--m) + 2px);
+  height: calc(var(--m) + 2px);
+  transform: scale(calc(1 + var(--cc-level, 0) * 0.08));
+}
+.cc-bar[data-open] .cc-voice-ring-comp {
+  width: calc(var(--m) + 6px);
+  height: calc(var(--m) + 6px);
+  transform: scale(calc(1 + var(--cc-level, 0) * 0.12));
+}
+/* Phones: raised in the middle of the tabs, a little bigger (see .cc-bar-side). */
+@media (max-width: 760px) {
+  .cc-bar:not([data-open]) .cc-voice-mark {
+    --m: 52px;
+    width: 64px;
+    height: 56px;
+    margin-top: -26px;
+  }
 }
 .cc-voice-mark[data-state="idle"] {
   opacity: 0.85;
@@ -1068,6 +1139,9 @@ h2 {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .cc-voice-ring {
+    transform: none !important;
+  }
   .cc-voice-mark[data-state="listening"],
   .cc-voice-mark[data-state="speaking"] {
     animation: none;
@@ -2151,13 +2225,55 @@ html[data-touring] body {
     font-size: 10px;
     letter-spacing: -0.01em;
   }
-  .cc-bar:not([data-open]):has(.cc-bar-side) .cc-bar-btn {
-    width: 32px;
+}
+/* Type, the last tab: a button that looks like the others. */
+.cc-type-tab {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.cc-type-tab:hover {
+  color: var(--ink);
+}
+/* Computers type straight into the bar (this covers the first paint, before the bar knows it's wide). */
+@media (min-width: 761px) {
+  .cc-type-tab {
+    display: none;
   }
 }
+/*
+ * While you talk on a phone, the tabs make way: "Listening…" on the left,
+ * "Tap to stop" on the right, each as wide as two tabs, so your square stays
+ * in the middle and its moving edge never reaches the words.
+ */
+.cc-talk-side {
+  flex: 2 1 0;
+  min-width: 0;
+  margin: 0;
+  padding-left: 10px;
+  font-size: 14.5px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cc-talk-hint {
+  padding: 0 10px 0 0;
+  text-align: right;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.cc-talk-clock {
+  font: 500 12px var(--font-mono);
+  color: var(--ink-muted);
+}
 @media (max-width: 760px) {
-  /* On phones the folded bar runs the full width: Home, Approved, the companion and mic, New shoot. */
-  .cc-bar:not([data-open]):has(.cc-bar-side) {
+  /*
+   * On phones the folded bar runs the full width: Home, Approved, your
+   * square raised in the middle (the microphone), New shoot, Type.
+   */
+  .cc-bar:not([data-open]) {
     width: auto;
     /* Solid enough that tab names stay readable over the page. */
     background: color-mix(in srgb, var(--surface-color) 92%, transparent);
@@ -2797,9 +2913,15 @@ html[data-touring] body {
 .cc-stage {
   width: 100%;
   height: 170px;
+  transition: height 600ms var(--ease-settle);
+}
+/* The finale is over and they're back in the bar: the room folds away. */
+.cc-stage[data-gone] {
+  height: 0;
+  margin-bottom: -16px;
 }
 @media (max-width: 699px) {
-  .cc-stage {
+  .cc-stage:not([data-gone]) {
     height: 130px;
   }
 }

@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { api } from "@/lib/client";
 import { describeMicrophoneError, pickRecordingType } from "@/lib/recording";
-import { CloseIcon, KeyboardIcon, MicIcon, SendIcon, StopIcon, UndoIcon } from "./icons";
+import { CloseIcon, KeyboardIcon, SendIcon, UndoIcon } from "./icons";
 import { BarCompanion } from "./companion/BarCompanion";
 import { spokenLine, stopTalking, talk } from "@/lib/talk";
 import { useTalkBack } from "@/lib/talkBack";
@@ -27,14 +27,21 @@ function noticeAccepted(): boolean {
 type Stage = "idle" | "notice" | "starting" | "recording" | "transcribing";
 
 /**
- * The bar at the bottom of the companion, voice first: tap the microphone
- * and say "yes to the writing, no to the photos". Typing is one tap away
- * (the keyboard button), and the bar widens into a text field only while
- * you type, listen, or read why something didn't work. The words go to
- * `onCommand`; nothing is recorded until the microphone is tapped.
+ * The bar at the bottom of the companion, voice first. Your square (the
+ * orange half of the mark, or the whole mark while he's docked) is the
+ * microphone: tap it and say "yes to the writing, no to the photos", and
+ * tap it again to stop. Nothing is recorded until it's tapped. The words go
+ * to `onCommand`.
  *
- * On phones the bar also holds the main tabs (`left` and `right`: Home,
- * Approved, New shoot), so there is one bar at the bottom, not two.
+ * Phones: the bar holds the main tabs (`left` and `right`: Home, Approved,
+ * New shoot) with your square raised in the middle and Type beside them.
+ * While you talk the tabs make way for "Listening…", so your square stays
+ * where your finger is and nothing covers the words. Typing, or reading why
+ * something didn't work, opens the bar into a text field with your square
+ * at its left.
+ *
+ * Computers: one bar, always open: your square on the left, the field
+ * beside it.
  */
 /** How a command was taken, shown as colour in the bar (the words go to screen readers only). */
 export type VoiceSignal = {
@@ -48,6 +55,22 @@ export type VoiceSignal = {
   /** For "miss": put the bar back to normal straight away. */
   onDismiss?: () => void;
 };
+
+/** Wider than a phone: the bar is always open, with the field beside your square. */
+const WIDE = "(min-width: 761px)";
+function subscribeWide(update: () => void) {
+  const query = window.matchMedia(WIDE);
+  query.addEventListener("change", update);
+  return () => query.removeEventListener("change", update);
+}
+function useWide(): boolean {
+  return useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => false);
+}
+
+/** "0:07" */
+function clock(seconds: number): string {
+  return `0:${String(seconds).padStart(2, "0")}`;
+}
 
 /** Quieter than this (0 to 1) counts as silence. */
 const SILENCE_LEVEL = 0.02;
@@ -78,7 +101,7 @@ export function VoiceBar({
 }) {
   const [stage, setStage] = useState<Stage>("idle");
   const [typed, setTyped] = useState("");
-  /** Typing was asked for (the keyboard button), so the bar opens into a text field. */
+  /** Typing was asked for (the Type button), so the bar opens into a text field. */
   const [typing, setTyping] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +119,9 @@ export function VoiceBar({
   /** Whether any speech was heard in the current recording. */
   const spoke = useRef(true);
   const recorder = useRef<MediaRecorder | null>(null);
+  /** Your square: its edge moves with your voice while it listens (--cc-level, 0 to 1). */
+  const mark = useRef<HTMLButtonElement>(null);
+  const wide = useWide();
   const stream = useRef<MediaStream | null>(null);
   const chunks = useRef<Blob[]>([]);
 
@@ -151,6 +177,7 @@ export function VoiceBar({
     const timer = setInterval(() => {
       if (active.state === "inactive") {
         clearInterval(timer);
+        mark.current?.style.removeProperty("--cc-level");
         void context.close();
         return;
       }
@@ -158,6 +185,7 @@ export function VoiceBar({
       let sum = 0;
       for (const v of samples) sum += v * v;
       const level = Math.sqrt(sum / samples.length);
+      mark.current?.style.setProperty("--cc-level", Math.min(1, level * 9).toFixed(2));
       const now = performance.now();
       if (level > SILENCE_LEVEL) {
         heard = true;
@@ -268,8 +296,15 @@ export function VoiceBar({
 
   const listening = stage === "recording";
   const busy = stage === "starting" || stage === "transcribing";
-  /** The bar opens into a field while there's something to read or type; otherwise it's folded to the mic. */
-  const open = typing || !!typed.trim() || listening || busy || signal?.tone === "miss" || !!signal?.onUndo;
+  /** Something to read or type in the field: why it didn't work, an undo, or what you're typing. */
+  const reading = typing || !!typed.trim() || signal?.tone === "miss" || !!signal?.onUndo;
+  /**
+   * Open: the field, with your square at its left (always on computers).
+   * On phones, talking alone keeps the bar folded: the tabs make way for
+   * "Listening…" and your square stays in the middle, under your finger.
+   */
+  const open = wide || reading;
+  const talking = !open && (listening || busy);
 
   const startTyping = () => {
     setTyping(true);
@@ -317,10 +352,11 @@ export function VoiceBar({
         </p>
       )}
       {/*
-        The soft field: a recessed strip a shade darker than the page, the
-        companion's mark on the left and one plain action on the right (talk,
-        stop, or send what was typed). While listening, a white and a
-        periwinkle line, half the edge each, circle it clockwise.
+        The soft field: frosted glass, your square on the left (it's the
+        microphone), and one plain action on the right when there is one
+        (send what was typed, undo). While listening, a line in your color
+        and one in his circle the edge clockwise, and your square's own edge
+        moves with your voice.
       */}
       <form
         onSubmit={submit}
@@ -343,11 +379,51 @@ export function VoiceBar({
         <span className="sr-only" role="status" aria-live="polite">
           {signal?.label ?? ""}
         </span>
-        {!open && left && <div className="cc-bar-side">{left}</div>}
-        {/* The companion lives here in Calm and Quiet: he listens while you talk and thinks while it turns into text. */}
-        <span aria-hidden className="cc-voice-mark shrink-0" data-state={speaking ? "speaking" : "idle"}>
-          <BarCompanion className="h-11 w-11" hold={listening ? "listen" : busy ? "think" : null} />
-        </span>
+        {!open && !talking && left && <div className="cc-bar-side">{left}</div>}
+        {talking && (
+          // The tabs make way: what's happening, on the left, clear of your square.
+          <p key={stage} className="cc-talk-side cc-rise" role="status">
+            {listening ? (
+              <>
+                Listening… <span className="cc-talk-clock">{clock(seconds)}</span>
+              </>
+            ) : stage === "starting" ? (
+              "Waiting for the mic…"
+            ) : (
+              "Turning it into text…"
+            )}
+          </p>
+        )}
+        {/*
+          Your square is the microphone. The companion lives here in Calm and
+          Quiet (the whole mark), and docks here in Lively: he listens while
+          you talk and thinks while it turns into text.
+        */}
+        <button
+          ref={mark}
+          type="button"
+          onClick={tapMic}
+          disabled={disabled || busy}
+          aria-pressed={listening}
+          aria-label={listening ? "Stop listening" : "Speak a command"}
+          title={listening ? "Tap to stop" : "Tap to talk"}
+          data-guide="voice"
+          data-state={listening ? "listening" : speaking ? "speaking" : "idle"}
+          className="cc-voice-mark"
+        >
+          {listening && (
+            <>
+              <span className="cc-voice-ring" aria-hidden />
+              <span className="cc-voice-ring cc-voice-ring-comp" aria-hidden />
+            </>
+          )}
+          <BarCompanion className="cc-voice-mark-size" hold={listening ? "listen" : busy ? "think" : null} />
+        </button>
+        {talking && (
+          <p className="cc-talk-side cc-talk-hint" aria-hidden>
+            {listening ? "Tap to stop" : ""}
+          </p>
+        )}
         {!open ? null : signal?.tone === "miss" ? (
           // Why it didn't work, in the field itself, for a moment; tap to type instead.
           <button
@@ -364,7 +440,7 @@ export function VoiceBar({
           </button>
         ) : listening ? (
           <p key="listening" className="cc-rise flex-1 text-[15px] text-stone-900" role="status">
-            Listening…
+            Listening… <span className="cc-talk-clock">{clock(seconds)}</span>
           </p>
         ) : busy ? (
           <p key={stage} className="cc-rise flex-1 text-[15px] text-stone-600" role="status">
@@ -377,7 +453,7 @@ export function VoiceBar({
             </label>
             <input
               ref={input}
-              // Opened with the keyboard button: the cursor goes straight in.
+              // Opened with Type: the cursor goes straight in.
               autoFocus={typing}
               id="command"
               key="command"
@@ -408,43 +484,22 @@ export function VoiceBar({
             <UndoIcon className="h-5 w-5" />
           </button>
         )}
-        {typed.trim() && !listening && !busy ? (
-          <button
-            key="send"
-            type="submit"
-            disabled={disabled}
-            aria-label="Send"
-            className="cc-pop-in cc-mic"
-          >
+        {open && typed.trim() && !listening && !busy && (
+          <button key="send" type="submit" disabled={disabled} aria-label="Send" className="cc-pop-in cc-mic">
             <SendIcon className="h-5 w-5" />
           </button>
-        ) : (
-          <button
-            key={listening ? "stop" : "mic"}
-            type="button"
-            onClick={tapMic}
-            disabled={disabled || busy}
-            aria-pressed={listening}
-            aria-label={listening ? "Stop listening" : "Speak a command"}
-            data-guide="voice"
-            className="cc-pop-in cc-mic"
-          >
-            {listening ? <StopIcon className="h-5 w-5" /> : <MicIcon className="h-5 w-5" />}
+        )}
+        {!open && !talking && right && <div className="cc-bar-side">{right}</div>}
+        {!open && !talking && (
+          <button type="button" onClick={startTyping} aria-label="Type instead" className="cc-tab cc-type-tab">
+            <KeyboardIcon className="h-[22px] w-[22px]" />
+            <span className="cc-tab-name">Type</span>
           </button>
         )}
-        {!open && right && <div className="cc-bar-side">{right}</div>}
-        {!open ? (
-          <button type="button" onClick={startTyping} aria-label="Type instead" title="Type instead" className="cc-bar-btn">
-            <KeyboardIcon className="h-5 w-5" />
+        {open && !wide && typing && !listening && !busy && (
+          <button type="button" onClick={stopTyping} aria-label="Close typing" title="Close" className="cc-bar-btn">
+            <CloseIcon className="h-5 w-5" />
           </button>
-        ) : (
-          typing &&
-          !listening &&
-          !busy && (
-            <button type="button" onClick={stopTyping} aria-label="Close typing" title="Close" className="cc-bar-btn">
-              <CloseIcon className="h-5 w-5" />
-            </button>
-          )
         )}
       </form>
     </div>
