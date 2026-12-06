@@ -74,8 +74,8 @@ const PERSONALITY_HINT: Record<Personality, string> = {
 };
 const FREE_HINT: Record<FreeSpirit, string> = {
   off: "He turns into the things he loves when there's room, and into anything you ask for. Your colors stay put.",
-  him: "He's his own little self. He turns into whatever catches his eye, whenever he likes, and his color follows his mood: warm when he's happy, gray when he's sad, dusky when he dozes, then back to your colors.",
-  both: "Your square joins in too, more gently. Warm when he's happy, gray when he's sad, then back to your colors.",
+  him: "He's his own little self. He turns into whatever catches his eye, and every few minutes he tries on a new color. The app's buttons and highlights follow his color while he wears it, then he comes back to yours. His mood tints it too: warm when he's happy, gray when he's sad.",
+  both: "Your square joins in too: he picks a new color for each of you, and the app's buttons and highlights follow. Text and backgrounds never change, and he always comes back to your colors.",
 };
 const COLOR_HINT: Record<ColorFrom, string> = {
   work: "Colors pulled from your shoots. Pick a square, then a color.",

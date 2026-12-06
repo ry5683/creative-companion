@@ -1286,6 +1286,9 @@ h2 {
   background: none;
   cursor: grab;
   touch-action: none;
+  /* Moved every frame from script: the controls' 180ms transform ease
+     would make it (and its edge glow) trail behind him. */
+  transition: none;
 }
 .cc-lively-hit:active {
   cursor: grabbing;

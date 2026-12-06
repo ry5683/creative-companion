@@ -8,8 +8,10 @@
  *
  * Also the Free spirit setting: Off (default), Just him, or Both of you.
  * With it on he turns into anything he fancies, and his color follows his
- * mood (your square's too, more gently, with Both of you). Your chosen
- * colors are always where it settles back to.
+ * mood (your square's too, more gently, with Both of you). Every few
+ * minutes he also picks a whole new favorite color, and the app's accents
+ * follow it (spirit.ts). Your chosen colors are always where it settles
+ * back to.
  */
 
 import { clamp as cl } from "./face";
@@ -73,11 +75,17 @@ export function wordsFeel(text: string): "pos" | "neg" | null {
 
 export type FreeSpirit = "off" | "him" | "both";
 const FS_KEY = "cc-free-spirit";
-const FS_EVENT = "cc-free-spirit";
+/** Fired on window when Free spirit changes. */
+export const FS_EVENT = "cc-free-spirit";
 
 let cached: FreeSpirit | null = null;
-if (typeof window !== "undefined") window.addEventListener("storage", () => (cached = null));
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", () => (cached = null));
+  // Also when account sync rewrites it (no detail); setFreeSpirit() passes the new value along.
+  window.addEventListener(FS_EVENT, (e) => (cached = e instanceof CustomEvent && e.detail ? (e.detail as FreeSpirit) : null));
+}
 
+/** Free spirit as chosen in this browser (localStorage cc-free-spirit), Off by default. */
 export function readFreeSpirit(): FreeSpirit {
   if (cached) return cached;
   try {
@@ -99,7 +107,7 @@ export function setFreeSpirit(v: FreeSpirit): void {
     // Off again next time.
   }
   cached = v;
-  window.dispatchEvent(new CustomEvent(FS_EVENT));
+  window.dispatchEvent(new CustomEvent(FS_EVENT, { detail: v }));
   if (v !== "off") feel(1, 3);
 }
 

@@ -151,6 +151,11 @@ export function setShootLook(next: ShootLook | null): void {
   paint();
 }
 
+/** The color of the shoot on screen, if it has one (Free spirit sometimes borrows it). */
+export function currentShootColor(): string | null {
+  return shoot?.color ?? null;
+}
+
 /** The editor matched right now: the one you chose, the shoot's, or the one you used last. */
 export function editorNow(look: Look = readLook()): EditorKey {
   if (look.editor !== "auto") return look.editor;

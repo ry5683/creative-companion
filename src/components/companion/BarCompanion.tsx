@@ -14,6 +14,7 @@ import {
   type CompanionMode,
 } from "@/lib/companion/store";
 import { feelFor, moodNow } from "@/lib/companion/mood";
+import { SPIRIT_EVENT } from "@/lib/companion/spirit";
 import { pendingCount, subscribeTips } from "@/lib/companion/tips";
 
 /**
@@ -188,10 +189,18 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
     const onVisible = () => {
       if (!document.hidden) L.wake();
     };
+    // Free spirit picked a new color: his eyes switch to whichever reads on it.
+    const onSpirit = () => {
+      L.eyeColor = eyeColorFor(getComputedStyle(el).getPropertyValue("--comp"));
+      drawn = "";
+      L.wake();
+    };
     window.addEventListener("pointermove", onPointer, { passive: true });
     document.addEventListener("focusin", onFocus);
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener(SPIRIT_EVENT, onSpirit);
     return () => {
+      window.removeEventListener(SPIRIT_EVENT, onSpirit);
       cancelAnimationFrame(raf);
       offReact();
       offTips();
