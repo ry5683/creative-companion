@@ -229,6 +229,9 @@ export class LivelyEngine {
   mood = 1;
   moodNext = 0;
   stageSc: number | null = null;
+  /** Your square is settled in its box and follows it exactly (pinHome). */
+  pinned = false;
+  private pinAt: [number, number] | null = null;
   ph = Math.random() * 6;
   last = now();
   leftAt = -9;
@@ -879,7 +882,7 @@ export class LivelyEngine {
   private home() {
     const n = document.querySelector("[data-companion-nest]");
     const S = this.S;
-    if (!n) return { x: innerWidth / 2, y: innerHeight - 60, hs: 1, fill: 1, alone: false };
+    if (!n) return { x: innerWidth / 2, y: innerHeight - 60, nx: innerWidth / 2, ny: innerHeight - 60, hs: 1, fill: 1, alone: false };
     const r = n.getBoundingClientRect();
     const hs = (0.52 * r.width) / S;
     const ncx = r.left + r.width / 2;
@@ -888,16 +891,37 @@ export class LivelyEngine {
     const coming =
       this.merge?.kind === "home" && (this.merged || this.cx == null || Math.hypot(this.cx + S / 2 - ncx, this.cy + S / 2 - ncy) < 170);
     if (!coming) {
-      // Alone: it fills the box, breathes, and leans a little toward him.
-      const dx = (this.cx ?? ncx) - ncx;
-      const dy = (this.cx == null ? ncy : this.cy) - ncy;
-      const q = Math.hypot(dx, dy) || 1;
-      return { x: ncx - S / 2 + (dx / q) * 1.2, y: ncy - S / 2 + (dy / q) * 1.2 + 0.6 * Math.sin(now() * 1.1), hs, fill, alone: true };
+      // Alone: it fills the box and stays put there (it breathes in size only, see draw()).
+      return { x: ncx - S / 2, y: ncy - S / 2, nx: ncx, ny: ncy, hs, fill, alone: true };
     }
     const d = ((S * 2 * PAIR_D) / 52) * hs;
     const ox = d * cl(1.5 * Math.cos(this.th), -1, 1);
     const oy = d * cl(1.5 * Math.sin(this.th), -1, 1);
-    return { x: ncx - ox / 2 - S / 2, y: ncy - oy / 2 - S / 2, hs, fill, alone: false };
+    return { x: ncx - ox / 2 - S / 2, y: ncy - oy / 2 - S / 2, nx: ncx, ny: ncy, hs, fill, alone: false };
+  }
+
+  /**
+   * Your square, once it has settled in its box, is pinned there: it follows
+   * the box exactly (scrolling, a phone's toolbar sliding away), with no
+   * spring lag or wobble. It only moves again for an animation: when it's
+   * sent somewhere else (meeting him, the All done stage), when docking
+   * changes its spot in the box, or while he's being dragged.
+   */
+  private pinHome(H: { x: number; y: number; nx: number; ny: number }, yg: [number, number]) {
+    const rx = H.x - H.nx;
+    const ry = H.y - H.ny;
+    const home = yg[0] === H.x && yg[1] === H.y && !this.drag;
+    const same = this.pinAt != null && Math.abs(this.pinAt[0] - rx) < 0.5 && Math.abs(this.pinAt[1] - ry) < 0.5;
+    if (home && ((this.pinned && same) || Math.hypot(this.yx - H.x, this.yy - H.y) < 1.5)) {
+      this.pinned = true;
+      this.pinAt = [rx, ry];
+      this.yx = H.x;
+      this.yy = H.y;
+      this.yvx = this.yvy = 0;
+    } else {
+      this.pinned = false;
+      this.pinAt = null;
+    }
   }
 
   private offset(th: number, r = 1): [number, number] {
@@ -1395,6 +1419,7 @@ export class LivelyEngine {
     }
 
     [this.yx, this.yy, this.yvx, this.yvy] = spring(this.yx, this.yy, this.yvx, this.yvy, yg[0], yg[1], ...yk, dt);
+    this.pinHome(H, yg);
     if (this.drag && this.px != null) {
       const nx = this.px - this.drag.ox;
       const ny = this.py - this.drag.oy;
@@ -1417,7 +1442,8 @@ export class LivelyEngine {
         this.go(this.merge.state);
       }
       if (this.merged) {
-        const a = Math.min(1, dt * 14);
+        // Docked in the box, he sits exactly on your square, so the pair stays still while you scroll.
+        const a = this.pinned && this.merge.kind === "home" ? 1 : Math.min(1, dt * 14);
         cx = this.cx = cx + (this.yx + ox - cx) * a;
         this.cy += (this.yy + oy - this.cy) * a;
         this.cvx += (this.yvx - this.cvx) * a;
