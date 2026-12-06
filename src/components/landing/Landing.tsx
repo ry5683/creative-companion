@@ -5,6 +5,7 @@ import { DEMO_SHOOTS } from "@/lib/demo";
 import { CountVisit } from "./CountVisit";
 import { DemoBox } from "./DemoBox";
 import { EarlyAccess } from "./EarlyAccess";
+import { Pricing } from "./Pricing";
 
 /**
  * The public landing page, for visitors who aren't signed in (src/proxy.ts
@@ -55,6 +56,7 @@ export function Landing() {
         <nav className="cc-land-nav" aria-label="Page">
           <a href="#how">How it works</a>
           <a href="#demo">Try it</a>
+          <a href="#pricing">Pricing</a>
           <a href="#privacy">Privacy</a>
         </nav>
         <Link href="/sign-in" className="cc-b cc-b-ghost cc-b-sm">
@@ -158,6 +160,14 @@ export function Landing() {
               </p>
             </div>
           </div>
+        </Section>
+
+        <Section id="pricing" eyebrow="Pricing" title="Start free. Grow into it.">
+          <p className="cc-land-p">
+            The companion is the same on every plan, with every mode, mood and color. Plans differ in how much you make
+            and the pro tools around it.
+          </p>
+          <Pricing />
         </Section>
 
         <Section id="privacy" eyebrow="Privacy and control" title="Your work stays yours">
