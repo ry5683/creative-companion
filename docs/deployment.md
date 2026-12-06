@@ -62,12 +62,12 @@ In the Supabase dashboard for the project:
      example Resend), sending from a domain you control. The sender needs
      DNS records on that domain.
    - Then check **Authentication → Rate Limits**.
-4. **Authentication → Email Templates → Magic Link** (recommended): replace
-   the link with
-   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`.
-   The default link only works in the browser that asked for it, and
-   photographers often open email on their phone. The app accepts both
-   link styles.
+4. **Authentication → Email Templates** (recommended): put the app's own
+   emails live with `npm run emails:push` (see
+   `docs/email-templates/README.md`). They match the app's look, and their
+   links work in any browser: the default link only works in the browser
+   that asked for it, and photographers often open email on their phone.
+   The app accepts both link styles.
 5. Free-tier projects are **paused after a period of inactivity**. Check
    the dashboard if the app stops responding after a quiet spell.
 

@@ -1,0 +1,9 @@
+Fonts for the emails (see src/lib/email-design.ts), latin subsets from Google Fonts:
+
+- Bricolage Grotesque (bold), Copyright 2022 The Bricolage Grotesque Project Authors
+  (https://github.com/ateliertriay/bricolage)
+- Instrument Sans (variable weight), Copyright 2022 The Instrument Sans Project Authors
+  (https://github.com/Instrument/instrument-sans)
+
+Both are licensed under the SIL Open Font License, Version 1.1:
+https://openfontlicense.org/open-font-license-official-text/

@@ -23,7 +23,9 @@
     "seed:fictional": "SCRIPT=seed vitest run --config experiments/learning-transfer/vitest.config.mts",
     "experiment:transfer": "vitest run --config experiments/learning-transfer/vitest.config.mts",
     "setup:transcription": "bash experiments/transcription-compare/setup.sh",
-    "compare:transcription": "vitest run --config experiments/transcription-compare/vitest.config.mts"
+    "compare:transcription": "vitest run --config experiments/transcription-compare/vitest.config.mts",
+    "emails:build": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/email-templates.mjs build",
+    "emails:push": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.local scripts/email-templates.mjs push"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",
