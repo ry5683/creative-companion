@@ -207,5 +207,16 @@ class SendTests(unittest.TestCase):
         self.assertTrue(any("cannot export stills" in m for m in messages))
 
 
+
+class LoginTests(unittest.TestCase):
+    def test_a_login_is_only_sent_back_to_the_address_that_issued_it(self):
+        here = "https://creative-companion.app"
+        self.assertTrue(cc.login_matches_site({"site": here}, here))
+        self.assertTrue(cc.login_matches_site({"site": here + "/"}, here))
+        # Saved before logins carried an address: it belongs to the default site only.
+        self.assertTrue(cc.login_matches_site({}, cc.DEFAULT_SITE))
+        self.assertFalse(cc.login_matches_site({}, "https://elsewhere.example"))
+        self.assertFalse(cc.login_matches_site({"site": here}, "http://localhost:3000"))
+
 if __name__ == "__main__":
     unittest.main()

@@ -9,12 +9,14 @@ import { coverPhotoOf } from "./beats";
  * Pure: shared by the server and the browser.
  */
 
+/** One part of a draft: a stable id (such as "p2" or "caption"), a label for people, and its text. */
 export interface DraftComponent {
   id: string;
   label: string;
   text: string;
 }
 
+/** Paragraphs, split at blank lines. */
 export function splitParagraphs(text: string): string[] {
   return text
     .split(/\n\s*\n/)
@@ -37,12 +39,14 @@ export function splitSections(body: string): string[] {
   return sections;
 }
 
+/** A blog section's name for people: its heading and where it sits ("opening", "section 2", "ending"). */
 function sectionLabel(section: string, index: number, count: number): string {
   const heading = /^##\s+(.+)$/m.exec(section.split("\n")[0] ?? "");
   const position = index === 0 ? "opening" : index === count - 1 ? "ending" : `section ${index + 1}`;
   return heading ? `“${heading[1].trim()}” (${position})` : position[0].toUpperCase() + position.slice(1);
 }
 
+/** The carousel's slides as text (which photo, which caption), so a yes or no can be recorded against them. */
 export function slidesText(project: Project): string {
   const c = project.carousel;
   if (!c) return "";
@@ -70,6 +74,7 @@ export function blogPhotosText(project: Project): string {
 export const PHOTO_PARTS = new Set(["slides", "photos", "shots"]);
 export type PartGroup = "writing" | "photos";
 
+/** Whether a part belongs to the draft's photos or its writing. */
 export function groupOf(partId: string): PartGroup {
   return PHOTO_PARTS.has(partId) ? "photos" : "writing";
 }
@@ -95,6 +100,7 @@ export function verdicts(project: Project, kind: DraftKind): { writing: GroupVer
   return { writing: of("writing") ?? "waiting", photos: of("photos") };
 }
 
+/** The TikTok's beats as text (photo, seconds, words, voiceover, role, camera, sound), so a yes or no can be recorded against them. */
 export function shotsText(project: Project): string {
   const r = project.reel;
   if (!r) return "";
@@ -123,6 +129,7 @@ export function coverText(project: Project): string {
   return `${photo}, ${r.cover ? `words: ${r.cover}` : "no words"}`;
 }
 
+/** Every part of one draft that can be approved or turned down on its own, in reading order. */
 export function listComponents(project: Project, kind: DraftKind): DraftComponent[] {
   if (kind === "narrative") {
     const n = project.narrative;

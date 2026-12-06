@@ -14,12 +14,14 @@ export const POST = handle(async (request: Request, { params }: Context) => {
   return Response.json(await startOriginal(id, photoId, { name: body.name, type: body.type, size: body.size }));
 });
 
+/** Records the original once the browser has finished sending it to storage. */
 export const PATCH = handle(async (request: Request, { params }: Context) => {
   const { id, photoId } = await params;
   const body = await readJson(request);
   return Response.json({ project: await finishOriginal(id, photoId, { name: body.name, type: body.type }) });
 });
 
+/** Downloads the original: a short-lived storage link when hosted, the file itself locally. */
 export const GET = handle(async (_request: Request, { params }: Context) => {
   const { id, photoId } = await params;
   const found = await readOriginal(id, photoId);

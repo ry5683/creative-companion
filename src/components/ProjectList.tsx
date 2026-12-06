@@ -14,6 +14,12 @@ import { StatusDot } from "./sections";
 import { Button, Hint, LinkButton, buttonClass, inputClass } from "./ui";
 import { FORWARD } from "./PageMotion";
 
+/**
+ * "All your shoots" on Home: every shoot with its stage, a Delete button, and
+ * (with testing tools on) a picker to switch between creator profiles. Also
+ * shows which transcriber voice notes use.
+ */
+
 const STAGE: Record<ProjectSummary["stage"], { dot: "none" | "review" | "approved"; text: (p: ProjectSummary) => string }> = {
   start: { dot: "none", text: (p) => (p.photoCount === 0 ? "Waiting for photos" : "Posts not written yet") },
   drafts: { dot: "review", text: () => "Posts ready to check" },

@@ -10,14 +10,14 @@ import { Button } from "./ui";
 
 type Kit = { url: string; expiresAt: string | null; svg: string };
 
+/** "Show the QR code", said or typed: makes the kit as if the button were pressed. */
+export const SHOW_QR_EVENT = "cc-show-qr";
+
 /**
  * Hands the social post to the photographer's phone: makes a post kit and
  * shows its link as a QR code to scan. The kit holds the caption and the
  * post's photos and works without signing in until it expires.
  */
-/** "Show the QR code", said or typed: makes the kit as if the button were pressed. */
-export const SHOW_QR_EVENT = "cc-show-qr";
-
 export function PhoneHandoff({ projectId }: { projectId: string }) {
   const hosted = useHosted();
   const [kit, setKit] = useState<Kit | null>(null);

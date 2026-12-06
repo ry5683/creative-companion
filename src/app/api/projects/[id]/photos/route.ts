@@ -4,6 +4,10 @@ import { MAX_PHOTO_BYTES, MAX_THUMB_BYTES, addPhoto } from "@/lib/store";
 
 type Context = { params: Promise<{ id: string }> };
 
+/**
+ * Adds a photo to a shoot: the resized copy shown in the app, with an optional thumbnail.
+ * Used by the browser and by the Lightroom plugin.
+ */
 export const POST = handle(async (request: Request, { params }: Context) => {
   const { id } = await params;
   // The photo, its optional thumbnail, and a little room for the form around them.

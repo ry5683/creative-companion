@@ -5,6 +5,11 @@ import { createPortal } from "react-dom";
 import { companionReact, prefersReducedMotion, useShownMode } from "@/lib/companion/store";
 import { closeTips, findSpot, openTip, spotlight, useTips } from "@/lib/companion/tips";
 
+/**
+ * Mounted once for the whole app. Puts what the companion noticed on screen
+ * in every mode; see CompanionTips below.
+ */
+
 const subscribeNothing = () => () => {};
 
 /**

@@ -56,10 +56,6 @@ export function myWords(): string[] {
   return read();
 }
 
-export function isMyWord(word: string): boolean {
-  return myWords().includes(cleanWord(word));
-}
-
 export function addMyWord(word: string): void {
   const w = cleanWord(word);
   if (!w || typeof window === "undefined" || read().includes(w)) return;
@@ -105,10 +101,4 @@ const NONE: string[] = [];
 /** Your words, re-rendering when they change. Empty on the server and in the first paint. */
 export function useMyWords(): string[] {
   return useSyncExternalStore(subscribe, read, () => NONE);
-}
-
-/** For tests: forget the cached list. */
-export function resetMyWords(): void {
-  cache = null;
-  changed();
 }

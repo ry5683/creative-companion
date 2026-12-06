@@ -27,6 +27,22 @@ import { Badge, Button, Card, GrowingTextarea, Hint, Seg, inputClass } from "./u
 import { VoiceNote } from "./VoiceNote";
 import { Marked } from "./companion/TipMarks";
 
+/**
+ * The pieces of the shoot page, laid out by Workspace.tsx. Each one gets the shoot and the
+ * WorkspaceActions it may use. In the order they appear in this file:
+ *
+ * - photos / context: the Photos and notes sheet (adding photos, confirmed details, notes)
+ * - shared draft UI: status dots, copy buttons, the "not in your details" list, the review card
+ *   with Yes / Change / Skip for a draft's writing and photos, suggested details
+ * - start: the card that writes the first drafts
+ * - story: the story of the shoot, which every post is written from
+ * - carousel: the social post's photos, crop and cover, and its caption per platform
+ * - desk: the two sides every draft shares: how it will look, and its words with the decision
+ * - blog, reel: the blog post's fields and the TikTok's beats and cover
+ * - tabs: which draft is on screen and how far along each is
+ * - export: copying or downloading the approved posts
+ */
+
 /** Must match MAX_PHOTOS in lib/store. */
 export const MAX_PHOTOS = 12;
 

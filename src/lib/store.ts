@@ -23,22 +23,27 @@ const EXTENSIONS: Record<string, string> = {
   "image/webp": "webp",
 };
 
+/** The most photos one shoot can hold. components/sections.tsx repeats this number for the browser. */
 export const MAX_PHOTOS = 12;
 /** Lightroom catalog ids are UUID-like; anything else is refused. */
 const LR_ID = /^[A-Za-z0-9-]{1,64}$/;
+/** The largest photo the app stores for showing on screen (the browser resizes photos first). */
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 /** Thumbnails are small JPEGs made in the browser, for showing photos on screen. */
 export const MAX_THUMB_BYTES = 300 * 1024;
 
+/** Ids are UUIDs made by the app. Anything else is treated as "not found", so an id can never point outside the data folder. */
 function assertId(id: string, what: string): void {
   if (!ID_PATTERN.test(id)) throw notFound(what);
 }
 
+/** Where a shoot's JSON document is kept. */
 function projectKey(id: string): string {
   assertId(id, "Project");
   return `projects/${id}.json`;
 }
 
+/** The folder that holds a shoot's photos (and their thumbnails and originals). */
 function photoPrefix(projectId: string): string {
   assertId(projectId, "Project");
   return `uploads/${projectId}`;
@@ -55,6 +60,7 @@ function stageOf(project: Project): ProjectSummary["stage"] {
   return project.carousel?.approved && project.blog?.approved && written.every((d) => d.approved) ? "done" : "drafts";
 }
 
+/** Every shoot as a short summary (name, stage, cover photo, where it came from), most recently changed first. */
 export async function listProjects(): Promise<ProjectSummary[]> {
   const summaries: ProjectSummary[] = [];
   for (const project of await getStorage().listJson<Project>("projects")) {
@@ -80,12 +86,14 @@ export async function listProjects(): Promise<ProjectSummary[]> {
   return summaries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
+/** One shoot in full. Throws "not found" when there is none. */
 export async function getProject(id: string): Promise<Project> {
   const project = await getStorage().readJson<Project>(projectKey(id));
   if (!project) throw notFound("Project");
   return project;
 }
 
+/** Makes an empty shoot with a name and saves it. Shoots of the default creator ("studio") leave creatorId out. */
 export async function createProject(name: string, creatorId?: string): Promise<Project> {
   const trimmed = name.trim();
   if (!trimmed) throw badRequest("Give the project a name.");
@@ -111,6 +119,10 @@ export async function createProject(name: string, creatorId?: string): Promise<P
 // One queue per project so two overlapping saves cannot interleave.
 const queues = new Map<string, Promise<unknown>>();
 
+/**
+ * Changes a shoot and saves it. Every change to a shoot goes through here.
+ * `change` edits the shoot in place; changes to the same shoot run one after another, never at the same time.
+ */
 export async function updateProject(
   id: string,
   change: (project: Project) => void | Promise<void>,
@@ -133,6 +145,7 @@ export async function updateProject(
   }
 }
 
+/** Deletes the shoot's document, photos and post kit. To also erase what was learned from it, use deleteProjectCompletely in deletion.ts. */
 export async function deleteProject(id: string): Promise<void> {
   await getProject(id);
   await getStorage().remove(projectKey(id));
@@ -156,6 +169,10 @@ export function imageTypeOf(bytes: Buffer): string | null {
   return null;
 }
 
+/**
+ * Adds a photo (and its thumbnail) to a shoot after checking its real file type and size.
+ * A photo from Lightroom that was already added (same lrId) is skipped.
+ */
 export async function addPhoto(
   projectId: string,
   file: { bytes: Buffer; mimeType: string; originalName: string },
@@ -213,15 +230,15 @@ function thumbKey(projectId: string, photoId: string): string {
   return `${photoPrefix(projectId)}/${photoId}-thumb.jpg`;
 }
 
-/**
- * Reads a photo. With size "thumb", returns its thumbnail when it has one
- * (photos added before thumbnails existed do not) and the full photo otherwise.
- */
 /** Where a photo's full-size file is stored. */
 export function photoKey(projectId: string, photo: Photo): string {
   return `${photoPrefix(projectId)}/${photo.fileName}`;
 }
 
+/**
+ * Reads a photo. With size "thumb", returns its thumbnail when it has one
+ * (photos added before thumbnails existed do not) and the full photo otherwise.
+ */
 export async function readPhoto(
   projectId: string,
   photoId: string,
@@ -239,6 +256,7 @@ export async function readPhoto(
   return { bytes, photo, mimeType: photo.mimeType };
 }
 
+/** Removes a photo and its files, and clears it from any carousel slide, TikTok beat or cover that used it. */
 export async function removePhoto(
   projectId: string,
   photoId: string,
@@ -277,6 +295,7 @@ function originalKey(projectId: string, photoId: string, mimeType: string): stri
   return `${photoPrefix(projectId)}/${photoId}-original.${extension}`;
 }
 
+/** One photo of a shoot. Throws "not found" when there is none. */
 async function photoOf(projectId: string, photoId: string): Promise<Photo> {
   const photo = (await getProject(projectId)).photos.find((p) => p.id === photoId);
   if (!photo) throw notFound("Photo");

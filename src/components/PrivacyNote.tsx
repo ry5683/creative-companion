@@ -5,6 +5,11 @@ import type React from "react";
 import { useHosted, whereStored } from "@/lib/useHosted";
 import { FORWARD } from "./PageMotion";
 
+/**
+ * A short line on where your data is kept ("on this computer" locally,
+ * "in your account" when hosted), with a link to the privacy page.
+ */
+
 const box = "mt-2 max-w-[48em] text-[13px] text-stone-500 ";
 
 export function PrivacyNote() {

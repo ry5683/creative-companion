@@ -21,13 +21,25 @@ function Settings.site()
   return (site:gsub("/+$", ""))
 end
 
+--- The saved login, if it was issued by the address in the settings now.
+-- A login is only ever sent back to the address that issued it: if the
+-- address is changed (by mistake, or because someone talked the
+-- photographer into it), the saved login is not handed to the new address,
+-- and the photographer signs in there afresh. Logins saved before this
+-- check carry no address and belong to the default site.
 function Settings.loadLogin()
   local stored = LrPasswords.retrieve(LOGIN_KEY)
   if not stored or stored == "" then return nil end
-  return Json.decode(stored)
+  local login = Json.decode(stored)
+  if type(login) ~= "table" then return nil end
+  local issued = (type(login.site) == "string" and login.site ~= "") and login.site or DEFAULT_SITE
+  if (issued:gsub("/+$", "")) ~= Settings.site() then return nil end
+  return login
 end
 
+--- Keeps the login in Lightroom's password store, noting which address it came from.
 function Settings.saveLogin(login)
+  login.site = Settings.site()
   LrPasswords.store(LOGIN_KEY, Json.encode(login))
 end
 

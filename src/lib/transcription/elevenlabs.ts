@@ -8,6 +8,12 @@ import {
   type TranscriptionResult,
 } from "./provider";
 
+/**
+ * Speech to text with ElevenLabs Scribe, called from the server. Only used
+ * when cloud transcription is turned on. Asks ElevenLabs to delete each
+ * transcript afterwards.
+ */
+
 const API = "https://api.elevenlabs.io/v1/speech-to-text";
 const DEFAULT_MODEL = "scribe_v3";
 

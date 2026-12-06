@@ -10,6 +10,10 @@ type Context = { params: Promise<{ id: string }> };
 
 const KINDS: DraftKind[] = ["narrative", "carousel", "blog", "reel"];
 
+/**
+ * Writes one draft (`kind`: narrative, carousel, blog or reel) with the AI.
+ * `force: true` replaces a draft that was already edited or approved; without it, that is refused.
+ */
 export const POST = handle(async (request: Request, { params }: Context) => {
   const { id } = await params;
   const body = await readJson(request);

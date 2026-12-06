@@ -12,6 +12,12 @@ import { FORWARD } from "./PageMotion";
 import { TeachVoice } from "./TeachVoice";
 import { buttonClass } from "./ui";
 
+/**
+ * The top of Home: a greeting, the shoots waiting for review, this week,
+ * recent approvals, how your voice is coming along, and where shoots come
+ * from. Exports the photo address and shoot label helpers that Review reuses.
+ */
+
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const WEEK = 7 * DAY;

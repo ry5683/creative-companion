@@ -11,14 +11,14 @@ import { prefsTouched } from "@/lib/prefsSync";
  *   thinks and celebrates.
  * - Lively: he flies around the app (lib/companion/lively.ts).
  *
- * The mode is remembered in this browser until Settings moves it to the account.
+ * The mode is remembered in this browser and copied to your account (lib/prefsSync.ts).
  */
 
 export type CompanionMode = "lively" | "calm" | "quiet";
 
+/** Lively: he flies around the app. Calm: he stays in the voice bar. Quiet: just the icon, eyes closed. */
 export const COMPANION_MODES: readonly CompanionMode[] = ["lively", "calm", "quiet"];
 export const DEFAULT_MODE: CompanionMode = "lively";
-export const MODE_LABEL: Record<CompanionMode, string> = { lively: "Lively", calm: "Calm", quiet: "Quiet" };
 
 const MODE_KEY = "cc-companion";
 const MODE_EVENT = "cc-companion-mode";
@@ -27,6 +27,7 @@ const HOLD_EVENT = "cc-companion-hold";
 const SAY_EVENT = "cc-companion-say";
 const SHOWN_EVENT = "cc-companion-shown";
 
+/** The mode chosen in this browser (localStorage cc-companion), or Lively. */
 export function readMode(): CompanionMode {
   try {
     const saved = window.localStorage.getItem(MODE_KEY) as CompanionMode | null;
@@ -36,6 +37,7 @@ export function readMode(): CompanionMode {
   }
 }
 
+/** Chooses a mode, remembers it, and tells every part of the page that shows him. */
 export function setCompanionMode(mode: CompanionMode): void {
   if (!COMPANION_MODES.includes(mode)) return;
   try {
@@ -80,11 +82,13 @@ export function effectiveMode(mode: CompanionMode): CompanionMode {
  */
 let shown: CompanionMode | null = null;
 
+/** The mode he is in on screen right now (see above). */
 export function shownMode(): CompanionMode {
   if (shown === null) shown = effectiveMode(readMode());
   return shown;
 }
 
+/** Called by the companion's own components when a change between modes finishes. */
 export function setShownMode(mode: CompanionMode): void {
   shown = mode;
   window.dispatchEvent(new CustomEvent(SHOWN_EVENT, { detail: mode }));
@@ -123,6 +127,7 @@ export function currentHold(): "listen" | "think" | null {
   return heldState(holds);
 }
 
+/** Starts ("listen" or "think") or ends (null) a lasting state for one source, such as "think" while a draft is written. */
 export function companionHold(source: string, state: "listen" | "think" | null): void {
   if (typeof window === "undefined") return;
   if (state) holds.set(source, state);
@@ -136,6 +141,7 @@ export function companionSay(text: string, ms = 2200): void {
   window.dispatchEvent(new CustomEvent(SAY_EVENT, { detail: { text, ms } }));
 }
 
+/** For the companion's components: runs `listener` on every companionReact(). Returns a function that stops listening. */
 export function onCompanionReact(listener: (state: CompanionState, kind?: "stage") => void): () => void {
   const handler = (event: Event) => {
     const { state, kind } = (event as CustomEvent<{ state: CompanionState; kind?: "stage" }>).detail;
@@ -145,6 +151,7 @@ export function onCompanionReact(listener: (state: CompanionState, kind?: "stage
   return () => window.removeEventListener(REACT_EVENT, handler);
 }
 
+/** For the companion's components: runs `listener` on every companionHold(). Returns a function that stops listening. */
 export function onCompanionHold(listener: (source: string, state: "listen" | "think" | null) => void): () => void {
   const handler = (event: Event) => {
     const { source, state } = (event as CustomEvent<{ source: string; state: "listen" | "think" | null }>).detail;
@@ -154,6 +161,7 @@ export function onCompanionHold(listener: (source: string, state: "listen" | "th
   return () => window.removeEventListener(HOLD_EVENT, handler);
 }
 
+/** For the companion's components: runs `listener` on every companionSay(). Returns a function that stops listening. */
 export function onCompanionSay(listener: (text: string, ms: number) => void): () => void {
   const handler = (event: Event) => {
     const { text, ms } = (event as CustomEvent<{ text: string; ms: number }>).detail;
@@ -192,6 +200,7 @@ export interface Profile {
   photo: string;
 }
 
+/** Your name and photo as saved in this browser, checked so a bad saved value can't break the page. */
 export function readProfile(): Profile {
   try {
     const saved = JSON.parse(window.localStorage.getItem(PROFILE_KEY) ?? "{}") as { name?: unknown; photo?: unknown };
@@ -204,6 +213,7 @@ export function readProfile(): Profile {
   }
 }
 
+/** Your name, or "" before you've given one. */
 export function readProfileName(): string {
   return readProfile().name;
 }
@@ -227,6 +237,7 @@ export function saveProfile(profile: Partial<Profile>): boolean {
   return kept;
 }
 
+/** Saves your name (from the welcome). */
 export function saveProfileName(name: string): void {
   void saveProfile({ name });
 }
@@ -246,10 +257,12 @@ export function useProfile(): Profile {
 /* The welcome hands the pair to Lively where it drew them. */
 const WELCOME_EVENT = "cc-companion-welcome";
 
+/** The welcome says it started, or hands the pair over at `rect` when it ends. */
 export function announceWelcome(detail: { phase: "start" } | { phase: "handoff"; rect: DOMRect }): void {
   window.dispatchEvent(new CustomEvent(WELCOME_EVENT, { detail }));
 }
 
+/** For Lively: runs `listener` on every announceWelcome(). Returns a function that stops listening. */
 export function onWelcome(listener: (detail: { phase: "start" } | { phase: "handoff"; rect: DOMRect }) => void): () => void {
   const handler = (event: Event) => listener((event as CustomEvent).detail);
   window.addEventListener(WELCOME_EVENT, handler);
@@ -265,11 +278,13 @@ export type PetRequest =
   | { type: "mention"; text: string }
   | { type: "approved" };
 
+/** Asks Lively for a pet moment: take a shape, show all shapes, react to something mentioned, or a heart on approve. */
 export function companionPet(request: PetRequest): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent(PET_EVENT, { detail: request }));
 }
 
+/** For Lively: runs `listener` on every companionPet(). Returns a function that stops listening. */
 export function onCompanionPet(listener: (request: PetRequest) => void): () => void {
   const handler = (event: Event) => listener((event as CustomEvent<PetRequest>).detail);
   window.addEventListener(PET_EVENT, handler);

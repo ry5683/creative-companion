@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { StudioVoice } from "@/components/StudioVoice";
 import { PageMotion } from "@/components/PageMotion";
 
+/** Brand voice: samples of your published writing and the profile made from them. */
 export default function StudioPage() {
   return (
     <PageMotion>

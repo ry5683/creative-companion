@@ -35,6 +35,25 @@ import { draftSpot, draftTipSource, holdApproval, useDraftTips, warnTipSource } 
 import { toneTipSource, useToneTips } from "./companion/useToneTips";
 import { useSeenTags } from "./companion/useSeenTags";
 
+/**
+ * The shoot page. Workspace() loads one shoot and owns everything that changes it; the pieces it lays
+ * out (start card, story, draft tabs, the desk for each draft, export) live in sections.tsx and get
+ * what they need through WorkspaceActions below.
+ *
+ * How it works, in the order the code runs:
+ * - Edits change the shoot on screen at once and are saved a moment later (edit, flush), so typing
+ *   never waits on the server. Waiting edits are saved before any other request and when the page
+ *   is hidden or left.
+ * - Anything that goes to the server and returns the updated shoot (writing a draft, a revision, an
+ *   answer) goes through run(), which also makes the companion think while it waits and plays the
+ *   idea-born moment when a rewrite lands.
+ * - While a Lightroom or Resolve session runs, the page checks for news; when it ends, or straight
+ *   after New shoot, the posts write themselves once.
+ * - Spoken or typed commands from the voice bar ("yes to the writing", "make it shorter", "post it")
+ *   are turned into the same actions as the buttons, with a moment to undo.
+ * - The companion's tips for the draft on screen come from useDraftTips and useToneTips.
+ */
+
 /** A partial update sent to the server. Mirrors the PATCH route. */
 export type Patch = {
   name?: string;

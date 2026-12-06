@@ -3,6 +3,12 @@ import { isHosted } from "../storage";
 import { metered as meter } from "../usage";
 import type { DraftKind, Project } from "../types";
 
+/**
+ * The one way the app asks an AI for text. providerName() picks Claude when a
+ * key is set, or the offline placeholder writer (mock.ts) otherwise or when
+ * AI_PROVIDER=mock. Hosted, each call is counted against the person's limits.
+ */
+
 export interface AIImage {
   label: string;
   mimeType: string;

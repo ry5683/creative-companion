@@ -26,6 +26,7 @@ const DEFAULT_CREATOR: Creator = {
 
 const REGISTRY = "creators.json";
 
+/** Checks a creator id ("studio" or a UUID) so it can be used in a storage key. Anything else is "not found". */
 export function assertCreatorId(id: string): string {
   if (!ID_PATTERN.test(id)) throw notFound("Creator");
   return id;
@@ -41,20 +42,24 @@ export function creatorDir(id: string): string {
   return path.join(dataDir(), creatorKey(id));
 }
 
+/** Whose shoot this is. Shoots with no creatorId belong to the default creator. */
 export function creatorOf(project: Pick<Project, "creatorId">): string {
   return project.creatorId ?? DEFAULT_CREATOR_ID;
 }
 
+/** The saved list of creators (creators.json), without the built-in default. */
 async function readRegistry(): Promise<Creator[]> {
   return (await getStorage().readJson<Creator[]>(REGISTRY)) ?? [];
 }
 
+/** Every creator, the default one first. */
 export async function listCreators(): Promise<Creator[]> {
   const saved = await readRegistry();
   const custom = saved.find((c) => c.id === DEFAULT_CREATOR_ID);
   return [custom ?? DEFAULT_CREATOR, ...saved.filter((c) => c.id !== DEFAULT_CREATOR_ID)];
 }
 
+/** One creator. Throws "not found" when there is none. */
 export async function getCreator(id: string): Promise<Creator> {
   assertCreatorId(id);
   const found = (await listCreators()).find((c) => c.id === id);
@@ -64,6 +69,7 @@ export async function getCreator(id: string): Promise<Creator> {
 
 let queue: Promise<unknown> = Promise.resolve();
 
+/** Adds a creator (a testing tool). New creators are fictional unless `fictional: false` is given. */
 export function createCreator(input: { name: unknown; fictional?: unknown }): Promise<Creator> {
   const name = typeof input.name === "string" ? input.name.trim().slice(0, 80) : "";
   if (!name) throw badRequest("Give the creator a name.");

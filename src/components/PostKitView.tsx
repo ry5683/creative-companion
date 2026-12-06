@@ -12,6 +12,13 @@ import { CheckIcon } from "./icons";
 import { PostToApp } from "./PostToApp";
 import { Button } from "./ui";
 
+/**
+ * The post kit on the phone (/kit), opened from the QR code: the caption,
+ * the photos in order, the TikTok script and the blog post, each with Copy
+ * buttons and, on phones, Post to the app. Shows a plain message when the
+ * link has expired.
+ */
+
 type Loaded = { state: "loading" } | { state: "ready"; kit: PostKit } | { state: "expired" } | { state: "broken" };
 
 /** Loads a kit: from its expiring link when hosted, or straight from the shoot locally. */

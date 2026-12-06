@@ -17,6 +17,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** The privacy page, linked from sign-in and the account menu. */
 export default function Privacy() {
   return (
     <PageMotion>

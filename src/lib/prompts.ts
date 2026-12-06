@@ -20,12 +20,14 @@ Rules you must follow:
 10. Photo descriptions are material to draw on, not a checklist. Do not turn them into an inventory of who stood where or what was on the tables; choose what matters to the story and leave the rest out.
 11. Reply with a single JSON object exactly matching the format requested, and nothing else.`;
 
+/** Short labels for the AI (D1 for a detail, N1 for a note, P1 for a photo) mapped to the app's own ids. */
 export interface Labels {
   details: Map<string, string>;
   notes: Map<string, string>;
   photos: Map<string, string>;
 }
 
+/** Numbers the shoot's details, notes and photos in order. The same numbering reads the AI's reply back. */
 export function buildLabels(project: Project): Labels {
   return {
     details: new Map(project.details.map((d, i) => [`D${i + 1}`, d.id])),
@@ -123,6 +125,10 @@ function buildResolveContext(project: Project, sessions: LightroomSession[]): st
   return lines.join("\n");
 }
 
+/**
+ * What the photographer did in Lightroom with the photos the AI can see (ratings, picks, keywords, captions, edit notes),
+ * as part of the request. Empty when the shoot has no Lightroom photos.
+ */
 function buildLightroomContext(project: Project, sessions: LightroomSession[]): string {
   const byId = new Map<string, LightroomPhoto>();
   let seen = 0;
@@ -152,6 +158,7 @@ function buildLightroomContext(project: Project, sessions: LightroomSession[]): 
   return lines.join("\n");
 }
 
+/** The request for the story of the shoot, written from the facts, notes and photos. */
 export function buildNarrativePrompt(project: Project): string {
   return `${buildContext(project)}
 
@@ -166,6 +173,7 @@ FORMAT
 "basis" lists the labels of the details, notes and photos each paragraph draws on.`;
 }
 
+/** The request for the social post, written from the story. */
 export function buildCarouselPrompt(project: Project, narrative: string): string {
   return `${buildContext(project)}
 
@@ -182,6 +190,7 @@ FORMAT
 {"concept":"...","slides":[{"photo":"P1","caption":"..."}],"postCaption":"..."}`;
 }
 
+/** The request for the TikTok script, written from the story. */
 export function buildReelPrompt(project: Project, narrative: string): string {
   // Beats can reuse photos, so even a shoot of one or two photos can reach 12 seconds.
   const fewest = 4;
@@ -204,6 +213,7 @@ FORMAT
 {"hook":"...","shots":[{"photo":"P1","seconds":2.5,"role":"hook","text":"","voiceover":"","camera":"punch","sound":""}],"coverPhoto":"P1","cover":"...","caption":"...","music":"..."}`;
 }
 
+/** The request for the blog post, written from the story. */
 export function buildBlogPrompt(project: Project, narrative: string): string {
   return `${buildContext(project)}
 

@@ -30,6 +30,11 @@
  *   sad. It changes his body language only, never his help.
  *
  * Browser only. The overlay SVG and the hit button belong to the caller.
+ *
+ * The engine is one class (LivelyEngine), split into marked sections ("---------- reactions ----------"): life cycle
+ * (start, stop, switching modes), reactions, tips and the speech bubble, the page around him (what
+ * he must not cover), choosing where to go, input (pointer, drag, swipe), the frame (one step of
+ * movement, run every animation frame), and drawing.
  */
 
 import { IDEA_K, PAIR_D } from "../mark";
