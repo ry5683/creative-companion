@@ -24,9 +24,10 @@ export interface AIRequest {
    * "shape" draws the companion a costume (see ../shapeDraw). "names"
    * suggests names for a new shoot and "seen" notes what is in its photos
    * (see ../newShoot). "match" compares a new instruction with what was
-   * already learned (see ../meaning).
+   * already learned (see ../meaning). "sample" writes the first caption in a
+   * new photographer's voice (see ../quickStart).
    */
-  kind: DraftKind | "voice" | "question" | "lesson" | "people" | "suggest" | "shape" | "names" | "seen" | "match";
+  kind: DraftKind | "voice" | "question" | "lesson" | "people" | "suggest" | "shape" | "names" | "seen" | "match" | "sample";
   system: string;
   user: string;
   images: AIImage[];

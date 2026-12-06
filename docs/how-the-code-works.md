@@ -42,6 +42,10 @@ a text field only when you tap the keyboard button.
 
 Following one shoot through the code is the quickest way to learn it.
 
+Before the first shoot, a new photographer can take the quick start at
+`/start` (`src/lib/quickStart.ts`): paste a few things they wrote, see a
+caption in their voice, fix what's off, and say whether it sounds like them.
+
 1. **A shoot is created.** From the browser, `src/components/NewShoot.tsx`
    posts to `src/app/api/projects/route.ts`, which calls `createShoot()` in
    `src/lib/newShoot.ts`. From Lightroom or Resolve, the plugin sends its
