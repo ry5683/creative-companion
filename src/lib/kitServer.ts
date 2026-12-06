@@ -15,7 +15,7 @@ import { SupabaseStorage } from "./supabaseStorage";
 export async function makeKit(projectId: string): Promise<{ path: string; expiresAt: string | null }> {
   const project = await getProject(projectId);
   const post = project.carousel;
-  if (!post) throw badRequest("Write the social post first.", "NO_POST");
+  if (!post && !project.reel) throw badRequest("Write the social post or the TikTok first.", "NO_POST");
   const storage = getStorage();
   if (!(storage instanceof SupabaseStorage)) {
     return { path: `/kit?project=${encodeURIComponent(project.id)}`, expiresAt: null };
@@ -24,7 +24,7 @@ export async function makeKit(projectId: string): Promise<{ path: string; expire
   const expiresAt = new Date(Date.now() + seconds * 1000).toISOString();
   const photos: string[] = [];
   const photoIds: string[] = [];
-  for (const slide of post.slides) {
+  for (const slide of post?.slides ?? []) {
     const photo = project.photos.find((p) => p.id === slide.photoId);
     if (!photo) continue;
     photos.push(await storage.shareBlob(photoKey(project.id, photo), seconds));
@@ -40,7 +40,7 @@ export async function makeKit(projectId: string): Promise<{ path: string; expire
   const kit: PostKit = {
     v: 1,
     name: project.name,
-    caption: post.postCaption,
+    caption: post?.postCaption ?? "",
     platforms: (await getSettings()).platforms,
     photos,
     expiresAt,

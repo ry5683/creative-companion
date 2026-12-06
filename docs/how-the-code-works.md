@@ -71,7 +71,10 @@ Following one shoot through the code is the quickest way to learn it.
    made become lessons (`src/lib/editLessons.ts`).
 8. **Posting.** Approved posts are listed by `src/lib/approved.ts`. On a
    phone, `src/lib/shareToApp.ts` copies the caption and opens the share
-   sheet with the photos cropped as previewed.
+   sheet with the photos cropped as previewed. On a computer, the
+   photographer first picks where it's going (an Instagram post or story,
+   TikTok, X and so on; `src/lib/postTo.ts`), and the QR code opens the
+   phone's post kit on that app, with the store link if it isn't installed.
 
 ## The companion
 

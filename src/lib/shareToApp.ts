@@ -22,17 +22,6 @@ export function maxPhotosFor(target: ShareTarget): number {
   return target === "tiktok" ? 35 : PLATFORM_RULES[target].maxPhotos;
 }
 
-/** What is left to do in the app once it opens, in one line. */
-export const IN_APP_STEPS: Record<ShareTarget, string> = {
-  instagram: "Pick Instagram, then Feed. Tap Next, hold the caption box and Paste, then Share.",
-  facebook: "Pick Facebook. Hold the text box and Paste, then Post.",
-  x: "Pick X. Hold the text box and Paste, then Post.",
-  threads: "Pick Threads. Hold the text box and Paste, then Post.",
-  linkedin: "Pick LinkedIn. Hold the text box and Paste, then Post.",
-  bluesky: "Pick Bluesky. Hold the text box and Paste, then Post.",
-  tiktok: "Pick TikTok. Add your sound, tap Next, hold the description and Paste, then Post.",
-};
-
 /** A link that opens the app with the words already in, for apps that take text that way. Never photos. */
 export function wordsOnlyLink(target: ShareTarget, text: string): string | null {
   const t = encodeURIComponent(text);

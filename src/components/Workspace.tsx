@@ -884,10 +884,10 @@ export function Workspace() {
         return say(`Changed “${action.from}” to “${action.to}”.`);
       }
       case "qr":
-        if (!project.carousel?.approved) return say("Approve the post first: say “looks good”.");
-        setTab("carousel");
+        if (!project.carousel?.approved && !project.reel?.approved) return say("Approve the post first: say “looks good”.");
+        setTab(project.carousel?.approved ? "carousel" : "reel");
         setTimeout(() => window.dispatchEvent(new Event(SHOW_QR_EVENT)), 400);
-        return say("Making your QR code…");
+        return say("Pick where it's going, and I'll show the code for your phone.");
       case "copy": {
         if (!draft) return say("That draft isn't written yet.");
         const words = kind === "carousel" ? carouselToText(project) : kind === "blog" ? blogToMarkdown(project) : reelToText(project);
