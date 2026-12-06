@@ -186,6 +186,9 @@ describe("who sees the landing page", () => {
     expect(isPublicPage("/welcome")).toBe(true);
     expect(isPublicPage("/sign-in")).toBe(true);
     expect(isPublicPage("/welcomed")).toBe(false);
+    // A client's review link is public; the photographer's Approved page is not.
+    expect(isPublicPage("/approve")).toBe(true);
+    expect(isPublicPage("/approved")).toBe(false);
     expect(isPublicPage("/")).toBe(false);
   });
 });

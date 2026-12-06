@@ -214,6 +214,8 @@ describe("no route can skip the check", () => {
       "app/api/plugin/refresh/route.ts",
       "app/api/plugin/sign-out/route.ts",
       "app/api/plugin/verify/route.ts",
+      // A client's answer on a review link, which needs the link's token (lib/reviewServer.ts).
+      "app/api/review/route.ts",
       // Counts a landing page view (lib/analytics.ts).
       "app/api/site-visit/route.ts",
       "app/api/waitlist/route.ts",

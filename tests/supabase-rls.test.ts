@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
@@ -562,6 +563,86 @@ describe("plans: trial, shoots a month, AI allowance and billing", () => {
     await shoot({ role: "authenticated", user: CAROL });
     await db.query(`delete from auth.users where id = $1`, [CAROL]);
     const left = await db.query(`select 1 from public.subscriptions where user_id = $1 union all select 1 from public.shoot_starts where user_id = $1`, [CAROL]);
+    expect(left.rows).toEqual([]);
+  });
+});
+
+describe("client review links", () => {
+  const KEY = "test-demo-key";
+  const PROJECT = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const hash = (token: string) => createHash("sha256").update(token).digest("hex");
+  const snapshot = JSON.stringify({ v: 1, shoot: "Alice wedding", from: "Alice", posts: [{ id: "post", caption: "Hi", photos: [] }] });
+  const make = (caller: Caller, token: string, project = PROJECT) =>
+    as(caller, `select public.create_review_link($1, $2, $3::jsonb, 14) as id`, [project, hash(token), snapshot]);
+  const open = (token: string, key = KEY) =>
+    as<{ r: Record<string, unknown> | null }>(anon, `select public.open_review_link($1, $2) as r`, [key, token]).then((r) => r.rows[0].r);
+  const answer = (token: string, post = "post", verdict = "approve", comment = "") =>
+    as(anon, `select public.answer_review_link($1, $2, $3, $4, $5, 'Ana')`, [KEY, token, post, verdict, comment]);
+  const endTrial = (user: string) => db.query(`update public.subscriptions set trial_ends_at = now() - interval '1 day' where user_id = $1`, [user]);
+
+  beforeEach(async () => {
+    await db.exec(`delete from public.review_answers; delete from public.review_links; delete from public.subscriptions;`);
+    await db.query(`update public.public_limits set key_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex')`, [KEY]);
+  });
+
+  it("are made only on Studio (the trial counts), checked in the database", async () => {
+    await expect(make(alice, "t1")).resolves.toBeTruthy();
+    await endTrial(ALICE);
+    await expect(make(alice, "t2")).rejects.toThrow(/cc_needs_studio/);
+    await db.query(`update public.subscriptions set granted_plan = 'studio' where user_id = $1`, [ALICE]);
+    await expect(make(alice, "t3")).resolves.toBeTruthy();
+    await expect(as(anon, `select public.create_review_link($1, $2, '{}'::jsonb, 14)`, [PROJECT, hash("t4")])).rejects.toThrow(/permission denied/);
+  });
+
+  it("open for a signed-out client only through the server's key, and only while they work", async () => {
+    await make(alice, "token-a");
+    await expect(open("token-a", "wrong")).rejects.toThrow(/cc_public_key/);
+    expect(await open("token-a")).toMatchObject({ snapshot: { shoot: "Alice wedding" }, answers: [] });
+    expect(await open("never-made")).toBeNull();
+    await make(alice, "token-b");
+    expect(await open("token-a")).toBeNull();
+    await db.query(`update public.review_links set expires_at = now() - interval '1 second', created_at = now() - interval '2 days' where token_hash = $1`, [hash("token-b")]);
+    expect(await open("token-b")).toBeNull();
+    await expect(answer("token-b")).rejects.toThrow(/cc_review_link_gone/);
+  });
+
+  it("record answers, show the latest per post, and cap how many a link takes", async () => {
+    await make(alice, "token-a");
+    await answer("token-a", "post", "changes", "Use the cake photo");
+    await answer("token-a", "post", "approve");
+    expect(await open("token-a")).toMatchObject({ answers: [{ post: "post", verdict: "approve", name: "Ana" }] });
+    await expect(answer("token-a", "post", "maybe")).rejects.toThrow(/check/);
+    for (let i = 2; i < 60; i++) await answer("token-a");
+    await expect(answer("token-a")).rejects.toThrow(/cc_review_answer_limit/);
+  });
+
+  it("are seen only by their owner, and can't be written directly", async () => {
+    await make(alice, "token-a");
+    await answer("token-a");
+    expect((await as(alice, `select project_id from public.review_links`)).rows).toEqual([{ project_id: PROJECT }]);
+    expect((await as(alice, `select verdict from public.review_answers`)).rows).toEqual([{ verdict: "approve" }]);
+    expect((await as(bob, `select * from public.review_links`)).rows).toEqual([]);
+    expect((await as(bob, `select * from public.review_answers`)).rows).toEqual([]);
+    await expect(as(anon, `select * from public.review_links`)).rejects.toThrow(/permission denied/);
+    await expect(as(alice, `update public.review_links set expires_at = now() + interval '1 year'`)).rejects.toThrow(/permission denied/);
+    await expect(as(alice, `insert into public.review_answers (link_id, user_id, post, verdict) select id, user_id, 'post', 'approve' from public.review_links`)).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(as(anon, `select public.live_review_link('token-a')`)).rejects.toThrow(/permission denied/);
+  });
+
+  it("are switched off by their owner only, and deleted with the account", async () => {
+    await make(alice, "token-a");
+    await as(bob, `select public.revoke_review_links($1)`, [PROJECT]);
+    expect(await open("token-a")).not.toBeNull();
+    await as(alice, `select public.revoke_review_links($1)`, [PROJECT]);
+    expect(await open("token-a")).toBeNull();
+    const CAROL = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    await db.query(`insert into auth.users (id) values ($1)`, [CAROL]);
+    await make({ role: "authenticated", user: CAROL }, "token-c");
+    await answer("token-c");
+    await db.query(`delete from auth.users where id = $1`, [CAROL]);
+    const left = await db.query(`select 1 from public.review_links where user_id = $1 union all select 1 from public.review_answers where user_id = $1`, [CAROL]);
     expect(left.rows).toEqual([]);
   });
 });
