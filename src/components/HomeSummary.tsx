@@ -104,7 +104,9 @@ export function HomeSummary() {
   const posts: ApprovedPost[] = Array.isArray(approved) ? approved : [];
   const thisWeek = now === null ? 0 : posts.filter((p) => now + HOUR - Date.parse(p.at) < WEEK).length;
   const fan = (first?.photoIds ?? []).slice(0, 3).map((id) => photoUrl(first!.id, id));
-  const fanShown = fan.length > 0 ? fan : posts.filter((p) => p.photoId).slice(0, 3).map((p) => photoUrl(p.projectId, p.photoId!));
+  // Several approved posts can share a photo: each one is fanned out once.
+  const fromPosts = [...new Set(posts.filter((p) => p.photoId).map((p) => photoUrl(p.projectId, p.photoId!)))].slice(0, 3);
+  const fanShown = fan.length > 0 ? fan : fromPosts;
   const day = now === null ? "" : new Date(now).toLocaleDateString([], { weekday: "long" });
   const name = profile.name?.trim();
   const latest = voice?.said.at(-1)?.text;

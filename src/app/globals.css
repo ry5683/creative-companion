@@ -280,11 +280,20 @@ body::before {
 }
 
 /*
- * A page fills the window below the top bar, so on a short page the voice bar
- * still sits at the bottom instead of halfway up, shading the content.
+ * The voice bar is pinned to the bottom of the window, and its height is kept
+ * in --cc-dock-h (see useDockHeight in VoiceContext.tsx). 96px is its usual
+ * height, used until the page has measured it.
+ *
+ * A page fills the window between the top bar (4rem) and the voice bar.
+ * This uses dvh, the height you can actually see: on phones 100vh is the
+ * height with the browser's toolbar hidden, so a 100vh page is taller than
+ * the screen and scrolls when it shouldn't.
  */
+:root {
+  --cc-dock-h: 96px;
+}
 main {
-  min-height: calc(100dvh - 4rem - 5.5rem);
+  min-height: calc(100dvh - 4rem - var(--cc-dock-h));
 }
 
 /* Headings use the display face, set tight. */
@@ -1968,8 +1977,9 @@ h2 {
   .cc-tfb span {
     display: none;
   }
+  /* Tighter on small phones (8px at 375 wide), so Review and Approved still fit beside them. */
   .cc-tfb {
-    padding: 0 10px;
+    padding: 0 clamp(8px, 2.4vw - 1px, 10px);
   }
 }
 .cc-count {

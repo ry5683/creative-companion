@@ -131,7 +131,9 @@ function SharedVoiceBar({ store }: { store: Store }) {
     setShownPath(path);
     setOwn(null);
   }
-  if (NO_BAR.some((p) => path.startsWith(p))) return null;
+  const noBar = NO_BAR.some((p) => path.startsWith(p));
+  const dockRef = useDockHeight(!noBar);
+  if (noBar) return null;
 
   const signal = (label: string, tone: VoiceSignal["tone"]) => {
     keyRef.current += 1;
@@ -192,9 +194,14 @@ function SharedVoiceBar({ store }: { store: Store }) {
   };
 
   return (
-    // The bar floats over the page as frosted glass (.cc-bar), so what
-    // scrolls underneath shows through softly instead of under a band.
-    <div className="pointer-events-none sticky bottom-0 z-10">
+    // The bar is pinned to the bottom of the window (position: fixed), never
+    // left in the page's flow: in the flow, a page shorter than the window
+    // (All done, an empty Review) or a phone's browser bar sliding away left
+    // it floating halfway up with empty space below. The spacer keeps the
+    // page's last lines scrollable out from under it.
+    <>
+    <div aria-hidden className="h-[var(--cc-dock-h)]" />
+    <div ref={dockRef} className="pointer-events-none fixed inset-x-0 bottom-0 z-10">
       <div className="relative px-4 pb-[max(16px,env(safe-area-inset-bottom,0px))] pt-1">
       <div data-voice-dock="" className="pointer-events-auto relative mx-auto max-w-[620px]">
         <CompanionSay />
@@ -211,5 +218,29 @@ function SharedVoiceBar({ store }: { store: Store }) {
       </div>
       </div>
     </div>
+    </>
   );
+}
+
+/**
+ * Keeps the CSS variable --cc-dock-h equal to the voice bar's height, so the
+ * page can leave room for it (the spacer under the page, main's min-height,
+ * the Settings save bar). It grows while a notice or error shows above the bar.
+ */
+function useDockHeight(shown: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const el = ref.current;
+    if (!shown || !el) {
+      root.style.setProperty("--cc-dock-h", "0px");
+      return;
+    }
+    const set = () => root.style.setProperty("--cc-dock-h", `${Math.ceil(el.getBoundingClientRect().height)}px`);
+    set();
+    const watch = new ResizeObserver(set);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [shown]);
+  return ref;
 }

@@ -22,6 +22,7 @@ import { VoiceCommands } from "./VoiceContext";
 import { Hint } from "./ui";
 import { ShootSheet } from "./ShootSheet";
 import { AllDone } from "./AllDone";
+import { ShootNameField } from "./ShootNameField";
 import { SHOOTS_CHANGED } from "./AccountBar";
 import { BACK } from "./PageMotion";
 import { usePresence } from "./usePresence";
@@ -297,7 +298,7 @@ export function Workspace() {
     const timer = setTimeout(() => setHeardState((h) => (h?.key === heard.key ? null : h)), toneOf(heard.line) === "miss" ? 5000 : 2600);
     return () => clearTimeout(timer);
   }, [heard]);
-  const nameInput = useRef<HTMLInputElement>(null);
+  const nameInput = useRef<HTMLTextAreaElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const loaded = project !== null;
   // A moment after opening, the screen is settled: from then on, changes animate.
@@ -933,20 +934,19 @@ export function Workspace() {
         <AllDone project={project} tookMs={finished.tookMs} onSeePosts={() => setFinished(null)} />
       ) : (
         <>
+        {/* On phones the name takes the whole width and the progress goes under it, so neither is squeezed. */}
         <header className="flex flex-wrap items-end justify-between gap-3.5">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-full sm:basis-0">
             <Link href="/review" transitionTypes={BACK} className="cc-back">
               ← Review
             </Link>
             <label className="block">
               <span className="sr-only">Shoot name</span>
-              <input
-                ref={nameInput}
+              <ShootNameField
+                fieldRef={nameInput}
                 className="cc-h !mb-1 !mt-1.5 w-full rounded-[10px] border border-transparent bg-transparent hover:border-stone-200 focus:border-stone-900 focus:outline-none"
                 value={project.name}
-                maxLength={120}
-                onChange={(event) => {
-                  const name = event.target.value;
+                onChange={(name) => {
                   if (name.trim()) {
                     edit({ name }, (draft) => {
                       draft.name = name;

@@ -224,7 +224,7 @@ export function ProjectList() {
             </label>
             <select
               id="creator"
-              className="min-h-11 rounded-md border border-stone-300 bg-surface px-2 text-sm sm:min-h-9"
+              className="min-h-11 max-w-full rounded-md border border-stone-300 bg-surface px-2 text-sm sm:min-h-9"
               value={creatorId}
               onChange={(event) => choose(event.target.value)}
             >
@@ -353,7 +353,7 @@ export function ProjectList() {
             </label>
             <select
               id="transcription"
-              className="rounded-md border border-stone-300 bg-surface px-2 py-1.5 text-sm"
+              className="max-w-full rounded-md border border-stone-300 bg-surface px-2 py-1.5 text-sm"
               value={transcription.settings.transcription}
               onChange={(event) => void chooseTranscription(event.target.value)}
             >
