@@ -28,6 +28,20 @@ Outside the web app:
 | `public/` | Files served as-is: the spell-check dictionary, the Google Fonts index used to match a blog's fonts, email images. |
 | `docs/` | Plans, deployment steps and this guide. |
 
+## The public website
+
+Hosted, someone who isn't signed in and opens the site's address is sent
+by `src/proxy.ts` to the landing page, `/welcome`
+(`src/components/landing/`). It has a demo with no sign-up
+(`src/lib/demo.ts`, `POST /api/demo`): pick a made-up shoot, paste one
+caption, and see a generic caption beside one in your voice. Each run is
+one small-model call, counted first by `src/lib/publicLimits.ts` (3 a day
+per visitor, a hard daily total, kept in the database so it holds across
+servers). What visitors paste is never stored or logged. "Request early
+access" adds an email to the early-access list (`POST /api/waitlist`).
+Pages that show none of the app around them (sign-in, the post kit, the
+landing page) are listed in `src/lib/publicPages.ts`.
+
 ## Getting around the app
 
 Each place is reached from one spot. On a computer, Home and Approved sit in
@@ -150,7 +164,9 @@ the person's account by `src/lib/prefsSync.ts` so every device matches.
 - **What pages may load:** `src/lib/securityHeaders.ts`.
 - **Fetching other websites** (to match a blog's look) refuses private
   network addresses: `src/lib/site/fetchSite.ts`.
-- **AI limits** per person when hosted: `src/lib/usage.ts`.
+- **AI limits** per person when hosted: `src/lib/usage.ts`. The landing
+  page's demo has no person, so it has its own limits per visitor and per
+  day: `src/lib/publicLimits.ts`.
 - **Keys** are read only on the server and never sent to the browser.
 
 ## Words the code uses

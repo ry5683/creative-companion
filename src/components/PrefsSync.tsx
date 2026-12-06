@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { flushPrefs, syncPrefs } from "@/lib/prefsSync";
 import { syncCapture } from "@/lib/site/store";
+import { LANDING_PATH } from "@/lib/publicPages";
 
 /**
  * Brings your settings and website capture in from your account once a
@@ -15,8 +16,8 @@ export function PrefsSync() {
   const done = useRef(false);
   const busy = useRef(false);
   useEffect(() => {
-    // Signed out, the account can't be reached: tried again on the next page (after signing in).
-    if (done.current || busy.current || pathname?.startsWith("/sign-in")) return;
+    // Signed out (signing in, or the public landing page), the account can't be reached: tried again on the next page (after signing in).
+    if (done.current || busy.current || pathname?.startsWith("/sign-in") || pathname?.startsWith(LANDING_PATH)) return;
     busy.current = true;
     void syncPrefs()
       .then(async (ok) => {

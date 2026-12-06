@@ -310,3 +310,73 @@ describe("AI usage limits", () => {
     await expect(start(alice, "x; drop table")).rejects.toThrow(/ai_calls_kind_check/);
   });
 });
+
+describe("the public site's limits (demo and early access)", () => {
+  const KEY = "test-demo-key";
+  const visitor = (n: number) => n.toString(16).padStart(32, "0");
+  const demo = (v: string, key = KEY) => as(anon, `select public.start_demo_run($1, $2)`, [key, v]);
+  const join = (v: string, email: string, key = KEY) => as(anon, `select public.join_waitlist($1, $2, $3)`, [key, v, email]);
+
+  beforeEach(async () => {
+    await db.exec(`delete from public.public_hits; delete from public.waitlist;`);
+    await db.query(`update public.public_limits set key_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex'), demos_per_visitor_per_day = 3, demos_per_day_total = 300`, [KEY]);
+  });
+
+  it("refuses everything until the server's key is set, and refuses a wrong key", async () => {
+    await expect(demo(visitor(1), "wrong")).rejects.toThrow(/cc_public_key/);
+    await db.exec(`update public.public_limits set key_hash = null`);
+    await expect(demo(visitor(1))).rejects.toThrow(/cc_public_key/);
+    await expect(join(visitor(1), "a@b.co")).rejects.toThrow(/cc_public_key/);
+    const hits = await db.query(`select * from public.public_hits`);
+    expect(hits.rows).toEqual([]);
+  });
+
+  it("allows three demo runs per visitor a day", async () => {
+    for (let i = 0; i < 3; i++) await demo(visitor(1));
+    await expect(demo(visitor(1))).rejects.toThrow(/cc_demo_visitor_limit/);
+    await demo(visitor(2));
+  });
+
+  it("holds a flood of 1,000 runs from changing visitors to the daily total", async () => {
+    let allowed = 0;
+    for (let i = 0; i < 1000; i++) {
+      try {
+        await demo(visitor(i));
+        allowed++;
+      } catch (error) {
+        expect(String(error)).toMatch(/cc_demo_daily_limit/);
+      }
+    }
+    expect(allowed).toBe(300);
+  }, 60_000);
+
+  it("keeps only the kind, a visitor code and the time, and forgets them after two days", async () => {
+    await demo(visitor(7));
+    const columns = await db.query<{ column_name: string }>(
+      `select column_name from information_schema.columns where table_schema = 'public' and table_name = 'public_hits' order by column_name`,
+    );
+    expect(columns.rows.map((r) => r.column_name)).toEqual(["at", "id", "kind", "visitor"]);
+    await db.exec(`update public.public_hits set at = now() - interval '3 days'`);
+    await demo(visitor(8));
+    const left = await db.query<{ visitor: string }>(`select visitor from public.public_hits`);
+    expect(left.rows).toEqual([{ visitor: visitor(8) }]);
+    await expect(demo("not a code")).rejects.toThrow(/public_hits_visitor_check/);
+  });
+
+  it("adds an email to the early-access list once, lowercased", async () => {
+    await join(visitor(1), "Ana@Studio.com");
+    await join(visitor(1), "ana@studio.com");
+    const rows = await db.query<{ email: string }>(`select email from public.waitlist`);
+    expect(rows.rows).toEqual([{ email: "ana@studio.com" }]);
+    for (let i = 0; i < 3; i++) await join(visitor(1), `x${i}@studio.com`);
+    await expect(join(visitor(1), "y@studio.com")).rejects.toThrow(/cc_waitlist_limit/);
+  });
+
+  it("gives visitors and accounts no direct access to the tables", async () => {
+    for (const table of ["public_limits", "public_hits", "waitlist"]) {
+      await expect(as(anon, `select * from public.${table}`)).rejects.toThrow(/permission denied/);
+      await expect(as(alice, `select * from public.${table}`)).rejects.toThrow(/permission denied/);
+    }
+    await expect(as(anon, `select public.check_public_key('x')`)).rejects.toThrow(/permission denied/);
+  });
+});
