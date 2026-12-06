@@ -14,6 +14,12 @@ import type { OutputKind } from "../sections";
 import type { WorkspaceActions } from "../Workspace";
 import { tipMarkSelector, type TipMark } from "./TipMarks";
 
+/**
+ * Turns the companion's checks (lib/companion/checks.ts) on the draft on
+ * screen into tips with one-tap fixes, and holds an approval once while a
+ * typo is still in the draft.
+ */
+
 type DraftText = { text: string; options: PartOptions; save: (text: string, edit: WorkspaceActions["edit"]) => void };
 
 /** Several fields read as one text; a fix is saved back to each field. */

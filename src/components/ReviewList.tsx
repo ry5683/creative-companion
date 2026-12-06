@@ -9,6 +9,12 @@ import { PlusIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
 import { buttonClass } from "./ui";
 
+/**
+ * The Review page: shoots with drafts ready to review, shoots still starting,
+ * and shoots that are done, each with its thumbnails and where it came from
+ * (Lightroom, Resolve or uploaded).
+ */
+
 const BADGE = { lightroom: ["lr", "Lr", "Lightroom"], resolve: ["dr", "DR", "DaVinci Resolve"], upload: ["up", "Up", "Uploaded"] } as const;
 
 /** Where a shoot came from, as a small badge: Lr, DR or Up. */

@@ -8,6 +8,12 @@ import { BlogIcon, ReelIcon, SocialIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
 import { BrandMark } from "./platformIcons";
 
+/**
+ * The Approved page: every post you approved, grouped Today / This week /
+ * Earlier, with a search, a filter by kind, and a detail view for one post.
+ * Also exports helpers that Home and the learning page reuse.
+ */
+
 export const KIND_LABEL: Record<ApprovedKind, string> = { social: "Social post", blog: "Blog post", tiktok: "TikTok" };
 const FILTERS: { value: ApprovedKind | "all"; label: string }[] = [
   { value: "all", label: "All" },

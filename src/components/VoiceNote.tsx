@@ -14,6 +14,12 @@ import type { NoteTranscription } from "@/lib/types";
 import { OnlyWhen, StoredWhere } from "./PrivacyNote";
 import { Button, Hint, inputClass } from "./ui";
 
+/**
+ * Recording a voice note: a one-time notice on where audio goes, then record,
+ * stop, transcribe or discard, and check the transcript (with possible
+ * misheard names pointed out) before saving it as a note.
+ */
+
 const CONSENT_KEY = "cc-voice-notice-accepted";
 
 interface Transcript {

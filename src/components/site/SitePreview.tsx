@@ -10,6 +10,13 @@ import { useProfile } from "@/lib/companion/store";
 import { saveSite, siteView, useCapture, useSite, type LoadedCapture, type SiteFonts, type SiteView } from "@/lib/site/store";
 import { BlogFlow, BlogPreview, type BlogLook } from "../DraftPreviews";
 
+/**
+ * The blog post as it would look on your own website. A switch picks the
+ * page: your connected site (its header, colors and fonts), a capture of one
+ * of your posts, or a simple page. Also the pieces Settings uses to add a
+ * capture and pick fonts.
+ */
+
 type Photo = { src: string; alt: string };
 
 export function Seg<T extends string>(props: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {

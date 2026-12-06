@@ -3,6 +3,11 @@ import { AppError } from "../errors";
 import { isHosted } from "../storage";
 import type { AIProvider, AIRequest } from "./provider";
 
+/**
+ * Writes drafts with Anthropic's Claude. Server only: the API key never
+ * reaches the browser. Used when ANTHROPIC_API_KEY is set (see provider.ts).
+ */
+
 const DEFAULT_MODEL = "claude-sonnet-5-5";
 
 /**

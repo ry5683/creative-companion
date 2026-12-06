@@ -14,6 +14,12 @@ import { Badge, Button } from "../ui";
 import { usePresence } from "../usePresence";
 import { draftSpot, draftText, draftTipSource } from "./useDraftTips";
 
+/**
+ * The suggestions log on a shoot: everything the companion suggested and what
+ * became of it, with Undo or Use it while the draft is not yet approved
+ * (data in lib/companion/suggestions.ts).
+ */
+
 const OUTCOME: Record<Outcome, [string, "confirmed" | "neutral" | "yours"]> = {
   shown: ["Waiting", "yours"],
   applied: ["You used it", "confirmed"],
