@@ -213,7 +213,7 @@ function SharedVoiceBar({ store }: { store: Store }) {
     <>
     <div aria-hidden className="h-[var(--cc-dock-h)]" />
     <div ref={dockRef} className="pointer-events-none fixed inset-x-0 bottom-0 z-10">
-      <div className="relative px-4 pb-[max(16px,env(safe-area-inset-bottom,0px))] pt-1">
+      <div className="relative px-4 pb-[max(16px,env(safe-area-inset-bottom,0px))] pt-1 max-[760px]:pt-7">
       <div data-voice-dock="" className="pointer-events-none relative mx-auto max-w-[620px] [&>*]:pointer-events-auto">
         <CompanionSay />
         <LivelyCompanion />

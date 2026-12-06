@@ -19,6 +19,7 @@ import {
   prefersReducedMotion,
   readMode,
   setShownMode,
+  STAGE_HOLD_S,
   shownMode,
   useCompanionMode,
   useShownMode,
@@ -120,7 +121,7 @@ export function LivelyCompanion() {
       }
     });
     const offReact = onCompanionReact((state, kind) => {
-      if (shownMode() === "lively") lively.react(state, kind === "stage" ? "stage" : "meet", kind === "stage" ? 2.2 : 1.2);
+      if (shownMode() === "lively") lively.react(state, kind === "stage" ? "stage" : "meet", kind === "stage" ? STAGE_HOLD_S : 1.2);
     });
     // His lines go in the bubble beside him (unless a tip is open there).
     const offSay = onCompanionSay((text, ms) => {

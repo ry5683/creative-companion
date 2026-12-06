@@ -108,6 +108,14 @@ export function useShownMode(): CompanionMode | null {
 }
 
 /**
+ * How long the All done finale holds on stage, in seconds, before the pair
+ * (Lively) or the mark (Calm and Quiet) flies back down into the bar.
+ */
+export const STAGE_HOLD_S = 3;
+/** When the page can let the stage's room go: the flight up, the finale, and the flight home. */
+export const STAGE_DONE_MS = 1000 + STAGE_HOLD_S * 1000 + 700;
+
+/**
  * A one-off reaction: a nod on approve, joy when everything's done, a droop
  * on skip. "stage" sends the pair to center stage in Lively (everything
  * approved); elsewhere it plays as usual.

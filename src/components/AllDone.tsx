@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "@/lib/client";
-import { useShownMode } from "@/lib/companion/store";
+import { prefersReducedMotion, STAGE_DONE_MS, useShownMode } from "@/lib/companion/store";
 import type { Project, ProjectSummary } from "@/lib/types";
 import { CompanionMark } from "./icons";
 import { BACK, FORWARD } from "./PageMotion";
 import { PhoneHandoff } from "./PhoneHandoff";
+
+/** Reduced motion is read once; nothing to subscribe to. */
+const noSubscription = () => () => {};
 
 /** "40 seconds", "3 min 12 s". */
 function took(ms: number): string {
@@ -16,10 +19,14 @@ function took(ms: number): string {
 }
 
 /**
- * The prototype's All done screen: every post on the shoot is approved. In
- * Lively the pair rushes to the stage above the title (data-companion-stage);
- * in Calm and Quiet the big mark stands there. Then the tally, sending the
- * posts to your phone, and the next shoot waiting (or back home).
+ * The prototype's All done screen: every post on the shoot is approved.
+ * Finished just now, the companion comes up out of the voice bar to the
+ * stage above the title (data-companion-stage): in Lively the pair rushes
+ * there, in Calm and Quiet the bar's mark flies up (BarCompanion). The
+ * finale plays, they fly back down into the bar, and the stage's room
+ * folds away. Opened later, or with reduced motion in Calm and Quiet, the
+ * big mark simply stands there. Then the tally, sending the posts to your
+ * phone, and the next shoot waiting (or back home).
  */
 export function AllDone({
   project,
@@ -35,6 +42,18 @@ export function AllDone({
   const [next, setNext] = useState<ProjectSummary | null>(null);
   const [phone, setPhone] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  /** Finished during this visit: the finale plays. */
+  const celebrating = tookMs !== null;
+  const still = useSyncExternalStore(noSubscription, prefersReducedMotion, () => false);
+  const [stageGone, setStageGone] = useState(false);
+  /** The big mark stands on the stage instead of flying up from the bar. */
+  const standing = mode !== "lively" && (!celebrating || still);
+  // Once they're back in the bar, the stage's room folds away.
+  useEffect(() => {
+    if (!celebrating || standing) return;
+    const timer = setTimeout(() => setStageGone(true), STAGE_DONE_MS);
+    return () => clearTimeout(timer);
+  }, [celebrating, standing]);
   const approved = [project.carousel, project.blog, project.reel].filter((d) => d?.approved).length;
 
   // This screen replaces a long page of posts, so you arrive scrolled far
@@ -60,10 +79,10 @@ export function AllDone({
 
   return (
     <section className="cc-loaded cc-done" aria-labelledby="all-done">
-      {mode === "lively" ? (
-        <div data-companion-stage className="cc-stage" aria-hidden />
-      ) : (
+      {standing ? (
         <CompanionMark className="h-[150px] w-[150px]" idea={1} />
+      ) : (
+        <div data-companion-stage className="cc-stage" data-gone={stageGone || !celebrating ? "" : undefined} aria-hidden />
       )}
       <span className="cc-mono">{project.name}</span>
       <h1 id="all-done" ref={heading} tabIndex={-1} className="cc-h !m-0 outline-none">

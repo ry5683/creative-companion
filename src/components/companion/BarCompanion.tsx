@@ -9,6 +9,7 @@ import {
   onCompanionHold,
   onCompanionReact,
   prefersReducedMotion,
+  STAGE_HOLD_S,
   useCompanionMode,
   useShownMode,
   type CompanionMode,
@@ -27,6 +28,10 @@ import { pendingCount, subscribeTips } from "@/lib/companion/tips";
  *
  * His mood shows here too: a soft glow in his color when he's happy, a
  * dimmer, grayer mark when he's sad.
+ *
+ * When everything on a shoot is approved, the mark flies up out of the bar
+ * to the All done stage, grows big and plays the finale there, then flies
+ * back down into the bar (flyToStage).
  *
  * With reduced motion he is drawn once per change, still.
  */
@@ -164,10 +169,14 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
     L.wake();
     draw(now());
 
-    const offReact = onCompanionReact((state) => {
+    const flight = { stop: () => {} };
+    const offReact = onCompanionReact((state, kind) => {
       // In Lively the flying one feels it; here, the bar mark does.
       if (el.dataset.mode !== "lively") feelFor(state);
-      go(state);
+      if (kind === "stage" && !still) {
+        flight.stop();
+        flight.stop = flyToStage(el, () => go(state), () => go("bounce"));
+      } else go(state);
     });
     const offTips = subscribeTips(() => L.wake());
     const offHold = onCompanionHold((source, state) => {
@@ -200,6 +209,7 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener(SPIRIT_EVENT, onSpirit);
     return () => {
+      flight.stop();
       window.removeEventListener(SPIRIT_EVENT, onSpirit);
       cancelAnimationFrame(raf);
       offReact();
@@ -290,4 +300,79 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
       className={`overflow-visible ${className}`}
     />
   );
+}
+
+/**
+ * The All done finale in Calm and Quiet: the mark flies up out of the bar on
+ * a curve to the stage above the title (data-companion-stage), growing as it
+ * goes, plays `arrive` there (joy: the idea pops) for STAGE_HOLD_S, then
+ * flies back down into the bar and lands with `land`. While it's away the
+ * bar's slot is empty; tapping the mark still talks, wherever it is.
+ *
+ * With no stage on the page (or nowhere to measure), it celebrates in place.
+ * Returns a function that stops it and puts the mark back at once.
+ */
+function flyToStage(el: SVGSVGElement, arrive: () => void, land: () => void): () => void {
+  let stopped = false;
+  let frame = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let tries = 0;
+  const flights: Animation[] = [];
+  const stop = () => {
+    stopped = true;
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+    flights.forEach((a) => a.cancel());
+  };
+  // All done appears a moment after the last approve: wait for its stage (up to a second).
+  const start = () => {
+    if (stopped) return;
+    const stage = document.querySelector("[data-companion-stage]");
+    if (!stage) {
+      if (++tries < 60) frame = requestAnimationFrame(start);
+      else arrive();
+      return;
+    }
+    const from = el.getBoundingClientRect();
+    const to = stage.getBoundingClientRect();
+    if (from.height < 1 || to.height < 1 || typeof el.animate !== "function") return arrive();
+    const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+    const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+    const big = Math.min(3.4, (to.height * 0.9) / from.height);
+    const at = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${big.toFixed(2)})`;
+    // Up: a curve out to the left, banking, growing on the way.
+    const up = el.animate(
+      [
+        { transform: "none" },
+        { transform: `translate(${(dx * 0.2 - 36).toFixed(1)}px, ${(dy * 0.55).toFixed(1)}px) scale(${(1 + (big - 1) * 0.4).toFixed(2)}) rotate(-10deg)`, offset: 0.45 },
+        { transform: at },
+      ],
+      { duration: 1000, easing: "cubic-bezier(0.45, 0.05, 0.3, 1)", fill: "forwards" },
+    );
+    flights.push(up);
+    up.finished
+      .then(() => {
+        if (stopped) return;
+        arrive();
+        timer = setTimeout(() => {
+          if (stopped) return;
+          // Home: a curve out to the right, shrinking back into the slot.
+          const down = el.animate(
+            [
+              { transform: at },
+              { transform: `translate(${(dx * 0.55 + 30).toFixed(1)}px, ${(dy * 0.4).toFixed(1)}px) scale(${(1 + (big - 1) * 0.35).toFixed(2)}) rotate(8deg)`, offset: 0.5 },
+              { transform: "none" },
+            ],
+            { duration: 700, easing: "cubic-bezier(0.5, 0, 0.35, 1)" },
+          );
+          flights.push(down);
+          up.cancel();
+          down.finished.then(() => !stopped && land()).catch(() => undefined);
+        }, STAGE_HOLD_S * 1000);
+      })
+      .catch(() => undefined);
+  };
+  el.style.transformOrigin = "50% 50%";
+  frame = requestAnimationFrame(start);
+  return stop;
 }

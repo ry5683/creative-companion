@@ -159,7 +159,7 @@ export const TOUR: TourStop[] = [
       {
         at: guide("voice"),
         title: "Or just tell me",
-        text: "Tap the mic and say what you want, like \"approve\" or \"make the opening shorter\". The keyboard button next to it lets you type instead.",
+        text: "Your square down here is the mic. Tap it and say what you want, like \"approve\" or \"make the opening shorter\", and tap it again to stop. Or type it instead.",
       },
     ],
   },
