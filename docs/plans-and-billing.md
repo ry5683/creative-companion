@@ -69,6 +69,18 @@ is on Free unless it pays, and keeps everything it made.
   answers through `open_review_link()` / `answer_review_link()`, which need
   `CC_DEMO_KEY`. A link takes at most 60 answers, and an account can make 50
   links a day.
+- **Week planner** (`src/lib/weekPlan.ts`, `src/lib/weekPlanServer.ts`,
+  `POST /api/projects/<id>/week`). One shoot becomes a week of posts across
+  the photographer's platforms, plus TikTok and the blog when written. The
+  schedule follows plain rules, with no AI: the main post opens day one,
+  the blog goes out on day two, LinkedIn only on weekdays, at most 12 posts
+  a week and 3 a day, no channel twice in a day, good times of day for
+  each channel, and photos that rotate so the days look different. Then
+  one AI call (kind `week`, counted like any draft) writes each post's
+  angle and words in the creator's voice and may pick better photos. Saved
+  on the shoot as `weekPlan`; each post's words can be edited, copied and
+  ticked off, and "Add to my calendar" downloads an .ics file with a
+  reminder per post at local time.
 
 ## Setting up Stripe (test mode first)
 

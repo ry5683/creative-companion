@@ -315,6 +315,37 @@ export interface Project {
   excludedPreferences?: string[];
   /** Editing sessions recorded by the Lightroom Classic plugin. */
   sessions?: LightroomSession[];
+  /** A week of posts made from this shoot (Studio's week planner, lib/weekPlan.ts). */
+  weekPlan?: WeekPlan | null;
+}
+
+/** Where a week-plan post goes: a social platform, TikTok, or the photographer's blog. */
+export type WeekChannel = "instagram" | "facebook" | "x" | "threads" | "linkedin" | "bluesky" | "tiktok" | "blog";
+
+/** One post in a week plan. */
+export interface WeekPost {
+  id: string;
+  /** Days after the week starts, 0 to 6. */
+  day: number;
+  /** Local time to post, "HH:MM". */
+  time: string;
+  channel: WeekChannel;
+  /** What this post is about, in a few words ("The first look"). */
+  angle: string;
+  /** The words to post. For the blog, a line to share it with. */
+  caption: string;
+  /** The shoot's photos for this post, in order. */
+  photoIds: string[];
+  /** Ticked off once posted. */
+  done?: boolean;
+}
+
+export interface WeekPlan {
+  /** The first day of the week, "YYYY-MM-DD", in the photographer's own calendar. */
+  startsOn: string;
+  posts: WeekPost[];
+  generatedAt: string;
+  provider: string;
 }
 
 export type DraftKind = "narrative" | "carousel" | "blog" | "reel";

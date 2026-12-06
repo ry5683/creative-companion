@@ -25,9 +25,10 @@ export interface AIRequest {
    * suggests names for a new shoot and "seen" notes what is in its photos
    * (see ../newShoot). "match" compares a new instruction with what was
    * already learned (see ../meaning). "sample" writes the first caption in a
-   * new photographer's voice (see ../quickStart).
+   * new photographer's voice (see ../quickStart). "week" plans a week of
+   * posts from one shoot (see ../weekPlanServer).
    */
-  kind: DraftKind | "voice" | "question" | "lesson" | "people" | "suggest" | "shape" | "names" | "seen" | "match" | "sample";
+  kind: DraftKind | "voice" | "question" | "lesson" | "people" | "suggest" | "shape" | "names" | "seen" | "match" | "sample" | "week";
   system: string;
   user: string;
   images: AIImage[];
