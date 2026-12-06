@@ -87,6 +87,8 @@ export function NewShoot() {
   const [name, setName] = useState("");
   const [mine, setMine] = useState(true);
   const [client, setClient] = useState("");
+  /** For a client: write in your voice (naming them), or in theirs, on their own accounts (Studio). */
+  const [theirVoice, setTheirVoice] = useState(false);
   const [make, setMake] = useState<OutputKind[]>(["carousel", "blog"]);
   const plan = usePlan();
   /** Kinds of post the plan can make. Until the plan is known, everything shows as open; the server checks anyway. */
@@ -337,6 +339,7 @@ export function NewShoot() {
             name: chosen,
             creatorId: savedCreator(),
             client: mine ? "" : who,
+            ...(!mine && theirVoice ? { clientVoice: true } : {}),
             make: make.filter(canMake),
             note: text
               ? spoken && spoken.text === text
@@ -653,7 +656,33 @@ export function NewShoot() {
                   onChange={(event) => setClient(event.target.value)}
                 />
               )}
-              {!mine && <p className="text-xs text-stone-500">He writes as you, and names the client naturally.</p>}
+              {!mine && (
+                <fieldset disabled={locked} className="min-w-0">
+                  <Seg
+                    label="Whose voice"
+                    small
+                    value={theirVoice ? "theirs" : "yours"}
+                    options={[
+                      ["yours", "In your voice"],
+                      ["theirs", plan && !PLANS[plan.plan].features.has("clientVoices") ? "In their voice · Studio" : "In their voice"],
+                    ]}
+                    onChange={(v) => {
+                      if (v === "theirs" && plan && !PLANS[plan.plan].features.has("clientVoices")) {
+                        askUpgrade({ plan: "studio", message: "Writing in a client's own voice, for their accounts, comes with Studio." });
+                        return;
+                      }
+                      setTheirVoice(v === "theirs");
+                    }}
+                  />
+                </fieldset>
+              )}
+              {!mine && (
+                <p className="text-xs text-stone-500">
+                  {theirVoice
+                    ? `He writes as ${client.trim() || "the client"}, for their own accounts, in a voice he learns just for them. Teach it on Teach me.`
+                    : "He writes as you, and names the client naturally."}
+                </p>
+              )}
             </div>
           </div>
 

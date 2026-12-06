@@ -408,6 +408,8 @@ export interface Creator {
   name: string;
   /** True for invented profiles used during development and evaluation. */
   fictional: boolean;
+  /** True for a client voice (Studio): posts written as the client, in a voice learned just for them. */
+  client?: boolean;
   createdAt: string;
 }
 

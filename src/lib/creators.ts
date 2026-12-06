@@ -69,8 +69,11 @@ export async function getCreator(id: string): Promise<Creator> {
 
 let queue: Promise<unknown> = Promise.resolve();
 
-/** Adds a creator (a testing tool). New creators are fictional unless `fictional: false` is given. */
-export function createCreator(input: { name: unknown; fictional?: unknown }): Promise<Creator> {
+/**
+ * Adds a creator: a client voice (`client: true`), or a testing profile,
+ * which is fictional unless `fictional: false` is given.
+ */
+export function createCreator(input: { name: unknown; fictional?: unknown; client?: boolean }): Promise<Creator> {
   const name = typeof input.name === "string" ? input.name.trim().slice(0, 80) : "";
   if (!name) throw badRequest("Give the creator a name.");
   const next = queue.then(async () => {
@@ -78,7 +81,8 @@ export function createCreator(input: { name: unknown; fictional?: unknown }): Pr
     const creator: Creator = {
       id: randomUUID(),
       name,
-      fictional: input.fictional !== false,
+      fictional: input.client ? false : input.fictional !== false,
+      ...(input.client ? { client: true } : {}),
       createdAt: new Date().toISOString(),
     };
     await getStorage().writeJson(REGISTRY, [...saved, creator]);
