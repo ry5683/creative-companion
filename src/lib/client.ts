@@ -2,6 +2,7 @@
 
 import { findRawPreview, isRaw } from "./rawPreview";
 
+/** An API error with the server's status, code and a message that is safe to show the person. */
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -12,6 +13,10 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Calls one of the app's API routes and returns its JSON. Every failure becomes an ApiError with a readable message.
+ * When hosted and the sign-in has ended, it also sends the person to the sign-in page.
+ */
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
@@ -50,19 +55,22 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+/** Request options for sending `body` as JSON with the given method. */
 export const jsonRequest = (method: string, body: unknown): RequestInit => ({
   method,
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body),
 });
 
-/** iPhone photos (HEIC) open in Safari but not in Chrome or Firefox. */
+/** RAW files (DNG and similar), re-exported for the upload screens. */
 export { isRaw };
 
+/** iPhone photos (HEIC) open in Safari but not in Chrome or Firefox. */
 export function isHeic(file: Blob & { name?: string }): boolean {
   return /^image\/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name ?? "");
 }
 
+/** What to tell the person when the browser can't open a photo, with what to do instead. */
 export function unreadablePhoto(file: Blob & { name?: string }): string {
   const name = file.name ? `"${file.name}"` : "That photo";
   if (isHeic(file)) {
@@ -165,10 +173,12 @@ export function sendDirect(
   });
 }
 
+/** Copies text to the clipboard. */
 export async function copyText(value: string): Promise<void> {
   await navigator.clipboard.writeText(value);
 }
 
+/** Saves text as a file in the browser's downloads. */
 export function downloadText(fileName: string, value: string): void {
   const url = URL.createObjectURL(new Blob([value], { type: "text/plain;charset=utf-8" }));
   const link = document.createElement("a");
