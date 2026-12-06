@@ -6,6 +6,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  async redirects() {
+    // Brand voice used to be its own page; its samples and profile now live on
+    // Teach me. The query (?creator=) is carried over by Next.
+    return [{ source: "/studio", destination: "/learning#samples", permanent: false }];
+  },
   async headers() {
     if (process.env.NODE_ENV !== "production") return [];
     return [
