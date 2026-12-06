@@ -32,6 +32,11 @@ export class MockProvider implements AIProvider {
       const same = [...request.user.matchAll(/^(E\d+): (.*)$/gm)].filter(([, , text]) => similarity(text, fresh) >= SIMILAR).map(([, label]) => label);
       return JSON.stringify({ same, conflicts: [] });
     }
+    if (request.kind === "sample") {
+      // Offline stand-in: the shoot's first line, plainly. It cannot write in anyone's voice.
+      const shoot = /THE SHOOT\n(.*)/.exec(request.user)?.[1] ?? "A shoot.";
+      return `Placeholder caption (add an AI key to hear your voice): ${shoot}`;
+    }
     if (request.kind === "lesson") {
       // Offline stand-in: notices only one thing, a noticeably shorter approved version.
       const [, before = "", after = ""] = /<<<\n([\s\S]*?)\n>>>[\s\S]*<<<\n([\s\S]*?)\n>>>/.exec(request.user) ?? [];

@@ -101,6 +101,36 @@ side on the 60 labeled pairs, and the journeys then use the meaning check.
 The Phase 1 targets (90% of paraphrases merged, 5% or fewer wrong merges,
 every contradiction surfaced) are judged on that run.
 
+## Phase 2 (Dec 6, 2026)
+
+`/start` (`src/lib/quickStart.ts`, `src/components/QuickStart.tsx`), offered
+by a card on Home until it is finished or skipped, and only while nothing
+has been taught yet:
+
+1. Paste two or three things you wrote (80 characters or more each).
+2. Up to two taps, only where the samples disagree with each other: emojis
+   (never, one or two, freely) and who you talk to. Each answer is saved as a
+   habit you can edit on Teach me.
+3. A caption for a made-up wedding in your voice, beside a hand-written
+   generic one.
+4. "What's off?" is saved as a habit for all writing and the caption is
+   rewritten at once, with the earlier version a tap away.
+5. "Does this sound like you?" 1 to 5. Answering approves the voice profile,
+   so real drafts use it.
+
+AI calls before the first caption: the profile and the caption (Sonnet),
+plus at most one small meaning check if both taps are answered. Three at
+most, as targeted.
+
+Measured per person in `creators/<id>/onboarding.json`: when it was opened,
+samples given, first caption shown, corrections, rating, finished or
+skipped. Only times, counts and the rating: never the writing. Phase 4
+reads these for the dashboard.
+
+Not yet measured: time to the first caption and the "sounds like me" score
+need real people and the real model. The 3 to 5 photographer test is the
+next step for this phase.
+
 ## Decisions
 
 - **Dec 6, Phase 0.** The study drives the app's real learning code in its
@@ -117,6 +147,11 @@ every contradiction surfaced) are judged on that run.
   while typing, so it must be instant and free, and the rules now reach the
   target on both labeled sets. A model can be added later if real feedback
   shows misses.
+- **Dec 6, Phase 2.** The generic caption is written by hand, not
+  generated: it costs nothing, and it shows the usual failure (hype words,
+  emojis, hashtags) clearly. The voice profile stays unapproved until the
+  person rates the sample, so nobody's real drafts change before they have
+  seen what their voice produces.
 - **Dec 6, Phase 1.** Until a contradiction is settled the newer preference
   wins in drafts, because it is the photographer's latest word. The older
   one is paused, not changed, so choosing "The earlier one" restores it
