@@ -12,7 +12,6 @@
  * colors are always where it settles back to.
  */
 
-import { useEffect, useState } from "react";
 import { clamp as cl } from "./face";
 import { prefsTouched } from "@/lib/prefsSync";
 
@@ -73,7 +72,6 @@ export function wordsFeel(text: string): "pos" | "neg" | null {
 /* ---------- Free spirit ---------- */
 
 export type FreeSpirit = "off" | "him" | "both";
-export const FREE_SPIRIT_LABEL: Record<FreeSpirit, string> = { off: "Off", him: "Just him", both: "Both of you" };
 const FS_KEY = "cc-free-spirit";
 const FS_EVENT = "cc-free-spirit";
 
@@ -103,25 +101,6 @@ export function setFreeSpirit(v: FreeSpirit): void {
   cached = v;
   window.dispatchEvent(new CustomEvent(FS_EVENT));
   if (v !== "off") feel(1, 3);
-}
-
-export function nextFreeSpirit(v: FreeSpirit): FreeSpirit {
-  return v === "off" ? "him" : v === "him" ? "both" : "off";
-}
-
-export function useFreeSpirit(): FreeSpirit {
-  const [v, setV] = useState<FreeSpirit>("off");
-  useEffect(() => {
-    const update = () => setV(readFreeSpirit());
-    update();
-    window.addEventListener(FS_EVENT, update);
-    window.addEventListener("storage", update);
-    return () => {
-      window.removeEventListener(FS_EVENT, update);
-      window.removeEventListener("storage", update);
-    };
-  }, []);
-  return v;
 }
 
 /* ---------- mood colors ---------- */
