@@ -7,23 +7,30 @@ import { api } from "@/lib/client";
 import { MINUTES_BY_HAND, REPORT_KIND_NAMES, monthName, shiftMonth, type MonthlyReport, type ReportKind } from "@/lib/monthlyReport";
 import { askUpgrade, usePlan } from "@/lib/planClient";
 import { PLANS } from "@/lib/plans";
+import { GLOSSARY, tellMonth, type ResultsMonth } from "@/lib/reportStory";
+import { PLATFORM_NAMES } from "@/lib/social/accounts";
+import { RESULT_NAMES, type PostResults } from "@/lib/social/results";
 import { KindIcon } from "./ApprovedView";
-import { CheckIcon, ChevronLeftIcon } from "./icons";
+import { CheckIcon, ChevronLeftIcon, OpenIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
+import { BrandMark } from "./platformIcons";
+import { photoUrl } from "./ShootQueue";
 import { Button } from "./ui";
 
 /**
- * The monthly report page (/report, Studio): a month of the photographer's
- * work in the app, read back to them. How many posts went out and how many
- * were right the first time, about how much writing time that saved, the
- * words that kept landing and the ones they changed, what they asked to
- * change most, the tones they liked, and what the companion learned. One
- * report per voice: their own, or each client's. Built from what they did,
- * with no AI call (lib/monthlyReport.ts).
+ * The monthly report page (/report, Studio), written for people who don't
+ * read reports. It opens with the month in one sentence, three things to
+ * know and what to do next (lib/reportStory.ts). Then, on their own
+ * accounts, how the posts did: the best post, every post against their
+ * usual one, and what works for them. Then how the writing went: posts
+ * right the first time, time saved, words that landed, what they changed,
+ * what the companion learned. Every number says what it means, and a
+ * glossary at the end explains the words. One report per voice: their
+ * own, or each client's. No AI call.
  */
 
 type Voice = { id: string; name: string; client: boolean };
-type Loaded = { report: MonthlyReport; voices: Voice[] };
+type Loaded = { report: MonthlyReport; results: ResultsMonth | null; voices: Voice[] };
 
 function thisMonth(): string {
   const now = new Date();
@@ -130,14 +137,14 @@ export function MonthlyReportView() {
         </p>
       )}
       {!report && !error && <p className="cc-sub">Reading your month…</p>}
-      {report && <Report report={report} />}
+      {report && <Report report={report} results={loaded?.results ?? null} />}
     </div>
   );
 }
 
-function Report({ report }: { report: MonthlyReport }) {
+function Report({ report, results }: { report: MonthlyReport; results: ResultsMonth | null }) {
   const { approved } = report;
-  if (approved.total === 0 && report.shoots === 0) {
+  if (approved.total === 0 && report.shoots === 0 && !results?.published) {
     return (
       <section className="cc-card">
         <h2>Nothing here yet</h2>
@@ -155,30 +162,79 @@ function Report({ report }: { report: MonthlyReport }) {
   const share = approved.total ? Math.round((report.firstTry / approved.total) * 100) : 0;
   const kinds = (["social", "blog", "tiktok"] as ReportKind[]).filter((k) => approved[k] > 0);
 
+  const story = tellMonth(report, results);
+
   return (
     <>
-      {/* The month in one breath. */}
-      <p className="m-0 text-[15px] leading-relaxed text-stone-800">
-        You approved <b>{approved.total}</b> {approved.total === 1 ? "post" : "posts"} from <b>{report.shoots}</b>{" "}
-        {report.shoots === 1 ? "new shoot" : "new shoots"}
-        {approved.total > 0 && (
-          <>
-            , and <b>{report.firstTry}</b> of them went out as I first wrote them
-          </>
+      {/* The month in one sentence, then what to know and what to do. */}
+      <section className="cc-card !gap-4" aria-labelledby="r-story">
+        <p id="r-story" className="m-0 font-display text-[22px] font-semibold leading-snug tracking-[-0.01em] text-[var(--ink)] sm:text-[26px]">
+          {story.headline}
+        </p>
+        {story.takeaways.length > 0 && (
+          <div className="grid gap-2">
+            <h2 className="!m-0 !text-[15px]">{story.takeaways.length === 1 ? "One thing to know" : `${story.takeaways.length === 2 ? "Two" : "Three"} things to know`}</h2>
+            <ol className="m-0 grid list-none gap-3 p-0 md:grid-cols-3">
+              {story.takeaways.map((t, i) => (
+                <li key={t.title} className="grid content-start gap-1 rounded-[14px] border border-[var(--line)] p-3">
+                  <span className="cc-mono">
+                    {i + 1} · {t.title}
+                  </span>
+                  <span className="text-[14.5px] leading-snug text-[var(--ink)]">{t.text}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
         )}
-        . {compared(approved.total, report.before.approved)}
+        <div className="grid gap-2">
+          <h2 className="!m-0 !text-[15px]">What to do next</h2>
+          <ul className="m-0 grid list-none gap-2 p-0">
+            {story.next.map((step) => (
+              <li key={step.text} className="flex items-start gap-2 text-[14.5px] leading-snug text-[var(--ink)]">
+                <span aria-hidden className="mt-[3px] grid h-4 w-4 shrink-0 place-items-center rounded-[4px] bg-[var(--comp)] text-[10px] text-white">
+                  →
+                </span>
+                <span>
+                  {step.text}
+                  {step.href && (
+                    <>
+                      {" "}
+                      <Link href={step.href} transitionTypes={FORWARD} className="font-semibold underline underline-offset-2">
+                        {step.link}
+                      </Link>
+                    </>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {results && results.published > 0 && <Results results={results} month={report.month} />}
+
+      <h2 className="!mb-0 mt-4 font-display text-[22px]">How your writing went</h2>
+      <p className="m-0 -mt-2 text-sm text-stone-600">
+        You approved {approved.total} {approved.total === 1 ? "post" : "posts"} from {report.shoots} {report.shoots === 1 ? "new shoot" : "new shoots"}.{" "}
+        {compared(approved.total, report.before.approved)}
       </p>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {approved.total > 0 && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Posts approved" value={String(approved.total)} note={kinds.map((k) => `${approved[k]} ${REPORT_KIND_NAMES[k][approved[k] === 1 ? 0 : 1]}`).join(", ") || "None yet"} />
-        <Stat label="Right the first time" value={approved.total ? `${share}%` : "–"} note={`${report.firstTry} with no edits or rewrites`} />
+        <Stat
+          label="Right the first time"
+          value={approved.total ? `${share}%` : "–"}
+          note={`${report.firstTry} of ${approved.total} approved with no edits and nothing asked to change. Higher means I'm writing more like you.`}
+        />
         <Stat
           label="Writing time saved"
           value={report.minutesSaved >= 60 ? `${Math.round(report.minutesSaved / 30) / 2} h` : `${report.minutesSaved} min`}
           note={`An estimate: ${MINUTES_BY_HAND.social} min a caption, ${MINUTES_BY_HAND.tiktok} a TikTok, ${MINUTES_BY_HAND.blog} a blog post.`}
         />
-        <Stat label="Rewrites asked for" value={String(report.rewrites)} note={`${report.edited} approved after your own edits`} />
-      </div>
+        <Stat label="Rewrites asked for" value={String(report.rewrites)} note={`Times you asked me to write a draft again. ${report.edited} more were approved after your own edits.`} />
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="cc-card" aria-labelledby="r-landed">
@@ -281,6 +337,129 @@ function Report({ report }: { report: MonthlyReport }) {
           )}
         </section>
       </div>
+
+      <details className="cc-card">
+        <summary className="cursor-pointer font-semibold text-[var(--ink)]">What these words mean</summary>
+        <dl className="m-0 mt-3 grid gap-3">
+          {GLOSSARY.map((g) => (
+            <div key={g.word} className="grid gap-0.5">
+              <dt className="text-sm font-semibold text-[var(--ink)]">{g.word}</dt>
+              <dd className="m-0 text-sm text-stone-600">{g.means}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+    </>
+  );
+}
+
+/** "184 likes, 15 comments and 1,656 people reached": every number a platform gave, in words. */
+function resultsWords(r: PostResults): string {
+  const parts = (Object.keys(RESULT_NAMES) as (keyof PostResults)[])
+    .filter((k) => r[k] !== undefined)
+    .map((k) => `${r[k]!.toLocaleString("en-US")} ${r[k] === 1 ? RESULT_NAMES[k].replace(/s$/, "").replace("people", "person") : RESULT_NAMES[k]}`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? "");
+}
+
+const postDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+/** How the month's posts did on the person's own accounts. */
+function Results({ results, month }: { results: ResultsMonth; month: string }) {
+  const { best, posts } = results;
+  const waiting = results.published - results.measured;
+  const top = Math.max(1, ...posts.map((p) => p.interactions));
+  return (
+    <>
+      <h2 className="!mb-0 mt-4 font-display text-[22px]">How your posts did</h2>
+      <p className="m-0 -mt-2 text-sm text-stone-600">
+        {results.published} {results.published === 1 ? "post" : "posts"} went out through the app in {monthName(month).split(" ")[0]}.
+        {waiting > 0 && ` ${waiting === 1 ? "1 is" : `${waiting} are`} still waiting for results: I read them a day after posting, and again after a week.`}
+      </p>
+
+      {best && posts.length > 1 && (
+        <section className="cc-card" aria-labelledby="r-best">
+          <h2 id="r-best">Your best post</h2>
+          <div className={`grid gap-3 ${best.coverPhotoId ? "sm:grid-cols-[140px_minmax(0,1fr)]" : ""}`}>
+            {best.coverPhotoId && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photoUrl(best.projectId, best.coverPhotoId)} alt="" className="aspect-square w-full max-w-[140px] rounded-[12px] object-cover" />
+            )}
+            <div className="grid content-start gap-1.5">
+              <p className="m-0 flex items-center gap-2 text-[13px] text-[var(--ink-muted)]">
+                <BrandMark brand={best.platform} className="h-4 w-4" /> {PLATFORM_NAMES[best.platform]} · {postDay(best.publishedAt)} · {best.projectName}
+              </p>
+              <p className="m-0 text-[15px] leading-snug text-[var(--ink)]">“{best.title || best.projectName}”</p>
+              <p className="m-0 text-sm text-stone-700">{resultsWords(best.results)}.</p>
+              {best.vsUsual >= 1.3 && (
+                <p className="m-0 text-sm text-stone-600">
+                  That&apos;s about {best.vsUsual >= 1.9 && best.vsUsual < 2.2 ? "twice" : `${best.vsUsual} times`} the likes, comments, shares and saves of your
+                  usual {PLATFORM_NAMES[best.platform]} post.
+                </p>
+              )}
+              {best.url && (
+                <a href={best.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] text-[var(--ink-muted)] underline-offset-2 hover:underline">
+                  See it on {PLATFORM_NAMES[best.platform]} <OpenIcon className="h-3.5 w-3.5" />
+                </a>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {posts.length > 1 && (
+        <section className="cc-card" aria-labelledby="r-each">
+          <h2 id="r-each">Each post this month</h2>
+          <p className="m-0 text-sm text-stone-600">
+            The longer the bar, the more people liked, commented, shared or saved it. The dashed line is the middle of this month&apos;s posts ({results.usual.toLocaleString("en-US")}): half did better, half did worse.
+          </p>
+          <ul className="m-0 grid list-none gap-2 p-0">
+            {posts.map((p) => (
+              <li key={p.id} className="grid gap-1" title={`${PLATFORM_NAMES[p.platform]}, ${postDay(p.publishedAt)}: ${resultsWords(p.results)}`}>
+                <div className="flex min-w-0 items-center gap-2 text-[13px]">
+                  <BrandMark brand={p.platform} className="h-3.5 w-3.5 shrink-0" />
+                  <span className="min-w-0 truncate text-[var(--ink)]">{p.title || p.projectName}</span>
+                  <span className="ml-auto shrink-0 tabular-nums text-[var(--ink-muted)]">
+                    {postDay(p.publishedAt)} · <b className="font-semibold text-[var(--ink)]">{p.interactions.toLocaleString("en-US")}</b>
+                  </span>
+                </div>
+                <div className="relative h-2.5 rounded-full bg-[var(--line)]">
+                  <div
+                    className={`h-full rounded-full ${p.id === best?.id ? "bg-[var(--comp-strong)]" : "bg-[var(--comp)]"}`}
+                    style={{ width: `${Math.max(2, (p.interactions / top) * 100)}%` }}
+                  />
+                  <div aria-hidden className="absolute -top-1 -bottom-1 border-l-2 border-dashed border-[var(--ink)] opacity-50" style={{ left: `${(results.usual / top) * 100}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="cc-card" aria-labelledby="r-works">
+        <h2 id="r-works">What works for you</h2>
+        {results.findings.length ? (
+          <>
+            <ul className="m-0 grid list-none gap-3 p-0">
+              {results.findings.map((f) => (
+                <li key={f.measure} className="grid gap-0.5">
+                  <span className="text-[14.5px] leading-snug text-[var(--ink)]">{f.text}</span>
+                  <span className="text-sm text-stone-600">
+                    <b className="font-semibold text-[var(--ink)]">Try:</b> {f.advice}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="m-0 text-[12.5px] text-[var(--ink-muted)]">
+              From your last {results.basedOn} posts with results (3 months). I only say something when the difference is clear and shows up in at least 3 posts, so a lucky post doesn&apos;t count. I also use this when writing your next posts and when picking Best time.
+            </p>
+          </>
+        ) : (
+          <p className="m-0 text-sm text-stone-600">
+            Not enough posts yet to say for sure ({results.basedOn} with results). After about 6, I&apos;ll show what works best for you here, like the best time to post or how
+            to open a caption.
+          </p>
+        )}
+      </section>
     </>
   );
 }

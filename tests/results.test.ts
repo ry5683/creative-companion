@@ -127,7 +127,8 @@ describe("what works, in plain words", () => {
   it("words numbers simply", () => {
     expect(timesWords(2)).toBe("about twice");
     expect(timesWords(1.5)).toBe("about 1.5 times");
-    expect(timesWords(3.4)).toBe("about 3 times");
+    expect(timesWords(3.4)).toBe("about 3.5 times");
+    expect(timesWords(4.1)).toBe("about 4 times");
     expect(timesWords(0.5)).toBe("about half");
     expect(comparedWords(0.7)).toBe("got about 30% fewer likes, comments, shares and saves than your other posts.");
     expect(hourWords(0)).toBe("12 AM");
