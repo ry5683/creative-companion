@@ -728,8 +728,10 @@ function ReviewCard({
           before you approve.
         </p>
       )}
-      {/* The way forward sits last, on the right, where the eye ends up after reading the draft. */}
+      {/* The way forward sits last, on the right, where the eye ends up after reading the draft.
+          Change and Approve stay side by side; on a narrow column the others go on the line above. */}
       <div className="cc-actions">
+        <span className="flex items-center gap-2">
         <Menu
           label="More options for this draft"
           items={[
@@ -747,6 +749,8 @@ function ReviewCard({
           Skip for now
           {reviewActive && <KeyChip>S</KeyChip>}
         </Button>
+        </span>
+        <span className="flex items-center gap-2">
         <Button
           size="lg"
           disabled={busy}
@@ -761,6 +765,7 @@ function ReviewCard({
           Approve
           {reviewActive && <KeyChip>A</KeyChip>}
         </Button>
+        </span>
       </div>
       <UsingLessons project={project} actions={actions} kind={kind} />
 
