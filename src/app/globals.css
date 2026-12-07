@@ -1327,6 +1327,20 @@ h2 {
   pointer-events: none;
   filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.12));
 }
+/* Your square, settled in its box, is drawn inside the box so the two never part (lively.ts nestSvg). */
+[data-companion-nest] {
+  position: relative;
+}
+.cc-lively-nest {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.12));
+}
 .cc-lively-hit {
   position: fixed;
   top: 0;
