@@ -116,9 +116,11 @@ report's writing numbers open pages here too (`/results/first-try`...).
 
 Each place is reached from one spot. On a computer, Home and Approved sit in
 the top bar (`src/components/NavTabs.tsx`, used by `AccountBar.tsx`), with
-New shoot, Feedback and the account menu (Settings, Teach me, Take the tour, Help,
-Sign out). On a phone, Home, Approved and New shoot move into the bar at the
-bottom, either side of the companion and the mic. That bar
+Feedback and the account menu (Settings, Teach me, Take the tour, Help,
+Sign out). On a phone, Home and Approved move into the bar at the bottom,
+left of the companion and the mic, with Type on the right. New shoot has one
+home on every screen: the button on Home, where the shoots it makes show up
+(saying "new shoot" works from anywhere). That bar
 (`VoiceBar.tsx`, placed by `VoiceContext.tsx`) is voice first: it opens into
 a text field only when you tap the keyboard button.
 

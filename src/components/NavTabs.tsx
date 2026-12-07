@@ -5,16 +5,17 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import type { ProjectSummary } from "@/lib/types";
-import { ApprovedIcon, HomeIcon, PlusIcon } from "./icons";
+import { ApprovedIcon, HomeIcon } from "./icons";
 import { BACK, FORWARD } from "./PageMotion";
 import { isPublicPage } from "@/lib/publicPages";
 
 /**
  * The app's main places, each in one spot: Home (with how many shoots are
  * waiting) and Approved. On a computer they sit in the top bar as icons
- * with names (MainNav). On a phone they sit in the bottom bar with New
- * shoot, either side of the companion (TabsLeft and TabsRight, placed by
- * the voice bar). Settings lives only in the account menu.
+ * with names (MainNav). On a phone they sit in the bottom bar, left of
+ * the companion (TabsLeft, placed by the voice bar), with Type on his
+ * right. Settings lives only in the account menu. New shoot has one home:
+ * the button on Home, where the shoots it makes show up.
  */
 
 /** Sent when a shoot's posts are approved or unapproved, so the waiting count catches up without a page change. */
@@ -117,10 +118,4 @@ export function TabsLeft() {
       <Tab href="/approved" label="Approved" icon={<ApprovedIcon className="h-[22px] w-[22px]" />} here={isApproved(path)} guide="nav-approved" />
     </>
   );
-}
-
-/** The phone bar's right side: New shoot. */
-export function TabsRight() {
-  const path = usePathname() ?? "";
-  return <Tab href="/new" label="New shoot" icon={<PlusIcon className="h-[22px] w-[22px]" />} here={path === "/new"} guide="nav-new" />;
 }
