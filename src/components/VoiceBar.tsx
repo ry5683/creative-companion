@@ -7,6 +7,8 @@ import { CloseIcon, KeyboardIcon, SendIcon, UndoIcon } from "./icons";
 import { BarCompanion } from "./companion/BarCompanion";
 import { spokenLine, stopTalking, talk } from "@/lib/talk";
 import { useTalkBack } from "@/lib/talkBack";
+import { isStopListening, useHandsFree } from "@/lib/handsFree";
+import { PauseDetector } from "@/lib/voiceActivity";
 import { Button } from "./ui";
 import { usePresence } from "./usePresence";
 
@@ -72,10 +74,8 @@ function clock(seconds: number): string {
   return `0:${String(seconds).padStart(2, "0")}`;
 }
 
-/** Quieter than this (0 to 1) counts as silence. */
-const SILENCE_LEVEL = 0.02;
 /** After speaking, this long a pause ends the command. */
-const PAUSE_MS = 1300;
+const PAUSE_MS = 1200;
 
 export function VoiceBar({
   projectId,
@@ -111,6 +111,12 @@ export function VoiceBar({
   const [seconds, setSeconds] = useState(0);
   /** Talk back: the companion says its replies out loud. Switched in the account menu. */
   const talkBack = useTalkBack();
+  /** Hands-free (Settings): the mic opens again after each command, until you say "stop listening". */
+  const handsFree = useHandsFree();
+  /** A hands-free run is going: started by a tap, ended by a tap, a stop word or a silence. */
+  const session = useRef(false);
+  /** The mic should open again once the reply is done. */
+  const again = useRef(false);
   const [speaking, setSpeaking] = useState(false);
   /** Set when a recording was only silence, so it is dropped rather than sent. */
   const silentOnly = useRef(false);
@@ -122,6 +128,8 @@ export function VoiceBar({
   const wide = useWide();
   const stream = useRef<MediaStream | null>(null);
   const chunks = useRef<Blob[]>([]);
+  /** The level meter's sound context (see wakeMeter). */
+  const audio = useRef<AudioContext | null>(null);
 
   const release = useCallback(() => {
     stream.current?.getTracks().forEach((track) => track.stop());
@@ -130,6 +138,12 @@ export function VoiceBar({
   }, []);
 
   useEffect(() => release, [release]);
+  useEffect(
+    () => () => {
+      void audio.current?.close().catch(() => undefined);
+    },
+    [],
+  );
 
   const transcribe = useCallback(
     async (audio: Blob) => {
@@ -143,9 +157,18 @@ export function VoiceBar({
           body: form,
         });
         const text = transcript.text.trim();
-        if (text) onCommand(text, "voice");
-        else setError("I didn't hear anything. Try again, or type it.");
+        if (session.current && isStopListening(text)) {
+          session.current = false;
+          void talk("Okay. Tap me when you need me.");
+        } else if (text) {
+          onCommand(text, "voice");
+          again.current = session.current;
+        } else {
+          session.current = false;
+          setError("I didn't hear anything. Try again, or type it.");
+        }
       } catch (cause) {
+        session.current = false;
         setError((cause as Error).message);
       } finally {
         setStage("idle");
@@ -155,28 +178,41 @@ export function VoiceBar({
   );
 
   /**
+   * The level meter, made during the tap itself: a browser only lets sound
+   * run once you've tapped, and one made later (after the permission
+   * prompt) can start paused, hearing nothing, so the mic never knew you'd
+   * stopped talking.
+   */
+  const wakeMeter = () => {
+    try {
+      audio.current ??= new AudioContext();
+      if (audio.current.state === "suspended") void audio.current.resume();
+    } catch {
+      audio.current = null;
+    }
+  };
+
+  /**
    * Ends the recording when the photographer stops talking, so there is no
-   * second tap. A recording that was only silence is dropped, not sent.
+   * second tap (see lib/voiceActivity: it learns the room's noise first). A
+   * recording that was only silence is dropped, not sent.
    */
   const watchForPause = (media: MediaStream, active: MediaRecorder) => {
-    let context: AudioContext;
-    try {
-      context = new AudioContext();
-    } catch {
-      return; // No level meter here: tap to stop, as before.
-    }
+    const context = audio.current;
+    if (!context) return; // No level meter here: tap to stop, as before.
+    if (context.state === "suspended") void context.resume();
     spoke.current = false;
     const analyser = context.createAnalyser();
     analyser.fftSize = 1024;
-    context.createMediaStreamSource(media).connect(analyser);
+    const source = context.createMediaStreamSource(media);
+    source.connect(analyser);
     const samples = new Float32Array(analyser.fftSize);
-    let heard = false;
-    let quietSince = performance.now();
+    const pause = new PauseDetector({ pauseMs: PAUSE_MS });
     const timer = setInterval(() => {
       if (active.state === "inactive") {
         clearInterval(timer);
+        source.disconnect();
         mark.current?.style.removeProperty("--cc-level");
-        void context.close();
         return;
       }
       analyser.getFloatTimeDomainData(samples);
@@ -184,15 +220,10 @@ export function VoiceBar({
       for (const v of samples) sum += v * v;
       const level = Math.sqrt(sum / samples.length);
       mark.current?.style.setProperty("--cc-level", Math.min(1, level * 9).toFixed(2));
-      const now = performance.now();
-      if (level > SILENCE_LEVEL) {
-        heard = true;
-        spoke.current = true;
-        quietSince = now;
-      } else if (heard && now - quietSince > PAUSE_MS) {
-        active.stop();
-      }
-    }, 100);
+      const heard = pause.feed(level, performance.now());
+      if (heard === "speaking") spoke.current = true;
+      else if (heard === "stop" || heard === "nothing") active.stop();
+    }, 50);
   };
 
   const start = useCallback(async () => {
@@ -218,6 +249,8 @@ export function VoiceBar({
         release();
         // Nothing said (or listening was switched off): drop it quietly, no error.
         const dropped = silentOnly.current || !spoke.current;
+        // Nothing said at all: hands-free rests until the next tap.
+        if (!spoke.current && !silentOnly.current) session.current = false;
         silentOnly.current = false;
         if (audio.size > 0 && !dropped) void transcribe(audio);
         else setStage("idle");
@@ -267,14 +300,35 @@ export function VoiceBar({
     if (stage === "recording" && seconds >= MAX_COMMAND_SECONDS) stop();
   }, [stage, seconds, stop]);
 
+  // Hands-free: once he's done (the reply said, the work finished), the mic opens again.
+  const working = signal?.tone === "working";
+  useEffect(() => {
+    if (!again.current || stage !== "idle" || speaking || working) return;
+    const timer = setTimeout(() => {
+      if (!again.current || !session.current) return;
+      again.current = false;
+      void start();
+    }, 650);
+    return () => clearTimeout(timer);
+  }, [stage, speaking, working, start]);
+
   const tapMic = () => {
     stopTalking();
-    if (stage === "recording") return stop();
+    wakeMeter();
+    if (stage === "recording") {
+      // Your tap ends a hands-free run too.
+      session.current = false;
+      again.current = false;
+      return stop();
+    }
+    session.current = handsFree;
     if (provider === "elevenlabs" && !noticeAccepted()) return setStage("notice");
     void start();
   };
 
   const accept = () => {
+    wakeMeter();
+    session.current = handsFree;
     try {
       window.localStorage.setItem(CONSENT_KEY, "yes");
     } catch {

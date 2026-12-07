@@ -376,6 +376,8 @@ export function ProjectList() {
           // Only the home page's own commands here; scrolling and buttons are app-wide.
           const action = parseAction(text, "home");
           if (!action || !["new", "open", "feedback"].includes(action.type)) return false;
+          // "Open settings" isn't a shoot: only a shoot's name is taken here, the rest goes app-wide.
+          if (action.type === "open" && !matchProject(action.name, projects ?? [])) return false;
           void onCommand(text);
           return true;
         }}

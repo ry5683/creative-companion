@@ -1,6 +1,7 @@
 import { listComponents } from "../components";
 import { SIMILAR, similarity } from "../scope";
 import { namesFromNote } from "../shootNames";
+import { mockPlan } from "../voiceAgent/agent";
 import type { AIProvider, AIRequest } from "./provider";
 
 /**
@@ -77,6 +78,7 @@ export class MockProvider implements AIProvider {
       return JSON.stringify({ photo: "P1", question: "Who is in this photo, and what was happening just before it?", why: "Placeholder question." });
     }
     if (request.kind === "replies") return mockReplies(request.user);
+    if (request.kind === "act") return mockPlan(request.user);
     const { project } = request;
     if (!project) throw new Error("A draft request needs a project.");
     if (request.kind === "week") {
