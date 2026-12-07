@@ -112,15 +112,28 @@ immediately").
 
 ### Meta: Instagram, Facebook and Threads
 
-One Meta developer account covers all three. Go to
+One Meta developer account covers all three. Make **one app per
+platform** (Meta doesn't let the Threads use case share an app, and
+separate apps keep each review small): go to
 [developers.facebook.com](https://developers.facebook.com), **My Apps**,
-**Create App**.
+**Create App**, pick the use case named below, and repeat for the next.
 
-Before review you can test with your own accounts: add them under **App
-roles, Roles** (as Admin or Tester). Real users need **App Review** for each
-permission below, with a short screen recording showing it used, plus
-**Business Verification** of your business in Meta Business Manager. Plan
-on one to three weeks.
+**You can connect your own accounts the same day, before any review.**
+While the app is in Development mode, anyone with a role on it can use
+every permission below:
+
+- Your Facebook account is already the app's Admin, so Facebook Pages
+  you manage connect straight away.
+- Instagram: **App roles, Roles, Add people, Instagram Tester**, type your
+  Instagram username, then accept on Instagram (web: Settings, **Apps and
+  websites**, **Tester invites**, Accept).
+- Threads: **App roles, Roles, Add people, Threads Tester**, then accept in
+  the Threads app (Settings, Account, **Website permissions**, Invites).
+
+Everyone else (your customers) needs **App Review** for each permission
+below, with a short screen recording of the app using it, plus **Business
+Verification** of your business in Meta's Business settings. Then switch
+the app to **Live**. Plan on one to three weeks.
 
 **Instagram** (use case "Manage messaging and content on Instagram", the
 "Instagram API with Instagram Login"; no Facebook Page needed):
@@ -181,21 +194,41 @@ Calendar says so if a post can't go out). The app sends `LinkedIn-Version:
 
 ### X
 
-1. [developer.x.com](https://developer.x.com), sign up (the **Free** tier
-   allows posting, about 500 posts a month across all users; **Basic**,
-   about $200 a month, is needed to read replies and results).
-2. Your project's app, **User authentication settings**: App permissions
-   **Read and write**, Type of App **Web App (confidential client)**,
-   Callback URI the redirect URI above, Website
-   `https://creative-companion.app`.
-3. **Keys and tokens**, OAuth 2.0 Client ID and Client Secret.
-4. Vercel: `X_CLIENT_ID` and `X_CLIENT_SECRET`.
+Since February 2026 X has no free or $200 Basic plan for new apps. It
+charges **per use** from prepaid credits: about $0.015 per post, $0.005
+per post read, $0.001 per reply read on your own account, $0.01 per
+profile looked up (current prices: [docs.x.com pricing](https://docs.x.com/x-api/getting-started/pricing)).
+So posting, replies and results all work once there are credits, and a
+few hundred posts a month cost a few dollars.
+
+1. [console.x.com](https://console.x.com), sign in with any X account and
+   accept the developer terms. A project and an app are made for you.
+2. **Billing**: add a card and buy a small amount of credits (for example
+   $10). Set a monthly spending limit, and turn on auto-recharge if you
+   want it never to stop.
+3. The app's **User authentication settings**, **Set up**: App permissions
+   **Read and write**, Type of App **Web App, Automated App or Bot**
+   (a confidential client), Callback URI the redirect URI above, Website
+   `https://creative-companion.app`, Privacy policy
+   `https://creative-companion.app/privacy`. Save.
+4. **Keys and tokens**, **OAuth 2.0 Client ID and Client Secret**: copy both
+   (the secret shows once).
+5. Vercel: `X_CLIENT_ID` and `X_CLIENT_SECRET`.
+
+No review is needed: anyone can connect as soon as these are set. If the
+credits run out, X refuses posts and the Calendar shows why.
 
 ### Bluesky
 
 Nothing to set up. Each person makes an app password in Bluesky (Settings,
 Privacy and security, App passwords) and pastes it in Settings, Connected
 accounts. The password is used once to start a session and never stored.
+
+## After setting names in Vercel
+
+Vercel only reads new settings when the site is built again: **Deployments**,
+the latest one's **⋯** menu, **Redeploy**. Until then the platform still
+says "Not available yet".
 
 ## 5. Check it works
 
@@ -223,7 +256,7 @@ there's nothing extra to register, with these limits:
 - **Instagram and Facebook** messages can only be answered within 24 hours
   of the person's last message (Meta's rule). After that the page says to
   answer in the app.
-- **X** needs the **Basic** tier to read mentions and messages.
+- **X** reads replies and mentions (paid from credits, see above). Direct messages aren't read.
 - **LinkedIn** doesn't let apps read comments or messages; the page says so.
 - **Bluesky** and **Threads** work as soon as they're connected.
 
@@ -246,7 +279,7 @@ it on the Calendar ("184 likes · 15 comments · 1,656 people reached").
 | Instagram | likes, comments, saves, shares, people reached, views (`instagram_business_manage_insights`) |
 | Facebook | reactions, comments, shares (Meta keeps changing Page reach numbers, so those are left out) |
 | Threads | views, likes, replies, reposts and quotes (`threads_manage_insights`) |
-| X | likes, replies, reposts, bookmarks, views (needs the **Basic** tier) |
+| X | likes, replies, reposts, bookmarks, views (from credits) |
 | Bluesky | likes, replies, reposts (public, no sign-in needed) |
 | LinkedIn | nothing (partners only) |
 
