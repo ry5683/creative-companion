@@ -89,6 +89,16 @@ describe("originals", () => {
     const files = (await readdir(path.join(dataDir(), "uploads", id))).filter((f) => f.includes("-original."));
     expect(files).toEqual([`${photoId}-original.dng`]);
   });
+
+  it("keeps camera and smartphone videos untouched as originals", async () => {
+    const { id, photoId } = await shootWithPhoto();
+    const videoBytes = Buffer.from("ftypmp42pretendvideobytes");
+    const done = await keep(id, photoId, "CLIP_01.MTS", "", videoBytes);
+    expect(done.status).toBe(200);
+    const photo = (await getProject(id)).photos[0];
+    expect(photo.mediaKind).toBe("video");
+    expect(photo.original).toEqual({ mimeType: "video/mp2t", bytes: videoBytes.length, name: "CLIP_01.MTS" });
+  });
 });
 
 describe("local upload links", () => {
@@ -124,6 +134,11 @@ describe("what kind of original a file is", () => {
     expect(originalType("evil.jpg", "text/html")).toBeNull();
     expect(isRaw({ name: "a.DNG", type: "" })).toBe(true);
     expect(isRaw({ name: "a.jpg", type: "image/jpeg" })).toBe(false);
+    expect(originalType("clip.mts", "")).toBe("video/mp2t");
+    expect(originalType("cam.mxf", "application/octet-stream")).toBe("application/mxf");
+    expect(originalType("phone.mov", "video/quicktime")).toBe("video/quicktime");
+    expect(originalType("insta.insv", "")).toBe("video/mp4");
+    expect(originalType("rawcam.mkv", "video/x-matroska")).toBe("video/x-matroska");
   });
 });
 

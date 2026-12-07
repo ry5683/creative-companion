@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, createContext, useContext, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { parseAction } from "@/lib/commands";
-import { feel, justKind, wordsFeel } from "@/lib/companion/mood";
+import { expressionNow, feel, justKind, setCompanionExpression, wordsFeel } from "@/lib/companion/mood";
 import { describe as describeFeelings, feelingsNow, noteFeeling } from "@/lib/companion/feelings";
 import { companionPet, companionReact, companionSay, paradeAsk, shapeAsk } from "@/lib/companion/store";
 import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
@@ -101,7 +101,13 @@ export function useVoicePage(page: VoicePage): void {
 
 /** Pages anyone can go to by voice: "go to privacy", "open teach me". */
 const PAGES: [RegExp, string][] = [
-  [/^(?:my )?shoots|home$/, "/"],
+  [/^(?:my )?shoots|home|start$/, "/"],
+  [/^new shoot|create(?: a)? shoot|upload(?: photos| videos)?$/, "/new"],
+  [/^approved(?: posts)?$/, "/approved"],
+  [/^calendar|schedule$/, "/calendar"],
+  [/^replies|inbox|messages$/, "/replies"],
+  [/^(?:monthly )?report|analytics$/, "/report"],
+  [/^settings|preferences|accounts$/, "/settings"],
   [/^(?:the )?(?:brand )?voice|studio|samples$/, "/learning#samples"],
   [/^(?:teach me|habits|what it(?:'s| has) learned|learning|what you(?:'ve| have) learned)$/, "/learning"],
   [/^privacy$/, "/privacy"],
@@ -170,19 +176,22 @@ function SharedVoiceBar({ store }: { store: Store }) {
     const parade = paradeAsk(text);
     if (parade) return companionPet({ type: "parade", all: parade.all });
     // Kind words light him up and harsh ones dim him (his help stays the same). A plain thanks gets a reply.
-    // Asking how he is: he says how he feels (feelings.ts).
-    if (/^(?:hey |so )?(?:how (?:are|r) (?:you|u)(?: feeling| doing)?|how(?:'s| is) it going|are (?:you|u) (?:ok|okay|mad|angry|upset|grumpy|sad|happy)|what(?:'s| is) (?:wrong|up with you))\b/i.test(text.trim())) {
-      companionSay(describeFeelings(feelingsNow()), 3200);
+    // Asking how he is: he says how he feels (feelings.ts + persistent expression).
+    if (/^(?:hey |so )?(?:how (?:are|r) (?:you|u)(?: feeling| doing)?|how(?:'s| is) it going|are (?:you|u) (?:ok|okay|mad|angry|upset|grumpy|sad|happy|confused|curious)|what(?:'s| is) (?:wrong|up with you))\b/i.test(text.trim())) {
+      companionSay(describeFeelings(feelingsNow(), expressionNow()), 3200);
       return;
     }
     const felt = wordsFeel(text);
     if (felt === "neg") {
       feel(-1, 9);
       noteFeeling("harsh");
+      setCompanionExpression("sad", 18);
+      companionReact("sad");
     }
     if (felt === "pos") {
       feel(1, 5);
       noteFeeling("kind");
+      setCompanionExpression("happy", 18);
       if (justKind(text)) {
         companionReact("joy");
         companionSay(["Anytime.", "Happy to help.", "Hehe. You're welcome.", "That made my day."][Math.floor(Math.random() * 4)], 2000);
@@ -218,7 +227,16 @@ function SharedVoiceBar({ store }: { store: Store }) {
     const pressed = pressButton(action?.type === "press" ? action.label : text, document, action?.type === "press" ? "fuzzy" : "whole");
     if (pressed.ok) return signal(`Pressed ${pressed.label}.`, "ok");
     // Anything else, said however you like: he works out what you mean from the page, and does it.
-    void act(text, hands);
+    void act(text, {
+      ...hands,
+      signal: (label, tone) => {
+        if (tone === "miss") {
+          setCompanionExpression("confused", 10);
+          companionReact("confused");
+        }
+        signal(label, tone);
+      },
+    });
   };
 
   return (

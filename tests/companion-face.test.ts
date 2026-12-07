@@ -27,12 +27,37 @@ describe("the companion's face", () => {
   });
 
   it("ends one-off reactions and holds listening and thinking", () => {
-    for (const [state, end] of [["nod", 0.7], ["bounce", 0.5], ["sad", 1.9], ["joy", 2.2], ["flag", 3], ["wake", 1.9]] as const) {
+    for (const [state, end] of [
+      ["nod", 0.7],
+      ["bounce", 0.5],
+      ["sad", 1.9],
+      ["joy", 2.2],
+      ["happy", 1.9],
+      ["confused", 2.2],
+      ["curious", 2.2],
+      ["angry", 1.6],
+      ["flag", 3],
+      ["wake", 1.9],
+    ] as const) {
       expect(frame(state, { e: 0.05 }).ended).toBe(false);
       expect(frame(state, { e: end }).ended).toBe(true);
     }
     expect(frame("listen", { e: 99 }).ended).toBe(false);
     expect(frame("think", { e: 99 }).ended).toBe(false);
+  });
+
+  it("persists mood expressions and contextual mouth when docked at rest", () => {
+    const rest = frame("rest").svg;
+    const happy = frame("rest", { expression: "happy" }).svg;
+    const sad = frame("rest", { expression: "sad" }).svg;
+    const confused = frame("rest", { expression: "confused" }).svg;
+    const curious = frame("rest", { expression: "curious" }).svg;
+    expect(happy).toContain("<path");
+    expect(sad).toContain("<path");
+    expect(confused).toContain("<path");
+    expect(curious).toContain("<circle");
+    expect(happy).not.toBe(rest);
+    expect(sad).not.toBe(happy);
   });
 
   it("smiles and pops the idea with a ring on joy", () => {

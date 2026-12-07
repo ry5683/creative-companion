@@ -14,7 +14,8 @@ import {
   useShownMode,
   type CompanionMode,
 } from "@/lib/companion/store";
-import { feelFor, moodNow } from "@/lib/companion/mood";
+import { feelFor, moodNow, expressionNow, isCompanionTalking, EXPR_EVENT, TALK_EVENT } from "@/lib/companion/mood";
+import { FEELINGS_EVENT, feelingsNow } from "@/lib/companion/feelings";
 import { SPIRIT_EVENT } from "@/lib/companion/spirit";
 import { pendingCount, subscribeTips } from "@/lib/companion/tips";
 
@@ -93,6 +94,10 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
 
     const draw = (t: number) => {
       const e = t - L.t0;
+      const g = moodNow();
+      const fe = feelingsNow();
+      const expr = expressionNow();
+      const talking = isCompanionTalking();
       const frame = faceFrame({
         t,
         state: L.state,
@@ -105,6 +110,10 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
         eyeColor: L.eyeColor,
         id,
         badge: !L.alive && L.closing == null && pendingCount() > 0,
+        feelings: fe,
+        expression: expr,
+        mood: g,
+        talking,
       });
       if (frame.ended) {
         L.state = held();
@@ -114,7 +123,6 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
         drawn = frame.svg;
         el.innerHTML = frame.svg;
       }
-      const g = moodNow();
       const fx = g > 0.05 ? `drop-shadow(0 0 ${(10 * g).toFixed(1)}px var(--comp))` : g < -0.05 ? `saturate(${(1 + 0.6 * g).toFixed(2)}) brightness(${(1 + 0.18 * g).toFixed(2)})` : "";
       if (fx !== filter) {
         filter = fx;
@@ -154,7 +162,16 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
         L.gaze = { x: L.gaze.x + (L.target.x - L.gaze.x) * k, y: L.gaze.y + (L.target.y - L.gaze.y) * k };
       }
       draw(t);
-      const moving = !still && (L.alive || L.state !== "rest" || L.closing != null || L.opening != null || Math.abs(moodNow()) > 0.02 || filter !== "");
+      const moving =
+        !still &&
+        (L.alive ||
+          L.state !== "rest" ||
+          L.closing != null ||
+          L.opening != null ||
+          Math.abs(moodNow()) > 0.02 ||
+          expressionNow() !== "neutral" ||
+          isCompanionTalking() ||
+          filter !== "");
       if (moving && !document.hidden) raf = requestAnimationFrame(tick);
     };
     L.wake = () => {
@@ -204,13 +221,20 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
       drawn = "";
       L.wake();
     };
+    const onWake = () => L.wake();
     window.addEventListener("pointermove", onPointer, { passive: true });
     document.addEventListener("focusin", onFocus);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener(SPIRIT_EVENT, onSpirit);
+    window.addEventListener(FEELINGS_EVENT, onWake);
+    window.addEventListener(EXPR_EVENT, onWake);
+    window.addEventListener(TALK_EVENT, onWake);
     return () => {
       flight.stop();
       window.removeEventListener(SPIRIT_EVENT, onSpirit);
+      window.removeEventListener(FEELINGS_EVENT, onWake);
+      window.removeEventListener(EXPR_EVENT, onWake);
+      window.removeEventListener(TALK_EVENT, onWake);
       cancelAnimationFrame(raf);
       offReact();
       offTips();

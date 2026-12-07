@@ -10,9 +10,24 @@
  */
 
 import { IDEA_K, PAIR_D, SQUARE, SQUARE_R, MOAT } from "../mark";
+import type { Feelings } from "./feelings";
+import type { ExpressionMood } from "./mood";
 
 /** What he's doing. Every state but rest, listen and think ends by itself. */
-export type CompanionState = "rest" | "listen" | "think" | "flag" | "wake" | "nod" | "bounce" | "sad" | "joy";
+export type CompanionState =
+  | "rest"
+  | "listen"
+  | "think"
+  | "flag"
+  | "wake"
+  | "nod"
+  | "bounce"
+  | "sad"
+  | "joy"
+  | "happy"
+  | "confused"
+  | "curious"
+  | "angry";
 
 /** States that last until something else replaces them. */
 export const HELD_STATES: readonly CompanionState[] = ["rest", "listen", "think"];
@@ -22,6 +37,137 @@ export type EyeKind = "open" | "closed" | "happy" | "squint" | "wide";
 export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const f = (n: number) => n.toFixed(1);
+
+/** Resolves the visual mood expression from active state, persisted expression, long feelings, and short mood. */
+export function resolveExpression(
+  state: string,
+  expression: ExpressionMood = "neutral",
+  feelings?: Feelings,
+  mood = 0,
+): ExpressionMood {
+  if (state === "confused") return "confused";
+  if (state === "curious" || state === "perk") return "curious";
+  if (state === "sad") return "sad";
+  if (state === "angry") return "angry";
+  if (state === "joy" || state === "happy") return "happy";
+  if (expression !== "neutral") return expression;
+  if (feelings) {
+    if (feelings.grumpy >= 0.35 && feelings.grumpy >= feelings.hurt) return "angry";
+    if (feelings.hurt >= 0.35) return "sad";
+    if (feelings.fond >= 0.55 || feelings.proud >= 0.55) return "happy";
+  }
+  if (mood > 0.45) return "happy";
+  if (mood < -0.35) return "sad";
+  return "neutral";
+}
+
+/**
+ * Shared eyebrows & blush for longer feelings + confused/curious/sad/angry states.
+ * Works identically in Lively mode and when docked in the voice bar.
+ */
+export function feelingMarks(
+  fe: Feelings | undefined,
+  ex: number,
+  ey: number,
+  spread: number,
+  sc: number,
+  ink: string,
+  expression: ExpressionMood = "neutral",
+): string {
+  let s = "";
+  const sw = f(sc * 0.045);
+  const y = ey - sc * 0.15;
+  const w = sc * 0.08;
+  const brow = (k: number, dir: number) => {
+    const a = clamp((k - 0.2) / 0.5);
+    if (a <= 0) return "";
+    const tilt = dir * sc * 0.05 * (0.5 + 0.5 * a);
+    return [-1, 1]
+      .map((q) => {
+        const inner = ex + q * (spread - w);
+        const outer = ex + q * (spread + w);
+        return `<path d="M${f(outer)} ${f(y - tilt / 2)}L${f(inner)} ${f(y + tilt / 2)}" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round" opacity="${f(a)}"/>`;
+      })
+      .join("");
+  };
+
+  if (expression === "confused") {
+    // One brow raised, one flat/lowered for an unmistakable puzzled look.
+    s += `<path d="M${f(ex - spread - w)} ${f(y - sc * 0.03)}Q${f(ex - spread)} ${f(y - sc * 0.08)} ${f(ex - spread + w)} ${f(y - sc * 0.02)}" stroke="${ink}" stroke-width="${sw}" fill="none" stroke-linecap="round"/>`;
+    s += `<path d="M${f(ex + spread - w)} ${f(y + sc * 0.01)}L${f(ex + spread + w)} ${f(y - sc * 0.01)}" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round"/>`;
+  } else if (expression === "curious") {
+    // Both brows gently lifted.
+    s += [-1, 1]
+      .map(
+        (q) =>
+          `<path d="M${f(ex + q * spread - w)} ${f(y - sc * 0.02)}Q${f(ex + q * spread)} ${f(y - sc * 0.07)} ${f(ex + q * spread + w)} ${f(y - sc * 0.02)}" stroke="${ink}" stroke-width="${sw}" fill="none" stroke-linecap="round" opacity="0.85"/>`,
+      )
+      .join("");
+  } else if (fe) {
+    if (fe.grumpy >= fe.hurt) s += brow(Math.max(fe.grumpy, expression === "angry" ? 0.65 : 0), 1);
+    else s += brow(Math.max(fe.hurt, expression === "sad" ? 0.65 : 0), -1);
+  } else if (expression === "angry") {
+    s += brow(0.65, 1);
+  } else if (expression === "sad") {
+    s += brow(0.65, -1);
+  }
+
+  if (fe) {
+    const blush = clamp((fe.fond - 0.2) / 0.5) * 0.55;
+    if (blush > 0) {
+      s += [-1, 1]
+        .map(
+          (q) =>
+            `<ellipse cx="${f(ex + q * (spread + sc * 0.07))}" cy="${f(ey + sc * 0.12)}" rx="${f(sc * 0.07)}" ry="${f(sc * 0.04)}" fill="#e23a6e" opacity="${f(blush)}"/>`,
+        )
+        .join("");
+    }
+  }
+  return s;
+}
+
+/**
+ * Contextual micro-mouth: hidden at rest to keep the two-square mark crisp,
+ * and drawn cleanly when expressing an emotion or talking.
+ */
+export function contextualMouthSvg(
+  expression: ExpressionMood,
+  ex: number,
+  ey: number,
+  sc: number,
+  color: string,
+  t: number,
+  talking = false,
+): string {
+  const my = ey + sc * 0.175;
+  const sw = f(sc * 0.044);
+  if (talking) {
+    const open = 0.03 + 0.045 * Math.abs(Math.sin(t * 14));
+    return `<circle cx="${f(ex)}" cy="${f(my)}" r="${f(sc * open)}" fill="${color}"/>`;
+  }
+  switch (expression) {
+    case "happy": {
+      const w = sc * 0.085;
+      return `<path d="M${f(ex - w)} ${f(my - sc * 0.015)}Q${f(ex)} ${f(my + sc * 0.085)} ${f(ex + w)} ${f(my - sc * 0.015)}" stroke="${color}" stroke-width="${sw}" fill="none" stroke-linecap="round"/>`;
+    }
+    case "sad": {
+      const w = sc * 0.075;
+      return `<path d="M${f(ex - w)} ${f(my + sc * 0.035)}Q${f(ex)} ${f(my - sc * 0.05)} ${f(ex + w)} ${f(my + sc * 0.035)}" stroke="${color}" stroke-width="${sw}" fill="none" stroke-linecap="round"/>`;
+    }
+    case "angry": {
+      const w = sc * 0.075;
+      return `<path d="M${f(ex - w)} ${f(my + sc * 0.02)}Q${f(ex)} ${f(my - sc * 0.035)} ${f(ex + w)} ${f(my + sc * 0.02)}" stroke="${color}" stroke-width="${sw}" fill="none" stroke-linecap="round"/>`;
+    }
+    case "confused": {
+      const w = sc * 0.08;
+      return `<path d="M${f(ex - w)} ${f(my + sc * 0.01)}Q${f(ex - w * 0.35)} ${f(my - sc * 0.03)} ${f(ex)} ${f(my + sc * 0.005)}T${f(ex + w)} ${f(my - sc * 0.015)}" stroke="${color}" stroke-width="${sw}" fill="none" stroke-linecap="round"/>`;
+    }
+    case "curious":
+      return `<circle cx="${f(ex)}" cy="${f(my + sc * 0.005)}" r="${f(sc * 0.042)}" fill="none" stroke="${color}" stroke-width="${f(sc * 0.038)}"/>`;
+    case "neutral":
+      return "";
+  }
+}
 
 /** His eyes: two dots, or arcs and lines for the other moods. `sc` is the square's size. */
 export function eyesSvg(kind: EyeKind, ex: number, ey: number, spread: number, sc: number, color: string, openness = 1): string {
@@ -89,6 +235,14 @@ export interface FaceInput {
   id: string;
   /** A red dot: something is waiting for you (Quiet). */
   badge?: boolean;
+  /** Persistent longer feelings (grumpy, hurt, fond, proud, playful). */
+  feelings?: Feelings;
+  /** Persistent mood expression carried across docking. */
+  expression?: ExpressionMood;
+  /** Short mood value (-1 to 1) for half-closed sad eyes / glow. */
+  mood?: number;
+  /** True while speaking a reply out loud. */
+  talking?: boolean;
 }
 
 export interface FaceFrame {
@@ -112,6 +266,8 @@ export function faceFrame(input: FaceInput): FaceFrame {
   // At rest the overlap is empty: the idea appears while he listens, thinks or celebrates.
   let idea = 0;
   let happy = false;
+  let wide = false;
+  let tiltDeg = 0;
   let ring = 0;
   let flag = 0;
   let ended = false;
@@ -160,6 +316,30 @@ export function faceFrame(input: FaceInput): FaceFrame {
       sy *= 1 - 0.05 * k;
     }
     ended = e > 1.8;
+  } else if (st === "angry") {
+    if (alive) {
+      cx += Math.sin(e * 28) * 1.6 * clamp(1 - e / 1.2);
+      cy += 1.5;
+    }
+    ended = e > 1.5;
+  } else if (st === "confused") {
+    const k = clamp(e / 0.25) * (e < 1.8 ? 1 : clamp(1 - (e - 1.8) / 0.3));
+    if (alive) tiltDeg = -8 * k;
+    ended = e > 2.1;
+  } else if (st === "curious") {
+    const k = clamp(e / 0.22) * (e < 1.8 ? 1 : clamp(1 - (e - 1.8) / 0.3));
+    if (alive) {
+      cy -= 3 * k;
+      tiltDeg = 7 * k;
+      wide = true;
+    }
+    ended = e > 2.1;
+  } else if (st === "happy") {
+    if (alive) {
+      cy -= 6 * Math.max(0, Math.sin(Math.PI * clamp(e / 0.5)));
+      happy = e < 1.5;
+    }
+    ended = e > 1.8;
   } else if (st === "joy") {
     if (alive) {
       cy -= Math.max(0, Math.sin(Math.PI * clamp(e / 0.55))) * 10 + Math.max(0, Math.sin(Math.PI * clamp((e - 0.6) / 0.4))) * 5;
@@ -168,6 +348,12 @@ export function faceFrame(input: FaceInput): FaceFrame {
     idea = e < 0.2 ? 0 : e < 1.6 ? Math.min(1.12, 1 + 0.12 * Math.sin(Math.PI * clamp((e - 0.2) / 0.3))) : clamp(1 - (e - 1.6) / 0.3);
     ring = e > 0.2 && e < 0.9 ? 1 - (e - 0.2) / 0.7 : 0;
     ended = e > 2.1;
+  }
+
+  const resolvedExpr = resolveExpression(st, input.expression, input.feelings, input.mood);
+  if (alive && tiltDeg === 0) {
+    if (resolvedExpr === "confused") tiltDeg = -5;
+    else if (resolvedExpr === "curious") tiltDeg = 4;
   }
 
   // His square stretches up and narrows a touch (or squashes), standing on its base.
@@ -182,9 +368,10 @@ export function faceFrame(input: FaceInput): FaceFrame {
 
   const YR = `x="${yx}" y="${yy}" width="${S}" height="${S}" rx="${R}"`;
   const CR = `x="${f(ax)}" y="${f(ay)}" width="${f(w)}" height="${f(h)}" rx="${R}"`;
+  const tiltTf = tiltDeg ? ` transform="rotate(${f(tiltDeg)} ${f(ax + w / 2)} ${f(ay + h / 2)})"` : "";
   const squares =
     `<rect x="${yx}" y="${yy + 3}" width="${S}" height="${S}" rx="${R}" fill="#000" opacity=".16"/><rect ${YR} fill="url(#${id}Y)"/><rect ${YR} fill="url(#${id}H)"/>` +
-    `<rect x="${f(ax)}" y="${f(ay + 3)}" width="${f(w)}" height="${f(h)}" rx="${R}" fill="#000" opacity=".2"/><rect ${CR} fill="url(#${id}C)"/><rect ${CR} fill="url(#${id}H)"/>`;
+    `<g${tiltTf}><rect x="${f(ax)}" y="${f(ay + 3)}" width="${f(w)}" height="${f(h)}" rx="${R}" fill="#000" opacity=".2"/><rect ${CR} fill="url(#${id}C)"/><rect ${CR} fill="url(#${id}H)"/></g>`;
 
   let s: string;
   if (iw > 1 && ih > 1) {
@@ -217,9 +404,16 @@ export function faceFrame(input: FaceInput): FaceFrame {
     const ex = ax + w * 0.64 + gx * 6;
     const ey = ay + h * 0.36 + gy * 5.5;
     let open = input.blinking ? 0.12 : 1;
+    if (resolvedExpr === "sad" && !input.blinking) open *= 0.72;
     if (input.closing != null) open *= Math.max(0.04, 1 - input.closing / 0.32);
     if (input.opening != null) open *= openingEyes(input.opening);
-    s += eyesSvg(happy ? "happy" : "open", ex, ey, 7.5, 52, input.eyeColor, open * (st === "flag" ? 1.25 : 1));
+    const eyeKind: EyeKind = happy ? "happy" : wide || resolvedExpr === "curious" ? "wide" : "open";
+    const marks =
+      alive && input.closing == null
+        ? feelingMarks(input.feelings, ex, ey, 7.5, 52, input.eyeColor, resolvedExpr) +
+          contextualMouthSvg(resolvedExpr, ex, ey, 52, input.eyeColor, t, input.talking)
+        : "";
+    s += `<g${tiltTf}>${eyesSvg(eyeKind, ex, ey, 7.5, 52, input.eyeColor, open * (st === "flag" ? 1.25 : 1))}${marks}</g>`;
   }
   if (flag > 0.02 && alive) {
     const px = ax + w * 0.82;

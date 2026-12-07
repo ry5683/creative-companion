@@ -22,9 +22,25 @@ export const ORIGINAL_TYPES: Record<string, string> = {
   "image/dng": "dng",
   "video/quicktime": "mov",
   "video/mp4": "mp4",
+  "video/x-m4v": "m4v",
+  "video/webm": "webm",
+  "video/x-matroska": "mkv",
+  "video/x-msvideo": "avi",
+  "video/avi": "avi",
+  "video/mp2t": "mts",
+  "application/mxf": "mxf",
+  "video/mxf": "mxf",
+  "video/3gpp": "3gp",
+  "video/3gpp2": "3g2",
+  "video/x-ms-wmv": "wmv",
+  "video/x-flv": "flv",
+  "video/mpeg": "mpeg",
+  "video/ogg": "ogv",
+  "video/x-dv": "dv",
+  "video/hevc": "mp4",
 };
 
-/** Browsers often send no type for HEIC and DNG, so the name decides then. */
+/** Browsers often send no type (or generic octet-stream) for camera RAW/HEIC/video formats, so the name decides. */
 const BY_EXTENSION: Record<string, string> = {
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
@@ -35,15 +51,42 @@ const BY_EXTENSION: Record<string, string> = {
   hif: "image/heif",
   dng: "image/x-adobe-dng",
   mov: "video/quicktime",
+  qt: "video/quicktime",
   mp4: "video/mp4",
-  m4v: "video/mp4",
+  m4v: "video/x-m4v",
+  webm: "video/webm",
+  mkv: "video/x-matroska",
+  avi: "video/x-msvideo",
+  mts: "video/mp2t",
+  m2ts: "video/mp2t",
+  ts: "video/mp2t",
+  mxf: "application/mxf",
+  "3gp": "video/3gpp",
+  "3g2": "video/3gpp2",
+  wmv: "video/x-ms-wmv",
+  flv: "video/x-flv",
+  mpg: "video/mpeg",
+  mpeg: "video/mpeg",
+  ogv: "video/ogg",
+  dv: "video/x-dv",
+  insv: "video/mp4",
+  lrv: "video/mp4",
+  braw: "video/quicktime",
+  r3d: "video/quicktime",
+  vob: "video/mpeg",
 };
+
+export function isVideoMime(mimeType: string): boolean {
+  const t = mimeType.toLowerCase().trim();
+  return t.startsWith("video/") || t === "application/mxf";
+}
 
 /** The stored type for a file the browser describes, or null when it isn't one we keep. */
 export function originalType(name: string, type: string): string | null {
   const t = type.toLowerCase().trim();
   if (ORIGINAL_TYPES[t]) return t === "image/dng" ? "image/x-adobe-dng" : t;
   const ext = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? "";
+  if (t.startsWith("video/")) return BY_EXTENSION[ext] ?? "video/mp4";
   // A generic type ("" or octet-stream) leaves it to the name.
   if (t === "" || t === "application/octet-stream") return BY_EXTENSION[ext] ?? null;
   return null;

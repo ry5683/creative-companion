@@ -11,6 +11,7 @@ import { PlusIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
 import { ShootQueue, photoUrl, reviewMinutes } from "./ShootQueue";
 import { TeachVoice } from "./TeachVoice";
+import { HomeAnalytics } from "./HomeAnalytics";
 import { buttonClass } from "./ui";
 
 /**
@@ -108,8 +109,6 @@ export function HomeSummary() {
   const latest = voice?.said.at(-1)?.text;
   /** Samples are posts you pasted plus things you told me; null until both have loaded. */
   const samples = voice && posted !== null ? voice.said.length + posted : null;
-  /** A session from that app is running right now. */
-  const liveFrom = (app: "lightroom" | "resolve") => projects?.some((p) => p.connected && p.source === app) ?? false;
 
   return (
     <div className="grid gap-6 sm:gap-8">
@@ -252,20 +251,7 @@ export function HomeSummary() {
           </div>
         </section>
 
-        <section className="cc-card" aria-labelledby="home-connected">
-          <h2 id="home-connected">Connected</h2>
-          <div className="cc-conn">
-            <span>
-              <i data-on={liveFrom("lightroom") || undefined} />
-              Lightroom Classic
-            </span>
-            <span>
-              <i data-on={liveFrom("resolve") || undefined} />
-              DaVinci Resolve
-            </span>
-          </div>
-          <p className="cc-hint m-0">Export a shoot from either one and it shows up under Waiting for you.</p>
-        </section>
+        <HomeAnalytics />
       </div>
     </div>
   );

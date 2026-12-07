@@ -41,8 +41,8 @@
  */
 
 import { IDEA_K, PAIR_D } from "../mark";
-import { clamp as cl, eyesSvg, lerp, markDefs, type CompanionState } from "./face";
-import { burstAt, feelFor, moodNow, MoodColors, readFreeSpirit } from "./mood";
+import { clamp as cl, contextualMouthSvg, eyesSvg, feelingMarks as sharedFeelingMarks, lerp, markDefs, resolveExpression, type CompanionState, type EyeKind } from "./face";
+import { burstAt, expressionNow, feelFor, isCompanionTalking, moodNow, MoodColors, readFreeSpirit, setCompanionExpression } from "./mood";
 import { feelingsNow, noteFeeling, type Feelings } from "./feelings";
 import { Pet, puffSvg, QUIRK, quirkPose, spiralEyes, waitPose, type Pose } from "./pet";
 import { findSpot } from "./tips";
@@ -112,43 +112,12 @@ const IMPORTANT = "main h1,main h2,main img,main video,main textarea,main input,
 const FOCUS = ["[data-companion-focus]", "main h1"];
 const DIAG = [-Math.PI / 4, Math.PI / 4, (3 * Math.PI) / 4, (-3 * Math.PI) / 4];
 /** Alone, he reacts with his own moves. */
-const SOLO: Partial<Record<LivelyState, LivelyState>> = { nod: "flip", listen: "perk", think: "ponder", joy: "loop" };
+const SOLO: Partial<Record<LivelyState, LivelyState>> = { nod: "flip", listen: "perk", think: "ponder", joy: "loop", happy: "flip" };
 /** How often he goes home, circles, or wanders, and how long he waits between whims. */
 const WHIMS: Record<Personality, [number, number, number]> = { curious: [0.12, 0.3, 1], easy: [0.34, 0.44, 1.7], playful: [0.08, 0.52, 0.7] };
 
 const f = (n: number) => n.toFixed(1);
 const now = () => performance.now() / 1000;
-
-/**
- * His longer feelings on his face (feelings.ts): brows angled in and down
- * when he's grumpy, up in the middle when he's hurt, and a blush when he's
- * fond. Each fades in with the feeling, from 0.2 up.
- */
-function feelingMarks(fe: Feelings, ex: number, ey: number, esp: number, Sc: number, ink: string): string {
-  let s = "";
-  const sw = f(Sc * 0.045);
-  const brow = (k: number, dir: number) => {
-    const a = cl((k - 0.2) / 0.5);
-    if (a <= 0) return "";
-    const y = ey - Sc * 0.15;
-    const w = Sc * 0.08;
-    const tilt = dir * Sc * 0.05 * (0.5 + 0.5 * a);
-    // dir 1: inner ends lower (grumpy); -1: inner ends higher (hurt).
-    return [-1, 1]
-      .map((q) => {
-        const inner = ex + q * (esp - w);
-        const outer = ex + q * (esp + w);
-        return `<path d="M${f(outer)} ${f(y - tilt / 2)}L${f(inner)} ${f(y + tilt / 2)}" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round" opacity="${f(a)}"/>`;
-      })
-      .join("");
-  };
-  if (fe.grumpy >= fe.hurt) s += brow(fe.grumpy, 1);
-  else s += brow(fe.hurt, -1);
-  const blush = cl((fe.fond - 0.2) / 0.5) * 0.55;
-  if (blush > 0)
-    s += [-1, 1].map((q) => `<ellipse cx="${f(ex + q * (esp + Sc * 0.07))}" cy="${f(ey + Sc * 0.12)}" rx="${f(Sc * 0.07)}" ry="${f(Sc * 0.04)}" fill="#e23a6e" opacity="${f(blush)}"/>`).join("");
-  return s;
-}
 
 function spring(px: number, py: number, vx: number, vy: number, gx: number, gy: number, k: number, c: number, max: number, dt: number) {
   vx += (k * (gx - px) - c * vx) * dt;
@@ -1369,25 +1338,29 @@ export class LivelyEngine {
     }
     if (this.host.thinking() && !this.merged && this.st === "rest") this.go("ponder");
 
-    // A quick pointer swipe through him is a nudge.
+    // Only a violent cursor whip straight through him counts as a nudge; normal/brisk movement leaves him clickable.
     if (
       !this.drag &&
+      !(this.merged && this.merge?.kind === "home") &&
       now() - this.dragged > 0.8 &&
       this.px != null &&
       t - this.pt < 0.12 &&
-      Math.hypot(this.pvx, this.pvy) > 260 &&
-      Math.hypot(this.px - (cx + S / 2), this.py - (this.cy + S / 2)) < S * 0.8 &&
-      t - this.nudged > 0.6
+      Math.hypot(this.pvx, this.pvy) > 1450 &&
+      Math.hypot(this.px - (cx + S / 2), this.py - (this.cy + S / 2)) < S * 0.6 &&
+      t - this.nudged > 0.9
     ) {
       this.nudged = t;
       noteFeeling("nudge");
-      // Nudged once too often: a "hmph" over him, and at the end of his rope he says so.
+      // Nudged once too often: a "hmph" over him, and only at high grumpiness does he snap.
       const fe = feelingsNow();
-      if (fe.grumpy >= 0.4) this.pet.txt = { s: "hmph", t0: t + 0.2, d: 1.3 };
-      if (fe.grumpy >= 0.75 && !this.bub) this.host.say("Hey! Enough nudging.", 1800);
+      if (fe.grumpy >= 0.4) {
+        setCompanionExpression("angry", 10);
+        this.pet.txt = { s: "hmph", t0: t + 0.2, d: 1.3 };
+      }
+      if (fe.grumpy >= 0.8 && !this.bub) this.host.say("Hey! Enough nudging.", 1800);
       this.path = null;
-      this.cvx += cl(this.pvx * 0.9, -700, 700);
-      this.cvy += cl(this.pvy * 0.9, -700, 700);
+      this.cvx += cl(this.pvx * 0.65, -600, 600);
+      this.cvy += cl(this.pvy * 0.65, -600, 600);
       this.orbit = null;
       if (this.merge && !this.sticky()) this.merge = null;
       this.merged = false;
@@ -1576,7 +1549,11 @@ export class LivelyEngine {
           this.next = t + 5;
         }
       }
-      if (t > this.next && !this.doze && !this.taskPt() && !this.holdStill()) {
+      const hoveringHim =
+        this.px != null &&
+        t - this.pt < 1.2 &&
+        Math.hypot(this.px - (cx + S / 2), this.py - (this.cy + S / 2)) < S * 1.15;
+      if (t > this.next && !this.doze && !this.taskPt() && !this.holdStill() && !hoveringHim) {
         const [home, orbit, wait] = WHIMS[this.host.personality()];
         const r = Math.random();
         if (r < home) {
@@ -1822,6 +1799,20 @@ export class LivelyEngine {
         idea = e < 0.2 ? 0 : e < 1.6 ? Math.min(1.12, 1 + 0.12 * Math.sin(Math.PI * cl((e - 0.2) / 0.3))) : cl(1 - (e - 1.6) / 0.3);
         ring = e > 0.2 && e < 0.9 ? 1 - (e - 0.2) / 0.7 : 0;
         if (e > 2.1) done();
+      } else if (L.st === "confused") {
+        spin = -8 * Math.sin(Math.PI * cl(e / 1.8));
+        if (e > 2.1) done();
+      } else if (L.st === "curious") {
+        by -= 3 * k * Math.sin(Math.PI * cl(e / 1.8));
+        spin = 7 * Math.sin(Math.PI * cl(e / 1.8));
+        if (e > 2.1) done();
+      } else if (L.st === "happy") {
+        by -= 6 * k * Math.max(0, Math.sin(Math.PI * cl(e / 0.5)));
+        happy = e < 1.5;
+        if (e > 1.8) done();
+      } else if (L.st === "angry") {
+        bx += Math.sin(e * 28) * 1.6 * cl(1 - e / 1.2);
+        if (e > 1.5) done();
       } else if (L.st !== "rest" && e > 2.2) done();
     } else {
       if (L.st === "bounce") {
@@ -1833,6 +1824,22 @@ export class LivelyEngine {
         sy = 1 - 0.06 * q;
         L.ty = 0.9;
         if (e > 1.8) done();
+      } else if (L.st === "confused") {
+        const q = cl(e / 0.25) * (e < 1.8 ? 1 : cl(1 - (e - 1.8) / 0.3));
+        spin = -9 * q;
+        if (e > 2.1) done();
+      } else if (L.st === "curious") {
+        const q = cl(e / 0.22) * (e < 1.8 ? 1 : cl(1 - (e - 1.8) / 0.3));
+        by -= 3 * q;
+        spin = 8 * q;
+        if (e > 2.1) done();
+      } else if (L.st === "happy") {
+        by -= 8 * Math.max(0, Math.sin(Math.PI * cl(e / 0.5)));
+        happy = e < 1.2;
+        if (e > 1.4) done();
+      } else if (L.st === "angry") {
+        bx += Math.sin(e * 28) * 2 * cl(1 - e / 1.2);
+        if (e > 1.5) done();
       } else if (L.st === "joy") {
         by -= 12 * Math.max(0, Math.sin(Math.PI * cl(e / 0.5)));
         happy = e < 1;
@@ -1999,13 +2006,15 @@ export class LivelyEngine {
     // In a geometric body his eyes stay inside it.
     const [ex, ey, esp] = geo && lib ? lib.geoEyes(geo, Math.min(1, gm), cx + cw / 2, cy + ch / 2, cw / 2, ch / 2, ex0, ey0, Sc * 0.14, Sc) : [ex0, ey0, Sc * 0.14];
     const eyeColor = L.host.eyeColor();
-    const ek = qp?.eyes ?? (happy ? "happy" : "open");
+    const resolvedExpr = resolveExpression(L.st, expressionNow(), fe, g);
+    const ek: EyeKind | "spiral" = qp?.eyes ?? (happy ? "happy" : resolvedExpr === "curious" ? "wide" : "open");
     // Sad, his eyes are half closed.
-    const eyeOpen = open * (perk || alarm ? 1.25 : 1) * (g < 0 ? 1 + 0.45 * g : 1);
+    const eyeOpen = open * (perk || alarm ? 1.25 : 1) * (g < 0 ? 1 + 0.45 * g : resolvedExpr === "sad" ? 0.72 : 1);
     s += `<g transform="${rot}">${ek === "spiral" ? spiralEyes(ex, ey, esp, Sc, eyeColor, t) : eyesSvg(ek, ex, ey, esp, Sc, eyeColor, eyeOpen)}`;
-    if (!L.merged && !L.doze) s += feelingMarks(fe, ex, ey, esp, Sc, eyeColor);
+    if (!L.doze) s += sharedFeelingMarks(fe, ex, ey, esp, Sc, eyeColor, resolvedExpr);
     if (qp && qp.mouth > 0.02)
       s += `<ellipse cx="${f(ex)}" cy="${f(ey + Sc * 0.2)}" rx="${f(Sc * 0.075 * Math.min(1, qp.mouth * 1.2))}" ry="${f(Sc * 0.11 * qp.mouth)}" fill="${eyeColor}"/>`;
+    else if (!L.doze) s += contextualMouthSvg(resolvedExpr, ex, ey, Sc, eyeColor, t, isCompanionTalking());
     s += "</g>";
     if (qp && qp.puff > 0) s += puffSvg(cx + cw / 2 + P.dir * cw * 0.42, cy + ch * 0.62, P.dir, qp.puff, Sc, "var(--ink)", qp.big);
     // Happy: a burst of little squares in both colors.

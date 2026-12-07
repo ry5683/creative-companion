@@ -66,7 +66,17 @@ export function buildContext(project: Project): string {
     sections.push(
       "PHOTOS (attached in this order)\n" +
         project.photos
-          .map((p, i) => `P${i + 1}. ${p.description.trim() || "(no description given)"}`)
+          .map((p, i) => {
+            const parts: string[] = [];
+            if (p.mediaKind === "video") {
+              parts.push(`[video clip${p.durationSeconds ? `, ${p.durationSeconds}s` : ""}]`);
+            }
+            parts.push(p.description.trim() || "(no description given)");
+            if (p.videoTranscript?.trim()) {
+              parts.push(`spoken audio transcript: "${p.videoTranscript.trim()}"`);
+            }
+            return `P${i + 1}. ${parts.join(" · ")}`;
+          })
           .join("\n"),
     );
   }

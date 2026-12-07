@@ -2,15 +2,57 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { api } from "@/lib/client";
+import { companionReact, companionSay } from "@/lib/companion/store";
+import { setCompanionExpression, setCompanionTalking } from "@/lib/companion/mood";
 import { describeMicrophoneError, pickRecordingType } from "@/lib/recording";
+import { parseWakeWord } from "@/lib/wakeWord";
 import { CloseIcon, KeyboardIcon, SendIcon, UndoIcon } from "./icons";
 import { BarCompanion } from "./companion/BarCompanion";
 import { spokenLine, stopTalking, talk } from "@/lib/talk";
 import { useTalkBack } from "@/lib/talkBack";
-import { isStopListening, useHandsFree } from "@/lib/handsFree";
+import { isStopListening, setHandsFree, useHandsFree } from "@/lib/handsFree";
 import { PauseDetector } from "@/lib/voiceActivity";
 import { Button } from "./ui";
 import { usePresence } from "./usePresence";
+
+/** Fired after an OS file picker closes so hands-free voice resumes right away. */
+export const RESUME_VOICE_EVENT = "cc-voice-resume";
+
+/** Active follow-up window (ms) after saying bare "Hey Companion". */
+const WAKE_WINDOW_MS = 12_000;
+
+interface SpeechRecognitionAlternativeLike {
+  transcript: string;
+}
+interface SpeechRecognitionResultLike {
+  isFinal: boolean;
+  0: SpeechRecognitionAlternativeLike;
+}
+interface SpeechRecognitionEventLike {
+  resultIndex: number;
+  results: ArrayLike<SpeechRecognitionResultLike>;
+}
+interface SpeechRecognitionLike {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort?: () => void;
+}
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
+function speechRecognitionCtor(): SpeechRecognitionCtor | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionCtor;
+    webkitSpeechRecognition?: SpeechRecognitionCtor;
+  };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
 
 /** Commands are short; recording stops by itself after this long. */
 const MAX_COMMAND_SECONDS = 15;
@@ -111,13 +153,24 @@ export function VoiceBar({
   const [seconds, setSeconds] = useState(0);
   /** Talk back: the companion says its replies out loud. Switched in the account menu. */
   const talkBack = useTalkBack();
-  /** Hands-free (Settings): the mic opens again after each command, until you say "stop listening". */
+  /** Hands-free (Settings or voice bar toggle): stays listening with "Hey Companion" and reopens after commands. */
   const handsFree = useHandsFree();
   /** A hands-free run is going: started by a tap, ended by a tap, a stop word or a silence. */
   const session = useRef(false);
   /** The mic should open again once the reply is done. */
   const again = useRef(false);
   const [speaking, setSpeaking] = useState(false);
+  const [wakeAwake, setWakeAwake] = useState(false);
+  const handsFreeRef = useRef(handsFree);
+  const awakeUntil = useRef(0);
+  const speakingRef = useRef(speaking);
+  const stageRef = useRef<Stage>(stage);
+  useEffect(() => {
+    stageRef.current = stage;
+    speakingRef.current = speaking;
+    handsFreeRef.current = handsFree;
+  }, [stage, speaking, handsFree]);
+
   /** Set when a recording was only silence, so it is dropped rather than sent. */
   const silentOnly = useRef(false);
   /** Whether any speech was heard in the current recording. */
@@ -130,6 +183,9 @@ export function VoiceBar({
   const chunks = useRef<Blob[]>([]);
   /** The level meter's sound context (see wakeMeter). */
   const audio = useRef<AudioContext | null>(null);
+  const recognition = useRef<SpeechRecognitionLike | null>(null);
+  const standbyStream = useRef<MediaStream | null>(null);
+  const standbyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const release = useCallback(() => {
     stream.current?.getTracks().forEach((track) => track.stop());
@@ -137,16 +193,97 @@ export function VoiceBar({
     recorder.current = null;
   }, []);
 
-  useEffect(() => release, [release]);
-  useEffect(
-    () => () => {
+  const stopStandby = useCallback(() => {
+    if (standbyTimer.current) {
+      clearTimeout(standbyTimer.current);
+      standbyTimer.current = null;
+    }
+    if (recognition.current) {
+      const rec = recognition.current;
+      recognition.current = null;
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
+      try {
+        if (rec.abort) rec.abort();
+        else rec.stop();
+      } catch {
+        // Already stopped.
+      }
+    }
+    if (standbyStream.current) {
+      standbyStream.current.getTracks().forEach((t) => t.stop());
+      standbyStream.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      release();
+      stopStandby();
       void audio.current?.close().catch(() => undefined);
+    };
+  }, [release, stopStandby]);
+
+  const setHandsFreeEnabled = useCallback((next: boolean) => {
+    handsFreeRef.current = next;
+    setHandsFree(next);
+    if (!next) {
+      session.current = false;
+      again.current = false;
+      awakeUntil.current = 0;
+      setWakeAwake(false);
+      stopStandby();
+    }
+  }, [stopStandby]);
+
+  const handleWakeTranscript = useCallback(
+    (raw: string, requireWake: boolean) => {
+      const text = raw.trim();
+      if (!text) return;
+      if (!requireWake) {
+        if (session.current && isStopListening(text)) {
+          session.current = false;
+          setHandsFreeEnabled(false);
+          void talk("Okay. Tap me when you need me.");
+        } else {
+          onCommand(text, "voice");
+          again.current = session.current;
+        }
+        return;
+      }
+      const res = parseWakeWord(text, awakeUntil.current);
+      if (!res.matched) return;
+      if (res.sleep || isStopListening(res.command)) {
+        setHandsFreeEnabled(false);
+        companionSay("Okay, pausing hands-free listening.", 2000);
+        return;
+      }
+      if (res.bare) {
+        awakeUntil.current = Date.now() + WAKE_WINDOW_MS;
+        setWakeAwake(true);
+        setCompanionExpression("curious", 10);
+        companionReact("curious");
+        companionSay("I'm listening.", 1800);
+        return;
+      }
+      awakeUntil.current = Date.now() + WAKE_WINDOW_MS;
+      setWakeAwake(true);
+      onCommand(res.command, "voice");
     },
-    [],
+    [onCommand, setHandsFreeEnabled],
   );
 
+  useEffect(() => {
+    if (!wakeAwake) return;
+    const id = setInterval(() => {
+      if (Date.now() >= awakeUntil.current) setWakeAwake(false);
+    }, 500);
+    return () => clearInterval(id);
+  }, [wakeAwake]);
+
   const transcribe = useCallback(
-    async (audio: Blob) => {
+    async (audio: Blob, requireWake = false) => {
       setStage("transcribing");
       try {
         const form = new FormData();
@@ -157,24 +294,25 @@ export function VoiceBar({
           body: form,
         });
         const text = transcript.text.trim();
-        if (session.current && isStopListening(text)) {
+        if (text) handleWakeTranscript(text, requireWake);
+        else if (!requireWake) {
           session.current = false;
-          void talk("Okay. Tap me when you need me.");
-        } else if (text) {
-          onCommand(text, "voice");
-          again.current = session.current;
-        } else {
-          session.current = false;
+          setCompanionExpression("confused", 10);
+          companionReact("confused");
           setError("I didn't hear anything. Try again, or type it.");
         }
       } catch (cause) {
-        session.current = false;
-        setError((cause as Error).message);
+        if (!requireWake) {
+          session.current = false;
+          setCompanionExpression("confused", 10);
+          companionReact("confused");
+          setError((cause as Error).message);
+        }
       } finally {
         setStage("idle");
       }
     },
-    [projectId, onCommand],
+    [projectId, handleWakeTranscript],
   );
 
   /**
@@ -267,7 +405,7 @@ export function VoiceBar({
   }, [release, transcribe]);
 
   // Say each reply out loud, once. Listening pauses meanwhile, so the
-  // companion never hears (and acts on) its own voice.
+  // companion never hears (and acts on) its own voice, then resumes.
   const spokenKey = useRef<number | null>(null);
   useEffect(() => {
     if (!talkBack || !signal || spokenKey.current === signal.key) return;
@@ -280,10 +418,156 @@ export function VoiceBar({
     }
     void (async () => {
       setSpeaking(true);
+      setCompanionTalking(true);
       await talk(line);
+      setCompanionTalking(false);
       setSpeaking(false);
+      window.dispatchEvent(new CustomEvent(RESUME_VOICE_EVENT));
     })();
   }, [signal, talkBack]);
+
+  // Always-on hands-free wake-word loop ("Hey Companion").
+  // Uses Web SpeechRecognition when available (zero-latency continuous wake listening),
+  // or falls back to a continuous MediaRecorder VAD loop (for browsers without SpeechRecognition).
+  useEffect(() => {
+    if (!handsFree || disabled) {
+      stopStandby();
+      return;
+    }
+    if (speaking || stage !== "idle") {
+      stopStandby();
+      return;
+    }
+    if (provider === "elevenlabs" && !noticeAccepted()) return;
+
+    let cancelled = false;
+    const Ctor = speechRecognitionCtor();
+
+    const startSpeechLoop = () => {
+      if (cancelled || !Ctor || !handsFreeRef.current || speakingRef.current || stageRef.current !== "idle") return;
+      stopStandby();
+      const rec = new Ctor();
+      rec.continuous = true;
+      rec.interimResults = false;
+      rec.lang = "en-US";
+      rec.onresult = (event) => {
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const item = event.results[i];
+          if (item.isFinal && item[0]?.transcript) {
+            handleWakeTranscript(item[0].transcript, true);
+          }
+        }
+      };
+      rec.onerror = (event) => {
+        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+          setHandsFreeEnabled(false);
+          setError("Microphone access was blocked. Allow the mic to use hands-free mode.");
+        }
+      };
+      rec.onend = () => {
+        recognition.current = null;
+        if (!cancelled && handsFreeRef.current && !speakingRef.current && stageRef.current === "idle" && !document.hidden) {
+          standbyTimer.current = setTimeout(startSpeechLoop, 250);
+        }
+      };
+      recognition.current = rec;
+      try {
+        rec.start();
+      } catch {
+        standbyTimer.current = setTimeout(startSpeechLoop, 600);
+      }
+    };
+
+    const startVadLoop = async () => {
+      if (cancelled || !handsFreeRef.current || speakingRef.current || stageRef.current !== "idle") return;
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") return;
+      try {
+        const media = standbyStream.current ?? (await navigator.mediaDevices.getUserMedia({ audio: true }));
+        if (cancelled) {
+          media.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        standbyStream.current = media;
+        const type = pickRecordingType((candidate) => MediaRecorder.isTypeSupported(candidate));
+        const active = new MediaRecorder(media, type ? { mimeType: type } : undefined);
+        const localChunks: Blob[] = [];
+        let context: AudioContext | null = null;
+        let timer: ReturnType<typeof setInterval> | null = null;
+        let heard = false;
+
+        active.ondataavailable = (ev) => {
+          if (ev.data.size > 0) localChunks.push(ev.data);
+        };
+        active.onstop = () => {
+          if (timer) clearInterval(timer);
+          void context?.close();
+          const audio = new Blob(localChunks, { type: active.mimeType || type || "audio/webm" });
+          if (!cancelled && heard && audio.size > 0 && !speakingRef.current) {
+            void transcribe(audio, true).finally(() => {
+              if (!cancelled && handsFreeRef.current && !speakingRef.current && stageRef.current === "idle") {
+                standbyTimer.current = setTimeout(() => void startVadLoop(), 180);
+              }
+            });
+          } else if (!cancelled && handsFreeRef.current && !speakingRef.current && stageRef.current === "idle") {
+            standbyTimer.current = setTimeout(() => void startVadLoop(), 250);
+          }
+        };
+
+        try {
+          context = new AudioContext();
+          const analyser = context.createAnalyser();
+          analyser.fftSize = 1024;
+          context.createMediaStreamSource(media).connect(analyser);
+          const samples = new Float32Array(analyser.fftSize);
+          const pause = new PauseDetector({ pauseMs: PAUSE_MS });
+          timer = setInterval(() => {
+            if (cancelled || active.state === "inactive") {
+              if (timer) clearInterval(timer);
+              return;
+            }
+            analyser.getFloatTimeDomainData(samples);
+            let sum = 0;
+            for (const v of samples) sum += v * v;
+            const level = Math.sqrt(sum / samples.length);
+            const res = pause.feed(level, performance.now());
+            if (res === "speaking") heard = true;
+            else if (res === "stop" || res === "nothing") active.stop();
+          }, 50);
+        } catch {
+          return;
+        }
+        active.start(500);
+      } catch (cause) {
+        setHandsFreeEnabled(false);
+        setError(describeMicrophoneError(cause));
+      }
+    };
+
+    const ensureRunning = () => {
+      if (cancelled || document.hidden || !handsFreeRef.current || speakingRef.current || stageRef.current !== "idle") return;
+      if (Ctor) {
+        if (!recognition.current) startSpeechLoop();
+      } else {
+        void startVadLoop();
+      }
+    };
+
+    ensureRunning();
+    const onFocusOrResume = () => {
+      if (!cancelled) standbyTimer.current = setTimeout(ensureRunning, 150);
+    };
+    window.addEventListener("focus", onFocusOrResume);
+    document.addEventListener("visibilitychange", onFocusOrResume);
+    window.addEventListener(RESUME_VOICE_EVENT, onFocusOrResume);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", onFocusOrResume);
+      document.removeEventListener("visibilitychange", onFocusOrResume);
+      window.removeEventListener(RESUME_VOICE_EVENT, onFocusOrResume);
+      stopStandby();
+    };
+  }, [handsFree, disabled, speaking, stage, provider, stopStandby, handleWakeTranscript, setHandsFreeEnabled, transcribe]);
 
   const stop = useCallback(() => {
     const active = recorder.current;
@@ -314,6 +598,7 @@ export function VoiceBar({
 
   const tapMic = () => {
     stopTalking();
+    stopStandby();
     wakeMeter();
     if (stage === "recording") {
       // Your tap ends a hands-free run too.
@@ -323,7 +608,21 @@ export function VoiceBar({
     }
     session.current = handsFree;
     if (provider === "elevenlabs" && !noticeAccepted()) return setStage("notice");
+    setCompanionExpression("curious", 8);
     void start();
+  };
+
+  const toggleHandsFree = () => {
+    if (!handsFree && provider === "elevenlabs" && !noticeAccepted()) {
+      setStage("notice");
+      return;
+    }
+    const next = !handsFree;
+    setHandsFreeEnabled(next);
+    if (next) {
+      setCompanionExpression("curious", 8);
+      companionSay('Hands-free on. Say "Hey Companion" anytime.', 2600);
+    }
   };
 
   const accept = () => {
@@ -334,6 +633,7 @@ export function VoiceBar({
     } catch {
       // Asked again next time.
     }
+    setHandsFreeEnabled(true);
     void start();
   };
 
@@ -547,9 +847,45 @@ export function VoiceBar({
             <span className="cc-tab-name">Type</span>
           </button>
         )}
+        {!open && !talking && (
+          <button
+            type="button"
+            onClick={toggleHandsFree}
+            aria-pressed={handsFree}
+            title={handsFree ? 'Hands-free on — say "Hey Companion"' : "Enable always-on Hey Companion voice mode"}
+            className={`cc-tab !px-2 ${handsFree ? "!text-[var(--comp-strong)]" : ""}`}
+          >
+            <span className="relative inline-flex items-center gap-1 text-[11px] font-semibold">
+              <span
+                aria-hidden
+                className={`h-2 w-2 rounded-full ${handsFree ? (wakeAwake ? "bg-[var(--comp)] animate-pulse" : "bg-emerald-500") : "bg-stone-300"}`}
+              />
+              {handsFree ? (wakeAwake ? "Awake" : "Hey…") : "Always on"}
+            </span>
+          </button>
+        )}
         {open && !wide && typing && !listening && !busy && (
           <button type="button" onClick={stopTyping} aria-label="Close typing" title="Close" className="cc-bar-btn">
             <CloseIcon className="h-5 w-5" />
+          </button>
+        )}
+        {open && !listening && !busy && (
+          <button
+            type="button"
+            onClick={toggleHandsFree}
+            aria-pressed={handsFree}
+            title={handsFree ? 'Hands-free on — say "Hey Companion"' : "Enable always-on Hey Companion voice mode"}
+            className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors ${
+              handsFree
+                ? "border-[var(--comp)] bg-[color-mix(in_srgb,var(--comp)_12%,transparent)] text-[var(--ink)]"
+                : "border-stone-200 text-stone-600 hover:bg-stone-100"
+            }`}
+          >
+            <span
+              aria-hidden
+              className={`h-2 w-2 rounded-full ${handsFree ? (wakeAwake ? "bg-[var(--comp)] animate-pulse" : "bg-emerald-500") : "bg-stone-400"}`}
+            />
+            <span className="hidden sm:inline">{handsFree ? (wakeAwake ? "Listening…" : "Hey Companion") : "Hands-free"}</span>
           </button>
         )}
       </form>

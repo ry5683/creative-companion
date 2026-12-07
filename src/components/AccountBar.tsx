@@ -5,8 +5,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { useHosted } from "@/lib/useHosted";
+import type { ProjectSummary } from "@/lib/types";
 import { AccountIcon, CalendarIcon, CompanionMark, FeedbackIcon, HelpIcon, LearnIcon, RepliesIcon, ResultsIcon, SettingsIcon, SignOutIcon, TimelineIcon, TourIcon } from "./icons";
-import { MainNav } from "./NavTabs";
+import { MainNav, SHOOTS_CHANGED } from "./NavTabs";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { OnPage } from "./OnPage";
 import { HelpDialog } from "./HelpDialog";
@@ -48,6 +49,8 @@ export function AccountBar() {
     addEventListener(TOUR_MENU_EVENT, onTourMenu);
     return () => removeEventListener(TOUR_MENU_EVENT, onTourMenu);
   }, []);
+  const path = usePathname() ?? "/";
+  const [sessions, setSessions] = useState<{ lightroom: boolean; resolve: boolean }>({ lightroom: false, resolve: false });
 
   useEffect(() => {
     api<{ hosted: boolean; email?: string | null }>("/api/auth/me")
@@ -55,6 +58,40 @@ export function AccountBar() {
       .catch(() => setEmail(null))
       .finally(() => setKnown(true));
   }, []);
+
+  useEffect(() => {
+    if (!known || (hosted && !email) || isPublicPage(path)) return;
+    let alive = true;
+    const refresh = () => {
+      api<{ projects: ProjectSummary[] }>("/api/projects")
+        .then(({ projects }) => {
+          if (!alive) return;
+          setSessions({
+            lightroom: projects.some((p) => p.connected && p.source === "lightroom"),
+            resolve: projects.some((p) => p.connected && p.source === "resolve"),
+          });
+        })
+        .catch(() => undefined);
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 25_000);
+    window.addEventListener(SHOOTS_CHANGED, refresh);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      window.removeEventListener(SHOOTS_CHANGED, refresh);
+    };
+  }, [known, hosted, email, path]);
+
+  const anyConnected = sessions.lightroom || sessions.resolve;
+  const connectedLabel =
+    sessions.lightroom && sessions.resolve
+      ? "Lightroom Classic and DaVinci Resolve connected"
+      : sessions.lightroom
+        ? "Lightroom Classic connected"
+        : sessions.resolve
+          ? "DaVinci Resolve connected"
+          : "No active editing session";
 
   async function signOut() {
     try {
@@ -104,7 +141,15 @@ export function AccountBar() {
           )}
           {known && (email || !hosted) && (
             <span data-guide="account" className="contents">
-              <AccountMenu email={email} showOpen={tourMenu} onHelp={() => setHelp(true)} onSignOut={() => void signOut()} />
+              <AccountMenu
+                email={email}
+                showOpen={tourMenu}
+                sessions={sessions}
+                anyConnected={anyConnected}
+                connectedLabel={connectedLabel}
+                onHelp={() => setHelp(true)}
+                onSignOut={() => void signOut()}
+              />
             </span>
           )}
         </div>
@@ -129,7 +174,23 @@ function StatusDot({ state, className = "" }: { state: NonNullable<ConnectionSta
  * means your social accounts are connected; red means one needs
  * connecting again, or none are connected yet. The menu lists each one.
  */
-function AccountMenu({ email, showOpen, onHelp, onSignOut }: { email: string | null; showOpen: boolean; onHelp: () => void; onSignOut: () => void }) {
+function AccountMenu({
+  email,
+  showOpen,
+  sessions,
+  anyConnected,
+  connectedLabel,
+  onHelp,
+  onSignOut,
+}: {
+  email: string | null;
+  showOpen: boolean;
+  sessions: { lightroom: boolean; resolve: boolean };
+  anyConnected: boolean;
+  connectedLabel: string;
+  onHelp: () => void;
+  onSignOut: () => void;
+}) {
   const profile = useProfile();
   const { accounts, state, summary } = useConnections();
   const face = profile.photo ? (
@@ -167,16 +228,51 @@ function AccountMenu({ email, showOpen, onHelp, onSignOut }: { email: string | n
         : [];
   return (
     <Menu
-      label={`Your account${email ? ` (${email})` : ""}${summary ? `. ${summary}` : ""}`}
+      label={`Your account${email ? ` (${email})` : ""}${anyConnected ? `, ${connectedLabel}` : ""}${summary ? `. ${summary}` : ""}`}
       showOpen={showOpen}
       trigger={
         <span className="relative ml-1 block">
           {face}
-          {state && <StatusDot state={state} className="absolute -bottom-0.5 -right-0.5" />}
+          {anyConnected ? (
+            <span
+              title={connectedLabel}
+              aria-label={connectedLabel}
+              className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#d6453d] ring-2 ring-[var(--ground)]"
+            />
+          ) : (
+            state && <StatusDot state={state} className="absolute -bottom-0.5 -right-0.5" />
+          )}
         </span>
       }
+      header={
+        <div className="mb-1 rounded-lg border border-stone-200/80 bg-stone-50/80 px-2.5 py-2">
+          {email && <p className="mb-1.5 truncate text-xs font-medium text-stone-500">{email}</p>}
+          <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[0.07em] text-stone-400">
+            Connected sessions
+          </p>
+          <div className="space-y-1 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 font-medium text-stone-800">
+                <span aria-hidden className={`h-2 w-2 rounded-full ${sessions.lightroom ? "bg-[#d6453d]" : "bg-stone-300"}`} />
+                Lightroom Classic
+              </span>
+              <span className={`font-mono text-[10px] uppercase ${sessions.lightroom ? "font-semibold text-[#d6453d]" : "text-stone-400"}`}>
+                {sessions.lightroom ? "Connected" : "Idle"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 font-medium text-stone-800">
+                <span aria-hidden className={`h-2 w-2 rounded-full ${sessions.resolve ? "bg-[#d6453d]" : "bg-stone-300"}`} />
+                DaVinci Resolve
+              </span>
+              <span className={`font-mono text-[10px] uppercase ${sessions.resolve ? "font-semibold text-[#d6453d]" : "text-stone-400"}`}>
+                {sessions.resolve ? "Connected" : "Idle"}
+              </span>
+            </div>
+          </div>
+        </div>
+      }
       items={[
-        ...(email ? [{ label: email, disabled: true }] : []),
         ...connections,
         { label: "Settings", icon: <SettingsIcon />, href: "/settings", separated: true },
         { label: "Teach me", icon: <LearnIcon />, href: "/learning" },

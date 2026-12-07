@@ -62,6 +62,12 @@ export interface Photo {
   fileName: string;
   originalName: string;
   mimeType: string;
+  /** "video" when this item's original is a video clip (its working file is the video poster frame). */
+  mediaKind?: "image" | "video";
+  /** Duration in seconds for uploaded video clips, when known. */
+  durationSeconds?: number;
+  /** Transcript of spoken audio extracted from an uploaded video, used for TikTok/captions. */
+  videoTranscript?: string;
   /** Optional description written by the photographer. */
   description: string;
   source: ContextSource;

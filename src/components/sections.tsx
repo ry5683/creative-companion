@@ -24,6 +24,8 @@ import { PhoneHandoff } from "./PhoneHandoff";
 import { PostPreview } from "./PostPreview";
 import { SchedulePost } from "./SchedulePost";
 import { CopyCaption, PostToApp, usePhoneShare } from "./PostToApp";
+import { RESUME_VOICE_EVENT } from "./VoiceBar";
+import { isVideoFile, prepareVideoPoster } from "@/lib/videoClient";
 import { useLeavingList, usePresence } from "./usePresence";
 import { Badge, Button, Card, GrowingTextarea, Hint, Seg, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
@@ -54,6 +56,11 @@ interface SectionProps {
 }
 
 const photoUrl = (project: Project, photoId: string) => `/api/projects/${project.id}/photos/${photoId}`;
+/** For sharing/posting: videos use the untouched original clip; photos use the working image for cropping. */
+const shareMediaUrl = (project: Project, photoId: string) => {
+  const item = project.photos.find((p) => p.id === photoId);
+  return item?.mediaKind === "video" ? `${photoUrl(project, photoId)}/original` : photoUrl(project, photoId);
+};
 /** The small on-screen version; the server falls back to the full photo for older uploads. */
 const thumbUrl = (project: Project, photoId: string) => `${photoUrl(project, photoId)}?size=thumb`;
 
@@ -76,12 +83,13 @@ export function PhotosSection({
   async function upload(files: FileList | null) {
     await uploadPhotos(project, actions, files, onError);
     if (input.current) input.current.value = "";
+    window.dispatchEvent(new CustomEvent(RESUME_VOICE_EVENT));
   }
 
   return (
-    <Card guide="photos-card" title="Photos" aside={<Badge tone="neutral">{project.photos.length} of {MAX_PHOTOS}</Badge>}>
+    <Card guide="photos-card" title="Photos & videos" aside={<Badge tone="neutral">{project.photos.length} of {MAX_PHOTOS}</Badge>}>
       <Hint>
-        A few finished photos from across the whole day. Type who&apos;s in each one so I get their names right.
+        Photos or videos from the shoot (all camera &amp; phone formats supported). Type or say who&apos;s in each one so I get their names right.
       </Hint>
       {project.photos.length > 0 && (
         <ul className="cc-rise mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -91,15 +99,22 @@ export function PhotosSection({
               className={`${leaving ? "cc-sink pointer-events-none" : "cc-slide-in"} space-y-2`}
               style={{ animationDelay: leaving ? undefined : `${Math.min(index % 8, 7) * 140}ms` }}
             >
-              {/* Local, user-uploaded images served by this app's own API. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={thumbUrl(project, photo.id)}
-                alt={photo.description || `Photo ${index + 1}: ${photo.originalName}`}
-                loading="lazy"
-                decoding="async"
-                className="aspect-[4/3] w-full rounded-xs object-cover"
-              />
+              <div className="relative">
+                {/* Local, user-uploaded images served by this app's own API. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={thumbUrl(project, photo.id)}
+                  alt={photo.description || `${photo.mediaKind === "video" ? "Video" : "Photo"} ${index + 1}: ${photo.originalName}`}
+                  loading="lazy"
+                  decoding="async"
+                  className="aspect-[4/3] w-full rounded-xs object-cover"
+                />
+                {photo.mediaKind === "video" && (
+                  <span className="absolute left-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
+                    Video{photo.durationSeconds ? ` · ${photo.durationSeconds}s` : ""}
+                  </span>
+                )}
+              </div>
               <input
                 className={inputClass}
                 aria-label={`Description for photo ${index + 1}`}
@@ -152,7 +167,7 @@ export function PhotosSection({
           disabled={remaining <= 0 || actions.busy !== null}
           onClick={() => input.current?.click()}
         >
-          <PhotoStackIcon /> {actions.busy === "upload" ? "Adding photos…" : "Add photos"}
+          <PhotoStackIcon /> {actions.busy === "upload" ? "Adding media…" : "Add photos or videos"}
         </Button>
         <span className="text-sm text-stone-600">
           {remaining <= 0 ? `That's the most a shoot can have (${MAX_PHOTOS}).` : "or drop them anywhere on this page"}
@@ -877,15 +892,15 @@ export function SuggestedDetails({ project, actions }: SectionProps) {
   );
 }
 
-/** The kinds of photo the picker and drag-and-drop take. */
-export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,image/x-adobe-dng,.dng";
+/** The kinds of photo and video the picker and drag-and-drop take. */
+export const PHOTO_ACCEPT =
+  "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,image/x-adobe-dng,.dng,video/*,.mp4,.mov,.qt,.m4v,.webm,.mkv,.avi,.mts,.m2ts,.ts,.mxf,.3gp,.3g2,.wmv,.flv,.mpg,.mpeg,.ogv,.dv,.insv,.lrv,.braw,.r3d";
 
 /**
- * Adds photos to a shoot. Each gets a working copy made in the browser
- * (resized, which also removes location data: this is what the app shows and
- * the AI reads) and a small copy for the screen. The file itself is then
- * kept untouched as the original, sent straight to storage. Used by the
- * picker, the start card and drag-and-drop anywhere on the page.
+ * Adds photos and videos to a shoot. Photos get a resized working copy and
+ * thumbnail; videos get a poster frame + thumbnail (in-browser when playable,
+ * or server-side via ffmpeg) and their full-quality original is kept untouched
+ * in storage, then transcribed/summarized for TikTok & social posts.
  */
 export async function uploadPhotos(
   project: Project,
@@ -893,21 +908,32 @@ export async function uploadPhotos(
   files: FileList | File[] | null,
   onError: (message: string) => void,
 ): Promise<void> {
-  const list = [...(files ?? [])].filter((f) => f.type.startsWith("image/") || /\.(hei[cf]|dng)$/i.test(f.name));
+  const list = [...(files ?? [])].filter(
+    (f) => f.type.startsWith("image/") || /\.(hei[cf]|dng)$/i.test(f.name) || isVideoFile(f),
+  );
   if (list.length === 0) return;
   const remaining = MAX_PHOTOS - project.photos.length;
-  if (remaining <= 0) return onError(`A shoot holds up to ${MAX_PHOTOS} photos.`);
+  if (remaining <= 0) return onError(`A shoot holds up to ${MAX_PHOTOS} items.`);
   if (list.length > remaining) {
-    onError(`Only ${remaining} more ${remaining === 1 ? "photo fits" : "photos fit"}; the rest were skipped.`);
+    onError(`Only ${remaining} more ${remaining === 1 ? "item fits" : "items fit"}; the rest were skipped.`);
   }
   for (const file of list.slice(0, remaining)) {
+    const isVideo = isVideoFile(file);
     await actions.run("upload", async () => {
       const form = new FormData();
-      const resized = await resizeImage(file);
-      form.append("photo", resized, file.name);
-      // A small copy for the screen. If it cannot be made, the full photo is shown instead.
-      const thumb = await resizeImage(resized, THUMB_EDGE, 0.8).catch(() => null);
-      if (thumb && thumb.size <= THUMB_LIMIT) form.append("thumb", thumb, "thumb.jpg");
+      if (isVideo) {
+        const prepared = await prepareVideoPoster(file);
+        form.append("photo", prepared.working, `${file.name}.jpg`);
+        if (prepared.thumb) form.append("thumb", prepared.thumb, "thumb.jpg");
+        form.append("mediaKind", "video");
+        if (prepared.durationSeconds) form.append("durationSeconds", String(prepared.durationSeconds));
+      } else {
+        const resized = await resizeImage(file);
+        form.append("photo", resized, file.name);
+        // A small copy for the screen. If it cannot be made, the full photo is shown instead.
+        const thumb = await resizeImage(resized, THUMB_EDGE, 0.8).catch(() => null);
+        if (thumb && thumb.size <= THUMB_LIMIT) form.append("thumb", thumb, "thumb.jpg");
+      }
       const before = new Set(project.photos.map((p) => p.id));
       const added = await api<{ project: Project }>(`/api/projects/${project.id}/photos`, { method: "POST", body: form });
       project = added.project;
@@ -916,15 +942,23 @@ export async function uploadPhotos(
       try {
         const kept = await keepOriginal(added.project.id, photo.id, file);
         project = kept.project;
+        if (isVideo) {
+          const processed = await api<{ project: Project }>(
+            `/api/projects/${added.project.id}/videos/process`,
+            jsonRequest("POST", { photoId: photo.id }),
+          ).catch(() => kept);
+          project = processed.project;
+          return processed;
+        }
         return kept;
       } catch (error) {
-        // The photo is in; only its full-quality copy is missing. Say so once, plainly.
+        // The poster/photo is in; only its full-quality copy is missing. Say so once, plainly.
         onError(originalProblem(file, error));
         return added;
       }
     });
   }
-  // He has a look at what's in the new photos, quietly (shown next time the shoot opens).
+  // He has a look at what's in the new media, quietly (shown next time the shoot opens).
   void api(`/api/projects/${project.id}/seen`, { method: "POST" }).catch(() => undefined);
 }
 
@@ -1141,7 +1175,6 @@ function CarouselFields({
   platform = "instagram",
   onPlatform,
 }: SectionProps & { part: DeskPart; platform?: Platform; onPlatform?: (platform: Platform) => void }) {
-  const phone = usePhoneShare();
   // Instagram and Facebook can take the post as a story too; the phone asks which.
   const [format, setFormat] = useState<PostFormat>("post");
   const draft = project.carousel;
@@ -1174,9 +1207,8 @@ function CarouselFields({
           />
         </div>
         <CopyCaption text={captionFor(draft, platform)} label={`Copy the ${PLATFORM_RULES[platform].name} caption`} />
-        {/* On a phone, the post goes straight to the app from here. Approving comes first, as with the QR code. */}
-        {phone &&
-          (draft.approved ? (
+        {/* Post straight to the app (with App Store fallback & retry if not installed). */}
+        {draft.approved ? (
             <div data-guide="post-kit" className="space-y-3">
               {STORY_APPS.includes(platform) && (
                 <Seg
@@ -1192,13 +1224,13 @@ function CarouselFields({
               )}
               <PostToApp
                 targets={[{ target: platform, caption: captionFor(draft, platform), as: STORY_APPS.includes(platform) ? format : "post" }]}
-                photos={photoIds.map((id) => ({ url: photoUrl(project, id), focus: focusOf(draft, id) }))}
+                photos={photoIds.map((id) => ({ url: shareMediaUrl(project, id), focus: focusOf(draft, id) }))}
                 ratio={STORY_APPS.includes(platform) && format === "story" ? STORY_RATIO : FRAME_RATIO[frame]}
               />
             </div>
           ) : (
             <Hint>Approve the post, and a button here opens {PLATFORM_RULES[platform].name} with it.</Hint>
-          ))}
+          )}
         {/* Studio: once approved, it can go out on its own at a time picked here. */}
         {draft.approved && (
           <SchedulePost
@@ -1816,7 +1848,6 @@ function ReelFields({ project, actions, part }: SectionProps & { part: DeskPart 
   const draft = project.reel;
   // The reel plays as it will look; the script editor opens on request.
   const [editing, setEditing] = useState(false);
-  const phone = usePhoneShare();
   if (!draft) return null;
   const change = (patch: Partial<ReelContent>, apply: (r: NonNullable<Project["reel"]>) => void) =>
     actions.edit({ reel: patch }, (next) => {
@@ -1835,17 +1866,16 @@ function ReelFields({ project, actions, part }: SectionProps & { part: DeskPart 
           <TikTokBeats project={project} draft={draft} setShots={setShots} author={actions.creatorName ?? ""} />
         </div>
         <CopyCaption text={draft.caption} label="Copy the TikTok caption" />
-        {phone &&
-          (draft.approved ? (
-            // TikTok takes the photos in shot order as a photo post; the sound and text are added in the app.
+        {draft.approved ? (
+            // TikTok takes the media in shot order; the sound and text are added in the app.
             <PostToApp
               targets={[{ target: "tiktok", caption: draft.caption }]}
-              photos={draft.shots.filter((s) => s.photoId && project.photos.some((p) => p.id === s.photoId)).map((s) => ({ url: photoUrl(project, s.photoId!) }))}
+              photos={draft.shots.filter((s) => s.photoId && project.photos.some((p) => p.id === s.photoId)).map((s) => ({ url: shareMediaUrl(project, s.photoId!) }))}
               ratio={null}
             />
           ) : (
-            <Hint>Approve the TikTok, and a button here opens TikTok with its photos.</Hint>
-          ))}
+            <Hint>Approve the TikTok, and a button here opens TikTok with its media.</Hint>
+          )}
       </div>
     );
   }

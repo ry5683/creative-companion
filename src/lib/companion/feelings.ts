@@ -30,8 +30,8 @@ export type FeelingEvent = "nudge" | "drag" | "pet" | "kind" | "harsh" | "approv
 
 export const FEELINGS: readonly Feeling[] = ["grumpy", "hurt", "fond", "proud", "playful"];
 
-/** Minutes for each feeling to fade by half. Fondness lasts longest; playfulness passes quickly. */
-export const HALF_LIFE: Feelings = { grumpy: 20, hurt: 30, fond: 180, proud: 60, playful: 12 };
+/** Minutes for each feeling to fade by half. Grumpiness fades quickly; fondness lasts longest. */
+export const HALF_LIFE: Feelings = { grumpy: 6, hurt: 20, fond: 180, proud: 60, playful: 12 };
 
 const KEY = "cc-feelings";
 /** Fired on window whenever his feelings change. */
@@ -60,12 +60,12 @@ export function apply(f: Feelings, ev: FeelingEvent, recentNudges = 0): Feelings
   switch (ev) {
     case "nudge":
       if (recentNudges === 0) {
-        add("playful", 0.2);
-        add("grumpy", 0.04);
+        add("playful", 0.18);
+        add("grumpy", 0.02);
       } else {
-        add("grumpy", 0.12 + 0.08 * Math.min(recentNudges, 5));
-        add("playful", -0.15);
-        add("fond", -0.03);
+        add("grumpy", 0.07 + 0.05 * Math.min(recentNudges, 5));
+        add("playful", -0.1);
+        add("fond", -0.02);
       }
       break;
     case "drag":
@@ -125,8 +125,13 @@ const LINES: Record<Feeling, [string, string]> = {
 const SOFT: Record<Feeling, string> = { grumpy: "still a little grumpy", hurt: "a bit hurt", fond: "fond of you", proud: "proud", playful: "playful" };
 
 /** What he says when you ask how he's feeling. */
-export function describe(f: Feelings): string {
+export function describe(f: Feelings, expression?: string): string {
   const ranked = FEELINGS.filter((k) => f[k] >= 0.25).sort((a, b) => f[b] - f[a]);
+  if (expression === "confused" && !ranked.length) return "A little confused—say that again?";
+  if (expression === "curious" && !ranked.length) return "Curious! What are we working on?";
+  if (expression === "sad" && !ranked.length) return "A bit down right now.";
+  if (expression === "angry" && !ranked.length) return "A little grumpy, honestly.";
+  if (expression === "happy" && !ranked.length) return "Happy! Loving what we're making.";
   if (!ranked.length) return "Pretty good. Just hanging out with you.";
   const [top, second] = ranked;
   const line = LINES[top][f[top] >= 0.65 ? 1 : 0];

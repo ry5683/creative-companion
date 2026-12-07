@@ -5,13 +5,13 @@ import { feelingTint } from "../src/lib/companion/spirit";
 const calm: Feelings = { grumpy: 0, hurt: 0, fond: 0, proud: 0, playful: 0 };
 
 describe("his longer feelings", () => {
-  it("takes one nudge as play, and a run of them makes him grumpy", () => {
+  it("takes one nudge as play, and repeated violent ones make him grumpy slower", () => {
     let f = apply(calm, "nudge", 0);
     expect(strongest(f)).toBeNull();
     expect(f.playful).toBeGreaterThan(f.grumpy);
-    for (let i = 1; i <= 4; i++) f = apply(f, "nudge", i);
+    for (let i = 1; i <= 5; i++) f = apply(f, "nudge", i);
     expect(strongest(f)).toBe("grumpy");
-    expect(f.grumpy).toBeGreaterThan(0.6);
+    expect(f.grumpy).toBeGreaterThan(0.45);
   });
 
   it("is easy to make up with", () => {
@@ -21,10 +21,10 @@ describe("his longer feelings", () => {
     expect(apply({ ...calm, hurt: 0.8 }, "kind").hurt).toBeLessThan(0.4);
   });
 
-  it("fades on its own, grumpiness faster than fondness", () => {
-    const f = fade({ ...calm, grumpy: 0.8, fond: 0.8 }, 20);
+  it("fades on its own, grumpiness quickly and fondness slowly", () => {
+    const f = fade({ ...calm, grumpy: 0.8, fond: 0.8 }, 6);
     expect(f.grumpy).toBeCloseTo(0.4, 2);
-    expect(f.fond).toBeGreaterThan(0.7);
+    expect(f.fond).toBeGreaterThan(0.75);
     expect(fade({ ...calm, grumpy: 0.8 }, 600).grumpy).toBe(0);
   });
 

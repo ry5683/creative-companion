@@ -13,7 +13,10 @@ import { OUTPUT_KINDS, type NoteTranscription, type OutputKind, type Project } f
 import { BACK, FORWARD } from "./PageMotion";
 import { MAX_PHOTOS, PHOTO_ACCEPT, keepOriginal, originalProblem } from "./sections";
 import { Button, GrowingTextarea, Hint, Seg, inputClass } from "./ui";
+import { RESUME_VOICE_EVENT } from "./VoiceBar";
+import { VoiceCommands } from "./VoiceContext";
 import { VoiceNote } from "./VoiceNote";
+import { isVideoFile, prepareVideoPoster } from "@/lib/videoClient";
 
 /**
  * New shoot, in the browser. The main way in stays exporting from Lightroom
@@ -44,7 +47,9 @@ const CREATOR_KEY = "cc-creator";
 interface Picked {
   key: string;
   file: File;
-  /** What the app shows and the writer reads: resized, location data gone. */
+  mediaKind: "image" | "video";
+  durationSeconds?: number;
+  /** What the app shows and the writer reads: resized (or video poster), location data gone. */
   working: Blob;
   thumb: Blob | null;
   url: string;
@@ -79,6 +84,7 @@ function base64Of(blob: Blob): Promise<string> {
 }
 
 const isPhotoFile = (f: File) => f.type.startsWith("image/") || /\.(hei[cf]|dng)$/i.test(f.name);
+const isMediaFile = (f: File) => isPhotoFile(f) || isVideoFile(f);
 
 export function NewShoot() {
   const router = useRouter();
@@ -150,21 +156,17 @@ export function NewShoot() {
   async function add(files: FileList | File[] | null) {
     if (locked) return;
     const all = [...(files ?? [])];
-    const list = all.filter(isPhotoFile);
+    const list = all.filter(isMediaFile);
     const skipped: string[] = [];
     if (all.length > list.length) {
-      skipped.push(
-        all.some((f) => f.type.startsWith("video/"))
-          ? "Videos can't be added here yet. Add photos: JPEG, PNG, WebP, DNG, or HEIC in Safari."
-          : "Some of those weren't photos. Add JPEG, PNG, WebP, DNG, or HEIC in Safari.",
-      );
+      skipped.push("Some of those weren't supported photos or videos.");
     }
     const room = MAX_PHOTOS - photos.length - opening;
     if (list.length > room) {
       skipped.push(
         room <= 0
-          ? `A shoot holds up to ${MAX_PHOTOS} photos.`
-          : `A shoot holds up to ${MAX_PHOTOS} photos, so only the first ${room} were added.`,
+          ? `A shoot holds up to ${MAX_PHOTOS} items.`
+          : `A shoot holds up to ${MAX_PHOTOS} items, so only the first ${room} were added.`,
       );
     }
     const taking = list.slice(0, Math.max(0, room));
@@ -174,12 +176,30 @@ export function NewShoot() {
     setOpening((n) => n + taking.length);
     for (const file of taking) {
       try {
-        const working = await resizeImage(file);
-        const small = await resizeImage(working, THUMB_EDGE, 0.8).catch(() => null);
-        const thumb = small && small.size <= THUMB_LIMIT ? small : null;
-        const url = URL.createObjectURL(thumb ?? working);
-        urls.current.add(url);
-        setPhotos((list) => [...list, { key: crypto.randomUUID(), file, working, thumb, url }]);
+        if (isVideoFile(file)) {
+          const prepared = await prepareVideoPoster(file);
+          const url = URL.createObjectURL(prepared.thumb ?? prepared.working);
+          urls.current.add(url);
+          setPhotos((prev) => [
+            ...prev,
+            {
+              key: crypto.randomUUID(),
+              file,
+              mediaKind: "video",
+              durationSeconds: prepared.durationSeconds,
+              working: prepared.working,
+              thumb: prepared.thumb,
+              url,
+            },
+          ]);
+        } else {
+          const working = await resizeImage(file);
+          const small = await resizeImage(working, THUMB_EDGE, 0.8).catch(() => null);
+          const thumb = small && small.size <= THUMB_LIMIT ? small : null;
+          const url = URL.createObjectURL(thumb ?? working);
+          urls.current.add(url);
+          setPhotos((prev) => [...prev, { key: crypto.randomUUID(), file, mediaKind: "image", working, thumb, url }]);
+        }
       } catch (cause) {
         setProblems((p) => [...p, (cause as Error).message]);
       } finally {
@@ -356,10 +376,12 @@ export function NewShoot() {
       const shoot = made.current;
       for (const [index, photo] of photos.entries()) {
         if (shoot.added.has(photo.key)) continue;
-        setProgress({ what: "Adding your photos", done: index, of: photos.length });
+        setProgress({ what: "Adding your media", done: index, of: photos.length });
         const form = new FormData();
-        form.append("photo", photo.working, photo.file.name);
+        form.append("photo", photo.working, photo.mediaKind === "video" ? `${photo.file.name}.jpg` : photo.file.name);
         if (photo.thumb) form.append("thumb", photo.thumb, "thumb.jpg");
+        if (photo.mediaKind === "video") form.append("mediaKind", "video");
+        if (photo.durationSeconds) form.append("durationSeconds", String(photo.durationSeconds));
         const before = new Set(shoot.project.photos.map((p) => p.id));
         const { project } = await api<{ project: Project }>(`/api/projects/${shoot.project.id}/photos`, {
           method: "POST",
@@ -371,8 +393,17 @@ export function NewShoot() {
         shoot.added.set(photo.key, added.id);
         try {
           shoot.project = (await keepOriginal(project.id, added.id, photo.file)).project;
+          if (photo.mediaKind === "video") {
+            setProgress({ what: "Processing video & transcript", done: index, of: photos.length });
+            shoot.project = await api<{ project: Project }>(
+              `/api/projects/${project.id}/videos/process`,
+              jsonRequest("POST", { photoId: added.id }),
+            )
+              .then((r) => r.project)
+              .catch(() => shoot.project);
+          }
         } catch (cause) {
-          // The photo is in; only its untouched original is missing.
+          // The photo/poster is in; only its untouched original is missing.
           kept.push(originalProblem(photo.file, cause));
         }
       }
@@ -426,15 +457,63 @@ export function NewShoot() {
   const others = names.list.filter((_, i) => i !== names.at);
   const count = make.filter(canMake).length;
 
+  const onVoiceCommand = (text: string): boolean => {
+    const clean = text.trim().replace(/[.!?]+$/, "");
+    const lower = clean.toLowerCase();
+    if (/^(?:add|choose|upload|pick)\s+(?:photos?|videos?|media|files?)$/i.test(lower)) {
+      picker.current?.click();
+      return true;
+    }
+    const nameMatch = /^(?:name(?: it)?|call it|title(?: it)?)\s+(.+)$/i.exec(clean);
+    if (nameMatch?.[1]) {
+      setName(nameMatch[1].trim().slice(0, 120));
+      return true;
+    }
+    const noteMatch = /^(?:note|add note|say)\s+(.+)$/i.exec(clean);
+    if (noteMatch?.[1]) {
+      const words = noteMatch[1].trim();
+      setNote((prev) => (prev.trim() ? `${prev.trim()} ${words}` : words));
+      return true;
+    }
+    if (/^(?:suggest(?: a)? name|another name)$/i.test(lower)) {
+      if (suggestion) another();
+      else void suggest(false, names.declined);
+      return true;
+    }
+    if (/^(?:use it|use that|pick that)$/i.test(lower) && suggestion) {
+      chooseName(suggestion);
+      return true;
+    }
+    if (/^(?:write|write the drafts?|create shoot|submit|go)$/i.test(lower)) {
+      void write();
+      return true;
+    }
+    return false;
+  };
+
+  useEffect(() => {
+    const el = picker.current;
+    if (!el) return;
+    const onCancel = () => window.dispatchEvent(new CustomEvent(RESUME_VOICE_EVENT));
+    el.addEventListener("cancel", onCancel);
+    return () => el.removeEventListener("cancel", onCancel);
+  }, []);
+
   return (
     <div onDrop={onDrop} onDragOver={onDragOver} onDragLeave={() => setOver(false)}>
+      <VoiceCommands
+        provider={provider}
+        disabled={locked}
+        placeholder='Say: "add photos", "name it Beach Sunset", "write"'
+        onCommand={onVoiceCommand}
+      />
       <Link href="/" transitionTypes={BACK} className="text-sm font-medium text-stone-600 hover:text-stone-900">
         ← Home
       </Link>
       <h1 className="mt-2 text-4xl font-bold leading-[0.95] text-stone-900 sm:text-5xl">New shoot</h1>
       <p className="mt-3 text-stone-600">
-        Add photos and tell him what to make. He writes the drafts in your voice, and nothing posts until you approve
-        it.
+        Add photos or videos and tell him what to make. He writes the drafts in your voice, and nothing posts until you
+        approve it.
       </p>
       {shootsLeft !== null && plan && (
         <p className="mt-2 text-sm text-stone-600">
@@ -464,7 +543,7 @@ export function NewShoot() {
         <section aria-labelledby="ns-photos" data-guide="new-photos" className="glass space-y-4 rounded-2xl p-4 sm:p-5">
           <h2 id="ns-photos" className="flex items-baseline justify-between gap-2 text-base font-semibold text-stone-900">
             <span>
-              Photos <Req />
+              Photos &amp; videos <Req />
             </span>
             {photos.length > 0 && (
               <span className="font-mono text-[11px] font-normal uppercase tracking-[0.06em] text-stone-500">
@@ -481,7 +560,9 @@ export function NewShoot() {
             tabIndex={-1}
             aria-hidden
             onChange={(event) => {
-              void add(event.target.files);
+              void add(event.target.files).finally(() => {
+                window.dispatchEvent(new CustomEvent(RESUME_VOICE_EVENT));
+              });
               event.target.value = "";
             }}
           />
@@ -495,15 +576,15 @@ export function NewShoot() {
           >
             <b className="font-semibold text-stone-900">
               {opening > 0
-                ? `Opening ${opening} ${opening === 1 ? "photo" : "photos"}…`
+                ? `Opening ${opening} ${opening === 1 ? "file" : "files"}…`
                 : photos.length >= MAX_PHOTOS
                   ? "That's the most a shoot holds"
                   : photos.length
-                    ? "Add more photos"
-                    : "Drop photos here, or tap to choose"}
+                    ? "Add more photos or videos"
+                    : "Drop photos or videos here, or tap to choose"}
             </b>
             <span className="text-sm text-stone-600">
-              JPEG, PNG, WebP, DNG, and iPhone photos (HEIC) in Safari. Your originals are kept at full quality.
+              JPEG, PNG, WebP, DNG, HEIC, and videos of any camera or smartphone format. Originals are kept at full quality.
             </span>
           </button>
           {problems.length > 0 && (
@@ -520,9 +601,14 @@ export function NewShoot() {
                   {/* eslint-disable-next-line @next/next/no-img-element -- a local preview made in this browser */}
                   <img
                     src={photo.url}
-                    alt={`Photo ${index + 1}${index === 0 ? ", the cover" : ""}: ${photo.file.name}`}
+                    alt={`${photo.mediaKind === "video" ? "Video" : "Photo"} ${index + 1}${index === 0 ? ", the cover" : ""}: ${photo.file.name}`}
                     className={`aspect-square w-full rounded-lg object-cover ${index === 0 ? "ring-2 ring-[var(--peri)] ring-offset-2 ring-offset-[var(--ground)]" : ""}`}
                   />
+                  {photo.mediaKind === "video" && (
+                    <span className="absolute left-1 top-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
+                      Video{photo.durationSeconds ? ` · ${photo.durationSeconds}s` : ""}
+                    </span>
+                  )}
                   {index === 0 ? (
                     <span className="absolute bottom-1 left-1 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] font-medium text-white">
                       Cover
@@ -796,7 +882,10 @@ export function NewShoot() {
             <div role="status" aria-live="polite" className="space-y-2">
               <p className="text-sm font-medium text-stone-800">
                 {progress.what}
-                {progress.what === "Adding your photos" ? ` (${progress.done + 1} of ${progress.of})` : ""}…
+                {progress.what === "Adding your media" || progress.what === "Processing video & transcript"
+                  ? ` (${progress.done + 1} of ${progress.of})`
+                  : ""}
+                …
               </p>
               <div className="h-1.5 overflow-hidden rounded-full bg-stone-200">
                 <div

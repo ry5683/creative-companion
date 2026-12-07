@@ -19,7 +19,82 @@ import { prefsTouched } from "@/lib/prefsSync";
 
 const now = () => performance.now() / 1000;
 
-const M = { g: 0, gv: 0, gT: 0, gU: 0, gS: -9, burst: -9, at: now() };
+export type ExpressionMood = "neutral" | "happy" | "sad" | "angry" | "confused" | "curious";
+
+const EXPR_KEY = "cc-companion-expression";
+export const EXPR_EVENT = "cc-companion-expression";
+export const TALK_EVENT = "cc-companion-talking";
+
+const M = {
+  g: 0,
+  gv: 0,
+  gT: 0,
+  gU: 0,
+  gS: -9,
+  burst: -9,
+  at: now(),
+  expr: "neutral" as ExpressionMood,
+  exprUntil: 0,
+  talking: false,
+};
+
+function loadExpression(): { mood: ExpressionMood; until: number } {
+  if (typeof window === "undefined") return { mood: "neutral", until: 0 };
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(EXPR_KEY) ?? "null") as { mood?: ExpressionMood; until?: number } | null;
+    if (raw && raw.mood && typeof raw.until === "number" && raw.until > Date.now()) {
+      return { mood: raw.mood, until: raw.until };
+    }
+  } catch {
+    // Ignore storage issues.
+  }
+  return { mood: "neutral", until: 0 };
+}
+
+/**
+ * Sets his current expressive mood (happy, sad, angry, confused, curious) and
+ * persists it so it carries over when he docks into the voice bar square.
+ */
+export function setCompanionExpression(mood: ExpressionMood, durationSec = 18): void {
+  const untilMs = mood === "neutral" ? 0 : Date.now() + durationSec * 1000;
+  M.expr = mood;
+  M.exprUntil = untilMs;
+  if (typeof window !== "undefined") {
+    try {
+      if (mood === "neutral") window.localStorage.removeItem(EXPR_KEY);
+      else window.localStorage.setItem(EXPR_KEY, JSON.stringify({ mood, until: untilMs }));
+    } catch {
+      // Ignore storage issues.
+    }
+    window.dispatchEvent(new CustomEvent(EXPR_EVENT, { detail: mood }));
+  }
+}
+
+/** His active expressive mood right now (persisted across Lively <-> docked bar). */
+export function expressionNow(): ExpressionMood {
+  if (M.expr !== "neutral" && Date.now() < M.exprUntil) return M.expr;
+  if (typeof window !== "undefined") {
+    const saved = loadExpression();
+    M.expr = saved.mood;
+    M.exprUntil = saved.until;
+    if (saved.mood !== "neutral") return saved.mood;
+  }
+  M.expr = "neutral";
+  M.exprUntil = 0;
+  return "neutral";
+}
+
+export function setCompanionTalking(talking: boolean): void {
+  if (M.talking === talking) return;
+  M.talking = talking;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(TALK_EVENT, { detail: talking }));
+  }
+}
+
+export function isCompanionTalking(): boolean {
+  return M.talking;
+}
 
 /**
  * He feels something for `dur` seconds: 1 is joy, -1 is sad. A weaker
@@ -39,9 +114,25 @@ export function feel(v: number, dur = 4, soft = false): void {
 
 /** How a reaction makes him feel. */
 export function feelFor(state: string): void {
-  if (state === "sad") feel(-1, 8);
-  else if (state === "joy" || state === "loop") feel(1, 3.5, true);
-  else if (state === "flip" || state === "nod") feel(0.6, 2.5, true);
+  if (state === "sad") {
+    feel(-1, 8);
+    setCompanionExpression("sad", 18);
+  } else if (state === "joy" || state === "loop" || state === "happy") {
+    feel(1, 3.5, true);
+    setCompanionExpression("happy", 16);
+  } else if (state === "flip" || state === "nod") {
+    feel(0.6, 2.5, true);
+    setCompanionExpression("happy", 10);
+  } else if (state === "confused") {
+    feel(-0.15, 4, true);
+    setCompanionExpression("confused", 12);
+  } else if (state === "curious" || state === "perk" || state === "listen") {
+    feel(0.2, 4, true);
+    setCompanionExpression("curious", 10);
+  } else if (state === "angry") {
+    feel(-0.5, 6, true);
+    setCompanionExpression("angry", 12);
+  }
 }
 
 /** His mood right now, -1.2 to 1.2. */

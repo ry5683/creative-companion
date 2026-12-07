@@ -82,10 +82,20 @@ export function isTouchDevice(): boolean {
 /** iOS Safari refuses a canvas above about 16.7 million pixels. */
 const MAX_PIXELS = 16_000_000;
 
+const VIDEO_EXT_BY_TYPE: Record<string, string> = {
+  "video/quicktime": "mov",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+  "video/x-matroska": "mkv",
+  "video/x-msvideo": "avi",
+  "video/3gpp": "3gp",
+  "video/mp2t": "ts",
+};
+
 /**
- * Downloads a photo and crops it to the post's frame, where the preview
- * shows it. A photo already in that shape, or with no frame asked for, is
- * passed on untouched.
+ * Downloads a photo or video and crops photos to the post's frame, where the
+ * preview shows it. Videos, or photos already in that shape / with no frame
+ * asked for, are passed on untouched.
  */
 export async function framedFile(
   url: string,
@@ -94,9 +104,13 @@ export async function framedFile(
   focus: PhotoFocus = CENTER,
 ): Promise<File> {
   const response = await fetch(url);
-  if (!response.ok) throw new Error("Couldn't get a photo.");
+  if (!response.ok) throw new Error("Couldn't get a file.");
   const blob = await response.blob();
   const type = blob.type || "image/jpeg";
+  if (type.startsWith("video/")) {
+    const ext = VIDEO_EXT_BY_TYPE[type] ?? "mp4";
+    return new File([blob], `${name}.${ext}`, { type });
+  }
   const ext = type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg";
   const untouched = () => new File([blob], `${name}.${ext}`, { type });
   if (ratio === null || typeof createImageBitmap !== "function") return untouched();
@@ -124,6 +138,70 @@ export async function framedFile(
   } finally {
     bitmap.close();
   }
+}
+
+/**
+ * Attempts to launch a native app via its deep link. If the browser stays
+ * visible and focused after `timeoutMs` (meaning the app isn't installed or
+ * couldn't open), opens the store page automatically and notifies `onMissing`
+ * so the user can install it and retry the post.
+ */
+export function openNativeAppWithFallback({
+  nativeUrl,
+  storeUrl,
+  onOpened,
+  onMissing,
+  timeoutMs = 1400,
+}: {
+  nativeUrl: string;
+  storeUrl: string;
+  onOpened: () => void;
+  onMissing: () => void;
+  timeoutMs?: number;
+}): () => void {
+  let settled = false;
+  const finish = (opened: boolean) => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", onLeave);
+    window.removeEventListener("pagehide", onLeave);
+    window.removeEventListener("blur", onLeave);
+    if (opened) {
+      onOpened();
+    } else {
+      onMissing();
+      if (isTouchDevice()) {
+        window.location.assign(storeUrl);
+      } else {
+        window.open(storeUrl, "_blank", "noopener,noreferrer");
+      }
+    }
+  };
+  const onLeave = () => {
+    if (document.hidden || !document.hasFocus()) finish(true);
+  };
+  document.addEventListener("visibilitychange", onLeave);
+  window.addEventListener("pagehide", onLeave);
+  window.addEventListener("blur", onLeave);
+
+  const timer = window.setTimeout(() => {
+    if (document.hidden || !document.hasFocus()) finish(true);
+    else finish(false);
+  }, timeoutMs);
+
+  try {
+    window.location.assign(nativeUrl);
+  } catch {
+    finish(false);
+  }
+  return () => {
+    settled = true;
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", onLeave);
+    window.removeEventListener("pagehide", onLeave);
+    window.removeEventListener("blur", onLeave);
+  };
 }
 
 /** Prepares all of a post's photos, one at a time so a phone never holds two big canvases at once. */

@@ -21,6 +21,9 @@ export const POST = handle(async (request: Request, { params }: Context) => {
   const thumb = form.get("thumb");
   // Sent by the Lightroom plugin, so the same photo is never added twice.
   const lrId = form.get("lrId");
+  const mediaKind = form.get("mediaKind") === "video" ? "video" : undefined;
+  const rawDuration = Number(form.get("durationSeconds"));
+  const durationSeconds = Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : undefined;
   const project = await addPhoto(
     id,
     {
@@ -30,6 +33,7 @@ export const POST = handle(async (request: Request, { params }: Context) => {
     },
     thumb instanceof File ? { bytes: Buffer.from(await thumb.arrayBuffer()), mimeType: thumb.type } : undefined,
     typeof lrId === "string" && lrId ? lrId : undefined,
+    mediaKind || durationSeconds ? { mediaKind, durationSeconds } : undefined,
   );
   return Response.json({ project }, { status: 201 });
 });

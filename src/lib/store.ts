@@ -170,6 +170,7 @@ export async function addPhoto(
   thumb?: { bytes: Buffer; mimeType: string },
   /** Lightroom's id for the photo: a second upload of the same photo is ignored. */
   lrId?: string,
+  meta?: { mediaKind?: "image" | "video"; durationSeconds?: number; videoTranscript?: string },
 ): Promise<Project> {
   const extension = EXTENSIONS[file.mimeType];
   if (!extension) throw badRequest("Photos must be JPEG, PNG or WebP.");
@@ -205,6 +206,11 @@ export async function addPhoto(
       description: "",
       source: "manual",
       addedAt: new Date().toISOString(),
+      ...(meta?.mediaKind ? { mediaKind: meta.mediaKind } : {}),
+      ...(typeof meta?.durationSeconds === "number" && Number.isFinite(meta.durationSeconds)
+        ? { durationSeconds: Math.round(meta.durationSeconds) }
+        : {}),
+      ...(meta?.videoTranscript ? { videoTranscript: meta.videoTranscript.slice(0, 8000) } : {}),
       ...(thumb ? { hasThumb: true } : {}),
       ...(lrId ? { lrId } : {}),
     };
@@ -304,7 +310,7 @@ async function photoOf(projectId: string, photoId: string): Promise<Photo> {
 }
 
 /**
- * Starts keeping a photo's original: says where the browser should send it.
+ * Starts keeping a photo or video's original: says where the browser should send it.
  * Nothing is recorded until finishOriginal() finds it there.
  */
 export async function startOriginal(
@@ -314,8 +320,8 @@ export async function startOriginal(
 ): Promise<{ target: UploadTarget; mimeType: string }> {
   const name = typeof file.name === "string" ? file.name : "";
   const mimeType = originalType(name, typeof file.type === "string" ? file.type : "");
-  if (!mimeType || mimeType.startsWith("video/")) {
-    throw badRequest("Originals can be JPEG, PNG, WebP, HEIC or DNG photos.");
+  if (!mimeType) {
+    throw badRequest("Originals can be photos (JPEG, PNG, WebP, HEIC, DNG) or camera/phone videos.");
   }
   checkDeclaredSize(file.size, MAX_ORIGINAL_BYTES);
   await photoOf(projectId, photoId);
@@ -330,11 +336,11 @@ export async function finishOriginal(
   file: { name: unknown; type: unknown },
 ): Promise<Project> {
   const name = typeof file.name === "string" ? file.name : "";
-  const mimeType = typeof file.type === "string" && ORIGINAL_TYPES[file.type] ? file.type : null;
-  if (!mimeType || mimeType.startsWith("video/")) throw badRequest("That kind of file can't be kept.");
+  const mimeType = originalType(name, typeof file.type === "string" ? file.type : "");
+  if (!mimeType) throw badRequest("That kind of file can't be kept.");
   const key = originalKey(projectId, photoId, mimeType);
   const bytes = await getStorage().blobSize(key);
-  if (bytes === null || bytes === 0) throw badRequest("The original didn't arrive. Try adding the photo again.");
+  if (bytes === null || bytes === 0) throw badRequest("The original didn't arrive. Try adding the file again.");
   let stale = null as string | null;
   let gone = false;
   const project = await updateProject(projectId, async (project) => {
@@ -345,6 +351,7 @@ export async function finishOriginal(
     }
     if (photo.original && photo.original.mimeType !== mimeType) stale = originalKey(projectId, photoId, photo.original.mimeType);
     photo.original = { mimeType, bytes, name: path.basename(name || photo.originalName).slice(0, 200) };
+    if (mimeType.startsWith("video/") || mimeType === "application/mxf") photo.mediaKind = "video";
   }).catch(async (error: unknown) => {
     // The photo was removed while its original was on the way: don't leave the file behind.
     if (gone) await getStorage().remove(key);
@@ -352,6 +359,40 @@ export async function finishOriginal(
   });
   if (stale) await getStorage().remove(stale);
   return project;
+}
+
+/** Updates a video's extracted poster, thumbnail, duration, and transcript after server processing. */
+export async function updateVideoMedia(
+  projectId: string,
+  photoId: string,
+  update: {
+    poster?: Buffer;
+    thumb?: Buffer;
+    durationSeconds?: number;
+    transcript?: string;
+  },
+): Promise<Project> {
+  const project = await getProject(projectId);
+  const photo = project.photos.find((p) => p.id === photoId);
+  if (!photo) throw notFound("Photo");
+  if (update.poster && update.poster.length > 0 && update.poster.length <= MAX_PHOTO_BYTES) {
+    await getStorage().writeBlob(photoKey(projectId, photo), update.poster, "image/jpeg");
+  }
+  if (update.thumb && update.thumb.length > 0 && update.thumb.length <= MAX_THUMB_BYTES) {
+    await getStorage().writeBlob(thumbKey(projectId, photoId), update.thumb, "image/jpeg");
+  }
+  return updateProject(projectId, (p) => {
+    const target = p.photos.find((item) => item.id === photoId);
+    if (!target) return;
+    target.mediaKind = "video";
+    if (update.thumb) target.hasThumb = true;
+    if (typeof update.durationSeconds === "number" && Number.isFinite(update.durationSeconds)) {
+      target.durationSeconds = Math.round(update.durationSeconds);
+    }
+    if (update.transcript && update.transcript.trim()) {
+      target.videoTranscript = update.transcript.trim().slice(0, 8000);
+    }
+  });
 }
 
 /**

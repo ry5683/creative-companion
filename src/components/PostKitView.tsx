@@ -38,7 +38,11 @@ async function loadKit(k: string | null, t: string | null, project: string | nul
     const ids = (p.carousel?.slides ?? [])
       .map((s) => s.photoId)
       .filter((id): id is string => !!id && p.photos.some((photo) => photo.id === id));
-    const photos = ids.map((id) => `/api/projects/${p.id}/photos/${id}`);
+    const mediaUrl = (id: string) => {
+      const item = p.photos.find((ph) => ph.id === id);
+      return item?.mediaKind === "video" ? `/api/projects/${p.id}/photos/${id}/original` : `/api/projects/${p.id}/photos/${id}`;
+    };
+    const photos = ids.map(mediaUrl);
     const kit: PostKit = {
       v: 1,
       name: p.name,
@@ -48,7 +52,7 @@ async function loadKit(k: string | null, t: string | null, project: string | nul
       expiresAt: "",
       ...kitFraming(p, ids),
       ...(await kitExtras(p, async (photoId) =>
-        p.photos.some((ph) => ph.id === photoId) ? `/api/projects/${p.id}/photos/${photoId}` : null,
+        p.photos.some((ph) => ph.id === photoId) ? mediaUrl(photoId) : null,
       )),
     };
     return { state: "ready", kit };

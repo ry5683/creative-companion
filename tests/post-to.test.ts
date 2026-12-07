@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { destinationId, destinationName, destinationsFor, inAppSteps, phoneKind, readDestination, storeLinks } from "@/lib/postTo";
+import { destinationId, destinationName, destinationsFor, inAppSteps, nativeOpenUrl, phoneKind, primaryStoreLink, readDestination, storeLinks } from "@/lib/postTo";
 
 describe("destinations", () => {
   it("round-trips through a link, story and all", () => {
@@ -53,5 +53,18 @@ describe("getting the app", () => {
       { store: "Google Play", url: "https://play.google.com/store/apps/details?id=com.zhiliaoapp.musically" },
     ]);
     expect(storeLinks("threads", "other").map((l) => l.store)).toEqual(["App Store", "Google Play"]);
+    expect(primaryStoreLink("instagram", IPHONE).store).toBe("App Store");
+    expect(primaryStoreLink("instagram", ANDROID).store).toBe("Google Play");
+  });
+
+  it("builds native deep links for each social app", () => {
+    expect(nativeOpenUrl({ app: "instagram", as: "post" })).toBe("instagram://camera");
+    expect(nativeOpenUrl({ app: "instagram", as: "story" })).toBe("instagram-stories://share");
+    expect(nativeOpenUrl({ app: "tiktok", as: "post" })).toBe("tiktok://");
+    expect(nativeOpenUrl({ app: "facebook", as: "post" })).toBe("fb://composer");
+    expect(nativeOpenUrl({ app: "x", as: "post" }, "Hello world")).toContain("twitter://post?message=Hello%20world");
+    expect(nativeOpenUrl({ app: "bluesky", as: "post" }, "Hi")).toContain("bluesky://intent/compose?text=Hi");
+    expect(nativeOpenUrl({ app: "linkedin", as: "post" })).toBe("linkedin://shareArticle");
+    expect(nativeOpenUrl({ app: "threads", as: "post" })).toBe("barcelona://create");
   });
 });

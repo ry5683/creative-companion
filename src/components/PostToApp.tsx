@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { PLATFORM_RULES } from "@/lib/platforms";
-import { STORY_MAX_PHOTOS, destinationName, inAppSteps, phoneKind, storeLinks, type PostFormat } from "@/lib/postTo";
+import { STORY_MAX_PHOTOS, destinationName, inAppSteps, nativeOpenUrl, phoneKind, primaryStoreLink, storeLinks, type PostFormat } from "@/lib/postTo";
 import {
   TARGET_NAMES,
   canShareFiles,
@@ -10,6 +10,7 @@ import {
   isTouchDevice,
   framedFiles,
   maxPhotosFor,
+  openNativeAppWithFallback,
   wordsOnlyLink,
   type ShareTarget,
 } from "@/lib/shareToApp";
@@ -46,10 +47,15 @@ export function PostToApp({
     key: string;
     copied: boolean;
     shared: boolean;
+    openedApp: boolean;
   } | null>(null);
+  const [openingId, setOpeningId] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  /** The app the photographer may not have: the share sheet was closed without it, or they said so. */
+  /** The app the photographer may not have: native deep link timed out, share sheet cancelled, or they said so. */
   const [missing, setMissing] = useState<string | null>(null);
+  const cancelFallback = useRef<(() => void) | null>(null);
+  useEffect(() => () => cancelFallback.current?.(), []);
+
   const prepared: Prepared =
     photos.length === 0 ? { state: "ready", files: [], shareable: false } : made?.key === key ? made.value : { state: "loading" };
 
@@ -71,33 +77,74 @@ export function PostToApp({
     };
   }, [key]);
 
+  /**
+   * Primary action: copies the caption, attempts to open the native social
+   * app via deep link, and automatically falls back to the App Store / Play
+   * Store if the app doesn't open so the user can install it and retry.
+   */
   const post = (target: ShareTarget, caption: string, as: PostFormat) => {
     if (prepared.state !== "ready") return;
+    const id = `${target}:${as}`;
     setProblem(null);
     setMissing(null);
-    // Both start inside the tap, with nothing awaited between: the copy is synchronous.
+    setOpeningId(id);
+    cancelFallback.current?.();
+    const copying = caption.trim() ? copyNow(caption) : Promise.resolve(true);
+    const nativeUrl = nativeOpenUrl({ app: target, as }, caption);
+    const store = primaryStoreLink(target, navigator.userAgent, navigator.maxTouchPoints);
+    cancelFallback.current = openNativeAppWithFallback({
+      nativeUrl,
+      storeUrl: store.url,
+      onOpened: () => {
+        setOpeningId(null);
+        void copying.then((copied) => setDone({ key: id, copied, shared: false, openedApp: true }));
+      },
+      onMissing: () => {
+        setOpeningId(null);
+        setMissing(id);
+        void copying.then((copied) => setDone({ key: id, copied, shared: false, openedApp: false }));
+      },
+    });
+  };
+
+  /** Secondary share-sheet handoff when the browser can hand cropped files directly to OS share sheet. */
+  const shareFiles = (target: ShareTarget, caption: string, as: PostFormat) => {
+    if (prepared.state !== "ready") return;
+    const id = `${target}:${as}`;
+    setProblem(null);
+    setMissing(null);
     const copying = caption.trim() ? copyNow(caption) : Promise.resolve(true);
     const files = prepared.files.slice(0, as === "story" ? STORY_MAX_PHOTOS : maxPhotosFor(target));
     if (!prepared.shareable || files.length === 0) {
-      void copying.then((copied) => setDone({ key: `${target}:${as}`, copied, shared: false }));
+      void copying.then((copied) => setDone({ key: id, copied, shared: false, openedApp: false }));
       return;
     }
     const sharing = navigator.share({ files });
-    void copying.then((copied) => setDone({ key: `${target}:${as}`, copied, shared: false }));
+    void copying.then((copied) => setDone({ key: id, copied, shared: false, openedApp: false }));
     sharing
-      .then(() => copying.then((copied) => setDone({ key: `${target}:${as}`, copied, shared: true })))
+      .then(() => copying.then((copied) => setDone({ key: id, copied, shared: true, openedApp: true })))
       .catch((error: Error) => {
-        // Closed without picking: often because the app isn't on this phone, so offer to get it.
         if (error.name === "AbortError") {
-          setMissing(`${target}:${as}`);
+          setMissing(id);
           return;
         }
         setProblem(
           error.name === "NotAllowedError"
             ? "Your phone wanted a second tap. Tap the button again."
-            : "Sharing didn't work here. Press and hold each photo to save it, then post from the app.",
+            : "Sharing didn't work here. Save each file first, then post from the app.",
         );
       });
+  };
+
+  const downloadMedia = (files: File[]) => {
+    for (const file of files) {
+      const url = URL.createObjectURL(file);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = file.name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    }
   };
 
   return (
@@ -112,21 +159,39 @@ export function PostToApp({
         const words = wordsOnlyLink(target, caption);
         const id = `${target}:${as}`;
         const isDone = done?.key === id;
+        const isOpening = openingId === id;
+        const filesForTarget = prepared.state === "ready" ? prepared.files.slice(0, max) : [];
         return (
-          <div key={`${target}:${as}`} className="space-y-1.5">
+          <div key={id} className="space-y-1.5">
             <Button
               variant="primary"
               size="lg"
               className="min-h-12 w-full justify-center text-base"
-              disabled={prepared.state !== "ready"}
+              disabled={prepared.state !== "ready" || isOpening}
               onClick={() => post(target, caption, as)}
             >
               <BrandMark brand={target} className="h-5 w-5" />
-              {prepared.state === "loading" ? "Getting your photos ready…" : `Post to ${destinationName(destination)}`}
+              {prepared.state === "loading"
+                ? "Getting your media ready…"
+                : isOpening
+                  ? `Opening ${name}…`
+                  : `Post to ${destinationName(destination)}`}
             </Button>
+            {prepared.state === "ready" && filesForTarget.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {prepared.shareable && (
+                  <Button variant="secondary" size="sm" onClick={() => shareFiles(target, caption, as)}>
+                    Share media via Share Sheet
+                  </Button>
+                )}
+                <Button variant="quiet" size="sm" onClick={() => downloadMedia(filesForTarget)}>
+                  Save media ({filesForTarget.length})
+                </Button>
+              </div>
+            )}
             {count > max && (
               <p className="text-xs text-stone-600">
-                {as === "story" ? `A story takes ${max} photos at a time` : `${name} takes ${max} photos`}, so the first {max} go.
+                {as === "story" ? `A story takes ${max} items at a time` : `${name} takes ${max} items`}, so the first {max} go.
               </p>
             )}
             {tooLong && (
@@ -143,7 +208,11 @@ export function PostToApp({
                       ? "Words copied. "
                       : "Caption copied. "
                     : "Couldn't copy the caption, so copy it by hand. "}
-                  {done.shared ? `In ${name}, paste it and post.` : inAppSteps(destination)}
+                  {done.shared
+                    ? `In ${name}, paste it and post.`
+                    : done.openedApp
+                      ? `Opened ${name} with your caption copied—paste and attach your media.`
+                      : inAppSteps(destination)}
                 </span>
               </p>
             )}
@@ -153,15 +222,19 @@ export function PostToApp({
               </Button>
             )}
             {missing === id ? (
-              <GetTheApp app={target} button={`Post to ${destinationName(destination)}`} />
+              <GetTheApp
+                app={target}
+                button={`Post to ${destinationName(destination)}`}
+                onRetry={() => post(target, caption, as)}
+              />
             ) : (
               isDone && (
                 <button
                   type="button"
                   className="inline-flex min-h-10 items-center text-sm text-[var(--ink-muted)] underline underline-offset-4 hover:text-[var(--ink)]"
-                  onClick={() => setMissing(`${target}:${as}`)}
+                  onClick={() => setMissing(id)}
                 >
-                  {name} isn&apos;t on this phone?
+                  {name} isn&apos;t installed?
                 </button>
               )
             )}
@@ -172,24 +245,19 @@ export function PostToApp({
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Or open {name} with just the words
+                Or open {name} on the web
               </a>
             )}
           </div>
         );
       })}
-      {prepared.state === "ready" && !prepared.shareable && photos.length > 0 && (
-        <p className="text-sm text-stone-600">
-          This browser can&apos;t hand photos to apps. The button copies the caption; save the photos by pressing and holding each one.
-        </p>
-      )}
-      {prepared.state === "failed" && <p className="text-sm text-red-700">Couldn&apos;t get the photos ready. Reload to try again.</p>}
+      {prepared.state === "failed" && <p className="text-sm text-red-700">Couldn&apos;t get the media ready. Reload to try again.</p>}
       {problem && (
         <p className="cc-rise text-sm text-stone-700" role="status">
           {problem}
         </p>
       )}
-      {prepared.state === "ready" && prepared.shareable && !done && targets[0] && (
+      {prepared.state === "ready" && !done && targets[0] && (
         <p className="text-xs text-stone-500">
           {inAppSteps({
             app: targets[0].target,
@@ -202,17 +270,16 @@ export function PostToApp({
 }
 
 /**
- * For a phone without the app: its store page, then the same Post button
- * again once it is installed. The page stays as it was, so nothing is lost
- * on the trip to the store.
+ * For a device without the app: opens its store page automatically, then offers
+ * a one-tap Retry once it is installed. The page stays as it was, so nothing is lost.
  */
-function GetTheApp({ app, button }: { app: ShareTarget; button: string }) {
+function GetTheApp({ app, button, onRetry }: { app: ShareTarget; button: string; onRetry: () => void }) {
   const name = TARGET_NAMES[app];
   const [away, setAway] = useState(false);
   const links = storeLinks(app, phoneKind(navigator.userAgent, navigator.maxTouchPoints));
   useEffect(() => {
     if (!away) return;
-    // Back from the store: the post button above is ready to go again.
+    // Back from the store: ready to retry right away.
     const onBack = () => {
       if (document.visibilityState === "visible") setAway(false);
     };
@@ -220,10 +287,10 @@ function GetTheApp({ app, button }: { app: ShareTarget; button: string }) {
     return () => document.removeEventListener("visibilitychange", onBack);
   }, [away]);
   return (
-    <div className="cc-rise space-y-2 rounded-xl border border-stone-200 bg-surface p-3 text-sm text-stone-700" role="status">
+    <div className="cc-rise space-y-2.5 rounded-xl border border-stone-200 bg-surface p-3 text-sm text-stone-700" role="status">
       <p>
-        Didn&apos;t see {name} in the list? It may not be on this phone yet. Get it, sign in, then come back here and tap <b>{button}</b>{" "}
-        again. Your photos and words stay ready.
+        {name} didn&apos;t open—it may not be installed on this device. Install it from the store below, sign in, and tap{" "}
+        <b>Retry post</b>. Your media and caption stay ready.
       </p>
       <div className="flex flex-wrap gap-2">
         {links.map(({ store, url }) => (
@@ -236,9 +303,12 @@ function GetTheApp({ app, button }: { app: ShareTarget; button: string }) {
             onClick={() => setAway(true)}
           >
             <BrandMark brand={app} className="h-4 w-4" />{" "}
-            {store === "App Store" ? `Get ${name} from the App Store` : `Get ${name} on Google Play`}
+            {store === "App Store" ? `Open ${name} in App Store` : `Get ${name} on Google Play`}
           </a>
         ))}
+        <Button variant="primary" onClick={onRetry}>
+          Retry {button}
+        </Button>
       </div>
     </div>
   );

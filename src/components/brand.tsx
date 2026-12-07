@@ -81,12 +81,14 @@ export function Menu({
   label,
   items,
   trigger,
+  header,
   align = "right",
   showOpen = false,
 }: {
   label: string;
   items: MenuItem[];
   trigger?: ReactNode;
+  header?: ReactNode;
   align?: "left" | "right";
   showOpen?: boolean;
 }) {
@@ -159,6 +161,7 @@ export function Menu({
             align === "right" ? "right-0" : "left-0"
           }`}
         >
+          {header}
           {items.map((item, index) => (
             <div key={item.label}>
               {/* A separator only ever goes between items, never above the first. */}
