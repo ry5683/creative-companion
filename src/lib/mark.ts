@@ -94,3 +94,21 @@ export function markSvg({ you, companion, idea, ground, scale = 1, groundGradien
     : pair;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${defs}${body}</svg>`;
 }
+
+/**
+ * A small microphone drawn on your square while it sits still in its box, so
+ * people can tell the square is the button to talk. (cx, cy) is its center
+ * and size its height, in the drawing's own units. Never shown mid-animation.
+ */
+export function micGlyph(cx: number, cy: number, size: number): string {
+  const k = size / 24;
+  const at = (n: number) => n.toFixed(2);
+  return (
+    `<g class="cc-mic-glyph" transform="translate(${at(cx - size / 2)} ${at(cy - size / 2)}) scale(${k.toFixed(4)})" ` +
+    `fill="none" stroke="var(--on-you, #191816)" stroke-opacity="0.78" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">` +
+    `<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></g>`
+  );
+}
+
+/** Where the microphone sits on your square in the full mark: the part of it his square doesn't cover. */
+export const MIC_ON_MARK = { x: 26.5, y: 74.5, size: 25 } as const;

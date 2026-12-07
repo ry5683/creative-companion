@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
+import { MIC_ON_MARK, micGlyph } from "@/lib/mark";
 import { HELD_STATES, eyeColorFor, faceFrame, type CompanionState } from "@/lib/companion/face";
 import {
   companionSay,
@@ -117,9 +118,12 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
         L.state = held();
         L.t0 = t;
       }
-      if (frame.svg !== drawn) {
-        drawn = frame.svg;
-        el.innerHTML = frame.svg;
+      // Resting in its box (not acting, listening, thinking, closing or opening): the mic shows on your square.
+      const resting = L.state === "rest" && L.closing == null && L.opening == null;
+      const svg = resting ? frame.svg + micGlyph(MIC_ON_MARK.x, MIC_ON_MARK.y, MIC_ON_MARK.size) : frame.svg;
+      if (svg !== drawn) {
+        drawn = svg;
+        el.innerHTML = svg;
       }
       const fx = g > 0.05 ? `drop-shadow(0 0 ${(10 * g).toFixed(1)}px var(--comp))` : g < -0.05 ? `saturate(${(1 + 0.6 * g).toFixed(2)}) brightness(${(1 + 0.18 * g).toFixed(2)})` : "";
       if (fx !== filter) {
