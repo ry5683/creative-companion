@@ -12,6 +12,7 @@
 import { IDEA_K, PAIR_D, SQUARE, SQUARE_R, MOAT } from "../mark";
 import type { Feelings } from "./feelings";
 import type { ExpressionMood } from "./mood";
+import { browsSvg, eyesSvg, lookFor } from "./eyes";
 
 /** What he's doing. Every state but rest, listen and think ends by itself. */
 export type CompanionState =
@@ -33,7 +34,8 @@ export type CompanionState =
 /** States that last until something else replaces them. */
 export const HELD_STATES: readonly CompanionState[] = ["rest", "listen", "think"];
 
-export type EyeKind = "open" | "closed" | "happy" | "squint" | "wide" | "confused" | "angry";
+export type { EyeKind } from "./eyes";
+export { eyesSvg } from "./eyes";
 
 export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -60,119 +62,6 @@ export function resolveExpression(
   if (mood > 0.45) return "happy";
   if (mood < -0.35) return "sad";
   return "neutral";
-}
-
-/**
- * Shared eyebrows & blush for longer feelings + happy/sad/angry/confused/curious expressions.
- * Works identically in Lively mode and when docked in the voice bar.
- */
-export function feelingMarks(
-  fe: Feelings | undefined,
-  ex: number,
-  ey: number,
-  spread: number,
-  sc: number,
-  ink: string,
-  expression: ExpressionMood = "neutral",
-): string {
-  let s = "";
-  const sw = f(sc * 0.048);
-  const y = ey - sc * 0.145;
-  const w = sc * 0.085;
-  const brow = (k: number, dir: number) => {
-    const a = clamp((k - 0.2) / 0.5);
-    if (a <= 0) return "";
-    const tilt = dir * sc * 0.058 * (0.5 + 0.5 * a);
-    return [-1, 1]
-      .map((q) => {
-        const inner = ex + q * (spread - w);
-        const outer = ex + q * (spread + w);
-        return `<path d="M${f(outer)} ${f(y - tilt / 2)}L${f(inner)} ${f(y + tilt / 2)}" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round" opacity="${f(a)}"/>`;
-      })
-      .join("");
-  };
-
-  if (expression === "confused") {
-    // Left brow arched high in questioning surprise, right brow flat/low.
-    s += `<path d="M${f(ex - spread - w)} ${f(y - sc * 0.02)}Q${f(ex - spread)} ${f(y - sc * 0.11)} ${f(ex - spread + w)} ${f(y - sc * 0.03)}" stroke="${ink}" stroke-width="${sw}" fill="none" stroke-linecap="round"/>`;
-    s += `<path d="M${f(ex + spread - w)} ${f(y + sc * 0.025)}L${f(ex + spread + w)} ${f(y + sc * 0.005)}" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round"/>`;
-  } else if (expression === "curious") {
-    // Both brows lifted in high inquisitive arches.
-    s += [-1, 1]
-      .map(
-        (q) =>
-          `<path d="M${f(ex + q * spread - w)} ${f(y - sc * 0.015)}Q${f(ex + q * spread)} ${f(y - sc * 0.095)} ${f(ex + q * spread + w)} ${f(y - sc * 0.015)}" stroke="${ink}" stroke-width="${sw}" fill="none" stroke-linecap="round" opacity="0.9"/>`,
-      )
-      .join("");
-  } else if (expression === "happy") {
-    // Gentle cheerful curved brows.
-    s += [-1, 1]
-      .map(
-        (q) =>
-          `<path d="M${f(ex + q * spread - w * 0.9)} ${f(y)}Q${f(ex + q * spread)} ${f(y - sc * 0.065)} ${f(ex + q * spread + w * 0.9)} ${f(y)}" stroke="${ink}" stroke-width="${f(sc * 0.04)}" fill="none" stroke-linecap="round" opacity="0.75"/>`,
-      )
-      .join("");
-  } else if (fe) {
-    if (fe.grumpy >= fe.hurt) s += brow(Math.max(fe.grumpy, expression === "angry" ? 0.75 : 0), 1);
-    else s += brow(Math.max(fe.hurt, expression === "sad" ? 0.75 : 0), -1);
-  } else if (expression === "angry") {
-    s += brow(0.75, 1);
-  } else if (expression === "sad") {
-    s += brow(0.75, -1);
-  }
-
-  if (fe) {
-    const blush = clamp((fe.fond - 0.2) / 0.5) * 0.55;
-    if (blush > 0) {
-      s += [-1, 1]
-        .map(
-          (q) =>
-            `<ellipse cx="${f(ex + q * (spread + sc * 0.07))}" cy="${f(ey + sc * 0.12)}" rx="${f(sc * 0.07)}" ry="${f(sc * 0.04)}" fill="#e23a6e" opacity="${f(blush)}"/>`,
-        )
-        .join("");
-    }
-  }
-  return s;
-}
-
-/** His eyes: two dots, or arcs, angled lids, and asymmetric pairs for expressions. `sc` is the square's size. */
-export function eyesSvg(kind: EyeKind, ex: number, ey: number, spread: number, sc: number, color: string, openness = 1): string {
-  const w = sc * 0.075;
-  const sw = f(sc * 0.05);
-  const both = (draw: (q: number) => string) => [-1, 1].map(draw).join("");
-  if (kind === "closed") {
-    return both((q) => `<path d="M${f(ex + q * spread - w)} ${f(ey)}q${f(w)} ${f(sc * 0.06)} ${f(2 * w)} 0" stroke="${color}" stroke-width="${sw}" fill="none" stroke-linecap="round"/>`);
-  }
-  if (kind === "squint") {
-    return both(
-      (q) =>
-        `<path d="M${f(ex + q * spread + q * w * 0.7)} ${f(ey - w)}L${f(ex + q * spread - q * w * 0.7)} ${f(ey)}L${f(ex + q * spread + q * w * 0.7)} ${f(ey + w)}" stroke="${color}" stroke-width="${sw}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
-    );
-  }
-  if (kind === "happy") {
-    return both(
-      (q) =>
-        `<path d="M${f(ex + q * spread - sc * 0.08)} ${f(ey + sc * 0.03)}q${f(sc * 0.08)} ${f(-sc * 0.11)} ${f(sc * 0.16)} 0" stroke="${color}" stroke-width="${f(sc * 0.054)}" fill="none" stroke-linecap="round"/>`,
-    );
-  }
-  if (kind === "confused") {
-    // Left eye wide & inquisitive, right eye narrower.
-    return (
-      `<ellipse cx="${f(ex - spread)}" cy="${f(ey - sc * 0.01)}" rx="${f(sc * 0.068)}" ry="${f(sc * 0.09 * openness)}" fill="${color}"/>` +
-      `<ellipse cx="${f(ex + spread)}" cy="${f(ey + sc * 0.01)}" rx="${f(sc * 0.052)}" ry="${f(sc * 0.052 * openness)}" fill="${color}"/>`
-    );
-  }
-  if (kind === "angry") {
-    // Half-lidded determined glare.
-    return both(
-      (q) =>
-        `<ellipse cx="${f(ex + q * spread)}" cy="${f(ey + sc * 0.015)}" rx="${f(sc * 0.06)}" ry="${f(sc * 0.048 * openness)}" fill="${color}"/>`,
-    );
-  }
-  const big = kind === "wide" ? 1.3 : 1;
-  return both(
-    (q) => `<ellipse cx="${f(ex + q * spread)}" cy="${f(ey)}" rx="${f(sc * 0.055 * big)}" ry="${f(sc * 0.075 * openness * big)}" fill="${color}"/>`,
-  );
 }
 
 /** How open the eyes are while they open after Quiet: a sleepy flutter, then awake. */
@@ -403,23 +292,23 @@ export function faceFrame(input: FaceInput): FaceFrame {
     const ex = ax + w * 0.64 + gx * 6;
     const ey = ay + h * 0.36 + gy * 5.5;
     let open = input.blinking ? 0.12 : 1;
-    if (resolvedExpr === "sad" && !input.blinking) open *= 0.72;
     if (input.closing != null) open *= Math.max(0.04, 1 - input.closing / 0.32);
     if (input.opening != null) open *= openingEyes(input.opening);
-    const eyeKind: EyeKind = happy
-      ? "happy"
-      : resolvedExpr === "confused"
-        ? "confused"
-        : resolvedExpr === "angry"
-          ? "angry"
-          : wide || resolvedExpr === "curious"
-            ? "wide"
-            : "open";
-    const marks =
-      alive && input.closing == null
-        ? feelingMarks(input.feelings, ex, ey, 7.5, 52, input.eyeColor, resolvedExpr)
-        : "";
-    s += `<g${tiltTf}>${eyesSvg(eyeKind, ex, ey, 7.5, 52, input.eyeColor, open * (st === "flag" ? 1.25 : 1))}${marks}</g>`;
+    // Which eyes fit (eyes.ts). Brows only come out for a real change of mood.
+    const look = lookFor({
+      state: st,
+      expression: input.expression,
+      feelings: input.feelings,
+      mood: input.mood,
+      happy,
+      wide,
+      surprised: st === "flag",
+    });
+    // Closing for Quiet or opening from it, he wears his plain eyes.
+    const settling = input.closing != null || input.opening != null;
+    const eyes = settling ? (happy ? "happy" : "open") : look.eyes;
+    const marks = alive && !settling ? browsSvg(look, ex, ey, 7.5, 52, input.eyeColor) : "";
+    s += `<g${tiltTf}>${eyesSvg(eyes, ex, ey, 7.5, 52, input.eyeColor, open, t)}${marks}</g>`;
   }
   if (barrelArc > 0.05 && alive) {
     const r = S * 0.82;

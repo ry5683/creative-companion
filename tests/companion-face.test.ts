@@ -47,21 +47,25 @@ describe("the companion's face", () => {
     expect(frame("think", { e: 99 }).ended).toBe(false);
   });
 
-  it("persists eyebrow mood expressions without a mouth when docked at rest", () => {
+  it("keeps brows for real mood changes only, and shows each mood in his eyes", () => {
+    const brows = (svg: string) => (svg.match(/stroke-linecap="round"/g) ?? []).length;
     const rest = frame("rest").svg;
     const happy = frame("rest", { expression: "happy" }).svg;
-    const sad = frame("rest", { expression: "sad" }).svg;
-    const confused = frame("rest", { expression: "confused" }).svg;
     const curious = frame("rest", { expression: "curious" }).svg;
+    const sad = frame("rest", { expression: "sad" }).svg;
     const angry = frame("rest", { expression: "angry" }).svg;
-    expect(happy).toContain("<path");
-    expect(sad).toContain("<path");
-    expect(confused).toContain("<path");
-    expect(curious).toContain("<path");
-    expect(angry).toContain("<path");
-    expect(curious).not.toContain("<circle");
-    expect(happy).not.toBe(rest);
-    expect(sad).not.toBe(happy);
+    const confused = frame("rest", { expression: "confused" }).svg;
+    expect(brows(rest)).toBe(0);
+    expect(brows(happy)).toBe(0);
+    expect(brows(curious)).toBe(0);
+    expect(brows(sad)).toBe(2);
+    expect(brows(angry)).toBe(2);
+    expect(brows(confused)).toBe(2);
+    // Different eyes, not just different brows.
+    expect(happy).not.toContain("<ellipse");
+    expect(sad).not.toContain("<ellipse");
+    expect(angry).not.toContain("<ellipse");
+    expect(curious).toContain("<circle");
   });
 
   it("does a 3D Star Fox barrel roll with deflection arcs", () => {

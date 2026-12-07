@@ -204,7 +204,10 @@ three modes, chosen in Settings:
   His longer feelings (grumpy, hurt, fond, proud, playful) are in
   `feelings.ts`: they build up from what happens to him, fade over minutes,
   last across reloads, and show on his face, in how he moves and, with Free
-  spirit on, in his colors.
+  spirit on, in his colors. Which eyes he wears for each mood (happy arcs,
+  hearts, tears, a glare...) and when his brows come out (only for a real
+  change of mood) is decided and drawn in `eyes.ts`, shared by Lively and
+  the bar.
   A **theme** (Settings, Companion) bundles a mode, personality, Free
   spirit and both colors under a name; starter themes and the ones you save
   are in `themes.ts`.

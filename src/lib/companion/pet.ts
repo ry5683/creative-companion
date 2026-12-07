@@ -113,7 +113,7 @@ export function quirkPose(st: LivelyState, e: number, dir: number): Pose {
       if (k > 0 && k < 0.3) {
         P.by = -7 * sn(k / 0.3);
         P.sy = 1 + 0.08 * sn(k / 0.3);
-        P.eyes = "wide";
+        P.eyes = "surprised";
       }
     }
   } else if (st === "shake") {
@@ -131,7 +131,7 @@ export function quirkPose(st: LivelyState, e: number, dir: number): Pose {
     P.spin = Math.sin(e * 5) * 6 * k;
     P.by = -2 * k;
     P.sy = 1 + 0.04 * Math.sin(e * 7);
-    P.eyes = "happy";
+    P.eyes = "love";
   } else if (st === "poof") {
     const k = cl(e / 0.6);
     P.sy = 1 - 0.2 * Math.sin(Math.PI * k) * Math.cos(Math.PI * k * 0.5);
