@@ -125,7 +125,7 @@ const WEEKDAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "
 /** "about twice", "about 1.5 times", "about half". */
 export function timesWords(lift: number): string {
   if (lift >= 1.9 && lift < 2.2) return "about twice";
-  if (lift >= 2.2) return `about ${Math.round(lift)} times`;
+  if (lift >= 2.2) return `about ${String(Math.round(lift * 2) / 2)} times`;
   if (lift >= 1) return `about ${(Math.round(lift * 10) / 10).toFixed(1).replace(/\.0$/, "")} times`;
   if (lift > 0.4 && lift <= 0.6) return "about half";
   return `about ${Math.round((1 - lift) * 100)}% fewer`;

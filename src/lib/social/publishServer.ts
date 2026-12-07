@@ -242,6 +242,16 @@ function measured(records: PostRecord[]): MeasuredPost[] {
   });
 }
 
+/** For the monthly report: when each post went out, and the ones with results. Never throws. */
+export async function publishedForReport(): Promise<{ publishedAts: string[]; measured: MeasuredPost[] }> {
+  try {
+    const records = await publishStore().posts();
+    return { publishedAts: records.filter((p) => p.status === "published" && p.publishedAt).map((p) => p.publishedAt!), measured: measured(records) };
+  } catch {
+    return { publishedAts: [], measured: [] };
+  }
+}
+
 /** The signed-in person's published posts with results. Never throws: no results is an empty list. */
 export async function measuredPosts(): Promise<MeasuredPost[]> {
   try {
