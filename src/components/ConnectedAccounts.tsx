@@ -158,7 +158,7 @@ function BlueskyForm({ onDone, onCancel }: { onDone: (accounts: AccountView[]) =
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const field =
-    "w-full max-w-[280px] rounded-[11px] border-[1.5px] border-[var(--line)] bg-[var(--ground)] px-3 py-[9px] text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--ink)] focus:outline-none sm:text-[15px]";
+    "w-full max-w-[280px] rounded-[11px] border-[1.5px] border-[var(--field-edge)] bg-[var(--ground)] px-3 py-[9px] text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--ink)] focus:outline-none sm:text-[15px]";
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();

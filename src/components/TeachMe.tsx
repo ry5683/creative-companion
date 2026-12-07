@@ -126,7 +126,7 @@ function HabitRow({
           <label className="flex flex-wrap items-center gap-2 text-sm text-[var(--ink-muted)]">
             Applies to
             <select
-              className="rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--surface-color)] px-2 py-1 text-sm text-[var(--ink)]"
+              className="rounded-[10px] border-[1.5px] border-[var(--field-edge)] bg-[var(--surface-color)] px-2 py-1 text-sm text-[var(--ink)]"
               value={preference.appliesTo}
               onChange={(event) => void onChange({ appliesTo: event.target.value })}
             >
@@ -220,7 +220,7 @@ function AddHabit({ creatorId, onAdded }: { creatorId: string; onAdded: () => Pr
       <label className="flex flex-wrap items-center gap-2 text-sm text-[var(--ink-muted)]">
         For
         <select
-          className="rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--surface-color)] px-2 py-1 text-sm text-[var(--ink)]"
+          className="rounded-[10px] border-[1.5px] border-[var(--field-edge)] bg-[var(--surface-color)] px-2 py-1 text-sm text-[var(--ink)]"
           value={appliesTo}
           onChange={(event) => setAppliesTo(event.target.value as PreferenceTarget)}
         >

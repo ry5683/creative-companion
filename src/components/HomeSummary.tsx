@@ -117,7 +117,7 @@ export function HomeSummary() {
         <div>
           <span className="cc-mono">
             {day ? `${day} · ` : ""}
-            {projects === null ? "Checking" : `${ready.length} waiting`}
+            {projects === null ? "Checking" : statusLine(ready.length, projects.filter((p) => p.stage === "start").length)}
           </span>
           <h1 className="cc-h !mb-2">
             {hello}
@@ -189,7 +189,7 @@ export function HomeSummary() {
             </div>
             <div>
               <b>{projects === null ? "–" : ready.length}</b>
-              <span>{ready.length === 1 ? "shoot waiting" : "shoots waiting"}</span>
+              <span>{ready.length === 1 ? "shoot awaiting approval" : "shoots awaiting approval"}</span>
             </div>
             <div>
               <b>{projects === null ? "–" : projects.length}</b>
@@ -269,4 +269,16 @@ export function HomeSummary() {
       </div>
     </div>
   );
+}
+
+/**
+ * The small line above the greeting. A bare "0 waiting" read like an error
+ * or a count of nothing, so it says what state things are in instead:
+ * shoots with drafts to approve, else shoots still being written, else
+ * caught up.
+ */
+export function statusLine(toApprove: number, inProgress: number): string {
+  if (toApprove > 0) return `${toApprove} awaiting approval`;
+  if (inProgress > 0) return `${inProgress} in progress`;
+  return "All caught up";
 }

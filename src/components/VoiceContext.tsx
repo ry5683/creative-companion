@@ -212,7 +212,8 @@ function SharedVoiceBar({ store }: { store: Store }) {
     // page's last lines scrollable out from under it.
     <>
     <div aria-hidden className="h-[var(--cc-dock-h)]" />
-    <div ref={dockRef} className="pointer-events-none fixed inset-x-0 bottom-0 z-10">
+    {/* A named region, so screen readers list the bar with the page's other landmarks. */}
+    <section aria-label="Companion bar" ref={dockRef} className="pointer-events-none fixed inset-x-0 bottom-0 z-10">
       <div className="relative px-4 pb-[max(16px,env(safe-area-inset-bottom,0px))] pt-1 max-[760px]:pt-7">
       <div data-voice-dock="" className="pointer-events-none relative mx-auto max-w-[620px] [&>*]:pointer-events-auto">
         <CompanionSay />
@@ -230,7 +231,7 @@ function SharedVoiceBar({ store }: { store: Store }) {
         />
       </div>
       </div>
-    </div>
+    </section>
     </>
   );
 }
@@ -241,7 +242,7 @@ function SharedVoiceBar({ store }: { store: Store }) {
  * the Settings save bar). It grows while a notice or error shows above the bar.
  */
 function useDockHeight(shown: boolean) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const root = document.documentElement;
     const el = ref.current;

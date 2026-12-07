@@ -60,7 +60,7 @@ export function WebsiteRow() {
             aria-label="Your website address"
             inputMode="url"
             autoComplete="url"
-            className="recessed min-w-0 flex-1 rounded-md border border-stone-300 px-3 py-2 text-base text-stone-900 placeholder:text-stone-500 sm:text-sm"
+            className="recessed min-w-0 flex-1 rounded-md border border-[var(--field-edge)] px-3 py-2 text-base text-stone-900 placeholder:text-stone-500 sm:text-sm"
           />
           <button type="submit" disabled={busy} className={smallBtn}>
             {busy ? "Reading…" : "Connect"}

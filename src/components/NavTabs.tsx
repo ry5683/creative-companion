@@ -57,7 +57,7 @@ function Count({ n }: { n: number }) {
       <span className="cc-count" aria-hidden>
         {n}
       </span>
-      <span className="sr-only">, {n} waiting</span>
+      <span className="sr-only">, {n} awaiting approval</span>
     </>
   );
 }
@@ -113,7 +113,7 @@ export function TabsLeft() {
   const waiting = useWaiting();
   return (
     <>
-      <Tab href="/" label="Home" icon={<HomeIcon className="h-[22px] w-[22px]" />} here={isHome(path)} guide="nav-home" extra={waiting > 0 ? <span className="cc-tab-dot">{waiting}</span> : null} />
+      <Tab href="/" label="Home" icon={<HomeIcon className="h-[22px] w-[22px]" />} here={isHome(path)} guide="nav-home" extra={waiting > 0 ? <><span className="cc-tab-dot" aria-hidden>{waiting}</span><span className="sr-only">, {waiting} awaiting approval</span></> : null} />
       <Tab href="/approved" label="Approved" icon={<ApprovedIcon className="h-[22px] w-[22px]" />} here={isApproved(path)} guide="nav-approved" />
     </>
   );

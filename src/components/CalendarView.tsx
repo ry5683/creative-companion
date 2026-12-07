@@ -156,7 +156,7 @@ export function CalendarView() {
                 min={toLocalInput(new Date())}
                 onChange={(e) => setMoving({ id: p.id, when: e.target.value })}
                 aria-label="New day and time"
-                className="min-h-9 rounded-[10px] border border-[var(--line)] bg-[var(--ground)] px-2 text-[14px] text-[var(--ink)]"
+                className="min-h-9 rounded-[10px] border border-[var(--field-edge)] bg-[var(--ground)] px-2 text-[14px] text-[var(--ink)]"
               />
               <Button
                 variant="primary"

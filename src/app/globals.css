@@ -58,6 +58,8 @@
   --raised: #ebe7de;
   --line: #ddd8cd;
   --line-strong: #c8c2b6;
+  /* The edge of a text box or menu: at least 3:1 against the page (WCAG 1.4.11). */
+  --field-edge: color-mix(in srgb, var(--ink-muted) 80%, var(--line));
   --ink: #191816;
   --ink-muted: #6a675f;
   --peri: var(--comp-strong);
@@ -92,7 +94,8 @@
   --color-stone-200: #ddd8cd;
   --color-stone-300: #c8c2b6;
   --color-stone-400: #8f8b82;
-  --color-stone-500: #75716a;
+  /* Hint text: 4.5:1 even on the raised and voice-bar greys. */
+  --color-stone-500: #64615a;
   --color-stone-600: #6a675f;
   --color-stone-700: #3d3b36;
   --color-stone-800: #26241f;
@@ -195,7 +198,7 @@
   --color-stone-200: #33312c;
   --color-stone-300: #45423b;
   --color-stone-400: #6e6a62;
-  --color-stone-500: #8c887f;
+  --color-stone-500: #96928a;
   --color-stone-600: #a6a299;
   --color-stone-700: #cbc7be;
   --color-stone-800: #e4e0d7;
@@ -328,7 +331,7 @@ h2 {
 /* The companion's color, for its main action: lit from within, with a soft sheen on top. */
 @utility accent-gradient {
   background-color: var(--peri);
-  background-image: linear-gradient(180deg, color-mix(in srgb, var(--peri) 80%, #fff), var(--peri) 70%);
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--peri) 90%, #fff), var(--peri) 45%, color-mix(in srgb, var(--peri) 90%, #000));
   color: var(--on-peri);
   box-shadow: var(--shadow-lit);
 }
@@ -851,10 +854,27 @@ h2 {
   outline: 2px solid var(--peri);
   outline-offset: 2px;
 }
-:where(input, textarea):focus,
-:where(input, textarea):focus-visible {
+:where(input, textarea, select):focus,
+:where(input, textarea, select):focus-visible {
   outline: none;
   border-color: var(--peri);
+}
+/*
+ * A 1px color change alone is easy to miss (WCAG 2.4.7), so a focused box
+ * also gets a second line inside its edge: still no glow. The voice bar's
+ * own field is left out; the whole bar shows focus around it instead.
+ */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea, select):not(#command):focus-visible {
+  box-shadow: inset 0 0 0 1px var(--peri);
+}
+
+/*
+ * Keyboard focus never lands under the sticky top bar or the fixed voice
+ * bar (WCAG 2.4.11): scrolling to a focused control leaves room for both.
+ */
+html {
+  scroll-padding-top: 72px;
+  scroll-padding-bottom: calc(var(--cc-dock-h, 0px) + 12px);
 }
 
 /*
@@ -1842,13 +1862,14 @@ html[data-touring] body {
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.18) inset, 0 8px 16px -10px rgb(0 0 0 / 0.5);
 }
 .cc-b-go {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--peri) 80%, #fff), var(--peri) 70%);
+  /* Lit from the top, but the middle, where the words sit, stays the full color so they keep 4.5:1. */
+  background: linear-gradient(180deg, color-mix(in srgb, var(--peri) 90%, #fff), var(--peri) 45%, color-mix(in srgb, var(--peri) 90%, #000));
   border-color: var(--peri);
-  color: #fff;
+  color: var(--on-peri);
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.28) inset, 0 8px 18px -10px var(--peri);
 }
 .cc-b-go::before {
-  background: #fff;
+  background: currentColor;
 }
 .cc-b-go:hover,
 .cc-b-pri:hover {
@@ -1989,6 +2010,12 @@ html[data-touring] body {
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 3px;
+  /* At least 24px to tap (WCAG 2.5.8), without changing the card's height. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin-block: -4px;
+  padding-inline: 2px;
 }
 .cc-row {
   display: grid;
@@ -2030,6 +2057,7 @@ html[data-touring] body {
 }
 .cc-badge[data-src="up"] {
   background: var(--ink-muted);
+  color: var(--surface-color);
 }
 .cc-stats {
   display: grid;
@@ -2658,7 +2686,8 @@ html[data-touring] body {
   border-radius: 3px;
   border: 0;
   padding: 0;
-  background: var(--line);
+  /* Strong enough to see (3:1) on the page: these show where each draft stands. */
+  background: var(--field-edge);
   cursor: pointer;
   position: relative;
 }
@@ -2675,7 +2704,7 @@ html[data-touring] body {
 }
 .cc-prog-sq button[data-state="none"] {
   background: transparent;
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: inset 0 0 0 1.5px var(--field-edge);
 }
 .cc-prog-sq button:focus-visible {
   outline: 2px solid var(--peri);
@@ -2707,7 +2736,7 @@ html[data-touring] body {
   border-radius: 16px;
   background: var(--surface-color);
   box-shadow: var(--shadow-float);
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-edge);
   color: var(--ink);
   outline: none;
   min-height: 120px;
@@ -2808,7 +2837,7 @@ html[data-touring] body {
   font: inherit;
   font-size: 16px;
   min-height: 38px;
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--field-edge);
   background: var(--surface-color);
   color: var(--ink);
   border-radius: 10px;
@@ -3135,7 +3164,7 @@ html[data-touring] body {
   width: 100%;
   font: 16px var(--font-sans);
   min-height: 48px;
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--field-edge);
   border-radius: 12px;
   padding: 0 14px;
   background: var(--ground);

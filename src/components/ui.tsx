@@ -104,7 +104,7 @@ export function Card({
 }
 
 export const inputClass =
-  "recessed w-full rounded-md border border-stone-300 px-3 py-2 text-base text-stone-900 sm:text-sm placeholder:text-stone-500 focus:border-violet-600";
+  "recessed w-full rounded-md border border-[var(--field-edge)] px-3 py-2 text-base text-stone-900 sm:text-sm placeholder:text-stone-500";
 
 export function Hint({ children }: { children: ReactNode }) {
   return <p className="text-sm text-stone-600">{children}</p>;

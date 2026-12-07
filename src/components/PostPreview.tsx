@@ -384,7 +384,7 @@ function Caption({ platform, text, lead }: { platform: Platform; text: string; l
   const [open, setOpen] = useState(false);
   const { shown, cut } = foldCaption(text, platform);
   const more = PLATFORM_RULES[platform].more;
-  if (!text.trim()) return <p className="text-stone-400">No caption yet.</p>;
+  if (!text.trim()) return <p className="text-stone-500">No caption yet.</p>;
   return (
     <p className="whitespace-pre-line break-words">
       {lead}

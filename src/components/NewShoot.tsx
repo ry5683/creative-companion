@@ -797,7 +797,7 @@ export function NewShoot() {
                 {isMade ? "Try again" : count > 1 ? `Write ${count} drafts` : "Write the draft"}
               </Button>
               {!isMade && (
-                <Link href="/" transitionTypes={BACK} className="px-2 text-sm font-medium text-stone-600 hover:text-stone-900">
+                <Link href="/" transitionTypes={BACK} className="inline-flex min-h-9 items-center px-2 text-sm font-medium text-stone-600 hover:text-stone-900">
                   Cancel
                 </Link>
               )}

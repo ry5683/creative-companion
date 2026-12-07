@@ -126,9 +126,9 @@ function ConnectCard() {
           aria-label="Your website address"
           inputMode="url"
           autoComplete="url"
-          className="recessed min-w-0 flex-1 rounded-md border border-stone-300 px-3 py-2 text-base text-stone-900 placeholder:text-stone-500 sm:text-sm"
+          className="recessed min-w-0 flex-1 rounded-md border border-[var(--field-edge)] px-3 py-2 text-base text-stone-900 placeholder:text-stone-500 sm:text-sm"
         />
-        <button type="submit" disabled={busy} className="rounded-[10px] bg-stone-900 px-3.5 text-sm font-medium text-white disabled:opacity-60">
+        <button type="submit" disabled={busy} className="rounded-[10px] bg-stone-900 px-3.5 text-sm font-medium text-[var(--ground)] disabled:opacity-60">
           {busy ? "Reading…" : "Connect"}
         </button>
       </form>
@@ -431,7 +431,7 @@ function Chips({ ranked, current, onPick }: { ranked: FontPick[]; current: strin
           type="button"
           aria-pressed={current === r.f}
           onClick={() => onPick(r)}
-          className={`rounded-full border px-2.5 py-1 text-[13px] transition ${current === r.f ? "border-stone-900 bg-stone-900 text-white" : "border-stone-200 text-stone-800 hover:bg-stone-100"}`}
+          className={`rounded-full border px-2.5 py-1 text-[13px] transition ${current === r.f ? "border-stone-900 bg-stone-900 text-[var(--ground)]" : "border-stone-200 text-stone-800 hover:bg-stone-100"}`}
           style={{ fontFamily: `"${r.f}", serif` }}
         >
           {r.f}
@@ -491,7 +491,7 @@ function AnyFont({ label, onPick }: { label: string; onPick: (f: string) => void
         aria-label={label}
         autoComplete="off"
         spellCheck={false}
-        className="recessed w-full max-w-xs rounded-md border border-stone-300 px-3 py-1.5 text-base text-stone-900 placeholder:text-stone-500 sm:text-sm"
+        className="recessed w-full max-w-xs rounded-md border border-[var(--field-edge)] px-3 py-1.5 text-base text-stone-900 placeholder:text-stone-500 sm:text-sm"
       />
       <datalist id={id}>
         {names.map((n) => (
