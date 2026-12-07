@@ -21,7 +21,7 @@ import { SitePreview } from "./site/SitePreview";
 import { TikTokPreview, type TikTokJump } from "./TikTokPreview";
 import { beatStarts, CAMERA_NAMES, coverPhotoOf, isCamera, splitOldCover, isRole, ROLE_NAMES } from "@/lib/beats";
 import { PhoneHandoff } from "./PhoneHandoff";
-import { PostPreview } from "./PostPreview";
+import { PostPreview, type PreviewMediaMeta } from "./PostPreview";
 import { SchedulePost } from "./SchedulePost";
 import { CopyCaption, PostToApp, usePhoneShare } from "./PostToApp";
 import { RESUME_VOICE_EVENT, openFilePicker } from "./VoiceBar";
@@ -56,11 +56,30 @@ interface SectionProps {
 }
 
 const photoUrl = (project: Project, photoId: string) => `/api/projects/${project.id}/photos/${photoId}`;
+const isVideoItem = (item: Project["photos"][number] | undefined): boolean =>
+  !!item && (item.mediaKind === "video" || !!item.original?.mimeType?.startsWith("video/") || item.original?.mimeType === "application/mxf");
+
 /** For sharing/posting: videos use the untouched original clip; photos use the working image for cropping. */
 const shareMediaUrl = (project: Project, photoId: string) => {
   const item = project.photos.find((p) => p.id === photoId);
-  return item?.mediaKind === "video" ? `${photoUrl(project, photoId)}/original` : photoUrl(project, photoId);
+  return isVideoItem(item) ? `${photoUrl(project, photoId)}/original` : photoUrl(project, photoId);
 };
+/** Media info for social & TikTok previewers so uploaded videos play inline. */
+const mediaInfoFor =
+  (project: Project) =>
+  (photoId: string): PreviewMediaMeta | null => {
+    const item = project.photos.find((p) => p.id === photoId);
+    if (!item) return null;
+    if (isVideoItem(item)) {
+      return {
+        kind: "video",
+        videoSrc: item.original ? `${photoUrl(project, photoId)}/original?inline=1` : undefined,
+        durationSeconds: item.durationSeconds,
+        name: item.original?.name || item.originalName,
+      };
+    }
+    return { kind: "image", name: item.originalName };
+  };
 /** The small on-screen version; the server falls back to the full photo for older uploads. */
 const thumbUrl = (project: Project, photoId: string) => `${photoUrl(project, photoId)}?size=thumb`;
 
@@ -77,6 +96,7 @@ export function PhotosSection({
 }: SectionProps & { onError: (message: string) => void }) {
   // Photos you remove fade out instead of vanishing.
   const photoRows = useLeavingList(project.photos, (photo) => photo.id);
+  const [playingVideos, setPlayingVideos] = useState<Record<string, boolean>>({});
   const input = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
   const remaining = MAX_PHOTOS - project.photos.length;
@@ -101,20 +121,51 @@ export function PhotosSection({
               className={`${leaving ? "cc-sink pointer-events-none" : "cc-slide-in"} space-y-2`}
               style={{ animationDelay: leaving ? undefined : `${Math.min(index % 8, 7) * 140}ms` }}
             >
-              <div className="relative">
-                {/* Local, user-uploaded images served by this app's own API. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={thumbUrl(project, photo.id)}
-                  alt={photo.description || `${photo.mediaKind === "video" ? "Video" : "Photo"} ${index + 1}: ${photo.originalName}`}
-                  loading="lazy"
-                  decoding="async"
-                  className="aspect-[4/3] w-full rounded-xs object-cover"
-                />
-                {photo.mediaKind === "video" && (
-                  <span className="absolute left-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
-                    Video{photo.durationSeconds ? ` · ${photo.durationSeconds}s` : ""}
-                  </span>
+              <div className="relative overflow-hidden rounded-xs bg-stone-900">
+                {isVideoItem(photo) && photo.original && playingVideos[photo.id] ? (
+                  <video
+                    src={`${photoUrl(project, photo.id)}/original?inline=1`}
+                    poster={thumbUrl(project, photo.id)}
+                    controls
+                    autoPlay
+                    playsInline
+                    preload="metadata"
+                    onError={() => setPlayingVideos((prev) => ({ ...prev, [photo.id]: false }))}
+                    className="aspect-[4/3] w-full bg-black object-cover"
+                  />
+                ) : (
+                  <>
+                    {/* Local, user-uploaded images served by this app's own API. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={thumbUrl(project, photo.id)}
+                      alt={photo.description || `${isVideoItem(photo) ? "Video" : "Photo"} ${index + 1}: ${photo.originalName}`}
+                      loading="lazy"
+                      decoding="async"
+                      className="aspect-[4/3] w-full rounded-xs object-cover"
+                    />
+                    {isVideoItem(photo) && (
+                      <>
+                        <span className="pointer-events-none absolute left-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
+                          Video{photo.durationSeconds ? ` · ${photo.durationSeconds}s` : ""}
+                        </span>
+                        {photo.original && (
+                          <button
+                            type="button"
+                            aria-label={`Play video ${index + 1}: ${photo.originalName}`}
+                            onClick={() => setPlayingVideos((prev) => ({ ...prev, [photo.id]: true }))}
+                            className="absolute inset-0 flex items-center justify-center bg-black/15 transition-colors hover:bg-black/25"
+                          >
+                            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/65 text-white shadow ring-2 ring-white/80">
+                              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden>
+                                <path d="M8 5v14l11-7z" />
+                              </svg>
+                            </span>
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </>
                 )}
               </div>
               <input
@@ -1233,7 +1284,9 @@ function CarouselFields({
           <PostPreview
             caption={(p) => captionFor(draft, p)}
             photoIds={photoIds}
+            allMediaIds={project.photos.map((p) => p.id)}
             photoSrc={(id) => thumbUrl(project, id)}
+            mediaFor={mediaInfoFor(project)}
             author={actions.creatorName ?? "You"}
             onPlatform={onPlatform}
             look={{ aspect: FRAME_CSS[frame], focus: (id) => focusOf(draft, id) }}
@@ -1344,7 +1397,7 @@ function CarouselFields({
       )}
       {draft.concept.trim() && <Why>{draft.concept}</Why>}
       <details className="cc-more">
-        <summary>Photos, crop and order ({draft.slides.length})</summary>
+        <summary>Photos &amp; videos, crop and order ({draft.slides.length})</summary>
         <div className="mt-3 space-y-3">
           <div className="grid gap-1.5">
             <span className="cc-mono">Frame</span>
@@ -1390,10 +1443,10 @@ function CarouselFields({
                       setSlides(draft.slides.map((s, i) => (i === index ? { ...s, photoId: event.target.value || null } : s)))
                     }
                   >
-                    <option value="">No photo</option>
+                    <option value="">No media</option>
                     {project.photos.map((photo, photoIndex) => (
                       <option key={photo.id} value={photo.id}>
-                        Photo {photoIndex + 1}
+                        {isVideoItem(photo) ? "Video" : "Photo"} {photoIndex + 1}
                       </option>
                     ))}
                   </select>
@@ -1721,6 +1774,7 @@ function TikTokBeats({
         captions={!!draft.captions}
         author={author}
         photoSrc={(id) => thumbUrl(project, id)}
+        mediaFor={mediaInfoFor(project)}
         onBeat={setLit}
         jump={jump}
       />
@@ -1986,10 +2040,10 @@ function ReelFields({ project, actions, part }: SectionProps & { part: DeskPart 
                     value={shot.photoId ?? ""}
                     onChange={(event) => setShot({ photoId: event.target.value || null })}
                   >
-                    <option value="">No photo</option>
+                    <option value="">No media</option>
                     {project.photos.map((photo, photoIndex) => (
                       <option key={photo.id} value={photo.id}>
-                        Photo {photoIndex + 1}
+                        {isVideoItem(photo) ? "Video" : "Photo"} {photoIndex + 1}
                       </option>
                     ))}
                   </select>

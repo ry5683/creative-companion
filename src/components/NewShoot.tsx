@@ -53,6 +53,7 @@ interface Picked {
   working: Blob;
   thumb: Blob | null;
   url: string;
+  videoUrl?: string;
 }
 
 interface Names {
@@ -88,6 +89,7 @@ const isMediaFile = (f: File) => isPhotoFile(f) || isVideoFile(f);
 export function NewShoot() {
   const router = useRouter();
   const [photos, setPhotos] = useState<Picked[]>([]);
+  const [playingVideos, setPlayingVideos] = useState<Record<string, boolean>>({});
   const [opening, setOpening] = useState(0);
   const [name, setName] = useState("");
   const [mine, setMine] = useState(true);
@@ -179,7 +181,9 @@ export function NewShoot() {
         if (!isPhotoFile(file) && isVideoFile(file)) {
           const prepared = await prepareVideoPoster(file);
           const url = URL.createObjectURL(prepared.thumb ?? prepared.working);
+          const videoUrl = URL.createObjectURL(file);
           urls.current.add(url);
+          urls.current.add(videoUrl);
           setPhotos((prev) => [
             ...prev,
             {
@@ -190,6 +194,7 @@ export function NewShoot() {
               working: prepared.working,
               thumb: prepared.thumb,
               url,
+              videoUrl,
             },
           ]);
         } else {
@@ -215,6 +220,10 @@ export function NewShoot() {
       if (gone) {
         URL.revokeObjectURL(gone.url);
         urls.current.delete(gone.url);
+        if (gone.videoUrl) {
+          URL.revokeObjectURL(gone.videoUrl);
+          urls.current.delete(gone.videoUrl);
+        }
       }
       return list.filter((p) => p.key !== key);
     });
@@ -628,16 +637,46 @@ export function NewShoot() {
             <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {photos.map((photo, index) => (
                 <li key={photo.key} data-photo-key={photo.key} className="cc-rise group relative">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- a local preview made in this browser */}
-                  <img
-                    src={photo.url}
-                    alt={`${photo.mediaKind === "video" ? "Video" : "Photo"} ${index + 1}${index === 0 ? ", the cover" : ""}: ${photo.file.name}`}
-                    className={`aspect-square w-full rounded-lg object-cover ${index === 0 ? "ring-2 ring-[var(--peri)] ring-offset-2 ring-offset-[var(--ground)]" : ""}`}
-                  />
-                  {photo.mediaKind === "video" && (
-                    <span className="absolute left-1 top-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
-                      Video{photo.durationSeconds ? ` · ${photo.durationSeconds}s` : ""}
-                    </span>
+                  {photo.mediaKind === "video" && photo.videoUrl && playingVideos[photo.key] ? (
+                    <video
+                      src={photo.videoUrl}
+                      poster={photo.url}
+                      controls
+                      autoPlay
+                      playsInline
+                      onError={() => setPlayingVideos((prev) => ({ ...prev, [photo.key]: false }))}
+                      className={`aspect-square w-full rounded-lg bg-black object-cover ${index === 0 ? "ring-2 ring-[var(--peri)] ring-offset-2 ring-offset-[var(--ground)]" : ""}`}
+                    />
+                  ) : (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- a local preview made in this browser */}
+                      <img
+                        src={photo.url}
+                        alt={`${photo.mediaKind === "video" ? "Video" : "Photo"} ${index + 1}${index === 0 ? ", the cover" : ""}: ${photo.file.name}`}
+                        className={`aspect-square w-full rounded-lg object-cover ${index === 0 ? "ring-2 ring-[var(--peri)] ring-offset-2 ring-offset-[var(--ground)]" : ""}`}
+                      />
+                      {photo.mediaKind === "video" && (
+                        <>
+                          <span className="pointer-events-none absolute left-1 top-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
+                            Video{photo.durationSeconds ? ` · ${photo.durationSeconds}s` : ""}
+                          </span>
+                          {photo.videoUrl && (
+                            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                              <button
+                                type="button"
+                                aria-label={`Play video ${index + 1}: ${photo.file.name}`}
+                                onClick={() => setPlayingVideos((prev) => ({ ...prev, [photo.key]: true }))}
+                                className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full bg-black/65 text-white shadow ring-2 ring-white/80 hover:bg-black/80"
+                              >
+                                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden>
+                                  <path d="M8 5v14l11-7z" />
+                                </svg>
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </>
                   )}
                   {index === 0 ? (
                     <span className="absolute bottom-1 left-1 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] font-medium text-white">

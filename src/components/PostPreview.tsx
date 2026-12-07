@@ -36,6 +36,15 @@ import {
  * between them. The choice of platforms is saved with their settings, so
  * the next shoot starts with the same ones.
  */
+/** Metadata about a shoot media item so previews can play uploaded videos inline. */
+export interface PreviewMediaMeta {
+  kind: "image" | "video";
+  /** Playable inline URL for uploaded videos (e.g. `.../original?inline=1`). */
+  videoSrc?: string;
+  durationSeconds?: number;
+  name?: string;
+}
+
 /** How the post's photos are framed: the Instagram frame's shape, and where each photo is cropped. */
 export interface PhotoLook {
   /** CSS aspect-ratio of Instagram's frame. */
@@ -44,6 +53,7 @@ export interface PhotoLook {
 }
 
 const Look = createContext<PhotoLook | null>(null);
+const MediaLookup = createContext<((photoId: string) => PreviewMediaMeta | null) | null>(null);
 
 export function PostPreview({
   caption,
@@ -52,6 +62,8 @@ export function PostPreview({
   author,
   onPlatform,
   look = null,
+  mediaFor,
+  allMediaIds,
 }: {
   /** The words, or the words for each platform when some have their own. */
   caption: string | ((platform: Platform) => string);
@@ -59,6 +71,10 @@ export function PostPreview({
   look?: PhotoLook | null;
   photoIds: string[];
   photoSrc: (photoId: string) => string;
+  /** Optional media info (kind, inline video URL, duration) so videos play in the preview. */
+  mediaFor?: (photoId: string) => PreviewMediaMeta | null;
+  /** Optional full list of uploaded media IDs in the shoot so videos/all files can be previewed too. */
+  allMediaIds?: string[];
   /** The photographer's name, as it would show on the post. */
   author: string;
   /** Told which platform's preview is on screen. */
@@ -73,6 +89,9 @@ export function PostPreview({
   const [choosing, setChoosing] = useState(false);
   /** The post in the feed, or on your profile among your other posts. */
   const [view, setView] = useState<"post" | "profile">("post");
+
+  /** Which uploaded files to preview: the post's chosen media, all uploaded files, or uploaded videos only. */
+  const [mediaScope, setMediaScope] = useState<"post" | "all" | "videos">("post");
 
   /** True when the saved platforms couldn't be read; nothing is changed until they are. */
   const [loadFailed, setLoadFailed] = useState(false);
@@ -108,7 +127,34 @@ export function PostPreview({
   const current = platforms ? platforms[index] : active;
   return (
     <Look.Provider value={look}>
-      <PostPreviewBody {...{ caption: typeof caption === "function" ? caption(current) : caption, photoIds, photoSrc, author, onPlatform, platforms, setPlatforms, limit, index, current, setActive, saveError, setSaveError, loadFailed, retry: () => setAttempt((n) => n + 1), choosing, setChoosing, view, setView }} />
+      <MediaLookup.Provider value={mediaFor ?? null}>
+        <PostPreviewBody
+          {...{
+            caption: typeof caption === "function" ? caption(current) : caption,
+            photoIds,
+            allMediaIds: allMediaIds ?? photoIds,
+            mediaScope,
+            setMediaScope,
+            photoSrc,
+            author,
+            onPlatform,
+            platforms,
+            setPlatforms,
+            limit,
+            index,
+            current,
+            setActive,
+            saveError,
+            setSaveError,
+            loadFailed,
+            retry: () => setAttempt((n) => n + 1),
+            choosing,
+            setChoosing,
+            view,
+            setView,
+          }}
+        />
+      </MediaLookup.Provider>
     </Look.Provider>
   );
 }
@@ -116,6 +162,9 @@ export function PostPreview({
 function PostPreviewBody({
   caption,
   photoIds,
+  allMediaIds,
+  mediaScope,
+  setMediaScope,
   photoSrc,
   author,
   onPlatform,
@@ -136,6 +185,9 @@ function PostPreviewBody({
 }: {
   caption: string;
   photoIds: string[];
+  allMediaIds: string[];
+  mediaScope: "post" | "all" | "videos";
+  setMediaScope: (s: "post" | "all" | "videos") => void;
   photoSrc: (photoId: string) => string;
   author: string;
   onPlatform?: (platform: Platform) => void;
@@ -155,6 +207,7 @@ function PostPreviewBody({
   view: "post" | "profile";
   setView: (v: "post" | "profile") => void;
 }) {
+  const mediaLookup = useContext(MediaLookup);
   useEffect(() => {
     onPlatform?.(current);
   }, [current, onPlatform]);
@@ -200,8 +253,17 @@ function PostPreviewBody({
     });
   };
 
-  const warnings = platformWarnings(current, caption, photoIds.length);
-  const shownPhotos = photoIds.slice(0, PLATFORM_RULES[current].maxPhotos);
+  const videoIds = allMediaIds.filter((id) => mediaLookup?.(id)?.kind === "video");
+  const hasExtraUploads = allMediaIds.some((id) => !photoIds.includes(id));
+  const activeScope: "post" | "all" | "videos" =
+    mediaScope === "videos" && videoIds.length === 0
+      ? "post"
+      : mediaScope === "all" && !hasExtraUploads
+        ? "post"
+        : mediaScope;
+  const scopedIds = activeScope === "videos" ? videoIds : activeScope === "all" ? allMediaIds : photoIds;
+  const warnings = platformWarnings(current, caption, scopedIds.length);
+  const shownPhotos = activeScope === "post" ? scopedIds.slice(0, PLATFORM_RULES[current].maxPhotos) : scopedIds;
 
   return (
     <div className="space-y-3">
@@ -300,6 +362,28 @@ function PostPreviewBody({
             ))}
           </div>
         </div>
+        {(videoIds.length > 0 || hasExtraUploads) && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div role="group" aria-label="Preview media" className="cc-seg">
+              <button type="button" aria-pressed={activeScope === "post"} onClick={() => setMediaScope("post")}>
+                Post ({photoIds.length})
+              </button>
+              {hasExtraUploads && (
+                <button type="button" aria-pressed={activeScope === "all"} onClick={() => setMediaScope("all")}>
+                  All uploads ({allMediaIds.length})
+                </button>
+              )}
+              {videoIds.length > 0 && (
+                <button type="button" aria-pressed={activeScope === "videos"} onClick={() => setMediaScope("videos")}>
+                  Videos ({videoIds.length})
+                </button>
+              )}
+            </div>
+            {videoIds.length > 0 && (
+              <span className="text-xs text-stone-500">Tap play on any video to watch it in the preview.</span>
+            )}
+          </div>
+        )}
 
         <ViewTransition
           key={`${current}:${view}`}
@@ -401,9 +485,100 @@ function Caption({ platform, text, lead }: { platform: Platform; text: string; l
   );
 }
 
-function Photo({ src, id, className = "" }: { src: string; id: string; className?: string }) {
+function Photo({
+  src,
+  id,
+  className = "",
+  active = true,
+  compact = false,
+}: {
+  src: string;
+  id: string;
+  className?: string;
+  /** When false (an off-screen carousel slide), any playing video pauses automatically. */
+  active?: boolean;
+  /** Hides the center play button when covered by a "+N" overlay. */
+  compact?: boolean;
+}) {
   const look = useContext(Look);
+  const mediaLookup = useContext(MediaLookup);
   const focus = look?.focus(id);
+  const media = mediaLookup?.(id);
+  const isVideo = media?.kind === "video" && !!media.videoSrc;
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    if (!active && videoRef.current && !videoRef.current.paused) {
+      videoRef.current.pause();
+    }
+  }, [active]);
+
+  const style = focus ? { objectPosition: `${focus.x * 100}% ${focus.y * 100}%` } : undefined;
+
+  if (isVideo && media?.videoSrc) {
+    if (playing && !failed) {
+      return (
+        <div className="relative h-full w-full bg-black">
+          <video
+            ref={videoRef}
+            src={media.videoSrc}
+            poster={src}
+            controls
+            autoPlay
+            playsInline
+            preload="metadata"
+            onError={() => setFailed(true)}
+            className="h-full w-full bg-black object-cover"
+            style={style}
+          />
+        </div>
+      );
+    }
+    return (
+      <div className="relative h-full w-full bg-stone-900">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt={media.name || ""}
+          loading="lazy"
+          decoding="async"
+          className={`h-full w-full bg-stone-200 object-cover ${className}`}
+          style={style}
+        />
+        <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
+          Video{media.durationSeconds ? ` · ${media.durationSeconds}s` : ""}
+        </span>
+        {!compact &&
+          (failed ? (
+            <div className="absolute inset-x-2 bottom-2 rounded-md bg-black/80 px-2.5 py-1.5 text-center text-xs text-white">
+              This video format can&apos;t play in this browser.{" "}
+              <a href={media.videoSrc.replace("?inline=1", "")} className="underline">
+                Download original
+              </a>
+            </div>
+          ) : (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/15">
+              <button
+                type="button"
+                aria-label={`Play video${media.name ? `: ${media.name}` : ""}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setPlaying(true);
+                }}
+                className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-black/65 text-white shadow-lg ring-2 ring-white/80 transition-transform hover:scale-105 hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden>
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+              </button>
+            </div>
+          ))}
+      </div>
+    );
+  }
+
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
@@ -412,13 +587,13 @@ function Photo({ src, id, className = "" }: { src: string; id: string; className
       loading="lazy"
       decoding="async"
       className={`h-full w-full bg-stone-200 object-cover ${className}`}
-      style={focus ? { objectPosition: `${focus.x * 100}% ${focus.y * 100}%` } : undefined}
+      style={style}
     />
   );
 }
 
 function NoPhotos() {
-  return <div className="flex aspect-[4/5] items-center justify-center bg-stone-100 text-sm text-stone-500">No photos chosen</div>;
+  return <div className="flex aspect-[4/5] items-center justify-center bg-stone-100 text-sm text-stone-500">No photos or videos chosen</div>;
 }
 
 /* ---------------------------------------------------------- Instagram */
@@ -509,7 +684,7 @@ function SwipeCarousel({
       }}
       onPointerDown={(event) => {
         if (count < 2 || (event.pointerType === "mouse" && event.button !== 0)) return;
-        if ((event.target as HTMLElement).closest("button")) return;
+        if ((event.target as HTMLElement).closest("button, video, a")) return;
         // One finger at a time: a second one doesn't take over the swipe.
         if (drag.current) return;
         drag.current = { x: event.clientX, y: event.clientY, w: box.current?.clientWidth ?? 1, dx: 0, axis: null, id: event.pointerId, vx: event.clientX, vt: performance.now(), v: 0 };
@@ -566,7 +741,7 @@ function SwipeCarousel({
       >
         {photoIds.map((id, i) => (
           <div key={`${id}:${i}`} className="h-full w-full shrink-0" aria-hidden={i !== at}>
-            <Photo src={photoSrc(id)} id={id} className="pointer-events-none select-none" />
+            <Photo src={photoSrc(id)} id={id} active={i === at} className="pointer-events-none select-none" />
           </div>
         ))}
       </div>
@@ -680,9 +855,9 @@ function PhotoGrid({ photoIds, photoSrc, tiles }: { photoIds: string[]; photoSrc
   const n = photoIds.length;
   const tile = (id: string, i: number, className: string, extra = 0) => (
     <div key={`${id}:${i}`} className={`relative ${className}`}>
-      <Photo src={photoSrc(id)} id={id} />
+      <Photo src={photoSrc(id)} id={id} compact={extra > 0} />
       {extra > 0 && (
-        <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-2xl font-semibold text-white">+{extra}</span>
+        <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/45 text-2xl font-semibold text-white">+{extra}</span>
       )}
     </div>
   );

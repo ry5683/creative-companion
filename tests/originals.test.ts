@@ -90,7 +90,7 @@ describe("originals", () => {
     expect(files).toEqual([`${photoId}-original.dng`]);
   });
 
-  it("keeps camera and smartphone videos untouched as originals", async () => {
+  it("keeps camera and smartphone videos untouched as originals and streams them inline with Range support", async () => {
     const { id, photoId } = await shootWithPhoto();
     const videoBytes = Buffer.from("ftypmp42pretendvideobytes");
     const done = await keep(id, photoId, "CLIP_01.MTS", "", videoBytes);
@@ -98,6 +98,20 @@ describe("originals", () => {
     const photo = (await getProject(id)).photos[0];
     expect(photo.mediaKind).toBe("video");
     expect(photo.original).toEqual({ mimeType: "video/mp2t", bytes: videoBytes.length, name: "CLIP_01.MTS" });
+
+    const inline = await getOriginal(new Request(`${BASE}/api/x?inline=1`, { headers }), ctx(id, photoId));
+    expect(inline.status).toBe(200);
+    expect(inline.headers.get("content-disposition")).toMatch(/^inline/);
+    expect(inline.headers.get("accept-ranges")).toBe("bytes");
+    expect(Buffer.from(await inline.arrayBuffer())).toEqual(videoBytes);
+
+    const partial = await getOriginal(
+      new Request(`${BASE}/api/x?inline=1`, { headers: { ...headers, range: "bytes=0-7" } }),
+      ctx(id, photoId),
+    );
+    expect(partial.status).toBe(206);
+    expect(partial.headers.get("content-range")).toBe(`bytes 0-7/${videoBytes.length}`);
+    expect(Buffer.from(await partial.arrayBuffer())).toEqual(videoBytes.subarray(0, 8));
   });
 });
 

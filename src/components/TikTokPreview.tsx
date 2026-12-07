@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { beatStarts, cameraAt } from "@/lib/beats";
 import type { ReelShot } from "@/lib/types";
+import type { PreviewMediaMeta } from "./PostPreview";
 
 /** A jump asked for by the script: to `at` seconds; a new `key` each time. */
 export type TikTokJump = { at: number; key: number };
@@ -23,6 +24,7 @@ export function TikTokPreview({
   captions,
   author,
   photoSrc,
+  mediaFor,
   onBeat,
   jump,
 }: {
@@ -34,6 +36,8 @@ export function TikTokPreview({
   captions: boolean;
   author: string;
   photoSrc: (photoId: string) => string;
+  /** Optional media metadata so video beats play their actual uploaded video clip. */
+  mediaFor?: (photoId: string) => PreviewMediaMeta | null;
   /** The beat on screen changed (the script lights it). */
   onBeat?: (index: number) => void;
   /** Jump to a beat (tapping it in the script). */
@@ -45,6 +49,9 @@ export function TikTokPreview({
   // Reduced motion: it starts paused. (Only shown once the shoot has loaded in the browser.)
   const [playing, setPlaying] = useState(() => typeof window === "undefined" || !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [held, setHeld] = useState(false);
+  /** Videos start muted so browser autoplay works smoothly; the Sound button unmutes them. */
+  const [muted, setMuted] = useState(true);
+  const [brokenVideos, setBrokenVideos] = useState<Record<string, boolean>>({});
   const time = useRef(0);
   const screen = useRef<HTMLDivElement>(null);
   const bars = useRef<HTMLDivElement>(null);
@@ -126,8 +133,30 @@ export function TikTokPreview({
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  if (!shots.length) return null;
-  const shot = shots[Math.min(beat, shots.length - 1)];
+  const shot = shots.length ? shots[Math.min(beat, shots.length - 1)] : null;
+  const uniqueIds = [...new Set(shots.map((s) => s.photoId).filter((id): id is string => !!id))];
+  const hasVideo = uniqueIds.some((id) => {
+    const m = mediaFor?.(id);
+    return m?.kind === "video" && !!m.videoSrc && !brokenVideos[id];
+  });
+
+  // Keep any uploaded video beats playing/paused in sync with the preview playhead.
+  useEffect(() => {
+    const activePhotoId = shot?.photoId ?? null;
+    const videos = screen.current?.querySelectorAll<HTMLVideoElement>("video[data-photo]");
+    if (!videos) return;
+    videos.forEach((video) => {
+      video.muted = muted;
+      const isCurrent = !!activePhotoId && video.dataset.photo === activePhotoId;
+      if (isCurrent && playing && !held) {
+        void video.play().catch(() => undefined);
+      } else if (!video.paused) {
+        video.pause();
+      }
+    });
+  }, [shot?.photoId, playing, held, muted]);
+
+  if (!shots.length || !shot) return null;
   // The first beat opens on the hook, with its own text under it when it has some.
   const onScreen = beat === 0 && hook ? hook : shot.text;
   const under = beat === 0 && hook ? shot.text : "";
@@ -183,18 +212,39 @@ export function TikTokPreview({
           setHeld(false);
         }}
       >
-        {[...new Set(shots.map((s) => s.photoId).filter((id): id is string => !!id))].map((id) => (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={id}
-            src={photoSrc(id)}
-            alt=""
-            draggable={false}
-            data-on={id === shot.photoId ? "" : undefined}
-            data-photo={id}
-            className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-150 ${id === shot.photoId ? "opacity-100" : "opacity-0"}`}
-          />
-        ))}
+        {uniqueIds.map((id) => {
+          const media = mediaFor?.(id);
+          const showVideo = media?.kind === "video" && !!media.videoSrc && !brokenVideos[id];
+          if (showVideo && media.videoSrc) {
+            return (
+              <video
+                key={id}
+                src={media.videoSrc}
+                poster={photoSrc(id)}
+                playsInline
+                muted={muted}
+                loop
+                preload="metadata"
+                data-on={id === shot.photoId ? "" : undefined}
+                data-photo={id}
+                onError={() => setBrokenVideos((prev) => ({ ...prev, [id]: true }))}
+                className={`pointer-events-none absolute inset-0 h-full w-full bg-black object-cover transition-opacity duration-150 ${id === shot.photoId ? "opacity-100" : "opacity-0"}`}
+              />
+            );
+          }
+          return (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={id}
+              src={photoSrc(id)}
+              alt=""
+              draggable={false}
+              data-on={id === shot.photoId ? "" : undefined}
+              data-photo={id}
+              className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-150 ${id === shot.photoId ? "opacity-100" : "opacity-0"}`}
+            />
+          );
+        })}
         {!shot.photoId && <div className="absolute inset-0 flex items-center justify-center text-sm text-white/60">No photo for this beat</div>}
         {/* One bar per beat, like stories. */}
         <div ref={bars} className="absolute inset-x-2 top-2 flex gap-1" aria-hidden>
@@ -299,6 +349,16 @@ export function TikTokPreview({
         <button type="button" className="min-h-9 whitespace-nowrap rounded-lg px-2.5 text-stone-700 hover:bg-stone-100" aria-label="Next beat" onClick={() => step(1)}>
           Beat ›
         </button>
+        {hasVideo && (
+          <button
+            type="button"
+            className="min-h-9 whitespace-nowrap rounded-lg border border-stone-300 px-2.5 text-xs font-medium text-stone-700 hover:bg-stone-100"
+            aria-pressed={!muted}
+            onClick={() => setMuted((m) => !m)}
+          >
+            {muted ? "Unmute" : "Mute"}
+          </button>
+        )}
         <span ref={clock} className="ml-1 whitespace-nowrap font-mono text-xs text-stone-500" />
       </div>
     </div>

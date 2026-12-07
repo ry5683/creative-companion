@@ -396,18 +396,20 @@ export async function updateVideoMedia(
 }
 
 /**
- * A photo's original, to download: a short-lived link when storage can give
+ * A photo or video's original: a short-lived link when storage can give
  * one (hosted, where files are too big to pass through a response), else
- * the bytes themselves.
+ * the bytes themselves. Pass `{ inline: true }` for in-browser `<video>`
+ * playback (omits forced-download disposition so streaming/seeking works).
  */
 export async function readOriginal(
   projectId: string,
   photoId: string,
+  options?: { inline?: boolean },
 ): Promise<{ link: string } | { bytes: Buffer; mimeType: string; name: string }> {
   const photo = await photoOf(projectId, photoId);
   if (!photo.original) throw notFound("Original");
   const key = originalKey(projectId, photoId, photo.original.mimeType);
-  const link = await getStorage().blobLink(key, 300, photo.original.name);
+  const link = await getStorage().blobLink(key, 300, options?.inline ? undefined : photo.original.name);
   if (link) return { link };
   const bytes = await getStorage().readBlob(key);
   if (!bytes) throw notFound("Original");
