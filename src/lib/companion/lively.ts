@@ -16,8 +16,8 @@
  * - When everything's approved, the pair rushes to center stage, grows big
  *   and plays the idea-born moment, then flies back down into the bar.
  * - He dozes after 35 s idle (only breathing), gets curious about the
- *   pointer, moves away when it comes too close, and can be dragged or
- *   nudged with a quick swipe.
+ *   pointer, holds still while it rests on him (so he's easy to tap), and can
+ *   be dragged. Only a really fast swipe straight through him knocks him.
  * - Tips: he flies beside the spot a tip is about, and the bubble opens once
  *   he has landed. While it's open he holds still so it can be read. He may
  *   cover anything except the highlighted spot; if that ends up under him
@@ -990,7 +990,7 @@ export class LivelyEngine {
     const pers = this.host.personality();
     const pointerFresh = this.px != null && now() - this.pt < 4;
     const explore = why === "idle" && Math.random() < 0.25;
-    const curious = why !== "shy" && why !== "task" && pointerFresh && Math.random() < (pers === "curious" ? 0.45 : 0.25);
+    const curious = why !== "task" && pointerFresh && Math.random() < (pers === "curious" ? 0.45 : 0.25);
     let best: { x: number; y: number } | null = null;
     let bs = -1e9;
     const size = Math.max(1, this.mood, this.pet.roomy ? 1.9 : 1);
@@ -1016,7 +1016,6 @@ export class LivelyEngine {
         else if (curious && this.px != null) sc -= Math.abs(Math.hypot(cx - this.px, cy - this.py) - 100) * 0.8;
         else {
           if (F && !explore) sc -= Math.abs(Math.hypot(cx - F.x, cy - F.y) - (W < 700 ? 80 : 160)) * 0.8;
-          if (this.px != null && now() - this.pt < 3) sc -= Math.max(0, (why === "shy" ? 200 : 120) - Math.hypot(cx - this.px, cy - this.py)) * 1.5;
         }
         if (this.cx != null) sc -= Math.hypot(x - this.cx, yy - this.cy) * (explore ? 0.02 : 0.1);
         if (sc > bs) {
@@ -1051,7 +1050,7 @@ export class LivelyEngine {
     const bend = (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.45) * dist;
     const nx = -dy / dist;
     const ny = dx / dist;
-    const fast = why === "shy" || why === "blocked" || why === "task";
+    const fast = why === "blocked" || why === "task";
     const pers = this.host.personality();
     const loopChance = pers === "playful" ? 0.5 : pers === "easy" ? 0.08 : 0.22;
     this.path = {
@@ -1204,7 +1203,7 @@ export class LivelyEngine {
         this.host.say(pick(["Hi…", "I'm okay.", "Still here."]));
       } else {
         this.go(Math.random() < 0.5 ? "bounce" : "joy");
-        this.host.say(pick(fe.fond >= 0.5 ? ["Hi, you!", "Hehe. Hi!", "Always here for you."] : ["Hi!", "Still here.", "That tickles.", "Need anything?"]));
+        this.host.say(pick(fe.fond >= 0.5 ? ["Hi, you!", "Hehe. Hi!", "Always here for you."] : ["Nothing needs fixing here.", "All good here. Ask me anything below.", "Hi! Nothing to fix right now.", "Need anything? Just ask below."]));
       }
     };
     const onScroll = (() => {
@@ -1364,10 +1363,8 @@ export class LivelyEngine {
       this.orbit = null;
       if (this.merge && !this.sticky()) this.merge = null;
       this.merged = false;
+      // Knocked aside, he springs back to his spot rather than fleeing from you.
       this.go("bounce");
-      this.later(0.35, () => {
-        if (!this.merge) this.choose("shy");
-      });
       this.next = t + 6;
     }
 
