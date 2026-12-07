@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { ORIGINAL_TYPES } from "../src/lib/uploads";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
@@ -156,10 +157,8 @@ describe("photos bucket", () => {
       {
         public: false,
         file_size_limit: null,
-        allowed_mime_types: [
-          "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif",
-          "image/x-adobe-dng", "image/dng", "video/quicktime", "video/mp4",
-        ],
+        // Every type the app keeps as an original, so storage never refuses one the app accepted.
+        allowed_mime_types: Object.keys(ORIGINAL_TYPES),
       },
     ]);
   });

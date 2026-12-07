@@ -9,7 +9,7 @@
  *
  * What builds them:
  * - nudge: one swipe is a game, a run of them in a minute makes him grumpy.
- * - drag: being carried around, a little grumpy.
+ * - drag: being carried around is fine, even a little fun.
  * - pet (slow strokes), kind words: fond, and they melt grumpy and hurt fast.
  * - approve, all done: proud.
  * - skip, shoo, not now, undo, harsh words: hurt.
@@ -69,7 +69,8 @@ export function apply(f: Feelings, ev: FeelingEvent, recentNudges = 0): Feelings
       }
       break;
     case "drag":
-      add("grumpy", 0.04);
+      // Moving him where you want him is fine: only a hard knock annoys him.
+      add("playful", 0.03);
       break;
     case "pet":
       add("fond", 0.2);
