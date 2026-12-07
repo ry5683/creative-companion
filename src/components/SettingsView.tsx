@@ -7,7 +7,6 @@ import { api, isHeic, unreadablePhoto } from "@/lib/client";
 import { companionReact, companionSay, readMode, readProfile, saveProfile, setCompanionMode, type CompanionMode, type Profile } from "@/lib/companion/store";
 import { readFreeSpirit, setFreeSpirit, type FreeSpirit } from "@/lib/companion/mood";
 import {
-  companionName,
   EDITOR_KEYS,
   EDITORS,
   editorNow,
@@ -25,7 +24,6 @@ import { deleteTheme, MAX_THEME_NAME, MAX_THEMES, PRESET_MIXES, saveTheme, useMy
 import { setTalkBack, useTalkBack } from "@/lib/talkBack";
 import { setHandsFree, useHandsFree } from "@/lib/handsFree";
 import type { ProjectSummary } from "@/lib/types";
-import { CompanionMark } from "./icons";
 import { useHosted } from "@/lib/useHosted";
 import { MyWords } from "./companion/MyWords";
 import { ConnectedAccounts } from "./ConnectedAccounts";
@@ -342,7 +340,6 @@ function SettingsForm({ initial }: { initial: Snap }) {
     router.push(href);
   };
 
-  const who = companionName(draft.look);
   const { look, profile } = draft;
   const pickColor = (c: string) => setLook(slot === "you" ? { you: c } : { comp: c });
   const his = look.name ? `${look.name}’s` : "His";
@@ -378,30 +375,10 @@ function SettingsForm({ initial }: { initial: Snap }) {
     <div>
       <header>
         <h1 className="cc-h">Settings</h1>
-        <p className="cc-sub">Changes show straight away. Save to keep them.</p>
+        <p className="cc-sub">Changes show straight away on the page and on him. Save to keep them.</p>
       </header>
 
-      <div className="mt-[18px] grid items-start gap-3 min-[860px]:grid-cols-[236px_minmax(0,1fr)] min-[860px]:gap-5">
-        {/* The preview stays in view while the rows scroll: beside them, or along the top on a phone. In a short window it scrolls away with the page, so the rows keep room. */}
-        <aside
-          aria-label="Preview"
-          data-companion-avoid=""
-          className="glass sticky top-[4.75rem] z-[2] [@media(max-height:560px)]:static flex items-center gap-3 rounded-[20px] p-3 min-[860px]:top-24 min-[860px]:flex-col min-[860px]:gap-2.5 min-[860px]:px-4 min-[860px]:py-[18px] min-[860px]:text-center"
-        >
-          <CompanionMark className="h-14 w-14 shrink-0 min-[860px]:h-[118px] min-[860px]:w-[118px]" />
-          <div className="flex min-w-0 flex-col gap-1 min-[860px]:items-center min-[860px]:gap-3">
-            <b className="font-display text-base text-stone-900 min-[860px]:text-lg">{who}</b>
-            <div aria-hidden className="hidden w-full items-center gap-2 rounded-[14px] border border-stone-200 bg-surface py-1.5 pl-2 pr-1.5 min-[860px]:flex">
-              <CompanionMark className="h-7 w-7 shrink-0" />
-              <span className="flex-1 text-[12.5px] text-stone-500">Say or type</span>
-              <span className="h-[26px] w-[26px] rounded-[9px] bg-stone-900" />
-            </div>
-            <p className="line-clamp-2 text-[13px] leading-snug text-stone-600 min-[860px]:line-clamp-none min-[860px]:text-[13px]">
-              <b className="font-semibold text-[var(--ink)]">When he spots something,</b> {WHERE[draft.mode]}
-            </p>
-          </div>
-        </aside>
-
+      <div className="mt-[18px]">
         <div className="flex min-w-0 flex-col gap-3">
           <Group title="You">
             <Row label="Your name">
@@ -651,7 +628,9 @@ function SettingsForm({ initial }: { initial: Snap }) {
             </Row>
             <Row label="Mode" top guide="settings-mode">
               <Seg label="Mode" value={draft.mode} onChange={(mode) => change((s) => ({ ...s, mode }))} options={[["lively", "Lively"], ["calm", "Calm"], ["quiet", "Quiet"]]} />
-              <p className={hint}>{MODE_HINT[draft.mode]} He&apos;s just as helpful in every mode.</p>
+              <p className={hint}>
+                {MODE_HINT[draft.mode]} When he spots something, {WHERE[draft.mode]} He&apos;s just as helpful in every mode.
+              </p>
             </Row>
             <Row label="Personality" top>
               <Seg label="Personality" value={look.personality} onChange={(personality) => setLook({ personality })} options={[["curious", "Curious"], ["easy", "Easygoing"], ["playful", "Playful"]]} />
