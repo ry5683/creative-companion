@@ -82,30 +82,106 @@ export function isHeic(file: Blob & { name?: string }): boolean {
   return /^image\/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name ?? "");
 }
 
+/** Detects HEIC/HEIF container bytes even when iOS/Chrome named the file .jpeg or .jpg. */
+export async function hasHeicBytes(file: Blob): Promise<boolean> {
+  if (file.size < 12) return false;
+  try {
+    const buf = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    const box = String.fromCharCode(buf[4], buf[5], buf[6], buf[7]);
+    const brand = String.fromCharCode(buf[8], buf[9], buf[10], buf[11]).toLowerCase();
+    return box === "ftyp" && ["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1"].includes(brand);
+  } catch {
+    return false;
+  }
+}
+
 /** What to tell the person when the browser can't open a photo, with what to do instead. */
-export function unreadablePhoto(file: Blob & { name?: string }): string {
+export function unreadablePhoto(file: Blob & { name?: string }, actualHeic = false): string {
   const name = file.name ? `"${file.name}"` : "That photo";
-  if (isHeic(file)) {
+  if (actualHeic || isHeic(file)) {
     return `${name} is an iPhone photo (HEIC), which this browser can't open. Add it from Safari, or export it as a JPEG from Photos or Lightroom first.`;
   }
   if (isRaw(file)) return `${name} is a RAW file without a preview this browser can show. Export it as a JPEG first.`;
   return `${name} could not be opened. Photos must be JPEG, PNG, WebP, DNG or, in Safari, HEIC.`;
 }
 
+type DecodedImage =
+  | { kind: "bitmap"; source: ImageBitmap; width: number; height: number; orientation: number; close: () => void }
+  | { kind: "element"; source: HTMLImageElement; width: number; height: number; orientation: number; close: () => void };
+
+function loadImageElement(blob: Blob): Promise<DecodedImage> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      const width = img.naturalWidth || img.width;
+      const height = img.naturalHeight || img.height;
+      if (!width || !height) {
+        URL.revokeObjectURL(url);
+        reject(new Error("empty-image"));
+        return;
+      }
+      resolve({
+        kind: "element",
+        source: img,
+        width,
+        height,
+        orientation: 1,
+        close: () => URL.revokeObjectURL(url),
+      });
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("img-load-failed"));
+    };
+    img.src = url;
+  });
+}
+
+async function decodeAny(blob: Blob, orientation = 1, useFromImage = true): Promise<DecodedImage> {
+  if (typeof createImageBitmap === "function") {
+    if (useFromImage) {
+      try {
+        const bitmap = await createImageBitmap(blob, { imageOrientation: "from-image" });
+        return { kind: "bitmap", source: bitmap, width: bitmap.width, height: bitmap.height, orientation, close: () => bitmap.close() };
+      } catch {
+        // iOS Chrome (WKWebView) and some browsers reject imageOrientation options or large bitmaps; fall through.
+      }
+    }
+    try {
+      const bitmap = await createImageBitmap(blob);
+      return { kind: "bitmap", source: bitmap, width: bitmap.width, height: bitmap.height, orientation, close: () => bitmap.close() };
+    } catch {
+      // Fall through to <img> element decoding.
+    }
+  }
+  return loadImageElement(blob);
+}
+
 /**
  * Opens a photo for drawing. A DNG is opened through the JPEG preview it
  * carries, turned the way the camera was held.
  */
-async function openPhoto(file: Blob): Promise<{ image: ImageBitmap; orientation: number }> {
+async function openPhoto(file: Blob): Promise<DecodedImage> {
   if (isRaw(file as Blob & { name?: string })) {
     const preview = findRawPreview(await file.arrayBuffer());
     if (!preview) throw new Error(unreadablePhoto(file));
     const jpeg = file.slice(preview.offset, preview.offset + preview.length, "image/jpeg");
     // The preview has no orientation of its own: turn it here, not from its (absent) EXIF.
-    const image = await createImageBitmap(jpeg, { imageOrientation: "none" });
-    return { image, orientation: preview.orientation };
+    return decodeAny(jpeg, preview.orientation, false);
   }
-  return { image: await createImageBitmap(file, { imageOrientation: "from-image" }), orientation: 1 };
+  return decodeAny(file, 1, true);
+}
+
+/** Detects JPEG magic bytes (FF D8 FF) even if browser canvas decoding failed. */
+async function isJpegBytes(file: Blob): Promise<boolean> {
+  if (file.size < 3) return false;
+  try {
+    const buf = new Uint8Array(await file.slice(0, 3).arrayBuffer());
+    return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -114,33 +190,40 @@ async function openPhoto(file: Blob): Promise<{ image: ImageBitmap; orientation:
  * location and camera serial numbers.
  */
 export async function resizeImage(file: Blob, maxEdge = 1568, quality = 0.85): Promise<Blob> {
-  let bitmap: ImageBitmap;
-  let orientation = 1;
+  let decoded: DecodedImage;
   try {
-    ({ image: bitmap, orientation } = await openPhoto(file));
+    decoded = await openPhoto(file);
   } catch {
-    throw new Error(unreadablePhoto(file));
+    // If the file really is a JPEG small enough for the working copy, pass it through instead of failing.
+    if (file.size <= 5 * 1024 * 1024 && (await isJpegBytes(file))) {
+      return file.type === "image/jpeg" ? file : new Blob([file], { type: "image/jpeg" });
+    }
+    const actualHeic = await hasHeicBytes(file);
+    throw new Error(unreadablePhoto(file, actualHeic));
   }
-  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
-  const w = Math.round(bitmap.width * scale);
-  const h = Math.round(bitmap.height * scale);
-  // Orientations 5 to 8 turn the picture on its side.
-  const sideways = orientation >= 5;
-  const canvas = document.createElement("canvas");
-  canvas.width = sideways ? h : w;
-  canvas.height = sideways ? w : h;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("This browser cannot resize images.");
-  context.setTransform(...orientationMatrix(orientation, w, h));
-  context.drawImage(bitmap, 0, 0, w, h);
-  bitmap.close();
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error("Could not prepare that photo."))),
-      "image/jpeg",
-      quality,
-    );
-  });
+  try {
+    const scale = Math.min(1, maxEdge / Math.max(decoded.width, decoded.height));
+    const w = Math.max(1, Math.round(decoded.width * scale));
+    const h = Math.max(1, Math.round(decoded.height * scale));
+    // Orientations 5 to 8 turn the picture on its side.
+    const sideways = decoded.orientation >= 5;
+    const canvas = document.createElement("canvas");
+    canvas.width = sideways ? h : w;
+    canvas.height = sideways ? w : h;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("This browser cannot resize images.");
+    context.setTransform(...orientationMatrix(decoded.orientation, w, h));
+    context.drawImage(decoded.source, 0, 0, w, h);
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error("Could not prepare that photo."))),
+        "image/jpeg",
+        quality,
+      );
+    });
+  } finally {
+    decoded.close();
+  }
 }
 
 /** The canvas transform that shows a w x h image the right way up for an EXIF orientation. */
