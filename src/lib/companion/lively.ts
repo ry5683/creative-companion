@@ -40,7 +40,7 @@
  * movement, run every animation frame), and drawing.
  */
 
-import { IDEA_K, PAIR_D } from "../mark";
+import { IDEA_K, PAIR_D, micGlyph } from "../mark";
 import { clamp as cl, eyesSvg, feelingMarks as sharedFeelingMarks, lerp, markDefs, resolveExpression, type CompanionState, type EyeKind } from "./face";
 import { burstAt, expressionNow, feelFor, moodNow, MoodColors, readFreeSpirit, setCompanionExpression } from "./mood";
 import { feelingsNow, noteFeeling, type Feelings } from "./feelings";
@@ -1955,7 +1955,9 @@ export class LivelyEngine {
     const ysq = nest ? "" : `<rect ${YR} fill="url(#lvY)"/><rect ${YR} fill="url(#lvH)"/>`;
     if (nest) {
       const NR = `x="${f(YX - nest[0])}" y="${f(YY - nest[1])}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}"`;
-      L.inNest(`<defs>${markDefs("lvn")}</defs><rect ${NR} fill="url(#lvnY)"/><rect ${NR} fill="url(#lvnH)"/>`);
+      // Still in its box: a small mic on it says it's the button to talk (gone again the moment it moves).
+      const mic = micGlyph(YX - nest[0] + Sy / 2, YY - nest[1] + Sy / 2, Sy * 0.46);
+      L.inNest(`<defs>${markDefs("lvn")}</defs><rect ${NR} fill="url(#lvnY)"/><rect ${NR} fill="url(#lvnH)"/>${mic}`);
     } else L.inNest("");
     // A geometric shape: his whole body morphs (the rounded square becomes a path).
     const lib = P.shapes;
