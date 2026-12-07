@@ -2358,9 +2358,9 @@ html[data-touring="semi"] .cc-spot {
     letter-spacing: -0.01em;
   }
 }
-/* Type and Always on: buttons that look like the link tabs. With Home and
-   Approved on the left, every tab is one equal slot, two either side, so
-   your square stays in the middle. */
+/* Type: a button that looks like the link tabs. With Home and Approved on
+   the left and Type and Calendar on the right, every tab is one equal slot,
+   two either side, so your square stays in the middle. */
 .cc-tab-btn {
   border: 0;
   background: transparent;
@@ -2370,7 +2370,7 @@ html[data-touring="semi"] .cc-spot {
 .cc-tab-btn:hover {
   color: var(--ink);
 }
-/* Always on, switched on: the tab takes his color, and a small live dot sits on its icon. */
+/* Always on (still in the works, off for customers), switched on: the tab takes his color, and a small live dot sits on its icon. */
 .cc-tab-btn[data-on] {
   color: var(--comp-strong);
 }
@@ -2404,7 +2404,8 @@ html[data-touring="semi"] .cc-spot {
 }
 /* Computers type straight into the bar (this covers the first paint, before the bar knows it's wide). */
 @media (min-width: 761px) {
-  .cc-tab-btn {
+  .cc-tab-btn,
+  .cc-bar > .cc-tab {
     display: none;
   }
 }
