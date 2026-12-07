@@ -1,14 +1,14 @@
 "use client";
 
 import { ViewTransition, startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, copyText, downloadText, jsonRequest, resizeImage, sendDirect, snapshotFiles } from "@/lib/client";
+import { ApiError, api, copyText, downloadText, jsonRequest, resizeImage, sendDirect, snapshotFiles } from "@/lib/client";
 import { verdicts } from "@/lib/components";
 import { keyContextFromEvent, verdictKey } from "@/lib/verdictKeys";
 import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, checkTextOf, hasMaterial, isStale, postsToWrite, reelToText } from "@/lib/drafts";
 import { minutesBetween } from "@/lib/recording";
 import { BEAT_ROLES, CAMERA_MOVES, POST_FRAMES, type PhotoFocus, type DraftKind, type OutputKind, type NoteTranscription, type Project, type ReelContent, type ReelShot } from "@/lib/types";
 import { contextOf, findUnconfirmedInProject, type Flag } from "@/lib/verify";
-import { PLATFORM_RULES, type Platform } from "@/lib/platforms";
+import { PLATFORM_RULES, cleanPlatforms, mediaProblems, type MediaItem, type Platform } from "@/lib/platforms";
 import { FRAME_CSS, FRAME_NAMES, FRAME_RATIO, captionFor, fitCaption, focusOf, frameOf, needsOwnCaption } from "@/lib/postFrame";
 import { STORY_APPS, STORY_RATIO, type PostFormat } from "@/lib/postTo";
 import { learnedFromEdits } from "@/lib/lessonView";
@@ -21,7 +21,8 @@ import { SitePreview } from "./site/SitePreview";
 import { TikTokPreview, type TikTokJump } from "./TikTokPreview";
 import { beatStarts, CAMERA_NAMES, coverPhotoOf, isCamera, splitOldCover, isRole, ROLE_NAMES } from "@/lib/beats";
 import { PhoneHandoff } from "./PhoneHandoff";
-import { PostPreview, type PreviewMediaMeta } from "./PostPreview";
+import { PLATFORMS_EVENT, PostPreview } from "./PostPreview";
+import type { PlayableResult, PreviewMediaMeta } from "./PlayableVideo";
 import { SchedulePost } from "./SchedulePost";
 import { CopyCaption, PostToApp, usePhoneShare } from "./PostToApp";
 import { RESUME_VOICE_EVENT, openFilePicker } from "./VoiceBar";
@@ -64,16 +65,44 @@ const shareMediaUrl = (project: Project, photoId: string) => {
   const item = project.photos.find((p) => p.id === photoId);
   return isVideoItem(item) ? `${photoUrl(project, photoId)}/original` : photoUrl(project, photoId);
 };
-/** Media info for social & TikTok previewers so uploaded videos play inline. */
+/**
+ * Asks the server for a video's copy that plays in every browser. One
+ * request per video at a time, however many previews ask.
+ */
+const making = new Map<string, Promise<PlayableResult>>();
+function requestPlayable(project: Project, photoId: string, retry = false): Promise<PlayableResult> {
+  const key = `${project.id}/${photoId}`;
+  const running = making.get(key);
+  if (running) return running;
+  const request = api<{ project: Project }>(`${photoUrl(project, photoId)}/playable`, jsonRequest("POST", { retry }))
+    .then(({ project: saved }): PlayableResult => {
+      const playable = saved.photos.find((p) => p.id === photoId)?.playable;
+      if (playable && "bytes" in playable) return { src: playableUrl(project, photoId, playable.madeAt) };
+      return { failed: playable && "failed" in playable ? playable.failed : "unavailable" };
+    })
+    .catch((error: unknown): PlayableResult => ({ failed: "unavailable", message: error instanceof ApiError ? error.message : undefined }))
+    .finally(() => making.delete(key));
+  making.set(key, request);
+  return request;
+}
+const playableUrl = (project: Project, photoId: string, madeAt: string) =>
+  `${photoUrl(project, photoId)}/playable?v=${encodeURIComponent(madeAt)}`;
+
+/** Media info for every previewer (social, TikTok, blog) so uploaded videos play inline. */
 const mediaInfoFor =
   (project: Project) =>
   (photoId: string): PreviewMediaMeta | null => {
     const item = project.photos.find((p) => p.id === photoId);
     if (!item) return null;
     if (isVideoItem(item)) {
+      const playable = item.playable;
       return {
         kind: "video",
         videoSrc: item.original ? `${photoUrl(project, photoId)}/original?inline=1` : undefined,
+        playableSrc: playable && "bytes" in playable ? playableUrl(project, photoId, playable.madeAt) : undefined,
+        playableFailed: playable && "failed" in playable ? playable.failed : undefined,
+        makePlayable: item.original ? (retry) => requestPlayable(project, photoId, retry) : undefined,
+        downloadSrc: item.original ? `${photoUrl(project, photoId)}/original` : undefined,
         durationSeconds: item.durationSeconds,
         name: item.original?.name || item.originalName,
       };
@@ -1034,6 +1063,8 @@ export async function uploadPhotos(
             jsonRequest("POST", { photoId: photo.id }),
           ).catch(() => kept);
           project = processed.project;
+          // The copy every browser can play is made in the background, so the upload isn't held up.
+          void requestPlayable(processed.project, photo.id);
           return processed;
         }
         return kept;
@@ -1254,6 +1285,62 @@ export function StoryCard({ project, actions }: SectionProps) {
 /** The photos chosen for a draft, in order, as a strip. */
 /* -------------------------------------------------------------- carousel */
 
+/**
+ * How TikTok takes this TikTok's photos and videos. A TikTok post is one
+ * video, or a photo post of photos only, so a mix goes up as one video
+ * (TikTok joins the photos and clips when they're picked together), and a
+ * clip longer than TikTok takes is refused.
+ */
+function TikTokMediaNote({ project, shots }: { project: Project; shots: ReelShot[] }) {
+  const ids = [...new Set(shots.map((s) => s.photoId).filter((id): id is string => !!id))];
+  const items = ids.map((id) => mediaItem(project, id));
+  const videos = items.filter((i) => i.kind === "video").length;
+  const tooLong = items.filter((i) => i.kind === "video").flatMap((i) => mediaProblems("tiktok", [i]));
+  if (tooLong.length > 0) {
+    return (
+      <p role="alert" className="m-0 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-[13px] text-red-800">
+        {tooLong[0]} Pick a shorter clip for that shot.
+      </p>
+    );
+  }
+  if (videos === 0) return null;
+  return (
+    <p className="m-0 text-[12.5px] leading-snug text-[var(--ink-muted)]">
+      {videos === items.length && videos === 1
+        ? "TikTok takes this as one video."
+        : "TikTok posts this as one video: pick the photos and clips together in TikTok and it joins them. Its photo posts can't hold videos."}
+    </p>
+  );
+}
+
+/**
+ * The platforms the photographer posts to (saved in settings), kept up to
+ * date as they change them in the preview, for checking a post's photos and
+ * videos against what each platform takes. Empty until loaded.
+ */
+function useSavedPlatforms(): Platform[] {
+  const [platforms, setPlatforms] = useState<Platform[]>([]);
+  useEffect(() => {
+    let alive = true;
+    api<{ settings: { platforms?: unknown } }>("/api/settings")
+      .then((r) => alive && setPlatforms(cleanPlatforms(r.settings.platforms)))
+      .catch(() => undefined);
+    const changed = (event: Event) => setPlatforms(cleanPlatforms((event as CustomEvent).detail));
+    window.addEventListener(PLATFORMS_EVENT, changed);
+    return () => {
+      alive = false;
+      window.removeEventListener(PLATFORMS_EVENT, changed);
+    };
+  }, []);
+  return platforms;
+}
+
+/** A shoot item as the platforms' rules see it. */
+function mediaItem(project: Project, photoId: string): MediaItem {
+  const item = project.photos.find((p) => p.id === photoId);
+  return { kind: isVideoItem(item) ? "video" : "image", seconds: item?.durationSeconds };
+}
+
 function CarouselFields({
   project,
   actions,
@@ -1263,6 +1350,9 @@ function CarouselFields({
 }: SectionProps & { part: DeskPart; platform?: Platform; onPlatform?: (platform: Platform) => void }) {
   // Instagram and Facebook can take the post as a story too; the phone asks which.
   const [format, setFormat] = useState<PostFormat>("post");
+  const postsTo = useSavedPlatforms();
+  /** Why the last photo or video picked for a slide wasn't put in. */
+  const [refused, setRefused] = useState<string | null>(null);
   const draft = project.carousel;
   if (!draft) return null;
   const change = (patch: Record<string, unknown>, apply: (c: NonNullable<Project["carousel"]>) => void) =>
@@ -1278,6 +1368,37 @@ function CarouselFields({
     });
   const frame = frameOf(draft);
   const photoIds = draft.slides.map((s) => s.photoId).filter((id): id is string => !!id);
+
+  /**
+   * Puts a photo or video on a slide, unless that makes the post something
+   * a platform they post to won't take (photos with a video on LinkedIn or
+   * Bluesky, say). Then it says why and leaves the slide as it was.
+   * Clearing a slide is always allowed, and so is a pick that doesn't add a
+   * new problem, so a post that's already off can still be fixed.
+   */
+  const pickMedia = (index: number, photoId: string | null) => {
+    const slides = draft.slides.map((s, i) => (i === index ? { ...s, photoId } : s));
+    if (photoId) {
+      const items = (list: typeof slides) => list.flatMap((s) => (s.photoId ? [mediaItem(project, s.photoId)] : []));
+      const broken = postsTo.flatMap((p) => {
+        const before = new Set(mediaProblems(p, items(draft.slides).slice(0, PLATFORM_RULES[p].maxPhotos)));
+        return mediaProblems(p, items(slides).slice(0, PLATFORM_RULES[p].maxPhotos))
+          .filter((problem) => !before.has(problem))
+          .map((problem) => ({ platform: p, problem }));
+      });
+      if (broken.length > 0) {
+        const names = [...new Set(broken.map((b) => PLATFORM_RULES[b.platform].name))];
+        const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+        const what = mediaItem(project, photoId).kind === "video" ? "video" : "photo";
+        setRefused(
+          `That ${what} wasn't added. ${broken.map((b) => b.problem).join(" ")} To use it, take ${list} off the platforms you post to (Edit, in the preview).`,
+        );
+        return;
+      }
+    }
+    setRefused(null);
+    setSlides(slides);
+  };
 
   if (part === "preview") {
     return (
@@ -1324,7 +1445,7 @@ function CarouselFields({
           <SchedulePost
             projectId={project.id}
             captionFor={(p) => captionFor(draft, p)}
-            photos={photoIds.map((id) => ({ url: photoUrl(project, id), focus: focusOf(draft, id) }))}
+            photos={photoIds.map((id) => ({ url: photoUrl(project, id), focus: focusOf(draft, id), ...mediaItem(project, id) }))}
             ratio={FRAME_RATIO[frame]}
           />
         )}
@@ -1441,9 +1562,7 @@ function CarouselFields({
                     className="min-h-11 w-full rounded-lg border border-[var(--field-edge)] bg-surface px-1 text-sm sm:min-h-8 sm:text-xs"
                     aria-label={`Photo for slide ${index + 1}`}
                     value={slide.photoId ?? ""}
-                    onChange={(event) =>
-                      setSlides(draft.slides.map((s, i) => (i === index ? { ...s, photoId: event.target.value || null } : s)))
-                    }
+                    onChange={(event) => pickMedia(index, event.target.value || null)}
                   >
                     <option value="">No media</option>
                     {project.photos.map((photo, photoIndex) => (
@@ -1504,6 +1623,11 @@ function CarouselFields({
               </li>
             ))}
           </ol>
+          {refused && (
+            <p role="alert" className="cc-rise rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">
+              {refused}
+            </p>
+          )}
           <Button disabled={draft.slides.length >= 12} onClick={() => setSlides([...draft.slides, { photoId: null, caption: "" }])}>
             Add a slide
           </Button>
@@ -1691,7 +1815,7 @@ function BlogFields({ project, actions, part }: SectionProps & { part: DeskPart 
   if (part === "preview") {
     const photos = (draft.photoIds ?? [])
       .filter((id) => project.photos.some((p) => p.id === id))
-      .map((id, i) => ({ src: `/api/projects/${project.id}/photos/${id}`, alt: `Photo ${i + 1}` }));
+      .map((id, i) => ({ src: `/api/projects/${project.id}/photos/${id}`, alt: `Photo ${i + 1}`, media: mediaInfoFor(project)(id) }));
     return (
       <div data-tip-spot="blog">
         <SitePreview title={draft.title} body={draft.body} photos={photos} author={actions.creatorName ?? "You"} />
@@ -1768,18 +1892,21 @@ function TikTokBeats({
     // Side by side when the card is wide enough, else the preview above its script.
     <div className="@container">
     <div className="grid items-start gap-4 @[38rem]:grid-cols-[16rem_minmax(0,1fr)]">
-      <TikTokPreview
-        hook={draft.hook}
-        shots={draft.shots}
-        caption={draft.caption}
-        music={draft.music}
-        captions={!!draft.captions}
-        author={author}
-        photoSrc={(id) => thumbUrl(project, id)}
-        mediaFor={mediaInfoFor(project)}
-        onBeat={setLit}
-        jump={jump}
-      />
+      <div className="grid gap-2">
+        <TikTokPreview
+          hook={draft.hook}
+          shots={draft.shots}
+          caption={draft.caption}
+          music={draft.music}
+          captions={!!draft.captions}
+          author={author}
+          photoSrc={(id) => thumbUrl(project, id)}
+          mediaFor={mediaInfoFor(project)}
+          onBeat={setLit}
+          jump={jump}
+        />
+        <TikTokMediaNote project={project} shots={draft.shots} />
+      </div>
       <div className="min-w-0 space-y-2">
         <div className="flex items-baseline justify-between gap-2">
           <b className="text-sm font-semibold text-stone-900">Script</b>
@@ -2043,11 +2170,16 @@ function ReelFields({ project, actions, part }: SectionProps & { part: DeskPart 
                     onChange={(event) => setShot({ photoId: event.target.value || null })}
                   >
                     <option value="">No media</option>
-                    {project.photos.map((photo, photoIndex) => (
-                      <option key={photo.id} value={photo.id}>
-                        {isVideoItem(photo) ? "Video" : "Photo"} {photoIndex + 1}
-                      </option>
-                    ))}
+                    {project.photos.map((photo, photoIndex) => {
+                      // TikTok won't take a video longer than this, so it can't be picked.
+                      const tooLong = mediaProblems("tiktok", [mediaItem(project, photo.id)]).length > 0;
+                      return (
+                        <option key={photo.id} value={photo.id} disabled={tooLong && photo.id !== shot.photoId}>
+                          {isVideoItem(photo) ? "Video" : "Photo"} {photoIndex + 1}
+                          {tooLong ? " (too long for TikTok)" : ""}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
                 <div className="min-w-0 flex-1 space-y-2">

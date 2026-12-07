@@ -1,4 +1,5 @@
 import { handle, readJson } from "@/lib/http";
+import { inlineMediaResponse } from "@/lib/serveMedia";
 import { finishOriginal, readOriginal, startOriginal } from "@/lib/store";
 
 type Context = { params: Promise<{ id: string; photoId: string }> };
@@ -32,43 +33,7 @@ export const GET = handle(async (request: Request, { params }: Context) => {
   const found = await readOriginal(id, photoId, { inline });
   if ("link" in found) return Response.redirect(found.link, 302);
   const body = new Uint8Array(found.bytes);
-  if (inline) {
-    const total = body.byteLength;
-    const range = request.headers.get("range");
-    const baseHeaders: Record<string, string> = {
-      "Content-Type": found.mimeType,
-      "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(found.name)}`,
-      "Accept-Ranges": "bytes",
-      "Cache-Control": "private, max-age=300",
-      "X-Content-Type-Options": "nosniff",
-    };
-    if (range) {
-      const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
-      if (!match) {
-        return new Response(null, { status: 416, headers: { ...baseHeaders, "Content-Range": `bytes */${total}` } });
-      }
-      const start = match[1] ? Number(match[1]) : Math.max(0, total - Number(match[2] || 0));
-      const end = match[2] ? Math.min(total - 1, Number(match[2])) : total - 1;
-      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= total) {
-        return new Response(null, { status: 416, headers: { ...baseHeaders, "Content-Range": `bytes */${total}` } });
-      }
-      const slice = body.subarray(start, end + 1);
-      return new Response(slice, {
-        status: 206,
-        headers: {
-          ...baseHeaders,
-          "Content-Range": `bytes ${start}-${end}/${total}`,
-          "Content-Length": String(slice.byteLength),
-        },
-      });
-    }
-    return new Response(body, {
-      headers: {
-        ...baseHeaders,
-        "Content-Length": String(total),
-      },
-    });
-  }
+  if (inline) return inlineMediaResponse(request, body, found.mimeType, found.name);
   return new Response(body, {
     headers: {
       "Content-Type": found.mimeType,

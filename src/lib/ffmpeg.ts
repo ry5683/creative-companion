@@ -1,0 +1,143 @@
+import { spawn } from "node:child_process";
+import { accessSync, chmodSync, constants, copyFileSync, existsSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+/**
+ * Finding and running ffmpeg on the server.
+ *
+ * Hosted (Vercel) has no ffmpeg installed, so the app ships its own: the
+ * `ffmpeg-static` package downloads a Linux build at install time, and
+ * next.config.ts copies it into the video routes (outputFileTracingIncludes).
+ * Locally the same binary is used, or an installed ffmpeg, or FFMPEG.
+ */
+
+let found: string | null | undefined;
+
+/** The ffmpeg to run, or null when there is none. */
+export function ffmpegBinary(): string | null {
+  if (found !== undefined) return found;
+  const candidates = [
+    process.env.FFMPEG,
+    path.join(/* turbopackIgnore: true */ process.cwd(), "node_modules", "ffmpeg-static", process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg"),
+    ...(process.env.PATH ?? "").split(path.delimiter).map((dir) => dir && path.join(dir, "ffmpeg")),
+    "/opt/homebrew/bin/ffmpeg",
+    "/usr/local/bin/ffmpeg",
+    "/usr/bin/ffmpeg",
+  ];
+  const binary = candidates.find((c): c is string => !!c && existsSync(/* turbopackIgnore: true */ c)) ?? null;
+  found = binary && runnable(binary);
+  return found;
+}
+
+/**
+ * The binary itself when it may be run; otherwise (a bundle that lost its
+ * "executable" flag) a runnable copy in the temp folder, or null.
+ */
+function runnable(binary: string): string | null {
+  try {
+    accessSync(/* turbopackIgnore: true */ binary, constants.X_OK);
+    return binary;
+  } catch {
+    try {
+      const copy = path.join(os.tmpdir(), "cc-ffmpeg");
+      if (!existsSync(/* turbopackIgnore: true */ copy)) copyFileSync(/* turbopackIgnore: true */ binary, copy);
+      chmodSync(copy, 0o755);
+      return copy;
+    } catch {
+      return null;
+    }
+  }
+}
+
+export class FfmpegError extends Error {
+  constructor(
+    message: string,
+    readonly timedOut = false,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Runs ffmpeg and resolves with what it printed to stderr (where it writes
+ * everything, including the file's description). Rejects when it fails or
+ * takes longer than `timeoutMs`, unless `allowFailure` (used for probing,
+ * where ffmpeg always exits with an error because no output is given).
+ */
+export function runFfmpeg(args: string[], timeoutMs: number, allowFailure = false): Promise<string> {
+  const binary = ffmpegBinary();
+  if (!binary) return Promise.reject(new FfmpegError("ffmpeg is not available"));
+  return new Promise((resolve, reject) => {
+    const child = spawn(/* turbopackIgnore: true */ binary, ["-hide_banner", "-nostdin", ...args], { stdio: ["ignore", "ignore", "pipe"] });
+    let err = "";
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGKILL");
+    }, timeoutMs);
+    child.stderr.on("data", (chunk: Buffer) => {
+      // Keep the end: that's where the reason for a failure is.
+      err = (err + chunk.toString()).slice(-20_000);
+    });
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      reject(new FfmpegError(error.message));
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (timedOut) return reject(new FfmpegError("ffmpeg took too long", true));
+      if (code === 0 || allowFailure) return resolve(err);
+      reject(new FfmpegError(err.trim().split("\n").slice(-3).join(" ") || `ffmpeg exited with ${code}`));
+    });
+  });
+}
+
+/** What ffmpeg says is inside a video file. */
+export interface VideoFacts {
+  durationSeconds?: number;
+  /** "h264", "hevc", "prores", ... */
+  videoCodec?: string;
+  /** "yuv420p", "yuv420p10le", ... */
+  pixelFormat?: string;
+  width?: number;
+  height?: number;
+  /** "aac", "pcm_s16le", ... Undefined when there is no sound. */
+  audioCodec?: string;
+  /** HDR (HLG or PQ, as iPhones and newer Android phones record) needs tone mapping to look right as SDR. */
+  hdr: boolean;
+}
+
+/** Reads ffmpeg's description of a file (`ffmpeg -i file`). Exported for tests. */
+export function parseVideoFacts(text: string): VideoFacts {
+  const facts: VideoFacts = { hdr: false };
+  const duration = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(text);
+  if (duration) {
+    const seconds = Number(duration[1]) * 3600 + Number(duration[2]) * 60 + Number(duration[3]);
+    if (seconds > 0) facts.durationSeconds = seconds;
+  }
+  // The first video stream that isn't an attached cover picture.
+  const videoLine = text
+    .split("\n")
+    .find((line) => /Stream #\d+:\d+.*: Video: /.test(line) && !/attached pic/.test(line));
+  if (videoLine) {
+    const after = videoLine.slice(videoLine.indexOf("Video: ") + 7);
+    facts.videoCodec = /^([a-z0-9_]+)/i.exec(after)?.[1]?.toLowerCase();
+    // The pixel format is the first word after the codec part that looks like one.
+    facts.pixelFormat = /,\s*((?:yuv|yuvj|nv|p0|gray|rgb|bgr|gbr)[a-z0-9]*)/i.exec(after)?.[1]?.toLowerCase();
+    const size = /,\s*(\d{2,5})x(\d{2,5})/.exec(after);
+    if (size) {
+      facts.width = Number(size[1]);
+      facts.height = Number(size[2]);
+    }
+    facts.hdr = /arib-std-b67|smpte2084/.test(after);
+  }
+  const audioLine = text.split("\n").find((line) => /Stream #\d+:\d+.*: Audio: /.test(line));
+  if (audioLine) facts.audioCodec = /Audio: ([a-z0-9_]+)/i.exec(audioLine)?.[1]?.toLowerCase();
+  return facts;
+}
+
+/** Describes a video file or link. */
+export async function probeVideo(input: string): Promise<VideoFacts> {
+  return parseVideoFacts(await runFfmpeg(["-i", input], 30_000, true));
+}

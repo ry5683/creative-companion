@@ -1,17 +1,14 @@
-import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
+import { probeVideo, runFfmpeg } from "./ffmpeg";
 import { getProject, readOriginal, updateProject, updateVideoMedia } from "./store";
 import { transcribeAudio } from "./voice";
 import type { Project } from "./types";
 
-const run = promisify(execFile);
-
 /**
  * Extracts a crisp poster frame, duration, and spoken-audio transcript from an
- * uploaded video original using ffmpeg/ffprobe when available on the host.
+ * uploaded video original using ffmpeg (lib/ffmpeg: bundled when hosted).
  * Fails gracefully if ffmpeg isn't installed or the clip has no audio track.
  */
 export async function processUploadedVideo(projectId: string, photoId: string): Promise<Project> {
@@ -28,16 +25,13 @@ export async function processUploadedVideo(projectId: string, photoId: string): 
     }
 
     let durationSeconds: number | undefined;
+    let hdr = false;
     try {
-      const { stdout } = await run(
-        "ffprobe",
-        ["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", sourceInput],
-        { timeout: 15_000 },
-      );
-      const parsed = Number.parseFloat(stdout.trim());
-      if (Number.isFinite(parsed) && parsed > 0) durationSeconds = Math.round(parsed);
+      const facts = await probeVideo(sourceInput);
+      if (facts.durationSeconds) durationSeconds = Math.round(facts.durationSeconds);
+      hdr = facts.hdr;
     } catch {
-      // ffprobe unavailable or stream duration unreadable.
+      // ffmpeg unavailable or the duration is unreadable.
     }
 
     const posterPath = path.join(tmpDir, "poster.jpg");
@@ -46,17 +40,9 @@ export async function processUploadedVideo(projectId: string, photoId: string): 
     let poster: Buffer | undefined;
     let thumb: Buffer | undefined;
     try {
-      await run(
-        "ffmpeg",
-        ["-y", "-ss", seekSec, "-i", sourceInput, "-vframes", "1", "-vf", "scale='min(1568,iw)':-2", "-q:v", "3", posterPath],
-        { timeout: 25_000 },
-      );
+      await runFfmpeg(["-y", "-ss", seekSec, "-i", sourceInput, "-vframes", "1", "-vf", posterFilter(hdr), "-q:v", "3", posterPath], 25_000);
       poster = await readFile(posterPath);
-      await run(
-        "ffmpeg",
-        ["-y", "-i", posterPath, "-vf", "scale='min(640,iw)':-2", "-q:v", "4", thumbPath],
-        { timeout: 10_000 },
-      );
+      await runFfmpeg(["-y", "-i", posterPath, "-vf", "scale='min(640,iw)':-2", "-q:v", "4", thumbPath], 10_000);
       thumb = await readFile(thumbPath);
     } catch {
       // ffmpeg unavailable or codec unsupported for frame extraction; keep browser poster.
@@ -65,11 +51,7 @@ export async function processUploadedVideo(projectId: string, photoId: string): 
     let transcript: string | undefined;
     const audioPath = path.join(tmpDir, "audio.mp3");
     try {
-      await run(
-        "ffmpeg",
-        ["-y", "-i", sourceInput, "-vn", "-t", "240", "-ac", "1", "-ar", "16000", "-b:a", "48k", "-f", "mp3", audioPath],
-        { timeout: 45_000 },
-      );
+      await runFfmpeg(["-y", "-i", sourceInput, "-vn", "-t", "240", "-ac", "1", "-ar", "16000", "-b:a", "48k", "-f", "mp3", audioPath], 45_000);
       const audioBytes = await readFile(audioPath);
       if (audioBytes.length > 512) {
         const res = await transcribeAudio(projectId, { bytes: audioBytes, mimeType: "audio/mpeg" });
@@ -103,4 +85,12 @@ export async function processUploadedVideo(projectId: string, photoId: string): 
   } finally {
     await rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
   }
+}
+
+/** The poster at most 1568 wide; HDR (iPhone) toned down to normal range so it isn't washed out. */
+function posterFilter(hdr: boolean): string {
+  const scale = "w='min(1568,iw)':h=-2";
+  return hdr
+    ? `zscale=${scale}:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuvj420p`
+    : `scale=${scale}`;
 }

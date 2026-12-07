@@ -76,7 +76,8 @@ describe("share links", () => {
   });
 
   it("send no more photos than the app takes", () => {
-    expect(maxPhotosFor("x")).toBe(4);
+    expect(maxPhotosFor("x")).toBe(20);
+    expect(maxPhotosFor("bluesky")).toBe(4);
     expect(maxPhotosFor("instagram")).toBe(20);
     expect(maxPhotosFor("tiktok")).toBe(35);
   });

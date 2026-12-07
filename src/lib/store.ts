@@ -286,6 +286,7 @@ export async function removePhoto(
     await getStorage().remove(`${photoPrefix(projectId)}/${photo.fileName}`);
     if (photo.hasThumb) await getStorage().remove(thumbKey(projectId, photo.id));
     if (photo.original) await getStorage().remove(originalKey(projectId, photo.id, photo.original.mimeType));
+    if (photo.playable && "bytes" in photo.playable) await getStorage().remove(playableKey(projectId, photo.id));
   });
 }
 
@@ -342,6 +343,7 @@ export async function finishOriginal(
   const bytes = await getStorage().blobSize(key);
   if (bytes === null || bytes === 0) throw badRequest("The original didn't arrive. Try adding the file again.");
   let stale = null as string | null;
+  let stalePlayable = false;
   let gone = false;
   const project = await updateProject(projectId, async (project) => {
     const photo = project.photos.find((p) => p.id === photoId);
@@ -351,6 +353,11 @@ export async function finishOriginal(
     }
     if (photo.original && photo.original.mimeType !== mimeType) stale = originalKey(projectId, photoId, photo.original.mimeType);
     photo.original = { mimeType, bytes, name: path.basename(name || photo.originalName).slice(0, 200) };
+    // A new original needs its own playable copy.
+    if (photo.playable) {
+      if ("bytes" in photo.playable) stalePlayable = true;
+      delete photo.playable;
+    }
     if (mimeType.startsWith("video/") || mimeType === "application/mxf") photo.mediaKind = "video";
   }).catch(async (error: unknown) => {
     // The photo was removed while its original was on the way: don't leave the file behind.
@@ -358,6 +365,7 @@ export async function finishOriginal(
     throw error;
   });
   if (stale) await getStorage().remove(stale);
+  if (stalePlayable) await getStorage().remove(playableKey(projectId, photoId));
   return project;
 }
 
@@ -414,4 +422,56 @@ export async function readOriginal(
   const bytes = await getStorage().readBlob(key);
   if (!bytes) throw notFound("Original");
   return { bytes, mimeType: photo.original.mimeType, name: photo.original.name };
+}
+
+/* -------------------------------------------------------- playable copies */
+
+/** Where a video's browser-playable copy is kept (always MP4). */
+export function playableKey(projectId: string, photoId: string): string {
+  assertId(photoId, "Photo");
+  return `${photoPrefix(projectId)}/${photoId}-playable.mp4`;
+}
+
+/**
+ * A video's playable copy: a short-lived link when hosted, else the bytes.
+ * Not found when none has been made yet.
+ */
+export async function readPlayable(
+  projectId: string,
+  photoId: string,
+): Promise<{ link: string } | { bytes: Buffer; mimeType: string; name: string }> {
+  const photo = await photoOf(projectId, photoId);
+  if (!photo.playable || !("bytes" in photo.playable)) throw notFound("Playable video");
+  const key = playableKey(projectId, photoId);
+  const link = await getStorage().blobLink(key, 3600);
+  if (link) return { link };
+  const bytes = await getStorage().readBlob(key);
+  if (!bytes) throw notFound("Playable video");
+  const base = (photo.original?.name || photo.originalName).replace(/\.[^.]+$/, "");
+  return { bytes, mimeType: "video/mp4", name: `${base}.mp4` };
+}
+
+/**
+ * Records a video's playable copy (or that none can be made) for the
+ * original it was made from. If the original was replaced or the video
+ * removed meanwhile, the copy is thrown away instead.
+ */
+export async function savePlayable(
+  projectId: string,
+  photoId: string,
+  madeFrom: { mimeType: string; bytes: number },
+  result: { bytes: Buffer } | { failed: "too-long" | "unreadable" },
+): Promise<Project> {
+  const key = playableKey(projectId, photoId);
+  if ("bytes" in result) await getStorage().writeBlob(key, result.bytes, "video/mp4");
+  let current = true;
+  const project = await updateProject(projectId, (project) => {
+    const photo = project.photos.find((p) => p.id === photoId);
+    current = !!photo?.original && photo.original.mimeType === madeFrom.mimeType && photo.original.bytes === madeFrom.bytes;
+    if (!photo || !current) return;
+    const madeAt = new Date().toISOString();
+    photo.playable = "bytes" in result ? { bytes: result.bytes.byteLength, madeAt } : { failed: result.failed, madeAt };
+  });
+  if (!current && "bytes" in result) await getStorage().remove(key);
+  return project;
 }

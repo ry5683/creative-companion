@@ -6,6 +6,7 @@ import { api, jsonRequest, resizeImage, sendDirect } from "@/lib/client";
 import { companionReact, companionSay } from "@/lib/companion/store";
 import { askUpgrade, usePlan } from "@/lib/planClient";
 import { PLANS } from "@/lib/plans";
+import { mediaProblems } from "@/lib/platforms";
 import { framedFiles } from "@/lib/shareToApp";
 import { API_MAX_PHOTOS, PLATFORM_NAMES, STATUS_WORDS, textProblem, type AccountView, type Platform, type ScheduledPost } from "@/lib/social/accounts";
 import { nextGoodTime, toLocalInput, whenWords } from "@/lib/social/bestTime";
@@ -54,7 +55,8 @@ export function SchedulePost({
   projectId: string;
   /** The words for each platform, as previewed. */
   captionFor: (platform: Platform) => string;
-  photos: { url: string; focus?: PhotoFocus }[];
+  /** The post's photos and videos, in order. `kind` and `seconds` are checked against each platform's rules. */
+  photos: { url: string; focus?: PhotoFocus; kind?: "image" | "video"; seconds?: number }[];
   ratio: number | null;
 }) {
   const plan = usePlan();
@@ -92,7 +94,16 @@ export function SchedulePost({
   const learnedHours = (chosen.length === 1 ? ownHours[chosen[0]] : undefined) ?? ownHours.all;
   const best = useMemo(() => nextGoodTime(chosen, new Date(), learnedHours), [chosen, learnedHours]);
   const at = mode === "now" ? "now" : mode === "best" ? best.toISOString() : when ? new Date(when).toISOString() : "";
-  const problems = chosen.map((p) => [p, textProblem(p, captionFor(p), Math.min(photos.length, API_MAX_PHOTOS[p]))] as const).filter(([, why]) => why);
+  // Posting for you sends photos only for now: a video would go out as its still frame, so it isn't offered.
+  const videoBlock = photos.some((p) => p.kind === "video")
+    ? "Posting videos for you isn't ready yet: the video would go out as a still. Post this one from your phone instead."
+    : null;
+  const problems = chosen
+    .map((p) => {
+      const media = mediaProblems(p, photos.slice(0, API_MAX_PHOTOS[p]).map((m) => ({ kind: m.kind ?? "image", seconds: m.seconds })));
+      return [p, textProblem(p, captionFor(p), Math.min(photos.length, API_MAX_PHOTOS[p])) ?? media[0] ?? null] as const;
+    })
+    .filter(([, why]) => why);
 
   if (locked) {
     return (
@@ -234,6 +245,7 @@ export function SchedulePost({
               {learnedHours?.length ? "Picked from how your own posts have done." : "A usual good hour for these platforms. Once your posts have results, it picks from yours."}
             </p>
           )}
+          {videoBlock && <p className="m-0 text-[13px] text-amber-800">{videoBlock}</p>}
           {problems.map(([p, why]) => (
             <p key={p} className="m-0 text-[13px] text-amber-800">
               {PLATFORM_NAMES[p]}: {why}
@@ -253,7 +265,7 @@ export function SchedulePost({
             </p>
           )}
           <span>
-            <Button variant="primary" disabled={!!busy || chosen.length === 0 || problems.length > 0 || !at} onClick={() => void go()}>
+            <Button variant="primary" disabled={!!busy || chosen.length === 0 || problems.length > 0 || !!videoBlock || !at} onClick={() => void go()}>
               {busy ?? (mode === "now" ? "Post now" : "Schedule")}
             </Button>
           </span>
