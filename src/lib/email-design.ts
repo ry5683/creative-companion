@@ -258,7 +258,7 @@ export const AUTH_TEMPLATES: AuthTemplate[] = [
       blocks: [
         { kind: "text", html: "Tap the button to sign in. The link works once and expires in an hour, and you can open it on any device, such as your phone." },
         { kind: "button", label: "Sign in", href: confirmLink("email") },
-        { kind: "code", label: "Signing in from the Lightroom plugin? Enter this code:", code: "{{ .Token }}" },
+        { kind: "code", label: "Using the installed app or the Lightroom plugin? Enter this code:", code: "{{ .Token }}" },
         { kind: "fallback", href: confirmLink("email") },
       ],
       footnote: IGNORE,

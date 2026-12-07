@@ -39,7 +39,9 @@ Notes:
 - Links use the `token_hash` style, so they work in any browser, such as a
   phone's mail app. `/auth/confirm` accepts every type they use (a test
   checks this).
-- The Magic Link email keeps the Lightroom plugin's code (`{{ .Token }}`).
+- The Magic Link email keeps a code (`{{ .Token }}`) beside the link. The
+  Lightroom plugin signs in with it, and so does the installed app, which on an
+  iPhone or iPad doesn't share Safari's cookies, so the link can't sign it in.
 - Supabase runs these through Go's `html/template`, which drops HTML comments,
   so they use no Outlook conditional comments.
 - The mark is a PNG (`public/email/mark.png`, and `mark-dark.png` for dark

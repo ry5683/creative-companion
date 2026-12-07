@@ -152,6 +152,13 @@ describe("hosted API", () => {
     const bad = await POST(json("POST", { email: "not an email" }));
     expect(bad.status).toBe(400);
   });
+
+  it("asks for a real email and code before checking a sign-in code", async () => {
+    const { POST } = await import("@/app/api/auth/verify-code/route");
+    for (const body of [{ email: "a@b.co" }, { email: "a@b.co", code: "12ab56" }, { email: "nope", code: "123456" }, { email: "a@b.co", code: "123" }]) {
+      expect((await POST(json("POST", body))).status).toBe(400);
+    }
+  });
 });
 
 describe("local version", () => {
@@ -160,6 +167,8 @@ describe("local version", () => {
     const me = await (await import("@/app/api/auth/me/route")).GET(json("GET"));
     expect(await me.json()).toEqual({ hosted: false });
     expect((await (await import("@/app/api/auth/sign-in/route")).POST(json("POST", { email: "a@b.co" }))).status).toBe(404);
+    const verify = (await import("@/app/api/auth/verify-code/route")).POST;
+    expect((await verify(json("POST", { email: "a@b.co", code: "123456" }))).status).toBe(404);
   });
 });
 
@@ -206,6 +215,8 @@ describe("no route can skip the check", () => {
       "app/api/auth/me/route.ts",
       "app/api/auth/sign-in/route.ts",
       "app/api/auth/sign-out/route.ts",
+      // The code from the sign-in email, for the installed app, which may not share the browser's cookies.
+      "app/api/auth/verify-code/route.ts",
       // Stripe's messages about subscriptions, checked by their signature (lib/billing/stripe.ts).
       "app/api/billing/webhook/route.ts",
       // The landing page's demo and early-access list, with their own limits (lib/publicLimits.ts).
