@@ -173,7 +173,7 @@ export const UPLOAD_LINKS: Record<Channel, string | null> = {
   instagram: "https://www.instagram.com/",
   facebook: "https://www.facebook.com/",
   x: "https://x.com/compose/post",
-  threads: "https://www.threads.net/",
+  threads: "https://www.threads.com/",
   linkedin: "https://www.linkedin.com/feed/",
   bluesky: "https://bsky.app/",
   tiktok: "https://www.tiktok.com/upload",
