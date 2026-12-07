@@ -608,23 +608,28 @@ export function NewShoot() {
                     <b className="font-semibold">{suggestion}</b>
                   </p>
                   {names.why && <p className="text-xs text-stone-600">{names.why}</p>}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button variant="primary" onClick={() => chooseName(suggestion)}>
-                      Use it
-                    </Button>
+                  <div className="cc-actions">
+                    {/* Other names first, on the left; Use it last, on the right, like every other confirm. */}
+                    {others.length > 0 && (
+                      <span className="mr-auto flex flex-wrap gap-2">
+                        {others.map((o) => (
+                          <button
+                            key={o}
+                            type="button"
+                            onClick={() => chooseName(o)}
+                            className="min-h-7 rounded-full border border-stone-300 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-surface"
+                          >
+                            {o}
+                          </button>
+                        ))}
+                      </span>
+                    )}
                     <Button variant="quiet" onClick={notNow}>
                       Not now
                     </Button>
-                    {others.map((o) => (
-                      <button
-                        key={o}
-                        type="button"
-                        onClick={() => chooseName(o)}
-                        className="rounded-full border border-stone-300 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-surface"
-                      >
-                        {o}
-                      </button>
-                    ))}
+                    <Button variant="primary" onClick={() => chooseName(suggestion)}>
+                      Use it
+                    </Button>
                   </div>
                 </div>
               )}

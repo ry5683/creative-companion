@@ -137,23 +137,24 @@ function HabitRow({
               ))}
             </select>
           </label>
-          <div className="flex flex-wrap gap-2">
-            {text.trim() !== preference.text && (
-              <Button variant="primary" disabled={!text.trim()} onClick={() => void onChange({ text })}>
-                Save
-              </Button>
-            )}
-            {(preference.origin === "inferred" || preference.status === "review") && !off && (
-              <Button onClick={() => void onChange({ confirm: true })}>Yes, remember this</Button>
-            )}
+          <div className="cc-actions">
             <Button
               variant="quiet"
+              className="mr-auto"
               onClick={() => {
                 if (window.confirm("Forget this completely? The feedback that taught it is erased too.")) void onChange(null);
               }}
             >
               Forget
             </Button>
+            {(preference.origin === "inferred" || preference.status === "review") && !off && (
+              <Button onClick={() => void onChange({ confirm: true })}>Yes, remember this</Button>
+            )}
+            {text.trim() !== preference.text && (
+              <Button variant="primary" disabled={!text.trim()} onClick={() => void onChange({ text })}>
+                Save
+              </Button>
+            )}
           </div>
           {preference.evidence.length > 0 && (
             <details className="text-[13px] text-[var(--ink-muted)]">
@@ -236,12 +237,12 @@ function AddHabit({ creatorId, onAdded }: { creatorId: string; onAdded: () => Pr
           {error}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" disabled={!text.trim() || saving}>
-          {saving ? "Saving…" : "Add"}
-        </Button>
+      <div className="cc-actions">
         <Button variant="quiet" onClick={() => setOpen(false)}>
           Cancel
+        </Button>
+        <Button type="submit" variant="primary" disabled={!text.trim() || saving}>
+          {saving ? "Saving…" : "Add"}
         </Button>
       </div>
     </form>

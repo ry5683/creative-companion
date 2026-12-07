@@ -148,12 +148,12 @@ export function QuickStart() {
               onChange={(event) => setSamples((all) => all.map((s, i) => (i === index ? event.target.value : s)))}
             />
           ))}
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="primary" disabled={!ready || busy !== null} onClick={() => void sendSamples()}>
-              {busy ? "Reading your writing…" : "Show me my voice"}
-            </Button>
+          <div className="cc-actions">
             <Button variant="quiet" disabled={busy !== null} onClick={() => void skip()}>
               Not now
+            </Button>
+            <Button variant="primary" disabled={!ready || busy !== null} onClick={() => void sendSamples()}>
+              {busy ? "Reading your writing…" : "Show me my voice"}
             </Button>
           </div>
         </section>
@@ -262,10 +262,7 @@ export function QuickStartCard() {
     <section className="cc-card cc-rise mb-6" aria-labelledby="qs-card">
       <h2 id="qs-card">Let me learn your voice</h2>
       <p className="cc-sub m-0">Paste two or three things you wrote and I&apos;ll show you a caption that sounds like you. About five minutes.</p>
-      <div className="flex flex-wrap gap-2">
-        <LinkButton href="/start" variant="primary">
-          Start
-        </LinkButton>
+      <div className="cc-actions">
         <Button
           variant="quiet"
           onClick={() => {
@@ -275,6 +272,9 @@ export function QuickStartCard() {
         >
           Not now
         </Button>
+        <LinkButton href="/start" variant="primary">
+          Start
+        </LinkButton>
       </div>
     </section>
   );

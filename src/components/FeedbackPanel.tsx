@@ -308,7 +308,10 @@ export function FeedbackPanel({
                     onChange={setLesson}
                     placeholder="Optional: what should change? For example: keep the facts, make it plainer."
                   />
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="cc-actions mt-2">
+                    <Button variant="quiet" onClick={() => setRejecting(null)}>
+                      Cancel
+                    </Button>
                     <Button
                       variant="primary"
                       disabled={busy}
@@ -318,9 +321,6 @@ export function FeedbackPanel({
                       }}
                     >
                       {lesson.text.trim() ? "Save" : "Change it, no reason"}
-                    </Button>
-                    <Button variant="quiet" onClick={() => setRejecting(null)}>
-                      Cancel
                     </Button>
                   </div>
                 </div>
@@ -359,7 +359,8 @@ export function FeedbackPanel({
         </p>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="cc-actions mt-4">
+        {!canRevise && <span className="mr-auto text-sm text-stone-500">Mark a part to change, or say what should change, first.</span>}
         <Button
           variant="primary"
           disabled={busy || !canRevise}
@@ -375,7 +376,6 @@ export function FeedbackPanel({
               ? `Rewrite ${rejected.length === 1 ? "the part" : `the ${rejected.length} parts`} marked change`
               : "Rewrite with your instructions"}
         </Button>
-        {!canRevise && <span className="text-sm text-stone-500">Mark a part to change, or say what should change, first.</span>}
       </div>
 
       {(used.length > 0 || local.length > 0) && (

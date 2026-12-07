@@ -64,14 +64,14 @@ export function WeekPlanner({ project, actions }: { project: Project; actions: W
         Week starts
         <input type="date" className={`${inputClass} w-auto`} value={startsOn} min={addDays(tomorrow(), -1)} onChange={(e) => setStartsOn(e.target.value)} />
       </label>
-      <Button variant="primary" disabled={planning || actions.busy !== null || !startsOn} onClick={() => void makePlan()}>
-        {planning ? "Planning your week…" : week ? "Plan it again" : "Plan my week"}
-      </Button>
       {week && (
         <Button variant="quiet" disabled={planning} onClick={() => setChoosing(false)}>
           Cancel
         </Button>
       )}
+      <Button variant="primary" disabled={planning || actions.busy !== null || !startsOn} onClick={() => void makePlan()}>
+        {planning ? "Planning your week…" : week ? "Plan it again" : "Plan my week"}
+      </Button>
     </div>
   );
 

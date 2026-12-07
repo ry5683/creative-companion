@@ -55,7 +55,33 @@ export function TipBody({ open }: { open: { source: string; tip: Tip; index: num
       {lead && <span className="cc-bubble-lead">{lead}</span>}
       <b className="cc-bubble-title">{tip.title}</b>
       {tip.text && <p className="cc-bubble-text">{tip.text}</p>}
+      {/* Ways out first (Shoo, Not now), then the fixes, so the fix he suggests sits last, on the right. */}
       <div className="cc-bubble-acts">
+        {!tip.only && (
+          <>
+            <button type="button" className="cc-bubble-btn" data-link="" title="Quiet on everything here until you reload" onClick={() => {
+                shoo(source);
+                companionReact("sad");
+              }}>
+              Shoo
+            </button>
+            <button
+              type="button"
+              className="cc-bubble-btn"
+              onClick={() => {
+                notNow(source, tip.id);
+                companionReact("sad");
+              }}
+            >
+              Not now
+            </button>
+          </>
+        )}
+        {fixAll && (
+          <button type="button" className="cc-bubble-btn" onClick={() => fixAll.run()}>
+            Fix all {fixAll.count}
+          </button>
+        )}
         {tip.actions.map((action) => (
           <button
             key={action.label}
@@ -67,31 +93,6 @@ export function TipBody({ open }: { open: { source: string; tip: Tip; index: num
             {action.label}
           </button>
         ))}
-        {!tip.only && (
-          <>
-            <button
-              type="button"
-              className="cc-bubble-btn"
-              onClick={() => {
-                notNow(source, tip.id);
-                companionReact("sad");
-              }}
-            >
-              Not now
-            </button>
-            <button type="button" className="cc-bubble-btn" data-link="" title="Quiet on everything here until you reload" onClick={() => {
-                shoo(source);
-                companionReact("sad");
-              }}>
-              Shoo
-            </button>
-          </>
-        )}
-        {fixAll && (
-          <button type="button" className="cc-bubble-btn" onClick={() => fixAll.run()}>
-            Fix all {fixAll.count}
-          </button>
-        )}
       </div>
       {count > 1 && (
         <div className="cc-bubble-pages">

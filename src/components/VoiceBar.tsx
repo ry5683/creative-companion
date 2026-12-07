@@ -330,12 +330,12 @@ export function VoiceBar({
             backups can keep copies for up to 30 days, so this is not zero retention. The audio is not saved here.
             You can always type instead.
           </p>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="primary" onClick={accept}>
-              I understand, start listening
-            </Button>
+          <div className="cc-actions">
             <Button variant="quiet" onClick={() => setStage("idle")}>
               Not now
+            </Button>
+            <Button variant="primary" onClick={accept}>
+              I understand, start listening
             </Button>
           </div>
         </div>

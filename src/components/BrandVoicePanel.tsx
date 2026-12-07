@@ -314,7 +314,10 @@ export function HowYouSound({ brand }: { brand: BrandVoiceState }) {
           <b>{leaks.join(" · ")}</b>
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="cc-actions">
+        <Button variant="quiet" disabled={busy !== null || usable < MIN_SAMPLES} onClick={() => void create()}>
+          {busy === "create" ? "Reading your posts…" : "Describe it again"}
+        </Button>
         {voice.approved ? (
           <Button disabled={busy !== null} onClick={() => void setApproved(false)}>
             Stop using it
@@ -324,9 +327,6 @@ export function HowYouSound({ brand }: { brand: BrandVoiceState }) {
             Use this for new drafts
           </Button>
         )}
-        <Button variant="quiet" disabled={busy !== null || usable < MIN_SAMPLES} onClick={() => void create()}>
-          {busy === "create" ? "Reading your posts…" : "Describe it again"}
-        </Button>
       </div>
       <details>
         <summary className="cursor-pointer text-sm font-medium text-[var(--ink)]">Change the details</summary>

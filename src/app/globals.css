@@ -1446,6 +1446,7 @@ h2 {
 .cc-bubble-acts {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
 }
 .cc-bubble-btn,
@@ -1796,6 +1797,22 @@ html[data-touring] body {
   color: var(--ink-muted);
   margin: 0;
   max-width: 40em;
+}
+
+/*
+ * A row of actions. The way forward (Save, Send, Approve, Write) is always
+ * the last button, on the right, as on Apple's platforms: it is where the
+ * eye ends after reading top-left to bottom-right, and where people expect
+ * to confirm. Cancel, Not now and other ways out come first, on the left.
+ * Keep the DOM in that order too, so Tab and screen readers meet them the
+ * same way they're seen.
+ */
+.cc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 /* Buttons: an ink outline with a small square that turns on hover. */
