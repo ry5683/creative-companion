@@ -729,13 +729,12 @@ function ReviewCard({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="yes" size="lg" aria-label="Approve" disabled={busy} aria-keyshortcuts={reviewActive ? "A" : undefined} onClick={() => void looksGood()}>
+        <Button variant="yes" size="lg" disabled={busy} aria-keyshortcuts={reviewActive ? "A" : undefined} onClick={() => void looksGood()}>
           Approve
           {reviewActive && <KeyChip>A</KeyChip>}
         </Button>
         <Button
           size="lg"
-          aria-label="Change"
           disabled={busy}
           aria-expanded={changing}
           aria-keyshortcuts={reviewActive ? "C" : undefined}
@@ -744,7 +743,7 @@ function ReviewCard({
           Change
           {reviewActive && <KeyChip>C</KeyChip>}
         </Button>
-        <Button variant="quiet" size="lg" aria-label="Skip for now" disabled={busy} aria-keyshortcuts={reviewActive ? "S" : undefined} onClick={skip}>
+        <Button variant="quiet" size="lg" disabled={busy} aria-keyshortcuts={reviewActive ? "S" : undefined} onClick={skip}>
           Skip for now
           {reviewActive && <KeyChip>S</KeyChip>}
         </Button>
@@ -1313,7 +1312,7 @@ function CarouselFields({
                     </div>
                   )}
                   <select
-                    className="min-h-11 w-full rounded-lg border border-stone-300 bg-surface px-1 text-sm sm:min-h-8 sm:text-xs"
+                    className="min-h-11 w-full rounded-lg border border-[var(--field-edge)] bg-surface px-1 text-sm sm:min-h-8 sm:text-xs"
                     aria-label={`Photo for slide ${index + 1}`}
                     value={slide.photoId ?? ""}
                     onChange={(event) =>
@@ -1698,7 +1697,7 @@ function TikTokBeats({
                   </span>
                 )}
                 <input
-                  className="block w-full rounded-sm border-0 bg-transparent p-0.5 text-sm font-semibold text-stone-900 placeholder:font-normal placeholder:text-stone-400 hover:bg-stone-100 focus:bg-surface focus:outline focus:outline-1 focus:outline-stone-300"
+                  className="block w-full rounded-sm border-0 bg-transparent p-0.5 text-sm font-semibold text-stone-900 placeholder:font-normal placeholder:text-stone-500 hover:bg-stone-100 focus:bg-surface focus:outline focus:outline-1 focus:outline-stone-300"
                   aria-label={`On-screen text, beat ${index + 1}`}
                   placeholder={index === 0 && draft.hook ? draft.hook : "No on-screen text"}
                   value={shot.text}
@@ -1706,9 +1705,9 @@ function TikTokBeats({
                   onChange={(event) => setShot(index, { text: event.target.value })}
                 />
                 <label className="block text-xs text-stone-600">
-                  <span className="block text-[10.5px] text-stone-400">Voiceover</span>
+                  <span className="block text-[10.5px] text-stone-500">Voiceover</span>
                   <GrowingTextarea
-                    className="min-h-0 w-full resize-none! rounded-sm border-0 bg-transparent p-0.5 text-xs text-stone-700 placeholder:text-stone-400 hover:bg-stone-100 focus:bg-surface focus:outline focus:outline-1 focus:outline-stone-300"
+                    className="min-h-0 w-full resize-none! rounded-sm border-0 bg-transparent p-0.5 text-xs text-stone-700 placeholder:text-stone-500 hover:bg-stone-100 focus:bg-surface focus:outline focus:outline-1 focus:outline-stone-300"
                     aria-label={`Voiceover, beat ${index + 1}`}
                     placeholder="No voiceover, music only"
                     rows={1}
@@ -1913,7 +1912,7 @@ function ReelFields({ project, actions, part }: SectionProps & { part: DeskPart 
                     </div>
                   )}
                   <select
-                    className="min-h-11 w-full rounded-lg border border-stone-300 bg-surface px-1 text-sm sm:min-h-8 sm:text-xs"
+                    className="min-h-11 w-full rounded-lg border border-[var(--field-edge)] bg-surface px-1 text-sm sm:min-h-8 sm:text-xs"
                     aria-label={`Photo for shot ${index + 1}`}
                     value={shot.photoId ?? ""}
                     onChange={(event) => setShot({ photoId: event.target.value || null })}
@@ -1962,7 +1961,7 @@ function ReelFields({ project, actions, part }: SectionProps & { part: DeskPart 
                   />
                   <div className="grid gap-2 sm:grid-cols-2">
                     <select
-                      className="min-h-11 rounded-lg border border-stone-300 bg-surface px-2 text-sm sm:min-h-9"
+                      className="min-h-11 rounded-lg border border-[var(--field-edge)] bg-surface px-2 text-sm sm:min-h-9"
                       aria-label={`What shot ${index + 1} does`}
                       value={shot.role ?? ""}
                       onChange={(event) => setShot({ role: isRole(event.target.value) ? event.target.value : undefined })}
@@ -1975,7 +1974,7 @@ function ReelFields({ project, actions, part }: SectionProps & { part: DeskPart 
                       ))}
                     </select>
                     <select
-                      className="min-h-11 rounded-lg border border-stone-300 bg-surface px-2 text-sm sm:min-h-9"
+                      className="min-h-11 rounded-lg border border-[var(--field-edge)] bg-surface px-2 text-sm sm:min-h-9"
                       aria-label={`Camera move for shot ${index + 1}`}
                       value={shot.camera ?? "drift"}
                       onChange={(event) => setShot({ camera: isCamera(event.target.value) ? event.target.value : undefined })}

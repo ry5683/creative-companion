@@ -950,6 +950,8 @@ export function Workspace() {
             <Link href="/#waiting" transitionTypes={BACK} className="cc-back">
               ← Home
             </Link>
+            {/* The name below is a text box you can edit, so the page's heading is kept for screen readers. */}
+            <h1 className="sr-only">{project.name}</h1>
             <label className="block">
               <span className="sr-only">Shoot name</span>
               <ShootNameField

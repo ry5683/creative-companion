@@ -156,7 +156,7 @@ function SampleRow({
       {open ? (
         <div className="grid gap-2">
           <select
-            className="w-fit rounded-[10px] border-[1.5px] border-[var(--line)] bg-[var(--surface-color)] px-2 py-1 text-sm text-[var(--ink)]"
+            className="w-fit rounded-[10px] border-[1.5px] border-[var(--field-edge)] bg-[var(--surface-color)] px-2 py-1 text-sm text-[var(--ink)]"
             aria-label={`Sample ${index + 1} type`}
             value={sample.kind}
             onChange={(event) => onChange({ kind: event.target.value === "caption" ? "caption" : "blog" })}

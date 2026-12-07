@@ -25,7 +25,7 @@ export function CompanionTipCard({ source }: { source: string }) {
           {name} noticed {list.length > 1 ? `${list.length} things` : "something"}
         </h2>
         {!list.every((tip) => tip.only) && (
-          <button type="button" className="text-xs font-medium text-stone-500 hover:underline" onClick={() => shoo(source)}>
+          <button type="button" className="-my-1 min-h-6 px-1 text-xs font-medium text-stone-500 hover:underline" onClick={() => shoo(source)}>
             Shoo
           </button>
         )}
