@@ -29,6 +29,27 @@ export function errorText(body: unknown): string {
   return "";
 }
 
+/** A count from a platform's answer, or undefined when it isn't there. */
+export function count(value: unknown): number | undefined {
+  const n = typeof value === "string" ? Number(value) : value;
+  return typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : undefined;
+}
+
+/** Meta's insights answer ({ data: [{ name, values: [{ value }] }] }) as name -> number. */
+export function insightValues(body: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const entry of (body as { data?: { name?: string; values?: { value?: unknown }[]; total_value?: { value?: unknown } }[] } | null)?.data ?? []) {
+    const n = count(entry.values?.[0]?.value ?? entry.total_value?.value);
+    if (entry.name && n !== undefined) out[entry.name] = n;
+  }
+  return out;
+}
+
+/** Drops the numbers a platform didn't give. */
+export function defined<T extends object>(value: T): T {
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
+}
+
 export async function call(
   platform: string,
   url: string,

@@ -1,5 +1,6 @@
 import type { Platform } from "../accounts";
 import type { Incoming } from "../inbox";
+import type { PostResults } from "../results";
 
 /**
  * What every platform's code (one file each in this folder) offers the rest
@@ -61,6 +62,8 @@ export interface SocialProvider {
   fetchIncoming?(connection: Connection, since: string): Promise<Incoming[]>;
   /** Answers one comment or message. */
   sendReply?(connection: Connection, item: Incoming, text: string): Promise<Published>;
+  /** How a published post did, by the id `publish` returned. Missing where the platform doesn't share it. */
+  fetchResults?(connection: Connection, externalId: string): Promise<PostResults>;
 }
 
 /**

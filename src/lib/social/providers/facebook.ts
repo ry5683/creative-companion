@@ -1,6 +1,7 @@
 import { GRAPH_VERSION } from "./meta";
 import type { Incoming } from "../inbox";
-import { after, call, credentials, field, form, isoTime, json, need } from "./http";
+import type { PostResults } from "../results";
+import { after, call, count, credentials, defined, field, form, isoTime, json, need } from "./http";
 import { PlatformError, type Connection, type OutgoingPost, type Published, type SocialProvider } from "./types";
 
 /**
@@ -135,5 +136,15 @@ export const facebook: SocialProvider = {
       throw error;
     });
     return { id: field(body, "message_id", NAME), url: null };
+  },
+
+  async fetchResults({ tokens }: Connection, externalId: string): Promise<PostResults> {
+    // Reactions (likes, loves...), comments and shares: Meta keeps changing Page reach numbers, so those are left out.
+    const { body } = await call(
+      NAME,
+      graph(externalId, { fields: "reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0),shares", access_token: tokens.access }),
+    );
+    const b = (body ?? {}) as { reactions?: { summary?: { total_count?: unknown } }; comments?: { summary?: { total_count?: unknown } }; shares?: { count?: unknown } };
+    return defined({ likes: count(b.reactions?.summary?.total_count), comments: count(b.comments?.summary?.total_count), shares: count(b.shares?.count) ?? 0 });
   },
 };

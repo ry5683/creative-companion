@@ -1,5 +1,5 @@
 import type { Platform } from "../accounts";
-import { PLATFORM_NAMES } from "../accounts";
+import { CAN, PLATFORM_NAMES } from "../accounts";
 import { bluesky } from "./bluesky";
 import { facebook } from "./facebook";
 import { instagram } from "./instagram";
@@ -74,6 +74,17 @@ function mock(platform: Platform): SocialProvider {
       const id = `mock-${Date.now().toString(36)}-${mockPosted.length}`;
       return { id, url: null };
     },
+    ...(CAN[platform].results
+      ? {
+          async fetchResults(_connection: unknown, externalId: string) {
+            // Made-up but steady numbers, the same for a post each time it's read.
+            let h = 7;
+            for (const c of externalId) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+            const likes = 20 + (h % 180);
+            return { likes, comments: Math.round(likes / 12), shares: h % 9, saves: (h >> 3) % 15, reach: likes * 9 + (h % 400) };
+          },
+        }
+      : {}),
   };
 }
 

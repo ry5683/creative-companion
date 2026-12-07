@@ -1,5 +1,6 @@
 import type { Incoming } from "../inbox";
-import { after, bearer, call, credentials, expiresIn, field, form, isoTime, json, need, photoBytes } from "./http";
+import type { PostResults } from "../results";
+import { after, bearer, call, count, credentials, defined, expiresIn, field, form, isoTime, json, need, photoBytes } from "./http";
 import { PlatformError, type Connection, type OutgoingPost, type Published, type SocialProvider, type Tokens } from "./types";
 
 /**
@@ -135,5 +136,19 @@ export const x: SocialProvider = {
     if (!id) throw new PlatformError("X didn't confirm the reply. Check X before trying again.");
     const handle = account.handle?.replace(/^@/, "");
     return { id, url: handle ? `https://x.com/${handle}/status/${id}` : null };
+  },
+
+  async fetchResults({ tokens }: Connection, externalId: string): Promise<PostResults> {
+    const { body } = await call(NAME, `https://api.x.com/2/tweets/${encodeURIComponent(externalId)}?tweet.fields=public_metrics`, { headers: bearer(tokens.access) });
+    const m = ((body as { data?: { public_metrics?: Record<string, unknown> } } | null)?.data?.public_metrics ?? {}) as Record<string, unknown>;
+    const reposts = count(m.retweet_count);
+    const quotes = count(m.quote_count);
+    return defined({
+      likes: count(m.like_count),
+      comments: count(m.reply_count),
+      shares: reposts === undefined && quotes === undefined ? undefined : (reposts ?? 0) + (quotes ?? 0),
+      saves: count(m.bookmark_count),
+      views: count(m.impression_count),
+    });
   },
 };

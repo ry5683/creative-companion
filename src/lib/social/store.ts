@@ -113,6 +113,25 @@ export interface WorkerStore {
   claimDue(limit: number): Promise<DuePost[]>;
   finish(id: string, result: Outcome): Promise<void>;
   saveTokens(userId: string | null, platform: Platform, sealed: string | null, expiresAt: string | null, status: "ok" | "reconnect" | null): Promise<void>;
+  /** Published posts whose results are due (a day after posting, then a week after), marked as read now. */
+  claimResultsDue(limit: number): Promise<DuePost[]>;
+  saveResults(id: string, results: Record<string, number>): Promise<void>;
+}
+
+/** When a post's results are read: a day after it went out, and again a week after. */
+export const RESULTS_FIRST_DAYS = 1;
+export const RESULTS_LAST_DAYS = 7;
+/** Posts older than this are no longer read. */
+export const RESULTS_STOP_DAYS = 30;
+
+/** True when a published post's results should be read now (the same rule as claim_results_due in SQL). */
+export function resultsDue(post: Pick<PostRecord, "status" | "externalId" | "publishedAt" | "resultsAt">, now = Date.now()): boolean {
+  if (post.status !== "published" || !post.externalId || !post.publishedAt) return false;
+  const published = Date.parse(post.publishedAt);
+  const day = 86_400_000;
+  if (now - published > RESULTS_STOP_DAYS * day) return false;
+  if (!post.resultsAt) return now - published >= RESULTS_FIRST_DAYS * day;
+  return Date.parse(post.resultsAt) < published + RESULTS_LAST_DAYS * day && now - published >= RESULTS_LAST_DAYS * day;
 }
 
 const MIGRATION = "20261210000000_publishing.sql";
@@ -283,6 +302,20 @@ class HostedWorker implements WorkerStore {
     });
   }
 
+  async claimResultsDue(limit: number): Promise<DuePost[]> {
+    const data = await this.rpc("claim_results_due", { p_limit: limit });
+    return (Array.isArray(data) ? data : []).map((item: { post: Record<string, unknown>; account: Record<string, unknown> | null }) => ({
+      post: postFromRow(item.post),
+      account: item.account ? accountFromRow(item.account) : null,
+      userId: String(item.post.user_id),
+      studio: true,
+    }));
+  }
+
+  async saveResults(id: string, results: Record<string, number>): Promise<void> {
+    await this.rpc("save_post_results", { p_id: id, p_results: results });
+  }
+
   async saveTokens(userId: string | null, platform: Platform, sealed: string | null, expiresAt: string | null, status: "ok" | "reconnect" | null): Promise<void> {
     await this.rpc("server_save_social_tokens", { p_user: userId, p_platform: platform, p_tokens: sealed, p_expires_at: expiresAt, p_status: status });
   }
@@ -403,6 +436,22 @@ class LocalStore implements PublishStore {
     });
   }
 
+  async claimResultsDue(limit: number): Promise<DuePost[]> {
+    return this.change((d) => {
+      const now = Date.now();
+      const due = d.posts.filter((p) => resultsDue(p, now)).slice(0, limit);
+      for (const p of due) p.resultsAt = new Date(now).toISOString();
+      return due.map((post) => ({ post: { ...post }, account: d.accounts.find((a) => a.platform === post.platform) ?? null, userId: null, studio: true }));
+    });
+  }
+
+  async saveResults(id: string, results: Record<string, number>) {
+    await this.change((d) => {
+      const p = d.posts.find((x) => x.id === id);
+      if (p && p.status === "published") Object.assign(p, { results, resultsAt: new Date().toISOString() });
+    });
+  }
+
   async finish(id: string, result: Outcome) {
     await this.change((d) => {
       const p = d.posts.find((x) => x.id === id);
@@ -432,6 +481,8 @@ export function workerStore(): WorkerStore {
       claimDue: (limit) => local.claimDue(limit),
       finish: (id, result) => local.finish(id, result),
       saveTokens: (_user, platform, sealed, expiresAt, status) => local.saveTokens(platform, sealed, expiresAt, status),
+      claimResultsDue: (limit) => local.claimResultsDue(limit),
+      saveResults: (id, results) => local.saveResults(id, results),
     };
   }
   const key = publicKey();

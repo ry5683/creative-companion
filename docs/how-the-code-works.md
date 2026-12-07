@@ -82,6 +82,13 @@ accounts: each provider's `fetchIncoming` reads new comments and messages,
 (kind `"replies"`), and `sendReply` sends the one the person approves.
 `inbox.ts` holds the plain rules the page and the server share.
 
+**Learning from results** (Studio): a day and a week after a post goes out,
+`collectResults` (in `publishServer.ts`, run with publishing) asks each
+platform how it did (`fetchResults` in each provider). `results.ts` turns
+those numbers into plain findings, the person's best hours to post (used by
+"Best time") and a short "what has worked" note for social post drafts
+(`withResults` in `service.ts`).
+
 ## Getting around the app
 
 Each place is reached from one spot. On a computer, Home and Approved sit in

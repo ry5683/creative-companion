@@ -1,5 +1,6 @@
 import type { Incoming } from "../inbox";
-import { after, bearer, call, isoTime, json, photoBytes } from "./http";
+import type { PostResults } from "../results";
+import { after, bearer, call, count, defined, isoTime, json, photoBytes } from "./http";
 import { PlatformError, type Connection, type OutgoingPost, type Published, type SocialProvider, type Tokens } from "./types";
 
 /**
@@ -171,5 +172,18 @@ export const bluesky: SocialProvider = {
     const made = String((body as { uri?: string } | null)?.uri ?? "");
     const handle = account.handle?.replace(/^@/, "") ?? account.id;
     return { id: made, url: made ? `https://bsky.app/profile/${handle}/post/${made.split("/").pop()}` : null };
+  },
+
+  async fetchResults(_connection: Connection, externalId: string): Promise<PostResults> {
+    // Counts on Bluesky are public: no sign-in needed.
+    const { body } = await call(NAME, `${APPVIEW}/xrpc/app.bsky.feed.getPosts?${new URLSearchParams({ uris: externalId })}`);
+    const post = ((body as { posts?: Record<string, unknown>[] } | null)?.posts ?? [])[0] ?? {};
+    const reposts = count(post.repostCount);
+    const quotes = count(post.quoteCount);
+    return defined({
+      likes: count(post.likeCount),
+      comments: count(post.replyCount),
+      shares: reposts === undefined && quotes === undefined ? undefined : (reposts ?? 0) + (quotes ?? 0),
+    });
   },
 };

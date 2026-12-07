@@ -61,6 +61,8 @@ export function SchedulePost({
   const locked = !!plan && !PLANS[plan.plan].features.has("autoPublish");
   const [accounts, setAccounts] = useState<AccountView[] | null>(null);
   const [mine, setMine] = useState<ScheduledPost[]>([]);
+  /** The person's own best hours from their results, when there are enough. */
+  const [ownHours, setOwnHours] = useState<Partial<Record<Platform | "all", number[]>>>({});
   const [picked, setPicked] = useState<Platform[] | null>(null);
   const [mode, setMode] = useState<"best" | "now" | "pick">("best");
   const [when, setWhen] = useState("");
@@ -71,10 +73,11 @@ export function SchedulePost({
   useEffect(() => {
     if (!plan || locked) return;
     let alive = true;
-    api<{ posts: ScheduledPost[]; accounts: AccountView[] }>("/api/schedule")
+    api<{ posts: ScheduledPost[]; accounts: AccountView[]; bestHours?: Partial<Record<Platform | "all", number[]>> }>("/api/schedule")
       .then((r) => {
         if (!alive) return;
         setAccounts(r.accounts);
+        setOwnHours(r.bestHours ?? {});
         setMine(r.posts.filter((p) => p.projectId === projectId && p.ref === "social" && p.status !== "canceled"));
       })
       .catch((cause) => alive && setError((cause as Error).message));
@@ -85,7 +88,9 @@ export function SchedulePost({
 
   const connected = useMemo(() => (accounts ?? []).filter((a) => a.connected && a.status === "ok").map((a) => a.platform), [accounts]);
   const chosen = picked ?? connected;
-  const best = useMemo(() => nextGoodTime(chosen), [chosen]);
+  // With one platform picked, its own best hours; with several, the best hours across all of them.
+  const learnedHours = (chosen.length === 1 ? ownHours[chosen[0]] : undefined) ?? ownHours.all;
+  const best = useMemo(() => nextGoodTime(chosen, new Date(), learnedHours), [chosen, learnedHours]);
   const at = mode === "now" ? "now" : mode === "best" ? best.toISOString() : when ? new Date(when).toISOString() : "";
   const problems = chosen.map((p) => [p, textProblem(p, captionFor(p), Math.min(photos.length, API_MAX_PHOTOS[p]))] as const).filter(([, why]) => why);
 
@@ -224,6 +229,11 @@ export function SchedulePost({
               />
             )}
           </div>
+          {mode === "best" && (
+            <p className="m-0 text-[12.5px] text-[var(--ink-muted)]">
+              {learnedHours?.length ? "Picked from how your own posts have done." : "A usual good hour for these platforms. Once your posts have results, it picks from yours."}
+            </p>
+          )}
           {problems.map(([p, why]) => (
             <p key={p} className="m-0 text-[13px] text-amber-800">
               {PLATFORM_NAMES[p]}: {why}

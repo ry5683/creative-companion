@@ -1,6 +1,7 @@
 import { waitUntilReady } from "./meta";
 import type { Incoming } from "../inbox";
-import { after, call, credentials, expiresIn, expiresWithin, field, form, isoTime, need } from "./http";
+import type { PostResults } from "../results";
+import { after, call, credentials, defined, expiresIn, expiresWithin, field, form, insightValues, isoTime, need } from "./http";
 import type { Connection, OutgoingPost, Published, SocialProvider, Tokens } from "./types";
 
 /**
@@ -110,5 +111,12 @@ export const threads: SocialProvider = {
     await waitUntilReady(NAME, (c) => api(c, { fields: "status", access_token: tokens.access }), container, "status");
     const published = await call(NAME, api(`${account.id}/threads_publish`), form({ creation_id: container, access_token: tokens.access }));
     return { id: field(published.body, "id", NAME), url: item.post?.url ?? null };
+  },
+
+  async fetchResults({ tokens }: Connection, externalId: string): Promise<PostResults> {
+    const { body } = await call(NAME, api(`${externalId}/insights`, { metric: "views,likes,replies,reposts,quotes,shares", access_token: tokens.access }));
+    const m = insightValues(body);
+    const shared = m.reposts === undefined && m.quotes === undefined && m.shares === undefined ? undefined : (m.reposts ?? 0) + (m.quotes ?? 0) + (m.shares ?? 0);
+    return defined({ views: m.views, likes: m.likes, comments: m.replies, shares: shared });
   },
 };
