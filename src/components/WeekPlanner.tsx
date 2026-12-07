@@ -9,6 +9,7 @@ import { FRAME_RATIO, focusOf, frameOf } from "@/lib/postFrame";
 import { uploadPostPhotos } from "@/lib/postPhotos";
 import { CHANNEL_LABELS, STATUS_WORDS, isPlatform, type AccountView, type ScheduledPost } from "@/lib/social/accounts";
 import { whenWords } from "@/lib/social/bestTime";
+import { DIRECT_POSTING } from "@/lib/social/directPosting";
 import type { Project, WeekChannel, WeekPost } from "@/lib/types";
 import { CHANNEL_LIMIT, CHANNEL_NAMES, addDays, dayLabel, sortedPosts } from "@/lib/weekPlan";
 import { ChannelMark } from "./ChannelMark";
@@ -29,8 +30,9 @@ import type { WorkspaceActions } from "./Workspace";
  * - on a connected account, it asks first (a notification and an email
  *   with a preview; it goes out once the photographer presses Post it),
  *   or goes out on its own if they chose that;
- * - on TikTok, the blog, or an account that isn't connected, the
- *   photographer gets the photos and words to post themselves.
+ * - on TikTok, the blog, or an account that isn't connected (every post,
+ *   while direct posting is off), the photographer gets the post on the
+ *   Calendar with a Post button that opens the share sheet.
  * Each post here then shows where it is (planned, waiting, posted).
  */
 
@@ -153,7 +155,7 @@ export function WeekPlanner({ project, actions }: { project: Project; actions: W
         </h2>
         <p className="m-0 text-sm text-stone-600">
           Turn this shoot into a week of posts: a different angle and photo each day, spread across your platforms at good times to post. Then put
-          it on your calendar, and I&apos;ll check with you before each one goes out.
+          it on your calendar, and I&apos;ll {DIRECT_POSTING ? "check with you before each one goes out" : "let you know when each one is ready to post"}.
         </p>
         {startPicker}
       </section>
@@ -163,12 +165,13 @@ export function WeekPlanner({ project, actions }: { project: Project; actions: W
   const posts = sortedPosts(week);
   const known = new Set(project.photos.map((p) => p.id));
   const connected = new Set((calendar?.accounts ?? []).filter((a) => a.connected && a.status === "ok").map((a) => a.platform));
-  const auto = (c: WeekChannel) => isPlatform(c) && connected.has(c);
+  // With direct posting off, every post comes back to the person, ready to share.
+  const auto = (c: WeekChannel) => DIRECT_POSTING && isPlatform(c) && connected.has(c);
   // Read against when the calendar was last loaded, so drawing never reads the clock.
   const upcoming = posts.filter((p) => postTime(week.startsOn, p).getTime() > (calendar?.at ?? 0) - 60_000);
   const byHand = [...new Set(upcoming.filter((p) => !auto(p.channel)).map((p) => p.channel))];
   const byApp = [...new Set(upcoming.filter((p) => auto(p.channel)).map((p) => p.channel))];
-  const unconnected = byHand.filter(isPlatform);
+  const unconnected = DIRECT_POSTING ? byHand.filter(isPlatform) : [];
   const scheduled = posts.filter((p) => onCalendar.has(p.id)).length;
   const done = posts.filter((p) => onCalendar.get(p.id)?.status === "published" || (!onCalendar.has(p.id) && p.done)).length;
 
@@ -198,7 +201,11 @@ export function WeekPlanner({ project, actions }: { project: Project; actions: W
       setSent(
         `${placed === 1 ? "1 post is" : `${placed} posts are`} on your calendar.` +
           (askFirst && byApp.length ? " I'll check with you before each one goes out." : "") +
-          (byHand.length ? ` For ${list(byHand.map((c) => CHANNEL_LABELS[c]))}, I'll send you the photos and words when it's time.` : ""),
+          (byHand.length
+            ? DIRECT_POSTING
+              ? ` For ${list(byHand.map((c) => CHANNEL_LABELS[c]))}, I'll send you the photos and words when it's time.`
+              : " I'll let you know when each one is ready to post."
+            : ""),
       );
     } catch (cause) {
       setSendError((cause as Error).message);
@@ -300,7 +307,10 @@ export function WeekPlanner({ project, actions }: { project: Project; actions: W
               (askFirst
                 ? `${list(byApp.map((c) => CHANNEL_LABELS[c]))}: you get a notification and an email with a preview, and it goes out when you press Post it. `
                 : `${list(byApp.map((c) => CHANNEL_LABELS[c]))}: it goes out on its own at its time. `)}
-            {byHand.length > 0 && `${list(byHand.map((c) => CHANNEL_LABELS[c]))}: you get the photos and words, ready to post yourself. `}
+            {byHand.length > 0 &&
+              (DIRECT_POSTING
+                ? `${list(byHand.map((c) => CHANNEL_LABELS[c]))}: you get the photos and words, ready to post yourself. `
+                : "When each post's time comes, you get a notification and an email, and the post waits on the Calendar with a Post button that opens your phone's share sheet. ")}
             {unconnected.length > 0 && (
               <>
                 <Link href="/settings#accounts" className="underline">

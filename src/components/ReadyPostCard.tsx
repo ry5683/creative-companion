@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { copyText } from "@/lib/client";
-import { canShareFiles, isTouchDevice } from "@/lib/shareToApp";
-import { CHANNEL_LABELS, UPLOAD_LINKS, textProblem, isPlatform, type ScheduledPost } from "@/lib/social/accounts";
+import { downloadFiles, handOffPost, isTouchDevice, type ShareTarget } from "@/lib/shareToApp";
+import { CHANNEL_LABELS, textProblem, isPlatform, type ScheduledPost } from "@/lib/social/accounts";
 import { whenWords } from "@/lib/social/bestTime";
 import { ChannelMark } from "./ChannelMark";
-import { CopyIcon, DownloadIcon, OpenIcon } from "./icons";
+import { BrandMark } from "./platformIcons";
+import { CopyIcon, DownloadIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
 import { Button, GrowingTextarea, inputClass } from "./ui";
 
@@ -17,44 +18,24 @@ import { Button, GrowingTextarea, inputClass } from "./ui";
  * they were cropped, and its words.
  *
  * - Asks first: the words can still be changed, and Post it sends it.
- * - By hand (TikTok, the blog, an account that isn't connected): the
- *   photos to save or share, the words to copy, a link to the platform,
- *   and I posted it.
+ * - By hand (every post while direct posting is off, and always TikTok,
+ *   the blog and accounts that aren't connected): Post to <platform>
+ *   copies the words and opens the share sheet with the photos (on a
+ *   computer, saves them and opens the site), then I posted it.
  */
 
 export const photoSrc = (post: Pick<ScheduledPost, "id">, n: number, download = false) =>
   `/api/schedule/${post.id}/photos/${n}${download ? "?download=1" : ""}`;
 
-/** Saves the photos: on phones, through the share sheet (Save to Photos, or straight into the app); elsewhere, as downloads. */
-async function savePhotos(post: ScheduledPost): Promise<"shared" | "downloaded"> {
-  const count = post.photos;
-  if (isTouchDevice() && canShareFiles()) {
-    const files = await Promise.all(
-      Array.from({ length: count }, async (_, n) => {
-        const response = await fetch(photoSrc(post, n));
-        if (!response.ok) throw new Error("A photo couldn't be loaded. Try again.");
-        return new File([await response.blob()], `${CHANNEL_LABELS[post.platform]} ${n + 1}.jpg`, { type: "image/jpeg" });
-      }),
-    );
-    try {
-      await navigator.share({ files });
-      return "shared";
-    } catch (error) {
-      if ((error as Error).name === "AbortError") return "shared";
-      // Some browsers refuse several files at once: fall back to downloads.
-    }
-  }
-  for (let n = 0; n < count; n++) {
-    const link = document.createElement("a");
-    link.href = photoSrc(post, n, true);
-    link.download = "";
-    document.body.append(link);
-    link.click();
-    link.remove();
-    // Browsers drop downloads started all at once.
-    await new Promise((resolve) => setTimeout(resolve, 400));
-  }
-  return "downloaded";
+/** The post's photos as files, fetched ahead so the Post tap can open the share sheet straight away. */
+async function photoFiles(post: Pick<ScheduledPost, "id" | "photos" | "platform">): Promise<File[]> {
+  return Promise.all(
+    Array.from({ length: post.photos }, async (_, n) => {
+      const response = await fetch(photoSrc(post, n));
+      if (!response.ok) throw new Error("A photo couldn't be loaded. Reload to try again.");
+      return new File([await response.blob()], `${CHANNEL_LABELS[post.platform]} ${n + 1}.jpg`, { type: "image/jpeg" });
+    }),
+  );
 }
 
 export function ReadyPostCard({
@@ -80,9 +61,40 @@ export function ReadyPostCard({
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const hand = post.mode === "hand";
+  /** The blog has no app to share to: its words and photos are saved and copied instead. */
+  const target: ShareTarget | null = post.platform === "blog" ? null : post.platform;
+  const [files, setFiles] = useState<File[] | null>(post.photos === 0 ? [] : null);
+  const { id, photos, platform } = post;
+  useEffect(() => {
+    if (!hand || photos === 0) return;
+    let alive = true;
+    photoFiles({ id, photos, platform })
+      .then((list) => alive && setFiles(list))
+      .catch((error: Error) => alive && setSaving(error.message));
+    return () => {
+      alive = false;
+    };
+  }, [hand, id, photos, platform]);
+  const postIt = () => {
+    if (!target || !files) return;
+    const { copied, done } = handOffPost({ target, files, text: post.text });
+    void copied.then(setCopied);
+    done
+      .then((how) =>
+        setSaving(
+          how === "shared"
+            ? `In ${name}, paste the words and post. Then press I posted it.`
+            : how === "canceled"
+              ? `The share sheet closed. Tap Post to ${name} again and pick ${name}.`
+              : files.length
+                ? `Saved to your downloads${isTouchDevice() ? "" : ` and opened ${name}`}. Add the photos, paste the words, and post.`
+                : `Paste the words in ${name} and post.`,
+        ),
+      )
+      .catch(() => setSaving("Your phone wanted a second tap. Tap the button again."));
+  };
   const name = CHANNEL_LABELS[post.platform];
   const problem = !hand && isPlatform(post.platform) ? textProblem(post.platform, text, post.photos) : null;
-  const upload = UPLOAD_LINKS[post.platform];
 
   return (
     <article
@@ -132,21 +144,20 @@ export function ReadyPostCard({
       <div className="flex flex-wrap items-center gap-2">
         {hand ? (
           <>
+            {target && (
+              <Button variant="primary" size="lg" className="min-h-12 w-full justify-center text-base" disabled={!files} onClick={postIt}>
+                <BrandMark brand={target} className="h-5 w-5" />
+                {files ? `Post to ${name}` : "Getting the photos ready…"}
+              </Button>
+            )}
             {post.photos > 0 && (
-              <Button
-                disabled={saving === "Getting the photos…"}
-                onClick={() => {
-                  setSaving("Getting the photos…");
-                  savePhotos(post)
-                    .then((how) => setSaving(how === "downloaded" ? "Saved to your downloads." : null))
-                    .catch((error: Error) => setSaving(error.message));
-                }}
-              >
+              <Button variant="quiet" disabled={!files} onClick={() => files && void downloadFiles(files).then(() => setSaving("Saved to your downloads."))}>
                 <DownloadIcon /> {post.photos === 1 ? "Save the photo" : `Save ${post.photos} photos`}
               </Button>
             )}
             {post.text && (
               <Button
+                variant="quiet"
                 onClick={() =>
                   void copyText(post.text)
                     .then(() => setCopied(true))
@@ -156,16 +167,11 @@ export function ReadyPostCard({
                 <CopyIcon /> {copied ? "Copied" : "Copy words"}
               </Button>
             )}
-            {upload && (
-              <a href={upload} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center gap-1 px-1 text-[13.5px] text-[var(--ink-muted)] underline-offset-2 hover:underline">
-                Open {name} <OpenIcon className="h-3.5 w-3.5" />
-              </a>
-            )}
             <span className="ml-auto flex flex-wrap gap-2">
               <Button variant="quiet" disabled={busy} onClick={onSkip}>
                 Skip it
               </Button>
-              <Button variant="primary" disabled={busy} onClick={onPosted}>
+              <Button disabled={busy} onClick={onPosted}>
                 I posted it
               </Button>
             </span>

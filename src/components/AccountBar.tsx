@@ -20,6 +20,7 @@ import { Welcome } from "./companion/Welcome";
 import { useProfile } from "@/lib/companion/store";
 import { isPublicPage } from "@/lib/publicPages";
 import { PLATFORM_NAMES } from "@/lib/social/accounts";
+import { DIRECT_POSTING } from "@/lib/social/directPosting";
 import { useConnections, type ConnectionState } from "@/lib/social/useConnections";
 
 /**
@@ -282,8 +283,13 @@ function AccountMenu({
         { label: "Settings", icon: <SettingsIcon />, href: "/settings", separated: true },
         { label: "Teach me", icon: <LearnIcon />, href: "/learning" },
         { label: "Calendar", icon: <CalendarIcon />, href: "/calendar" },
-        { label: "Replies", icon: <RepliesIcon />, href: "/replies" },
-        { label: "Results", icon: <ResultsIcon />, href: "/results" },
+        // Replies and Results read the connected accounts, so they wait for direct posting.
+        ...(DIRECT_POSTING
+          ? [
+              { label: "Replies", icon: <RepliesIcon />, href: "/replies" },
+              { label: "Results", icon: <ResultsIcon />, href: "/results" },
+            ]
+          : []),
         { label: "Monthly report", icon: <TimelineIcon />, href: "/report" },
         { label: "Take the tour", icon: <TourIcon />, accent: true, separated: true, onSelect: () => dispatchEvent(new Event(WALKTHROUGH_EVENT)) },
         { label: "Help", icon: <HelpIcon />, onSelect: onHelp },

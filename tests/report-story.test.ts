@@ -1,4 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// These cover posting straight to the platforms, which is switched off by default (lib/social/directPosting.ts).
+vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_CC_DIRECT_POSTING = "on";
+});
 import { monthBounds, shiftMonth, type MonthlyReport } from "@/lib/monthlyReport";
 import { buildResultsMonth, changeWords, cut, GLOSSARY, tellMonth, timeWords } from "@/lib/reportStory";
 import type { MeasuredPost } from "@/lib/social/results";

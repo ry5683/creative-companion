@@ -25,6 +25,7 @@ import { setTalkBack, useTalkBack } from "@/lib/talkBack";
 import { setHandsFree, useHandsFree } from "@/lib/handsFree";
 import type { ProjectSummary } from "@/lib/types";
 import { useHosted } from "@/lib/useHosted";
+import { DIRECT_POSTING } from "@/lib/social/directPosting";
 import { MyWords } from "./companion/MyWords";
 import { ConnectedAccounts } from "./ConnectedAccounts";
 import { PlanSection } from "./PlanSection";
@@ -798,8 +799,8 @@ function SettingsForm({ initial }: { initial: Snap }) {
             </Row>
           </Group>
 
-          {/* Not part of Save: each account connects or disconnects at once. */}
-          <ConnectedAccounts />
+          {/* Not part of Save: each account connects or disconnects at once. Hidden while direct posting is off. */}
+          {DIRECT_POSTING && <ConnectedAccounts />}
 
           {/* Plans exist only online. Not part of Save: plan changes happen at Stripe. */}
           {hosted && <PlanSection />}

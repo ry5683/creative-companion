@@ -7,6 +7,7 @@ import { expressionNow, feel, justKind, setCompanionExpression, wordsFeel } from
 import { describe as describeFeelings, feelingsNow, noteFeeling } from "@/lib/companion/feelings";
 import { companionPet, companionReact, companionSay, paradeAsk, shapeAsk } from "@/lib/companion/store";
 import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
+import { DIRECT_POSTING } from "@/lib/social/directPosting";
 import { act, answerPending, type Hands } from "@/lib/voiceAgent/run";
 import { BACK, FORWARD } from "./PageMotion";
 import { CompanionSay } from "./companion/CompanionSay";
@@ -105,7 +106,7 @@ const PAGES: [RegExp, string][] = [
   [/^new shoot|create(?: a)? shoot|upload(?: photos| videos)?$/, "/new"],
   [/^approved(?: posts)?$/, "/approved"],
   [/^calendar|schedule$/, "/calendar"],
-  [/^replies|inbox|messages$/, "/replies"],
+  ...(DIRECT_POSTING ? ([[/^replies|inbox|messages$/, "/replies"]] as [RegExp, string][]) : []),
   [/^(?:monthly )?report|analytics$/, "/report"],
   [/^settings|preferences|accounts$/, "/settings"],
   [/^(?:the )?(?:brand )?voice|studio|samples$/, "/learning#samples"],

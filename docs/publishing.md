@@ -7,6 +7,24 @@ The code for all six platforms is in `src/lib/social/`. What's left is
 because each platform wants a company behind the app, a privacy policy and,
 for some, a review of how the app uses their API.
 
+**Switched off for now.** Until the platforms approve the app, direct
+posting is hidden behind `NEXT_PUBLIC_CC_DIRECT_POSTING` (see
+`src/lib/social/directPosting.ts`). While it's off:
+
+- every "Post to <platform>" button copies the caption and opens the
+  phone's share sheet with the photos and videos (on a computer, it saves
+  them and opens the platform's site): `handOffPost` in `src/lib/shareToApp.ts`;
+- "Post it for me" becomes "Remind me to post it", and the week planner
+  puts every post on the Calendar to post by hand. At its time, the push
+  notification and email lead to the post on the Calendar, with the same
+  Post button;
+- connected accounts (Settings, the dot on the account picture), Replies
+  and Results are hidden, and connecting is refused by the server.
+
+Set `NEXT_PUBLIC_CC_DIRECT_POSTING=on` (locally and on Vercel, then
+redeploy) to bring it all back. Tests that cover direct posting switch it
+on themselves.
+
 Nothing here is needed to try it: run the app with `CC_SOCIAL=mock` and
 every platform connects at once and "posts" without reaching anyone.
 

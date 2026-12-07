@@ -1,4 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// These cover posting straight to the platforms, which is switched off by default (lib/social/directPosting.ts).
+vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_CC_DIRECT_POSTING = "on";
+});
 import type { Platform } from "@/lib/social/accounts";
 import { nextGoodTime } from "@/lib/social/bestTime";
 import { mockPosted } from "@/lib/social/providers";

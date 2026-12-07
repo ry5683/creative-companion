@@ -7,6 +7,7 @@ import { askUpgrade, usePlan } from "@/lib/planClient";
 import { PLANS } from "@/lib/plans";
 import { CHANNEL_LABELS, PLATFORM_NAMES, STATUS_WORDS, type AccountView, type ScheduledPost } from "@/lib/social/accounts";
 import { toLocalInput } from "@/lib/social/bestTime";
+import { DIRECT_POSTING } from "@/lib/social/directPosting";
 import { RESULT_NAMES, type PostResults } from "@/lib/social/results";
 import { ChannelMark } from "./ChannelMark";
 import { CalendarIcon, OpenIcon } from "./icons";
@@ -116,7 +117,7 @@ export function CalendarView() {
 
   const header = (
     <header className="grid gap-1">
-      <p className="cc-mono m-0">Publish for you</p>
+      <p className="cc-mono m-0">{DIRECT_POSTING ? "Publish for you" : "Your posting plan"}</p>
       <h1 className="cc-h !m-0">Calendar</h1>
     </header>
   );
@@ -127,12 +128,19 @@ export function CalendarView() {
         {header}
         <section className="cc-card">
           <h2>
-            Posts that go out on their own <span className="cc-mono !ml-auto">Studio</span>
+            {DIRECT_POSTING ? "Posts that go out on their own" : "Posts planned ahead"} <span className="cc-mono !ml-auto">Studio</span>
           </h2>
-          <p className="m-0 text-sm text-stone-600">
-            Connect Instagram, Facebook, Threads, LinkedIn, X and Bluesky once. Approve a post, pick a time, and it goes out by itself. Everything
-            you&apos;ve scheduled is here, and anything that didn&apos;t go out says why and how to fix it.
-          </p>
+          {DIRECT_POSTING ? (
+            <p className="m-0 text-sm text-stone-600">
+              Connect Instagram, Facebook, Threads, LinkedIn, X and Bluesky once. Approve a post, pick a time, and it goes out by itself. Everything
+              you&apos;ve scheduled is here, and anything that didn&apos;t go out says why and how to fix it.
+            </p>
+          ) : (
+            <p className="m-0 text-sm text-stone-600">
+              Approve a post, pick a time, or plan a whole week. When each post&apos;s time comes, you get a notification and an email, and the
+              post waits here ready to share to the app with one tap.
+            </p>
+          )}
           <span>
             <Button variant="primary" onClick={() => askUpgrade({ plan: "studio", message: "Posting for you, on a calendar, comes with Studio." })}>
               Unlock Studio
@@ -237,7 +245,12 @@ export function CalendarView() {
   return (
     <div className="cc-rise grid gap-4">
       {header}
-      {loaded && (
+      {loaded && !DIRECT_POSTING && (
+        <p className="m-0 text-[13.5px] text-stone-600">
+          When a post&apos;s time comes, it waits here with a Post button that opens your phone&apos;s share sheet.
+        </p>
+      )}
+      {loaded && DIRECT_POSTING && (
         <p className="m-0 flex flex-wrap items-center gap-2 text-[13.5px] text-stone-600">
           {connected.length ? (
             <>
@@ -310,8 +323,8 @@ export function CalendarView() {
             days(ahead, (p) => p.publishAt)
           ) : (
             <p className="m-0 text-sm text-stone-600">
-              Nothing scheduled. Approve a post on a shoot and press <b>Schedule</b> under its preview, or plan a week of posts on a shoot and put
-              it on the calendar.
+              Nothing scheduled. Approve a post on a shoot and press <b>{DIRECT_POSTING ? "Schedule" : "Remind me"}</b> under its preview, or plan a
+              week of posts on a shoot and put it on the calendar.
             </p>
           )}
         </section>
@@ -323,7 +336,8 @@ export function CalendarView() {
           {days(out, (p) => p.publishedAt ?? p.publishAt)}
         </section>
       )}
-      {loaded && <p className="m-0 text-[12.5px] text-[var(--ink-muted)]">Times are in your time zone. Scheduled posts go out within a minute or two of their time.</p>}
+      {loaded && <p className="m-0 text-[12.5px] text-[var(--ink-muted)]">Times are in your time zone.{" "}
+          {DIRECT_POSTING ? "Scheduled posts go out within a minute or two of their time." : "Each post comes to you within a minute or two of its time."}</p>}
     </div>
   );
 }

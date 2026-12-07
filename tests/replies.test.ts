@@ -1,4 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// These cover posting straight to the platforms, which is switched off by default (lib/social/directPosting.ts).
+vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_CC_DIRECT_POSTING = "on";
+});
 import { emptyInbox, headline, learnFromSent, MAX_ITEMS, mergeItems, sortItems, type InboxItem } from "@/lib/social/inbox";
 import { mockReplies } from "@/lib/social/providers";
 import { connectWithPassword, finishConnect, startConnect } from "@/lib/social/publishServer";

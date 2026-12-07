@@ -12,6 +12,8 @@
  *   and asks before anything that deletes, signs out, publishes or sends.
  */
 
+import { DIRECT_POSTING } from "../social/directPosting";
+
 /** One control on the page, as the companion is told about it. */
 export interface Control {
   /** Short id, also set on the element as data-cc-ref. */
@@ -45,8 +47,13 @@ export const APP_PAGES: { path: string; name: string; what: string }[] = [
   { path: "/approved", name: "Approved", what: "every approved post, search and filter, copy" },
   { path: "/learning", name: "Teach me", what: "writing samples, habits he learned from edits, Talk to me" },
   { path: "/calendar", name: "Calendar", what: "scheduled and published posts by day (Studio)" },
-  { path: "/replies", name: "Replies", what: "comments and messages from followers with drafted answers" },
-  { path: "/results", name: "Results", what: "how posts did: reach, saves, best time" },
+  // Replies and Results read connected accounts, so they wait for direct posting (social/directPosting.ts).
+  ...(DIRECT_POSTING
+    ? [
+        { path: "/replies", name: "Replies", what: "comments and messages from followers with drafted answers" },
+        { path: "/results", name: "Results", what: "how posts did: reach, saves, best time" },
+      ]
+    : []),
   { path: "/report", name: "Monthly report", what: "the month's story in numbers" },
   { path: "/settings", name: "Settings", what: "profile, companion name, color mix, mode, personality, colors, Free spirit, answer out loud, appearance, editing app, connected accounts, plan, website" },
 ];
@@ -73,7 +80,7 @@ const PATHS = new Set(APP_PAGES.map((p) => p.path));
 /** Only app pages, and a shoot's own page. */
 export function allowedPath(path: string): boolean {
   const bare = path.split(/[?#]/)[0];
-  return PATHS.has(bare) || /^\/projects\/[\w-]{1,64}$/.test(bare) || /^\/results\/[\w-]{1,40}$/.test(bare);
+  return PATHS.has(bare) || /^\/projects\/[\w-]{1,64}$/.test(bare) || (DIRECT_POSTING && /^\/results\/[\w-]{1,40}$/.test(bare));
 }
 
 /**
