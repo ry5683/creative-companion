@@ -560,10 +560,11 @@ export function NewShoot() {
             tabIndex={-1}
             aria-hidden
             onChange={(event) => {
-              void add(event.target.files).finally(() => {
+              const chosen = Array.from(event.target.files ?? []);
+              void add(chosen).finally(() => {
+                if (picker.current) picker.current.value = "";
                 window.dispatchEvent(new CustomEvent(RESUME_VOICE_EVENT));
               });
-              event.target.value = "";
             }}
           />
           <button

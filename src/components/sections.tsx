@@ -80,7 +80,7 @@ export function PhotosSection({
   const input = useRef<HTMLInputElement>(null);
   const remaining = MAX_PHOTOS - project.photos.length;
 
-  async function upload(files: FileList | null) {
+  async function upload(files: FileList | File[] | null) {
     await uploadPhotos(project, actions, files, onError);
     if (input.current) input.current.value = "";
     window.dispatchEvent(new CustomEvent(RESUME_VOICE_EVENT));
@@ -160,7 +160,10 @@ export function PhotosSection({
           accept={PHOTO_ACCEPT}
           multiple
           className="hidden"
-          onChange={(event) => void upload(event.target.files)}
+          onChange={(event) => {
+            const chosen = Array.from(event.target.files ?? []);
+            void upload(chosen);
+          }}
         />
         <Button
           variant={project.photos.length === 0 ? "primary" : "secondary"}

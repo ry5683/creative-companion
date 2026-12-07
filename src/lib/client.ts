@@ -82,6 +82,38 @@ export function isHeic(file: Blob & { name?: string }): boolean {
   return /^image\/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name ?? "");
 }
 
+/** Detects JPEG, PNG, or WebP magic bytes from the start of a file buffer. */
+export function detectImageMime(buf: Uint8Array): "image/jpeg" | "image/png" | "image/webp" | null {
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
+  if (
+    buf.length >= 8 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  ) {
+    return "image/png";
+  }
+  if (
+    buf.length >= 12 &&
+    buf[0] === 0x52 &&
+    buf[1] === 0x49 &&
+    buf[2] === 0x46 &&
+    buf[3] === 0x46 &&
+    buf[8] === 0x57 &&
+    buf[9] === 0x45 &&
+    buf[10] === 0x42 &&
+    buf[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+  return null;
+}
+
 /** Detects HEIC/HEIF container bytes even when iOS/Chrome named the file .jpeg or .jpg. */
 export async function hasHeicBytes(file: Blob): Promise<boolean> {
   if (file.size < 12) return false;
@@ -109,15 +141,14 @@ type DecodedImage =
   | { kind: "bitmap"; source: ImageBitmap; width: number; height: number; orientation: number; close: () => void }
   | { kind: "element"; source: HTMLImageElement; width: number; height: number; orientation: number; close: () => void };
 
-function loadImageElement(blob: Blob): Promise<DecodedImage> {
+function loadImageSrc(src: string, revoke: boolean): Promise<DecodedImage> {
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(blob);
     const img = new Image();
     img.onload = () => {
       const width = img.naturalWidth || img.width;
       const height = img.naturalHeight || img.height;
       if (!width || !height) {
-        URL.revokeObjectURL(url);
+        if (revoke) URL.revokeObjectURL(src);
         reject(new Error("empty-image"));
         return;
       }
@@ -127,14 +158,31 @@ function loadImageElement(blob: Blob): Promise<DecodedImage> {
         width,
         height,
         orientation: 1,
-        close: () => URL.revokeObjectURL(url),
+        close: () => {
+          if (revoke) URL.revokeObjectURL(src);
+        },
       });
     };
     img.onerror = () => {
-      URL.revokeObjectURL(url);
+      if (revoke) URL.revokeObjectURL(src);
       reject(new Error("img-load-failed"));
     };
-    img.src = url;
+    img.src = src;
+  });
+}
+
+function loadImageElement(blob: Blob): Promise<DecodedImage> {
+  return loadImageSrc(URL.createObjectURL(blob), true);
+}
+
+function loadImageDataUrl(blob: Blob): Promise<DecodedImage> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      loadImageSrc(String(reader.result), false).then(resolve, reject);
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("file-read-failed"));
+    reader.readAsDataURL(blob);
   });
 }
 
@@ -155,33 +203,34 @@ async function decodeAny(blob: Blob, orientation = 1, useFromImage = true): Prom
       // Fall through to <img> element decoding.
     }
   }
-  return loadImageElement(blob);
+  try {
+    return await loadImageElement(blob);
+  } catch {
+    return loadImageDataUrl(blob);
+  }
 }
 
 /**
- * Opens a photo for drawing. A DNG is opened through the JPEG preview it
- * carries, turned the way the camera was held.
+ * Opens a photo for drawing. Reads the file bytes into memory straight away
+ * so clearing a file input never invalidates the underlying handle on iOS.
  */
-async function openPhoto(file: Blob): Promise<DecodedImage> {
+async function openPhoto(file: Blob): Promise<{ decoded: DecodedImage; bytes: Uint8Array }> {
+  const rawBuffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(rawBuffer);
+  if (bytes.byteLength === 0) {
+    const name = (file as Blob & { name?: string }).name;
+    throw new Error(name ? `"${name}" had 0 bytes when selected. If it is stored in iCloud, open it in Photos first and try again.` : "That photo was empty (0 bytes).");
+  }
   if (isRaw(file as Blob & { name?: string })) {
-    const preview = findRawPreview(await file.arrayBuffer());
+    const preview = findRawPreview(rawBuffer);
     if (!preview) throw new Error(unreadablePhoto(file));
-    const jpeg = file.slice(preview.offset, preview.offset + preview.length, "image/jpeg");
+    const jpeg = new Blob([bytes.subarray(preview.offset, preview.offset + preview.length)], { type: "image/jpeg" });
     // The preview has no orientation of its own: turn it here, not from its (absent) EXIF.
-    return decodeAny(jpeg, preview.orientation, false);
+    return { decoded: await decodeAny(jpeg, preview.orientation, false), bytes };
   }
-  return decodeAny(file, 1, true);
-}
-
-/** Detects JPEG magic bytes (FF D8 FF) even if browser canvas decoding failed. */
-async function isJpegBytes(file: Blob): Promise<boolean> {
-  if (file.size < 3) return false;
-  try {
-    const buf = new Uint8Array(await file.slice(0, 3).arrayBuffer());
-    return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
-  } catch {
-    return false;
-  }
+  const detected = detectImageMime(bytes);
+  const memBlob = new Blob([bytes], { type: detected || file.type || "application/octet-stream" });
+  return { decoded: await decodeAny(memBlob, 1, true), bytes };
 }
 
 /**
@@ -192,11 +241,18 @@ async function isJpegBytes(file: Blob): Promise<boolean> {
 export async function resizeImage(file: Blob, maxEdge = 1568, quality = 0.85): Promise<Blob> {
   let decoded: DecodedImage;
   try {
-    decoded = await openPhoto(file);
-  } catch {
-    // If the file really is a JPEG small enough for the working copy, pass it through instead of failing.
-    if (file.size <= 5 * 1024 * 1024 && (await isJpegBytes(file))) {
-      return file.type === "image/jpeg" ? file : new Blob([file], { type: "image/jpeg" });
+    ({ decoded } = await openPhoto(file));
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("0 bytes")) throw err;
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const detected = detectImageMime(bytes);
+      // If the file really is a JPEG, PNG, or WebP small enough for the working copy, pass it through instead of failing.
+      if (detected && bytes.byteLength > 0 && bytes.byteLength <= 5 * 1024 * 1024) {
+        return new Blob([bytes], { type: detected });
+      }
+    } catch {
+      // Fall through to readable error.
     }
     const actualHeic = await hasHeicBytes(file);
     throw new Error(unreadablePhoto(file, actualHeic));
