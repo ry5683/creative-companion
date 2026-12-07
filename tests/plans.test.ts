@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { afterEach, describe, expect, it } from "vitest";
-import { readMyPlan, requireFeature, requireOutputs } from "@/lib/billing/plan";
+import { readMyPlan, requireFeature, requireOutputs, setupPendingPlan } from "@/lib/billing/plan";
 import { customerOfEvent, pickSubscription, readPaidPlan, readWebhook } from "@/lib/billing/stripe";
 import { createShoot } from "@/lib/newShoot";
 import {
@@ -187,5 +187,15 @@ describe("the plan in the browser", () => {
     expect(planStatusLine({ ...base, plan: "creator", source: "paid", paidPlan: "creator", status: "past_due" }, now)).toMatch(/didn't go through/);
     expect(planStatusLine({ ...base, plan: "studio", source: "tester" }, now)).toMatch(/^Tester account: everything in Studio/);
     expect(planStatusLine(base, now)).toMatch(/^Free forever/);
+  });
+});
+
+describe("before the plans migration is run", () => {
+  it("treats a hosted account as Free, with nothing counted, so shoots and drafts still work", () => {
+    const plan = setupPendingPlan();
+    expect(plan.plan).toBe("free");
+    expect(plan.shootsUsed).toBe(0);
+    expect(plan.shootsLimit).toBe(PLANS.free.shootsPerMonth);
+    expect(plan.billingOn).toBe(false);
   });
 });

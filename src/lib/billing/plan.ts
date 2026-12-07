@@ -80,12 +80,31 @@ export function readMyPlan(row: Record<string, unknown>, billingOn: boolean): My
   };
 }
 
+/**
+ * What a hosted account gets while the plans migration hasn't been run on
+ * the database yet: Free, with nothing counted. Nobody can pay without that
+ * migration either, so this gives nothing away, and it keeps the app usable
+ * (making shoots and drafts) instead of refusing every request. AI calls are
+ * still capped by the usage ledger (*_ai_usage.sql).
+ */
+export function setupPendingPlan(): MyPlan {
+  return {
+    ...localPlan(),
+    plan: "free",
+    shootsLimit: PLANS.free.shootsPerMonth,
+    clientVoices: PLANS.free.clientVoices,
+  };
+}
+
 /** The signed-in person's plan and usage. */
 export async function currentPlan(): Promise<MyPlan> {
   if (!isHosted()) return localPlan();
   const { data, error } = await hostedDb().rpc("my_plan");
+  if (isMissingFromDatabase(error)) {
+    logMissingMigration("my_plan", PLANS_MIGRATION);
+    return setupPendingPlan();
+  }
   if (error || !data || typeof data !== "object") {
-    if (isMissingFromDatabase(error)) logMissingMigration("my_plan", PLANS_MIGRATION);
     console.error(`[plans] my_plan failed: ${error?.code ?? ""} ${error?.message?.slice(0, 200) ?? "no data"}`);
     throw new AppError(503, "PLAN_UNAVAILABLE", "Your plan couldn't be checked right now. Please try again in a moment.");
   }
@@ -151,7 +170,11 @@ export async function countNewShoot(): Promise<void> {
           }, or one frees up as each passes 30 days.`,
     );
   }
-  if (isMissingFromDatabase(error)) logMissingMigration("start_shoot", PLANS_MIGRATION);
+  if (isMissingFromDatabase(error)) {
+    // Not set up yet: nothing to count against (see setupPendingPlan).
+    logMissingMigration("start_shoot", PLANS_MIGRATION);
+    return;
+  }
   console.error(`[plans] start_shoot failed: ${error.code ?? ""} ${error.message.slice(0, 200)}`);
   // Fail closed, as the AI ledger does.
   throw new AppError(503, "PLAN_UNAVAILABLE", "Your plan couldn't be checked right now. Please try again in a moment.");
