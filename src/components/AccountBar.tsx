@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { useHosted } from "@/lib/useHosted";
-import { AccountIcon, CalendarIcon, CompanionMark, FeedbackIcon, PlusIcon, LearnIcon, RepliesIcon, SettingsIcon, SignOutIcon, TimelineIcon, TourIcon } from "./icons";
+import { AccountIcon, CalendarIcon, CompanionMark, FeedbackIcon, PlusIcon, LearnIcon, RepliesIcon, ResultsIcon, SettingsIcon, SignOutIcon, TimelineIcon, TourIcon } from "./icons";
 import { MainNav } from "./NavTabs";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { OnPage } from "./OnPage";
@@ -178,6 +178,7 @@ function AccountMenu({ email, onHelp, onSignOut }: { email: string | null; onHel
         { label: "Teach me", icon: <LearnIcon />, href: "/learning" },
         { label: "Calendar", icon: <CalendarIcon />, href: "/calendar" },
         { label: "Replies", icon: <RepliesIcon />, href: "/replies" },
+        { label: "Results", icon: <ResultsIcon />, href: "/results" },
         { label: "Monthly report", icon: <TimelineIcon />, href: "/report" },
         { label: "Help and tour", icon: <TourIcon />, onSelect: onHelp },
         ...(email ? [{ label: "Sign out", icon: <SignOutIcon />, separated: true, onSelect: onSignOut }] : []),
