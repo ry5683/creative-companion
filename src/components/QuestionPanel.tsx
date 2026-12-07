@@ -116,7 +116,7 @@ export function QuestionPanel({ project, actions }: { project: Project; actions:
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-stone-500">Answers are saved in Confirmed details above, where you can edit them.</p>
+          <p className="mt-2 text-xs text-stone-500">Answers are saved in Facts to get right above, where you can edit them.</p>
         </details>
       )}
     </Card>
