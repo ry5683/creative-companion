@@ -77,6 +77,44 @@ export const jsonRequest = (method: string, body: unknown): RequestInit => ({
 /** RAW files (DNG and similar), re-exported for the upload screens. */
 export { isRaw };
 
+function readViaFileReader(blob: Blob): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => {
+    if (typeof FileReader === "undefined") {
+      reject(new Error("no-filereader"));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (reader.result instanceof ArrayBuffer) resolve(reader.result);
+      else reject(new Error("filereader-not-buffer"));
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("filereader-failed"));
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
+async function readBlobBuffer(blob: Blob, log?: string[]): Promise<ArrayBuffer> {
+  try {
+    return await blob.arrayBuffer();
+  } catch (err) {
+    log?.push(`read:${err instanceof Error ? err.name + "/" + err.message : String(err)}`.slice(0, 80));
+  }
+  try {
+    return await readViaFileReader(blob);
+  } catch (err) {
+    log?.push(`fr:${err instanceof Error ? err.name + "/" + err.message : String(err)}`.slice(0, 80));
+  }
+  if (typeof Response !== "undefined") {
+    try {
+      return await new Response(blob).arrayBuffer();
+    } catch (err) {
+      log?.push(`resp:${err instanceof Error ? err.name + "/" + err.message : String(err)}`.slice(0, 80));
+      throw err;
+    }
+  }
+  throw new Error("Could not read file bytes.");
+}
+
 /**
  * Copies picked photos into memory straight away. On iPhones the files a
  * picker hands over can stop being readable a moment later (when the page
@@ -90,7 +128,7 @@ export async function snapshotFiles(files: FileList | File[] | null): Promise<Fi
       const isImage = file.type.startsWith("image/") || /\.(jpe?g|png|webp|hei[cf]|dng)$/i.test(file.name);
       if (!isImage || file.size > 80 * 1024 * 1024) return file;
       try {
-        const bytes = await file.arrayBuffer();
+        const bytes = await readBlobBuffer(file);
         if (bytes.byteLength === 0) return file;
         return new File([bytes], file.name, { type: file.type, lastModified: file.lastModified });
       } catch {
@@ -289,14 +327,21 @@ async function decodeSmall(blob: Blob, bytes: Uint8Array, maxEdge: number, log: 
 /**
  * Opens a photo for drawing. Reads the file bytes into memory straight away
  * so clearing a file input never invalidates the underlying handle on iOS.
+ * If JS byte reading is blocked (NotReadableError), falls back to decoding
+ * the File directly via createImageBitmap / <img> object URL.
  */
-async function openPhoto(file: Blob, maxEdge: number, log: string[]): Promise<{ decoded: DecodedImage; bytes: Uint8Array }> {
-  let rawBuffer: ArrayBuffer;
+async function openPhoto(file: Blob, maxEdge: number, log: string[]): Promise<{ decoded: DecodedImage; bytes: Uint8Array | null }> {
+  let rawBuffer: ArrayBuffer | null = null;
+  let readErr: unknown = null;
   try {
-    rawBuffer = await file.arrayBuffer();
+    rawBuffer = await readBlobBuffer(file, log);
   } catch (err) {
-    log.push(`read:${err instanceof Error ? err.name + "/" + err.message : String(err)}`.slice(0, 80));
-    throw err;
+    readErr = err;
+  }
+  if (!rawBuffer) {
+    if (isRaw(file as Blob & { name?: string })) throw readErr ?? new Error(unreadablePhoto(file));
+    // Direct decode on the File handle — matches how the original working code decoded photos.
+    return { decoded: await decodeAny(file, 1, true, log), bytes: null };
   }
   const bytes = new Uint8Array(rawBuffer);
   if (bytes.byteLength === 0) {
