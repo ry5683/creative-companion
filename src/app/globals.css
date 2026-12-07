@@ -2358,22 +2358,53 @@ html[data-touring="semi"] .cc-spot {
     letter-spacing: -0.01em;
   }
 }
-/* Type, the last tab: a button that looks like the others. It takes the
-   whole right half (as wide as Home and Approved together), so your
-   square stays in the middle. */
-.cc-type-tab {
-  flex: 2 1 0;
+/* Type and Always on: buttons that look like the link tabs. With Home and
+   Approved on the left, every tab is one equal slot, two either side, so
+   your square stays in the middle. */
+.cc-tab-btn {
   border: 0;
   background: transparent;
   font: inherit;
   cursor: pointer;
 }
-.cc-type-tab:hover {
+.cc-tab-btn:hover {
   color: var(--ink);
+}
+/* Always on, switched on: the tab takes his color, and a small live dot sits on its icon. */
+.cc-tab-btn[data-on] {
+  color: var(--comp-strong);
+}
+.cc-tab-btn[data-on] .cc-tab-name {
+  font-weight: 600;
+}
+.cc-tab-live {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--signal-ok, #10b981);
+  box-shadow: 0 0 0 2px var(--surface-color);
+}
+/* He heard "Hey Companion": the dot turns his color and pulses. */
+.cc-tab-live[data-awake] {
+  background: var(--comp);
+  animation: cc-tab-live-pulse 1.2s ease-in-out infinite;
+}
+@keyframes cc-tab-live-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-tab-live[data-awake] {
+    animation: none;
+  }
 }
 /* Computers type straight into the bar (this covers the first paint, before the bar knows it's wide). */
 @media (min-width: 761px) {
-  .cc-type-tab {
+  .cc-tab-btn {
     display: none;
   }
 }

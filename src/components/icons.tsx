@@ -394,6 +394,16 @@ export function KeyboardIcon({ className = "h-4 w-4" }: IconProps) {
   );
 }
 
+/** Always on ("Hey Companion"): a dot sending out waves both ways, like a live signal. */
+export function AlwaysOnIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <circle cx="12" cy="12" r="2" />
+      <path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8" />
+    </svg>
+  );
+}
+
 /** Calendar: a page with two rings and a dot for the day. */
 export function CalendarIcon({ className = "h-4 w-4" }: IconProps) {
   return (
