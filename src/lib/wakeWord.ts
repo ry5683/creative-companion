@@ -3,6 +3,15 @@
  * Pure and safe in tests and browsers.
  */
 
+/**
+ * Always on ("Hey Companion" at any time) is still being worked on, so
+ * customers never see it. It only switches on in a build made with
+ * NEXT_PUBLIC_CC_ALWAYS_ON=on in .env.local. Off, the Hands-free setting
+ * keeps working the plain way: after one tap, the mic opens again after
+ * each thing you say, with no wake word.
+ */
+export const ALWAYS_ON_ENABLED = process.env.NEXT_PUBLIC_CC_ALWAYS_ON === "on";
+
 const WAKE_RE = /^(?:(?:hey|ok(?:ay)?|hi|hello|a)\s*,?\s*companions?)\b[\s,.:;!?-]*/i;
 const SLEEP_RE = /^(?:stop listening|pause listening|pause voice|hands[- ]?free off|go to sleep|mute mic(?:rophone)?)$/i;
 

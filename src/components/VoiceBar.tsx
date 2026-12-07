@@ -5,8 +5,9 @@ import { api } from "@/lib/client";
 import { companionReact, companionSay } from "@/lib/companion/store";
 import { setCompanionExpression } from "@/lib/companion/mood";
 import { describeMicrophoneError, pickRecordingType } from "@/lib/recording";
-import { parseWakeWord } from "@/lib/wakeWord";
-import { AlwaysOnIcon, CloseIcon, KeyboardIcon, SendIcon, UndoIcon } from "./icons";
+import { ALWAYS_ON_ENABLED, parseWakeWord } from "@/lib/wakeWord";
+import { CloseIcon, KeyboardIcon, SendIcon, UndoIcon } from "./icons";
+import { CalendarTab } from "./NavTabs";
 import { BarCompanion } from "./companion/BarCompanion";
 import { spokenLine, stopTalking, talk } from "@/lib/talk";
 import { useTalkBack } from "@/lib/talkBack";
@@ -211,7 +212,11 @@ export function VoiceBar({
   const [seconds, setSeconds] = useState(0);
   /** Talk back: the companion says its replies out loud. Switched in the account menu. */
   const talkBack = useTalkBack();
-  /** Hands-free (Settings or voice bar toggle): stays listening with "Hey Companion" and reopens after commands. */
+  /**
+   * Hands-free (Settings): after a tap, the mic reopens after each command.
+   * With Always on built in (ALWAYS_ON_ENABLED, still in the works) it also
+   * listens for "Hey Companion" between commands.
+   */
   const handsFree = useHandsFree();
   /** A hands-free run is going: started by a tap, ended by a tap, a stop word or a silence. */
   const session = useRef(false);
@@ -301,8 +306,11 @@ export function VoiceBar({
       if (!text) return;
       if (!requireWake) {
         if (session.current && isStopListening(text)) {
+          // Ends this run. The Hands-free setting stays on for next time
+          // (Always on, still in the works, switches itself off instead).
           session.current = false;
-          setHandsFreeEnabled(false);
+          again.current = false;
+          if (ALWAYS_ON_ENABLED) setHandsFreeEnabled(false);
           void talk("Okay. Tap me when you need me.");
         } else {
           onCommand(text, "voice");
@@ -486,7 +494,7 @@ export function VoiceBar({
   // Uses Web SpeechRecognition when available (zero-latency continuous wake listening),
   // or falls back to a continuous MediaRecorder VAD loop (for browsers without SpeechRecognition).
   useEffect(() => {
-    if (!handsFree || disabled) {
+    if (!ALWAYS_ON_ENABLED || !handsFree || disabled) {
       stopStandby();
       return;
     }
@@ -689,13 +697,18 @@ export function VoiceBar({
       return stop();
     }
     session.current = handsFree;
+    noticeForToggle.current = false;
     if (provider === "elevenlabs" && !noticeAccepted()) return setStage("notice");
     setCompanionExpression("curious", 8);
     void start();
   };
 
+  /** The notice was opened by the Always on toggle (not by a tap on your square). */
+  const noticeForToggle = useRef(false);
+
   const toggleHandsFree = () => {
     if (!handsFree && provider === "elevenlabs" && !noticeAccepted()) {
+      noticeForToggle.current = true;
       setStage("notice");
       return;
     }
@@ -715,7 +728,12 @@ export function VoiceBar({
     } catch {
       // Asked again next time.
     }
-    setHandsFreeEnabled(true);
+    // Only the Always on toggle switches hands-free on; a tap on your square just listens once.
+    if (ALWAYS_ON_ENABLED && noticeForToggle.current) {
+      session.current = true;
+      setHandsFreeEnabled(true);
+    }
+    noticeForToggle.current = false;
     void start();
   };
 
@@ -924,8 +942,9 @@ export function VoiceBar({
           </button>
         )}
         {/*
-          The phone's right side mirrors its left: Type and Always on, each one
+          The phone's right side mirrors its left: Type and Calendar, each one
           slot as wide as Home and Approved, so your square sits dead center.
+          (Always on used to sit here; it's hidden until it's ready.)
         */}
         {!open && !talking && (
           <button type="button" onClick={startTyping} aria-label="Type instead" className="cc-tab cc-tab-btn">
@@ -933,29 +952,13 @@ export function VoiceBar({
             <span className="cc-tab-name">Type</span>
           </button>
         )}
-        {!open && !talking && (
-          <button
-            type="button"
-            onClick={toggleHandsFree}
-            aria-pressed={handsFree}
-            aria-label='Always on: say "Hey Companion" anytime'
-            title={handsFree ? (wakeAwake ? "Listening now" : 'On: say "Hey Companion"') : 'Turn on to say "Hey Companion" anytime'}
-            className="cc-tab cc-tab-btn"
-            data-on={handsFree ? "" : undefined}
-          >
-            <span className="relative">
-              <AlwaysOnIcon className="h-[22px] w-[22px]" />
-              {handsFree && <span aria-hidden className="cc-tab-live" data-awake={wakeAwake ? "" : undefined} />}
-            </span>
-            <span className="cc-tab-name">Always on</span>
-          </button>
-        )}
+        {!open && !talking && <CalendarTab />}
         {open && !wide && typing && !listening && !busy && (
           <button type="button" onClick={stopTyping} aria-label="Close typing" title="Close" className="cc-bar-btn">
             <CloseIcon className="h-5 w-5" />
           </button>
         )}
-        {open && !listening && !busy && (
+        {ALWAYS_ON_ENABLED && open && !listening && !busy && (
           <button
             type="button"
             onClick={toggleHandsFree}

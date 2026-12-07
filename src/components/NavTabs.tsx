@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import type { ProjectSummary } from "@/lib/types";
-import { ApprovedIcon, HomeIcon } from "./icons";
+import { ApprovedIcon, CalendarIcon, HomeIcon } from "./icons";
 import { BACK, FORWARD } from "./PageMotion";
 import { isPublicPage } from "@/lib/publicPages";
 
@@ -13,8 +13,8 @@ import { isPublicPage } from "@/lib/publicPages";
  * The app's main places, each in one spot: Home (with how many shoots are
  * waiting) and Approved. On a computer they sit in the top bar as icons
  * with names (MainNav). On a phone they sit in the bottom bar, left of
- * the companion (TabsLeft, placed by the voice bar), with Type on his
- * right. Settings lives only in the account menu. New shoot has one home:
+ * the companion (TabsLeft, placed by the voice bar), with Type and
+ * Calendar on his right (CalendarTab). Settings lives only in the account menu. New shoot has one home:
  * the button on Home, where the shoots it makes show up.
  */
 
@@ -24,6 +24,7 @@ export const SHOOTS_CHANGED = "cc-shoots-changed";
 /** Home is also where you review: a shoot page counts as being on Home. */
 const isHome = (path: string) => path === "/" || path.startsWith("/projects/");
 const isApproved = (path: string) => path === "/approved";
+const isCalendar = (path: string) => path === "/calendar";
 
 /** How many shoots have posts waiting, checked again on each page and when a shoot changes. */
 function useWaiting(): number {
@@ -117,5 +118,43 @@ export function TabsLeft() {
       <Tab href="/" label="Home" icon={<HomeIcon className="h-[22px] w-[22px]" />} here={isHome(path)} guide="nav-home" extra={waiting > 0 ? <><span className="cc-tab-dot" aria-hidden>{waiting}</span><span className="sr-only">, {waiting} awaiting approval</span></> : null} />
       <Tab href="/approved" label="Approved" icon={<ApprovedIcon className="h-[22px] w-[22px]" />} here={isApproved(path)} guide="nav-approved" />
     </>
+  );
+}
+
+/** Planned posts whose time came and wait for you (Calendar's "Ready for you"), checked again on each page. */
+function useReadyPosts(): number {
+  const path = usePathname() ?? "/";
+  const [ready, setReady] = useState(0);
+  useEffect(() => {
+    if (isPublicPage(path)) return;
+    let live = true;
+    api<{ waiting: number }>("/api/schedule/waiting")
+      .then(({ waiting }) => live && setReady(waiting))
+      // Signed out, or no Studio: no count.
+      .catch(() => live && setReady(0));
+    return () => {
+      live = false;
+    };
+  }, [path]);
+  return ready;
+}
+
+/**
+ * The phone bar's far right: the Calendar, where approved posts are planned
+ * and where posts that are ready for you wait (with how many on the tab).
+ * It mirrors Approved on the left, so the bar stays two tabs either side.
+ */
+export function CalendarTab() {
+  const path = usePathname() ?? "";
+  const ready = useReadyPosts();
+  return (
+    <Tab
+      href="/calendar"
+      label="Calendar"
+      icon={<CalendarIcon className="h-[22px] w-[22px]" />}
+      here={isCalendar(path)}
+      guide="nav-calendar"
+      extra={ready > 0 ? <><span className="cc-tab-dot" aria-hidden>{ready}</span><span className="sr-only">, {ready} ready for you</span></> : null}
+    />
   );
 }
