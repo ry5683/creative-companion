@@ -89,6 +89,15 @@ those numbers into plain findings, the person's best hours to post (used by
 "Best time") and a short "what has worked" note for social post drafts
 (`withResults` in `service.ts`).
 
+**The monthly report** (Studio, `/report`) is written for people who don't
+read reports. `monthlyReport.ts` measures the month's writing (approvals,
+edits, words), `reportStory.ts` adds how the posts did and tells the month
+in plain words: one headline sentence, three things to know and what to do
+next. The page (`MonthlyReportView.tsx`) then shows the best post, every
+post as a simple bar against the middle of the month, what works, the
+writing numbers (each with a sentence saying what it means) and a short
+glossary. No AI call.
+
 ## Getting around the app
 
 Each place is reached from one spot. On a computer, Home and Approved sit in

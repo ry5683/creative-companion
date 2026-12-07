@@ -219,7 +219,8 @@ function Report({ report, results }: { report: MonthlyReport; results: ResultsMo
         {compared(approved.total, report.before.approved)}
       </p>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {approved.total > 0 && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Posts approved" value={String(approved.total)} note={kinds.map((k) => `${approved[k]} ${REPORT_KIND_NAMES[k][approved[k] === 1 ? 0 : 1]}`).join(", ") || "None yet"} />
         <Stat
           label="Right the first time"
@@ -232,7 +233,8 @@ function Report({ report, results }: { report: MonthlyReport; results: ResultsMo
           note={`An estimate: ${MINUTES_BY_HAND.social} min a caption, ${MINUTES_BY_HAND.tiktok} a TikTok, ${MINUTES_BY_HAND.blog} a blog post.`}
         />
         <Stat label="Rewrites asked for" value={String(report.rewrites)} note={`Times you asked me to write a draft again. ${report.edited} more were approved after your own edits.`} />
-      </div>
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="cc-card" aria-labelledby="r-landed">
@@ -374,10 +376,10 @@ function Results({ results, month }: { results: ResultsMonth; month: string }) {
         {waiting > 0 && ` ${waiting === 1 ? "1 is" : `${waiting} are`} still waiting for results: I read them a day after posting, and again after a week.`}
       </p>
 
-      {best && (
+      {best && posts.length > 1 && (
         <section className="cc-card" aria-labelledby="r-best">
           <h2 id="r-best">Your best post</h2>
-          <div className="grid gap-3 sm:grid-cols-[140px_minmax(0,1fr)]">
+          <div className={`grid gap-3 ${best.coverPhotoId ? "sm:grid-cols-[140px_minmax(0,1fr)]" : ""}`}>
             {best.coverPhotoId && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={photoUrl(best.projectId, best.coverPhotoId)} alt="" className="aspect-square w-full max-w-[140px] rounded-[12px] object-cover" />

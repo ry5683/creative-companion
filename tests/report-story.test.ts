@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { monthBounds, shiftMonth, type MonthlyReport } from "@/lib/monthlyReport";
-import { buildResultsMonth, changeWords, GLOSSARY, tellMonth, timeWords } from "@/lib/reportStory";
+import { buildResultsMonth, changeWords, cut, GLOSSARY, tellMonth, timeWords } from "@/lib/reportStory";
 import type { MeasuredPost } from "@/lib/social/results";
 
 const DEC = "2026-12";
@@ -72,7 +72,7 @@ describe("the month's results", () => {
 describe("the month in plain words", () => {
   it("leads with how people responded, compared with last month", () => {
     const story = tellMonth(report(), month([post(2, 100), post(5, 300), post(9, 120), post(20, 200, {}, 11)]));
-    expect(story.headline).toBe("People liked, commented on, shared or saved your posts 520 times this month, about 2.5 times as many as November.");
+    expect(story.headline).toBe("People liked, commented on, shared or saved your 3 posts 520 times this month. That's 173 a post, down 13% from November.");
     expect(story.takeaways[0]).toMatchObject({ title: "Your best post" });
     expect(story.takeaways[0].text).toMatch(/^“Post \d+” on Instagram: 300 likes, comments, shares and saves, about twice your usual post there\.$/);
     expect(story.takeaways).toHaveLength(3);
@@ -121,6 +121,8 @@ describe("the month in plain words", () => {
     expect(timeWords(45)).toBe("45 minutes");
     expect(timeWords(240)).toBe("4 hours");
     expect(timeWords(70)).toBe("1 hour");
+    expect(cut("We drove up before sunrise and the whole valley was asleep", 30)).toBe("We drove up before sunrise…");
+    expect(cut("Short", 30)).toBe("Short");
     expect(GLOSSARY.map((g) => g.word)).toContain("Your usual post");
   });
 });

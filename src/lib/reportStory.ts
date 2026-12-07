@@ -41,6 +41,8 @@ export interface ResultsMonth {
   reach: number | null;
   /** The month before, the same way, or null when there were no results then. */
   before: number | null;
+  /** How many posts with results the month before. */
+  beforePosts: number;
   /** This month's posts with results, by date. */
   posts: ReportResultPost[];
   /** The one that did best against the usual post. */
@@ -56,7 +58,15 @@ export interface ResultsMonth {
 /** How far back findings look: one month is rarely enough posts. */
 const FINDINGS_DAYS = 90;
 
-const firstLine = (text: string) => text.split(/\n+/).find((l) => l.trim())?.trim().slice(0, 120) ?? "";
+/** A text cut to `max` characters at a word, with "…" when it was longer. */
+export function cut(text: string, max: number): string {
+  const t = text.trim();
+  if (t.length <= max) return t;
+  const head = t.slice(0, max);
+  return `${(head.lastIndexOf(" ") > max * 0.6 ? head.slice(0, head.lastIndexOf(" ")) : head).replace(/[\s,;:.!?-]+$/, "")}…`;
+}
+
+const firstLine = (text: string) => cut(text.split(/\n+/).find((l) => l.trim()) ?? "", 90);
 
 function median(values: number[]): number {
   if (!values.length) return 0;
@@ -105,6 +115,7 @@ export function buildResultsMonth(input: {
     interactions: posts.reduce((sum, p) => sum + p.interactions, 0),
     reach: reaches.length ? reaches.reduce((a, b) => a + b, 0) : null,
     before: before.length ? before.reduce((sum, p) => sum + interactions(p.results), 0) : null,
+    beforePosts: before.length,
     posts,
     best: posts.length >= 2 ? posts.reduce((a, b) => (b.vsUsual > a.vsUsual || (b.vsUsual === a.vsUsual && b.interactions > a.interactions) ? b : a)) : (posts[0] ?? null),
     usual: median(posts.map((p) => p.interactions)),
@@ -152,9 +163,14 @@ export function tellMonth(report: MonthlyReport, results: ResultsMonth | null): 
   // The headline: how people responded when there are results, otherwise the writing.
   let headline: string;
   if (results && results.measured > 0) {
-    const change = results.before !== null ? changeWords(results.interactions, results.before, monthBefore) : "";
+    // Compared per post: posting more (or less) than last month shouldn't read as doing better (or worse).
+    const perPost = Math.round(results.interactions / results.measured);
+    const change = results.before !== null && results.beforePosts > 0 ? changeWords(perPost, Math.round(results.before / results.beforePosts), monthBefore) : "";
     headline =
-      `People liked, commented on, shared or saved your posts ${plural(results.interactions, "time", "times")} this month` + (change ? `, ${change}.` : ".");
+      results.measured === 1
+        ? `Your post this month was liked, commented on, shared or saved ${plural(results.interactions, "time", "times")}` + (change ? `, ${change} for a post.` : ".")
+        : `People liked, commented on, shared or saved your ${results.measured} posts ${plural(results.interactions, "time", "times")} this month. That's ${n(perPost)} a post` +
+          (change ? `, ${change}.` : ".");
   } else if (approved.total > 0) {
     headline = `You approved ${plural(approved.total, "post", "posts")} this month, and ${n(report.firstTry)} went out just as I first wrote ${report.firstTry === 1 ? "it" : "them"}.`;
   } else {
@@ -166,7 +182,7 @@ export function tellMonth(report: MonthlyReport, results: ResultsMonth | null): 
     const b = results.best;
     takeaways.push({
       title: "Your best post",
-      text: `“${b.title || b.projectName}” on ${PLATFORM_NAMES[b.platform]}: ${plural(b.interactions, "like, comment, share or save", "likes, comments, shares and saves")}${b.vsUsual >= 1.3 ? `, ${timesWords(b.vsUsual)} your usual post there` : ""}.`,
+      text: `“${cut(b.title || b.projectName, 60)}” on ${PLATFORM_NAMES[b.platform]}: ${plural(b.interactions, "like, comment, share or save", "likes, comments, shares and saves")}${b.vsUsual >= 1.3 ? `, ${timesWords(b.vsUsual)} your usual post there` : ""}.`,
     });
   }
   const top = results?.findings[0];
