@@ -175,3 +175,7 @@ npm run accounts -- add person@studio.com
 Tell them the address of the site and to sign in with that email. To remove
 someone and everything they stored, run
 `npm run accounts -- remove person@studio.com`.
+
+To give a tester the whole app with a bigger allowance (adds the account
+if needed), run `npm run accounts -- tester person@studio.com`. See
+"Tester accounts" in `docs/plans-and-billing.md`.

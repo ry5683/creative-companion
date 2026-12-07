@@ -36,7 +36,7 @@ export async function addClientVoice(name: unknown): Promise<Creator> {
     throw new AppError(
       409,
       "CLIENT_VOICE_LIMIT",
-      `That's ${plan.clientVoices} client voices, the most Studio holds. Remove one you no longer need on Teach me, then add this one.`,
+      `That's ${plan.clientVoices} client voices, the most your plan holds. Remove one you no longer need on Teach me, then add this one.`,
     );
   }
   return createCreator({ name: clean, client: true });

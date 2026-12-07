@@ -78,6 +78,12 @@ describe("checks on the server", () => {
     const plan = readMyPlan({ plan: "creator", source: "paid", shootsUsed: "4", shootsLimit: 30, interval: "week" }, true);
     expect(plan).toMatchObject({ plan: "creator", source: "paid", shootsUsed: 4, shootsLimit: 30, interval: null, billingOn: true });
     expect(readMyPlan({ plan: "platinum", source: "hacked" }, false)).toMatchObject({ plan: "free", source: "free" });
+    expect(readMyPlan({ plan: "studio", source: "tester", shootsLimit: 1000, aiLimit: 600 }, true)).toMatchObject({
+      plan: "studio",
+      source: "tester",
+      shootsLimit: 1000,
+      aiLimit: 600,
+    });
   });
 });
 
@@ -179,6 +185,7 @@ describe("the plan in the browser", () => {
       /^Ends Jan 6, then you're on Free/,
     );
     expect(planStatusLine({ ...base, plan: "creator", source: "paid", paidPlan: "creator", status: "past_due" }, now)).toMatch(/didn't go through/);
+    expect(planStatusLine({ ...base, plan: "studio", source: "tester" }, now)).toMatch(/^Tester account: everything in Studio/);
     expect(planStatusLine(base, now)).toMatch(/^Free forever/);
   });
 });

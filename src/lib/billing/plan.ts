@@ -59,7 +59,7 @@ export function readMyPlan(row: Record<string, unknown>, billingOn: boolean): My
   const plan = isPlanId(row.plan) ? row.plan : "free";
   const text = (v: unknown) => (typeof v === "string" ? v : null);
   const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : Number(v) || 0);
-  const source = ["paid", "gift", "trial", "free"].includes(row.source as string) ? (row.source as MyPlan["source"]) : "free";
+  const source = ["paid", "gift", "tester", "trial", "free"].includes(row.source as string) ? (row.source as MyPlan["source"]) : "free";
   return {
     plan,
     source,
@@ -136,13 +136,14 @@ export async function countNewShoot(): Promise<void> {
   const { error } = await hostedDb().rpc("start_shoot");
   if (!error) return;
   if (error.message.includes("cc_shoot_limit")) {
-    const plan = await currentPlanId().catch(() => "free" as PlanId);
+    const mine = await currentPlan().catch(() => null);
+    const plan: PlanId = mine?.plan ?? "free";
     const next = plan === "free" ? "creator" : "studio";
     throw new AppError(
       429,
       SHOOT_LIMIT_CODE,
       plan === "studio"
-        ? "You've made 300 shoots in 30 days, the fair-use limit. One frees up as each passes 30 days; write to us if you need more."
+        ? `You've made ${mine?.shootsLimit || PLANS.studio.shootsPerMonth} shoots in 30 days, the fair-use limit. One frees up as each passes 30 days; write to us if you need more.`
         : `That's all ${PLANS[plan].shootsPerMonth} shoots for this month on ${PLANS[plan].name}. ${PLANS[next].name} gives you ${
             next === "studio" ? "unlimited shoots" : `${PLANS[next].shootsPerMonth} a month`
           }, or one frees up as each passes 30 days.`,

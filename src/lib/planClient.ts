@@ -109,6 +109,7 @@ export function planStatusLine(p: MyPlan, now = Date.now()): string {
     return `Studio free for ${days === 1 ? "1 more day" : `${days} more days`}. After that you're on ${p.paidPlan === "free" ? "Free" : p.paidPlan === "creator" ? "Creator" : "Studio"}, and keep everything you made.`;
   }
   if (p.source === "gift") return "A gift from Creative Companion. Nothing to pay.";
+  if (p.source === "tester") return "Tester account: everything in Studio, with a much bigger allowance. Nothing to pay.";
   if (p.source === "paid") {
     if (p.status === "past_due") return "Your last payment didn't go through. Update your card in Manage billing to keep your plan.";
     const how = p.interval === "year" ? "yearly" : "monthly";
