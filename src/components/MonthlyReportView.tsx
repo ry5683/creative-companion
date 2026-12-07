@@ -10,6 +10,7 @@ import { PLANS } from "@/lib/plans";
 import { GLOSSARY, tellMonth, type ResultsMonth } from "@/lib/reportStory";
 import { PLATFORM_NAMES } from "@/lib/social/accounts";
 import { RESULT_NAMES, type PostResults } from "@/lib/social/results";
+import { metricHref, postHref, type WritingMetricId } from "@/lib/postStats";
 import { KindIcon } from "./ApprovedView";
 import { CheckIcon, ChevronLeftIcon, OpenIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
@@ -221,18 +222,20 @@ function Report({ report, results }: { report: MonthlyReport; results: ResultsMo
 
       {approved.total > 0 && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Posts approved" value={String(approved.total)} note={kinds.map((k) => `${approved[k]} ${REPORT_KIND_NAMES[k][approved[k] === 1 ? 0 : 1]}`).join(", ") || "None yet"} />
+        <Stat metric="approved" label="Posts approved" value={String(approved.total)} note={kinds.map((k) => `${approved[k]} ${REPORT_KIND_NAMES[k][approved[k] === 1 ? 0 : 1]}`).join(", ") || "None yet"} />
         <Stat
+          metric="first-try"
           label="Right the first time"
           value={approved.total ? `${share}%` : "–"}
           note={`${report.firstTry} of ${approved.total} approved with no edits and nothing asked to change. Higher means I'm writing more like you.`}
         />
         <Stat
+          metric="time-saved"
           label="Writing time saved"
           value={report.minutesSaved >= 60 ? `${Math.round(report.minutesSaved / 30) / 2} h` : `${report.minutesSaved} min`}
           note={`An estimate: ${MINUTES_BY_HAND.social} min a caption, ${MINUTES_BY_HAND.tiktok} a TikTok, ${MINUTES_BY_HAND.blog} a blog post.`}
         />
-        <Stat label="Rewrites asked for" value={String(report.rewrites)} note={`Times you asked me to write a draft again. ${report.edited} more were approved after your own edits.`} />
+        <Stat metric="rewrites" label="Rewrites asked for" value={String(report.rewrites)} note={`Times you asked me to write a draft again. ${report.edited} more were approved after your own edits.`} />
         </div>
       )}
 
@@ -370,7 +373,12 @@ function Results({ results, month }: { results: ResultsMonth; month: string }) {
   const top = Math.max(1, ...posts.map((p) => p.interactions));
   return (
     <>
-      <h2 className="!mb-0 mt-4 font-display text-[22px]">How your posts did</h2>
+      <h2 className="!mb-0 mt-4 flex flex-wrap items-baseline gap-x-3 font-display text-[22px]">
+        How your posts did
+        <Link href="/results" transitionTypes={FORWARD} className="font-sans text-sm font-semibold text-[var(--ink)] underline underline-offset-2">
+          See every number
+        </Link>
+      </h2>
       <p className="m-0 -mt-2 text-sm text-stone-600">
         {results.published} {results.published === 1 ? "post" : "posts"} went out through the app in {monthName(month).split(" ")[0]}.
         {waiting > 0 && ` ${waiting === 1 ? "1 is" : `${waiting} are`} still waiting for results: I read them a day after posting, and again after a week.`}
@@ -388,7 +396,11 @@ function Results({ results, month }: { results: ResultsMonth; month: string }) {
               <p className="m-0 flex items-center gap-2 text-[13px] text-[var(--ink-muted)]">
                 <BrandMark brand={best.platform} className="h-4 w-4" /> {PLATFORM_NAMES[best.platform]} · {postDay(best.publishedAt)} · {best.projectName}
               </p>
-              <p className="m-0 text-[15px] leading-snug text-[var(--ink)]">“{best.title || best.projectName}”</p>
+              <p className="m-0 text-[15px] leading-snug text-[var(--ink)]">
+                <Link href={postHref(best.id)} transitionTypes={FORWARD} className="underline-offset-2 hover:underline">
+                  “{best.title || best.projectName}”
+                </Link>
+              </p>
               <p className="m-0 text-sm text-stone-700">{resultsWords(best.results)}.</p>
               {best.vsUsual >= 1.3 && (
                 <p className="m-0 text-sm text-stone-600">
@@ -417,7 +429,9 @@ function Results({ results, month }: { results: ResultsMonth; month: string }) {
               <li key={p.id} className="grid gap-1" title={`${PLATFORM_NAMES[p.platform]}, ${postDay(p.publishedAt)}: ${resultsWords(p.results)}`}>
                 <div className="flex min-w-0 items-center gap-2 text-[13px]">
                   <BrandMark brand={p.platform} className="h-3.5 w-3.5 shrink-0" />
-                  <span className="min-w-0 truncate text-[var(--ink)]">{p.title || p.projectName}</span>
+                  <Link href={postHref(p.id)} transitionTypes={FORWARD} className="min-w-0 truncate text-[var(--ink)] underline-offset-2 hover:underline">
+                    {p.title || p.projectName}
+                  </Link>
                   <span className="ml-auto shrink-0 tabular-nums text-[var(--ink-muted)]">
                     {postDay(p.publishedAt)} · <b className="font-semibold text-[var(--ink)]">{p.interactions.toLocaleString("en-US")}</b>
                   </span>
@@ -464,13 +478,17 @@ function Results({ results, month }: { results: ResultsMonth; month: string }) {
   );
 }
 
-function Stat({ label, value, note }: { label: string; value: string; note: string }) {
+/** One writing number. The whole tile opens the number's own page (MetricView). */
+function Stat({ metric, label, value, note }: { metric: WritingMetricId; label: string; value: string; note: string }) {
   return (
-    <div className="cc-card !gap-1">
-      <p className="cc-mono m-0">{label}</p>
-      <p className="m-0 font-display text-[28px] font-bold leading-none tracking-[-0.03em] text-[var(--ink)]">{value}</p>
-      <p className="m-0 text-xs text-stone-500">{note}</p>
-    </div>
+    <Link href={metricHref(metric)} transitionTypes={FORWARD} className="cc-card group !gap-1 no-underline transition-colors hover:border-[var(--ink)]">
+      <span className="cc-mono flex items-center justify-between gap-1">
+        {label}
+        <ChevronLeftIcon className="h-3.5 w-3.5 shrink-0 rotate-180 transition-transform group-hover:translate-x-0.5" />
+      </span>
+      <span className="font-display text-[28px] font-bold leading-none tracking-[-0.03em] text-[var(--ink)]">{value}</span>
+      <span className="text-xs text-[var(--ink-muted)]">{note}</span>
+    </Link>
   );
 }
 

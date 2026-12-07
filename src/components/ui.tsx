@@ -159,6 +159,7 @@ export function Seg<T extends string>({
   label,
   small = false,
   className = "",
+  disabled = [],
 }: {
   value: T;
   options: [T, string][];
@@ -166,6 +167,8 @@ export function Seg<T extends string>({
   label: string;
   small?: boolean;
   className?: string;
+  /** Choices that can't be picked right now: shown grayed out. Say why next to the control. */
+  disabled?: readonly T[];
 }) {
   return (
     <div role="group" aria-label={label} className={`cc-seg max-w-full ${className}`}>
@@ -174,8 +177,9 @@ export function Seg<T extends string>({
           key={k}
           type="button"
           aria-pressed={value === k}
+          disabled={disabled.includes(k)}
           onClick={() => onChange(k)}
-          className={`max-w-[16rem] truncate transition-colors ${small ? "!px-2.5 !py-1.5 !text-[13px]" : ""} ${value === k ? "" : "hover:bg-stone-100"}`}
+          className={`max-w-[16rem] truncate transition-colors disabled:cursor-not-allowed disabled:text-[var(--ink-muted)] ${small ? "!px-2.5 !py-1.5 !text-[13px]" : ""} ${value === k ? "" : "enabled:hover:bg-stone-100"}`}
         >
           {text}
         </button>

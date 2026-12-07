@@ -6,6 +6,7 @@ import { companionReact, companionSay } from "@/lib/companion/store";
 import { askUpgrade, usePlan } from "@/lib/planClient";
 import { PLANS } from "@/lib/plans";
 import { CAN, CONNECT_KIND, PLATFORM_NAMES, type AccountView, type Platform } from "@/lib/social/accounts";
+import { connectionsChanged } from "@/lib/social/useConnections";
 import { BrandMark } from "./platformIcons";
 import { Button, buttonClass } from "./ui";
 
@@ -14,6 +15,10 @@ import { Button, buttonClass } from "./ui";
  * can post to, read replies from and learn results from. Each platform
  * connects through its own sign-in page, except Bluesky, which takes an
  * app password. What each platform allows is said in plain words.
+ *
+ * The list folds away behind a summary row (each platform with a green,
+ * red or gray dot); it opens by itself when you come back from connecting,
+ * follow a link to #accounts, or an account needs connecting again.
  */
 
 const ABILITY_WORDS = (p: Platform) => {
@@ -25,7 +30,12 @@ const ABILITY_WORDS = (p: Platform) => {
 export function ConnectedAccounts() {
   const plan = usePlan();
   const locked = !!plan && !PLANS[plan.plan].features.has("autoPublish");
-  const [accounts, setAccounts] = useState<AccountView[] | null>(null);
+  const [accounts, setAccountsState] = useState<AccountView[] | null>(null);
+  // The top bar's status dot follows every change made here.
+  const setAccounts = (next: AccountView[]) => {
+    setAccountsState(next);
+    connectionsChanged(next);
+  };
   // Back from a platform's sign-in page: the address says how it went. Settings renders only in the browser, so it can be read here.
   const [back] = useState(() => {
     const query = new URLSearchParams(window.location.search);
@@ -42,6 +52,18 @@ export function ConnectedAccounts() {
   );
   const [busy, setBusy] = useState<Platform | null>(null);
   const [bluesky, setBluesky] = useState(false);
+  const [open, setOpen] = useState(() => !!(back.connected || back.failed) || window.location.hash === "#accounts");
+
+  // The account menu links here: open the list, even when Settings is already showing.
+  useEffect(() => {
+    const onHash = () => {
+      if (window.location.hash !== "#accounts") return;
+      setOpen(true);
+      document.getElementById("accounts")?.scrollIntoView({ block: "start" });
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   useEffect(() => {
     if (back.connected) {
@@ -53,7 +75,14 @@ export function ConnectedAccounts() {
 
   useEffect(() => {
     api<{ accounts: AccountView[] }>("/api/social")
-      .then((r) => setAccounts(r.accounts))
+      .then((r) => {
+        setAccountsState(r.accounts);
+        connectionsChanged(r.accounts);
+        // One needs connecting again: show it rather than hide it in the fold.
+        if (r.accounts.some((a) => a.connected && a.status === "reconnect")) setOpen(true);
+        // Sent here from the account menu: bring the list into view once it's there.
+        if (window.location.hash === "#accounts") requestAnimationFrame(() => document.getElementById("accounts")?.scrollIntoView({ block: "start" }));
+      })
       .catch((cause) => setError((cause as Error).message));
   }, []);
 
@@ -98,7 +127,38 @@ export function ConnectedAccounts() {
       )}
       {!accounts && !error && <p className="cc-sub mt-2">Checking your accounts…</p>}
       {accounts && (
-        <ul className="m-0 mt-2 grid list-none gap-0 p-0">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="accounts-list"
+          onClick={() => setOpen((o) => !o)}
+          className="mt-3 flex min-h-11 w-full flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[12px] border border-[var(--line)] bg-[var(--ground)] px-3 py-2 text-left hover:border-[var(--ink-muted)]"
+        >
+          <span className="text-[14px] font-semibold text-[var(--ink)]">{open ? "Hide accounts" : "Show accounts"}</span>
+          <span className="flex flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+            {accounts
+              .filter((a) => a.available || a.connected)
+              .map((a) => {
+                const state = !a.connected ? "off" : a.status === "reconnect" ? "attention" : "ok";
+                return (
+                  <span key={a.platform} className="inline-flex items-center gap-1.5 text-[13px] text-[var(--ink-muted)]">
+                    <i
+                      aria-hidden
+                      className={`h-2 w-2 rounded-full ${state === "ok" ? "bg-[var(--signal-ok)]" : state === "attention" ? "bg-red-600" : "border border-[var(--ink-muted)]"}`}
+                    />
+                    {PLATFORM_NAMES[a.platform]}
+                    <span className="sr-only">{state === "ok" ? ", connected" : state === "attention" ? ", needs connecting again" : ", not connected"}</span>
+                  </span>
+                );
+              })}
+          </span>
+          <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={`h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform ${open ? "rotate-180" : ""}`}>
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+      )}
+      {accounts && open && (
+        <ul id="accounts-list" className="m-0 mt-2 grid list-none gap-0 p-0">
           {accounts.map((a) => (
             <li key={a.platform} className="grid gap-1 border-t border-[var(--line)] py-3 first:border-t-0">
               <div className="flex flex-wrap items-center gap-2.5">

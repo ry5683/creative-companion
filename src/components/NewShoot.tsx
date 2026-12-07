@@ -318,7 +318,7 @@ export function NewShoot() {
             : !mine && !who
               ? "Who's the client?"
               : !text && mine
-                ? "Add a line about the shoot in the note, so he has something to write from."
+                ? "Tell him a little about what happened at the shoot, so he has something to write from."
                 : null;
     if (problem && !made.current) {
       setError(problem);
@@ -463,7 +463,9 @@ export function NewShoot() {
       <div className="mt-8 grid items-start gap-4 md:grid-cols-2">
         <section aria-labelledby="ns-photos" data-guide="new-photos" className="glass space-y-4 rounded-2xl p-4 sm:p-5">
           <h2 id="ns-photos" className="flex items-baseline justify-between gap-2 text-base font-semibold text-stone-900">
-            Photos
+            <span>
+              Photos <Req />
+            </span>
             {photos.length > 0 && (
               <span className="font-mono text-[11px] font-normal uppercase tracking-[0.06em] text-stone-500">
                 {photos.length} of {MAX_PHOTOS} · first is the cover
@@ -556,13 +558,18 @@ export function NewShoot() {
         </section>
 
         <section aria-labelledby="ns-about" data-guide="new-about" className="glass space-y-5 rounded-2xl p-4 sm:p-5">
-          <h2 id="ns-about" className="text-base font-semibold text-stone-900">
-            About it
-          </h2>
+          <div>
+            <h2 id="ns-about" className="text-base font-semibold text-stone-900">
+              Tell him about the shoot
+            </h2>
+            <p className="mt-1 text-xs text-stone-600">
+              Fields marked <Req /> are needed before he can write.
+            </p>
+          </div>
 
-          <div className="grid gap-2 sm:grid-cols-[4.5rem_1fr]">
-            <label htmlFor="ns-name" className="pt-2 text-sm font-medium text-stone-800">
-              Name
+          <div className="grid gap-1.5">
+            <label htmlFor="ns-name" className="text-sm font-medium text-stone-800">
+              What do you call it? <span className="font-normal text-stone-600">(optional)</span>
             </label>
             <div className="min-w-0 space-y-2">
               <div className="flex gap-2">
@@ -573,7 +580,7 @@ export function NewShoot() {
                   value={name}
                   maxLength={120}
                   disabled={locked}
-                  placeholder="Name it, or let him suggest one"
+                  placeholder="Type a name, or let him suggest one"
                   onChange={(event) => setName(event.target.value)}
                 />
                 <Button
@@ -624,14 +631,14 @@ export function NewShoot() {
             </div>
           </div>
 
-          <div className="grid gap-2 sm:grid-cols-[4.5rem_1fr]">
-            <span id="ns-for" className="pt-2 text-sm font-medium text-stone-800">
-              For
+          <div className="grid gap-1.5">
+            <span id="ns-for" className="text-sm font-medium text-stone-800">
+              Who&apos;s it for?
             </span>
             <div className="min-w-0 space-y-2">
               <fieldset disabled={locked} className="min-w-0">
                 <Seg
-                  label="For"
+                  label="Who's it for?"
                   value={mine ? "mine" : "client"}
                   options={[
                     ["mine", "My own work"],
@@ -645,14 +652,20 @@ export function NewShoot() {
                 />
               </fieldset>
               {!mine && (
+                <label htmlFor="ns-client" className="block text-sm font-medium text-stone-800">
+                  Client&apos;s name <Req />
+                </label>
+              )}
+              {!mine && (
                 <input
                   id="ns-client"
+                  required
+                  aria-required="true"
                   className={`${inputClass} cc-rise`}
                   value={client}
                   maxLength={80}
                   disabled={locked}
-                  aria-label="Client name"
-                  placeholder="Client name"
+                  placeholder="Like Maya & Sam, or Juniper Coffee"
                   onChange={(event) => setClient(event.target.value)}
                 />
               )}
@@ -686,9 +699,10 @@ export function NewShoot() {
             </div>
           </div>
 
-          <div data-guide="new-make" className="grid gap-2 sm:grid-cols-[4.5rem_1fr]">
-            <span id="ns-make" className="pt-2 text-sm font-medium text-stone-800">
-              Make
+          <div data-guide="new-make" className="grid gap-1.5">
+            <span id="ns-make" className="text-sm font-medium text-stone-800">
+              What should he write? <Req />
+              <span className="ml-1 font-normal text-stone-600">Pick one or more.</span>
             </span>
             <div role="group" aria-labelledby="ns-make" className="flex flex-wrap gap-2">
               {MAKE.map((m) => {
@@ -720,18 +734,20 @@ export function NewShoot() {
             </div>
           </div>
 
-          <div className="grid gap-2 sm:grid-cols-[4.5rem_1fr]">
-            <label htmlFor="ns-note" className="pt-2 text-sm font-medium text-stone-800">
-              Note
+          <div className="grid gap-1.5">
+            <label htmlFor="ns-note" className="text-sm font-medium text-stone-800">
+              What happened at the shoot? {mine ? <Req /> : <span className="font-normal text-stone-600">(optional)</span>}
             </label>
             <div className="min-w-0">
               <GrowingTextarea
                 id="ns-note"
+                required={mine}
+                aria-required={mine}
                 className={`${inputClass} min-h-24`}
                 value={note}
                 maxLength={4000}
                 disabled={locked}
-                placeholder="Anything he should know? Who's in it, what it's for, a moment you loved, anything to mention."
+                placeholder="A line or two is plenty. Who was there, what it was for, a moment you loved."
                 onChange={(event) => {
                   setNote(event.target.value);
                   setError(null);
@@ -792,19 +808,30 @@ export function NewShoot() {
               Open the shoot
             </Button>
           ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="primary" disabled={busy || opening > 0} onClick={() => void write()}>
-                {isMade ? "Try again" : count > 1 ? `Write ${count} drafts` : "Write the draft"}
-              </Button>
+            // The main action sits on the right, with Cancel just before it.
+            <div className="flex flex-wrap items-center justify-end gap-2">
               {!isMade && (
-                <Link href="/" transitionTypes={BACK} className="inline-flex min-h-9 items-center px-2 text-sm font-medium text-stone-600 hover:text-stone-900">
+                <Link href="/" transitionTypes={BACK} className="inline-flex min-h-10 items-center px-2 text-sm font-medium text-stone-600 hover:text-stone-900">
                   Cancel
                 </Link>
               )}
+              <Button variant="primary" disabled={busy || opening > 0} onClick={() => void write()}>
+                {isMade ? "Try again" : count > 1 ? `Write ${count} drafts` : "Write the draft"}
+              </Button>
             </div>
           )}
         </section>
       </div>
     </div>
+  );
+}
+
+/** The asterisk on a field that must be filled in. Screen readers hear "required". */
+function Req() {
+  return (
+    <span className="font-semibold text-red-700">
+      <span aria-hidden="true">*</span>
+      <span className="sr-only">(required)</span>
+    </span>
   );
 }

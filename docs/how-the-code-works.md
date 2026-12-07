@@ -71,7 +71,9 @@ Studio can connect Instagram, Facebook, Threads, LinkedIn, X and Bluesky
 Everything is in `src/lib/social/`: `accounts.ts` says what each platform
 allows, `providers/` holds one file per platform's API, `seal.ts` encrypts
 their sign-ins, `store.ts` keeps accounts and the Calendar (a table hosted,
-a file locally), and `publishServer.ts` connects, schedules and sends. A
+a file locally), `publishServer.ts` connects, schedules and sends, and
+`useConnections.ts` shares the account list in the browser (the green or
+red dot on your photo in the top bar, and the account menu). A
 job calls `/api/publish/run` every minute to send what's due. Nothing in it
 is about photography, so other kinds of business can use it as is. Setup
 for each platform is in [publishing.md](publishing.md).
@@ -97,6 +99,18 @@ next. The page (`MonthlyReportView.tsx`) then shows the best post, every
 post as a simple bar against the middle of the month, what works, the
 writing numbers (each with a sentence saying what it means) and a short
 glossary. No AI call.
+
+**Results** (Studio, `/results`) is how your posts are doing, as numbers you
+can open one by one. `GET /api/results` hands the page every published post
+with results, and `postStats.ts` works out the rest in the browser: one tile
+per measure (responses, people reached, views, likes, comments, shares,
+saves, response rate, posts published, best time to post), a page for each
+measure at `/results/<measure>` (`MetricView.tsx`: what it means, how it's
+changing, week by week, by platform, best posts, what helps) and a page for
+each post at `/results/post/<id>` (`ResultPostView.tsx`). Changes are
+compared per post and platform by platform, so posting more, or on a
+different platform, never reads as doing better or worse. The monthly
+report's writing numbers open pages here too (`/results/first-try`...).
 
 ## Getting around the app
 
@@ -177,6 +191,9 @@ three modes, chosen in Settings:
   `feelings.ts`: they build up from what happens to him, fade over minutes,
   last across reloads, and show on his face, in how he moves and, with Free
   spirit on, in his colors.
+  A **theme** (Settings, Companion) bundles a mode, personality, Free
+  spirit and both colors under a name; starter themes and the ones you save
+  are in `themes.ts`.
 - **Calm**: he stays in the voice bar at the bottom and reacts in place
   (`src/components/companion/BarCompanion.tsx`).
 - **Quiet**: just the icon, eyes closed.

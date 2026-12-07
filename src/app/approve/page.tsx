@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { PageMotion } from "@/components/PageMotion";
 import { ClientReview } from "@/components/ClientReview";
 import { isReviewToken } from "@/lib/review";
+import type { OpenedReview } from "@/lib/review";
 import { openReview } from "@/lib/reviewServer";
 
 type Props = { searchParams: Promise<{ t?: string }> };
@@ -32,7 +33,17 @@ export default function ApprovePage({ searchParams }: Props) {
 async function Review({ searchParams }: Props) {
   const { t } = await searchParams;
   const token = isReviewToken(t) ? t : null;
-  // A broken or ended link shows the same message as one that never existed.
-  const opened = token ? await openReview(token).catch(() => null) : null;
-  return <ClientReview token={token} initial={opened} />;
+  // An ended link shows the same message as one that never existed. When
+  // the server can't check links at all, the client is told to try later
+  // instead, since their link may well be fine.
+  let opened: OpenedReview | null = null;
+  let unavailable = false;
+  if (token) {
+    try {
+      opened = await openReview(token);
+    } catch {
+      unavailable = true;
+    }
+  }
+  return <ClientReview token={token} initial={opened} unavailable={unavailable} />;
 }

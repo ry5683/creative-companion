@@ -33,7 +33,7 @@ import { Marked } from "./companion/TipMarks";
  * The pieces of the shoot page, laid out by Workspace.tsx. Each one gets the shoot and the
  * WorkspaceActions it may use. In the order they appear in this file:
  *
- * - photos / context: the Photos and notes sheet (adding photos, confirmed details, notes)
+ * - photos / context: step 1, Photos and notes (adding photos, notes, confirmed details); see ShootMaterial.tsx
  * - shared draft UI: status dots, copy buttons, the "not in your details" list, the review card
  *   with Yes / Change / Skip for a draft's writing and photos, suggested details
  * - start: the card that writes the first drafts
@@ -81,7 +81,7 @@ export function PhotosSection({
   return (
     <Card guide="photos-card" title="Photos" aside={<Badge tone="neutral">{project.photos.length} of {MAX_PHOTOS}</Badge>}>
       <Hint>
-        A few finished photos from across the whole day. Say who is in each one so posts name people correctly.
+        A few finished photos from across the whole day. Type who&apos;s in each one so I get their names right.
       </Hint>
       {project.photos.length > 0 && (
         <ul className="cc-rise mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -138,7 +138,7 @@ export function PhotosSection({
           ))}
         </ul>
       )}
-      <div className="mt-4">
+      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
         <input
           ref={input}
           type="file"
@@ -147,9 +147,16 @@ export function PhotosSection({
           className="hidden"
           onChange={(event) => void upload(event.target.files)}
         />
-        <Button disabled={remaining <= 0 || actions.busy !== null} onClick={() => input.current?.click()}>
-          {actions.busy === "upload" ? "Adding photos…" : "Add photos"}
+        <Button
+          variant={project.photos.length === 0 ? "primary" : "secondary"}
+          disabled={remaining <= 0 || actions.busy !== null}
+          onClick={() => input.current?.click()}
+        >
+          <PhotoStackIcon /> {actions.busy === "upload" ? "Adding photos…" : "Add photos"}
         </Button>
+        <span className="text-sm text-stone-600">
+          {remaining <= 0 ? `That's the most a shoot can have (${MAX_PHOTOS}).` : "or drop them anywhere on this page"}
+        </span>
       </div>
     </Card>
   );
@@ -189,13 +196,65 @@ export function ContextSection({ project, actions }: SectionProps) {
   const used = new Set(project.details.map((d) => d.label.trim().toLowerCase()));
 
   return (
-    <Card guide="notes-card" title="Details and your notes">
+    <Card guide="notes-card" title="Your notes and details">
       <div className="space-y-6">
         <div>
           <div className="mb-2 flex items-center gap-2">
-            <h3 className="font-medium text-stone-900">Confirmed details</h3>
+            <h3 className="font-medium text-stone-900">Your notes</h3>
           </div>
-          <Hint>Facts you’re sure of, like names and the venue. Posts only state these as fact.</Hint>
+          <Hint>What you remember that the photos don’t show. Write it like you’d tell a friend.</Hint>
+          <ul className="mt-3 space-y-2">
+            {noteRows.map(({ item: note, key, leaving }, index) => (
+              <li key={key} className={`${leaving ? "cc-sink pointer-events-none" : "cc-rise"} flex gap-2`}>
+                {note.source === "voice" && (
+                  <span className="cc-rise mt-2 shrink-0 text-xs font-medium text-sky-800" title="Transcribed from your voice note">
+                    Spoken
+                  </span>
+                )}
+                <GrowingTextarea
+                  className={`${inputClass} min-h-20`}
+                  aria-label={`Creative note ${index + 1}`}
+                  placeholder="Write it the way you would tell a friend."
+                  value={note.text}
+                  maxLength={4000}
+                  onChange={(event) =>
+                    setNotes(project.notes.map((n) => (n.id === note.id ? { ...n, text: event.target.value } : n)))
+                  }
+                />
+                <Button
+                  variant="quiet"
+                  aria-label={`Remove note ${index + 1}`}
+                  onClick={() => setNotes(project.notes.filter((n) => n.id !== note.id))}
+                >
+                  ✕
+                </Button>
+              </li>
+            ))}
+          </ul>
+          {!project.notes.some((n) => n.text.trim()) && (
+            <p className="cc-rise mt-3 rounded-md bg-violet-50 px-3 py-2 text-sm text-violet-900">
+              A few sentences in your own words make the biggest difference.
+            </p>
+          )}
+          <Button
+            className="mt-3"
+            onClick={() => setNotes([...project.notes, { id: crypto.randomUUID(), text: "", source: "manual" }])}
+          >
+            Add a note
+          </Button>
+          <VoiceNote
+            projectId={project.id}
+            provider={actions.transcription}
+            disabled={actions.busy !== null || project.notes.length >= 20}
+            onSave={saveVoiceNote}
+          />
+        </div>
+
+        <div>
+          <div className="mb-2 flex items-center gap-2">
+            <h3 className="font-medium text-stone-900">Facts to get right</h3>
+          </div>
+          <Hint>Names, the venue, the date. I only state something as fact when it’s here.</Hint>
           <ul className="mt-3 space-y-2">
             {detailRows.map(({ item: detail, key, leaving }, index) => (
               <li key={key} className={`${leaving ? "cc-sink pointer-events-none" : "cc-rise"} flex items-start gap-1 sm:gap-2`}>
@@ -254,58 +313,6 @@ export function ContextSection({ project, actions }: SectionProps) {
               </Button>
             ))}
           </div>
-        </div>
-
-        <div>
-          <div className="mb-2 flex items-center gap-2">
-            <h3 className="font-medium text-stone-900">Creative notes</h3>
-          </div>
-          <Hint>What you remember, and what the photos don’t show.</Hint>
-          <ul className="mt-3 space-y-2">
-            {noteRows.map(({ item: note, key, leaving }, index) => (
-              <li key={key} className={`${leaving ? "cc-sink pointer-events-none" : "cc-rise"} flex gap-2`}>
-                {note.source === "voice" && (
-                  <span className="cc-rise mt-2 shrink-0 text-xs font-medium text-sky-800" title="Transcribed from your voice note">
-                    Spoken
-                  </span>
-                )}
-                <GrowingTextarea
-                  className={`${inputClass} min-h-20`}
-                  aria-label={`Creative note ${index + 1}`}
-                  placeholder="Write it the way you would tell a friend."
-                  value={note.text}
-                  maxLength={4000}
-                  onChange={(event) =>
-                    setNotes(project.notes.map((n) => (n.id === note.id ? { ...n, text: event.target.value } : n)))
-                  }
-                />
-                <Button
-                  variant="quiet"
-                  aria-label={`Remove note ${index + 1}`}
-                  onClick={() => setNotes(project.notes.filter((n) => n.id !== note.id))}
-                >
-                  ✕
-                </Button>
-              </li>
-            ))}
-          </ul>
-          {!project.notes.some((n) => n.text.trim()) && (
-            <p className="cc-rise mt-3 rounded-md bg-violet-50 px-3 py-2 text-sm text-violet-900">
-              A few sentences in your own words make the biggest difference.
-            </p>
-          )}
-          <Button
-            className="mt-3"
-            onClick={() => setNotes([...project.notes, { id: crypto.randomUUID(), text: "", source: "manual" }])}
-          >
-            Add a note
-          </Button>
-          <VoiceNote
-            projectId={project.id}
-            provider={actions.transcription}
-            disabled={actions.busy !== null || project.notes.length >= 20}
-            onSave={saveVoiceNote}
-          />
         </div>
       </div>
     </Card>
@@ -957,42 +964,31 @@ function postsPhrase(project: Project): string {
 }
 
 /**
- * The start of every shoot: add photos, then one button writes the social
- * post and blog post. No story to approve first; the photographer checks the
- * finished posts instead.
+ * Step 2 of every shoot, under Photos and notes: one button writes the
+ * posts. No story to approve first; the photographer checks the finished
+ * posts instead.
  */
 export function StartCard({
   project,
   actions,
   onOpenSheet,
-  onError,
-}: SectionProps & { onOpenSheet: () => void; onError: (message: string) => void }) {
+}: SectionProps & { onOpenSheet: () => void }) {
   const ready = hasMaterial(project);
-  // Photos go straight from here: no need to open Photos and notes first.
-  const picker = useRef<HTMLInputElement>(null);
-  // Photos in, but none of the photographer's own words yet: ask for one line, right here.
-  const [line, setLine] = useState("");
-  const [lineId] = useState(() => crypto.randomUUID());
-  const photos = project.photos.length;
-  const writeWithLine = () => {
-    const text = line.trim();
-    if (!text) return;
-    const notes = [...project.notes.filter((n) => n.text.trim()), { id: lineId, text, source: "manual" as const }];
-    actions.edit({ notes: notes.map(({ id, text: t }) => ({ id, text: t })) }, (draft) => {
-      draft.notes = notes;
-    });
-    void actions.writePosts();
-  };
   const writing = actions.writingPosts || (actions.busy?.startsWith("generate:") ?? false);
   const { what, step, of } = writingStep(project, actions);
   const posts = postsPhrase(project);
   const first = DRAFT_TABS.find((t) => t.kind === postsToWrite(project)[0])?.noun ?? "post";
+  const photos = project.photos.length;
   return (
-    <section
-      className="glass rounded-2xl p-4 sm:p-5"
-      aria-label="Your posts"
-      data-guide={ready || writing || photos > 0 ? "write-posts" : undefined}
-    >
+    <section className="cc-card !block" aria-labelledby="start-title" data-guide="write-posts">
+      <h2 id="start-title" className="m-0 mb-3 flex items-center gap-3 font-display text-[17px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)]">
+        <span className="grid h-7 w-7 place-items-center rounded-[9px] bg-[var(--raised)] font-mono text-xs font-semibold text-[var(--ink)]" aria-hidden>
+          2
+        </span>
+        <span>
+          <span className="sr-only">Step 2: </span>Write your posts
+        </span>
+      </h2>
       {writing ? (
         <div className="cc-rise space-y-2">
           <Writing what={what} />
@@ -1000,76 +996,44 @@ export function StartCard({
             Step {step} of {of}. Your {first} shows here as soon as it&apos;s ready.
           </p>
         </div>
-      ) : ready ? (
+      ) : (
         <div className="cc-rise space-y-3">
           <CompanionLine>
-            <b className="font-medium text-violet-700">Ready when you are.</b> I&apos;ll write {posts} from your photos and
-            notes.
+            {ready ? (
+              <>
+                <b className="font-medium text-violet-700">Ready when you are.</b> I&apos;ll write {posts} from your photos and notes.
+              </>
+            ) : photos > 0 ? (
+              <>
+                <b className="font-medium text-violet-700">
+                  {photos} {photos === 1 ? "photo" : "photos"} in.
+                </b>{" "}
+                Now add a line or two about the shoot in Photos and notes, like who it was for or a moment you loved. Then I&apos;ll write {posts}.
+              </>
+            ) : (
+              <>Add your photos and a line or two about the shoot in Photos and notes. Then I&apos;ll write {posts}.</>
+            )}
           </CompanionLine>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {!ready && (
+              <Button variant="quiet" onClick={onOpenSheet}>
+                <PhotoStackIcon /> Go to Photos and notes
+              </Button>
+            )}
             <Button
               variant="primary"
-              disabled={actions.busy !== null}
+              disabled={actions.busy !== null || !ready}
+              aria-describedby={ready ? undefined : "start-needs"}
               onClick={() => void actions.writePosts()}
             >
               Write my posts
             </Button>
-            <Button variant="quiet" onClick={onOpenSheet}>
-              <PhotoStackIcon /> Add more first
-            </Button>
           </div>
-        </div>
-      ) : photos > 0 ? (
-        <div className="cc-rise space-y-3">
-          <CompanionLine>
-            <b className="font-medium text-violet-700">
-              {photos} {photos === 1 ? "photo" : "photos"} in.
-            </b>{" "}
-            Now one line about the shoot, and I&apos;ll write your posts.
-          </CompanionLine>
-          <label htmlFor="start-line" className="sr-only">
-            One line about the shoot
-          </label>
-          <GrowingTextarea
-            id="start-line"
-            className={`${inputClass} min-h-14`}
-            placeholder="Who it was for, where, or a moment you loved. For example: Maya and Jordan's garden wedding; the rain stopped just in time for the vows."
-            value={line}
-            maxLength={4000}
-            onChange={(event) => setLine(event.target.value)}
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="primary" disabled={actions.busy !== null || !line.trim()} onClick={writeWithLine}>
-              Write my posts
-            </Button>
-            <Button variant="quiet" onClick={onOpenSheet}>
-              <PhotoStackIcon /> Photos and notes
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="cc-rise space-y-3" data-guide="start-photos">
-          <CompanionLine>
-            Add your photos and a line or two about the shoot. I&apos;ll write {posts} from them.
-          </CompanionLine>
-          <input
-            ref={picker}
-            type="file"
-            accept={PHOTO_ACCEPT}
-            multiple
-            className="hidden"
-            onChange={(event) => {
-              void uploadPhotos(project, actions, event.target.files, onError).then(() => {
-                if (picker.current) picker.current.value = "";
-              });
-            }}
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="primary" disabled={actions.busy !== null} onClick={() => picker.current?.click()}>
-              <PhotoStackIcon /> {actions.busy === "upload" ? "Adding photos…" : "Add photos"}
-            </Button>
-            <span className="text-sm text-stone-500">or drop them anywhere on this page</span>
-          </div>
+          {!ready && (
+            <p id="start-needs" className="m-0 text-right text-xs text-stone-600">
+              Needs a note, a detail, or who&apos;s in a photo first.
+            </p>
+          )}
         </div>
       )}
     </section>

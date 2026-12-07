@@ -1879,6 +1879,23 @@ html[data-touring] body {
   border-color: transparent;
   padding: 0 12px;
 }
+/* Deleting: the danger color, only for actions that can't be undone. Text on it is the ground color, so it reads in light and dark. */
+.cc-b-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--ground);
+}
+.cc-b-danger::before {
+  background: var(--ground);
+}
+.cc-b-danger:hover {
+  filter: brightness(1.08);
+}
+/* A quiet button that deletes: no fill until hovered, danger-colored words. */
+.cc-b-ghost.cc-b-delete {
+  color: var(--danger);
+}
+
 .cc-b-ghost::before,
 .cc-b-sm::before {
   display: none;

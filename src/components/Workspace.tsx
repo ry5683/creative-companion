@@ -7,8 +7,7 @@ import { ApiError, api, jsonRequest } from "@/lib/client";
 import { BACKGROUND_HEADER, reportActivity } from "@/lib/idle";
 import { blogToMarkdown, carouselToText, checkTextOf, hasMaterial, isEdited, postsToWrite, reelToText } from "@/lib/drafts";
 import type { Creator, DraftKind, NoteTranscription, Preference, Project, ReelShot } from "@/lib/types";
-import { DeleteIcon, EditIcon, FollowIcon, PhotoStackIcon, TimelineIcon } from "./icons";
-import { Menu } from "./brand";
+import { DeleteIcon, FollowIcon, PhotoStackIcon, TimelineIcon } from "./icons";
 import { SourceBadge } from "./ShootQueue";
 import { stageOf } from "@/lib/stage";
 import { companionHold, companionPet, companionReact } from "@/lib/companion/store";
@@ -21,7 +20,8 @@ import { DraftProgress, DraftTabs, ExportBar, StartCard, StoryCard, SuggestedDet
 import { activeSession, sessionState } from "@/lib/sessionView";
 import { VoiceCommands } from "./VoiceContext";
 import { Hint } from "./ui";
-import { ShootSheet } from "./ShootSheet";
+import { ShootMaterial } from "./ShootMaterial";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { AllDone } from "./AllDone";
 import { ReviewLinkPanel } from "./ReviewLinkPanel";
 import { WeekPlanner } from "./WeekPlanner";
@@ -267,8 +267,17 @@ export function Workspace() {
   const [saveState, setSaveState] = useState<"saved" | "saving" | "failed">("saved");
   const [creator, setCreator] = useState<Creator | null>(null);
   const [preferences, setPreferences] = useState<Preference[]>([]);
-  /** The photos-and-notes sheet: null until opened or closed (it starts closed). */
-  const [sheet, setSheet] = useState<boolean | null>(null);
+  /** Photos and notes (step 1): null until opened or closed, when it follows whether posts are written yet. */
+  const [sheet, setSheetState] = useState<boolean | null>(null);
+  /** Bumped when someone asks for Photos and notes, so the page scrolls to it. */
+  const [materialFocus, setMaterialFocus] = useState(0);
+  /** True while the photographer is typing in Photos and notes. */
+  const [typingNotes, setTypingNotes] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const setSheet = useCallback((open: boolean) => {
+    setSheetState(open);
+    if (open) setMaterialFocus((n) => n + 1);
+  }, []);
   /** The draft tab on screen; null until chosen, which shows the first draft waiting. */
   const [tab, setTab] = useState<OutputKind | null>(null);
   /** The log of what he suggested on this shoot. */
@@ -451,9 +460,9 @@ export function Workspace() {
   }, [peopleKey, hasEditorPhotos, id]);
 
   // Facts in the notes (venue, date…) offered as one-tap details. Asked only
-  // once the notes are put down (Photos and notes closed), not after every
-  // pause in typing: each ask is an AI request and counts toward the daily limit.
-  const notesKey = project && sheet !== true ? project.notes.map((n) => n.text.trim()).join("\n") : "";
+  // once the notes are put down (focus has left Photos and notes), not after
+  // every pause in typing: each ask is an AI request and counts toward the daily limit.
+  const notesKey = project && !typingNotes ? project.notes.map((n) => n.text.trim()).join("\n") : "";
   useEffect(() => {
     if (!notesKey) return;
     const timer = setTimeout(() => {
@@ -917,22 +926,17 @@ export function Workspace() {
     }
   }
 
+  /** Runs once the photographer confirms in the dialog. An error stays in the dialog. */
   async function deleteShoot() {
     if (!project) return;
-    const ok = window.confirm(
-      `Delete "${project.name}"? Its photos, drafts and notes are deleted, and so is everything the companion learned from this shoot. This cannot be undone.`,
-    );
-    if (!ok) return;
-    try {
-      await api(`/api/projects/${project.id}`, { method: "DELETE" });
-      router.push("/", { transitionTypes: BACK });
-    } catch (cause) {
-      setError((cause as Error).message);
-    }
+    await api(`/api/projects/${project.id}`, { method: "DELETE" });
+    window.dispatchEvent(new Event(SHOOTS_CHANGED));
+    router.push("/", { transitionTypes: BACK });
   }
 
-  // Photos are added straight from the page now, so the panel opens only when asked.
-  const sheetOpen = sheet ?? false;
+  // Step 1 is open until the posts are written, then folded to one line, unless they open or close it.
+  const hasPosts = !!(project.carousel || project.blog || project.reel);
+  const sheetOpen = sheet ?? !hasPosts;
 
   return (
     <div ref={root} className="cc-loaded grid gap-4">
@@ -978,9 +982,6 @@ export function Workspace() {
                   Suggestions ({suggestionCount})
                 </button>
               )}
-              <button type="button" data-guide="add-photos" onClick={() => setSheet(true)} className="cc-mono underline underline-offset-2 hover:!text-stone-900">
-                Photos and notes
-              </button>
               <span
                 key={saveState}
                 aria-live="polite"
@@ -989,14 +990,14 @@ export function Workspace() {
                 {saveState === "saving" && "Saving…"}
                 {saveState === "failed" && "Not saved"}
               </span>
-              <Menu
-                label="More options for this shoot"
-                items={[
-                  { label: "Rename shoot", icon: <EditIcon />, onSelect: () => nameInput.current?.focus() },
-                  { label: "Photos and notes", icon: <PhotoStackIcon />, onSelect: () => setSheet(true) },
-                  { label: "Delete shoot", icon: <DeleteIcon />, danger: true, separated: true, onSelect: () => void deleteShoot() },
-                ]}
-              />
+              <button
+                type="button"
+                className="cc-b cc-b-sm cc-b-ghost cc-b-delete !min-h-9 !px-2.5"
+                onClick={() => setConfirmDelete(true)}
+                data-guide="delete-shoot"
+              >
+                <DeleteIcon /> Delete shoot
+              </button>
               {creator && (creator.fictional || creator.id !== "studio") && (
                 <span className="cc-rise text-xs text-stone-500">
                   {creator.name}
@@ -1031,8 +1032,17 @@ export function Workspace() {
 
         <LightroomBanner project={project} />
 
+        <ShootMaterial
+          open={sheetOpen}
+          onOpenChange={(open) => setSheetState(open)}
+          onTypingChange={setTypingNotes}
+          focusKey={materialFocus}
+          project={project}
+          actions={actions}
+          onError={setError}
+        />
         <SuggestedDetails project={project} actions={actions} />
-        {project.carousel || project.blog || project.reel ? (
+        {hasPosts ? (
           <TipMarksContext value={tipMarks}>
             <CompanionTipCard source={warnTipSource(project.id)} />
             <CompanionTipCard source={draftTipSource(project.id)} />
@@ -1044,9 +1054,7 @@ export function Workspace() {
             <ReviewLinkPanel project={project} actions={actions} />
           </TipMarksContext>
         ) : (
-          <div className="max-w-2xl">
-            <StartCard project={project} actions={actions} onOpenSheet={() => setSheet(true)} onError={setError} />
-          </div>
+          <StartCard project={project} actions={actions} onOpenSheet={() => setSheet(true)} />
         )}
         <ExportBar project={project} actions={actions} />
         </>
@@ -1073,13 +1081,20 @@ export function Workspace() {
         }
       />
 
-      <ShootSheet
-        open={sheetOpen}
-        onClose={() => setSheet(false)}
-        project={project}
-        actions={actions}
-        onError={setError}
-      />
+      <ConfirmDialog
+        open={confirmDelete}
+        title={`Delete “${project.name || "this shoot"}”?`}
+        confirmLabel="Delete shoot"
+        busyLabel="Deleting…"
+        cancelLabel="Keep it"
+        onConfirm={deleteShoot}
+        onClose={() => setConfirmDelete(false)}
+      >
+        <p className="m-0">
+          Its photos, posts and notes go away for good, along with anything I learned from this shoot. Any client review link for it stops
+          working. You can&apos;t undo this.
+        </p>
+      </ConfirmDialog>
     </div>
   );
 }
