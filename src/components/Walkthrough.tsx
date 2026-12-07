@@ -317,11 +317,19 @@ function Tour() {
   useEffect(() => {
     if (!showing) return;
     let stopped = false;
+    // This stop's own button: its bubble has this stop's title and is open (not the last stop's, fading out).
+    const title = showing.spot.title;
     const forward = () =>
-      [...document.querySelectorAll<HTMLElement>("[data-tour-bubble] [data-primary], .cc-bubble-acts[data-tour] [data-primary]")].find(
-        (button) => button.getBoundingClientRect().width > 0,
-      ) ?? null;
-    void until(forward, 4000).then((button) => {
+      [...document.querySelectorAll<HTMLElement>("[data-tour-bubble] [data-primary], .cc-bubble-acts[data-tour] [data-primary]")].find((button) => {
+        const card = button.closest(".cc-bubble-card");
+        const bubble = button.closest(".cc-bubble");
+        return (
+          button.getBoundingClientRect().width > 0 &&
+          card?.querySelector(".cc-bubble-title")?.textContent === title &&
+          (!bubble || bubble.hasAttribute("data-on"))
+        );
+      }) ?? null;
+    void until(forward, 6000).then((button) => {
       const typing = document.activeElement?.matches("input, textarea, [contenteditable=true]");
       if (!stopped && button && !typing) button.focus({ preventScroll: true });
     });
