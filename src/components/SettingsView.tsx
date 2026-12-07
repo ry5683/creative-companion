@@ -62,7 +62,7 @@ function apply(snap: Snap, was?: Snap): boolean {
 const same = (a: Snap, b: Snap) => JSON.stringify(a) === JSON.stringify(b);
 
 const MODE_HINT: Record<CompanionMode, string> = {
-  lively: "Flies around with you and joins your square when you act. Drag or nudge him anywhere.",
+  lively: "Flies around with you and joins your square when you act. Tap him any time for his suggestions, or drag him anywhere.",
   calm: "Stays in the bar. Watches and reacts.",
   quiet: "Just the icon, eyes closed.",
 };
