@@ -220,10 +220,14 @@ moves, never how well or how fast he helps.
 
 The guided tour is his too. Its script (each stop's page, what he points
 at, and what he says) is `src/lib/companion/tour.ts`, and
-`src/components/Walkthrough.tsx` runs it: it opens each page, scrolls the
-spot into the clear part of the screen, and shows the stop as a tip that
-stays until you press Next. To point the tour at something new, give it a
-`data-guide="..."` name and add a stop.
+`src/components/Walkthrough.tsx` runs it: it gets to each page by tapping
+through the app the way you would (a tab in the bars, a button on the page,
+or the account menu, each pointed at and named first; `tapThrough()`), so
+you learn the path. Only when nothing on screen leads there does it open
+the page directly. Then it scrolls the spot into the clear part of the
+screen and shows the stop as a tip that stays until you press Next. Every
+page in the app has a stop. To point the tour at something new, give it a
+`data-guide="..."` name and add a stop; a new page also needs a stop.
 
 Whenever he talks about a spot (a tour stop, or something he noticed), where
 he hovers and where his bubble goes come from `placeGuide()` in

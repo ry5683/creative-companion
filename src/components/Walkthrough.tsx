@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { api } from "@/lib/client";
 import { companionName, useLook } from "@/lib/look";
 import { companionReact, companionSay, prefersReducedMotion, useShownMode } from "@/lib/companion/store";
-import { findSpot as spotOf, setTips, showTip, type Tip, type TipAction } from "@/lib/companion/tips";
+import { findSpot as spotOf, setTips, showTip, spotlight, type Tip, type TipAction } from "@/lib/companion/tips";
 import { TOUR, TOUR_MENU_EVENT, pathOf, pickShoot, placeGuide, scrollFor, type TourSpot } from "@/lib/companion/tour";
 import { CompanionMark } from "./icons";
 import type { ProjectSummary } from "@/lib/types";
@@ -96,6 +96,33 @@ async function settled(ms: number): Promise<void> {
   }
 }
 
+/** Shown and with a size: hidden copies (the phone's tab bar on a computer, say) don't count. */
+function onScreen(el: Element): boolean {
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
+}
+
+/**
+ * The link you'd tap to get to `target` from here, the way a person would:
+ * a tab in the bars first (they're on every page), then a button on the
+ * page itself (New shoot on Home, a shoot in the list), then the account
+ * menu once it's open. Null when there's none on screen.
+ */
+function linkTo(target: string, root: ParentNode = document): HTMLElement | null {
+  const rank = (el: Element) => (el.closest('[data-guide^="nav-"]') ? 0 : el.closest("[data-top-bar], [data-voice-dock]") ? 1 : el.closest("[role=menu]") ? 3 : 2);
+  const links = [...root.querySelectorAll<HTMLElement>(`a[href="${target}"]`)].filter(onScreen);
+  return links.sort((a, b) => rank(a) - rank(b))[0] ?? null;
+}
+
+/** What a link is called, the way it reads on screen. */
+function nameOf(el: HTMLElement): string {
+  const words = (el.getAttribute("aria-label") || el.textContent || "").replace(/\s+/g, " ").trim();
+  return words.length > 40 ? `${words.slice(0, 38)}…` : words || "this";
+}
+
+/** Marks what the tour is about to tap, so the spotlight and the dim's hole can find it. */
+const TAP = "[data-cc-tour-tap]";
+
 /** Waits for the page address on the client, so pages around it still render ahead of time. */
 export function Walkthrough() {
   return (
@@ -157,6 +184,53 @@ function Tour() {
     if (said) companionSay(said, 3200);
   }, []);
 
+  /** Points at `el`, says `line`, and waits a moment so you can see what's about to be tapped. */
+  const showTap = useCallback(async (el: HTMLElement, line: string, mine: number) => {
+    document.querySelectorAll(TAP).forEach((e) => e.removeAttribute("data-cc-tour-tap"));
+    el.setAttribute("data-cc-tour-tap", "");
+    if (!el.closest("[data-top-bar], [data-voice-dock], [role=menu]")) {
+      el.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      await settled(1200);
+    }
+    if (run.current !== mine) return false;
+    setHole(TAP);
+    spotlight(TAP, 1600);
+    companionSay(line, 1800);
+    await wait(prefersReducedMotion() ? 700 : 1300);
+    return run.current === mine;
+  }, []);
+
+  /**
+   * Gets to `target` by tapping, as you would: a tab or button on screen, or
+   * through the account menu when that's where it lives. False when there's
+   * no way to tap there (the tour then just opens the page).
+   */
+  const tapThrough = useCallback(
+    async (target: string, mine: number): Promise<boolean> => {
+      let link = linkTo(target);
+      if (!link) {
+        const menuButton = document.querySelector<HTMLElement>('[data-guide="account"] button');
+        if (!menuButton || !onScreen(menuButton)) return false;
+        if (!(await showTap(menuButton, "This one lives in your account menu. Opening it…", mine))) return false;
+        dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: true }));
+        link = await until(() => {
+          const menu = document.querySelector('[data-guide="account"] [role=menu]');
+          return menu ? linkTo(target, menu) : null;
+        }, 1500);
+        if (!link) {
+          dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: false }));
+          return false;
+        }
+      }
+      if (!(await showTap(link, `Tap ${nameOf(link)} to get there.`, mine))) return false;
+      link.removeAttribute("data-cc-tour-tap");
+      link.click();
+      dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: false }));
+      return true;
+    },
+    [showTap],
+  );
+
   /** Opens stop `index`: its page, scrolled to its spot. `step` is the way to go when a stop has nothing to show. */
   const goTo = useCallback(
     async (index: number, step: 1 | -1 = 1) => {
@@ -173,7 +247,12 @@ function Tour() {
         const target = pathOf(stop.page, shoot.current, pathRef.current);
         if (!target) continue;
         expected.current = target;
-        if (pathRef.current !== target) router.push(target);
+        // He taps through the app to get there, the way you would, so you learn the path.
+        if (pathRef.current !== target && !(await tapThrough(target, mine))) {
+          if (run.current !== mine) return;
+          router.push(target);
+        }
+        if (run.current !== mine) return;
         const arrived = await until(() => (pathRef.current === target ? true : null), 8000);
         if (run.current !== mine) return;
         if (!arrived) continue;
@@ -210,7 +289,7 @@ function Tour() {
       }
       if (run.current === mine) finish();
     },
-    [finish, router],
+    [finish, router, tapThrough],
   );
 
   const start = useCallback(async () => {

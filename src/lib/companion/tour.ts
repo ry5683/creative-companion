@@ -14,7 +14,7 @@
  * Where a stop happens. "shoot" is the shoot the tour picked to show (your
  * latest); "here" stays on whatever page the last stop was on.
  */
-export type TourPage = "/" | "/new" | "shoot" | "/approved" | "/learning" | "/calendar" | "/settings" | "here";
+export type TourPage = "/" | "/new" | "shoot" | "/approved" | "/learning" | "/calendar" | "/replies" | "/results" | "/report" | "/settings" | "here";
 
 /** One thing he can point at on a stop, with what he says about it. */
 export type TourSpot = {
@@ -46,7 +46,7 @@ export const TOUR: TourStop[] = [
     spots: [
       {
         title: "Want me to show you around?",
-        text: "I'll open each part of Creative Companion for you and do the scrolling. The tour takes about two minutes, and you can end the tour whenever you like.",
+        text: "I'll tap through every part of Creative Companion for you, so you see exactly how to get to each page. The tour takes about three minutes, and you can end the tour whenever you like.",
       },
     ],
   },
@@ -195,6 +195,39 @@ export const TOUR: TourStop[] = [
         at: "main h1",
         title: "Posts that go out on their own",
         text: "Approve a post, pick a time, and I can publish the post for you (that's part of Studio). The calendar shows every post waiting to go out and every post that already went out, day by day.",
+      },
+    ],
+  },
+  {
+    id: "replies",
+    page: "/replies",
+    spots: [
+      {
+        at: "main h1",
+        title: "Replies, written for you",
+        text: "Comments and messages from your followers land on this page, each with a reply I wrote in your voice. Change any reply, then send the reply or skip the comment (that's part of Studio).",
+      },
+    ],
+  },
+  {
+    id: "results",
+    page: "/results",
+    spots: [
+      {
+        at: "main h1",
+        title: "How your posts are doing",
+        text: "Likes, comments, saves and reach for every post I published, and what I learned from them about when and how to post. Tap any number to see the posts behind the number (that's part of Studio).",
+      },
+    ],
+  },
+  {
+    id: "report",
+    page: "/report",
+    spots: [
+      {
+        at: "main h1",
+        title: "Your monthly report",
+        text: "Each month gets a short report: what you posted, what worked best, and what to try next month. Use the arrows to look back at earlier months.",
       },
     ],
   },

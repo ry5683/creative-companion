@@ -196,7 +196,7 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold text-stone-900">Take the guided tour</span>
-              <span className="block text-[13px] text-stone-600">Your companion walks you through every part of the app. About two minutes.</span>
+              <span className="block text-[13px] text-stone-600">Your companion taps through every part of the app with you, so you learn the way to each page. About three minutes.</span>
             </span>
             <span aria-hidden className="text-lg text-stone-600 transition-transform group-hover:translate-x-0.5">
               →
