@@ -49,7 +49,6 @@ export function AccountBar() {
     addEventListener(TOUR_MENU_EVENT, onTourMenu);
     return () => removeEventListener(TOUR_MENU_EVENT, onTourMenu);
   }, []);
-  const path = usePathname() ?? "/";
   const [sessions, setSessions] = useState<{ lightroom: boolean; resolve: boolean }>({ lightroom: false, resolve: false });
 
   useEffect(() => {
@@ -59,29 +58,28 @@ export function AccountBar() {
       .finally(() => setKnown(true));
   }, []);
 
+  const refreshSessions = useCallback(() => {
+    const currentPath = typeof window !== "undefined" ? window.location.pathname : "/";
+    if (!known || (hosted && !email) || isPublicPage(currentPath)) return;
+    api<{ projects: ProjectSummary[] }>("/api/projects")
+      .then(({ projects }) => {
+        setSessions({
+          lightroom: projects.some((p) => p.connected && p.source === "lightroom"),
+          resolve: projects.some((p) => p.connected && p.source === "resolve"),
+        });
+      })
+      .catch(() => undefined);
+  }, [known, hosted, email]);
+
   useEffect(() => {
-    if (!known || (hosted && !email) || isPublicPage(path)) return;
-    let alive = true;
-    const refresh = () => {
-      api<{ projects: ProjectSummary[] }>("/api/projects")
-        .then(({ projects }) => {
-          if (!alive) return;
-          setSessions({
-            lightroom: projects.some((p) => p.connected && p.source === "lightroom"),
-            resolve: projects.some((p) => p.connected && p.source === "resolve"),
-          });
-        })
-        .catch(() => undefined);
-    };
-    refresh();
-    const timer = window.setInterval(refresh, 25_000);
-    window.addEventListener(SHOOTS_CHANGED, refresh);
+    if (!known || (hosted && !email)) return;
+    const timer = window.setInterval(refreshSessions, 25_000);
+    window.addEventListener(SHOOTS_CHANGED, refreshSessions);
     return () => {
-      alive = false;
       clearInterval(timer);
-      window.removeEventListener(SHOOTS_CHANGED, refresh);
+      window.removeEventListener(SHOOTS_CHANGED, refreshSessions);
     };
-  }, [known, hosted, email, path]);
+  }, [known, hosted, email, refreshSessions]);
 
   const anyConnected = sessions.lightroom || sessions.resolve;
   const connectedLabel =
@@ -122,7 +120,14 @@ export function AccountBar() {
         {/* The buttons never shrink: on a narrow phone the links give way, not your account menu. */}
         <div className="flex shrink-0 items-center gap-1.5">
           {/* The welcome plays once a visit, once someone is signed in (or always, run locally). */}
-          {known && (email || !hosted) && <WelcomeOnAppPages />}
+          {known && (email || !hosted) && (
+            <>
+              <WelcomeOnAppPages />
+              <Suspense fallback={null}>
+                <SessionWatcher onNavigate={refreshSessions} />
+              </Suspense>
+            </>
+          )}
           {email && (
             <OnPage>
               <IdleSignOut />
@@ -301,4 +306,13 @@ function WelcomeHere() {
   const path = usePathname() ?? "/";
   if (isPublicPage(path)) return null;
   return <Welcome />;
+}
+
+/** Triggers a session-status refresh on route changes inside a Suspense boundary (required by cacheComponents). */
+function SessionWatcher({ onNavigate }: { onNavigate: () => void }) {
+  const path = usePathname() ?? "/";
+  useEffect(() => {
+    if (!isPublicPage(path)) onNavigate();
+  }, [path, onNavigate]);
+  return null;
 }
