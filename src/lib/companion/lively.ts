@@ -232,6 +232,17 @@ export class LivelyEngine {
   /** Your square is settled in its box and follows it exactly (pinHome). */
   pinned = false;
   private pinAt: [number, number] | null = null;
+  /** The box's top-left corner on screen, as home() last measured it. */
+  private nestAt: [number, number] | null = null;
+  /**
+   * Pinned and alone, your square is drawn inside its box (this SVG lives in
+   * the nest) instead of on the overlay, so the browser moves the two as one.
+   * On the overlay it trailed the box by a frame whenever the bar moved on its
+   * own: a phone's toolbar sliding in or out at the end of a scroll, or the
+   * rubber-band bounce at the top or bottom of the page, which the browser
+   * animates without waiting for our next frame.
+   */
+  private nestSvg: SVGSVGElement | null = null;
   ph = Math.random() * 6;
   last = now();
   leftAt = -9;
@@ -372,6 +383,8 @@ export class LivelyEngine {
     this.off.forEach((fn) => fn());
     this.off = [];
     this.host.overlay.innerHTML = "";
+    this.nestSvg?.remove();
+    this.nestSvg = null;
     this.hideBubble();
     this.pet.stop();
   }
@@ -882,8 +895,12 @@ export class LivelyEngine {
   private home() {
     const n = document.querySelector("[data-companion-nest]");
     const S = this.S;
-    if (!n) return { x: innerWidth / 2, y: innerHeight - 60, nx: innerWidth / 2, ny: innerHeight - 60, hs: 1, fill: 1, alone: false };
+    if (!n) {
+      this.nestAt = null;
+      return { x: innerWidth / 2, y: innerHeight - 60, nx: innerWidth / 2, ny: innerHeight - 60, hs: 1, fill: 1, alone: false };
+    }
     const r = n.getBoundingClientRect();
+    this.nestAt = [r.left, r.top];
     const hs = (0.52 * r.width) / S;
     const ncx = r.left + r.width / 2;
     const ncy = r.top + r.height / 2;
@@ -1835,7 +1852,13 @@ export class LivelyEngine {
     const rot = `translate(${f(mx)} ${f(my)}) rotate(${f(tilt)}) rotate(${f(va)}) scale(${(1 + stretch).toFixed(3)} ${(1 - stretch * 0.55).toFixed(3)}) rotate(${f(-va)}) translate(${f(-mx)} ${f(-my)})`;
     const YR = `x="${f(YX)}" y="${f(YY)}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}"`;
     const CR = `x="${f(cx)}" y="${f(cy)}" width="${f(cw)}" height="${f(ch)}" rx="${f(R)}" transform="${rot}"`;
-    const ysq = `<rect ${YR} fill="url(#lvY)"/><rect ${YR} fill="url(#lvH)"/>`;
+    // Settled alone in its box, your square is drawn in the box itself (see nestSvg).
+    const nest = L.pinned && !L.merged && !over && L.nestAt ? L.nestAt : null;
+    const ysq = nest ? "" : `<rect ${YR} fill="url(#lvY)"/><rect ${YR} fill="url(#lvH)"/>`;
+    if (nest) {
+      const NR = `x="${f(YX - nest[0])}" y="${f(YY - nest[1])}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}"`;
+      L.inNest(`<defs>${markDefs("lvn")}</defs><rect ${NR} fill="url(#lvnY)"/><rect ${NR} fill="url(#lvnH)"/>`);
+    } else L.inNest("");
     // A geometric shape: his whole body morphs (the rounded square becomes a path).
     const lib = P.shapes;
     const geo = lib && !L.merged && P.sm > 0.01 ? lib.geoOf(P.shape) : null;
@@ -2003,13 +2026,33 @@ export class LivelyEngine {
       this.base = { you: cs.getPropertyValue("--you").trim(), comp: cs.getPropertyValue("--comp").trim(), at: t };
     }
     const mc = this.moodCols.step(this.base, readFreeSpirit(), { dozing: this.doze, adoring: this.st === "adore" }, this.dt);
-    const st = this.host.overlay.style;
-    if (mc) {
-      st.setProperty("--comp", mc.comp);
-      st.setProperty("--you", mc.you);
-    } else if (st.getPropertyValue("--comp")) {
-      st.removeProperty("--comp");
-      st.removeProperty("--you");
+    for (const st of [this.host.overlay.style, this.nestSvg?.style]) {
+      if (!st) continue;
+      if (mc) {
+        st.setProperty("--comp", mc.comp);
+        st.setProperty("--you", mc.you);
+      } else if (st.getPropertyValue("--comp")) {
+        st.removeProperty("--comp");
+        st.removeProperty("--you");
+      }
     }
+  }
+
+  /** Draws your square inside its box, or (with "") clears it from there. */
+  private inNest(svg: string) {
+    let el = this.nestSvg;
+    if (!svg) {
+      if (el && el.innerHTML) el.innerHTML = "";
+      return;
+    }
+    const n = document.querySelector("[data-companion-nest]");
+    if (!n) return;
+    if (!el) {
+      el = this.nestSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      el.setAttribute("aria-hidden", "true");
+      el.setAttribute("class", "cc-lively-nest");
+    }
+    if (el.parentNode !== n) n.appendChild(el);
+    el.innerHTML = svg;
   }
 }
