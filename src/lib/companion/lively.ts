@@ -48,10 +48,11 @@ import { feelingsNow, noteFeeling, type Feelings } from "./feelings";
 import { Pet, puffSvg, QUIRK, quirkPose, spiralEyes, waitPose, type Pose } from "./pet";
 import { findSpot } from "./tips";
 import { placeGuide, type GuidePlace } from "./beside";
+import { TAP_S, tapReach, tapSquash, tapVector } from "./tap";
 
 export type Personality = "curious" | "easy" | "playful";
 /** His own reactions in Lively, besides the shared ones. */
-export type LivelyState = CompanionState | "flip" | "perk" | "ponder" | "loop" | "yawn" | "sneeze" | "bigsneeze" | "hiccup" | "shake" | "dizzy" | "adore" | "poof";
+export type LivelyState = CompanionState | "flip" | "perk" | "ponder" | "loop" | "yawn" | "sneeze" | "bigsneeze" | "hiccup" | "shake" | "dizzy" | "adore" | "poof" | "tap";
 
 type Rect = { left: number; right: number; top: number; bottom: number };
 type Merge = { kind: "meet" | "home" | "stage"; state: LivelyState; until: number; hold: number };
@@ -245,6 +246,8 @@ export class LivelyEngine {
   pvy = 0;
 
   task: Task | null = null;
+  /** What he's pressing while he plays "tap" (the tour taps through the app). */
+  private tapSel: string | null = null;
   bub: Bubble | null = null;
   /** Hovered or focused: the bubble's clock stops. */
   bubHold = false;
@@ -440,6 +443,20 @@ export class LivelyEngine {
       this.readyBubble();
     };
     this.later(flag ? 0.52 : 0.45, wait);
+  }
+
+  /**
+   * The tour presses something: he reaches over from where he hovers,
+   * presses into it and comes back (tap.ts has the timing). Joined with
+   * your square or being dragged, he can't reach, and the tour's ripple
+   * shows the press alone.
+   */
+  tap(sel: string) {
+    if (this.cx == null || this.merged || this.drag) return;
+    this.tapSel = sel;
+    this.doze = false;
+    this.last = now();
+    this.go("tap");
   }
 
   /** A short line beside him. */
@@ -1872,6 +1889,22 @@ export class LivelyEngine {
         by -= 10 * Math.sin(Math.PI * q);
         happy = true;
         if (e > 0.8) done();
+      } else if (L.st === "tap") {
+        // He reaches over to the button, presses into it, and comes back.
+        const el = L.tapSel ? findSpot(L.tapSel) : null;
+        const r = el?.getBoundingClientRect();
+        if (r && r.width > 0) {
+          const v = tapVector(cx0 + S / 2, L.cy + S / 2, (S * L.cs) / 2, r);
+          const reach = tapReach(e);
+          bx += v.dx * reach;
+          by += v.dy * reach;
+          sy *= tapSquash(e);
+        }
+        perk = 1;
+        if (e > TAP_S) {
+          L.tapSel = null;
+          done();
+        }
       } else if (L.st === "perk") {
         perk = 1;
         by -= 2;

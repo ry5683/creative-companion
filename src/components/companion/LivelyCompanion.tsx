@@ -24,6 +24,7 @@ import {
   useCompanionMode,
   useShownMode,
 } from "@/lib/companion/store";
+import { onCompanionTap } from "@/lib/companion/tap";
 import { anyTips, closeTips, openTip, openTips, pendingCount, tipState, useTips } from "@/lib/companion/tips";
 import { TipBody } from "./TipBody";
 
@@ -123,6 +124,10 @@ export function LivelyCompanion() {
     const offReact = onCompanionReact((state, kind) => {
       if (shownMode() === "lively") lively.react(state, kind === "stage" ? "stage" : "meet", kind === "stage" ? STAGE_HOLD_S : 1.2);
     });
+    // The tour presses something: he reaches over and presses it.
+    const offTap = onCompanionTap((sel) => {
+      if (shownMode() === "lively") lively.tap(sel);
+    });
     // His lines go in the bubble beside him (unless a tip is open there).
     const offSay = onCompanionSay((text, ms) => {
       if (shownMode() !== "lively" || lively.cx == null) return;
@@ -164,6 +169,7 @@ export function LivelyCompanion() {
       offWelcome();
       offReact();
       offSay();
+      offTap();
       removeEventListener("touchstart", onTouch);
       offHold();
       lively.stop();

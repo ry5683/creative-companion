@@ -1609,6 +1609,33 @@ html {
     box-shadow: 0 0 0 9px color-mix(in srgb, var(--comp) 10%, transparent);
   }
 }
+/* While a spot is lit, everything else dims so it's clear where he's looking.
+   It never takes clicks. The first, fully guided tour has its own (.cc-tour-dim). */
+.cc-spot-dim {
+  position: fixed;
+  inset: 0;
+  z-index: 28;
+  pointer-events: none;
+  background: rgb(10 10 9 / 0.5);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.3s,
+    visibility 0s 0.3s;
+}
+.cc-spot-dim[data-on] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.3s;
+}
+.cc-spot-dim[data-on][data-glide] {
+  transition:
+    opacity 0.3s,
+    clip-path 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+html[data-touring="guided"] .cc-spot-dim {
+  display: none;
+}
 /* Words he flagged: a wavy underline, and a soft fill while he points at them. */
 [data-tip-mark] {
   background: transparent;
@@ -1625,6 +1652,9 @@ html {
 
 /* Calm and Quiet: what he noticed, as a card in the page. */
 .cc-tipcard {
+  /* Above the dim (.cc-spot-dim): the card is what he's saying, so it stays bright. */
+  position: relative;
+  z-index: 29;
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-left: 3px solid var(--comp);
@@ -1704,6 +1734,67 @@ html {
 @keyframes cc-tour-hover {
   50% {
     translate: 0 -4px;
+  }
+}
+/* The bubble shows once he has floated over beside the spot. */
+.cc-tour-guide:not([data-landed]) .cc-tour-card {
+  visibility: hidden;
+}
+/* Tapping, he's steady: no hovering bob while he presses. */
+.cc-tour-mark[data-tapping] > svg {
+  animation: none;
+}
+/* A bubble with nothing to press (what he's about to tap) has no empty row of buttons. */
+.cc-bubble-acts:empty {
+  display: none;
+}
+/*
+ * His tap (the tour pressing something for you, tap.ts): the button gives
+ * under him, and a ripple in his color spreads from where he pressed.
+ */
+[data-cc-tour-pressed] {
+  scale: 0.94;
+  transition: scale 0.12s ease-out;
+}
+.cc-tap-ripple {
+  position: fixed;
+  z-index: 55;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--comp) 30%, transparent);
+  /* Light rim and his color around it: it reads on a button in his color and on a plain one. */
+  border: 2.5px solid rgb(255 255 255 / 0.9);
+  box-shadow: 0 0 0 2.5px var(--comp);
+  animation: cc-tap-ripple 0.75s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+@keyframes cc-tap-ripple {
+  from {
+    transform: scale(0.3);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Less motion: the press still shows, as a ring that fades where he tapped. */
+  .cc-tap-ripple {
+    animation: cc-tap-fade 0.75s ease-out forwards;
+  }
+  [data-cc-tour-pressed] {
+    transition: none;
+  }
+}
+@keyframes cc-tap-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
   }
 }
 /* Touring: room to scroll the last things on a page clear of his bubble. */
