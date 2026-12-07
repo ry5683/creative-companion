@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { needsPlan } from "./billing/plan";
+import { isMissingFromDatabase, logMissingMigration } from "./dbErrors";
 import { DEFAULT_CREATOR_ID, getCreator } from "./creators";
 import { AppError, badRequest } from "./errors";
 import { frameOf } from "./postFrame";
@@ -39,6 +40,11 @@ import type { Project } from "./types";
 
 /** A link takes this many answers in all, so a shared link can't be used to fill storage. */
 const MAX_ANSWERS = 60;
+
+const MIGRATION = "20261208000000_review_links.sql";
+
+/** Shown when sharing is tried before the review links migration has been run. */
+const NOT_SET_UP = new AppError(503, "REVIEW_SETUP", "Client review links aren't switched on yet. Please try again later.");
 
 const hashToken = (token: string) => createHash("sha256").update(token, "utf8").digest("hex");
 
@@ -169,6 +175,10 @@ export async function makeReviewLink(projectId: string): Promise<{ path: string;
       p_days: REVIEW_DAYS,
     });
     if (error) {
+      if (isMissingFromDatabase(error)) {
+        logMissingMigration("create_review_link", MIGRATION);
+        throw NOT_SET_UP;
+      }
       if (error.message.includes("cc_needs_studio")) throw needsPlan("studio", "Client review links come with Studio.");
       if (error.message.includes("cc_review_link_limit")) {
         throw new AppError(429, "REVIEW_LINK_LIMIT", "That's a lot of review links today. Please try again tomorrow.");
@@ -203,7 +213,14 @@ export async function reviewStatus(projectId: string): Promise<ReviewStatus> {
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (error) throw new Error(`review_links read failed: ${error.message.slice(0, 200)}`);
+    if (error) {
+      // Before the migration is run there are no links yet: the shoot page still loads.
+      if (isMissingFromDatabase(error)) {
+        logMissingMigration("review_links", MIGRATION);
+        return { link: null, answers: [] };
+      }
+      throw new Error(`review_links read failed: ${error.code ?? ""} ${error.message.slice(0, 200)}`);
+    }
     if (!link) return { link: null, answers: [] };
     const answers = await db
       .from("review_answers")
@@ -228,7 +245,7 @@ export async function stopReviewLinks(projectId: string): Promise<void> {
   if (isHosted()) {
     const { error } = await hostedOwner().db.rpc("revoke_review_links", { p_project: projectId });
     // Before the migration is applied there is nothing to switch off.
-    if (error && !/revoke_review_links|schema cache/.test(error.message)) {
+    if (error && !isMissingFromDatabase(error)) {
       throw new Error(`revoke_review_links failed: ${error.message.slice(0, 200)}`);
     }
     return;

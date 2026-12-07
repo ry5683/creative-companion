@@ -1,3 +1,4 @@
+import { isMissingFromDatabase, logMissingMigration } from "../dbErrors";
 import { AppError } from "../errors";
 import { PLANS, isPlanId, planFor, planForOutput, atLeast, type Feature, type MyPlan, type PlanId } from "../plans";
 import { getStorage, isHosted } from "../storage";
@@ -43,6 +44,8 @@ function localPlan(): MyPlan {
   };
 }
 
+const PLANS_MIGRATION = "20261207000000_plans.sql";
+
 function hostedDb(): SupabaseStorage["db"] {
   const storage = getStorage();
   if (!(storage instanceof SupabaseStorage)) {
@@ -82,6 +85,7 @@ export async function currentPlan(): Promise<MyPlan> {
   if (!isHosted()) return localPlan();
   const { data, error } = await hostedDb().rpc("my_plan");
   if (error || !data || typeof data !== "object") {
+    if (isMissingFromDatabase(error)) logMissingMigration("my_plan", PLANS_MIGRATION);
     console.error(`[plans] my_plan failed: ${error?.code ?? ""} ${error?.message?.slice(0, 200) ?? "no data"}`);
     throw new AppError(503, "PLAN_UNAVAILABLE", "Your plan couldn't be checked right now. Please try again in a moment.");
   }
@@ -144,6 +148,7 @@ export async function countNewShoot(): Promise<void> {
           }, or one frees up as each passes 30 days.`,
     );
   }
+  if (isMissingFromDatabase(error)) logMissingMigration("start_shoot", PLANS_MIGRATION);
   console.error(`[plans] start_shoot failed: ${error.code ?? ""} ${error.message.slice(0, 200)}`);
   // Fail closed, as the AI ledger does.
   throw new AppError(503, "PLAN_UNAVAILABLE", "Your plan couldn't be checked right now. Please try again in a moment.");
