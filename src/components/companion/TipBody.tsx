@@ -56,7 +56,7 @@ export function TipBody({ open }: { open: { source: string; tip: Tip; index: num
       <b className="cc-bubble-title">{tip.title}</b>
       {tip.text && <p className="cc-bubble-text">{tip.text}</p>}
       {/* Ways out first (Shoo, Not now), then the fixes, so the fix he suggests sits last, on the right. */}
-      <div className="cc-bubble-acts">
+      <div className="cc-bubble-acts" data-tour={tip.stay ? "" : undefined}>
         {!tip.only && (
           <>
             <button type="button" className="cc-bubble-btn" data-link="" title="Quiet on everything here until you reload" onClick={() => {
@@ -88,6 +88,7 @@ export function TipBody({ open }: { open: { source: string; tip: Tip; index: num
             type="button"
             className="cc-bubble-btn"
             data-primary={action.primary ? "" : undefined}
+            data-link={action.quiet ? "" : undefined}
             onClick={() => runTipAction(source, tip, action)}
           >
             {action.label}

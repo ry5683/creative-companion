@@ -294,11 +294,21 @@ export function SpeakerIcon({ className = "h-4 w-4", muted = false }: IconProps 
   );
 }
 
-/** Help and the guided tour: a signpost. */
+/** The guided tour: a signpost. */
 export function TourIcon({ className = "h-4 w-4" }: IconProps) {
   return (
     <svg {...base} className={className}>
       <path d="M12 3v18M12 5h6l2 2.5L18 10h-6M12 12H6l-2 2.5L6 17h6" />
+    </svg>
+  );
+}
+
+/** Help: a question mark in a circle. */
+export function HelpIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17h.01" />
     </svg>
   );
 }

@@ -1,11 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { TOUR, pathOf, pickShoot, scrollFor } from "../src/lib/companion/tour";
+import { TOUR, pathOf, pickShoot, placeGuide, scrollFor } from "../src/lib/companion/tour";
 
 describe("the guided tour's script", () => {
   it("starts with a hello that only talks, and every other stop points at something", () => {
     expect(TOUR[0].spots[0].at).toBeUndefined();
     for (const stop of TOUR.slice(1, -1)) expect(stop.spots.every((spot) => !!spot.at)).toBe(true);
     expect(new Set(TOUR.map((stop) => stop.id)).size).toBe(TOUR.length);
+  });
+
+  it("never says a bare \"it\": every line names what it means", () => {
+    for (const stop of TOUR) {
+      for (const spot of stop.spots) expect(`${spot.title} ${spot.text}`).not.toMatch(/\bit\b/i);
+    }
+  });
+
+  it("opens the account menu on the last stop, and only there", () => {
+    expect(TOUR.at(-1)?.menu).toBe(true);
+    expect(TOUR.slice(0, -1).some((stop) => stop.menu)).toBe(false);
   });
 
   it("skips shoot stops when there's no shoot, and stays put for 'here'", () => {
@@ -41,5 +52,38 @@ describe("scrolling a stop into view", () => {
   it("never scrolls past either end of the page", () => {
     expect(scrollFor({ top: -2000, height: 50 }, view, 96)).toBe(0);
     expect(scrollFor({ top: 9000, height: 50 }, view, 96)).toBe(5000);
+  });
+});
+
+describe("where his small copy and the bubble hover in Calm and Quiet", () => {
+  const area = { left: 12, top: 64, right: 1268, bottom: 700 };
+  const card = { width: 300, height: 150 };
+  const overlaps = (a: { left: number; top: number; right: number; bottom: number }, b: { left: number; top: number; right: number; bottom: number }) =>
+    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+  it("sits right beside a small spot, never on the spot", () => {
+    const spot = { left: 100, top: 300, right: 200, bottom: 340 };
+    const place = placeGuide(spot, card, area, 44);
+    expect(place.side).toBe("right");
+    expect(place.mark.x - spot.right).toBeLessThan(20);
+    expect(overlaps(spot, { left: place.card.x, top: place.card.y, right: place.card.x + 300, bottom: place.card.y + 150 })).toBe(false);
+  });
+
+  it("goes under a wide spot when the sides have no room", () => {
+    const spot = { left: 20, top: 120, right: 1260, bottom: 260 };
+    const place = placeGuide(spot, card, area, 44);
+    expect(place.side).toBe("below");
+    expect(place.mark.y).toBeGreaterThan(spot.bottom);
+  });
+
+  it("goes above a spot at the bottom of the screen", () => {
+    const spot = { left: 20, top: 600, right: 1260, bottom: 690 };
+    expect(placeGuide(spot, card, area, 44).side).toBe("above");
+  });
+
+  it("sits in the middle when there's nothing to point at", () => {
+    const place = placeGuide(null, card, area, 44);
+    expect(place.side).toBe("center");
+    expect(place.card.x).toBeCloseTo((12 + 1268) / 2 - 150);
   });
 });

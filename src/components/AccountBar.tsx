@@ -5,12 +5,13 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { useHosted } from "@/lib/useHosted";
-import { AccountIcon, CalendarIcon, CompanionMark, FeedbackIcon, PlusIcon, LearnIcon, RepliesIcon, ResultsIcon, SettingsIcon, SignOutIcon, TimelineIcon, TourIcon } from "./icons";
+import { AccountIcon, CalendarIcon, CompanionMark, FeedbackIcon, HelpIcon, PlusIcon, LearnIcon, RepliesIcon, ResultsIcon, SettingsIcon, SignOutIcon, TimelineIcon, TourIcon } from "./icons";
 import { MainNav } from "./NavTabs";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { OnPage } from "./OnPage";
 import { HelpDialog } from "./HelpDialog";
-import { Walkthrough } from "./Walkthrough";
+import { Walkthrough, WALKTHROUGH_EVENT } from "./Walkthrough";
+import { TOUR_MENU_EVENT } from "@/lib/companion/tour";
 import { Menu, type MenuItem } from "./brand";
 import { IdleSignOut } from "./IdleSignOut";
 import { BACK, FORWARD } from "./PageMotion";
@@ -25,7 +26,7 @@ import { useConnections, type ConnectionState } from "@/lib/social/useConnection
  * icons (computers only: on phones they're in the bottom bar), New shoot,
  * Feedback, and the account menu. Also starts the welcome when the app
  * opens. Each place in the app is reached from one spot only: Settings,
- * Teach me and Help from the account menu.
+ * Teach me, Help and the tour from the account menu.
  */
 
 export { SHOOTS_CHANGED } from "./NavTabs";
@@ -40,6 +41,13 @@ export function AccountBar() {
   const closeFeedback = useCallback(() => setFeedback(false), []);
   const [help, setHelp] = useState(false);
   const closeHelp = useCallback(() => setHelp(false), []);
+  /** The tour's last stop holds the account menu open to show what's in it. */
+  const [tourMenu, setTourMenu] = useState(false);
+  useEffect(() => {
+    const onTourMenu = (event: Event) => setTourMenu(!!(event as CustomEvent<boolean>).detail);
+    addEventListener(TOUR_MENU_EVENT, onTourMenu);
+    return () => removeEventListener(TOUR_MENU_EVENT, onTourMenu);
+  }, []);
 
   useEffect(() => {
     api<{ hosted: boolean; email?: string | null }>("/api/auth/me")
@@ -102,7 +110,7 @@ export function AccountBar() {
           )}
           {known && (email || !hosted) && (
             <span data-guide="account" className="contents">
-              <AccountMenu email={email} onHelp={() => setHelp(true)} onSignOut={() => void signOut()} />
+              <AccountMenu email={email} showOpen={tourMenu} onHelp={() => setHelp(true)} onSignOut={() => void signOut()} />
             </span>
           )}
         </div>
@@ -127,7 +135,7 @@ function StatusDot({ state, className = "" }: { state: NonNullable<ConnectionSta
  * means your social accounts are connected; red means one needs
  * connecting again, or none are connected yet. The menu lists each one.
  */
-function AccountMenu({ email, onHelp, onSignOut }: { email: string | null; onHelp: () => void; onSignOut: () => void }) {
+function AccountMenu({ email, showOpen, onHelp, onSignOut }: { email: string | null; showOpen: boolean; onHelp: () => void; onSignOut: () => void }) {
   const profile = useProfile();
   const { accounts, state, summary } = useConnections();
   const face = profile.photo ? (
@@ -166,6 +174,7 @@ function AccountMenu({ email, onHelp, onSignOut }: { email: string | null; onHel
   return (
     <Menu
       label={`Your account${email ? ` (${email})` : ""}${summary ? `. ${summary}` : ""}`}
+      showOpen={showOpen}
       trigger={
         <span className="relative ml-1 block">
           {face}
@@ -181,7 +190,8 @@ function AccountMenu({ email, onHelp, onSignOut }: { email: string | null; onHel
         { label: "Replies", icon: <RepliesIcon />, href: "/replies" },
         { label: "Results", icon: <ResultsIcon />, href: "/results" },
         { label: "Monthly report", icon: <TimelineIcon />, href: "/report" },
-        { label: "Help and tour", icon: <TourIcon />, onSelect: onHelp },
+        { label: "Take the tour", icon: <TourIcon />, accent: true, separated: true, onSelect: () => dispatchEvent(new Event(WALKTHROUGH_EVENT)) },
+        { label: "Help", icon: <HelpIcon />, onSelect: onHelp },
         ...(email ? [{ label: "Sign out", icon: <SignOutIcon />, separated: true, onSelect: onSignOut }] : []),
       ]}
     />

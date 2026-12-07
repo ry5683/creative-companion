@@ -6,8 +6,9 @@ import { createPortal } from "react-dom";
 import { api } from "@/lib/client";
 import { companionName, useLook } from "@/lib/look";
 import { companionReact, companionSay, prefersReducedMotion, useShownMode } from "@/lib/companion/store";
-import { setTips, showTip, type Tip, type TipAction } from "@/lib/companion/tips";
-import { TOUR, pathOf, pickShoot, scrollFor, type TourSpot } from "@/lib/companion/tour";
+import { findSpot as spotOf, setTips, showTip, type Tip, type TipAction } from "@/lib/companion/tips";
+import { TOUR, TOUR_MENU_EVENT, pathOf, pickShoot, placeGuide, scrollFor, type TourSpot } from "@/lib/companion/tour";
+import { CompanionMark } from "./icons";
 import type { ProjectSummary } from "@/lib/types";
 import { isPublicPage } from "@/lib/publicPages";
 
@@ -15,17 +16,24 @@ import { isPublicPage } from "@/lib/publicPages";
  * The guided tour, told by the companion. It walks you through the app by
  * itself: at each stop it opens the right page, scrolls what it's about
  * into the clear part of the screen, and he says a line or two about it.
- * In Lively he flies beside it (never on it) with his speech bubble; in Calm
- * and Quiet he speaks from the bar, and a glowing outline marks the spot.
- * You only press Next, Back or End tour. The script is in lib/companion/tour.ts.
+ * In Lively he flies beside the spot (never on it) with his speech bubble;
+ * in Calm and Quiet a small copy of him hovers beside the spot with the
+ * bubble. A glowing outline marks the spot in every mode. You only press
+ * Next, Back or End tour. The script is in lib/companion/tour.ts.
  *
- * It starts on the first visit (after the welcome), and Help replays it.
- * Leaving the page yourself ends it. Whether it was seen is kept in this
+ * Two ways it runs:
+ * - Fully guided, the first time: everything but the spot is dimmed, and
+ *   clicks on the dimmed part do nothing, so the eye goes straight to it.
+ * - Semi-guided, every time after ("Take the tour" in the account menu or
+ *   Help): no dimming, but the outline and his hovering still point the way.
+ *
+ * Going to the next stop's page yourself (clicking the spot) carries on;
+ * going anywhere else ends the tour. Whether it was seen is kept in this
  * browser only (a convenience, not account data).
  */
 
 const STORAGE_KEY = "cc-walkthrough";
-/** Fired by "Take the guided tour" in Help. */
+/** Fired by "Take the tour" in the account menu and in Help. */
 export const WALKTHROUGH_EVENT = "cc-walkthrough-start";
 /** The tips source his tour bubble uses in Lively. */
 const SOURCE = "tour";
@@ -122,6 +130,14 @@ function Tour() {
   const shoot = useRef<string | null>(null);
   const pathRef = useRef(path);
   const shownRef = useRef(shown);
+  /** The stop on screen or being opened, for "carry on when you click through". */
+  const at = useRef(-1);
+  /** Fully guided (dimmed) this run: only when the tour hasn't been seen. */
+  const guidedRef = useRef(false);
+  /** The dim is up from the first stop on screen until the tour ends (fully guided only). */
+  const [dimmed, setDimmed] = useState(false);
+  /** The spot the dim's hole follows; kept while moving so the hole glides on. */
+  const [hole, setHole] = useState<string | null>(null);
   useEffect(() => {
     pathRef.current = path;
     shownRef.current = shown;
@@ -131,9 +147,13 @@ function Tour() {
     run.current++;
     moving.current = false;
     expected.current = null;
+    at.current = -1;
     markSeen();
     document.documentElement.removeAttribute("data-touring");
+    dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: false }));
     setShowing(null);
+    setDimmed(false);
+    setHole(null);
     if (said) companionSay(said, 3200);
   }, []);
 
@@ -143,10 +163,13 @@ function Tour() {
       const mine = ++run.current;
       moving.current = true;
       // While touring, the page can scroll far enough to bring its last things up clear of his bubble.
-      document.documentElement.setAttribute("data-touring", "");
+      document.documentElement.setAttribute("data-touring", guidedRef.current ? "guided" : "semi");
       setShowing(null);
       for (let i = index; i >= 0 && i < TOUR.length; i += step) {
         const stop = TOUR[i];
+        at.current = i;
+        // Only the stop that shows the account menu holds it open.
+        dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: !!stop.menu }));
         const target = pathOf(stop.page, shoot.current, pathRef.current);
         if (!target) continue;
         expected.current = target;
@@ -165,8 +188,8 @@ function Tour() {
           for (let tries = 0; tries < 2 && run.current === mine; tries++) {
             const area = clearArea();
             const r = found.el.getBoundingClientRect();
-            // Calm and Quiet speak from the bar, so the bubble's height stays clear at the bottom.
-            const room = shownRef.current === "lively" ? 96 : 210;
+            // Calm and Quiet put the bubble under the spot when they can, so its height stays clear below.
+            const room = shownRef.current === "lively" ? 96 : 230;
             const top = scrollFor(
               { top: r.top, height: r.height },
               { scrollY, top: area.top, bottom: area.bottom, maxScroll: document.documentElement.scrollHeight - innerHeight },
@@ -181,6 +204,8 @@ function Tour() {
         if (run.current !== mine) return;
         moving.current = false;
         setShowing({ index: i, spot: found.spot });
+        setHole(found.spot.at ?? null);
+        if (guidedRef.current) setDimmed(true);
         return;
       }
       if (run.current === mine) finish();
@@ -189,6 +214,8 @@ function Tour() {
   );
 
   const start = useCallback(async () => {
+    // The first time is fully guided; a replay is semi-guided.
+    guidedRef.current = !seen();
     try {
       const { projects } = await api<{ projects: ProjectSummary[] }>("/api/projects");
       shoot.current = pickShoot(projects);
@@ -212,11 +239,17 @@ function Tour() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Leaving the tour's page yourself ends it.
+  // Going to the next stop's page yourself (clicking the spot) carries on; anywhere else ends the tour.
   useEffect(() => {
     if (!expected.current || moving.current || path === expected.current) return;
-    finish("I'll stop the tour here. Help plays it again any time.");
-  }, [path, finish]);
+    const next = TOUR[at.current + 1];
+    if (next && pathOf(next.page, shoot.current, path) === path) {
+      void goTo(at.current + 1);
+      return;
+    }
+    if (at.current === TOUR.length - 1) finish();
+    else finish("I'll stop the tour here. Take the tour, in your account menu, plays the tour again any time.");
+  }, [path, finish, goTo]);
 
   // What he says at the stop on screen, with its buttons (they answer through `answer`, below).
   const stop = useMemo(() => {
@@ -224,16 +257,17 @@ function Tour() {
     const { index, spot } = showing;
     const last = index === TOUR.length - 1;
     const say = (move: Answer) => () => answer(move);
+    // The way forward is always last, so it sits on the right; End tour sits apart on the left.
     const actions: TipAction[] =
       index === 0
         ? [
-            { label: "Show me", primary: true, run: say("next") },
             { label: "Not now", run: say("later") },
+            { label: "Show me", primary: true, run: say("next") },
           ]
         : [
-            { label: last ? "Done" : "Next", primary: true, run: say(last ? "done" : "next") },
+            ...(last ? [] : [{ label: "End tour", quiet: true, run: say("end") }]),
             { label: "Back", run: say("back") },
-            ...(last ? [] : [{ label: "End tour", run: say("end") }]),
+            { label: last ? "Done" : "Next", primary: true, run: say(last ? "done" : "next") },
           ];
     const tip: Tip = { id: TOUR[index].id, title: spot.title, text: spot.text, at: spot.at, actions, only: true, stay: true };
     return { tip, lead: index === 0 ? undefined : `Tour · ${index} of ${TOUR.length - 1}` };
@@ -247,7 +281,7 @@ function Tour() {
       const move = (event as CustomEvent<Answer>).detail;
       if (move === "next") void goTo(index + 1);
       else if (move === "back") void goTo(index - 1, -1);
-      else if (move === "later") finish("Any time. It's under Help.");
+      else if (move === "later") finish("Any time. Take the tour is in your account menu.");
       else {
         if (move === "done") companionReact("joy");
         finish();
@@ -278,58 +312,155 @@ function Tour() {
   }, [showing, finish]);
   useEffect(() => () => setTips(SOURCE, []), []);
 
-  if (!stop || shown === null || shown === "lively") return null;
-  return <BarBubble who={who} tip={stop.tip} lead={stop.lead} />;
+  // Each stop puts the keyboard on its way forward, so Enter moves on and Tab
+  // reaches Back and End tour (Lively's bubble opens once he lands, so it waits).
+  useEffect(() => {
+    if (!showing) return;
+    let stopped = false;
+    const forward = () =>
+      [...document.querySelectorAll<HTMLElement>("[data-tour-bubble] [data-primary], .cc-bubble-acts[data-tour] [data-primary]")].find(
+        (button) => button.getBoundingClientRect().width > 0,
+      ) ?? null;
+    void until(forward, 4000).then((button) => {
+      const typing = document.activeElement?.matches("input, textarea, [contenteditable=true]");
+      if (!stopped && button && !typing) button.focus({ preventScroll: true });
+    });
+    return () => {
+      stopped = true;
+    };
+  }, [showing]);
+
+  return (
+    <>
+      {dimmed && <TourDim at={hole} />}
+      {stop && shown !== null && shown !== "lively" && <SpotGuide who={who} tip={stop.tip} lead={stop.lead} quiet={shown === "quiet"} />}
+    </>
+  );
 }
 
+/** How far the dim's hole reaches past the spot, so his outline around it stays lit. */
+const HOLE_PAD = 18;
+
 /**
- * Calm and Quiet: his tour bubble, just above the voice bar, its tail
- * pointing down at him in the bar. Same look as Lively's bubble.
+ * The first, fully guided tour: the whole screen dims except a rounded hole
+ * over the spot, and the dimmed part takes the clicks, so only the spot
+ * (and his bubble, above the dim) can be used. Between stops the hole
+ * glides to the next spot; a stop that only talks closes it.
  */
-function BarBubble({ who, tip, lead }: { who: string; tip: Tip; lead?: string }) {
-  const card = useRef<HTMLDivElement>(null);
-  /** Where his middle is in the bar, and where the card starts so its tail reaches him. */
-  const [at, setAt] = useState<{ tail: number; left: number } | null>(null);
+function TourDim({ at }: { at: string | null }) {
+  const veil = useRef<HTMLDivElement>(null);
+  const target = useRef(at);
   useEffect(() => {
+    target.current = at;
+  }, [at]);
+  useEffect(() => {
+    const still = prefersReducedMotion();
+    /** The hole as drawn, in screen coordinates. */
+    let now: { x: number; y: number; w: number; h: number } | null = null;
+    let last: Element | null = null;
+    let drawn = "";
+    let raf = 0;
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const el = spotOf(target.current);
+      const r = el?.getBoundingClientRect();
+      const goal = r && r.width > 0 ? { x: r.left - HOLE_PAD, y: r.top - HOLE_PAD, w: r.width + HOLE_PAD * 2, h: r.height + HOLE_PAD * 2 } : null;
+      if (goal && (!now || still || el === last)) {
+        // The same spot (scrolling, layout moving): the hole stays right on it.
+        now = goal;
+      } else if (goal && now) {
+        // A new spot: it glides over.
+        const k = 0.2;
+        now = { x: now.x + (goal.x - now.x) * k, y: now.y + (goal.y - now.y) * k, w: now.w + (goal.w - now.w) * k, h: now.h + (goal.h - now.h) * k };
+        if (Math.abs(now.x - goal.x) + Math.abs(now.y - goal.y) + Math.abs(now.w - goal.w) + Math.abs(now.h - goal.h) < 2) now = goal;
+      } else if (now) {
+        // Nothing to show: it closes toward its middle.
+        const w = still ? 0 : now.w * 0.75;
+        const h = still ? 0 : now.h * 0.75;
+        now = w < 2 ? null : { x: now.x + (now.w - w) / 2, y: now.y + (now.h - h) / 2, w, h };
+      }
+      if (now === goal) last = el ?? null;
+      const W = innerWidth;
+      const H = innerHeight;
+      let path = `M0 0H${W}V${H}H0Z`;
+      if (now) {
+        const { x, y, w, h } = now;
+        const rad = Math.min(20, w / 2, h / 2);
+        const f = (n: number) => n.toFixed(1);
+        path += `M${f(x + rad)} ${f(y)}H${f(x + w - rad)}A${f(rad)} ${f(rad)} 0 0 1 ${f(x + w)} ${f(y + rad)}V${f(y + h - rad)}A${f(rad)} ${f(rad)} 0 0 1 ${f(x + w - rad)} ${f(y + h)}H${f(x + rad)}A${f(rad)} ${f(rad)} 0 0 1 ${f(x)} ${f(y + h - rad)}V${f(y + rad)}A${f(rad)} ${f(rad)} 0 0 1 ${f(x + rad)} ${f(y)}Z`;
+      }
+      if (path !== drawn && veil.current) {
+        drawn = path;
+        veil.current.style.clipPath = `path(evenodd, "${path}")`;
+      }
+    };
+    frame();
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return createPortal(<div ref={veil} aria-hidden className="cc-tour-dim" />, document.body);
+}
+
+/** The size of his small copy that hovers beside the spot in Calm and Quiet. */
+const GUIDE_MARK = 44;
+
+/**
+ * Calm and Quiet: a small copy of him hovers right beside the spot, leaning
+ * toward the spot, with his tour bubble just past him. It follows the spot as
+ * the page scrolls, and sits in the middle for a stop that only talks.
+ */
+function SpotGuide({ who, tip, lead, quiet }: { who: string; tip: Tip; lead?: string; quiet: boolean }) {
+  const mark = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let raf = 0;
     const place = () => {
-      const home = document.querySelector("[data-voice-dock] [data-companion-home]")?.getBoundingClientRect();
-      const width = card.current?.offsetWidth ?? 276;
-      if (!home || home.width === 0) return setAt(null);
-      const tail = home.left + home.width / 2;
-      setAt({ tail, left: Math.min(Math.max(12, tail - 34), innerWidth - width - 12) });
+      raf = requestAnimationFrame(place);
+      const m = mark.current;
+      const c = card.current;
+      if (!m || !c) return;
+      const el = spotOf(tip.at);
+      const r = el?.getBoundingClientRect();
+      const free = clearArea();
+      const area = { left: 12, right: innerWidth - 12, top: free.top + 8, bottom: free.bottom - 8 };
+      const spot = r && r.width > 0 ? { left: r.left - 8, top: r.top - 8, right: r.right + 8, bottom: r.bottom + 8 } : null;
+      const size = { width: c.offsetWidth, height: c.offsetHeight };
+      const where = placeGuide(spot, size, area, GUIDE_MARK);
+      // Whatever happens, the bubble stays readable on screen.
+      const cx = Math.min(Math.max(where.card.x, 8), innerWidth - size.width - 8);
+      const cy = Math.min(Math.max(where.card.y, 8), innerHeight - size.height - 8);
+      m.style.transform = `translate(${where.mark.x.toFixed(1)}px,${where.mark.y.toFixed(1)}px)`;
+      c.style.transform = `translate(${cx.toFixed(1)}px,${cy.toFixed(1)}px)`;
+      if (m.dataset.side !== where.side) m.dataset.side = where.side;
     };
     place();
-    addEventListener("resize", place);
-    return () => removeEventListener("resize", place);
-  }, []);
+    return () => cancelAnimationFrame(raf);
+  }, [tip.at]);
   return createPortal(
-    <div className="cc-bubble cc-tour-bar" data-on="" data-big="">
-      <div
-        ref={card}
-        key={tip.id}
-        className="cc-bubble-card"
-        style={at ? { left: at.left } : undefined}
-        role="dialog"
-        aria-label={`${who}'s tour`}
-        aria-live="polite"
-      >
-        {lead && <span className="cc-bubble-lead">{lead}</span>}
-        <b className="cc-bubble-title">{tip.title}</b>
-        {tip.text && <p className="cc-bubble-text">{tip.text}</p>}
-        <div className="cc-bubble-acts">
-          {tip.actions.map((action) => (
-            <button key={action.label} type="button" className="cc-bubble-btn" data-primary={action.primary ? "" : undefined} onClick={action.run}>
-              {action.label}
-            </button>
-          ))}
+    <div className="cc-tour-guide">
+      <div ref={mark} className="cc-tour-mark" data-quiet={quiet ? "" : undefined} aria-hidden>
+        <CompanionMark className="h-full w-full" />
+      </div>
+      <div ref={card} className="cc-tour-card">
+        <div key={tip.id} className="cc-bubble-card" role="dialog" aria-label={`${who}'s tour`} aria-live="polite" data-tour-bubble="">
+          {lead && <span className="cc-bubble-lead">{lead}</span>}
+          <b className="cc-bubble-title">{tip.title}</b>
+          {tip.text && <p className="cc-bubble-text">{tip.text}</p>}
+          <div className="cc-bubble-acts" data-tour="">
+            {tip.actions.map((action) => (
+              <button
+                key={action.label}
+                type="button"
+                className="cc-bubble-btn"
+                data-primary={action.primary ? "" : undefined}
+                data-link={action.quiet ? "" : undefined}
+                onClick={action.run}
+              >
+                {action.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
-      {at && (
-        <svg className="cc-tour-tail" style={{ left: at.tail - 7 }} viewBox="0 0 22 14" aria-hidden>
-          <path className="cc-say-fill" d="M1 0Q8 6 4 14Q13 7 21 0Z" />
-          <path className="cc-say-edge" d="M1 0Q8 6 4 14Q13 7 21 0" />
-        </svg>
-      )}
     </div>,
     document.body,
   );

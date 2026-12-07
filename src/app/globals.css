@@ -1469,6 +1469,13 @@ html {
   justify-content: flex-end;
   gap: 6px;
 }
+/* A tour stop: the way forward sits on the right, End tour apart on the left. */
+.cc-bubble-acts[data-tour] {
+  justify-content: flex-end;
+}
+.cc-bubble-acts[data-tour] [data-link] {
+  margin-right: auto;
+}
 .cc-bubble-btn,
 .cc-tipcard-btn {
   min-height: 34px;
@@ -1645,37 +1652,84 @@ html {
   }
 }
 /*
- * The tour in Calm and Quiet (Walkthrough.tsx): the same bubble, standing
- * just above the voice bar with its tail down to him. Centered when the
- * bar has no companion to point at.
+ * The tour in Calm and Quiet (Walkthrough.tsx): a small copy of him hovers
+ * beside the spot, leaning toward the spot, with the same bubble just past him.
  */
-.cc-bubble.cc-tour-bar {
-  top: auto;
-  right: 0;
-  bottom: calc(var(--cc-dock-h, 0px) + 14px);
-  z-index: 50;
-  display: flex;
-  justify-content: center;
-  will-change: auto;
-}
-.cc-tour-bar .cc-bubble-card {
+.cc-tour-guide {
   position: fixed;
-  bottom: calc(var(--cc-dock-h, 0px) + 14px);
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+}
+.cc-tour-mark,
+.cc-tour-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+.cc-tour-mark {
+  width: 44px;
+  height: 44px;
+  filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.18));
+}
+.cc-tour-mark > svg {
+  animation: cc-tour-hover 1.8s ease-in-out infinite;
+}
+/* He leans toward what he's showing. */
+.cc-tour-mark[data-side="right"] > svg {
+  rotate: -8deg;
+}
+.cc-tour-mark[data-side="left"] > svg {
+  rotate: 8deg;
+}
+.cc-tour-mark[data-side="below"] > svg {
+  rotate: -4deg;
+}
+.cc-tour-mark[data-side="above"] > svg {
+  rotate: 4deg;
+}
+.cc-tour-card .cc-bubble-card {
+  width: min(300px, calc(100vw - 24px));
+  max-height: calc(100dvh - 120px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px 12px 12px;
+  border-radius: 16px;
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
   animation: cc-tour-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.25);
 }
-.cc-tour-bar .cc-bubble-card:not([style]) {
-  position: relative;
-}
-.cc-tour-tail {
-  position: fixed;
-  bottom: calc(var(--cc-dock-h, 0px) + 1px);
-  width: 22px;
-  height: 14px;
-  overflow: visible;
+@keyframes cc-tour-hover {
+  50% {
+    translate: 0 -4px;
+  }
 }
 /* Touring: room to scroll the last things on a page clear of his bubble. */
 html[data-touring] body {
   padding-bottom: 40vh;
+}
+/* The semi-guided tour has no dim, so the outline on the spot is bolder. */
+html[data-touring="semi"] .cc-spot {
+  border-width: 3px;
+}
+/*
+ * The first, fully guided tour: everything but the spot is dimmed (the hole
+ * is cut with a clip path from script), and the dim takes the clicks. It sits
+ * under him and his bubble, so they stay bright.
+ */
+.cc-tour-dim {
+  position: fixed;
+  inset: 0;
+  z-index: 28;
+  background: rgb(10 10 9 / 0.62);
+  animation: cc-tour-dim-in 0.35s ease-out;
+}
+@keyframes cc-tour-dim-in {
+  from {
+    opacity: 0;
+  }
 }
 @keyframes cc-tour-in {
   from {
@@ -1684,7 +1738,9 @@ html[data-touring] body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cc-tour-bar .cc-bubble-card {
+  .cc-tour-card .cc-bubble-card,
+  .cc-tour-mark > svg,
+  .cc-tour-dim {
     animation: none;
   }
 }
