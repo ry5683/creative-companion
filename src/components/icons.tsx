@@ -413,3 +413,12 @@ export function OpenIcon({ className = "h-4 w-4" }: IconProps) {
     </svg>
   );
 }
+
+/** Results: three bars rising. */
+export function ResultsIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M5 19.5V14M12 19.5V9M19 19.5V4.5M3.5 19.5h17" />
+    </svg>
+  );
+}

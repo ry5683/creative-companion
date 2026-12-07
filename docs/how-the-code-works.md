@@ -100,6 +100,18 @@ post as a simple bar against the middle of the month, what works, the
 writing numbers (each with a sentence saying what it means) and a short
 glossary. No AI call.
 
+**Results** (Studio, `/results`) is how your posts are doing, as numbers you
+can open one by one. `GET /api/results` hands the page every published post
+with results, and `postStats.ts` works out the rest in the browser: one tile
+per measure (responses, people reached, views, likes, comments, shares,
+saves, response rate, posts published, best time to post), a page for each
+measure at `/results/<measure>` (`MetricView.tsx`: what it means, how it's
+changing, week by week, by platform, best posts, what helps) and a page for
+each post at `/results/post/<id>` (`ResultPostView.tsx`). Changes are
+compared per post and platform by platform, so posting more, or on a
+different platform, never reads as doing better or worse. The monthly
+report's writing numbers open pages here too (`/results/first-try`...).
+
 ## Getting around the app
 
 Each place is reached from one spot. On a computer, Home and Approved sit in
