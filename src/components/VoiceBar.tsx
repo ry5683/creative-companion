@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { api } from "@/lib/client";
 import { companionReact, companionSay } from "@/lib/companion/store";
-import { setCompanionExpression, setCompanionTalking } from "@/lib/companion/mood";
+import { setCompanionExpression } from "@/lib/companion/mood";
 import { describeMicrophoneError, pickRecordingType } from "@/lib/recording";
 import { parseWakeWord } from "@/lib/wakeWord";
 import { CloseIcon, KeyboardIcon, SendIcon, UndoIcon } from "./icons";
@@ -418,9 +418,7 @@ export function VoiceBar({
     }
     void (async () => {
       setSpeaking(true);
-      setCompanionTalking(true);
       await talk(line);
-      setCompanionTalking(false);
       setSpeaking(false);
       window.dispatchEvent(new CustomEvent(RESUME_VOICE_EVENT));
     })();

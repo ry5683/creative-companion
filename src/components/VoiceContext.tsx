@@ -201,6 +201,12 @@ function SharedVoiceBar({ store }: { store: Store }) {
     companionPet({ type: "mention", text });
     // Going to another page comes first, so "open brand voice" isn't taken for a shoot's name.
     const said = text.trim().replace(/[.!?]+$/, "").toLowerCase();
+    if (/^(?:please\s+)?(?:do\s+a\s+)?barrel\s*roll$/.test(said)) {
+      companionReact("barrelroll");
+      setCompanionExpression("happy", 10);
+      companionSay(["Do a barrel roll!", "Wooo! Barrel roll!", "Z or R twice!"][Math.floor(Math.random() * 3)], 2200);
+      return signal("Barrel roll!", "ok");
+    }
     const go = /^(?:go to|open|show(?: me)?|take me to|back to)\s+(?:the |my )?(.+)$/.exec(said)?.[1] ?? said;
     const target = PAGES.find(([pattern]) => pattern.test(go))?.[1];
     if (target && go !== said) {

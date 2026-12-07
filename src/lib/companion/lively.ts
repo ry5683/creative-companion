@@ -41,8 +41,8 @@
  */
 
 import { IDEA_K, PAIR_D } from "../mark";
-import { clamp as cl, contextualMouthSvg, eyesSvg, feelingMarks as sharedFeelingMarks, lerp, markDefs, resolveExpression, type CompanionState, type EyeKind } from "./face";
-import { burstAt, expressionNow, feelFor, isCompanionTalking, moodNow, MoodColors, readFreeSpirit, setCompanionExpression } from "./mood";
+import { clamp as cl, eyesSvg, feelingMarks as sharedFeelingMarks, lerp, markDefs, resolveExpression, type CompanionState, type EyeKind } from "./face";
+import { burstAt, expressionNow, feelFor, moodNow, MoodColors, readFreeSpirit, setCompanionExpression } from "./mood";
 import { feelingsNow, noteFeeling, type Feelings } from "./feelings";
 import { Pet, puffSvg, QUIRK, quirkPose, spiralEyes, waitPose, type Pose } from "./pet";
 import { findSpot } from "./tips";
@@ -112,7 +112,7 @@ const IMPORTANT = "main h1,main h2,main img,main video,main textarea,main input,
 const FOCUS = ["[data-companion-focus]", "main h1"];
 const DIAG = [-Math.PI / 4, Math.PI / 4, (3 * Math.PI) / 4, (-3 * Math.PI) / 4];
 /** Alone, he reacts with his own moves. */
-const SOLO: Partial<Record<LivelyState, LivelyState>> = { nod: "flip", listen: "perk", think: "ponder", joy: "loop", happy: "flip" };
+const SOLO: Partial<Record<LivelyState, LivelyState>> = { nod: "flip", listen: "perk", think: "ponder", joy: "loop", happy: "flip", barrelroll: "barrelroll" };
 /** How often he goes home, circles, or wanders, and how long he waits between whims. */
 const WHIMS: Record<Personality, [number, number, number]> = { curious: [0.12, 0.3, 1], easy: [0.34, 0.44, 1.7], playful: [0.08, 0.52, 0.7] };
 
@@ -1669,7 +1669,7 @@ export class LivelyEngine {
       if (this.doze) cT = 0.8;
       if (this.drag) cT = 1.2;
       if (t - this.nudged < 1.4) cT = 0.75;
-      if (this.st === "bounce" || this.st === "joy") cT = 1.3;
+      if (this.st === "bounce" || this.st === "joy" || this.st === "barrelroll") cT = 1.3;
       if (this.orbit) cT = 0.9 + 0.25 * (0.5 + 0.5 * Math.sin(t * 0.9));
     }
     if (!this.merge) {
@@ -1766,6 +1766,8 @@ export class LivelyEngine {
     let burst = 0;
     let alarm = 0;
     let flT = 0;
+    let rollScaleX = 1;
+    let barrelArc = 0;
     if (!L.drag) by = Math.sin(t * (L.doze ? 0.9 : 2.2)) * (L.doze ? 0.8 : 1.5) * (1 - L.join);
     const done = () => {
       L.st = "rest";
@@ -1813,6 +1815,17 @@ export class LivelyEngine {
       } else if (L.st === "angry") {
         bx += Math.sin(e * 28) * 1.6 * cl(1 - e / 1.2);
         if (e > 1.5) done();
+      } else if (L.st === "barrelroll") {
+        const q = cl(e / 1.15);
+        const ease = q < 0.5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2;
+        bx += 12 * Math.sin(2 * Math.PI * q);
+        by -= 14 * Math.sin(Math.PI * q);
+        spin = 360 * ease;
+        const cs = Math.cos(2 * Math.PI * ease);
+        rollScaleX = (cs >= 0 ? 1 : -1) * Math.max(0.16, Math.abs(cs));
+        barrelArc = Math.sin(Math.PI * q);
+        happy = q >= 0.7;
+        if (e > 1.2) done();
       } else if (L.st !== "rest" && e > 2.2) done();
     } else {
       if (L.st === "bounce") {
@@ -1826,12 +1839,12 @@ export class LivelyEngine {
         if (e > 1.8) done();
       } else if (L.st === "confused") {
         const q = cl(e / 0.25) * (e < 1.8 ? 1 : cl(1 - (e - 1.8) / 0.3));
-        spin = -9 * q;
+        spin = (-11 + 5 * Math.sin(e * 5)) * q;
         if (e > 2.1) done();
       } else if (L.st === "curious") {
         const q = cl(e / 0.22) * (e < 1.8 ? 1 : cl(1 - (e - 1.8) / 0.3));
-        by -= 3 * q;
-        spin = 8 * q;
+        by -= 4 * q;
+        spin = 9 * q;
         if (e > 2.1) done();
       } else if (L.st === "happy") {
         by -= 8 * Math.max(0, Math.sin(Math.PI * cl(e / 0.5)));
@@ -1840,6 +1853,17 @@ export class LivelyEngine {
       } else if (L.st === "angry") {
         bx += Math.sin(e * 28) * 2 * cl(1 - e / 1.2);
         if (e > 1.5) done();
+      } else if (L.st === "barrelroll") {
+        const q = cl(e / 1.15);
+        const ease = q < 0.5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2;
+        bx += 36 * Math.sin(2 * Math.PI * q);
+        by -= 24 * Math.sin(Math.PI * q);
+        spin = 360 * ease;
+        const cs = Math.cos(2 * Math.PI * ease);
+        rollScaleX = (cs >= 0 ? 1 : -1) * Math.max(0.16, Math.abs(cs));
+        barrelArc = Math.sin(Math.PI * q);
+        happy = q >= 0.72;
+        if (e > 1.2) done();
       } else if (L.st === "joy") {
         by -= 12 * Math.max(0, Math.sin(Math.PI * cl(e / 0.5)));
         happy = e < 1;
@@ -1926,7 +1950,7 @@ export class LivelyEngine {
       spin +
       (cl(L.cvx / 24, -18, 18) + (L.drag ? Math.sin(t * 9) * 5 : 0) + (spd < 60 && !L.drag ? (L.doze ? 0.8 : 2.5 * (1 + fe.playful)) * Math.sin(t * (L.doze ? 0.7 : 1.3) + L.ph) : 0)) *
         (1 - L.join);
-    const rot = `translate(${f(mx)} ${f(my)}) rotate(${f(tilt)}) rotate(${f(va)}) scale(${(1 + stretch).toFixed(3)} ${(1 - stretch * 0.55).toFixed(3)}) rotate(${f(-va)}) translate(${f(-mx)} ${f(-my)})`;
+    const rot = `translate(${f(mx)} ${f(my)}) rotate(${f(tilt)}) scale(${rollScaleX.toFixed(3)} 1) rotate(${f(va)}) scale(${(1 + stretch).toFixed(3)} ${(1 - stretch * 0.55).toFixed(3)}) rotate(${f(-va)}) translate(${f(-mx)} ${f(-my)})`;
     const YR = `x="${f(YX)}" y="${f(YY)}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}"`;
     const CR = `x="${f(cx)}" y="${f(cy)}" width="${f(cw)}" height="${f(ch)}" rx="${f(R)}" transform="${rot}"`;
     // Settled alone in its box, your square is drawn in the box itself (see nestSvg).
@@ -2007,15 +2031,29 @@ export class LivelyEngine {
     const [ex, ey, esp] = geo && lib ? lib.geoEyes(geo, Math.min(1, gm), cx + cw / 2, cy + ch / 2, cw / 2, ch / 2, ex0, ey0, Sc * 0.14, Sc) : [ex0, ey0, Sc * 0.14];
     const eyeColor = L.host.eyeColor();
     const resolvedExpr = resolveExpression(L.st, expressionNow(), fe, g);
-    const ek: EyeKind | "spiral" = qp?.eyes ?? (happy ? "happy" : resolvedExpr === "curious" ? "wide" : "open");
+    const ek: EyeKind | "spiral" =
+      qp?.eyes ??
+      (happy
+        ? "happy"
+        : resolvedExpr === "confused"
+          ? "confused"
+          : resolvedExpr === "angry"
+            ? "angry"
+            : resolvedExpr === "curious" || L.st === "barrelroll"
+              ? "wide"
+              : "open");
     // Sad, his eyes are half closed.
     const eyeOpen = open * (perk || alarm ? 1.25 : 1) * (g < 0 ? 1 + 0.45 * g : resolvedExpr === "sad" ? 0.72 : 1);
     s += `<g transform="${rot}">${ek === "spiral" ? spiralEyes(ex, ey, esp, Sc, eyeColor, t) : eyesSvg(ek, ex, ey, esp, Sc, eyeColor, eyeOpen)}`;
     if (!L.doze) s += sharedFeelingMarks(fe, ex, ey, esp, Sc, eyeColor, resolvedExpr);
-    if (qp && qp.mouth > 0.02)
-      s += `<ellipse cx="${f(ex)}" cy="${f(ey + Sc * 0.2)}" rx="${f(Sc * 0.075 * Math.min(1, qp.mouth * 1.2))}" ry="${f(Sc * 0.11 * qp.mouth)}" fill="${eyeColor}"/>`;
-    else if (!L.doze) s += contextualMouthSvg(resolvedExpr, ex, ey, Sc, eyeColor, t, isCompanionTalking());
     s += "</g>";
+    if (barrelArc > 0.05) {
+      const r1 = Sc * (0.85 + 0.12 * barrelArc);
+      const r2 = Sc * (1.12 + 0.16 * barrelArc);
+      s +=
+        `<circle cx="${f(mx)}" cy="${f(my)}" r="${f(r1)}" fill="none" stroke="var(--comp)" stroke-width="2.2" stroke-dasharray="18 14" stroke-dashoffset="${f(-e * 150)}" opacity="${f(barrelArc * 0.9)}"/>` +
+        `<circle cx="${f(mx)}" cy="${f(my)}" r="${f(r2)}" fill="none" stroke="var(--you)" stroke-width="1.6" stroke-dasharray="12 18" stroke-dashoffset="${f(e * 120)}" opacity="${f(barrelArc * 0.7)}"/>`;
+    }
     if (qp && qp.puff > 0) s += puffSvg(cx + cw / 2 + P.dir * cw * 0.42, cy + ch * 0.62, P.dir, qp.puff, Sc, "var(--ink)", qp.big);
     // Happy: a burst of little squares in both colors.
     const bt = t - burstAt();

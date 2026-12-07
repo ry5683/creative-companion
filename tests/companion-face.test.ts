@@ -36,6 +36,7 @@ describe("the companion's face", () => {
       ["confused", 2.2],
       ["curious", 2.2],
       ["angry", 1.6],
+      ["barrelroll", 1.3],
       ["flag", 3],
       ["wake", 1.9],
     ] as const) {
@@ -46,18 +47,27 @@ describe("the companion's face", () => {
     expect(frame("think", { e: 99 }).ended).toBe(false);
   });
 
-  it("persists mood expressions and contextual mouth when docked at rest", () => {
+  it("persists eyebrow mood expressions without a mouth when docked at rest", () => {
     const rest = frame("rest").svg;
     const happy = frame("rest", { expression: "happy" }).svg;
     const sad = frame("rest", { expression: "sad" }).svg;
     const confused = frame("rest", { expression: "confused" }).svg;
     const curious = frame("rest", { expression: "curious" }).svg;
+    const angry = frame("rest", { expression: "angry" }).svg;
     expect(happy).toContain("<path");
     expect(sad).toContain("<path");
     expect(confused).toContain("<path");
-    expect(curious).toContain("<circle");
+    expect(curious).toContain("<path");
+    expect(angry).toContain("<path");
+    expect(curious).not.toContain("<circle");
     expect(happy).not.toBe(rest);
     expect(sad).not.toBe(happy);
+  });
+
+  it("does a 3D Star Fox barrel roll with deflection arcs", () => {
+    const mid = frame("barrelroll", { e: 0.4 }).svg;
+    expect(mid).toContain("scale(");
+    expect(mid).toContain("stroke-dasharray");
   });
 
   it("smiles and pops the idea with a ring on joy", () => {

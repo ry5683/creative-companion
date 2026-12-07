@@ -14,7 +14,7 @@ import {
   useShownMode,
   type CompanionMode,
 } from "@/lib/companion/store";
-import { feelFor, moodNow, expressionNow, isCompanionTalking, EXPR_EVENT, TALK_EVENT } from "@/lib/companion/mood";
+import { feelFor, moodNow, expressionNow, EXPR_EVENT } from "@/lib/companion/mood";
 import { FEELINGS_EVENT, feelingsNow } from "@/lib/companion/feelings";
 import { SPIRIT_EVENT } from "@/lib/companion/spirit";
 import { pendingCount, subscribeTips } from "@/lib/companion/tips";
@@ -97,7 +97,6 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
       const g = moodNow();
       const fe = feelingsNow();
       const expr = expressionNow();
-      const talking = isCompanionTalking();
       const frame = faceFrame({
         t,
         state: L.state,
@@ -113,7 +112,6 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
         feelings: fe,
         expression: expr,
         mood: g,
-        talking,
       });
       if (frame.ended) {
         L.state = held();
@@ -170,7 +168,6 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
           L.opening != null ||
           Math.abs(moodNow()) > 0.02 ||
           expressionNow() !== "neutral" ||
-          isCompanionTalking() ||
           filter !== "");
       if (moving && !document.hidden) raf = requestAnimationFrame(tick);
     };
@@ -228,13 +225,11 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
     window.addEventListener(SPIRIT_EVENT, onSpirit);
     window.addEventListener(FEELINGS_EVENT, onWake);
     window.addEventListener(EXPR_EVENT, onWake);
-    window.addEventListener(TALK_EVENT, onWake);
     return () => {
       flight.stop();
       window.removeEventListener(SPIRIT_EVENT, onSpirit);
       window.removeEventListener(FEELINGS_EVENT, onWake);
       window.removeEventListener(EXPR_EVENT, onWake);
-      window.removeEventListener(TALK_EVENT, onWake);
       cancelAnimationFrame(raf);
       offReact();
       offTips();

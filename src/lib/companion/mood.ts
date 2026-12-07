@@ -23,7 +23,6 @@ export type ExpressionMood = "neutral" | "happy" | "sad" | "angry" | "confused" 
 
 const EXPR_KEY = "cc-companion-expression";
 export const EXPR_EVENT = "cc-companion-expression";
-export const TALK_EVENT = "cc-companion-talking";
 
 const M = {
   g: 0,
@@ -35,7 +34,6 @@ const M = {
   at: now(),
   expr: "neutral" as ExpressionMood,
   exprUntil: 0,
-  talking: false,
 };
 
 function loadExpression(): { mood: ExpressionMood; until: number } {
@@ -82,18 +80,6 @@ export function expressionNow(): ExpressionMood {
   M.expr = "neutral";
   M.exprUntil = 0;
   return "neutral";
-}
-
-export function setCompanionTalking(talking: boolean): void {
-  if (M.talking === talking) return;
-  M.talking = talking;
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent(TALK_EVENT, { detail: talking }));
-  }
-}
-
-export function isCompanionTalking(): boolean {
-  return M.talking;
 }
 
 /**
