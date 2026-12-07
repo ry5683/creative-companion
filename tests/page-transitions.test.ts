@@ -1,0 +1,74 @@
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/*
+ * Ryan's rule (Dec 7): a new screen never shows until the old one is gone.
+ * Two pages fading through each other looked messy, so every leaving picture
+ * must finish within --vt-out, and every arriving one must wait that long.
+ */
+const css = readFileSync(join(__dirname, "../src/app/globals.css"), "utf8");
+
+/** The declarations of the first rule that lists `selector` (alone or in a group). */
+function rule(selector: string): string {
+  const at = css.indexOf(selector);
+  if (at < 0) throw new Error(`no rule for ${selector}`);
+  const open = css.indexOf("{", at);
+  return css.slice(open + 1, css.indexOf("}", open));
+}
+
+const SCREENS = ["nav-forward", "nav-back", "page-fade", "cc-pane", "cc-swipe-next", "cc-swipe-back"];
+
+describe("page transitions", () => {
+  it("keeps the leave short and named", () => {
+    expect(css).toMatch(/--vt-out:\s*\d+ms/);
+    expect(css).toMatch(/--vt-in:\s*\d+ms/);
+  });
+
+  for (const name of SCREENS) {
+    it(`${name}: the old screen ends hidden within --vt-out`, () => {
+      const old = rule(`::view-transition-old(.${name})`);
+      expect(old).toMatch(/var\(--vt-out\)[^,;]*both cc-vt-out/);
+      expect(old).not.toMatch(/var\(--vt-in\)/);
+    });
+    it(`${name}: the new screen waits for --vt-out before showing`, () => {
+      const fresh = rule(`::view-transition-new(.${name})`);
+      const animations = fresh.slice(fresh.indexOf("animation:")).split(/[,;]/).filter((a) => /cc-vt-/.test(a));
+      expect(animations.length).toBeGreaterThan(0);
+      for (const a of animations) expect(a).toMatch(/var\(--vt-in\) var\(--ease-arrive\) var\(--vt-out\) both/);
+    });
+  }
+
+  it("reduced motion: no slide, and still one screen at a time", () => {
+    const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce) {\n  ::view-transition-group(*)"));
+    expect(reduced).toMatch(/::view-transition-old\(\*\) \{\s*animation: (\d+)ms linear both cc-vt-out/);
+    const out = Number(/::view-transition-old\(\*\) \{\s*animation: (\d+)ms/.exec(reduced)![1]);
+    const delay = Number(/::view-transition-new\(\*\) \{\s*animation: \d+ms linear (\d+)ms/.exec(reduced)![1]);
+    expect(delay).toBeGreaterThanOrEqual(out);
+  });
+
+  it("the voice bar and companion keep their own live layer on top", () => {
+    expect(rule("::view-transition-old(.cc-steady)")).toMatch(/display:\s*none/);
+    const vt = readFileSync(join(__dirname, "../src/components/VoiceContext.tsx"), "utf8");
+    expect(vt).toMatch(/className="cc-voice-dock /);
+  });
+
+  it("every screen is wrapped in PageMotion (except redirects and the landing page)", () => {
+    const app = join(__dirname, "../src/app");
+    const pages: string[] = [];
+    const walk = (dir: string) => {
+      for (const f of readdirSync(dir)) {
+        const p = join(dir, f);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (f === "page.tsx") pages.push(p);
+      }
+    };
+    walk(app);
+    const missing = pages
+      .filter((p) => !/PageMotion/.test(readFileSync(p, "utf8")))
+      .filter((p) => !/redirect\(/.test(readFileSync(p, "utf8")))
+      .map((p) => p.slice(app.length))
+      .filter((p) => p !== "/welcome/page.tsx");
+    expect(missing).toEqual([]);
+  });
+});

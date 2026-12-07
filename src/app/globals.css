@@ -722,77 +722,77 @@ h2 {
 }
 
 /*
- * Moving between screens (React view transitions). Forward slides the new
- * screen in from the right; back slides it in from the left; anything else
- * crossfades. The top bar stays put.
+ * Moving between screens (React view transitions). One rule above all: the
+ * old screen is fully gone before the new one shows, so two pages never sit
+ * on top of each other. The old screen fades (and drifts a little) out in
+ * --vt-out; only then does the new one fade and slide in over --vt-in.
+ * Forward slides the new screen in from the right, back from the left,
+ * anything else just fades. The top bar, the voice bar and the companion
+ * stay put.
  */
+:root {
+  --vt-out: 140ms;
+  --vt-in: 260ms;
+}
 ::view-transition {
   pointer-events: none;
 }
-::view-transition-old(.nav-forward) {
-  --cc-slide: -48px;
+::view-transition-old(.nav-forward),
+::view-transition-old(.nav-back),
+::view-transition-old(.cc-swipe-next),
+::view-transition-old(.cc-swipe-back) {
   animation:
-    160ms var(--ease-leave) both cc-vt-fade reverse,
-    450ms var(--ease-move) both cc-vt-slide reverse;
+    var(--vt-out) var(--ease-leave) both cc-vt-out,
+    var(--vt-out) var(--ease-leave) both cc-vt-slide-out;
+}
+::view-transition-new(.nav-forward),
+::view-transition-new(.nav-back),
+::view-transition-new(.cc-swipe-next),
+::view-transition-new(.cc-swipe-back) {
+  animation:
+    var(--vt-in) var(--ease-arrive) var(--vt-out) both cc-vt-fade,
+    var(--vt-in) var(--ease-arrive) var(--vt-out) both cc-vt-slide;
+}
+::view-transition-old(.nav-forward) {
+  --cc-slide: -16px;
 }
 ::view-transition-new(.nav-forward) {
-  --cc-slide: 48px;
-  animation:
-    260ms var(--ease-arrive) 120ms both cc-vt-fade,
-    450ms var(--ease-move) both cc-vt-slide;
+  --cc-slide: 24px;
 }
 ::view-transition-old(.nav-back) {
-  --cc-slide: 48px;
-  animation:
-    160ms var(--ease-leave) both cc-vt-fade reverse,
-    450ms var(--ease-move) both cc-vt-slide reverse;
+  --cc-slide: 16px;
 }
 ::view-transition-new(.nav-back) {
-  --cc-slide: -48px;
-  animation:
-    260ms var(--ease-arrive) 120ms both cc-vt-fade,
-    450ms var(--ease-move) both cc-vt-slide;
+  --cc-slide: -24px;
 }
 ::view-transition-old(.page-fade) {
-  animation: 200ms var(--ease-leave) both cc-vt-fade reverse;
+  animation: var(--vt-out) var(--ease-leave) both cc-vt-out;
 }
 ::view-transition-new(.page-fade) {
-  animation: 300ms var(--ease-arrive) 80ms both cc-vt-fade;
+  animation: var(--vt-in) var(--ease-arrive) var(--vt-out) both cc-vt-fade;
 }
-/* Switching drafts: the old draft fades out as the new one slides in. */
+/* Switching drafts: the old draft leaves, then the new one rises in. */
 ::view-transition-old(.cc-pane) {
-  animation: 180ms var(--ease-leave) both cc-vt-fade reverse;
+  animation: var(--vt-out) var(--ease-leave) both cc-vt-out;
 }
 ::view-transition-new(.cc-pane) {
   --cc-slide: 14px;
   animation:
-    300ms var(--ease-arrive) 80ms both cc-vt-fade,
-    500ms var(--ease-arrive) both cc-vt-slide;
+    var(--vt-in) var(--ease-arrive) var(--vt-out) both cc-vt-fade,
+    var(--vt-in) var(--ease-arrive) var(--vt-out) both cc-vt-slide;
 }
 /* Post previews: the arrows slide the next platform in from the side it's on. */
-::view-transition-old(.cc-swipe-next),
-::view-transition-old(.cc-swipe-back) {
-  animation:
-    160ms var(--ease-leave) both cc-vt-fade reverse,
-    400ms var(--ease-move) both cc-vt-slide reverse;
-}
-::view-transition-new(.cc-swipe-next),
-::view-transition-new(.cc-swipe-back) {
-  animation:
-    260ms var(--ease-arrive) 100ms both cc-vt-fade,
-    400ms var(--ease-move) both cc-vt-slide;
-}
 ::view-transition-old(.cc-swipe-next) {
-  --cc-slide: -40px;
+  --cc-slide: -16px;
 }
 ::view-transition-new(.cc-swipe-next) {
-  --cc-slide: 40px;
+  --cc-slide: 24px;
 }
 ::view-transition-old(.cc-swipe-back) {
-  --cc-slide: 40px;
+  --cc-slide: 16px;
 }
 ::view-transition-new(.cc-swipe-back) {
-  --cc-slide: -40px;
+  --cc-slide: -24px;
 }
 /* A shoot added to or removed from your list. */
 ::view-transition-old(.cc-item) {
@@ -811,6 +811,39 @@ h2 {
 ::view-transition-new(site-header) {
   animation: none;
 }
+/*
+ * Everything that floats above the page (the voice bar, the companion, his
+ * bubble, the tour's dim and tap ripple) keeps its own live layer during a
+ * page change, so it stays steady and on top instead of being covered by the
+ * leaving page's picture. Browsers without match-element skip this.
+ */
+.cc-voice-dock,
+.cc-lively-overlay,
+.cc-lively-hit,
+.cc-bubble,
+.cc-spot-dim,
+.cc-tour-guide,
+.cc-tap-ripple,
+.cc-tour-dim,
+.cc-born,
+.cc-hello {
+  view-transition-name: match-element;
+  view-transition-class: cc-steady;
+}
+::view-transition-group(.cc-steady) {
+  animation: none !important;
+  z-index: 90;
+}
+::view-transition-old(.cc-steady) {
+  display: none;
+}
+::view-transition-new(.cc-steady) {
+  animation: none !important;
+}
+/* Its frosted glass can't blur a page picture, so it turns nearly solid for the moment instead. */
+:root:active-view-transition .cc-bar {
+  background: color-mix(in srgb, var(--surface-color) 96%, transparent);
+}
 /* Switching light and dark crossfades the whole page. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -822,12 +855,45 @@ h2 {
     opacity: 0;
   }
 }
+/* Leaving: ends fully invisible, and stays that way (fill: both). */
+@keyframes cc-vt-out {
+  to {
+    opacity: 0;
+  }
+}
 @keyframes cc-vt-slide {
   from {
     translate: var(--cc-slide);
   }
   to {
     translate: 0;
+  }
+}
+@keyframes cc-vt-slide-out {
+  to {
+    translate: var(--cc-slide);
+  }
+}
+/*
+ * Reduced motion: nothing slides. The old screen still leaves before the new
+ * one shows, with a short plain fade. The global reduced-motion rule below
+ * can't reach these pseudo-elements, so they get their own.
+ */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) {
+    animation: none !important;
+  }
+  ::view-transition-old(*) {
+    animation: 100ms linear both cc-vt-out !important;
+  }
+  ::view-transition-new(*) {
+    animation: 140ms linear 100ms both cc-vt-fade !important;
+  }
+  ::view-transition-old(site-header) {
+    display: none;
+  }
+  ::view-transition-new(site-header) {
+    animation: none !important;
   }
 }
 
