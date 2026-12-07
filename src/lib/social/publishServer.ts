@@ -19,10 +19,11 @@ import {
   type ScheduledPost,
 } from "./accounts";
 import { featuresOf, readTz } from "./features";
+import { bestHoursByPlatform, readResults, type MeasuredPost, type PostResults } from "./results";
 import { isMockSocial, providerFor } from "./providers";
 import { PlatformError, type Connection, type Tokens } from "./providers/types";
 import { seal, unseal } from "./seal";
-import { publishStore, workerStore, type AccountRecord, type DuePost, type MediaRecord, type NewPost, type Outcome, type PublishStore } from "./store";
+import { publishStore, workerStore, type AccountRecord, type DuePost, type MediaRecord, type NewPost, type Outcome, type PostRecord, type PublishStore } from "./store";
 
 /**
  * Publish for you, on the server: connecting accounts, putting posts on
@@ -193,10 +194,12 @@ export async function connectionFor(platform: Platform, store: PublishStore = pu
 
 /* ---------- The calendar ---------- */
 
-export async function calendar(): Promise<{ posts: ScheduledPost[]; accounts: AccountView[] }> {
+export async function calendar(): Promise<{ posts: ScheduledPost[]; accounts: AccountView[]; bestHours: ReturnType<typeof bestHoursByPlatform> }> {
   const [records, accounts] = await Promise.all([publishStore().posts(), accountViews()]);
   return {
     accounts,
+    // The person's own best hours, once their results say so; "Best time" uses them.
+    bestHours: bestHoursByPlatform(measured(records)),
     posts: records.map((p) => ({
       id: p.id,
       platform: p.platform,
@@ -212,8 +215,40 @@ export async function calendar(): Promise<{ posts: ScheduledPost[]; accounts: Ac
       attempts: p.attempts,
       url: p.url,
       publishedAt: p.publishedAt,
+      results: readResults(p.results),
     })),
   };
+}
+
+/** Published posts that have results, for learning. */
+function measured(records: PostRecord[]): MeasuredPost[] {
+  return records.flatMap((p) => {
+    const results = readResults(p.results);
+    if (p.status !== "published" || !results || !p.publishedAt) return [];
+    return [
+      {
+        id: p.id,
+        platform: p.platform,
+        projectId: p.projectId,
+        projectName: p.projectName,
+        text: p.body,
+        url: p.url,
+        coverPhotoId: p.coverPhotoId,
+        publishedAt: p.publishedAt,
+        features: p.features ?? {},
+        results,
+      },
+    ];
+  });
+}
+
+/** The signed-in person's published posts with results. Never throws: no results is an empty list. */
+export async function measuredPosts(): Promise<MeasuredPost[]> {
+  try {
+    return measured(await publishStore().posts());
+  } catch {
+    return [];
+  }
 }
 
 const MAX_PHOTOS_PER_POST = 10;
@@ -421,6 +456,38 @@ export async function runPublishing(limit = 5): Promise<{ sent: number; failed: 
     if (result.outcome === "published") tally.sent++;
     else if (result.outcome === "retry") tally.retrying++;
     else tally.failed++;
+  }
+  return tally;
+}
+
+/* ---------- Results ---------- */
+
+/**
+ * Reads how published posts did, a day after each went out and again a
+ * week after, across everyone, a few at a time. Called after each
+ * publishing run. A platform that refuses or doesn't answer is skipped
+ * quietly: results are nice to have, never worth an error.
+ */
+export async function collectResults(limit = 10): Promise<{ read: number; skipped: number }> {
+  const worker = workerStore();
+  const due = await worker.claimResultsDue(limit);
+  const tally = { read: 0, skipped: 0 };
+  for (const { post, account, userId } of due) {
+    const provider = providerFor(post.platform);
+    if (!account || account.status !== "ok" || !provider.fetchResults || !CAN[post.platform].results || !post.externalId) {
+      tally.skipped++;
+      continue;
+    }
+    try {
+      const connection = await openConnection(account, (sealed, expiresAt, status) => worker.saveTokens(userId, post.platform, sealed, expiresAt, status));
+      const results: PostResults = await provider.fetchResults(connection, post.externalId);
+      const clean = readResults(results);
+      if (clean) await worker.saveResults(post.id, clean as Record<string, number>);
+      tally.read++;
+    } catch (error) {
+      tally.skipped++;
+      if (!(error instanceof PlatformError)) console.error(`[results] ${post.platform} post ${post.id}: ${(error as Error).message?.slice(0, 200)}`);
+    }
   }
   return tally;
 }

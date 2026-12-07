@@ -55,7 +55,9 @@ Then add each platform's app id and secret as you register it (below).
 
 In the Supabase SQL editor, run
 `supabase/migrations/20261210000000_publishing.sql` (after the plans,
-testers and public site migrations).
+testers and public site migrations), then
+`supabase/migrations/20261211000000_post_results.sql` (learning from
+results).
 
 ## 3. The every-minute job
 
@@ -230,6 +232,40 @@ Each platform is read at most every two minutes while the page is open
 person's own storage (`social/inbox.json`), so it's private to them like
 their shoots. Code: `src/lib/social/inbox.ts` (sorting and rules) and
 `src/lib/social/repliesServer.ts` (reading, drafting, sending).
+
+## Learning from results
+
+After each publishing run, the same job reads how earlier posts did: a day
+after each went out, and once more a week after (`collectResults` in
+`publishServer.ts`, at most 10 posts a run, people on Studio only). The
+numbers are saved with the post (`scheduled_posts.results`) and shown under
+it on the Calendar ("184 likes · 15 comments · 1,656 people reached").
+
+| Platform | What it shares |
+| --- | --- |
+| Instagram | likes, comments, saves, shares, people reached, views (`instagram_business_manage_insights`) |
+| Facebook | reactions, comments, shares (Meta keeps changing Page reach numbers, so those are left out) |
+| Threads | views, likes, replies, reposts and quotes (`threads_manage_insights`) |
+| X | likes, replies, reposts, bookmarks, views (needs the **Basic** tier) |
+| Bluesky | likes, replies, reposts (public, no sign-in needed) |
+| LinkedIn | nothing (partners only) |
+
+`src/lib/social/results.ts` turns them into plain findings once there are
+6 or more measured posts. Each post is compared with the person's usual
+post **on the same platform**, so Instagram and X numbers can be compared
+fairly, and a finding needs at least 3 posts on each side and a 30%
+difference, so one lucky post never becomes advice. What it learns:
+
+- **Best hours** to post, used by "Best time" when scheduling.
+- **What works in the words** (how a post opens, caption length,
+  hashtags), added to the drafts of social posts as gentle tendencies,
+  never over the person's own voice or requests. Clients' voices are left
+  alone.
+- **Findings for the monthly report**, in plain sentences with what to do
+  next.
+
+A platform that refuses or doesn't answer is skipped quietly: results are
+never worth an error.
 
 ## What it never does
 

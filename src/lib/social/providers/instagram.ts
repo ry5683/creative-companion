@@ -1,6 +1,7 @@
 import { GRAPH_VERSION, waitUntilReady } from "./meta";
 import type { Incoming } from "../inbox";
-import { after, call, credentials, expiresIn, expiresWithin, field, form, isoTime, json, need } from "./http";
+import type { PostResults } from "../results";
+import { after, call, count, credentials, defined, expiresIn, expiresWithin, field, form, insightValues, isoTime, json, need } from "./http";
 import { PlatformError, type Connection, type OutgoingPost, type Published, type SocialProvider, type Tokens } from "./types";
 
 /**
@@ -174,5 +175,19 @@ export const instagram: SocialProvider = {
       throw error;
     });
     return { id: field(body, "message_id", NAME), url: null };
+  },
+
+  async fetchResults({ tokens }: Connection, externalId: string): Promise<PostResults> {
+    try {
+      const { body } = await call(NAME, graph(`${externalId}/insights`, { metric: "reach,views,likes,comments,saved,shares", access_token: tokens.access }));
+      const m = insightValues(body);
+      return defined({ likes: m.likes, comments: m.comments, saves: m.saved, shares: m.shares, reach: m.reach, views: m.views });
+    } catch (error) {
+      // Insights can be refused for some posts (or before Meta approves the permission): the plain counts still come through.
+      if (!(error instanceof PlatformError) || error.reconnect || error.retry) throw error;
+      const { body } = await call(NAME, graph(externalId, { fields: "like_count,comments_count", access_token: tokens.access }));
+      const b = (body ?? {}) as Record<string, unknown>;
+      return defined({ likes: count(b.like_count), comments: count(b.comments_count) });
+    }
   },
 };

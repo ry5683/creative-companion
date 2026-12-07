@@ -7,6 +7,7 @@ import { askUpgrade, usePlan } from "@/lib/planClient";
 import { PLANS } from "@/lib/plans";
 import { PLATFORM_NAMES, STATUS_WORDS, type AccountView, type ScheduledPost } from "@/lib/social/accounts";
 import { toLocalInput } from "@/lib/social/bestTime";
+import { RESULT_NAMES, type PostResults } from "@/lib/social/results";
 import { CalendarIcon, OpenIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
 import { BrandMark } from "./platformIcons";
@@ -33,6 +34,14 @@ function dayName(iso: string, now = new Date()): string {
   if (days === 1) return "Tomorrow";
   if (days === -1) return "Yesterday";
   return at.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+}
+
+/** "184 likes · 15 comments · 1,656 people reached": the numbers a platform gave, in words. */
+function resultsLine(r: PostResults): string {
+  return (Object.keys(RESULT_NAMES) as (keyof PostResults)[])
+    .filter((k) => r[k] !== undefined)
+    .map((k) => `${r[k]!.toLocaleString("en-US")} ${r[k] === 1 ? RESULT_NAMES[k].replace(/s$/, "").replace("people", "person") : RESULT_NAMES[k]}`)
+    .join(" · ");
 }
 
 function byDay(posts: ScheduledPost[], at: (p: ScheduledPost) => string): [string, ScheduledPost[]][] {
@@ -136,6 +145,7 @@ export function CalendarView() {
         {p.photos > 0 && <span className="text-[var(--ink-muted)]"> · {p.photos === 1 ? "1 photo" : `${p.photos} photos`}</span>}
       </p>
       {p.status === "failed" && p.error && <p className="m-0 text-[13px] text-red-700">{p.error}</p>}
+      {p.status === "published" && p.results && <p className="m-0 text-[13px] text-[var(--ink-muted)]">{resultsLine(p.results)}</p>}
       {p.status !== "published" && p.status !== "publishing" && (
         <div className="flex flex-wrap items-center gap-1.5">
           {moving?.id === p.id ? (

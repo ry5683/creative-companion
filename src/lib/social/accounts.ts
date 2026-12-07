@@ -10,6 +10,7 @@
  * each one allows the app to do is listed in CAN, in plain words, so the
  * page never offers something the platform won't do.
  */
+import type { PostResults } from "./results";
 import { PLATFORM_RULES, PLATFORMS, type Platform } from "../platforms";
 
 export { PLATFORMS };
@@ -111,6 +112,8 @@ export interface ScheduledPost {
   /** Where to see it once it's out. */
   url: string | null;
   publishedAt: string | null;
+  /** How it did, once the platform has said (a day after it went out, updated after a week). */
+  results?: PostResults | null;
 }
 
 /** Most posts waiting to go out at once, per person. */

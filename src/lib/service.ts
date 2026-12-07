@@ -5,7 +5,8 @@ import { AppError, badRequest } from "./errors";
 import { getProvider, type AIImage, type AIProvider } from "./ai/provider";
 import { activeProfile, buildVoiceSection } from "./brandVoice";
 import { whoseAccountSection } from "./clientVoices";
-import { creatorOf } from "./creators";
+import { DEFAULT_CREATOR_ID, creatorOf } from "./creators";
+import { resultsPromptSection } from "./social/results";
 import { confirmUsedLessons } from "./editLessons";
 import { hasMaterial, isEdited } from "./drafts";
 import {
@@ -303,6 +304,17 @@ export async function writingStyle(
 }
 
 /**
+ * What the person's own published results say works (Studio), for social
+ * posts on their own accounts. A client's voice is left alone: those posts
+ * go out on the client's accounts, not these.
+ */
+export async function withResults(style: string, project: Project, kind: DraftKind): Promise<string> {
+  if (kind !== "carousel" || creatorOf(project) !== DEFAULT_CREATOR_ID) return style;
+  const { measuredPosts } = await import("./social/publishServer");
+  return [style, resultsPromptSection(await measuredPosts())].filter(Boolean).join("\n\n");
+}
+
+/**
  * Writes one draft and saves it. The request carries the shoot's facts, the brand voice, and what was learned about the
  * photographer. Refuses to overwrite edits or approval unless `force` is set, checked again just before saving.
  */
@@ -318,7 +330,7 @@ export async function generateDraft(
   const provider = options.provider ?? (await getProvider());
   const narrative = project.narrative?.text ?? "";
   const { style, voiceSection, preferences } = await writingStyle(project, kind, options.voice);
-  const raw = await requestDraft(project, kind, provider, style);
+  const raw = await requestDraft(project, kind, provider, await withResults(style, project, kind));
 
   const meta = {
     approved: false,

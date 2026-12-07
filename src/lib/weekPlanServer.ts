@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { getProvider, type AIProvider } from "./ai/provider";
 import { badRequest, notFound } from "./errors";
 import { buildContext, buildLabels, SYSTEM_PROMPT } from "./prompts";
-import { loadImages, parseJson, readPhotoLabels, writingStyle } from "./service";
+import { loadImages, parseJson, readPhotoLabels, withResults, writingStyle } from "./service";
 import { getSettings } from "./settings";
 import { getProject, updateProject } from "./store";
 import type { Project, WeekPlan, WeekPost } from "./types";
@@ -98,7 +98,7 @@ export async function makeWeekPlan(projectId: string, startsOn: string, options:
   const channels = weekChannels(project, (await getSettings()).platforms);
   const slots = planSlots(project, channels, startsOn);
   const provider = options.provider ?? (await getProvider());
-  const { style } = await writingStyle(project, "carousel");
+  const style = await withResults((await writingStyle(project, "carousel")).style, project, "carousel");
   const base = buildWeekPrompt(project, slots, startsOn);
   const raw = await provider.complete({
     kind: "week",

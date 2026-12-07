@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { AppError } from "@/lib/errors";
 import { handle } from "@/lib/http";
-import { runPublishing } from "@/lib/social/publishServer";
+import { collectResults, runPublishing } from "@/lib/social/publishServer";
 import { isHosted } from "@/lib/storage";
 
 /**
@@ -21,7 +21,13 @@ function allowed(request: Request): boolean {
 
 async function run(request: Request): Promise<Response> {
   if (!allowed(request)) throw new AppError(401, "NOT_ALLOWED", "Not allowed.");
-  return Response.json(await runPublishing(5), { headers: { "Cache-Control": "no-store" } });
+  const sent = await runPublishing(5);
+  // Then how earlier posts did. Never in the way of posting: a problem here is logged and skipped.
+  const results = await collectResults(10).catch((error: Error) => {
+    console.error(`[results] run failed: ${error.message?.slice(0, 200)}`);
+    return { read: 0, skipped: 0 };
+  });
+  return Response.json({ ...sent, results }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export const POST = handle(run, { signedOut: true });
