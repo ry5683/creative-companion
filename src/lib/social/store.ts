@@ -4,7 +4,7 @@ import { AppError } from "../errors";
 import { publicKey } from "../publicLimits";
 import { LocalStorage, getStorage, isHosted } from "../storage";
 import { SupabaseStorage } from "../supabaseStorage";
-import { MAX_DAYS_AHEAD, MAX_WAITING, type Platform, type ScheduledStatus } from "./accounts";
+import { MAX_DAYS_AHEAD, MAX_WAITING, type Channel, type Platform, type PostMode, type ScheduledStatus } from "./accounts";
 
 /**
  * Where connected accounts and the calendar are kept.
@@ -57,7 +57,8 @@ export interface PostFeatures {
 
 export interface PostRecord {
   id: string;
-  platform: Platform;
+  platform: Channel;
+  mode: PostMode;
   projectId: string;
   projectName: string;
   ref: string;
@@ -74,9 +75,11 @@ export interface PostRecord {
   features: PostFeatures;
   results: Record<string, number> | null;
   resultsAt: string | null;
+  /** When the person was told it's ready (ask and hand posts). */
+  readyAt: string | null;
 }
 
-export type NewPost = Pick<PostRecord, "platform" | "projectId" | "projectName" | "ref" | "body" | "media" | "coverPhotoId" | "publishAt" | "features">;
+export type NewPost = Pick<PostRecord, "platform" | "mode" | "projectId" | "projectName" | "ref" | "body" | "media" | "coverPhotoId" | "publishAt" | "features">;
 
 /** The signed-in person's accounts and calendar. */
 export interface PublishStore {
@@ -91,6 +94,32 @@ export interface PublishStore {
   cancelProject(projectId: string): Promise<void>;
   /** A new time (and optionally new words) for a post that hasn't gone out, or another try for a failed one. */
   move(id: string, at: string, body?: string, media?: MediaRecord[]): Promise<void>;
+  /** New words for a post that hasn't gone out, keeping its time and state. */
+  edit(id: string, body: string): Promise<void>;
+  /** Post it: an ask (or auto) post becomes due now and goes out on the next run. */
+  approve(id: string, body?: string, media?: MediaRecord[]): Promise<void>;
+  /** The person posted a by-hand post themselves. */
+  markPosted(id: string, url: string | null): Promise<void>;
+  /** This device gets notifications. */
+  saveDevice(device: PushDevice): Promise<void>;
+  removeDevice(endpoint: string): Promise<void>;
+}
+
+/** A browser's push address and keys (Web Push). */
+export interface PushDevice {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
+/** A due ask or hand post, now waiting for the person, with who to tell. */
+export interface ReadyPost {
+  post: PostRecord;
+  userId: string | null;
+  /** The person's sign-in email, hosted. */
+  email: string | null;
+  devices: PushDevice[];
+  studio: boolean;
 }
 
 /** One due post, as the publishing run gets it. */
@@ -116,6 +145,10 @@ export interface WorkerStore {
   /** Published posts whose results are due (a day after posting, then a week after), marked as read now. */
   claimResultsDue(limit: number): Promise<DuePost[]>;
   saveResults(id: string, results: Record<string, number>): Promise<void>;
+  /** Due ask and hand posts, moved to "waiting" (once each), with who to tell. */
+  claimReady(limit: number): Promise<ReadyPost[]>;
+  /** A device whose push address stopped working. */
+  forgetDevice(endpoint: string): Promise<void>;
 }
 
 /** When a post's results are read: a day after it went out, and again a week after. */
@@ -158,7 +191,8 @@ function accountFromRow(row: Record<string, unknown>): AccountRecord {
 function postFromRow(row: Record<string, unknown>): PostRecord {
   return {
     id: String(row.id),
-    platform: row.platform as Platform,
+    platform: row.platform as Channel,
+    mode: row.mode === "ask" || row.mode === "hand" ? row.mode : "auto",
     projectId: String(row.project_id ?? ""),
     projectName: String(row.project_name ?? ""),
     ref: String(row.ref ?? "social"),
@@ -175,6 +209,7 @@ function postFromRow(row: Record<string, unknown>): PostRecord {
     features: (row.features as PostFeatures) ?? {},
     results: (row.results as Record<string, number> | null) ?? null,
     resultsAt: text(row.results_at),
+    readyAt: text(row.ready_at),
   };
 }
 
@@ -244,6 +279,7 @@ class HostedStore implements PublishStore {
   async addPosts(posts: NewPost[]): Promise<string[]> {
     const rows = posts.map((p) => ({
       platform: p.platform,
+      mode: p.mode,
       project_id: p.projectId,
       project_name: p.projectName,
       ref: p.ref,
@@ -267,6 +303,26 @@ class HostedStore implements PublishStore {
 
   async move(id: string, at: string, body?: string, media?: MediaRecord[]): Promise<void> {
     await this.rpc("move_scheduled_post", { p_id: id, p_at: at, p_body: body ?? null, p_media: media ?? null });
+  }
+
+  async edit(id: string, body: string): Promise<void> {
+    await this.rpc("edit_scheduled_post", { p_id: id, p_body: body });
+  }
+
+  async approve(id: string, body?: string, media?: MediaRecord[]): Promise<void> {
+    await this.rpc("approve_scheduled_post", { p_id: id, p_body: body ?? null, p_media: media ?? null });
+  }
+
+  async markPosted(id: string, url: string | null): Promise<void> {
+    await this.rpc("mark_posted_by_hand", { p_id: id, p_url: url });
+  }
+
+  async saveDevice(device: PushDevice): Promise<void> {
+    await this.rpc("save_push_subscription", { p_endpoint: device.endpoint, p_p256dh: device.p256dh, p_auth: device.auth });
+  }
+
+  async removeDevice(endpoint: string): Promise<void> {
+    await this.rpc("remove_push_subscription", { p_endpoint: endpoint });
   }
 
 }
@@ -316,15 +372,42 @@ class HostedWorker implements WorkerStore {
     await this.rpc("save_post_results", { p_id: id, p_results: results });
   }
 
+  async claimReady(limit: number): Promise<ReadyPost[]> {
+    const data = await this.rpc("claim_ready_posts", { p_limit: limit });
+    type Item = { post: Record<string, unknown>; studio: boolean; email: unknown; devices: unknown };
+    return (Array.isArray(data) ? (data as Item[]) : []).map((item) => ({
+      post: postFromRow(item.post),
+      userId: String(item.post.user_id),
+      email: typeof item.email === "string" ? item.email : null,
+      devices: readDevices(item.devices),
+      studio: item.studio === true,
+    }));
+  }
+
+  async forgetDevice(endpoint: string): Promise<void> {
+    await this.rpc("forget_push_subscription", { p_endpoint: endpoint });
+  }
+
   async saveTokens(userId: string | null, platform: Platform, sealed: string | null, expiresAt: string | null, status: "ok" | "reconnect" | null): Promise<void> {
     await this.rpc("server_save_social_tokens", { p_user: userId, p_platform: platform, p_tokens: sealed, p_expires_at: expiresAt, p_status: status });
   }
 }
 
+/** Devices as the database returns them, keeping only well-formed ones. */
+function readDevices(value: unknown): PushDevice[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((d: Record<string, unknown>) =>
+    typeof d?.endpoint === "string" && typeof d.p256dh === "string" && typeof d.auth === "string" ? [{ endpoint: d.endpoint, p256dh: d.p256dh, auth: d.auth }] : [],
+  );
+}
+
 /* ---------- Local ---------- */
 
 const FILE = "social/publishing.json";
-type LocalData = { accounts: AccountRecord[]; posts: PostRecord[] };
+type LocalData = { accounts: AccountRecord[]; posts: PostRecord[]; devices: PushDevice[] };
+
+/** Statuses a post can still be changed in. */
+const OPEN: ScheduledStatus[] = ["scheduled", "waiting", "failed"];
 
 /** Local writes are queued one after another, so two requests can't overwrite each other's change. */
 let queue: Promise<unknown> = Promise.resolve();
@@ -334,7 +417,9 @@ class LocalStore implements PublishStore {
 
   private async read(): Promise<LocalData> {
     const data = await this.storage.readJson<LocalData>(FILE);
-    return { accounts: data?.accounts ?? [], posts: data?.posts ?? [] };
+    // Posts saved before modes existed went out on their own.
+    const posts = (data?.posts ?? []).map((p) => ({ ...p, mode: p.mode ?? "auto", readyAt: p.readyAt ?? null }));
+    return { accounts: data?.accounts ?? [], posts, devices: data?.devices ?? [] };
   }
 
   private change<T>(work: (data: LocalData) => T): Promise<T> {
@@ -383,13 +468,13 @@ class LocalStore implements PublishStore {
 
   async addPosts(posts: NewPost[]) {
     return this.change((d) => {
-      const waiting = d.posts.filter((p) => p.status === "scheduled" || p.status === "publishing").length;
+      const waiting = d.posts.filter((p) => p.status === "scheduled" || p.status === "waiting" || p.status === "publishing").length;
       if (waiting + posts.length > MAX_WAITING) throw refusal("schedule_posts", { message: "cc_schedule_limit" });
       const ids: string[] = [];
       for (const p of posts) {
         const id = randomUUID();
         ids.push(id);
-        d.posts.push({ ...p, id, status: "scheduled", attempts: 0, error: null, externalId: null, url: null, publishedAt: null, results: null, resultsAt: null });
+        d.posts.push({ ...p, id, status: "scheduled", attempts: 0, error: null, externalId: null, url: null, publishedAt: null, results: null, resultsAt: null, readyAt: null });
       }
       return ids;
     });
@@ -398,13 +483,13 @@ class LocalStore implements PublishStore {
   async cancel(id: string) {
     await this.change((d) => {
       const p = d.posts.find((x) => x.id === id);
-      if (p && (p.status === "scheduled" || p.status === "failed")) p.status = "canceled";
+      if (p && OPEN.includes(p.status)) p.status = "canceled";
     });
   }
 
   async cancelProject(projectId: string) {
     await this.change((d) => {
-      for (const p of d.posts) if (p.projectId === projectId && (p.status === "scheduled" || p.status === "failed")) p.status = "canceled";
+      for (const p of d.posts) if (p.projectId === projectId && OPEN.includes(p.status)) p.status = "canceled";
     });
   }
 
@@ -412,7 +497,51 @@ class LocalStore implements PublishStore {
     await this.change((d) => {
       const p = d.posts.find((x) => x.id === id);
       if (!p || p.status === "published" || p.status === "publishing") return;
-      Object.assign(p, { publishAt: at, status: "scheduled", attempts: 0, error: null, ...(body !== undefined ? { body } : {}), ...(media ? { media } : {}) });
+      Object.assign(p, { publishAt: at, status: "scheduled", attempts: 0, error: null, readyAt: null, ...(body !== undefined ? { body } : {}), ...(media ? { media } : {}) });
+    });
+  }
+
+  async edit(id: string, body: string) {
+    await this.change((d) => {
+      const p = d.posts.find((x) => x.id === id);
+      if (p && OPEN.includes(p.status)) p.body = body;
+    });
+  }
+
+  async approve(id: string, body?: string, media?: MediaRecord[]) {
+    await this.change((d) => {
+      const p = d.posts.find((x) => x.id === id);
+      if (!p || p.mode === "hand" || !OPEN.includes(p.status)) return;
+      Object.assign(p, { mode: "auto", status: "scheduled", publishAt: new Date().toISOString(), attempts: 0, error: null, ...(body !== undefined ? { body } : {}), ...(media ? { media } : {}) });
+    });
+  }
+
+  async markPosted(id: string, url: string | null) {
+    await this.change((d) => {
+      const p = d.posts.find((x) => x.id === id);
+      if (!p || p.mode !== "hand" || !OPEN.includes(p.status)) return;
+      Object.assign(p, { status: "published", publishedAt: new Date().toISOString(), error: null, url: url?.startsWith("https://") ? url.slice(0, 1000) : null });
+    });
+  }
+
+  async saveDevice(device: PushDevice) {
+    await this.change((d) => {
+      d.devices = [device, ...d.devices.filter((x) => x.endpoint !== device.endpoint)].slice(0, 20);
+    });
+  }
+
+  async removeDevice(endpoint: string) {
+    await this.change((d) => {
+      d.devices = d.devices.filter((x) => x.endpoint !== endpoint);
+    });
+  }
+
+  async claimReady(limit: number): Promise<ReadyPost[]> {
+    return this.change((d) => {
+      const now = Date.now();
+      const due = d.posts.filter((p) => p.status === "scheduled" && p.mode !== "auto" && Date.parse(p.publishAt) <= now).slice(0, limit);
+      for (const p of due) Object.assign(p, { status: "waiting", readyAt: new Date(now).toISOString() });
+      return due.map((post) => ({ post: { ...post }, userId: null, email: null, devices: [...d.devices], studio: true }));
     });
   }
 
@@ -426,7 +555,7 @@ class LocalStore implements PublishStore {
           p.error = "This may or may not have gone out. Check the platform, then try again here if it isn't there.";
         }
       }
-      const due = d.posts.filter((p) => p.status === "scheduled" && Date.parse(p.publishAt) <= now).slice(0, limit);
+      const due = d.posts.filter((p) => p.status === "scheduled" && p.mode === "auto" && Date.parse(p.publishAt) <= now).slice(0, limit);
       for (const p of due) {
         p.status = "publishing";
         p.attempts++;
@@ -483,6 +612,8 @@ export function workerStore(): WorkerStore {
       saveTokens: (_user, platform, sealed, expiresAt, status) => local.saveTokens(platform, sealed, expiresAt, status),
       claimResultsDue: (limit) => local.claimResultsDue(limit),
       saveResults: (id, results) => local.saveResults(id, results),
+      claimReady: (limit) => local.claimReady(limit),
+      forgetDevice: (endpoint) => local.removeDevice(endpoint),
     };
   }
   const key = publicKey();

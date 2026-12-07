@@ -21,8 +21,9 @@ every platform connects at once and "posts" without reaching anyone.
 | Sealing sign-ins before they're stored (AES-256-GCM) | `src/lib/social/seal.ts` |
 | Where accounts and the calendar are kept | `src/lib/social/store.ts`, `supabase/migrations/20261210000000_publishing.sql` |
 | Connecting, scheduling, sending what's due | `src/lib/social/publishServer.ts` |
-| Routes | `/api/social` (accounts), `/api/social/connect/<platform>`, `/api/social/callback/<platform>`, `/api/schedule`, `/api/publish/run` |
-| Screens | Settings, Connected accounts (`ConnectedAccounts.tsx`); "Post it for me" under an approved post (`SchedulePost.tsx`); the Calendar (`CalendarView.tsx`) |
+| Telling people a post is ready (notification and email) | `src/lib/social/notify.ts`, `public/sw.js`, `src/lib/pushClient.ts` |
+| Routes | `/api/social` (accounts), `/api/social/connect/<platform>`, `/api/social/callback/<platform>`, `/api/schedule`, `/api/schedule/week`, `/api/schedule/<id>` (move, edit, Post it, I posted it), `/api/schedule/<id>/photos/<n>`, `/api/schedule/waiting`, `/api/push`, `/api/publish/run` |
+| Screens | Settings, Connected accounts (`ConnectedAccounts.tsx`); "Post it for me" under an approved post (`SchedulePost.tsx`); the week planner on a shoot (`WeekPlanner.tsx`); the Calendar (`CalendarView.tsx`, `ReadyPostCard.tsx`) |
 
 When someone schedules a post, their browser crops each photo exactly as
 previewed, shrinks it to 2048 px and under 1 MB (Bluesky's limit; every
@@ -57,7 +58,8 @@ In the Supabase SQL editor, run
 `supabase/migrations/20261210000000_publishing.sql` (after the plans,
 testers and public site migrations), then
 `supabase/migrations/20261211000000_post_results.sql` (learning from
-results).
+results), then `supabase/migrations/20261213000000_approve_to_post.sql`
+(posts that ask first, posts by hand, notifications).
 
 ## 3. The every-minute job
 
@@ -240,6 +242,60 @@ says "Not available yet".
 3. Schedule another one five minutes ahead and leave the page. It should
    go out on time (that proves the every-minute job).
 
+## Ask first, by hand, and notifications
+
+A post on the calendar goes out in one of three ways (`scheduled_posts.mode`):
+
+| Mode | When its time comes |
+| --- | --- |
+| `auto` | It goes out on its own (as above). |
+| `ask` | It waits ("Ready for you" at the top of the Calendar) and the person gets a notification and an email with a preview. It goes out when they press **Post it**, with any last changes to the words. |
+| `hand` | For TikTok, the blog, or an account that isn't connected. The person gets the same notification and email, and the Calendar has the photos (save or share them; on phones the share sheet can send them straight into the app), the words to copy, a link to the platform, and **I posted it**. |
+
+The week planner (on a shoot) puts its posts on the Calendar with
+**Put my week on the calendar**: ask first by default, or "Post on its
+own". "Post it for me" under an approved post has an **Ask me first**
+box too. Planning the week again (or removing it) takes its old posts
+off the Calendar.
+
+The every-minute job does this too: `claim_ready_posts()` moves due ask
+and hand posts to "waiting" once each, and `runReady()` in
+`publishServer.ts` tells their people (`src/lib/social/notify.ts`). A post
+that waits is never sent unless the person presses Post it; if nobody
+does, it stays waiting on the Calendar (and a line on Home).
+
+### Notifications (Web Push)
+
+Notifications go to each device where the person pressed **Notify me
+here** (on the Calendar, in Settings under Connected accounts, or after
+putting a week on the calendar). They work in Chrome, Edge, Firefox and
+Safari on computers, Chrome on Android, and on iPhone and iPad only in
+the app added to the Home Screen (iOS 16.4 or later); the page says so
+there. The preview's photo shows where the system supports it (Chrome
+on Android and computers); iPhone shows the words.
+
+Set these in Vercel once:
+
+```
+npx web-push generate-vapid-keys
+```
+
+| Name | Value |
+| --- | --- |
+| `CC_PUSH_PUBLIC_KEY` | the **Public Key** it prints |
+| `CC_PUSH_PRIVATE_KEY` | the **Private Key** it prints. Never change the pair once people have turned notifications on, or they'll have to turn them on again |
+| `CC_PUSH_SUBJECT` | optional: `mailto:` and an address the push services can reach you at. Defaults to `mailto:<CC_FOUNDER_EMAIL>` |
+
+Without them, notifications are simply not offered, and the email still
+goes out.
+
+### The email
+
+The "ready" email uses the same Resend setup as feedback emails
+(`RESEND_API_KEY`, `CC_EMAIL_FROM`; see `docs/deployment.md`) and goes to
+the person's sign-in address. It shows the first photo, the words, and a
+button that opens the post on the Calendar.
+
 ## Replies in your voice
 
 Studio's **Replies** page (`/replies`, in the account menu, and a line on
@@ -304,6 +360,7 @@ never worth an error.
 
 - Post anything that wasn't approved, or anything to an account that
   wasn't connected by its owner.
+- Post a post that asks first before the person presses Post it.
 - Keep a platform's sign-in unsealed, or show it to the browser.
 - Resend a post it isn't sure about.
 - Send a reply nobody pressed Send on.

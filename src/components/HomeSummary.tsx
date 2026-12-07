@@ -68,6 +68,8 @@ export function HomeSummary() {
   const [posted, setPosted] = useState<number | null>(null);
   const approved = useApproved();
   const [replies, setReplies] = useState<{ waiting: number; leads: number } | null>(null);
+  /** Planned posts whose time came, waiting for the person (Calendar's "Ready for you"). */
+  const [readyPosts, setReadyPosts] = useState<{ waiting: number; first: string | null } | null>(null);
 
   useEffect(() => {
     api<{ projects: ProjectSummary[] }>("/api/projects")
@@ -92,6 +94,9 @@ export function HomeSummary() {
     api<{ waiting: number; leads: number }>("/api/replies/waiting")
       .then(setReplies)
       .catch(() => setReplies(null));
+    api<{ waiting: number; first: string | null }>("/api/schedule/waiting")
+      .then(setReadyPosts)
+      .catch(() => setReadyPosts(null));
   }, []);
 
   const ready = projects?.filter((p) => p.stage === "drafts") ?? [];
@@ -131,6 +136,18 @@ export function HomeSummary() {
                   ? `Nothing to check yet. ${toStart.name} is waiting for its posts to be written.`
                   : "You're all caught up. New shoots show up here when you export from Lightroom or Resolve."}
           </p>
+          {readyPosts && readyPosts.waiting > 0 && (
+            <p className="-mt-2 mb-[18px] text-[14.5px]">
+              <Link
+                href={readyPosts.waiting === 1 && readyPosts.first ? `/calendar?ready=${readyPosts.first}#ready` : "/calendar#ready"}
+                transitionTypes={FORWARD}
+                className="font-semibold text-[var(--ink)] underline underline-offset-2"
+              >
+                {readyPosts.waiting === 1 ? "A planned post is ready for you" : `${readyPosts.waiting} planned posts are ready for you`}
+              </Link>
+              .
+            </p>
+          )}
           {replies && replies.waiting > 0 && (
             <p className="-mt-2 mb-[18px] text-[14.5px]">
               <Link href="/replies" transitionTypes={FORWARD} className="font-semibold text-[var(--ink)] underline underline-offset-2">

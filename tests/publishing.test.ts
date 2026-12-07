@@ -9,8 +9,14 @@ import { mockPosted } from "@/lib/social/providers";
 import { PlatformError } from "@/lib/social/providers/types";
 import {
   accountViews,
+  approvePost,
   calendar,
   cancelPost,
+  editPost,
+  markPostedByHand,
+  postPhoto,
+  runReady,
+  scheduleWeek,
   connectWithPassword,
   disconnect,
   finishConnect,
@@ -25,7 +31,10 @@ import { seal, unseal } from "@/lib/social/seal";
 import type { DuePost, PostRecord } from "@/lib/social/store";
 import { deleteProjectCompletely } from "@/lib/deletion";
 import { getStorage } from "@/lib/storage";
-import { createProject } from "@/lib/store";
+import { createProject, updateProject } from "@/lib/store";
+import { removeWeekPlan } from "@/lib/weekPlanServer";
+import { readyEmail, readyMessage, notifyReady } from "@/lib/social/notify";
+import webpush from "web-push";
 import { PHOTO_BYTES, useTempDataDir } from "./helpers";
 
 describe("what can be posted, and when", () => {
@@ -203,6 +212,148 @@ describe("publish for you, end to end (stand-in platforms)", () => {
     await schedule(base);
     await deleteProjectCompletely(project.id);
     expect((await calendar()).posts.map((p) => p.status)).toEqual(["canceled", "canceled"]);
+  });
+
+  /** A shoot with a week plan: Instagram (connected), TikTok and Threads (not connected), at the times given. */
+  async function plannedWeek(times: string[]) {
+    const project = await createProject("Harbor elopement");
+    const at = (iso: string) => {
+      const d = new Date(iso);
+      return { day: 0, time: `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` };
+    };
+    await updateProject(project.id, (p) => {
+      p.weekPlan = {
+        startsOn: "2026-12-08",
+        generatedAt: "",
+        provider: "mock",
+        posts: [
+          { id: "w1", ...at(times[0]), channel: "instagram", angle: "First look", caption: "Fog on the harbor #elopement", photoIds: [] },
+          { id: "w2", ...at(times[1]), channel: "tiktok", angle: "Behind the scenes", caption: "How we got this shot", photoIds: [] },
+          { id: "w3", ...at(times[2]), channel: "threads", angle: "A story", caption: "They wrote their own vows", photoIds: [] },
+        ],
+      };
+    });
+    return project;
+  }
+
+  it("puts a week on the calendar: connected accounts ask first, the rest are by hand, past posts are left out", async () => {
+    await connected();
+    const project = await plannedWeek([inAnHour(), inAnHour(), inAnHour()]);
+    const key = await photo(project.id);
+    const past = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    const result = await scheduleWeek({
+      projectId: project.id,
+      ask: true,
+      tz: 480,
+      posts: [
+        { weekPostId: "w1", at: inAnHour(), photos: [{ key }] },
+        { weekPostId: "w2", at: inAnHour(), photos: [{ key }] },
+        { weekPostId: "w3", at: past, photos: [] },
+        { weekPostId: "not-in-plan", at: inAnHour(), photos: [] },
+      ],
+    });
+    expect(result.skipped).toBe(1);
+    expect(result.posts.map((p) => [p.platform, p.mode, p.ref, p.status])).toEqual([
+      ["instagram", "ask", "week:w1", "scheduled"],
+      ["tiktok", "hand", "week:w2", "scheduled"],
+    ]);
+    // Planned again: the old ones come off, the new ones go on.
+    const again = await scheduleWeek({ projectId: project.id, ask: false, tz: 480, posts: [{ weekPostId: "w1", at: inAnHour(), photos: [{ key }] }] });
+    expect(again.posts.filter((p) => p.status !== "canceled").map((p) => [p.platform, p.mode])).toEqual([["instagram", "auto"]]);
+    await removeWeekPlan(project.id);
+    expect((await calendar()).posts.every((p) => p.status === "canceled")).toBe(true);
+    await expect(scheduleWeek({ projectId: project.id, ask: true, tz: 0, posts: [] })).rejects.toThrow(/Plan the week first/);
+  });
+
+  it("when the time comes, waits for the person and tells them; Post it sends it, a by-hand post is marked posted", async () => {
+    await connected();
+    const project = await plannedWeek([inAnHour(), inAnHour(), inAnHour()]);
+    const key = await photo(project.id);
+    const { posts } = await scheduleWeek({
+      projectId: project.id,
+      ask: true,
+      tz: 0,
+      posts: [
+        { weekPostId: "w1", at: inAnHour(), photos: [{ key }] },
+        { weekPostId: "w2", at: inAnHour(), photos: [{ key }] },
+      ],
+    });
+    const [ask, hand] = posts;
+    // Not due yet; then due.
+    expect(await runReady()).toEqual({ ready: 0, people: 0 });
+    const { movePost: move } = await import("@/lib/social/publishServer");
+    await move(ask.id, new Date(Date.now() + 60_000).toISOString());
+    await move(hand.id, new Date(Date.now() + 60_000).toISOString());
+    vi.useFakeTimers({ now: Date.now() + 120_000, toFake: ["Date"] });
+    try {
+      expect(await runPublishing()).toEqual({ sent: 0, failed: 0, retrying: 0 });
+      expect((await runReady()).ready).toBe(2);
+      expect((await runReady()).ready).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+    let now = (await calendar()).posts;
+    expect(now.map((p) => p.status)).toEqual(["waiting", "waiting"]);
+    expect(mockPosted).toEqual([]);
+
+    // Changing the words keeps it waiting; the photo can be previewed and downloaded.
+    await editPost(ask.id, "Fog on the harbor, edited");
+    expect((await calendar()).posts[0]).toMatchObject({ status: "waiting", text: "Fog on the harbor, edited" });
+    const preview = await postPhoto(ask.id, 0, false);
+    expect(preview.headers.get("content-type")).toBe("image/jpeg");
+    expect((await postPhoto(hand.id, 0, true)).headers.get("content-disposition")).toMatch(/attachment; filename="Harbor elopement - TikTok 1.jpg"/);
+    await expect(postPhoto(ask.id, 5, false)).rejects.toThrow(/isn't part of this post/);
+
+    await expect(approvePost(hand.id)).rejects.toThrow(/can't be posted to by the app/);
+    await expect(markPostedByHand(ask.id)).rejects.toThrow(/goes out by itself/);
+    await approvePost(ask.id, "Fog on the harbor, final");
+    expect(mockPosted).toEqual([{ platform: "instagram", text: "Fog on the harbor, final", photos: 1 }]);
+    await markPostedByHand(hand.id, "https://www.tiktok.com/@wren/video/1");
+    now = (await calendar()).posts;
+    expect(now.map((p) => [p.platform, p.status])).toEqual([
+      ["instagram", "published"],
+      ["tiktok", "published"],
+    ]);
+    expect(now[1].url).toBe("https://www.tiktok.com/@wren/video/1");
+  });
+
+  it("says what's ready in a notification and an email, and forgets devices that stopped taking them", async () => {
+    const post = { id: "p1", platform: "instagram" as const, mode: "ask" as const, body: "Fog <b>rolled</b> in", projectName: "Fog & light", media: [{ url: "https://cdn.test/1.jpg" }] };
+    const hand = { ...post, id: "p2", platform: "tiktok" as const, mode: "hand" as const, media: [] };
+    expect(readyMessage([post])).toMatchObject({ title: "Ready to post on Instagram", path: "/calendar?ready=p1#ready", image: "https://cdn.test/1.jpg" });
+    expect(readyMessage([hand]).title).toBe("Time to post on TikTok");
+    expect(readyMessage([post, hand])).toMatchObject({ title: "2 posts are ready for you", body: "For Instagram and TikTok. Tap to see them and post.", path: "/calendar#ready" });
+    const email = readyEmail([post, hand], "https://creative-companion.app");
+    expect(email.html).toContain("Fog &lt;b&gt;rolled&lt;/b&gt; in");
+    expect(email.html).toContain('src="https://cdn.test/1.jpg"');
+    expect(email.html).toContain("https://creative-companion.app/calendar#ready");
+    expect(email.text).toContain("TikTok (post it yourself):");
+
+    vi.stubEnv("CC_PUSH_PUBLIC_KEY", "BOr6v2vQ2Xo1y9kq8Qyq3c0f0b6J0Q2b3XjVt8a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6");
+    vi.stubEnv("CC_PUSH_PRIVATE_KEY", "private");
+    vi.stubEnv("CC_SITE_URL", "https://creative-companion.app");
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("CC_EMAIL_FROM", "Creative Companion <app@creative-companion.app>");
+    const sendSpy = vi.spyOn(webpush, "sendNotification").mockImplementation(async (sub) => {
+      if (sub.endpoint.includes("gone")) throw Object.assign(new Error("Gone"), { statusCode: 410 });
+      return { statusCode: 201, body: "", headers: {} };
+    });
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+    const forgotten: string[] = [];
+    const record = { ...post, projectId: "x", ref: "week:w1", coverPhotoId: null, publishAt: "2026-12-08T19:00:00Z", status: "waiting" as const } as unknown as PostRecord;
+    const devices = [
+      { endpoint: "https://push.test/ok", p256dh: "k", auth: "a" },
+      { endpoint: "https://push.test/gone", p256dh: "k", auth: "a" },
+    ];
+    const tally = await notifyReady([{ post: record, userId: "u1", email: "ana@example.com", devices, studio: true }], {
+      forgetDevice: async (endpoint) => void forgotten.push(endpoint),
+    });
+    expect(tally).toEqual({ people: 1, pushes: 1, emails: 1 });
+    expect(forgotten).toEqual(["https://push.test/gone"]);
+    expect(JSON.parse(String(sendSpy.mock.calls[0][1]))).toMatchObject({ title: "Ready to post on Instagram", url: "/calendar?ready=p1#ready" });
+    expect(JSON.parse(String(fetchSpy.mock.calls[0][1]?.body))).toMatchObject({ to: ["ana@example.com"], subject: "Ready to post on Instagram" });
+    sendSpy.mockRestore();
+    fetchSpy.mockRestore();
   });
 
   it("says plainly why a post didn't go out, and retries only what might work later", async () => {

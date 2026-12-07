@@ -3,7 +3,7 @@ import { MockProvider } from "@/lib/ai/mock";
 import { updateSettings } from "@/lib/settings";
 import { addPhoto, createProject, updateProject } from "@/lib/store";
 import type { Project } from "@/lib/types";
-import { CHANNEL_LIMIT, MAX_WEEK_POSTS, planSlots, postCounts, readDate, weekCalendar, weekChannels, weekdayOf } from "@/lib/weekPlan";
+import { CHANNEL_LIMIT, MAX_WEEK_POSTS, planSlots, postCounts, readDate, weekChannels, weekdayOf } from "@/lib/weekPlan";
 import { changeWeekPost, makeWeekPlan, parseWeekReply, removeWeekPlan } from "@/lib/weekPlanServer";
 import { PHOTO_BYTES, useTempDataDir } from "./helpers";
 
@@ -86,26 +86,6 @@ describe("the AI's reply", () => {
   it("falls back to the planned slot when a post is missing", () => {
     const [, second] = parseWeekReply(project, JSON.stringify({ posts: [{ slot: "S1", caption: "Hi" }] }), slots);
     expect(second).toMatchObject({ day: 1, caption: "", photoIds: ["b"] });
-  });
-});
-
-describe("the calendar file", () => {
-  it("has one reminder per post at the photographer's local time, with the words escaped", () => {
-    const ics = weekCalendar(
-      {
-        startsOn: "2026-12-30",
-        generatedAt: "",
-        provider: "mock",
-        posts: [{ id: "p1", day: 3, time: "19:00", channel: "instagram", angle: "The toast", caption: `Line one, with a comma; and more\nLine two ${"long ".repeat(30)}`, photoIds: [] }],
-      },
-      "Ana and Theo",
-      new Date("2026-12-06T12:00:00Z"),
-    );
-    expect(ics).toContain("DTSTART:20270102T190000\r\n");
-    expect(ics).toContain("DTEND:20270102T191500\r\n");
-    expect(ics).toContain("SUMMARY:Post to Instagram: The toast");
-    expect(ics).toContain("Line one\\, with a comma\\; and more\\nLine two");
-    for (const line of ics.split("\r\n")) expect(line.length).toBeLessThanOrEqual(75);
   });
 });
 

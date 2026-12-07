@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { api, jsonRequest, resizeImage, sendDirect } from "@/lib/client";
+import { api, jsonRequest, sendDirect } from "@/lib/client";
 import { companionReact, companionSay } from "@/lib/companion/store";
 import { askUpgrade, usePlan } from "@/lib/planClient";
 import { PLANS } from "@/lib/plans";
 import { mediaProblems } from "@/lib/platforms";
-import { framedFiles } from "@/lib/shareToApp";
+import { preparePhotos } from "@/lib/postPhotos";
 import { API_MAX_PHOTOS, PLATFORM_NAMES, STATUS_WORDS, textProblem, type AccountView, type Platform, type ScheduledPost } from "@/lib/social/accounts";
 import { nextGoodTime, toLocalInput, whenWords } from "@/lib/social/bestTime";
 import type { PhotoFocus } from "@/lib/types";
+import { ChannelMark } from "./ChannelMark";
 import { CalendarIcon } from "./icons";
 import { BrandMark } from "./platformIcons";
 import { Button, Hint } from "./ui";
@@ -22,29 +23,6 @@ import { Button, Hint } from "./ui";
  * for every platform, and uploaded once. Shows what's already scheduled
  * for this post.
  */
-
-/** Bluesky takes images up to 1 MB; every other platform takes more, so one size fits all. */
-const MAX_BYTES = 950_000;
-
-/** Crops each photo as previewed, then shrinks it to 2048 px and under 1 MB. */
-async function preparePhotos(photos: { url: string; focus?: PhotoFocus }[], ratio: number | null): Promise<Blob[]> {
-  const framed = await framedFiles(photos, ratio);
-  const out: Blob[] = [];
-  for (const file of framed) {
-    let blob: Blob = file;
-    for (const [edge, quality] of [
-      [2048, 0.86],
-      [2048, 0.75],
-      [1600, 0.75],
-      [1280, 0.7],
-    ] as const) {
-      blob = await resizeImage(file, edge, quality);
-      if (blob.size <= MAX_BYTES) break;
-    }
-    out.push(blob);
-  }
-  return out;
-}
 
 export function SchedulePost({
   projectId,
@@ -68,6 +46,8 @@ export function SchedulePost({
   const [picked, setPicked] = useState<Platform[] | null>(null);
   const [mode, setMode] = useState<"best" | "now" | "pick">("best");
   const [when, setWhen] = useState("");
+  /** Tell me when it's time, with a preview, and post once I say so. */
+  const [askFirst, setAskFirst] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -137,13 +117,28 @@ export function SchedulePost({
       const texts = Object.fromEntries(chosen.map((p) => [p, captionFor(p)]));
       const r = await api<{ posts: ScheduledPost[]; accounts: AccountView[] }>(
         "/api/schedule",
-        jsonRequest("POST", { projectId, ref: "social", platforms: chosen, at, texts, photos: targets.map((t) => ({ key: t.key })), tz: new Date().getTimezoneOffset() }),
+        jsonRequest("POST", {
+          projectId,
+          ref: "social",
+          platforms: chosen,
+          at,
+          texts,
+          photos: targets.map((t) => ({ key: t.key })),
+          tz: new Date().getTimezoneOffset(),
+          mode: askFirst && mode !== "now" ? "ask" : "auto",
+        }),
       );
       setAccounts(r.accounts);
       setMine(r.posts.filter((p) => p.projectId === projectId && p.ref === "social" && p.status !== "canceled"));
       const names = chosen.map((p) => PLATFORM_NAMES[p]);
       const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
-      setDone(mode === "now" ? `Sending to ${list} now.` : `Scheduled for ${whenWords(at)} on ${list}.`);
+      setDone(
+        mode === "now"
+          ? `Sending to ${list} now.`
+          : askFirst
+            ? `Planned for ${whenWords(at)} on ${list}. I'll check with you then.`
+            : `Scheduled for ${whenWords(at)} on ${list}.`,
+      );
       companionReact("joy");
       companionSay(mode === "now" ? "Off it goes." : "It's on the calendar. I'll post it then.", 2400);
     } catch (cause) {
@@ -166,7 +161,7 @@ export function SchedulePost({
         <ul className="m-0 grid list-none gap-1 p-0 text-[13px]">
           {mine.map((p) => (
             <li key={p.id} className="flex items-center gap-2">
-              <BrandMark brand={p.platform} className="h-3.5 w-3.5" />
+              <ChannelMark channel={p.platform} className="h-3.5 w-3.5" />
               <span className={p.status === "failed" ? "text-red-700" : "text-stone-700"}>
                 {STATUS_WORDS[p.status]} {p.status === "published" && p.publishedAt ? whenWords(p.publishedAt) : whenWords(p.publishAt)}
               </span>
@@ -240,6 +235,12 @@ export function SchedulePost({
               />
             )}
           </div>
+          {mode !== "now" && (
+            <label className="flex items-start gap-2 text-[13.5px] text-stone-700">
+              <input type="checkbox" className="mt-1" checked={askFirst} onChange={(e) => setAskFirst(e.target.checked)} />
+              <span>Ask me first. When it&apos;s time, you get a notification and an email with a preview, and it goes out once you press Post it.</span>
+            </label>
+          )}
           {mode === "best" && (
             <p className="m-0 text-[12.5px] text-[var(--ink-muted)]">
               {learnedHours?.length ? "Picked from how your own posts have done." : "A usual good hour for these platforms. Once your posts have results, it picks from yours."}

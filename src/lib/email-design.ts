@@ -86,6 +86,8 @@ export type EmailBlock =
   | { kind: "button"; label: string; href: string }
   | { kind: "code"; label: string; code: string }
   | { kind: "panel"; html: string }
+  /** A picture across the card, such as the first photo of a post. `src` must be an https link; `alt` is escaped here. */
+  | { kind: "image"; src: string; alt: string }
   | { kind: "fallback"; href: string };
 
 export interface EmailContent {
@@ -115,6 +117,11 @@ const block = (b: EmailBlock): string => {
       return (
         `<tr><td style="padding:0 0 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate">` +
         `<tr><td class="cc-ground cc-line cc-ink" bgcolor="${L.ground}" style="background:${L.ground};border:1px solid ${L.line};border-radius:14px;padding:14px 16px;font:14.5px/1.5 ${SANS};color:${L.ink}">${b.html}</td></tr></table></td></tr>`
+      );
+    case "image":
+      return (
+        `<tr><td style="padding:0 0 18px"><img src="${escapeHtml(b.src)}" width="376" alt="${escapeHtml(b.alt)}" ` +
+        `style="display:block;width:100%;max-width:376px;height:auto;border:0;border-radius:14px;outline:none;text-decoration:none"></td></tr>`
       );
     case "code":
       return (

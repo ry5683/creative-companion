@@ -5,19 +5,25 @@ import { useEffect, useState } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import { askUpgrade, usePlan } from "@/lib/planClient";
 import { PLANS } from "@/lib/plans";
-import { PLATFORM_NAMES, STATUS_WORDS, type AccountView, type ScheduledPost } from "@/lib/social/accounts";
+import { CHANNEL_LABELS, PLATFORM_NAMES, STATUS_WORDS, type AccountView, type ScheduledPost } from "@/lib/social/accounts";
 import { toLocalInput } from "@/lib/social/bestTime";
 import { RESULT_NAMES, type PostResults } from "@/lib/social/results";
+import { ChannelMark } from "./ChannelMark";
 import { CalendarIcon, OpenIcon } from "./icons";
+import { NotifyToggle } from "./NotifyToggle";
 import { FORWARD } from "./PageMotion";
 import { BrandMark } from "./platformIcons";
+import { ReadyPostCard } from "./ReadyPostCard";
 import { Button } from "./ui";
 
 /**
  * The calendar (/calendar, Studio): what's going out and what went out,
- * as a list by day. Anything that didn't go out sits at the top with the
- * reason in plain words and a way to fix it. Every post can be moved,
- * sent now or taken off before it goes.
+ * as a list by day. Posts whose time came and that wait for the person
+ * sit at the top ("Ready for you"): ones that ask first, with a preview and
+ * Post it, and ones to post by hand, with their photos and words. A
+ * notification opens the page on that post (?ready=<id>). Anything that
+ * didn't go out comes next, with the reason in plain words and a way to
+ * fix it. Every post can be moved, sent now or taken off before it goes.
  */
 
 type Loaded = { posts: ScheduledPost[]; accounts: AccountView[]; at: number };
@@ -53,6 +59,11 @@ function byDay(posts: ScheduledPost[], at: (p: ScheduledPost) => string): [strin
   return [...groups];
 }
 
+/** A new time to offer for a post: its own time, or an hour from now if that's sooner. */
+function laterThan(p: ScheduledPost): string {
+  return toLocalInput(new Date(Math.max(Date.parse(p.publishAt), Date.now() + 3_600_000)));
+}
+
 export function CalendarView() {
   const plan = usePlan();
   const locked = !!plan && !PLANS[plan.plan].features.has("autoPublish");
@@ -60,13 +71,26 @@ export function CalendarView() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [moving, setMoving] = useState<{ id: string; when: string } | null>(null);
+  /** The post a notification opened the page on. */
+  const [focusId, setFocusId] = useState<string | null>(null);
+
+  const loadedOnce = loaded !== null;
+  useEffect(() => {
+    if (!focusId || !loadedOnce) return;
+    document.getElementById(`ready-${focusId}`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [focusId, loadedOnce]);
 
   useEffect(() => {
     if (!plan || locked) return;
     let alive = true;
     const load = () =>
       api<Omit<Loaded, "at">>("/api/schedule")
-        .then((r) => alive && setLoaded(stamp(r)))
+        .then((r) => {
+          if (!alive) return;
+          setLoaded(stamp(r));
+          // A notification opens the page on its post: /calendar?ready=<id>.
+          setFocusId(new URLSearchParams(window.location.search).get("ready"));
+        })
         .catch((cause) => alive && setError((cause as Error).message));
     void load();
     // Posts change state on their own as they go out.
@@ -120,6 +144,7 @@ export function CalendarView() {
   }
 
   const posts = loaded?.posts ?? [];
+  const ready = posts.filter((p) => p.status === "waiting");
   const needsYou = posts.filter((p) => p.status === "failed");
   const ahead = posts.filter((p) => p.status === "scheduled" || p.status === "publishing");
   const since = (loaded?.at ?? 0) - 30 * 86_400_000;
@@ -128,14 +153,37 @@ export function CalendarView() {
     .sort((a, b) => (b.publishedAt ?? b.publishAt).localeCompare(a.publishedAt ?? a.publishAt));
   const connected = (loaded?.accounts ?? []).filter((a) => a.connected);
 
+  const moveControls = (p: ScheduledPost) =>
+    moving?.id === p.id && (
+      <div className="flex flex-wrap items-center gap-1.5">
+        <input
+          type="datetime-local"
+          value={moving.when}
+          min={toLocalInput(new Date())}
+          onChange={(e) => setMoving({ id: p.id, when: e.target.value })}
+          aria-label="New day and time"
+          className="min-h-9 rounded-[10px] border border-[var(--field-edge)] bg-[var(--ground)] px-2 text-[14px] text-[var(--ink)]"
+        />
+        <Button variant="quiet" onClick={() => setMoving(null)}>
+          Cancel
+        </Button>
+        <Button variant="primary" disabled={busy === p.id || !moving.when} onClick={() => void act(p.id, jsonRequest("PATCH", { at: new Date(moving.when).toISOString() }))}>
+          Save time
+        </Button>
+      </div>
+    );
+
+  const moveLater = (p: ScheduledPost) => setMoving({ id: p.id, when: laterThan(p) });
+
   const row = (p: ScheduledPost, when: string) => (
     <li key={p.id} className="grid gap-1.5 border-t border-[var(--line)] py-3 first:border-t-0">
       <div className="flex flex-wrap items-center gap-2 text-[13.5px]">
-        <BrandMark brand={p.platform} className="h-4 w-4" />
+        <ChannelMark channel={p.platform} className="h-4 w-4" />
         <span className="font-semibold text-[var(--ink)]">
-          {new Date(when).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} · {PLATFORM_NAMES[p.platform]}
+          {new Date(when).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} · {CHANNEL_LABELS[p.platform]}
         </span>
         <span className={`cc-mono !text-[11px] ${p.status === "failed" ? "!text-red-700" : ""}`}>{STATUS_WORDS[p.status]}</span>
+        {p.status === "scheduled" && p.mode !== "auto" && <span className="cc-mono !text-[11px]">{p.mode === "ask" ? "Asks you first" : "You post it"}</span>}
         <Link href={`/projects/${p.projectId}`} transitionTypes={FORWARD} className="ml-auto truncate text-[13px] text-[var(--ink-muted)] underline-offset-2 hover:underline">
           {p.projectName}
         </Link>
@@ -146,35 +194,21 @@ export function CalendarView() {
       </p>
       {p.status === "failed" && p.error && <p className="m-0 text-[13px] text-red-700">{p.error}</p>}
       {p.status === "published" && p.results && <p className="m-0 text-[13px] text-[var(--ink-muted)]">{resultsLine(p.results)}</p>}
-      {p.status !== "published" && p.status !== "publishing" && (
+      {p.status !== "published" && p.status !== "publishing" && p.status !== "canceled" && (
         <div className="flex flex-wrap items-center gap-1.5">
           {moving?.id === p.id ? (
-            <>
-              <input
-                type="datetime-local"
-                value={moving.when}
-                min={toLocalInput(new Date())}
-                onChange={(e) => setMoving({ id: p.id, when: e.target.value })}
-                aria-label="New day and time"
-                className="min-h-9 rounded-[10px] border border-[var(--field-edge)] bg-[var(--ground)] px-2 text-[14px] text-[var(--ink)]"
-              />
-              <Button variant="quiet" onClick={() => setMoving(null)}>
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                disabled={busy === p.id || !moving.when}
-                onClick={() => void act(p.id, jsonRequest("PATCH", { at: new Date(moving.when).toISOString() }))}
-              >
-                Save time
-              </Button>
-            </>
+            moveControls(p)
           ) : (
             <>
-              <Button disabled={busy === p.id} onClick={() => void act(p.id, jsonRequest("PATCH", { at: "now" }))}>
-                {p.status === "failed" ? "Try again now" : "Post now"}
-              </Button>
-              <Button variant="quiet" disabled={busy === p.id} onClick={() => setMoving({ id: p.id, when: toLocalInput(new Date(Math.max(Date.parse(p.publishAt), Date.now() + 3_600_000))) })}>
+              {p.mode !== "hand" && (
+                <Button
+                  disabled={busy === p.id}
+                  onClick={() => void act(p.id, jsonRequest("PATCH", p.mode === "ask" ? { action: "approve" } : { at: "now" }))}
+                >
+                  {p.status === "failed" ? "Try again now" : "Post now"}
+                </Button>
+              )}
+              <Button variant="quiet" disabled={busy === p.id} onClick={() => moveLater(p)}>
                 Change time
               </Button>
               <Button variant="quiet" disabled={busy === p.id} onClick={() => void act(p.id, { method: "DELETE" })}>
@@ -186,7 +220,7 @@ export function CalendarView() {
       )}
       {p.url && (
         <a href={p.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] text-[var(--ink-muted)] underline-offset-2 hover:underline">
-          See it on {PLATFORM_NAMES[p.platform]} <OpenIcon className="h-3.5 w-3.5" />
+          See it on {CHANNEL_LABELS[p.platform]} <OpenIcon className="h-3.5 w-3.5" />
         </a>
       )}
     </li>
@@ -235,6 +269,29 @@ export function CalendarView() {
       )}
       {!loaded && !error && <p className="cc-sub">Opening the calendar…</p>}
 
+      {ready.length > 0 && (
+        <section id="ready" className="cc-card scroll-mt-20" aria-labelledby="ready-title">
+          <h2 id="ready-title">{ready.length === 1 ? "1 post is ready for you" : `${ready.length} posts are ready for you`}</h2>
+          <div className="grid gap-3">
+            {ready.map((p) => (
+              <div key={p.id} className="grid gap-2">
+                <ReadyPostCard
+                  post={p}
+                  busy={busy === p.id}
+                  highlighted={focusId === p.id}
+                  onPost={(text) => void act(p.id, jsonRequest("PATCH", { action: "approve", text }))}
+                  onPosted={() => void act(p.id, jsonRequest("PATCH", { action: "posted" }))}
+                  onSkip={() => void act(p.id, { method: "DELETE" })}
+                  onMove={() => moveLater(p)}
+                />
+                {moveControls(p)}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {loaded && <NotifyToggle />}
+
       {needsYou.length > 0 && (
         <section className="cc-card !border-red-200">
           <h2>
@@ -253,7 +310,8 @@ export function CalendarView() {
             days(ahead, (p) => p.publishAt)
           ) : (
             <p className="m-0 text-sm text-stone-600">
-              Nothing scheduled. Approve a post on a shoot, then press <b>Schedule</b> under its preview.
+              Nothing scheduled. Approve a post on a shoot and press <b>Schedule</b> under its preview, or plan a week of posts on a shoot and put
+              it on the calendar.
             </p>
           )}
         </section>

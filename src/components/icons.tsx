@@ -442,3 +442,22 @@ export function ResultsIcon({ className = "h-4 w-4" }: IconProps) {
     </svg>
   );
 }
+
+/** Notifications: a bell. */
+export function BellIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.75H5l1.5-1.75Z" />
+      <path d="M10 20.5a2.1 2.1 0 0 0 4 0" />
+    </svg>
+  );
+}
+
+/** Download: an arrow into a tray. */
+export function DownloadIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M12 4v11M7.5 10.75 12 15.25l4.5-4.5M4.5 16.5v2A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-2" />
+    </svg>
+  );
+}
