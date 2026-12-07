@@ -12,7 +12,7 @@ import type { Connection, OutgoingPost, Published, SocialProvider, Tokens } from
 const NAME = "Threads";
 const app = () => credentials("THREADS_APP_ID", "THREADS_APP_SECRET");
 const api = (path: string, params: Record<string, string> = {}) =>
-  `https://graph.threads.net/v1.0/${path}${Object.keys(params).length ? `?${new URLSearchParams(params)}` : ""}`;
+  `https://graph.threads.com/v1.0/${path}${Object.keys(params).length ? `?${new URLSearchParams(params)}` : ""}`;
 
 export const THREADS_SCOPES = ["threads_basic", "threads_content_publish", "threads_read_replies", "threads_manage_replies", "threads_manage_insights"];
 
@@ -23,19 +23,19 @@ export const threads: SocialProvider = {
   authorizeUrl({ state, redirectUri }) {
     const { id } = need(app(), NAME);
     const query = new URLSearchParams({ client_id: id, redirect_uri: redirectUri, scope: THREADS_SCOPES.join(","), response_type: "code", state });
-    return `https://threads.net/oauth/authorize?${query}`;
+    return `https://threads.com/oauth/authorize?${query}`;
   },
 
   async finishConnect({ code, redirectUri }) {
     const { id, secret } = need(app(), NAME);
     const short = await call(
       NAME,
-      "https://graph.threads.net/oauth/access_token",
+      "https://graph.threads.com/oauth/access_token",
       form({ client_id: id, client_secret: secret, grant_type: "authorization_code", redirect_uri: redirectUri, code }),
     );
     const long = await call(
       NAME,
-      `https://graph.threads.net/access_token?${new URLSearchParams({ grant_type: "th_exchange_token", client_secret: secret, access_token: field(short.body, "access_token", NAME) })}`,
+      `https://graph.threads.com/access_token?${new URLSearchParams({ grant_type: "th_exchange_token", client_secret: secret, access_token: field(short.body, "access_token", NAME) })}`,
     );
     const tokens: Tokens = { access: field(long.body, "access_token", NAME), expiresAt: expiresIn((long.body as Record<string, unknown>).expires_in) };
     const me = await call(NAME, api("me", { fields: "id,username,name", access_token: tokens.access }));
@@ -48,7 +48,7 @@ export const threads: SocialProvider = {
     if (!expiresWithin(tokens.expiresAt, 10)) return null;
     const { body } = await call(
       NAME,
-      `https://graph.threads.net/refresh_access_token?${new URLSearchParams({ grant_type: "th_refresh_token", access_token: tokens.access })}`,
+      `https://graph.threads.com/refresh_access_token?${new URLSearchParams({ grant_type: "th_refresh_token", access_token: tokens.access })}`,
     );
     return { access: field(body, "access_token", NAME), expiresAt: expiresIn((body as Record<string, unknown>).expires_in) };
   },

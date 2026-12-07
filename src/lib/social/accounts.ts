@@ -58,7 +58,6 @@ export const CAN: Record<Platform, PlatformAbilities> = {
     comments: true,
     messages: false,
     results: true,
-    note: "X charges for reading replies and results, so those work only when the app's X plan includes them.",
   },
   linkedin: {
     publish: true,
