@@ -4,6 +4,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { companionReact, prefersReducedMotion, useShownMode } from "@/lib/companion/store";
 import { closeTips, findSpot, openTip, spotlight, useTips } from "@/lib/companion/tips";
+import { DIM_PAD, dimPath } from "@/lib/companion/dim";
 
 /**
  * Mounted once for the whole app. Puts what the companion noticed on screen
@@ -19,6 +20,10 @@ const subscribeNothing = () => () => {};
  *   is about. It lives in the page itself (absolutely placed in the
  *   document), so it scrolls with what it marks at any speed, and follows
  *   it if the layout moves.
+ * - The dim: whenever a spot is lit, everything else on screen dims, so
+ *   it's obvious where he's looking (tips, the tour, the voice agent's
+ *   taps). It never takes clicks: you can keep working under it. The first,
+ *   fully guided tour has its own dim that does (Walkthrough.tsx).
  * - Calm and Quiet: something new plays the flag in the bar (Quiet shows a
  *   red dot instead), lights the spot for a few seconds, and leaves the
  *   rest to the in-page card.
@@ -29,6 +34,7 @@ export function CompanionTips() {
   const tips = useTips();
   const open = openTip(tips);
   const box = useRef<HTMLDivElement>(null);
+  const dim = useRef<HTMLDivElement>(null);
 
   // Calm and Quiet: the flag, a moment of spotlight, then the card has it.
   const openKey = open?.key ?? null;
@@ -51,8 +57,10 @@ export function CompanionTips() {
   useEffect(() => {
     const o = box.current;
     if (!o) return;
+    const d = dim.current;
     if (!target) {
       o.removeAttribute("data-on");
+      d?.removeAttribute("data-on");
       document.querySelectorAll("[data-tip-mark][data-hot]").forEach((m) => m.removeAttribute("data-hot"));
       return;
     }
@@ -60,6 +68,8 @@ export function CompanionTips() {
     let raf = 0;
     let lit: Element | null = null;
     let was = o.dataset.sel;
+    /** The dim's hole as last cut, so it's only cut again when the spot moves. */
+    let cut = "";
     const place = () => {
       raf = 0;
       const live = Date.now() < until;
@@ -67,6 +77,7 @@ export function CompanionTips() {
       if (lit && lit !== el) lit.removeAttribute("data-hot");
       if (!el) {
         o.removeAttribute("data-on");
+        d?.removeAttribute("data-on");
         o.dataset.sel = "";
         // Gone for a moment (a draft being rewritten): keep looking while it's lit.
         if (live) raf = requestAnimationFrame(place);
@@ -80,7 +91,11 @@ export function CompanionTips() {
       if (was !== target && o.hasAttribute("data-on") && !still) {
         // Moving from one spot to the next: it glides over.
         o.setAttribute("data-glide", "");
-        setTimeout(() => o.removeAttribute("data-glide"), 320);
+        d?.setAttribute("data-glide", "");
+        setTimeout(() => {
+          o.removeAttribute("data-glide");
+          d?.removeAttribute("data-glide");
+        }, 320);
       }
       was = o.dataset.sel = target;
       o.style.transform = `translate(${(r.left + scrollX - pad).toFixed(1)}px,${(r.top + scrollY - pad).toFixed(1)}px)`;
@@ -88,6 +103,12 @@ export function CompanionTips() {
       o.style.height = `${(r.height + pad * 2).toFixed(1)}px`;
       o.style.borderRadius = mark ? "9px" : "20px";
       o.setAttribute("data-on", "");
+      if (d) {
+        const hole = { x: r.left - DIM_PAD, y: r.top - DIM_PAD, w: r.width + DIM_PAD * 2, h: r.height + DIM_PAD * 2 };
+        const path = dimPath(innerWidth, innerHeight, hole);
+        if (path !== cut) d.style.clipPath = cut = path;
+        d.setAttribute("data-on", "");
+      }
       // Layout can move under it (a card opening, fonts loading), so it keeps checking.
       raf = requestAnimationFrame(place);
     };
@@ -95,9 +116,16 @@ export function CompanionTips() {
     return () => {
       cancelAnimationFrame(raf);
       lit?.removeAttribute("data-hot");
+      d?.removeAttribute("data-on");
     };
   }, [target, until]);
 
   if (!mounted) return null;
-  return createPortal(<div ref={box} aria-hidden className="cc-spot" />, document.body);
+  return createPortal(
+    <>
+      <div ref={dim} aria-hidden className="cc-spot-dim" />
+      <div ref={box} aria-hidden className="cc-spot" />
+    </>,
+    document.body,
+  );
 }

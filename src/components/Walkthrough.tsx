@@ -6,9 +6,11 @@ import { createPortal } from "react-dom";
 import { api } from "@/lib/client";
 import { companionName, useLook } from "@/lib/look";
 import { companionReact, companionSay, prefersReducedMotion, useShownMode } from "@/lib/companion/store";
-import { findSpot as spotOf, setTips, showTip, spotlight, type Tip, type TipAction } from "@/lib/companion/tips";
+import { findSpot as spotOf, setTips, showTip, type Tip, type TipAction } from "@/lib/companion/tips";
+import { TAP_PRESS_S, TAP_S, companionTap, onCompanionTap, tapReach, tapSquash, tapVector } from "@/lib/companion/tap";
 import { TOUR, TOUR_MENU_EVENT, pathOf, pickShoot, placeGuide, scrollFor, type TourSpot } from "@/lib/companion/tour";
 import { CompanionMark } from "./icons";
+import { dimPath } from "@/lib/companion/dim";
 import type { ProjectSummary } from "@/lib/types";
 import { isPublicPage } from "@/lib/publicPages";
 
@@ -20,6 +22,11 @@ import { isPublicPage } from "@/lib/publicPages";
  * in Calm and Quiet a small copy of him hovers beside the spot with the
  * bubble. A glowing outline marks the spot in every mode. You only press
  * Next, Back or End tour. The script is in lib/companion/tour.ts.
+ *
+ * When getting to a page takes a tap, he does it the way you would, in four
+ * beats you can follow: he floats over beside the button, it lights up (he
+ * says what he'll tap), he reaches over and presses it (a ripple shows the
+ * press), and only then does the page or menu open.
  *
  * Two ways it runs:
  * - Fully guided, the first time: everything but the spot is dimmed, and
@@ -123,6 +130,32 @@ function nameOf(el: HTMLElement): string {
 /** Marks what the tour is about to tap, so the spotlight and the dim's hole can find it. */
 const TAP = "[data-cc-tour-tap]";
 
+/** He has floated over beside the spot and his bubble with `title` is showing (Lively's bubble, or the Calm and Quiet guide). */
+function landed(title: string): true | null {
+  for (const el of document.querySelectorAll(".cc-bubble-title")) {
+    if (el.textContent !== title) continue;
+    if (el.closest(".cc-bubble[data-on]") || el.closest(".cc-tour-guide[data-landed]")) return true;
+  }
+  return null;
+}
+
+/** A ripple where he pressed, and the button pressing in under him, so the tap reads even at a glance. */
+function pressMark(el: HTMLElement): void {
+  const r = el.getBoundingClientRect();
+  const dot = document.createElement("div");
+  dot.className = "cc-tap-ripple";
+  dot.setAttribute("aria-hidden", "true");
+  dot.style.left = `${(r.left + r.width / 2).toFixed(1)}px`;
+  dot.style.top = `${(r.top + r.height / 2).toFixed(1)}px`;
+  document.body.append(dot);
+  setTimeout(() => dot.remove(), 900);
+  el.setAttribute("data-cc-tour-pressed", "");
+  setTimeout(() => el.removeAttribute("data-cc-tour-pressed"), 260);
+}
+
+/** Where the Calm and Quiet guide was last, so it floats on from there to the next spot (it starts at the bar). */
+let guideAt: { x: number; y: number; cx: number; cy: number } | null = null;
+
 /** Waits for the page address on the client, so pages around it still render ahead of time. */
 export function Walkthrough() {
   return (
@@ -165,6 +198,9 @@ function Tour() {
   const [dimmed, setDimmed] = useState(false);
   /** The spot the dim's hole follows; kept while moving so the hole glides on. */
   const [hole, setHole] = useState<string | null>(null);
+  /** What he says beside a button he's about to tap, on the way to a stop. */
+  const [tapping, setTapping] = useState<Tip | null>(null);
+  const taps = useRef(0);
   useEffect(() => {
     pathRef.current = path;
     shownRef.current = shown;
@@ -179,12 +215,19 @@ function Tour() {
     document.documentElement.removeAttribute("data-touring");
     dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: false }));
     setShowing(null);
+    setTapping(null);
     setDimmed(false);
     setHole(null);
+    guideAt = null;
+    document.querySelectorAll(TAP).forEach((e) => e.removeAttribute("data-cc-tour-tap"));
     if (said) companionSay(said, 3200);
   }, []);
 
-  /** Points at `el`, says `line`, and waits a moment so you can see what's about to be tapped. */
+  /**
+   * Shows what he's about to tap: the button lights up, he floats over
+   * beside it and says `line`, and it waits a moment so you can read it.
+   * False when the tour moved on meanwhile.
+   */
   const showTap = useCallback(async (el: HTMLElement, line: string, mine: number) => {
     document.querySelectorAll(TAP).forEach((e) => e.removeAttribute("data-cc-tour-tap"));
     el.setAttribute("data-cc-tour-tap", "");
@@ -194,10 +237,28 @@ function Tour() {
     }
     if (run.current !== mine) return false;
     setHole(TAP);
-    spotlight(TAP, 1600);
-    companionSay(line, 1800);
-    await wait(prefersReducedMotion() ? 700 : 1300);
+    // A tip about the button: it lights up in every mode, and he floats over beside it.
+    setTapping({ id: `tour-tap-${++taps.current}`, title: line, at: TAP, actions: [], only: true, stay: true });
+    await until(() => landed(line), 3500);
+    if (run.current !== mine) return false;
+    // A beat to read it before he presses.
+    await wait(prefersReducedMotion() ? 600 : 850);
     return run.current === mine;
+  }, []);
+
+  /** He presses `el` (tap.ts): the ripple at the moment he touches it, then `then` opens what it opens. */
+  const press = useCallback(async (el: HTMLElement, mine: number, then: () => void) => {
+    companionTap(TAP);
+    await wait(TAP_PRESS_S * 1000);
+    if (run.current !== mine) return false;
+    pressMark(el);
+    // He's back where he hovered, and then it opens: the press comes first, so you see why it opened.
+    await wait((TAP_S - TAP_PRESS_S) * 1000);
+    if (run.current !== mine) return false;
+    el.removeAttribute("data-cc-tour-tap");
+    setTapping(null);
+    then();
+    return true;
   }, []);
 
   /**
@@ -211,8 +272,8 @@ function Tour() {
       if (!link) {
         const menuButton = document.querySelector<HTMLElement>('[data-guide="account"] button');
         if (!menuButton || !onScreen(menuButton)) return false;
-        if (!(await showTap(menuButton, "This one lives in your account menu. Opening it…", mine))) return false;
-        dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: true }));
+        if (!(await showTap(menuButton, "This one lives in your account menu. Tapping your account to open the menu.", mine))) return false;
+        if (!(await press(menuButton, mine, () => dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: true }))))) return false;
         link = await until(() => {
           const menu = document.querySelector('[data-guide="account"] [role=menu]');
           return menu ? linkTo(target, menu) : null;
@@ -222,13 +283,14 @@ function Tour() {
           return false;
         }
       }
-      if (!(await showTap(link, `Tap ${nameOf(link)} to get there.`, mine))) return false;
-      link.removeAttribute("data-cc-tour-tap");
-      link.click();
-      dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: false }));
-      return true;
+      if (!(await showTap(link, `Tapping ${nameOf(link)} to get there.`, mine))) return false;
+      const chosen = link;
+      return press(chosen, mine, () => {
+        chosen.click();
+        dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: false }));
+      });
     },
-    [showTap],
+    [showTap, press],
   );
 
   /** Opens stop `index`: its page, scrolled to its spot. `step` is the way to go when a stop has nothing to show. */
@@ -239,6 +301,7 @@ function Tour() {
       // While touring, the page can scroll far enough to bring its last things up clear of his bubble.
       document.documentElement.setAttribute("data-touring", guidedRef.current ? "guided" : "semi");
       setShowing(null);
+      setTapping(null);
       for (let i = index; i >= 0 && i < TOUR.length; i += step) {
         const stop = TOUR[i];
         at.current = i;
@@ -250,6 +313,7 @@ function Tour() {
         // He taps through the app to get there, the way you would, so you learn the path.
         if (pathRef.current !== target && !(await tapThrough(target, mine))) {
           if (run.current !== mine) return;
+          setTapping(null);
           router.push(target);
         }
         if (run.current !== mine) return;
@@ -373,10 +437,12 @@ function Tour() {
   // The stop is the open tip in every mode, so nothing else he noticed
   // pops up over it, and the spotlight sits on its spot. Lively says it in
   // his speech bubble beside him; in Calm and Quiet the bar's bubble below does.
+  // On the way to a stop, the button he's about to tap is the open tip instead.
+  const said = useMemo(() => stop ?? (tapping ? { tip: tapping, lead: undefined } : null), [stop, tapping]);
   useEffect(() => {
-    if (stop) showTip(SOURCE, stop.tip, stop.lead);
+    if (said) showTip(SOURCE, said.tip, said.lead);
     else setTips(SOURCE, []);
-  }, [stop]);
+  }, [said]);
 
   useEffect(() => () => document.documentElement.removeAttribute("data-touring"), []);
 
@@ -405,7 +471,8 @@ function Tour() {
         return (
           button.getBoundingClientRect().width > 0 &&
           card?.querySelector(".cc-bubble-title")?.textContent === title &&
-          (!bubble || bubble.hasAttribute("data-on"))
+          (!bubble || bubble.hasAttribute("data-on")) &&
+          !button.closest(".cc-tour-guide:not([data-landed])")
         );
       }) ?? null;
     void until(forward, 6000).then((button) => {
@@ -420,7 +487,7 @@ function Tour() {
   return (
     <>
       {dimmed && <TourDim at={hole} />}
-      {stop && shown !== null && shown !== "lively" && <SpotGuide who={who} tip={stop.tip} lead={stop.lead} quiet={shown === "quiet"} />}
+      {said && shown !== null && shown !== "lively" && <SpotGuide who={who} tip={said.tip} lead={said.lead} quiet={shown === "quiet"} />}
     </>
   );
 }
@@ -467,18 +534,10 @@ function TourDim({ at }: { at: string | null }) {
         now = w < 2 ? null : { x: now.x + (now.w - w) / 2, y: now.y + (now.h - h) / 2, w, h };
       }
       if (now === goal) last = el ?? null;
-      const W = innerWidth;
-      const H = innerHeight;
-      let path = `M0 0H${W}V${H}H0Z`;
-      if (now) {
-        const { x, y, w, h } = now;
-        const rad = Math.min(20, w / 2, h / 2);
-        const f = (n: number) => n.toFixed(1);
-        path += `M${f(x + rad)} ${f(y)}H${f(x + w - rad)}A${f(rad)} ${f(rad)} 0 0 1 ${f(x + w)} ${f(y + rad)}V${f(y + h - rad)}A${f(rad)} ${f(rad)} 0 0 1 ${f(x + w - rad)} ${f(y + h)}H${f(x + rad)}A${f(rad)} ${f(rad)} 0 0 1 ${f(x)} ${f(y + h - rad)}V${f(y + rad)}A${f(rad)} ${f(rad)} 0 0 1 ${f(x + rad)} ${f(y)}Z`;
-      }
+      const path = dimPath(innerWidth, innerHeight, now);
       if (path !== drawn && veil.current) {
         drawn = path;
-        veil.current.style.clipPath = `path(evenodd, "${path}")`;
+        veil.current.style.clipPath = path;
       }
     };
     frame();
@@ -490,21 +549,42 @@ function TourDim({ at }: { at: string | null }) {
 /** The size of his small copy that hovers beside the spot in Calm and Quiet. */
 const GUIDE_MARK = 44;
 
+/** Where his small copy starts the first time: on his mark in the bar, so he visibly floats out from home. */
+function barMark(): { x: number; y: number } | null {
+  const home = [...document.querySelectorAll("[data-companion-home]")].find(onScreen);
+  const r = home?.getBoundingClientRect();
+  return r ? { x: r.left + r.width / 2 - GUIDE_MARK / 2, y: r.top + r.height / 2 - GUIDE_MARK / 2 } : null;
+}
+
 /**
- * Calm and Quiet: a small copy of him hovers right beside the spot, leaning
- * toward the spot, with his tour bubble just past him. It follows the spot as
- * the page scrolls, and sits in the middle for a stop that only talks.
+ * Calm and Quiet: a small copy of him floats over and hovers right beside
+ * the spot, leaning toward the spot, with his tour bubble just past him
+ * (the bubble shows once he's there). It follows the spot as the page
+ * scrolls, and sits in the middle for a stop that only talks. When the tour
+ * taps something, he reaches over and presses it (tap.ts).
  */
 function SpotGuide({ who, tip, lead, quiet }: { who: string; tip: Tip; lead?: string; quiet: boolean }) {
+  const guide = useRef<HTMLDivElement>(null);
   const mark = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
+  /** When his tap started (performance.now() ms), while he's tapping. */
+  const tapAt = useRef<number | null>(null);
+  useEffect(() => onCompanionTap(() => void (tapAt.current = performance.now())), []);
   useEffect(() => {
     let raf = 0;
+    let last = performance.now();
+    const still = prefersReducedMotion();
+    guide.current?.removeAttribute("data-landed");
+    let steady = 0;
     const place = () => {
       raf = requestAnimationFrame(place);
+      const g = guide.current;
       const m = mark.current;
       const c = card.current;
-      if (!m || !c) return;
+      if (!g || !m || !c) return;
+      const t = performance.now();
+      const dt = Math.min(0.05, (t - last) / 1000);
+      last = t;
       const el = spotOf(tip.at);
       const r = el?.getBoundingClientRect();
       const free = clearArea();
@@ -513,17 +593,51 @@ function SpotGuide({ who, tip, lead, quiet }: { who: string; tip: Tip; lead?: st
       const size = { width: c.offsetWidth, height: c.offsetHeight };
       const where = placeGuide(spot, size, area, GUIDE_MARK);
       // Whatever happens, the bubble stays readable on screen.
-      const cx = Math.min(Math.max(where.card.x, 8), innerWidth - size.width - 8);
-      const cy = Math.min(Math.max(where.card.y, 8), innerHeight - size.height - 8);
-      m.style.transform = `translate(${where.mark.x.toFixed(1)}px,${where.mark.y.toFixed(1)}px)`;
-      c.style.transform = `translate(${cx.toFixed(1)}px,${cy.toFixed(1)}px)`;
+      const goal = {
+        x: where.mark.x,
+        y: where.mark.y,
+        cx: Math.min(Math.max(where.card.x, 8), innerWidth - size.width - 8),
+        cy: Math.min(Math.max(where.card.y, 8), innerHeight - size.height - 8),
+      };
+      // He floats over from where he was (his mark in the bar, the first time); with less motion asked for, he's just there.
+      if (!guideAt) {
+        const home = still ? null : barMark();
+        guideAt = home ? { x: home.x, y: home.y, cx: goal.cx, cy: goal.cy } : { ...goal };
+      }
+      const now = guideAt;
+      const k = still ? 1 : 1 - Math.exp(-dt * 7);
+      now.x += (goal.x - now.x) * k;
+      now.y += (goal.y - now.y) * k;
+      now.cx += (goal.cx - now.cx) * k;
+      now.cy += (goal.cy - now.cy) * k;
+      // Landed once he has been right there for a few frames (the bubble's size can settle a frame late, moving his spot).
+      steady = Math.hypot(goal.x - now.x, goal.y - now.y) < 3 ? steady + 1 : 0;
+      if (steady >= 6 && !g.hasAttribute("data-landed")) {
+        now.cx = goal.cx;
+        now.cy = goal.cy;
+        g.setAttribute("data-landed", "");
+      }
+      // His tap: he reaches over to the spot, presses into it, and comes back.
+      let tx = 0;
+      let ty = 0;
+      let squash = 1;
+      const e = tapAt.current === null ? -1 : (t - tapAt.current) / 1000;
+      if (e >= 0 && e < TAP_S && r && r.width > 0 && !still) {
+        const v = tapVector(now.x + GUIDE_MARK / 2, now.y + GUIDE_MARK / 2, GUIDE_MARK / 2, r);
+        tx = v.dx * tapReach(e);
+        ty = v.dy * tapReach(e);
+        squash = tapSquash(e);
+      } else if (e >= TAP_S) tapAt.current = null;
+      m.style.transform = `translate(${(now.x + tx).toFixed(1)}px,${(now.y + ty).toFixed(1)}px) scale(${(2 - squash).toFixed(3)},${squash.toFixed(3)})`;
+      c.style.transform = `translate(${now.cx.toFixed(1)}px,${now.cy.toFixed(1)}px)`;
+      m.toggleAttribute("data-tapping", e >= 0 && e < TAP_S);
       if (m.dataset.side !== where.side) m.dataset.side = where.side;
     };
     place();
     return () => cancelAnimationFrame(raf);
-  }, [tip.at]);
+  }, [tip.at, tip.id]);
   return createPortal(
-    <div className="cc-tour-guide">
+    <div ref={guide} className="cc-tour-guide">
       <div ref={mark} className="cc-tour-mark" data-quiet={quiet ? "" : undefined} aria-hidden>
         <CompanionMark className="h-full w-full" />
       </div>
@@ -532,6 +646,7 @@ function SpotGuide({ who, tip, lead, quiet }: { who: string; tip: Tip; lead?: st
           {lead && <span className="cc-bubble-lead">{lead}</span>}
           <b className="cc-bubble-title">{tip.title}</b>
           {tip.text && <p className="cc-bubble-text">{tip.text}</p>}
+          {tip.actions.length > 0 && (
           <div className="cc-bubble-acts" data-tour="">
             {tip.actions.map((action) => (
               <button
@@ -546,6 +661,7 @@ function SpotGuide({ who, tip, lead, quiet }: { who: string; tip: Tip; lead?: st
               </button>
             ))}
           </div>
+          )}
         </div>
       </div>
     </div>,
