@@ -4,11 +4,16 @@
 //   npm run accounts -- list
 //   npm run accounts -- add person@studio.com
 //   npm run accounts -- remove person@studio.com
+//   npm run accounts -- tester person@studio.com
+//   npm run accounts -- untester person@studio.com
 //
 // "add" creates a confirmed account without sending any email; tell the
 // person to sign in at the site with that address. "remove" asks you to type
 // the address again, then deletes the person's photos and their account,
 // which also deletes all their projects and settings (database cascade).
+// "tester" makes the account a tester (adding it first if needed): Studio
+// with a much bigger allowance, nothing to pay. "untester" stops that. Both
+// need supabase/migrations/20261209000000_testers.sql applied.
 //
 // Uses SUPABASE_SECRET_KEY from .env.local. Run it only on your own computer.
 
@@ -67,6 +72,32 @@ if (command === "list") {
     if (error) throw error;
     console.log(`Added ${email}. They can sign in at the site with this address; no email was sent.`);
   }
+} else if ((command === "tester" || command === "untester") && email) {
+  const on = command === "tester";
+  let user = await findUser(email);
+  if (!user && on) {
+    const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
+    if (error) throw error;
+    user = data.user;
+    console.log(`Added ${email}. They can sign in at the site with this address; no email was sent.`);
+  }
+  if (!user) {
+    console.log(`No account for ${email}.`);
+    process.exit(0);
+  }
+  // Same rule as make_tester() in *_testers.sql: becoming a tester replaces
+  // any gift; stopping clears only the tester grant.
+  const { data: row, error: readError } = await admin.from("subscriptions").select("granted_plan").eq("user_id", user.id).maybeSingle();
+  if (readError) throw new Error(`${readError.message}. Is 20261207000000_plans.sql applied?`);
+  if (!on && row?.granted_plan !== "tester") {
+    console.log(`${email} is not a tester; nothing changed.`);
+    process.exit(0);
+  }
+  const { error } = await admin
+    .from("subscriptions")
+    .upsert({ user_id: user.id, granted_plan: on ? "tester" : null, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+  if (error) throw new Error(`${error.message}. Is 20261209000000_testers.sql applied?`);
+  console.log(on ? `${email} is now a tester: everything in Studio, with the tester allowance.` : `${email} is no longer a tester.`);
 } else if (command === "remove" && email) {
   const user = await findUser(email);
   if (!user) {
@@ -98,6 +129,6 @@ if (command === "list") {
   console.log(`Deleted ${email}: ${paths.length} photos, the account, and (by cascade) all their projects and settings.`);
   console.log("Supabase may keep copies in its backups for a limited time.");
 } else {
-  console.log("Usage: npm run accounts -- list | add <email> | remove <email>");
+  console.log("Usage: npm run accounts -- list | add <email> | remove <email> | tester <email> | untester <email>");
   process.exit(1);
 }

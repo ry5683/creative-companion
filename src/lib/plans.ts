@@ -169,8 +169,12 @@ export function isPlanId(value: unknown): value is PlanId {
   return typeof value === "string" && (PLAN_IDS as readonly string[]).includes(value);
 }
 
-/** Where the person's plan comes from: paid, given by the founder, the free trial, or none. */
-export type PlanSource = "paid" | "gift" | "trial" | "free";
+/**
+ * Where the person's plan comes from: paid, given by the founder, the free
+ * trial, or none. A "tester" is on Studio with a much bigger allowance
+ * (supabase/migrations/*_testers.sql), set by the founder.
+ */
+export type PlanSource = "paid" | "gift" | "tester" | "trial" | "free";
 
 /** The signed-in person's plan and usage, as GET /api/billing returns it. */
 export interface MyPlan {

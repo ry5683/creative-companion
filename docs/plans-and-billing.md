@@ -46,6 +46,47 @@ is on Free unless it pays, and keeps everything it made.
 - **The local app** (on the photographer's Mac) has no accounts or
   billing: it is always Studio, with nothing counted.
 
+## Tester accounts
+
+A tester gets **everything in Studio with a much bigger allowance**, so they
+can test the whole app without hitting a limit, and pays nothing. Settings,
+Plan shows "Studio" with a "Tester" badge. Migration
+`20261209000000_testers.sql` (run it after `20261207000000_plans.sql` and
+`20261208000000_review_links.sql`).
+
+| | Studio | Tester |
+| --- | --- | --- |
+| Shoots (rolling 30 days) | 300 | 1,000 |
+| AI requests a day | 200 | 600 |
+| AI requests at once | 2 | 3 |
+| Client voices | 25 | 50 |
+
+To make someone a tester, either:
+
+- **From your computer** (adds the account too if it doesn't exist; uses
+  `SUPABASE_SECRET_KEY` in `.env.local`):
+  `npm run accounts -- tester person@studio.com`, and
+  `npm run accounts -- untester person@studio.com` to stop.
+- **In the Supabase SQL editor** (the account must exist: they signed in
+  once, or you ran `npm run accounts -- add <email>`):
+  `select public.make_tester('person@studio.com');`, and
+  `select public.make_tester('person@studio.com', false);` to stop.
+
+Becoming a tester replaces any Creator or Studio gift; stopping clears the
+grant, so they fall back to what they pay for, their trial, or Free. A
+tester who also pays still sees "Tester" (cancel their Stripe subscription
+if they shouldn't be charged).
+
+The site-wide ceiling still applies to everyone together:
+`ai_limits.calls_per_day_total` (400 AI requests a day across all accounts
+when first set up). Raise it while several people are testing hard:
+
+```sql
+update public.ai_limits set calls_per_day_total = 1500;
+-- Change the tester allowance itself:
+update public.plan_limits set ai_calls_per_day = 1000 where plan = 'tester';
+```
+
 ## Studio features
 
 - **Client voices** (`src/lib/clientVoices.ts`). On New shoot, "A client"
@@ -148,7 +189,11 @@ collects nothing while looking switched on.
 -- Someone's plan, as the app sees it (run as them, or read the row):
 select * from public.subscriptions where user_id = '<id>';
 
--- Give a tester Studio for free, or take it back:
+-- Make someone a tester (see "Tester accounts"), or stop:
+select public.make_tester('person@studio.com');
+select public.make_tester('person@studio.com', false);
+
+-- Give someone Studio for free, or take it back:
 update public.subscriptions set granted_plan = 'studio' where user_id = '<id>';
 update public.subscriptions set granted_plan = null where user_id = '<id>';
 

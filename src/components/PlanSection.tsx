@@ -114,7 +114,11 @@ function Current({ plan }: { plan: MyPlan }) {
   return (
     <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
       <b className="font-display text-[17px] text-[var(--ink)]">{PLANS[plan.plan].name}</b>
-      {plan.source === "trial" && <span className="rounded-full bg-[var(--peri-tint)] px-2 py-0.5 text-[12px] font-semibold text-[var(--ink)]">Trial</span>}
+      {(plan.source === "trial" || plan.source === "tester") && (
+        <span className="rounded-full bg-[var(--peri-tint)] px-2 py-0.5 text-[12px] font-semibold text-[var(--ink)]">
+          {plan.source === "trial" ? "Trial" : "Tester"}
+        </span>
+      )}
       <p className={`w-full text-[13.5px] leading-snug ${plan.status === "past_due" ? "text-red-700" : "text-stone-600"}`}>{planStatusLine(plan)}</p>
     </div>
   );
