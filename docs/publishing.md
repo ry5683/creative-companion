@@ -1,0 +1,215 @@
+# Publish for you: setup
+
+Studio's "Publish for you" connects a person's social accounts once, then
+posts approved posts at the time they pick (the **Calendar**, `/calendar`).
+The code for all six platforms is in `src/lib/social/`. What's left is
+**registering the app with each platform**, which only the founder can do,
+because each platform wants a company behind the app, a privacy policy and,
+for some, a review of how the app uses their API.
+
+Nothing here is needed to try it: run the app with `CC_SOCIAL=mock` and
+every platform connects at once and "posts" without reaching anyone.
+
+**Bluesky works with no setup.** People connect it with an app password.
+
+## How it works
+
+| Piece | Where |
+| --- | --- |
+| Which platforms, what each allows, limits | `src/lib/social/accounts.ts` |
+| Each platform's API (connect, renew sign-in, post) | `src/lib/social/providers/*.ts` |
+| Sealing sign-ins before they're stored (AES-256-GCM) | `src/lib/social/seal.ts` |
+| Where accounts and the calendar are kept | `src/lib/social/store.ts`, `supabase/migrations/20261210000000_publishing.sql` |
+| Connecting, scheduling, sending what's due | `src/lib/social/publishServer.ts` |
+| Routes | `/api/social` (accounts), `/api/social/connect/<platform>`, `/api/social/callback/<platform>`, `/api/schedule`, `/api/publish/run` |
+| Screens | Settings, Connected accounts (`ConnectedAccounts.tsx`); "Post it for me" under an approved post (`SchedulePost.tsx`); the Calendar (`CalendarView.tsx`) |
+
+When someone schedules a post, their browser crops each photo exactly as
+previewed, shrinks it to 2048 px and under 1 MB (Bluesky's limit; every
+other platform takes that size), and uploads it next to the shoot's photos
+(`uploads/<shoot>/out/`). The server keeps a private link to each photo that
+lasts until a week after the post's time, because Instagram and Threads
+fetch photos by link. Moving a post renews the links.
+
+Every minute a scheduled job calls `/api/publish/run`, which claims up to 5
+due posts (the database marks each one as being sent, so two runs never
+send the same post), renews any sign-in that's close to expiring, and posts.
+A platform that's busy is tried again after 5 and then 15 minutes; anything
+else is marked "Didn't go out" with the reason in plain words, at the top of
+the Calendar. A post the server stopped halfway through is never re-sent on
+its own (it might have gone out): after 10 minutes it asks the person to
+check.
+
+## 1. Server settings (Vercel)
+
+| Name | Value |
+| --- | --- |
+| `CC_SOCIAL_KEY` | a long random string: `openssl rand -hex 32`. Seals every connected account's sign-in. **Never change it** once people have connected, or they'll all have to connect again |
+| `CC_CRON_SECRET` | another long random string: `openssl rand -hex 32`. The scheduled job sends it to prove it's allowed to run publishing |
+| `CC_SITE_URL` | already set (`https://creative-companion.app`). The platforms send people back to `<CC_SITE_URL>/api/social/callback/<platform>` |
+| `CC_DEMO_KEY` | already set. Publishing uses it to reach everyone's due posts |
+
+Then add each platform's app id and secret as you register it (below).
+
+## 2. The database
+
+In the Supabase SQL editor, run
+`supabase/migrations/20261210000000_publishing.sql` (after the plans,
+testers and public site migrations).
+
+## 3. The every-minute job
+
+Vercel's Hobby plan only runs its own scheduled jobs once a day, so the job
+runs in Supabase instead (free on every plan):
+
+1. Supabase dashboard, **Integrations**: enable **Cron** (`pg_cron`) and
+   **pg_net**.
+2. In the SQL editor, with your secret in place of `<CC_CRON_SECRET>`:
+
+   ```sql
+   select cron.schedule(
+     'publish-due-posts',
+     '* * * * *',
+     $$
+     select net.http_post(
+       url := 'https://creative-companion.app/api/publish/run',
+       headers := jsonb_build_object('Authorization', 'Bearer <CC_CRON_SECRET>'),
+       timeout_milliseconds := 60000
+     );
+     $$
+   );
+   ```
+
+3. Check it: Integrations, Cron, Jobs, `publish-due-posts` should show a
+   run every minute with status 200.
+
+To stop it: `select cron.unschedule('publish-due-posts');`
+
+(On Vercel Pro you could use a Vercel cron instead: the route also answers
+GET, with the same `Authorization` header Vercel sends as `CRON_SECRET`.
+Set `CC_CRON_SECRET` to the same value.)
+
+## 4. Registering with each platform
+
+Each section ends with the names to put in Vercel. Use these exact
+**redirect URIs** (one per platform):
+
+```
+https://creative-companion.app/api/social/callback/instagram
+https://creative-companion.app/api/social/callback/facebook
+https://creative-companion.app/api/social/callback/threads
+https://creative-companion.app/api/social/callback/linkedin
+https://creative-companion.app/api/social/callback/x
+```
+
+Every platform asks for a **privacy policy URL** (use
+`https://creative-companion.app/privacy`), an **app icon**, and often a
+**data deletion URL** or instructions (say: "Disconnect in Settings,
+Connected accounts, or delete your account; we delete the connection
+immediately").
+
+### Meta: Instagram, Facebook and Threads
+
+One Meta developer account covers all three. Go to
+[developers.facebook.com](https://developers.facebook.com), **My Apps**,
+**Create App**.
+
+Before review you can test with your own accounts: add them under **App
+roles, Roles** (as Admin or Tester). Real users need **App Review** for each
+permission below, with a short screen recording showing it used, plus
+**Business Verification** of your business in Meta Business Manager. Plan
+on one to three weeks.
+
+**Instagram** (use case "Manage messaging and content on Instagram", the
+"Instagram API with Instagram Login"; no Facebook Page needed):
+- API setup with Instagram login: add the redirect URI above under
+  **Business login settings, OAuth redirect URIs**.
+- Permissions to request in review: `instagram_business_basic`,
+  `instagram_business_content_publish`,
+  `instagram_business_manage_comments`,
+  `instagram_business_manage_messages`,
+  `instagram_business_manage_insights`.
+- Vercel: `INSTAGRAM_APP_ID` = the **Instagram app ID**,
+  `INSTAGRAM_APP_SECRET` = the **Instagram app secret** (both on that
+  page, not the Meta app's own id).
+- Accounts must be Instagram **professional** accounts (Business or
+  Creator; switching is free in the Instagram app).
+
+**Facebook Pages** (use case "Manage everything on your Page"):
+- Facebook Login for Business, Settings: add the redirect URI above under
+  **Valid OAuth Redirect URIs**.
+- Permissions: `pages_show_list`, `pages_manage_posts`,
+  `pages_read_engagement`, `pages_read_user_content`,
+  `pages_manage_engagement`, `pages_messaging`, `read_insights`.
+- Vercel: `FACEBOOK_APP_ID` and `FACEBOOK_APP_SECRET` (App settings,
+  Basic).
+- Meta only lets apps post to **Pages**, never personal profiles.
+
+**Threads** (use case "Access the Threads API"):
+- Add the redirect URI above under **Redirect Callback URLs**, plus an
+  uninstall and a delete callback (both can be
+  `https://creative-companion.app/privacy` until they're built).
+- Permissions: `threads_basic`, `threads_content_publish`,
+  `threads_read_replies`, `threads_manage_replies`,
+  `threads_manage_insights`.
+- Vercel: `THREADS_APP_ID` and `THREADS_APP_SECRET` (the **Threads app**
+  id and secret on the use case's settings page).
+
+The app uses Graph API **v26.0**. Meta supports each version for about two
+years; to move to a newer one later, set `META_GRAPH_VERSION` (for example
+`v27.0`).
+
+### LinkedIn
+
+1. [linkedin.com/developers/apps](https://www.linkedin.com/developers/apps),
+   **Create app**. It must be linked to a **LinkedIn Company Page** (make
+   one for Creative Companion if needed; the Page admin approves the link).
+2. **Products** tab: request **Share on LinkedIn** and **Sign In with
+   LinkedIn using OpenID Connect**. Both are approved straight away.
+3. **Auth** tab: add the redirect URI above.
+4. Vercel: `LINKEDIN_CLIENT_ID` and `LINKEDIN_CLIENT_SECRET`.
+
+Limits: LinkedIn lets any app post as the person, but reading comments and
+post results needs its **Community Management API**, which only approved
+partners get. LinkedIn sign-ins last 60 days; without partner approval they
+can't be renewed, so people are asked to connect again after that (the
+Calendar says so if a post can't go out). The app sends `LinkedIn-Version:
+202605`; LinkedIn supports each version for at least a year, so update
+`LINKEDIN_VERSION` once a year.
+
+### X
+
+1. [developer.x.com](https://developer.x.com), sign up (the **Free** tier
+   allows posting, about 500 posts a month across all users; **Basic**,
+   about $200 a month, is needed to read replies and results).
+2. Your project's app, **User authentication settings**: App permissions
+   **Read and write**, Type of App **Web App (confidential client)**,
+   Callback URI the redirect URI above, Website
+   `https://creative-companion.app`.
+3. **Keys and tokens**, OAuth 2.0 Client ID and Client Secret.
+4. Vercel: `X_CLIENT_ID` and `X_CLIENT_SECRET`.
+
+### Bluesky
+
+Nothing to set up. Each person makes an app password in Bluesky (Settings,
+Privacy and security, App passwords) and pastes it in Settings, Connected
+accounts. The password is used once to start a session and never stored.
+
+## 5. Check it works
+
+1. Settings, Connected accounts: each platform you've set up shows
+   **Connect**; the others say "Not available yet".
+2. Connect your own account, approve a post on a shoot, and under its
+   preview press **Post it for me**, **Now**. It should appear on the
+   platform within a minute, and on the Calendar as "Posted" with a link.
+3. Schedule another one five minutes ahead and leave the page. It should
+   go out on time (that proves the every-minute job).
+
+## What it never does
+
+- Post anything that wasn't approved, or anything to an account that
+  wasn't connected by its owner.
+- Keep a platform's sign-in unsealed, or show it to the browser.
+- Resend a post it isn't sure about.
+- Put the companion's personality behind Studio. Only connecting and
+  scheduling are Studio features.

@@ -383,3 +383,33 @@ export function KeyboardIcon({ className = "h-4 w-4" }: IconProps) {
     </svg>
   );
 }
+
+/** Calendar: a page with two rings and a dot for the day. */
+export function CalendarIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <rect x="3.75" y="5" width="16.5" height="15.25" rx="2" />
+      <path d="M3.75 9.75h16.5M8 3.25v3.5M16 3.25v3.5" />
+      <circle cx="12" cy="14.75" r="1.1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+/** Replies: two speech bubbles. */
+export function RepliesIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M4 5.5h10a1.5 1.5 0 0 1 1.5 1.5v5.5A1.5 1.5 0 0 1 14 14H8.5L5 16.75V14H4a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 4 5.5Z" />
+      <path d="M18 9.25h1.5A1.5 1.5 0 0 1 21 10.75v5.5a1.5 1.5 0 0 1-1.5 1.5H19v2.5l-3.25-2.5H11a1.5 1.5 0 0 1-1.5-1.5" />
+    </svg>
+  );
+}
+
+/** Link out: a box with an arrow leaving it. */
+export function OpenIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M13.5 4.5h6v6M19.5 4.5l-8 8M17.5 13.5v4.5a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5V8A1.5 1.5 0 0 1 6 6.5h4.5" />
+    </svg>
+  );
+}

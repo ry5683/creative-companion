@@ -106,6 +106,7 @@ const FEATURE_MESSAGES: Record<Feature, string> = {
   reviewLinks: "Client review links come with Studio.",
   weekPlanner: "The week planner comes with Studio.",
   monthlyReport: "The monthly report comes with Studio.",
+  autoPublish: "Posting for you, on a calendar, comes with Studio.",
 };
 
 /** Throws an upgrade refusal unless the person's plan has the feature. */

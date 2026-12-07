@@ -3,6 +3,7 @@ import { AppError, badRequest } from "./errors";
 import { forgetProjects, getLearning, mentionedProjects } from "./learning";
 import { getStorage } from "./storage";
 import { stopReviewLinks } from "./reviewServer";
+import { cancelProjectPosts } from "./social/publishServer";
 import { deleteProject, getProject, listProjects } from "./store";
 
 /**
@@ -40,6 +41,8 @@ export async function deleteProjectCompletely(id: string): Promise<void> {
   await forgetProjects(creatorId, removed);
   // A client's review link stops working with the shoot (its photos are deleted anyway).
   await stopReviewLinks(id);
+  // Its photos are about to go, so posts still waiting on the calendar can't go out.
+  await cancelProjectPosts(id);
   await deleteProject(id);
 }
 

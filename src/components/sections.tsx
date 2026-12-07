@@ -22,6 +22,7 @@ import { TikTokPreview, type TikTokJump } from "./TikTokPreview";
 import { beatStarts, CAMERA_NAMES, coverPhotoOf, isCamera, splitOldCover, isRole, ROLE_NAMES } from "@/lib/beats";
 import { PhoneHandoff } from "./PhoneHandoff";
 import { PostPreview } from "./PostPreview";
+import { SchedulePost } from "./SchedulePost";
 import { CopyCaption, PostToApp, usePhoneShare } from "./PostToApp";
 import { useLeavingList, usePresence } from "./usePresence";
 import { Badge, Button, Card, GrowingTextarea, Hint, Seg, inputClass } from "./ui";
@@ -1229,6 +1230,15 @@ function CarouselFields({
           ) : (
             <Hint>Approve the post, and a button here opens {PLATFORM_RULES[platform].name} with it.</Hint>
           ))}
+        {/* Studio: once approved, it can go out on its own at a time picked here. */}
+        {draft.approved && (
+          <SchedulePost
+            projectId={project.id}
+            captionFor={(p) => captionFor(draft, p)}
+            photos={photoIds.map((id) => ({ url: photoUrl(project, id), focus: focusOf(draft, id) }))}
+            ratio={FRAME_RATIO[frame]}
+          />
+        )}
       </div>
     );
   }

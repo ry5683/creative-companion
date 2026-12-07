@@ -1,0 +1,262 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { api, jsonRequest } from "@/lib/client";
+import { askUpgrade, usePlan } from "@/lib/planClient";
+import { PLANS } from "@/lib/plans";
+import { PLATFORM_NAMES, STATUS_WORDS, type AccountView, type ScheduledPost } from "@/lib/social/accounts";
+import { toLocalInput } from "@/lib/social/bestTime";
+import { CalendarIcon, OpenIcon } from "./icons";
+import { FORWARD } from "./PageMotion";
+import { BrandMark } from "./platformIcons";
+import { Button } from "./ui";
+
+/**
+ * The calendar (/calendar, Studio): what's going out and what went out,
+ * as a list by day. Anything that didn't go out sits at the top with the
+ * reason in plain words and a way to fix it. Every post can be moved,
+ * sent now or taken off before it goes.
+ */
+
+type Loaded = { posts: ScheduledPost[]; accounts: AccountView[]; at: number };
+
+/** The answer, with when it came, so the page can say what's recent without reading the clock while drawing. */
+const stamp = (r: Omit<Loaded, "at">): Loaded => ({ ...r, at: Date.now() });
+
+/** "Today", "Tomorrow", "Wednesday, Dec 10". */
+function dayName(iso: string, now = new Date()): string {
+  const at = new Date(iso);
+  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((startOf(at) - startOf(now)) / 86_400_000);
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  if (days === -1) return "Yesterday";
+  return at.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+}
+
+function byDay(posts: ScheduledPost[], at: (p: ScheduledPost) => string): [string, ScheduledPost[]][] {
+  const groups = new Map<string, ScheduledPost[]>();
+  for (const p of posts) {
+    const day = dayName(at(p));
+    groups.set(day, [...(groups.get(day) ?? []), p]);
+  }
+  return [...groups];
+}
+
+export function CalendarView() {
+  const plan = usePlan();
+  const locked = !!plan && !PLANS[plan.plan].features.has("autoPublish");
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [moving, setMoving] = useState<{ id: string; when: string } | null>(null);
+
+  useEffect(() => {
+    if (!plan || locked) return;
+    let alive = true;
+    const load = () =>
+      api<Omit<Loaded, "at">>("/api/schedule")
+        .then((r) => alive && setLoaded(stamp(r)))
+        .catch((cause) => alive && setError((cause as Error).message));
+    void load();
+    // Posts change state on their own as they go out.
+    const every = setInterval(load, 30_000);
+    return () => {
+      alive = false;
+      clearInterval(every);
+    };
+  }, [plan, locked]);
+
+  async function act(id: string, request: RequestInit, path = `/api/schedule/${id}`) {
+    setBusy(id);
+    setError(null);
+    try {
+      setLoaded(stamp(await api<Omit<Loaded, "at">>(path, request)));
+      setMoving(null);
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const header = (
+    <header className="grid gap-1">
+      <p className="cc-mono m-0">Publish for you</p>
+      <h1 className="cc-h !m-0">Calendar</h1>
+    </header>
+  );
+
+  if (locked) {
+    return (
+      <div className="cc-rise grid gap-4">
+        {header}
+        <section className="cc-card">
+          <h2>
+            Posts that go out on their own <span className="cc-mono !ml-auto">Studio</span>
+          </h2>
+          <p className="m-0 text-sm text-stone-600">
+            Connect Instagram, Facebook, Threads, LinkedIn, X and Bluesky once. Approve a post, pick a time, and it goes out by itself. Everything
+            you&apos;ve scheduled is here, and anything that didn&apos;t go out says why and how to fix it.
+          </p>
+          <span>
+            <Button variant="primary" onClick={() => askUpgrade({ plan: "studio", message: "Posting for you, on a calendar, comes with Studio." })}>
+              Unlock Studio
+            </Button>
+          </span>
+        </section>
+      </div>
+    );
+  }
+
+  const posts = loaded?.posts ?? [];
+  const needsYou = posts.filter((p) => p.status === "failed");
+  const ahead = posts.filter((p) => p.status === "scheduled" || p.status === "publishing");
+  const since = (loaded?.at ?? 0) - 30 * 86_400_000;
+  const out = posts
+    .filter((p) => p.status === "published" && Date.parse(p.publishedAt ?? p.publishAt) > since)
+    .sort((a, b) => (b.publishedAt ?? b.publishAt).localeCompare(a.publishedAt ?? a.publishAt));
+  const connected = (loaded?.accounts ?? []).filter((a) => a.connected);
+
+  const row = (p: ScheduledPost, when: string) => (
+    <li key={p.id} className="grid gap-1.5 border-t border-[var(--line)] py-3 first:border-t-0">
+      <div className="flex flex-wrap items-center gap-2 text-[13.5px]">
+        <BrandMark brand={p.platform} className="h-4 w-4" />
+        <span className="font-semibold text-[var(--ink)]">
+          {new Date(when).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} · {PLATFORM_NAMES[p.platform]}
+        </span>
+        <span className={`cc-mono !text-[11px] ${p.status === "failed" ? "!text-red-700" : ""}`}>{STATUS_WORDS[p.status]}</span>
+        <Link href={`/projects/${p.projectId}`} transitionTypes={FORWARD} className="ml-auto truncate text-[13px] text-[var(--ink-muted)] underline-offset-2 hover:underline">
+          {p.projectName}
+        </Link>
+      </div>
+      <p className="m-0 line-clamp-2 text-[14px] leading-snug text-stone-700">
+        {p.text || <em>Photos only</em>}
+        {p.photos > 0 && <span className="text-[var(--ink-muted)]"> · {p.photos === 1 ? "1 photo" : `${p.photos} photos`}</span>}
+      </p>
+      {p.status === "failed" && p.error && <p className="m-0 text-[13px] text-red-700">{p.error}</p>}
+      {p.status !== "published" && p.status !== "publishing" && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {moving?.id === p.id ? (
+            <>
+              <input
+                type="datetime-local"
+                value={moving.when}
+                min={toLocalInput(new Date())}
+                onChange={(e) => setMoving({ id: p.id, when: e.target.value })}
+                aria-label="New day and time"
+                className="min-h-9 rounded-[10px] border border-[var(--line)] bg-[var(--ground)] px-2 text-[14px] text-[var(--ink)]"
+              />
+              <Button
+                variant="primary"
+                disabled={busy === p.id || !moving.when}
+                onClick={() => void act(p.id, jsonRequest("PATCH", { at: new Date(moving.when).toISOString() }))}
+              >
+                Save time
+              </Button>
+              <Button variant="quiet" onClick={() => setMoving(null)}>
+                Cancel
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button disabled={busy === p.id} onClick={() => void act(p.id, jsonRequest("PATCH", { at: "now" }))}>
+                {p.status === "failed" ? "Try again now" : "Post now"}
+              </Button>
+              <Button variant="quiet" disabled={busy === p.id} onClick={() => setMoving({ id: p.id, when: toLocalInput(new Date(Math.max(Date.parse(p.publishAt), Date.now() + 3_600_000))) })}>
+                Change time
+              </Button>
+              <Button variant="quiet" disabled={busy === p.id} onClick={() => void act(p.id, { method: "DELETE" })}>
+                {p.status === "failed" ? "Remove" : "Don't post"}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+      {p.url && (
+        <a href={p.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] text-[var(--ink-muted)] underline-offset-2 hover:underline">
+          See it on {PLATFORM_NAMES[p.platform]} <OpenIcon className="h-3.5 w-3.5" />
+        </a>
+      )}
+    </li>
+  );
+
+  const days = (list: ScheduledPost[], at: (p: ScheduledPost) => string) =>
+    byDay(list, at).map(([day, items]) => (
+      <div key={day} className="grid gap-0">
+        <h3 className="m-0 mt-2 text-[13px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">{day}</h3>
+        <ul className="m-0 list-none p-0">{items.map((p) => row(p, at(p)))}</ul>
+      </div>
+    ));
+
+  return (
+    <div className="cc-rise grid gap-4">
+      {header}
+      {loaded && (
+        <p className="m-0 flex flex-wrap items-center gap-2 text-[13.5px] text-stone-600">
+          {connected.length ? (
+            <>
+              Posting to
+              {connected.map((a) => (
+                <span key={a.platform} className="inline-flex items-center gap-1">
+                  <BrandMark brand={a.platform} className="h-3.5 w-3.5" />
+                  {PLATFORM_NAMES[a.platform]}
+                </span>
+              ))}
+              <Link href="/settings#accounts" className="underline">
+                Change
+              </Link>
+            </>
+          ) : (
+            <>
+              No accounts connected yet.{" "}
+              <Link href="/settings#accounts" className="underline">
+                Connect them in Settings
+              </Link>
+            </>
+          )}
+        </p>
+      )}
+      {error && (
+        <p className="text-sm text-red-700" role="alert">
+          {error}
+        </p>
+      )}
+      {!loaded && !error && <p className="cc-sub">Opening the calendar…</p>}
+
+      {needsYou.length > 0 && (
+        <section className="cc-card !border-red-200">
+          <h2>
+            {needsYou.length === 1 ? "1 post didn't go out" : `${needsYou.length} posts didn't go out`}
+          </h2>
+          <ul className="m-0 list-none p-0">{needsYou.map((p) => row(p, p.publishAt))}</ul>
+        </section>
+      )}
+
+      {loaded && (
+        <section className="cc-card">
+          <h2>
+            <CalendarIcon /> Coming up
+          </h2>
+          {ahead.length ? (
+            days(ahead, (p) => p.publishAt)
+          ) : (
+            <p className="m-0 text-sm text-stone-600">
+              Nothing scheduled. Approve a post on a shoot, then press <b>Schedule</b> under its preview.
+            </p>
+          )}
+        </section>
+      )}
+
+      {out.length > 0 && (
+        <section className="cc-card">
+          <h2>Posted in the last 30 days</h2>
+          {days(out, (p) => p.publishedAt ?? p.publishAt)}
+        </section>
+      )}
+      {loaded && <p className="m-0 text-[12.5px] text-[var(--ink-muted)]">Times are in your time zone. Scheduled posts go out within a minute or two of their time.</p>}
+    </div>
+  );
+}
+

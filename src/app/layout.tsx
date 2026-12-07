@@ -6,6 +6,7 @@ import { DockIconLinks } from "@/components/DockIcon";
 import { LookPainter } from "@/components/LookPainter";
 import { SpiritColors } from "@/components/companion/SpiritColors";
 import { PrefsSync } from "@/components/PrefsSync";
+import { PublishTicker } from "@/components/PublishTicker";
 import { Walkthrough } from "@/components/Walkthrough";
 import { UpgradeSheet } from "@/components/UpgradeSheet";
 import { VoiceProvider } from "@/components/VoiceContext";
@@ -62,6 +63,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <AccountBar />
           {/* Hosted, the account bar shows it once someone is signed in. */}
           {!hosted && <Walkthrough />}
+          {/* Locally, the open app sends scheduled posts when they're due. */}
+          {!hosted && <PublishTicker />}
           {children}
           {/* Plans exist only online; the local app is never refused for its plan. */}
           {hosted && <UpgradeSheet />}

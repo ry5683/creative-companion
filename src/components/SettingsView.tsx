@@ -25,6 +25,7 @@ import type { ProjectSummary } from "@/lib/types";
 import { CompanionMark } from "./icons";
 import { useHosted } from "@/lib/useHosted";
 import { MyWords } from "./companion/MyWords";
+import { ConnectedAccounts } from "./ConnectedAccounts";
 import { PlanSection } from "./PlanSection";
 import { WebsiteRow } from "./site/WebsiteRow";
 import { Seg } from "./ui";
@@ -554,6 +555,9 @@ function SettingsForm({ initial }: { initial: Snap }) {
               <MyWords field={field} hint={hint} smallBtn={smallBtn} />
             </Row>
           </Group>
+
+          {/* Not part of Save: each account connects or disconnects at once. */}
+          <ConnectedAccounts />
 
           {/* Plans exist only online. Not part of Save: plan changes happen at Stripe. */}
           {hosted && <PlanSection />}

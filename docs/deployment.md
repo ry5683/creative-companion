@@ -66,6 +66,12 @@ added to the shoot; only its original is skipped, and the app says so.
   Studio's client review links. Uses the same `CC_DEMO_KEY` for the
   client's signed-out page. Deleted with the account.
 
+- `20261210000000_publishing.sql` (**to apply**, after the plans,
+  testers and public site ones): Studio's connected accounts and the
+  Calendar of posts that go out on their own. Also needs `CC_SOCIAL_KEY`,
+  `CC_CRON_SECRET` and the every-minute job: see
+  [publishing.md](publishing.md).
+
 To change a plan's AI allowance later, run this in the SQL editor:
 `update public.plan_limits set ai_calls_per_day = 60 where plan = 'creator';`
 The site-wide ceiling is `update public.ai_limits set calls_per_day_total = 2000;`.
@@ -119,13 +125,16 @@ Environment variables (Production only):
 | `CC_DEMO_KEY` | a long random string (`openssl rand -hex 32`) whose hash is set in the database (section 2). The landing page's demo and early-access list use it to prove they are the server |
 | `STRIPE_SECRET_KEY` | a Stripe restricted key (`rk_...`) for plans and billing ([plans-and-billing.md](plans-and-billing.md)). Optional: without it plans still apply but can't be bought |
 | `STRIPE_WEBHOOK_SECRET` | the signing secret of the Stripe webhook (`whsec_...`) |
+| `CC_SOCIAL_KEY` | a long random string (`openssl rand -hex 32`) that seals connected social accounts' sign-ins. Never change it once people have connected ([publishing.md](publishing.md)) |
+| `CC_CRON_SECRET` | a long random string the every-minute publishing job sends ([publishing.md](publishing.md)) |
+| `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `THREADS_APP_ID`, `THREADS_APP_SECRET`, `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`, `X_CLIENT_ID`, `X_CLIENT_SECRET` | optional, one pair per platform people can connect ([publishing.md](publishing.md)). A platform without its pair shows "Not available yet" |
 | `ELEVENLABS_TTS_API_KEY` | optional: an ElevenLabs key with **Text to Speech** access only, for the companion's spoken replies. Without it the browser's own voice is used |
 
 Do **not** set these on Vercel:
 - `SUPABASE_SECRET_KEY`: the hosted app never uses it. Keep it on your own
   computer, for `npm run accounts` and the checks.
 - `CC_TESTING_TOOLS`, `AI_PROVIDER`, `TRANSCRIPTION_PROVIDER`,
-  `CC_DATA_DIR`.
+  `CC_DATA_DIR`, `CC_SOCIAL`.
 
 Keep Vercel's Deployment Protection on for preview deployments.
 

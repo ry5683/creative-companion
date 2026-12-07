@@ -16,6 +16,7 @@ table `plan_limits`), where they are enforced.
 | Blog matched to your site | no | yes | yes |
 | Client voices | no | no | up to 25 |
 | Client review links, week planner, monthly report | no | no | yes |
+| Publish for you (connected accounts, Calendar) | no | no | yes |
 | The companion (modes, moods, shapes, colors) | **always, for everyone** | | |
 
 Every new account gets **14 days of Studio, with no card**. After that it

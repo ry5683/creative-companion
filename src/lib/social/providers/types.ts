@@ -1,0 +1,75 @@
+import type { Platform } from "../accounts";
+
+/**
+ * What every platform's code (one file each in this folder) offers the rest
+ * of the app. The rest of the app never calls a platform's API directly.
+ */
+
+/** A sign-in to a platform, as it gave it. Kept sealed (../seal.ts). */
+export interface Tokens {
+  access: string;
+  refresh?: string | null;
+  /** When `access` stops working, if the platform says. */
+  expiresAt?: string | null;
+}
+
+/** The account that was connected. */
+export interface ConnectedAccount {
+  /** The platform's id for it. */
+  id: string;
+  /** Its display name. */
+  name: string;
+  /** "@handle", where the platform has one. */
+  handle: string | null;
+  /** Anything else a platform needs to post (a Facebook Page's id, a Bluesky server). */
+  extra?: Record<string, string>;
+}
+
+export interface Connection {
+  account: ConnectedAccount;
+  tokens: Tokens;
+}
+
+/** A post ready to go: the words, and photos as links the platform (or this server) can download. */
+export interface OutgoingPost {
+  text: string;
+  photos: { url: string; alt?: string }[];
+}
+
+export interface Published {
+  /** The platform's id for the post. */
+  id: string;
+  /** Where to see it. */
+  url: string | null;
+}
+
+export interface SocialProvider {
+  readonly platform: Platform;
+  /** True when the founder has set this platform up (its app id and secret are in the environment). */
+  configured(): boolean;
+  /** The platform's sign-in page. `challenge` is the PKCE code challenge, for platforms that use one. */
+  authorizeUrl?(p: { state: string; redirectUri: string; challenge: string }): string;
+  /** Turns the code the sign-in page sent back into a connection. */
+  finishConnect?(p: { code: string; redirectUri: string; verifier: string }): Promise<Connection>;
+  /** Bluesky: connects with a handle and an app password, which is never stored. */
+  connectWithPassword?(handle: string, password: string): Promise<Connection>;
+  /** New tokens when these are close to expiring, or null when they're fine as they are. */
+  refresh(connection: Connection): Promise<Tokens | null>;
+  publish(connection: Connection, post: OutgoingPost): Promise<Published>;
+}
+
+/**
+ * A platform said no. `message` is written for the person ("Instagram
+ * needs a photo"), `retry` says whether trying again later might work, and
+ * `reconnect` that the sign-in stopped working and they must connect again.
+ */
+export class PlatformError extends Error {
+  readonly retry: boolean;
+  readonly reconnect: boolean;
+  constructor(message: string, options: { retry?: boolean; reconnect?: boolean } = {}) {
+    super(message);
+    this.name = "PlatformError";
+    this.retry = options.retry ?? false;
+    this.reconnect = options.reconnect ?? false;
+  }
+}

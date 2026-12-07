@@ -64,6 +64,18 @@ the server refuses something for the plan, `UpgradeSheet.tsx` opens by
 itself with one button to the next plan. Details and the Stripe setup are
 in [plans-and-billing.md](plans-and-billing.md).
 
+## Publish for you
+
+Studio can connect Instagram, Facebook, Threads, LinkedIn, X and Bluesky
+(Settings, Connected accounts) and post approved posts at a picked time.
+Everything is in `src/lib/social/`: `accounts.ts` says what each platform
+allows, `providers/` holds one file per platform's API, `seal.ts` encrypts
+their sign-ins, `store.ts` keeps accounts and the Calendar (a table hosted,
+a file locally), and `publishServer.ts` connects, schedules and sends. A
+job calls `/api/publish/run` every minute to send what's due. Nothing in it
+is about photography, so other kinds of business can use it as is. Setup
+for each platform is in [publishing.md](publishing.md).
+
 ## Getting around the app
 
 Each place is reached from one spot. On a computer, Home and Approved sit in
