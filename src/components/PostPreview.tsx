@@ -7,7 +7,7 @@ import { notePlatforms } from "@/lib/companion/readContext";
 import { PLATFORMS, PLATFORM_RULES, foldCaption, platformWarnings, type Platform } from "@/lib/platforms";
 import type { PhotoFocus } from "@/lib/types";
 import { Collapsible } from "./brand";
-import { ChevronLeftIcon } from "./icons";
+import { ChevronLeftIcon, PlusIcon } from "./icons";
 import { Marked } from "./companion/TipMarks";
 import { useProfile } from "@/lib/companion/store";
 import {
@@ -74,6 +74,10 @@ export function PostPreview({
   /** The post in the feed, or on your profile among your other posts. */
   const [view, setView] = useState<"post" | "profile">("post");
 
+  /** True when the saved platforms couldn't be read; nothing is changed until they are. */
+  const [loadFailed, setLoadFailed] = useState(false);
+  /** Bumped by "Try again" to load the saved platforms once more. */
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let cancelled = false;
     api<{ settings: { platforms?: Platform[] }; platformLimit?: number | null }>("/api/settings")
@@ -83,14 +87,18 @@ export function PostPreview({
         const chosen = result.settings.platforms?.length ? result.settings.platforms : (["instagram"] as Platform[]);
         setPlatforms(chosen);
         setActive(chosen[0]);
+        setLoadFailed(false);
       })
       .catch(() => {
-        if (!cancelled) setPlatforms(["instagram"]);
+        if (cancelled) return;
+        // Still show the post, but say why the other platforms aren't there.
+        setPlatforms((now) => now ?? ["instagram"]);
+        setLoadFailed(true);
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   // The companion checks the caption fits the platforms you post to.
   useEffect(() => {
@@ -100,7 +108,7 @@ export function PostPreview({
   const current = platforms ? platforms[index] : active;
   return (
     <Look.Provider value={look}>
-      <PostPreviewBody {...{ caption: typeof caption === "function" ? caption(current) : caption, photoIds, photoSrc, author, onPlatform, platforms, setPlatforms, limit, index, current, setActive, saveError, setSaveError, choosing, setChoosing, view, setView }} />
+      <PostPreviewBody {...{ caption: typeof caption === "function" ? caption(current) : caption, photoIds, photoSrc, author, onPlatform, platforms, setPlatforms, limit, index, current, setActive, saveError, setSaveError, loadFailed, retry: () => setAttempt((n) => n + 1), choosing, setChoosing, view, setView }} />
     </Look.Provider>
   );
 }
@@ -119,6 +127,8 @@ function PostPreviewBody({
   setActive,
   saveError,
   setSaveError,
+  loadFailed,
+  retry,
   choosing,
   setChoosing,
   view,
@@ -137,6 +147,9 @@ function PostPreviewBody({
   setActive: (p: Platform) => void;
   saveError: string | null;
   setSaveError: (e: string | null) => void;
+  loadFailed: boolean;
+  /** Loads the saved platforms again after a failed load. */
+  retry: () => void;
   choosing: boolean;
   setChoosing: (c: boolean) => void;
   view: "post" | "profile";
@@ -156,7 +169,11 @@ function PostPreviewBody({
     });
   };
 
+  /** On Free, once the plan's platforms are chosen, adding one asks to upgrade. */
+  const full = limit !== null && platforms.length >= limit;
   const toggle = (platform: Platform) => {
+    // Saving now would overwrite platforms that were saved but never loaded.
+    if (loadFailed) return;
     const on = platforms.includes(platform);
     if (on && platforms.length === 1) return;
     if (!on && limit !== null && platforms.length >= limit) {
@@ -202,16 +219,34 @@ function PostPreviewBody({
               {PLATFORM_RULES[platform].name}
             </button>
           ))}
-          <button
-            type="button"
-            aria-expanded={choosing}
-            onClick={() => setChoosing(!choosing)}
-            className="cc-b cc-b-sm cc-b-ghost !text-stone-600"
-          >
-            {choosing ? "Done" : PLATFORMS.length > platforms.length ? "More" : "Change"}
-          </button>
+          {/* The rest are one tap away, so every platform can be seen from here. */}
+          {!loadFailed && PLATFORMS.filter((p) => !platforms.includes(p)).map((platform) => (
+            <button
+              key={platform}
+              type="button"
+              onClick={() => toggle(platform)}
+              aria-label={`Add ${PLATFORM_RULES[platform].name}`}
+              title={full ? `Free previews ${limit} platforms at a time` : `Preview on ${PLATFORM_RULES[platform].name} too`}
+              className="cc-chip border-dashed text-stone-500 max-sm:gap-1 max-sm:px-2.5"
+            >
+              <PlusIcon className="h-3.5 w-3.5" />
+              <BrandMark brand={platform} className="h-4 w-4 opacity-70" />
+              {/* On a phone the logo alone keeps the row short; the button's label still names it. */}
+              <span className="max-sm:hidden">{PLATFORM_RULES[platform].name}</span>
+            </button>
+          ))}
+          {!loadFailed && (platforms.length > 1 || choosing) && (
+            <button
+              type="button"
+              aria-expanded={choosing}
+              onClick={() => setChoosing(!choosing)}
+              className="cc-b cc-b-sm cc-b-ghost !text-stone-600"
+            >
+              {choosing ? "Done" : "Edit"}
+            </button>
+          )}
         </div>
-        <Collapsible open={choosing}>
+        <Collapsible open={choosing && !loadFailed}>
           <div className="space-y-1.5 rounded-[14px] border border-stone-200 bg-surface p-3">
             <p className="cc-mono">Where you post</p>
             <div className="flex flex-wrap gap-1.5">
@@ -237,7 +272,15 @@ function PostPreviewBody({
             </div>
           </div>
         </Collapsible>
-        {saveError && (
+        {loadFailed && (
+          <p className="cc-rise flex flex-wrap items-center gap-2 text-sm text-red-700" role="alert">
+            Couldn&apos;t load the platforms you post to.
+            <button type="button" onClick={retry} className="cc-b cc-b-sm cc-b-ghost">
+              Try again
+            </button>
+          </p>
+        )}
+        {saveError && !loadFailed && (
           <p className="cc-rise text-sm text-red-700" role="alert">
             {saveError}
           </p>
