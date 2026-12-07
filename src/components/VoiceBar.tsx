@@ -33,8 +33,8 @@ type Stage = "idle" | "notice" | "starting" | "recording" | "transcribing";
  * tap it again to stop. Nothing is recorded until it's tapped. The words go
  * to `onCommand`.
  *
- * Phones: the bar holds the main tabs (`left` and `right`: Home, Approved,
- * New shoot) with your square raised in the middle and Type beside them.
+ * Phones: the bar holds the main tabs (`left`: Home and Approved) with
+ * your square raised in the middle and Type on its right.
  * While you talk the tabs make way for "Listening…", so your square stays
  * where your finger is and nothing covers the words. Typing, or reading why
  * something didn't work, opens the bar into a text field with your square
@@ -85,12 +85,10 @@ export function VoiceBar({
   placeholder = "Say or type: yes to the writing, no to the photos",
   signal = null,
   left,
-  right,
 }: {
   signal?: VoiceSignal | null;
-  /** Shown either side of the companion while the bar is folded (the phone's tabs). */
+  /** Shown left of the companion while the bar is folded (the phone's tabs). */
   left?: ReactNode;
-  right?: ReactNode;
   /** The shoot the command is about; none on the home page. */
   projectId?: string;
   placeholder?: string;
@@ -489,7 +487,6 @@ export function VoiceBar({
             <SendIcon className="h-5 w-5" />
           </button>
         )}
-        {!open && !talking && right && <div className="cc-bar-side">{right}</div>}
         {!open && !talking && (
           <button type="button" onClick={startTyping} aria-label="Type instead" className="cc-tab cc-type-tab">
             <KeyboardIcon className="h-[22px] w-[22px]" />

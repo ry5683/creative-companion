@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { useHosted } from "@/lib/useHosted";
-import { AccountIcon, CalendarIcon, CompanionMark, FeedbackIcon, HelpIcon, PlusIcon, LearnIcon, RepliesIcon, ResultsIcon, SettingsIcon, SignOutIcon, TimelineIcon, TourIcon } from "./icons";
+import { AccountIcon, CalendarIcon, CompanionMark, FeedbackIcon, HelpIcon, LearnIcon, RepliesIcon, ResultsIcon, SettingsIcon, SignOutIcon, TimelineIcon, TourIcon } from "./icons";
 import { MainNav } from "./NavTabs";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { OnPage } from "./OnPage";
@@ -23,10 +23,10 @@ import { useConnections, type ConnectionState } from "@/lib/social/useConnection
 
 /**
  * The top bar on every page: the mark (it goes home), Home and Approved as
- * icons (computers only: on phones they're in the bottom bar), New shoot,
- * Feedback, and the account menu. Also starts the welcome when the app
- * opens. Each place in the app is reached from one spot only: Settings,
- * Teach me, Help and the tour from the account menu.
+ * icons (computers only: on phones they're in the bottom bar), Feedback,
+ * and the account menu. Also starts the welcome when the app opens. Each
+ * place in the app is reached from one spot only: Settings, Teach me, Help
+ * and the tour from the account menu, and New shoot from Home.
  */
 
 export { SHOOTS_CHANGED } from "./NavTabs";
@@ -96,12 +96,6 @@ export function AccountBar() {
           <OnPage>
             <HelpDialog open={help} onClose={closeHelp} />
           </OnPage>
-          {known && (email || !hosted) && (
-            <Link href="/new" transitionTypes={FORWARD} className="cc-tfb max-[760px]:!hidden" aria-label="New shoot">
-              <PlusIcon />
-              <span>New shoot</span>
-            </Link>
-          )}
           {email && (
             <button type="button" onClick={() => setFeedback(true)} aria-label="Send feedback" className="cc-tfb">
               <FeedbackIcon />

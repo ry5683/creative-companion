@@ -2213,7 +2213,7 @@ html[data-touring="semi"] .cc-spot {
   color: var(--ink-muted);
 }
 
-/* The top bar's buttons (New shoot, Feedback). */
+/* The top bar's buttons (Feedback). */
 .cc-tfb {
   font: inherit;
   font-size: 14px;
@@ -2358,8 +2358,11 @@ html[data-touring="semi"] .cc-spot {
     letter-spacing: -0.01em;
   }
 }
-/* Type, the last tab: a button that looks like the others. */
+/* Type, the last tab: a button that looks like the others. It takes the
+   whole right half (as wide as Home and Approved together), so your
+   square stays in the middle. */
 .cc-type-tab {
+  flex: 2 1 0;
   border: 0;
   background: transparent;
   font: inherit;
@@ -2403,7 +2406,7 @@ html[data-touring="semi"] .cc-spot {
 @media (max-width: 760px) {
   /*
    * On phones the folded bar runs the full width: Home, Approved, your
-   * square raised in the middle (the microphone), New shoot, Type.
+   * square raised in the middle (the microphone), Type.
    */
   .cc-bar:not([data-open]) {
     width: auto;

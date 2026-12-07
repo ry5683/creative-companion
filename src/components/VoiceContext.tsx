@@ -12,7 +12,7 @@ import { CompanionSay } from "./companion/CompanionSay";
 import { CompanionTips } from "./companion/CompanionTips";
 import { LivelyCompanion } from "./companion/LivelyCompanion";
 import { VoiceBar, type VoiceSignal } from "./VoiceBar";
-import { TabsLeft, TabsRight } from "./NavTabs";
+import { TabsLeft } from "./NavTabs";
 import { isPublicPage } from "@/lib/publicPages";
 
 /**
@@ -227,7 +227,6 @@ function SharedVoiceBar({ store }: { store: Store }) {
           onCommand={onCommand}
           signal={own ?? page?.signal ?? null}
           left={<TabsLeft />}
-          right={<TabsRight />}
         />
       </div>
       </div>
