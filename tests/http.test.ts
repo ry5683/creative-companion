@@ -99,3 +99,15 @@ describe("a real route", () => {
     expect(created.status).toBe(201);
   });
 });
+
+describe("routes a platform's sign-in page sends people back to", () => {
+  const back = (method: string, host = "localhost:3000") =>
+    request("http://localhost:3000/api/social/callback/x", { host, "sec-fetch-site": "cross-site", origin: "https://x.com" }, method);
+
+  it("accept a visit from another site only as a GET, and only at the app's own address", () => {
+    expect(checkRequestSource(back("GET"), { navigation: true })).toBeNull();
+    expect(checkRequestSource(back("GET"))).not.toBeNull();
+    expect(checkRequestSource(back("POST"), { navigation: true })).not.toBeNull();
+    expect(checkRequestSource(back("GET", "evil.example"), { navigation: true })).not.toBeNull();
+  });
+});

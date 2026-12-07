@@ -1,0 +1,254 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { api, jsonRequest, resizeImage, sendDirect } from "@/lib/client";
+import { companionReact, companionSay } from "@/lib/companion/store";
+import { askUpgrade, usePlan } from "@/lib/planClient";
+import { PLANS } from "@/lib/plans";
+import { framedFiles } from "@/lib/shareToApp";
+import { API_MAX_PHOTOS, PLATFORM_NAMES, STATUS_WORDS, textProblem, type AccountView, type Platform, type ScheduledPost } from "@/lib/social/accounts";
+import { nextGoodTime, toLocalInput, whenWords } from "@/lib/social/bestTime";
+import type { PhotoFocus } from "@/lib/types";
+import { CalendarIcon } from "./icons";
+import { BrandMark } from "./platformIcons";
+import { Button, Hint } from "./ui";
+
+/**
+ * "Post it for me" on an approved post (Studio): pick the connected
+ * accounts, pick a time (a good one is filled in), and it goes out on its
+ * own. The photos are cropped here exactly as previewed, made small enough
+ * for every platform, and uploaded once. Shows what's already scheduled
+ * for this post.
+ */
+
+/** Bluesky takes images up to 1 MB; every other platform takes more, so one size fits all. */
+const MAX_BYTES = 950_000;
+
+/** Crops each photo as previewed, then shrinks it to 2048 px and under 1 MB. */
+async function preparePhotos(photos: { url: string; focus?: PhotoFocus }[], ratio: number | null): Promise<Blob[]> {
+  const framed = await framedFiles(photos, ratio);
+  const out: Blob[] = [];
+  for (const file of framed) {
+    let blob: Blob = file;
+    for (const [edge, quality] of [
+      [2048, 0.86],
+      [2048, 0.75],
+      [1600, 0.75],
+      [1280, 0.7],
+    ] as const) {
+      blob = await resizeImage(file, edge, quality);
+      if (blob.size <= MAX_BYTES) break;
+    }
+    out.push(blob);
+  }
+  return out;
+}
+
+export function SchedulePost({
+  projectId,
+  captionFor,
+  photos,
+  ratio,
+}: {
+  projectId: string;
+  /** The words for each platform, as previewed. */
+  captionFor: (platform: Platform) => string;
+  photos: { url: string; focus?: PhotoFocus }[];
+  ratio: number | null;
+}) {
+  const plan = usePlan();
+  const locked = !!plan && !PLANS[plan.plan].features.has("autoPublish");
+  const [accounts, setAccounts] = useState<AccountView[] | null>(null);
+  const [mine, setMine] = useState<ScheduledPost[]>([]);
+  const [picked, setPicked] = useState<Platform[] | null>(null);
+  const [mode, setMode] = useState<"best" | "now" | "pick">("best");
+  const [when, setWhen] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!plan || locked) return;
+    let alive = true;
+    api<{ posts: ScheduledPost[]; accounts: AccountView[] }>("/api/schedule")
+      .then((r) => {
+        if (!alive) return;
+        setAccounts(r.accounts);
+        setMine(r.posts.filter((p) => p.projectId === projectId && p.ref === "social" && p.status !== "canceled"));
+      })
+      .catch((cause) => alive && setError((cause as Error).message));
+    return () => {
+      alive = false;
+    };
+  }, [plan, locked, projectId]);
+
+  const connected = useMemo(() => (accounts ?? []).filter((a) => a.connected && a.status === "ok").map((a) => a.platform), [accounts]);
+  const chosen = picked ?? connected;
+  const best = useMemo(() => nextGoodTime(chosen), [chosen]);
+  const at = mode === "now" ? "now" : mode === "best" ? best.toISOString() : when ? new Date(when).toISOString() : "";
+  const problems = chosen.map((p) => [p, textProblem(p, captionFor(p), Math.min(photos.length, API_MAX_PHOTOS[p]))] as const).filter(([, why]) => why);
+
+  if (locked) {
+    return (
+      <div className="grid gap-2 rounded-[14px] border border-dashed border-[var(--line)] p-3">
+        <p className="m-0 flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
+          <CalendarIcon /> Post it for me <span className="cc-mono !ml-auto">Studio</span>
+        </p>
+        <p className="m-0 text-[13px] text-stone-600">Pick a time and it goes out on its own, to every account you connect.</p>
+        <span>
+          <Button onClick={() => askUpgrade({ plan: "studio", message: "Posting for you, on a calendar, comes with Studio." })}>Unlock Studio</Button>
+        </span>
+      </div>
+    );
+  }
+  if (!accounts) return error ? <Hint>{error}</Hint> : null;
+
+  async function go() {
+    if (!at) return setError("Pick a day and time.");
+    setBusy("Getting the photos ready…");
+    setError(null);
+    setDone(null);
+    try {
+      const blobs = photos.length ? await preparePhotos(photos, ratio) : [];
+      setBusy("Uploading…");
+      const { photos: targets } = await api<{ photos: { key: string; target: { url: string; headers: Record<string, string> } }[] }>(
+        "/api/schedule/photos",
+        jsonRequest("POST", { projectId, count: blobs.length }),
+      );
+      for (const [i, blob] of blobs.entries()) await sendDirect(targets[i].target, blob);
+      setBusy(mode === "now" ? "Posting…" : "Scheduling…");
+      const texts = Object.fromEntries(chosen.map((p) => [p, captionFor(p)]));
+      const r = await api<{ posts: ScheduledPost[]; accounts: AccountView[] }>(
+        "/api/schedule",
+        jsonRequest("POST", { projectId, ref: "social", platforms: chosen, at, texts, photos: targets.map((t) => ({ key: t.key })), tz: new Date().getTimezoneOffset() }),
+      );
+      setAccounts(r.accounts);
+      setMine(r.posts.filter((p) => p.projectId === projectId && p.ref === "social" && p.status !== "canceled"));
+      const names = chosen.map((p) => PLATFORM_NAMES[p]);
+      const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+      setDone(mode === "now" ? `Sending to ${list} now.` : `Scheduled for ${whenWords(at)} on ${list}.`);
+      companionReact("joy");
+      companionSay(mode === "now" ? "Off it goes." : "It's on the calendar. I'll post it then.", 2400);
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div data-guide="schedule-post" className="grid gap-3 rounded-[14px] border border-[var(--line)] p-3">
+      <p className="m-0 flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
+        <CalendarIcon /> Post it for me
+        <Link href="/calendar" className="ml-auto text-[13px] font-medium text-[var(--ink-muted)] underline-offset-2 hover:underline">
+          Calendar
+        </Link>
+      </p>
+
+      {mine.length > 0 && (
+        <ul className="m-0 grid list-none gap-1 p-0 text-[13px]">
+          {mine.map((p) => (
+            <li key={p.id} className="flex items-center gap-2">
+              <BrandMark brand={p.platform} className="h-3.5 w-3.5" />
+              <span className={p.status === "failed" ? "text-red-700" : "text-stone-700"}>
+                {STATUS_WORDS[p.status]} {p.status === "published" && p.publishedAt ? whenWords(p.publishedAt) : whenWords(p.publishAt)}
+              </span>
+              {p.url && (
+                <a href={p.url} target="_blank" rel="noreferrer" className="ml-auto text-[var(--ink-muted)] underline">
+                  View
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {connected.length === 0 ? (
+        <p className="m-0 text-[13px] text-stone-600">
+          Connect your accounts in{" "}
+          <Link href="/settings#accounts" className="underline">
+            Settings
+          </Link>{" "}
+          and I&apos;ll post this for you at the time you pick.
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Where to post">
+            {connected.map((p) => {
+              const on = chosen.includes(p);
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setPicked(on ? chosen.filter((x) => x !== p) : connected.filter((x) => x === p || chosen.includes(x)))}
+                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] ${on ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--ground)]" : "border-[var(--line)] text-[var(--ink)]"}`}
+                >
+                  <BrandMark brand={p} className="h-3.5 w-3.5" />
+                  {PLATFORM_NAMES[p]}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="When">
+            {(
+              [
+                ["best", `Best time · ${whenWords(best.toISOString())}`],
+                ["now", "Now"],
+                ["pick", "Pick a time"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={mode === id}
+                onClick={() => {
+                  setMode(id);
+                  if (id === "pick" && !when) setWhen(toLocalInput(best));
+                }}
+                className={`min-h-9 rounded-full border px-3 text-[13px] ${mode === id ? "border-[var(--ink)] shadow-[inset_0_0_0_1px_var(--ink)]" : "border-[var(--line)]"}`}
+              >
+                {label}
+              </button>
+            ))}
+            {mode === "pick" && (
+              <input
+                type="datetime-local"
+                value={when}
+                min={toLocalInput(new Date())}
+                onChange={(e) => setWhen(e.target.value)}
+                aria-label="Day and time to post"
+                className="min-h-9 rounded-[10px] border border-[var(--line)] bg-[var(--ground)] px-2 text-[14px] text-[var(--ink)]"
+              />
+            )}
+          </div>
+          {problems.map(([p, why]) => (
+            <p key={p} className="m-0 text-[13px] text-amber-800">
+              {PLATFORM_NAMES[p]}: {why}
+            </p>
+          ))}
+          {error && (
+            <p role="alert" className="m-0 text-[13px] text-red-700">
+              {error}
+            </p>
+          )}
+          {done && (
+            <p role="status" className="m-0 text-[13px] text-emerald-800">
+              {done}{" "}
+              <Link href="/calendar" className="underline">
+                See the calendar
+              </Link>
+            </p>
+          )}
+          <span>
+            <Button variant="primary" disabled={!!busy || chosen.length === 0 || problems.length > 0 || !at} onClick={() => void go()}>
+              {busy ?? (mode === "now" ? "Post now" : "Schedule")}
+            </Button>
+          </span>
+        </>
+      )}
+    </div>
+  );
+}

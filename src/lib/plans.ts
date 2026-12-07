@@ -37,7 +37,9 @@ export type Feature =
   /** Turning one shoot into a week of posts. */
   | "weekPlanner"
   /** A monthly report of what worked. */
-  | "monthlyReport";
+  | "monthlyReport"
+  /** Connected accounts and a calendar: approved posts go out on their own. */
+  | "autoPublish";
 
 export interface Plan {
   id: PlanId;
@@ -108,9 +110,10 @@ export const PLANS: Record<PlanId, Plan> = {
     platforms: null,
     outputs: ["carousel", "blog", "reel"],
     clientVoices: 25,
-    features: new Set<Feature>([...CREATOR_FEATURES, "clientVoices", "reviewLinks", "weekPlanner", "monthlyReport"]),
+    features: new Set<Feature>([...CREATOR_FEATURES, "clientVoices", "reviewLinks", "weekPlanner", "monthlyReport", "autoPublish"]),
     highlights: [
       "Everything in Creator, with unlimited shoots",
+      "Publish for you: approved posts go out on their own, on a calendar",
       "A separate voice for each client, up to 25",
       "Client review links: they approve posts, no account needed",
       "Week planner: one shoot becomes a week of posts",

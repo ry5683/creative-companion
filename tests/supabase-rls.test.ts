@@ -646,3 +646,107 @@ describe("client review links", () => {
     expect(left.rows).toEqual([]);
   });
 });
+
+describe("publishing: connected accounts and scheduled posts", () => {
+  const KEY = "test-demo-key";
+  const SEALED = "v1.sealed-by-the-server";
+  const connect = (caller: Caller, platform = "instagram") =>
+    as(caller, `select public.save_social_account($1, 'acct-1', 'Alice Photo', '@alice', '{}'::jsonb, $2, now() + interval '60 days')`, [platform, SEALED]);
+  const post = (at = new Date(Date.now() + 86_400_000).toISOString(), platform = "instagram") =>
+    JSON.stringify([{ platform, project_id: "p1", project_name: "Alice wedding", body: "Hello", media: [{ url: "https://x.test/a.jpg" }], publish_at: at }]);
+  const schedule = (caller: Caller, posts: string) => as<{ id: string }>(caller, `select public.schedule_posts($1::jsonb) as id`, [posts]);
+  const claim = (key = KEY) =>
+    as<{ r: { post: Record<string, unknown>; account: Record<string, unknown> | null; studio: boolean }[] }>(anon, `select public.claim_due_posts($1, 5) as r`, [key]).then(
+      (r) => r.rows[0].r,
+    );
+  const finish = (id: string, outcome: string, error: string | null = null) =>
+    as(anon, `select public.finish_scheduled_post($1, $2, $3, 'ext-1', 'https://instagram.com/p/1', $4, null)`, [KEY, id, outcome, error]);
+  const endTrial = (user: string) => db.query(`update public.subscriptions set trial_ends_at = now() - interval '1 day' where user_id = $1`, [user]);
+  const nowIso = () => new Date(Date.now() - 1000).toISOString();
+
+  beforeEach(async () => {
+    await db.exec(`delete from public.scheduled_posts; delete from public.social_accounts; delete from public.subscriptions;`);
+    await db.query(`update public.public_limits set key_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex')`, [KEY]);
+  });
+
+  it("connects and schedules only on Studio, checked in the database", async () => {
+    await connect(alice);
+    await schedule(alice, post());
+    await endTrial(ALICE);
+    await expect(connect(alice, "threads")).rejects.toThrow(/cc_needs_studio/);
+    await expect(schedule(alice, post())).rejects.toThrow(/cc_needs_studio/);
+    // Disconnecting and canceling still work after Studio ends.
+    await as(alice, `select public.remove_social_account('instagram')`);
+    expect((await as(alice, `select * from public.social_accounts`)).rows).toEqual([]);
+  });
+
+  it("keeps each person's accounts and posts to themselves, and can't be written directly", async () => {
+    await connect(alice);
+    await schedule(alice, post());
+    expect((await as(alice, `select tokens from public.social_accounts`)).rows).toEqual([{ tokens: SEALED }]);
+    expect((await as(bob, `select * from public.social_accounts`)).rows).toEqual([]);
+    expect((await as(bob, `select * from public.scheduled_posts`)).rows).toEqual([]);
+    await expect(as(anon, `select * from public.scheduled_posts`)).rejects.toThrow(/permission denied/);
+    await expect(as(alice, `update public.scheduled_posts set status = 'published'`)).rejects.toThrow(/permission denied/);
+    await expect(as(alice, `insert into public.social_accounts (user_id, platform, account_id, tokens) values ($1, 'x', 'a', 'v1.x')`, [ALICE])).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(connect(alice, "myspace")).rejects.toThrow(/check/);
+    await expect(as(alice, `select public.save_social_account('x', 'a', 'n', null, '{}'::jsonb, 'plain-token', null)`)).rejects.toThrow(/check/);
+    // Bob can't cancel or move Alice's post.
+    const { rows } = await as<{ id: string }>(alice, `select id from public.scheduled_posts`);
+    await as(bob, `select public.cancel_scheduled_post($1)`, [rows[0].id]);
+    expect((await as(alice, `select status from public.scheduled_posts`)).rows).toEqual([{ status: "scheduled" }]);
+  });
+
+  it("refuses times too far ahead or long past, and more than 300 waiting", async () => {
+    await expect(schedule(alice, post(new Date(Date.now() + 70 * 86_400_000).toISOString()))).rejects.toThrow(/cc_schedule_time/);
+    await expect(schedule(alice, post(new Date(Date.now() - 2 * 3_600_000).toISOString()))).rejects.toThrow(/cc_schedule_time/);
+    const many = JSON.stringify(
+      Array.from({ length: 50 }, () => ({ platform: "x", project_id: "p", body: "hi", publish_at: new Date(Date.now() + 86_400_000).toISOString() })),
+    );
+    for (let i = 0; i < 6; i++) await schedule(alice, many);
+    await expect(schedule(alice, post(new Date(Date.now() + 86_400_000).toISOString()))).rejects.toThrow(/cc_schedule_limit/);
+  });
+
+  it("hands due posts to the server once, with the account, only with the server's key", async () => {
+    await connect(alice);
+    await schedule(alice, post(nowIso()));
+    await schedule(alice, post(new Date(Date.now() + 86_400_000).toISOString()));
+    await expect(claim("wrong")).rejects.toThrow(/cc_public_key/);
+    const due = await claim();
+    expect(due).toHaveLength(1);
+    expect(due[0]).toMatchObject({ studio: true, account: { tokens: SEALED, platform: "instagram" }, post: { status: "publishing", attempts: 1 } });
+    expect(await claim()).toEqual([]);
+    await finish(due[0].post.id as string, "published");
+    expect((await as(alice, `select status, url from public.scheduled_posts where published_at is not null`)).rows).toEqual([
+      { status: "published", url: "https://instagram.com/p/1" },
+    ]);
+  });
+
+  it("says when someone has left Studio, retries later when asked, and never resends a post stuck halfway", async () => {
+    await connect(alice);
+    await schedule(alice, post(nowIso()));
+    await endTrial(ALICE);
+    const [due] = await claim();
+    expect(due.studio).toBe(false);
+    await finish(due.post.id as string, "retry");
+    await db.query(`update public.scheduled_posts set publish_at = now() - interval '1 second'`);
+    const [again] = await claim();
+    expect(again.post.attempts).toBe(2);
+    await db.query(`update public.scheduled_posts set claimed_at = now() - interval '11 minutes'`);
+    expect(await claim()).toEqual([]);
+    expect((await as(alice, `select status from public.scheduled_posts`)).rows).toEqual([{ status: "failed" }]);
+  });
+
+  it("removes accounts and posts with the account", async () => {
+    const CAROL = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+    const carol: Caller = { role: "authenticated", user: CAROL };
+    await db.query(`insert into auth.users (id) values ($1)`, [CAROL]);
+    await connect(carol);
+    await schedule(carol, post());
+    await db.query(`delete from auth.users where id = $1`, [CAROL]);
+    const left = await db.query(`select 1 from public.social_accounts where user_id = $1 union all select 1 from public.scheduled_posts where user_id = $1`, [CAROL]);
+    expect(left.rows).toEqual([]);
+  });
+});

@@ -221,6 +221,16 @@ function thumbKey(projectId: string, photoId: string): string {
   return `${photoPrefix(projectId)}/${photoId}-thumb.jpg`;
 }
 
+/**
+ * Where a photo prepared for posting is kept (cropped to the post's frame
+ * by the browser), so a platform can fetch it when the post goes out.
+ * Deleted with the shoot.
+ */
+export function outgoingPhotoKey(projectId: string, id: string): string {
+  assertId(id, "Photo");
+  return `${photoPrefix(projectId)}/out/${id}.jpg`;
+}
+
 /** Where a photo's full-size file is stored. */
 export function photoKey(projectId: string, photo: Photo): string {
   return `${photoPrefix(projectId)}/${photo.fileName}`;

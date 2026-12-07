@@ -40,13 +40,17 @@ function hostname(host: string): string | null {
  * Requests without these headers (curl, scripts on this computer, tests)
  * pass the second check: they are not coming from a web page.
  */
-export function checkRequestSource(request: Request): AppError | null {
+export function checkRequestSource(request: Request, options: { navigation?: boolean } = {}): AppError | null {
   const forbidden = (why: string) => new AppError(403, "FORBIDDEN_SOURCE", why);
   const host = request.headers.get("host") ?? new URL(request.url).host;
   const name = hostname(host);
   if (!name || !allowedHosts().has(name)) {
     return forbidden("This page only works at the app's own address. Open it from there instead.");
   }
+  // A platform's sign-in page sending someone back is a top-level visit from
+  // another site, which is how it must work. Such routes check their own
+  // proof instead (the sign-in's state, kept in a sealed cookie).
+  if (options.navigation && request.method === "GET") return null;
   const site = request.headers.get("sec-fetch-site");
   if (site === "cross-site" || site === "same-site") {
     return forbidden("Requests from other websites are not accepted.");
@@ -81,10 +85,10 @@ function errorResponse(error: AppError): Response {
  */
 export function handle<Rest extends unknown[]>(
   handler: (request: Request, ...rest: Rest) => Promise<Response>,
-  options: { signedOut?: boolean } = {},
+  options: { signedOut?: boolean; navigation?: boolean } = {},
 ): (request: Request, ...rest: Rest) => Promise<Response> {
   return async (request: Request, ...rest: Rest) => {
-    const refused = checkRequestSource(request);
+    const refused = checkRequestSource(request, options);
     if (refused) return errorResponse(refused);
     try {
       if (isHosted() && !options.signedOut) {
