@@ -7,7 +7,7 @@ table `plan_limits`), where they are enforced.
 
 | | Free | Creator | Studio |
 | --- | --- | --- | --- |
-| Price | $0 | $15/mo or $144/yr | $39/mo or $372/yr |
+| Price | $0 | $20/mo or $200/yr | $40/mo or $400/yr |
 | Shoots (rolling 30 days) | 3 | 30 | Unlimited (300 fair use) |
 | What a shoot makes | Social post | + blog post, TikTok script | same |
 | Platforms previewed at once | 2 | all 6 | all 6 |
@@ -140,14 +140,19 @@ Do all of this in a **sandbox** first (Stripe dashboard, account menu,
 "Create sandbox"), then repeat it in live mode when going public.
 
 1. **Products and prices.** Product catalog, Add product, twice:
-   - "Creator", recurring prices **$15 / month** with lookup key
-     `creator_monthly` and **$144 / year** with lookup key `creator_yearly`.
-   - "Studio", recurring prices **$39 / month** with lookup key
-     `studio_monthly` and **$372 / year** with lookup key `studio_yearly`.
+   - "Creator", recurring prices **$20 / month** with lookup key
+     `creator_monthly` and **$200 / year** with lookup key `creator_yearly`.
+   - "Studio", recurring prices **$40 / month** with lookup key
+     `studio_monthly` and **$400 / year** with lookup key `studio_yearly`.
 
    The lookup key is under "Advanced" when adding a price. The app finds
    prices only by these keys, so a price can be changed later by making a
    new one and moving the key to it ("Transfer lookup key").
+
+   **Prices changed on Dec 7, 2026** (Creator was $15/$144, Studio $39/$372).
+   If you already made the old prices, add the four new ones and tick
+   "Transfer lookup key" on each, then archive the old prices. People
+   already paying keep their old price until they change plans.
 2. **The billing page.** Settings, Billing, Customer portal: turn on
    "Customers can switch plans" with both products and all four prices,
    cancellations ("at end of billing period"), payment methods and invoice

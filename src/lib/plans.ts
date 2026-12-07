@@ -84,7 +84,7 @@ export const PLANS: Record<PlanId, Plan> = {
     id: "creator",
     name: "Creator",
     tagline: "It sounds like me",
-    price: { month: 15, year: 144 },
+    price: { month: 20, year: 200 },
     shootsPerMonth: 30,
     platforms: null,
     outputs: ["carousel", "blog", "reel"],
@@ -103,7 +103,7 @@ export const PLANS: Record<PlanId, Plan> = {
     id: "studio",
     name: "Studio",
     tagline: "For working pros",
-    price: { month: 39, year: 372 },
+    price: { month: 40, year: 400 },
     shootsPerMonth: 300,
     platforms: null,
     outputs: ["carousel", "blog", "reel"],
@@ -138,7 +138,7 @@ export function atLeast(plan: PlanId, wanted: PlanId): boolean {
   return PLAN_IDS.indexOf(plan) >= PLAN_IDS.indexOf(wanted);
 }
 
-/** "$15/mo", or for yearly "$12/mo, billed $144 yearly". */
+/** "$20/mo", or for yearly "$17/mo, billed $200 yearly". */
 export function priceLabel(plan: PlanId, interval: BillingInterval): string {
   const { month, year } = PLANS[plan].price;
   if (month === 0) return "Free";
@@ -146,7 +146,7 @@ export function priceLabel(plan: PlanId, interval: BillingInterval): string {
   return `$${Math.round(year / 12)}/mo, billed $${year} yearly`;
 }
 
-/** Months saved by paying yearly, rounded: 2 for $15/mo vs $144/yr. */
+/** Months saved by paying yearly, rounded: 2 for $20/mo vs $200/yr. */
 export function monthsFreeYearly(plan: PlanId): number {
   const { month, year } = PLANS[plan].price;
   return month === 0 ? 0 : Math.round((month * 12 - year) / month);
