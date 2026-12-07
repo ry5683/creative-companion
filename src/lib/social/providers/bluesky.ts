@@ -1,4 +1,5 @@
-import { bearer, call, json, photoBytes } from "./http";
+import type { Incoming } from "../inbox";
+import { after, bearer, call, isoTime, json, photoBytes } from "./http";
 import { PlatformError, type Connection, type OutgoingPost, type Published, type SocialProvider, type Tokens } from "./types";
 
 /**
@@ -124,5 +125,51 @@ export const bluesky: SocialProvider = {
     const rkey = uri.split("/").pop();
     const handle = account.handle?.replace(/^@/, "") ?? account.id;
     return { id: uri, url: rkey ? `https://bsky.app/profile/${handle}/post/${rkey}` : null };
+  },
+
+  async fetchIncoming({ account, tokens }: Connection, since: string): Promise<Incoming[]> {
+    const server = account.extra?.server ?? ENTRYWAY;
+    const { body } = await call(NAME, `${server}/xrpc/app.bsky.notification.listNotifications?limit=50`, { headers: bearer(tokens.access) });
+    const out: Incoming[] = [];
+    for (const n of (body as { notifications?: Record<string, unknown>[] } | null)?.notifications ?? []) {
+      if (!["reply", "mention", "quote"].includes(String(n.reason))) continue;
+      const author = (n.author ?? {}) as { did?: string; handle?: string; displayName?: string };
+      const record = (n.record ?? {}) as { text?: string; reply?: { root?: { uri?: string; cid?: string } } };
+      const at = isoTime(n.indexedAt);
+      if (!after(at, since) || author.did === account.id || !record.text) continue;
+      const root = record.reply?.root;
+      out.push({
+        id: String(n.uri),
+        kind: "comment",
+        from: { id: String(author.did ?? ""), name: author.displayName || `@${author.handle ?? "someone"}`, handle: author.handle ? `@${author.handle}` : null },
+        text: record.text,
+        at,
+        replyTo: {
+          uri: String(n.uri),
+          cid: String(n.cid),
+          rootUri: root?.uri ?? String(n.uri),
+          rootCid: root?.cid ?? String(n.cid),
+        },
+      });
+    }
+    return out;
+  },
+
+  async sendReply({ account, tokens }: Connection, item: Incoming, text: string): Promise<Published> {
+    const server = account.extra?.server ?? ENTRYWAY;
+    const { uri, cid, rootUri, rootCid } = item.replyTo;
+    if (!uri || !cid) throw new PlatformError("Bluesky didn't say which post to answer.");
+    const record = {
+      $type: "app.bsky.feed.post",
+      text,
+      createdAt: new Date().toISOString(),
+      langs: ["en"],
+      facets: facets(text),
+      reply: { root: { uri: rootUri || uri, cid: rootCid || cid }, parent: { uri, cid } },
+    };
+    const { body } = await call(NAME, `${server}/xrpc/com.atproto.repo.createRecord`, json({ repo: account.id, collection: "app.bsky.feed.post", record }, bearer(tokens.access)));
+    const made = String((body as { uri?: string } | null)?.uri ?? "");
+    const handle = account.handle?.replace(/^@/, "") ?? account.id;
+    return { id: made, url: made ? `https://bsky.app/profile/${handle}/post/${made.split("/").pop()}` : null };
   },
 };

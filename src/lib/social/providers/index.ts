@@ -5,6 +5,7 @@ import { facebook } from "./facebook";
 import { instagram } from "./instagram";
 import { linkedin } from "./linkedin";
 import { threads } from "./threads";
+import type { Incoming } from "../inbox";
 import type { SocialProvider } from "./types";
 import { x } from "./x";
 
@@ -18,6 +19,19 @@ import { x } from "./x";
 const REAL: Record<Platform, SocialProvider> = { instagram, facebook, threads, linkedin, x, bluesky };
 
 export const isMockSocial = () => process.env.CC_SOCIAL === "mock";
+
+/** Replies the stand-in "sent", for tests. */
+export const mockReplies: { platform: Platform; to: string; text: string }[] = [];
+
+const MOCK_INCOMING: Record<"instagram" | "facebook", { kind: "comment" | "message"; name: string; handle: string | null; text: string; minutes: number }[]> = {
+  instagram: [
+    { kind: "message", name: "@maya.and.jordan", handle: "@maya.and.jordan", text: "Hi! We're getting married June 14 next year in Big Sur. Are you available, and what are your packages?", minutes: 25 },
+    { kind: "comment", name: "@lenslover", handle: "@lenslover", text: "What lens did you use for the second one?", minutes: 70 },
+    { kind: "comment", name: "@ana.r", handle: "@ana.r", text: "This is unreal, the light!!", minutes: 140 },
+    { kind: "comment", name: "@growfast_now", handle: "@growfast_now", text: "Promote this on our page for 10k followers, DM us", minutes: 200 },
+  ],
+  facebook: [{ kind: "comment", name: "Linda Park", handle: null, text: "Do you do family sessions too? Looking for something in October.", minutes: 300 }],
+};
 
 /** Posts the stand-in "made", for tests. */
 export const mockPosted: { platform: Platform; text: string; photos: number }[] = [];
@@ -35,6 +49,25 @@ function mock(platform: Platform): SocialProvider {
     },
     async refresh() {
       return null;
+    },
+    async fetchIncoming() {
+      // A few made-up comments and messages, the same ones each time (so they're only added once), to try the page.
+      if (platform !== "instagram" && platform !== "facebook") return [];
+      const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+      const post = { id: `${platform}-post-1`, text: "The fog didn't lift until the vows. Then it did, all at once.", url: null };
+      return MOCK_INCOMING[platform].map((m, i): Incoming => ({
+        id: `${platform}-demo-${i + 1}`,
+        kind: m.kind,
+        from: { id: `fan-${i}`, name: m.name, handle: m.handle },
+        text: m.text,
+        at: ago(m.minutes),
+        ...(m.kind === "comment" ? { post } : {}),
+        replyTo: m.kind === "comment" ? { comment: `${platform}-demo-${i + 1}` } : { recipient: `fan-${i}` },
+      }));
+    },
+    async sendReply(_connection, item, text) {
+      mockReplies.push({ platform, to: item.id, text });
+      return { id: `mock-reply-${mockReplies.length}`, url: null };
     },
     async publish(_connection, post) {
       mockPosted.push({ platform, text: post.text, photos: post.photos.length });

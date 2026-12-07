@@ -130,3 +130,13 @@ export function field(body: unknown, name: string, platform: string): string {
   if (typeof value === "number") return String(value);
   throw new PlatformError(`${platform} sent back something unexpected. It will be tried again.`, { retry: true });
 }
+
+/** A platform's time as ISO, or null. Meta writes "+0000" without a colon, which not every reader takes. */
+export function isoTime(value: unknown): string | null {
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const t = Date.parse(String(value).replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
+  return Number.isFinite(t) ? new Date(t).toISOString() : null;
+}
+
+/** True when `at` is after `since`. */
+export const after = (at: string | null, since: string): at is string => !!at && at > since;

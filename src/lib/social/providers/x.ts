@@ -1,4 +1,5 @@
-import { bearer, call, credentials, expiresIn, field, form, json, need, photoBytes } from "./http";
+import type { Incoming } from "../inbox";
+import { after, bearer, call, credentials, expiresIn, field, form, isoTime, json, need, photoBytes } from "./http";
 import { PlatformError, type Connection, type OutgoingPost, type Published, type SocialProvider, type Tokens } from "./types";
 
 /**
@@ -88,6 +89,50 @@ export const x: SocialProvider = {
     );
     const id = (body as { data?: { id?: string } } | null)?.data?.id;
     if (!id) throw new PlatformError("X didn't confirm the post. Check X before trying again.");
+    const handle = account.handle?.replace(/^@/, "");
+    return { id, url: handle ? `https://x.com/${handle}/status/${id}` : null };
+  },
+
+  async fetchIncoming({ account, tokens }: Connection, since: string): Promise<Incoming[]> {
+    const query = new URLSearchParams({
+      start_time: new Date(Math.max(Date.parse(since), Date.now() - 7 * 86_400_000)).toISOString(),
+      max_results: "50",
+      "tweet.fields": "created_at,conversation_id",
+      expansions: "author_id",
+      "user.fields": "username,name",
+    });
+    let body: unknown;
+    try {
+      ({ body } = await call(NAME, `https://api.x.com/2/users/${account.id}/mentions?${query}`, { headers: bearer(tokens.access) }));
+    } catch (error) {
+      if (error instanceof PlatformError && !error.reconnect && !error.retry) {
+        throw new PlatformError("X's API plan for this app doesn't include reading replies yet.");
+      }
+      throw error;
+    }
+    const b = body as { data?: Record<string, unknown>[]; includes?: { users?: { id: string; username: string; name: string }[] } } | null;
+    const users = new Map((b?.includes?.users ?? []).map((u) => [u.id, u]));
+    const out: Incoming[] = [];
+    for (const t of b?.data ?? []) {
+      const at = isoTime(t.created_at);
+      const user = users.get(String(t.author_id));
+      if (!after(at, since) || t.author_id === account.id) continue;
+      out.push({
+        id: String(t.id),
+        kind: "comment",
+        from: { id: String(t.author_id), name: user?.name || "Someone", handle: user ? `@${user.username}` : null },
+        text: String(t.text ?? ""),
+        at,
+        replyTo: { tweet: String(t.id) },
+      });
+    }
+    return out;
+  },
+
+  async sendReply({ account, tokens }: Connection, item: Incoming, text: string): Promise<Published> {
+    const { body } = await call(NAME, "https://api.x.com/2/tweets", json({ text, reply: { in_reply_to_tweet_id: item.replyTo.tweet ?? item.id } }, bearer(tokens.access)));
+    const id = (body as { data?: { id?: string } } | null)?.data?.id;
+    if (!id) throw new PlatformError("X didn't confirm the reply. Check X before trying again.");
     const handle = account.handle?.replace(/^@/, "");
     return { id, url: handle ? `https://x.com/${handle}/status/${id}` : null };
   },

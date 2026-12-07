@@ -1,4 +1,5 @@
 import type { Platform } from "../accounts";
+import type { Incoming } from "../inbox";
 
 /**
  * What every platform's code (one file each in this folder) offers the rest
@@ -56,6 +57,10 @@ export interface SocialProvider {
   /** New tokens when these are close to expiring, or null when they're fine as they are. */
   refresh(connection: Connection): Promise<Tokens | null>;
   publish(connection: Connection, post: OutgoingPost): Promise<Published>;
+  /** Comments and messages to the account since `since` (ISO), for replies. Missing where the platform doesn't allow it. */
+  fetchIncoming?(connection: Connection, since: string): Promise<Incoming[]>;
+  /** Answers one comment or message. */
+  sendReply?(connection: Connection, item: Incoming, text: string): Promise<Published>;
 }
 
 /**

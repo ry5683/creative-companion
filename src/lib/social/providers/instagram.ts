@@ -1,5 +1,6 @@
 import { GRAPH_VERSION, waitUntilReady } from "./meta";
-import { call, credentials, expiresIn, expiresWithin, field, form, need } from "./http";
+import type { Incoming } from "../inbox";
+import { after, call, credentials, expiresIn, expiresWithin, field, form, isoTime, json, need } from "./http";
 import { PlatformError, type Connection, type OutgoingPost, type Published, type SocialProvider, type Tokens } from "./types";
 
 /**
@@ -101,5 +102,77 @@ export const instagram: SocialProvider = {
     const link = await call(NAME, graph(id, { fields: "permalink", access_token: token })).catch(() => null);
     const permalink = (link?.body as Record<string, unknown> | null)?.permalink;
     return { id, url: typeof permalink === "string" ? permalink : null };
+  },
+
+  async fetchIncoming({ account, tokens }: Connection, since: string): Promise<Incoming[]> {
+    const token = tokens.access;
+    const out: Incoming[] = [];
+    const own = account.handle?.replace(/^@/, "").toLowerCase();
+    // Comments on the 20 latest posts (an older post can still get new comments).
+    const media = await call(NAME, graph(`${account.id}/media`, { fields: "id,caption,permalink,comments_count", limit: "20", access_token: token }));
+    for (const m of ((media.body as { data?: Record<string, unknown>[] } | null)?.data ?? []).filter((m) => Number(m.comments_count) > 0)) {
+      const comments = await call(NAME, graph(`${m.id}/comments`, { fields: "id,text,timestamp,username,from", limit: "50", access_token: token }));
+      for (const c of (comments.body as { data?: Record<string, unknown>[] } | null)?.data ?? []) {
+        const at = isoTime(c.timestamp);
+        const from = (c.from ?? {}) as { id?: string; username?: string };
+        const username = String(c.username ?? from.username ?? "");
+        if (!after(at, since) || username.toLowerCase() === own || from.id === account.id) continue;
+        out.push({
+          id: String(c.id),
+          kind: "comment",
+          from: { id: String(from.id ?? username), name: username ? `@${username}` : "Someone", handle: username ? `@${username}` : null },
+          text: String(c.text ?? ""),
+          at,
+          post: { id: String(m.id), text: String(m.caption ?? "").slice(0, 300), url: typeof m.permalink === "string" ? m.permalink : null },
+          replyTo: { comment: String(c.id) },
+        });
+      }
+    }
+    // Direct messages: the newest message in each conversation, when it's from them. Needs Meta's approval
+    // for messaging, so a refusal here doesn't stop comments from coming through.
+    try {
+      const convos = await call(
+        NAME,
+        graph(`${account.id}/conversations`, { platform: "instagram", fields: "id,messages.limit(3){id,created_time,from,message}", limit: "25", access_token: token }),
+      );
+      for (const convo of (convos.body as { data?: { id: string; messages?: { data?: Record<string, unknown>[] } }[] } | null)?.data ?? []) {
+        const latest = convo.messages?.data?.[0];
+        if (!latest) continue;
+        const from = (latest.from ?? {}) as { id?: string; username?: string };
+        const at = isoTime(latest.created_time);
+        if (!after(at, since) || !from.id || from.id === account.id || !latest.message) continue;
+        out.push({
+          id: String(latest.id),
+          kind: "message",
+          from: { id: from.id, name: from.username ? `@${from.username}` : "Someone", handle: from.username ? `@${from.username}` : null },
+          text: String(latest.message),
+          at,
+          replyTo: { recipient: from.id },
+        });
+      }
+    } catch (error) {
+      if (error instanceof PlatformError && error.reconnect) throw error;
+    }
+    return out;
+  },
+
+  async sendReply({ account, tokens }: Connection, item: Incoming, text: string): Promise<Published> {
+    if (item.replyTo.comment) {
+      const { body } = await call(NAME, graph(`${item.replyTo.comment}/replies`, {}), form({ message: text, access_token: tokens.access }));
+      return { id: field(body, "id", NAME), url: item.post?.url ?? null };
+    }
+    if (!item.replyTo.recipient) throw new PlatformError("Instagram didn't say who to answer.");
+    const { body } = await call(
+      NAME,
+      graph(`${account.id}/messages`, { access_token: tokens.access }),
+      json({ recipient: { id: item.replyTo.recipient }, message: { text } }),
+    ).catch((error) => {
+      // Instagram allows answering a message only within 24 hours of it.
+      if (error instanceof PlatformError && /24|window|outside/i.test(error.message)) {
+        throw new PlatformError("Instagram only allows replies to a message within 24 hours of it. Answer it in the Instagram app instead.");
+      }
+      throw error;
+    });
+    return { id: field(body, "message_id", NAME), url: null };
   },
 };
