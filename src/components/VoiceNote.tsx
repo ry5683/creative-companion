@@ -268,12 +268,12 @@ export function VoiceNote({
               <li>Keep each recording to about three minutes. Longer ones are too large to send.</li>
             </OnlyWhen>
           </ul>
-          <div className="flex flex-wrap gap-2 pt-1">
-            <Button variant="primary" onClick={acceptNotice}>
-              I understand, start recording
-            </Button>
+          <div className="cc-actions pt-1">
             <Button variant="quiet" onClick={() => setStage({ name: "idle" })}>
               Not now
+            </Button>
+            <Button variant="primary" onClick={acceptNotice}>
+              I understand, start recording
             </Button>
           </div>
         </div>
@@ -290,12 +290,12 @@ export function VoiceNote({
           {cues.length > 0 && (
             <p className="cc-rise mt-2 text-xs text-stone-500">If you are stuck, try: {cues.join(" · ")}</p>
           )}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="primary" onClick={() => stop({ keepAudio: true })}>
-              Stop
-            </Button>
+          <div className="mt-3 cc-actions">
             <Button variant="quiet" onClick={() => stop({ keepAudio: false })}>
               Cancel and discard
+            </Button>
+            <Button variant="primary" onClick={() => stop({ keepAudio: true })}>
+              Stop
             </Button>
           </div>
         </div>
@@ -307,12 +307,12 @@ export function VoiceNote({
             {stage.note ? `${stage.note} ` : ""}
             {formatClock(stage.seconds)} recorded. It has not been sent anywhere yet.
           </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="primary" onClick={() => void transcribe(stage.audio, stage.seconds)}>
-              Transcribe
-            </Button>
+          <div className="mt-3 cc-actions">
             <Button variant="quiet" onClick={() => setStage({ name: "idle" })}>
               Discard
+            </Button>
+            <Button variant="primary" onClick={() => void transcribe(stage.audio, stage.seconds)}>
+              Transcribe
             </Button>
           </div>
         </div>

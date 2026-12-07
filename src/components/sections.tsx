@@ -697,19 +697,19 @@ function ReviewCard({
   if (draft.approved) {
     return (
       <div className="grid gap-3">
-        <div className="cc-appear flex flex-wrap items-center gap-2">
-          <span className="cc-pop inline-flex min-h-[46px] items-center gap-2 rounded-[13px] bg-violet-50 px-4 text-[15px] font-semibold text-violet-700">
+        <div className="cc-appear cc-actions">
+          <span className="cc-pop mr-auto inline-flex min-h-[46px] items-center gap-2 rounded-[13px] bg-violet-50 px-4 text-[15px] font-semibold text-violet-700">
             <CheckIcon className="h-4 w-4" /> Approved
           </span>
+          <Button variant="quiet" disabled={busy} onClick={() => actions.setApproved(kind, false)}>
+            Undo approval
+          </Button>
+          <CopyButton getText={getText} />
           {next && (
             <Button variant="primary" size="lg" onClick={next.go}>
               {next.label}
             </Button>
           )}
-          <CopyButton getText={getText} />
-          <Button variant="quiet" disabled={busy} onClick={() => actions.setApproved(kind, false)}>
-            Undo approval
-          </Button>
         </div>
         <LessonNote kind={kind} actions={actions} />
       </div>
@@ -728,25 +728,10 @@ function ReviewCard({
           before you approve.
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="yes" size="lg" disabled={busy} aria-keyshortcuts={reviewActive ? "A" : undefined} onClick={() => void looksGood()}>
-          Approve
-          {reviewActive && <KeyChip>A</KeyChip>}
-        </Button>
-        <Button
-          size="lg"
-          disabled={busy}
-          aria-expanded={changing}
-          aria-keyshortcuts={reviewActive ? "C" : undefined}
-          onClick={() => setChanging(!changing)}
-        >
-          Change
-          {reviewActive && <KeyChip>C</KeyChip>}
-        </Button>
-        <Button variant="quiet" size="lg" disabled={busy} aria-keyshortcuts={reviewActive ? "S" : undefined} onClick={skip}>
-          Skip for now
-          {reviewActive && <KeyChip>S</KeyChip>}
-        </Button>
+      {/* The way forward sits last, on the right, where the eye ends up after reading the draft.
+          Change and Approve stay side by side; on a narrow column the others go on the line above. */}
+      <div className="cc-actions">
+        <span className="flex items-center gap-2">
         <Menu
           label="More options for this draft"
           items={[
@@ -760,6 +745,27 @@ function ReviewCard({
             { label: "Review part by part", icon: <PartsIcon />, disabled: busy, onSelect: onMore },
           ]}
         />
+        <Button variant="quiet" size="lg" disabled={busy} aria-keyshortcuts={reviewActive ? "S" : undefined} onClick={skip}>
+          Skip for now
+          {reviewActive && <KeyChip>S</KeyChip>}
+        </Button>
+        </span>
+        <span className="flex items-center gap-2">
+        <Button
+          size="lg"
+          disabled={busy}
+          aria-expanded={changing}
+          aria-keyshortcuts={reviewActive ? "C" : undefined}
+          onClick={() => setChanging(!changing)}
+        >
+          Change
+          {reviewActive && <KeyChip>C</KeyChip>}
+        </Button>
+        <Button variant="yes" size="lg" disabled={busy} aria-keyshortcuts={reviewActive ? "A" : undefined} onClick={() => void looksGood()}>
+          Approve
+          {reviewActive && <KeyChip>A</KeyChip>}
+        </Button>
+        </span>
       </div>
       <UsingLessons project={project} actions={actions} kind={kind} />
 
@@ -789,17 +795,17 @@ function ReviewCard({
             maxLength={1000}
             onChange={(event) => setReason(event.target.value)}
           />
-          <div className="flex flex-wrap gap-2">
-            <Button variant="primary" disabled={busy} onClick={() => void rewriteWriting()}>
-              Rewrite the words
+          <div className="cc-actions">
+            <Button variant="quiet" onClick={() => setChanging(false)}>
+              Cancel
             </Button>
             {hasPhotos && (
               <Button disabled={busy} onClick={() => void otherPhotos()}>
                 Try other photos
               </Button>
             )}
-            <Button variant="quiet" onClick={() => setChanging(false)}>
-              Cancel
+            <Button variant="primary" disabled={busy} onClick={() => void rewriteWriting()}>
+              Rewrite the words
             </Button>
           </div>
           <p className="cc-hint m-0">Or type or say it in the bar below. You can also just edit the text above.</p>

@@ -256,13 +256,14 @@ function BlueskyForm({ onDone, onCancel }: { onDone: (accounts: AccountView[]) =
           {error}
         </p>
       )}
-      <span className="flex gap-2">
-        <button type="submit" className="cc-b cc-b-sm cc-b-go" disabled={busy || !handle.trim() || !password.trim()}>
-          {busy ? "Connecting…" : "Connect Bluesky"}
-        </button>
+      {/* As wide as the fields, so Connect lines up with their right edge. */}
+      <span className="cc-actions w-full max-w-[280px]">
         <Button variant="quiet" onClick={onCancel}>
           Cancel
         </Button>
+        <button type="submit" className="cc-b cc-b-sm cc-b-go" disabled={busy || !handle.trim() || !password.trim()}>
+          {busy ? "Connecting…" : "Connect Bluesky"}
+        </button>
       </span>
     </form>
   );

@@ -188,12 +188,12 @@ export function ReplyInbox() {
                 </span>
               )}
             </label>
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2">
+            <div className="cc-actions">
+              <Button variant="quiet" disabled={working} onClick={() => void act(item, { action: "skip" })}>
+                Skip
+              </Button>
               <Button variant="primary" disabled={working || !text.trim() || length > limit} onClick={() => void act(item, { action: "send", text })}>
                 {working ? "Working…" : "Send"}
-              </Button>
-              <Button variant="quiet" disabled={working} className="ml-auto" onClick={() => void act(item, { action: "skip" })}>
-                Skip
               </Button>
             </div>
               <span className="flex flex-wrap items-center gap-1 text-[12.5px] text-[var(--ink-muted)]">

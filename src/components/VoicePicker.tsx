@@ -70,11 +70,11 @@ export function VoicePicker({ current }: { current: string }) {
             onChange={(e) => setName(e.target.value)}
             className={`${inputClass} !w-48 !py-1.5`}
           />
-          <Button type="submit" variant="primary" disabled={!name.trim()}>
-            Add
-          </Button>
           <Button variant="quiet" onClick={() => setAdding(false)}>
             Cancel
+          </Button>
+          <Button type="submit" variant="primary" disabled={!name.trim()}>
+            Add
           </Button>
         </form>
       ) : (

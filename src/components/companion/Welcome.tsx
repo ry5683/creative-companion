@@ -284,14 +284,14 @@ function WelcomeScreen({ onDone }: { onDone: () => void }) {
               onKeyDown={(event) => event.stopPropagation()}
             />
             <div className="cc-hello-row">
-              <button type="submit" className="cc-hello-start">
-                Start
-              </button>
               <button type="button" className="cc-hello-later" onClick={() => {
                 askingRef.current = false;
                 exitRef.current();
               }}>
                 Not now
+              </button>
+              <button type="submit" className="cc-hello-start">
+                Start
               </button>
             </div>
           </form>

@@ -50,7 +50,12 @@ export function CompanionTipCard({ source }: { source: string }) {
               <span className="font-medium">{tip.title}</span>
               {tip.text ? ` ${tip.text}` : ""}
             </p>
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="cc-actions mt-2">
+              {!tip.only && (
+                <button type="button" className="cc-tipcard-btn" onClick={() => notNow(source, tip.id)}>
+                  Not now
+                </button>
+              )}
               {tip.actions.map((action) => (
                 <button
                   key={action.label}
@@ -62,11 +67,6 @@ export function CompanionTipCard({ source }: { source: string }) {
                   {action.label}
                 </button>
               ))}
-              {!tip.only && (
-                <button type="button" className="cc-tipcard-btn" onClick={() => notNow(source, tip.id)}>
-                  Not now
-                </button>
-              )}
             </div>
           </li>
         ))}

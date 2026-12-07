@@ -158,15 +158,15 @@ export function CalendarView() {
                 aria-label="New day and time"
                 className="min-h-9 rounded-[10px] border border-[var(--field-edge)] bg-[var(--ground)] px-2 text-[14px] text-[var(--ink)]"
               />
+              <Button variant="quiet" onClick={() => setMoving(null)}>
+                Cancel
+              </Button>
               <Button
                 variant="primary"
                 disabled={busy === p.id || !moving.when}
                 onClick={() => void act(p.id, jsonRequest("PATCH", { at: new Date(moving.when).toISOString() }))}
               >
                 Save time
-              </Button>
-              <Button variant="quiet" onClick={() => setMoving(null)}>
-                Cancel
               </Button>
             </>
           ) : (
