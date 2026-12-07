@@ -46,6 +46,17 @@ const MIGRATION = "20261208000000_review_links.sql";
 /** Shown when sharing is tried before the review links migration has been run. */
 const NOT_SET_UP = new AppError(503, "REVIEW_SETUP", "Client review links aren't switched on yet. Please try again later.");
 
+/**
+ * Shown when the client's side can't open links: the server's key
+ * (CC_DEMO_KEY) is missing or doesn't match the database. The server log
+ * says which.
+ */
+const CANT_OPEN = new AppError(
+  503,
+  "REVIEW_CANT_OPEN",
+  "Your client couldn't open a review link right now, so none was made. Please try again later.",
+);
+
 const hashToken = (token: string) => createHash("sha256").update(token, "utf8").digest("hex");
 
 /** The photographer's name as the client sees it ("Shared by …"). */
@@ -159,6 +170,11 @@ export async function makeReviewLink(projectId: string): Promise<{ path: string;
   const from = await sharedBy();
 
   if (isHosted()) {
+    // The client's page opens links with the server's key. Without it every link would look ended, so none is made.
+    if (!publicKey()) {
+      console.error("[review] CC_DEMO_KEY is not set, so clients couldn't open a review link (docs/deployment.md).");
+      throw CANT_OPEN;
+    }
     const owner = hostedOwner();
     const seconds = REVIEW_DAYS * 86_400;
     const shared = new Map<string, string>();
@@ -184,6 +200,13 @@ export async function makeReviewLink(projectId: string): Promise<{ path: string;
         throw new AppError(429, "REVIEW_LINK_LIMIT", "That's a lot of review links today. Please try again tomorrow.");
       }
       throw new Error(`create_review_link failed: ${error.code ?? ""} ${error.message.slice(0, 200)}`);
+    }
+    // Opened once as the client would, so a link that can't open is never handed out.
+    const opens = await openReview(token).catch(() => null);
+    if (!opens) {
+      console.error("[review] a new link didn't open on the client's side, so it was switched off.");
+      await stopReviewLinks(project.id).catch(() => undefined);
+      throw CANT_OPEN;
     }
     return { path: reviewPagePath(token), expiresAt: new Date(Date.now() + seconds * 1000).toISOString() };
   }
@@ -260,11 +283,16 @@ export async function stopReviewLinks(projectId: string): Promise<void> {
 // ---- The client's side (signed out) -------------------------------------
 
 const GONE = new AppError(410, "REVIEW_LINK_GONE", "This review link has ended. Ask for a new one.");
-const OFF = new AppError(503, "REVIEW_OFF", "Reviews aren't available right now. Please try again later.");
+/** The client's side is switched off or failing (see CANT_OPEN). Not the same as an ended link. */
+export const REVIEW_OFF = new AppError(503, "REVIEW_OFF", "Reviews aren't available right now. Please try again later.");
+const OFF = REVIEW_OFF;
 
 async function publicCall(fn: string, args: Record<string, unknown>): Promise<unknown> {
   const key = publicKey();
-  if (!key) throw OFF;
+  if (!key) {
+    console.error("[review] CC_DEMO_KEY is not set (docs/deployment.md).");
+    throw OFF;
+  }
   const { plainSupabase } = await import("./auth");
   const { data, error } = await plainSupabase().rpc(fn, { p_key: key, ...args });
   if (!error) return data;
@@ -272,6 +300,7 @@ async function publicCall(fn: string, args: Record<string, unknown>): Promise<un
   if (error.message.includes("cc_review_answer_limit")) {
     throw new AppError(429, "REVIEW_ANSWER_LIMIT", "This link has taken all the answers it can. Ask for a new one.");
   }
+  // cc_public_key means CC_DEMO_KEY doesn't match public_limits.key_hash (docs/deployment.md).
   console.error(`[review] ${fn} failed: ${error.code ?? ""} ${error.message.slice(0, 200)}`);
   throw OFF;
 }

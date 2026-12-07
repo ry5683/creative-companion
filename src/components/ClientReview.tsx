@@ -29,7 +29,16 @@ const NAME_KEY = "cc-review-name";
 
 const POST_ICONS = { post: SocialIcon, blog: BlogIcon, tiktok: ReelIcon } as const;
 
-export function ClientReview({ token, initial }: { token: string | null; initial: OpenedReview | null }) {
+export function ClientReview({
+  token,
+  initial,
+  unavailable = false,
+}: {
+  token: string | null;
+  initial: OpenedReview | null;
+  /** The server couldn't check the link just now. It may well still work, so this isn't called "ended". */
+  unavailable?: boolean;
+}) {
   const [review, setReview] = useState(initial);
   const nameInput = useRef<HTMLInputElement>(null);
 
@@ -41,6 +50,22 @@ export function ClientReview({ token, initial }: { token: string | null; initial
       // Private browsing: they type it each time.
     }
   }, []);
+
+  if (token && !review && unavailable) {
+    return (
+      <div className="cc-card cc-rise" role="alert">
+        <h1 className="cc-h !m-0">These posts can&apos;t open right now</h1>
+        <p className="text-sm text-stone-600">
+          Your link is probably fine. Something on our side is having trouble, so please try again in a little while.
+        </p>
+        <div className="flex justify-end">
+          <Button variant="primary" onClick={() => window.location.reload()}>
+            Try again
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (!token || !review) {
     return (
@@ -255,28 +280,28 @@ function AnswerBar({ answer, onAnswer }: { answer: ReviewAnswer | null; onAnswer
               onChange={(event) => setComment(event.target.value)}
             />
           </label>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="primary" disabled={busy || !comment.trim()} onClick={() => void run("changes")}>
-              {busy ? "Sending…" : "Send"}
-            </Button>
+          <div className="flex flex-wrap justify-end gap-2">
             <Button variant="quiet" disabled={busy} onClick={() => setWriting(false)}>
               Cancel
+            </Button>
+            <Button variant="primary" disabled={busy || !comment.trim()} onClick={() => void run("changes")}>
+              {busy ? "Sending…" : "Send my note"}
             </Button>
           </div>
         </>
       ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button variant="primary" disabled={busy} onClick={() => void run("approve")}>
-            <CheckIcon className="h-4 w-4" /> {busy ? "Sending…" : "Approve"}
-          </Button>
-          <Button disabled={busy} onClick={() => setWriting(true)}>
-            Ask for changes
-          </Button>
+        <div className="flex flex-wrap justify-end gap-2">
           {answer && (
             <Button variant="quiet" disabled={busy} onClick={() => setChanging(false)}>
               Keep my answer
             </Button>
           )}
+          <Button disabled={busy} onClick={() => setWriting(true)}>
+            Ask for changes
+          </Button>
+          <Button variant="primary" disabled={busy} onClick={() => void run("approve")}>
+            <CheckIcon className="h-4 w-4" /> {busy ? "Sending…" : "Approve"}
+          </Button>
         </div>
       )}
       {error && (
