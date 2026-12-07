@@ -22,6 +22,7 @@ describe("photos the browser can't open", () => {
   it("says what to do instead, in plain words", () => {
     expect(unreadablePhoto(file("IMG_0001.HEIC", "image/heic"))).toMatch(/iPhone photo.*Safari.*JPEG/);
     expect(unreadablePhoto(file("IMG_0278.jpeg", "image/jpeg"), true)).toMatch(/iPhone photo.*Safari.*JPEG/);
+    expect(unreadablePhoto(file("IMG_0336.png", "image/png"), false, true)).toMatch(/couldn't be read.*Save|saving it to Files.*Safari/i);
     expect(unreadablePhoto(file("scan.tiff", "image/tiff"))).toMatch(/"scan.tiff" could not be opened/);
   });
 });

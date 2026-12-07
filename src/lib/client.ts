@@ -189,8 +189,11 @@ export async function hasHeicBytes(file: Blob): Promise<boolean> {
 }
 
 /** What to tell the person when the browser can't open a photo, with what to do instead. */
-export function unreadablePhoto(file: Blob & { name?: string }, actualHeic = false): string {
+export function unreadablePhoto(file: Blob & { name?: string }, actualHeic = false, permissionBlocked = false): string {
   const name = file.name ? `"${file.name}"` : "That photo";
+  if (permissionBlocked) {
+    return `${name} couldn't be read by this browser (the phone or browser blocked access to the file — this happens with some iCloud photos and screenshots in Chrome on iPhone). Try opening the image in Photos first, saving it to Files and picking it from Files, or uploading in Safari.`;
+  }
   if (actualHeic || isHeic(file)) {
     return `${name} is an iPhone photo (HEIC), which this browser can't open. Add it from Safari, or export it as a JPEG from Photos or Lightroom first.`;
   }
@@ -379,21 +382,19 @@ export async function resizeImage(file: Blob, maxEdge = 1568, quality = 0.85): P
     ({ decoded } = await openPhoto(file, maxEdge, log));
   } catch (err) {
     if (err instanceof Error && err.message.includes("0 bytes")) throw err;
-    let head = "unread";
+    let readBlocked = log.some((entry) => entry.includes("NotReadableError"));
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      head = Array.from(bytes.subarray(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
       const detected = detectImageMime(bytes);
       // If the file really is a JPEG, PNG, or WebP small enough for the working copy, pass it through instead of failing.
       if (detected && bytes.byteLength > 0 && bytes.byteLength <= 5 * 1024 * 1024) {
         return new Blob([bytes], { type: detected });
       }
     } catch (readErr) {
-      log.push(`reread:${readErr instanceof Error ? readErr.name : String(readErr)}`);
+      if (readErr instanceof Error && readErr.name === "NotReadableError") readBlocked = true;
     }
-    const actualHeic = await hasHeicBytes(file);
-    const details = `[details: type=${file.type || "none"} size=${file.size} head=${head} ${log.join(" ")}]`;
-    throw new Error(`${unreadablePhoto(file, actualHeic)} ${details}`);
+    const actualHeic = readBlocked ? false : await hasHeicBytes(file);
+    throw new Error(unreadablePhoto(file, actualHeic, readBlocked));
   }
   try {
     const scale = Math.min(1, maxEdge / Math.max(decoded.width, decoded.height));
