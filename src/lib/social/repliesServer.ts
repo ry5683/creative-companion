@@ -237,6 +237,7 @@ export async function sendReply(key: unknown, text: unknown): Promise<RepliesVie
 
 /** Puts one aside (or back). */
 export async function setSkipped(key: unknown, skipped: boolean): Promise<RepliesView> {
+  await requireFeature("replies");
   const inbox = await load();
   const item = find(inbox, key);
   if (item.status !== "sent") item.status = skipped ? "skipped" : "new";

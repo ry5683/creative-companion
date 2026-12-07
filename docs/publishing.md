@@ -205,11 +205,38 @@ accounts. The password is used once to start a session and never stored.
 3. Schedule another one five minutes ahead and leave the page. It should
    go out on time (that proves the every-minute job).
 
+## Replies in your voice
+
+Studio's **Replies** page (`/replies`, in the account menu, and a line on
+Home when someone is waiting) brings in comments and direct messages from
+every connected account, sorts them (asking to book or buy, questions, kind
+words, everything else, probably spam) and drafts a reply to each in the
+person's voice. Nothing is sent until they press **Send**. When they change
+a draft before sending, the reply they actually sent is kept as an example
+(the last 12), so later drafts sound more like them.
+
+It uses the same platform permissions as above (comments and messages), so
+there's nothing extra to register, with these limits:
+
+- **Instagram and Facebook** messages can only be answered within 24 hours
+  of the person's last message (Meta's rule). After that the page says to
+  answer in the app.
+- **X** needs the **Basic** tier to read mentions and messages.
+- **LinkedIn** doesn't let apps read comments or messages; the page says so.
+- **Bluesky** and **Threads** work as soon as they're connected.
+
+Each platform is read at most every two minutes while the page is open
+(**Check now** reads it straight away). The inbox is one file in the
+person's own storage (`social/inbox.json`), so it's private to them like
+their shoots. Code: `src/lib/social/inbox.ts` (sorting and rules) and
+`src/lib/social/repliesServer.ts` (reading, drafting, sending).
+
 ## What it never does
 
 - Post anything that wasn't approved, or anything to an account that
   wasn't connected by its owner.
 - Keep a platform's sign-in unsealed, or show it to the browser.
 - Resend a post it isn't sure about.
-- Put the companion's personality behind Studio. Only connecting and
-  scheduling are Studio features.
+- Send a reply nobody pressed Send on.
+- Put the companion's personality behind Studio. Only connecting,
+  scheduling and replies are Studio features.

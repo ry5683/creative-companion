@@ -76,6 +76,12 @@ job calls `/api/publish/run` every minute to send what's due. Nothing in it
 is about photography, so other kinds of business can use it as is. Setup
 for each platform is in [publishing.md](publishing.md).
 
+**Replies in your voice** (Studio, `/replies`) uses the same connected
+accounts: each provider's `fetchIncoming` reads new comments and messages,
+`repliesServer.ts` sorts them and drafts replies in one AI call per batch
+(kind `"replies"`), and `sendReply` sends the one the person approves.
+`inbox.ts` holds the plain rules the page and the server share.
+
 ## Getting around the app
 
 Each place is reached from one spot. On a computer, Home and Approved sit in

@@ -66,6 +66,7 @@ export function HomeSummary() {
   const [habits, setHabits] = useState<number | null>(null);
   const [posted, setPosted] = useState<number | null>(null);
   const approved = useApproved();
+  const [replies, setReplies] = useState<{ waiting: number; leads: number } | null>(null);
 
   useEffect(() => {
     api<{ projects: ProjectSummary[] }>("/api/projects")
@@ -85,6 +86,12 @@ export function HomeSummary() {
       .catch(() => setPosted(null));
   };
   useEffect(loadVoice, []);
+  useEffect(() => {
+    // Comments and messages waiting on an answer (Studio's Replies); nothing shows when there are none.
+    api<{ waiting: number; leads: number }>("/api/replies/waiting")
+      .then(setReplies)
+      .catch(() => setReplies(null));
+  }, []);
 
   const ready = projects?.filter((p) => p.stage === "drafts") ?? [];
   const first = ready[0];
@@ -125,6 +132,16 @@ export function HomeSummary() {
                   ? `Nothing to check yet. ${toStart.name} is waiting for its posts to be written.`
                   : "You're all caught up. New shoots show up here when you export from Lightroom or Resolve."}
           </p>
+          {replies && replies.waiting > 0 && (
+            <p className="-mt-2 mb-[18px] text-[14.5px]">
+              <Link href="/replies" transitionTypes={FORWARD} className="font-semibold text-[var(--ink)] underline underline-offset-2">
+                {replies.leads > 0
+                  ? `${replies.leads === 1 ? "1 person is" : `${replies.leads} people are`} asking to book or buy`
+                  : `${replies.waiting === 1 ? "1 reply is" : `${replies.waiting} replies are`} ready to send`}
+              </Link>
+              {replies.leads > 0 && replies.waiting > replies.leads ? `, and ${replies.waiting - replies.leads} more to answer.` : "."}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             {first ? (
               <>
