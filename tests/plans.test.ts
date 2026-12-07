@@ -35,8 +35,8 @@ describe("the plans", () => {
   });
 
   it("show prices, with about two months free when paying yearly", () => {
-    expect(priceLabel("creator", "month")).toBe("$15/mo");
-    expect(priceLabel("studio", "year")).toBe("$31/mo, billed $372 yearly");
+    expect(priceLabel("creator", "month")).toBe("$20/mo");
+    expect(priceLabel("studio", "year")).toBe("$33/mo, billed $400 yearly");
     expect(priceLabel("free", "year")).toBe("Free");
     expect(monthsFreeYearly("creator")).toBe(2);
     expect(monthsFreeYearly("studio")).toBe(2);
