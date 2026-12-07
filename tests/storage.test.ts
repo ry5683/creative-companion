@@ -54,7 +54,7 @@ describe("local storage", () => {
 });
 
 describe("one place for persistence", () => {
-  // Whisper and the video helper only use scratch files in the temp folder for ffmpeg; nothing is kept there.
+  // Whisper and the video helpers only use scratch files in the temp folder for ffmpeg (and look for ffmpeg itself); nothing is kept there.
   it("no module except storage (and the local Whisper and video helpers) touches the file system directly", () => {
     const dir = path.join(__dirname, "..", "src", "lib");
     const offenders: string[] = [];
@@ -68,6 +68,6 @@ describe("one place for persistence", () => {
       }
     };
     walk(dir);
-    expect(offenders.sort()).toEqual(["storage.ts", path.join("transcription", "whisper.ts"), "videoProcess.ts"].sort());
+    expect(offenders.sort()).toEqual(["storage.ts", path.join("transcription", "whisper.ts"), "videoProcess.ts", "ffmpeg.ts", "playableVideo.ts"].sort());
   });
 });

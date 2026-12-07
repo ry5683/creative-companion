@@ -57,6 +57,12 @@ export interface PhotoOriginal {
   name: string;
 }
 
+export type PlayableCopy =
+  /** The copy is stored beside the original. */
+  | { bytes: number; madeAt: string }
+  /** No copy could be made (too long to convert in time, or ffmpeg couldn't read it), so it isn't tried again for this original. */
+  | { failed: "too-long" | "unreadable"; madeAt: string };
+
 export interface Photo {
   id: string;
   fileName: string;
@@ -83,6 +89,13 @@ export interface Photo {
    * ones whose original couldn't be stored.
    */
   original?: PhotoOriginal;
+  /**
+   * For videos: a copy every browser can play (H.264 and AAC in MP4, at
+   * most 1080p), made on the server from the original, which stays
+   * untouched. Only the previews use it; posting and downloads use the
+   * original. Absent until it has been made.
+   */
+  playable?: PlayableCopy;
   /**
    * Where "who is in it" came from when the companion filled it in from the
    * names tagged in Lightroom or Resolve (or said while editing). Cleared

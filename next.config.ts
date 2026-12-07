@@ -6,6 +6,12 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // The server's own ffmpeg (lib/ffmpeg.ts), for the routes that read videos:
+  // hosting has none installed. It is looked up by path, so Next can't see it.
+  outputFileTracingIncludes: {
+    "/api/projects/*/photos/*/playable": ["./node_modules/ffmpeg-static/ffmpeg"],
+    "/api/projects/*/videos/process": ["./node_modules/ffmpeg-static/ffmpeg"],
+  },
   async redirects() {
     // Brand voice used to be its own page; its samples and profile now live on
     // Teach me. The query (?creator=) is carried over by Next.

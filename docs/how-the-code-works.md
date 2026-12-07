@@ -153,7 +153,10 @@ caption in their voice, fix what's off, and say whether it sounds like them.
    (`resizeImage()` in `src/lib/client.ts`) and uploads it to
    `src/app/api/projects/[id]/photos/route.ts`. When hosted, the untouched
    original goes straight from the browser to storage
-   (`src/lib/uploads.ts`).
+   (`src/lib/uploads.ts`). A video also gets a copy every browser can play
+   (H.264 MP4, at most 1080p), made on the server with ffmpeg by
+   `src/lib/playableVideo.ts`; the previews play it through
+   `src/components/PlayableVideo.tsx`. The original is never changed.
 3. **Notes and details.** Typed or spoken notes go to the shoot. Spoken ones
    are transcribed by `src/lib/voice.ts` through a provider in
    `src/lib/transcription/`. `src/lib/suggestDetails.ts` offers facts found

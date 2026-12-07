@@ -4,9 +4,10 @@ import { ViewTransition, addTransitionType, createContext, startTransition, useC
 import { ApiError, api, jsonRequest } from "@/lib/client";
 import { askUpgrade } from "@/lib/planClient";
 import { notePlatforms } from "@/lib/companion/readContext";
-import { PLATFORMS, PLATFORM_RULES, foldCaption, platformWarnings, type Platform } from "@/lib/platforms";
+import { PLATFORMS, PLATFORM_RULES, foldCaption, mediaProblems, platformWarnings, type Platform } from "@/lib/platforms";
 import type { PhotoFocus } from "@/lib/types";
 import { Collapsible } from "./brand";
+import { VideoTile, type PreviewMediaMeta } from "./PlayableVideo";
 import { ChevronLeftIcon, PlusIcon } from "./icons";
 import { Marked } from "./companion/TipMarks";
 import { useProfile } from "@/lib/companion/store";
@@ -36,14 +37,10 @@ import {
  * between them. The choice of platforms is saved with their settings, so
  * the next shoot starts with the same ones.
  */
-/** Metadata about a shoot media item so previews can play uploaded videos inline. */
-export interface PreviewMediaMeta {
-  kind: "image" | "video";
-  /** Playable inline URL for uploaded videos (e.g. `.../original?inline=1`). */
-  videoSrc?: string;
-  durationSeconds?: number;
-  name?: string;
-}
+export type { PreviewMediaMeta } from "./PlayableVideo";
+
+/** Sent on window with the platforms chosen (detail: Platform[]) whenever they load or change. */
+export const PLATFORMS_EVENT = "cc:platforms";
 
 /** How the post's photos are framed: the Instagram frame's shape, and where each photo is cropped. */
 export interface PhotoLook {
@@ -106,6 +103,7 @@ export function PostPreview({
         const chosen = result.settings.platforms?.length ? result.settings.platforms : (["instagram"] as Platform[]);
         setPlatforms(chosen);
         setActive(chosen[0]);
+        window.dispatchEvent(new CustomEvent(PLATFORMS_EVENT, { detail: chosen }));
         setLoadFailed(false);
       })
       .catch(() => {
@@ -246,8 +244,11 @@ function PostPreviewBody({
     } else if (platform === current) {
       setActive(next[Math.min(index, next.length - 1)]);
     }
+    // The photo and video picker checks the post against these.
+    window.dispatchEvent(new CustomEvent(PLATFORMS_EVENT, { detail: next }));
     api("/api/settings", jsonRequest("PATCH", { platforms: next })).catch((error) => {
       setPlatforms(previous);
+      window.dispatchEvent(new CustomEvent(PLATFORMS_EVENT, { detail: previous }));
       // A plan refusal opens the upgrade sheet on its own; anything else is a real failure.
       if (!(error instanceof ApiError && error.status === 402)) setSaveError("Couldn't save your platforms. Try again.");
     });
@@ -263,6 +264,17 @@ function PostPreviewBody({
         : mediaScope;
   const scopedIds = activeScope === "videos" ? videoIds : activeScope === "all" ? allMediaIds : photoIds;
   const warnings = platformWarnings(current, caption, scopedIds.length);
+  // What the platform would refuse outright (photos with a video on LinkedIn, a long video in an Instagram carousel...).
+  const refusals =
+    activeScope === "post"
+      ? mediaProblems(
+          current,
+          scopedIds.slice(0, PLATFORM_RULES[current].maxPhotos).map((id) => {
+            const media = mediaLookup?.(id);
+            return { kind: media?.kind ?? "image", seconds: media?.durationSeconds };
+          }),
+        )
+      : [];
   const shownPhotos = activeScope === "post" ? scopedIds.slice(0, PLATFORM_RULES[current].maxPhotos) : scopedIds;
 
   return (
@@ -405,6 +417,11 @@ function PostPreviewBody({
           </div>
         </ViewTransition>
 
+        {refusals.map((problem) => (
+          <p key={problem} role="alert" className="cc-rise rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">
+            {problem} As it is, this post can&apos;t go to {PLATFORM_RULES[current].name}.
+          </p>
+        ))}
         {warnings.map((warning) => (
           <p key={warning} className="cc-rise rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
             {warning}
@@ -504,79 +521,10 @@ function Photo({
   const mediaLookup = useContext(MediaLookup);
   const focus = look?.focus(id);
   const media = mediaLookup?.(id);
-  const isVideo = media?.kind === "video" && !!media.videoSrc;
-  const [playing, setPlaying] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    if (!active && videoRef.current && !videoRef.current.paused) {
-      videoRef.current.pause();
-    }
-  }, [active]);
-
   const style = focus ? { objectPosition: `${focus.x * 100}% ${focus.y * 100}%` } : undefined;
 
-  if (isVideo && media?.videoSrc) {
-    if (playing && !failed) {
-      return (
-        <div className="relative h-full w-full bg-black">
-          <video
-            ref={videoRef}
-            src={media.videoSrc}
-            poster={src}
-            controls
-            autoPlay
-            playsInline
-            preload="metadata"
-            onError={() => setFailed(true)}
-            className="h-full w-full bg-black object-cover"
-            style={style}
-          />
-        </div>
-      );
-    }
-    return (
-      <div className="relative h-full w-full bg-stone-900">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={src}
-          alt={media.name || ""}
-          loading="lazy"
-          decoding="async"
-          className={`h-full w-full bg-stone-200 object-cover ${className}`}
-          style={style}
-        />
-        <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
-          Video{media.durationSeconds ? ` · ${media.durationSeconds}s` : ""}
-        </span>
-        {!compact &&
-          (failed ? (
-            <div className="absolute inset-x-2 bottom-2 rounded-md bg-black/80 px-2.5 py-1.5 text-center text-xs text-white">
-              This video format can&apos;t play in this browser.{" "}
-              <a href={media.videoSrc.replace("?inline=1", "")} className="underline">
-                Download original
-              </a>
-            </div>
-          ) : (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/15">
-              <button
-                type="button"
-                aria-label={`Play video${media.name ? `: ${media.name}` : ""}`}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setPlaying(true);
-                }}
-                className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-black/65 text-white shadow-lg ring-2 ring-white/80 transition-transform hover:scale-105 hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-              >
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden>
-                  <path d="M8 5v14l11-7z" />
-                </svg>
-              </button>
-            </div>
-          ))}
-      </div>
-    );
+  if (media?.kind === "video" && (media.videoSrc || media.playableSrc)) {
+    return <VideoTile media={media} poster={src} className={className} style={style} active={active} compact={compact} />;
   }
 
   return (

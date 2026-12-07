@@ -39,6 +39,15 @@ project and were verified live on 2026-11-23/24:
   MXF, 3GP and more, not only MOV/MP4). Until it runs, those videos are
   still added to the shoot, but their originals are refused by storage.
 
+Videos are made playable in every browser on the server with ffmpeg
+(`src/lib/playableVideo.ts`). Vercel has no ffmpeg, so the app brings its
+own: the `ffmpeg-static` package downloads it when dependencies install,
+and `next.config.ts` puts it in the two video routes. Nothing to set up. A
+conversion must finish inside Vercel's 5-minute limit (Hobby). On one
+Hobby CPU that is about two minutes of 4K HDR iPhone video, and several
+minutes of 1080p; a longer clip gets no copy, and the preview offers its
+original to download instead.
+
 Originals go from the browser straight to Supabase, so their size is
 limited by **Storage → Settings → Upload file size limit**
 (https://supabase.com/dashboard/project/_/storage/settings), not by Vercel.

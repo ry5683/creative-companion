@@ -24,7 +24,8 @@ export interface PlatformRules {
 export const PLATFORM_RULES: Record<Platform, PlatformRules> = {
   instagram: { name: "Instagram", limit: 2200, fold: { chars: 125, lines: 2 }, more: "more", maxPhotos: 20 },
   facebook: { name: "Facebook", limit: 63206, fold: { chars: 477, lines: 5 }, more: "See more", maxPhotos: 80 },
-  x: { name: "X", limit: 280, fold: null, more: "", maxPhotos: 4 },
+  // Up from 4 on November 12, 2026 (posting through X's API still takes 4: social/accounts.ts).
+  x: { name: "X", limit: 280, fold: null, more: "", maxPhotos: 20 },
   threads: { name: "Threads", limit: 500, fold: null, more: "", maxPhotos: 20 },
   linkedin: { name: "LinkedIn", limit: 3000, fold: { chars: 210, lines: 3 }, more: "more", maxPhotos: 20 },
   bluesky: { name: "Bluesky", limit: 300, fold: null, more: "", maxPhotos: 4 },
@@ -73,4 +74,91 @@ export function platformWarnings(platform: Platform, caption: string, photoCount
     warnings.push(`${rules.name} shows up to ${rules.maxPhotos} photos, so only the first ${rules.maxPhotos} would go out.`);
   }
   return warnings;
+}
+
+/**
+ * What each platform takes in one post once videos are involved, checked
+ * December 2026 against each platform's help pages and announcements:
+ *
+ * - Instagram: up to 20 photos and videos, mixed. In a carousel each video
+ *   can run 60 seconds; a video on its own goes out as a Reel (15 minutes).
+ * - Facebook: photos and videos mixed in one post.
+ * - X: up to 20 photos and videos, mixed (since November 12, 2026).
+ * - Threads: up to 20 photos and videos, mixed; each video up to 5 minutes.
+ * - LinkedIn: up to 20 photos, or one video (15 minutes), never both.
+ * - Bluesky: up to 4 photos, or one video (10 minutes since August 2026), never both.
+ * - TikTok: one video (10 minutes when uploaded), or a photo post of up to
+ *   35 photos, never both. (A TikTok video can still be edited together
+ *   from photos and clips: that's one video.)
+ */
+export interface MediaRules {
+  /** True when one post can hold photos and videos together. */
+  mixes: boolean;
+  /** The most videos one post can hold. */
+  maxVideos: number;
+  /** The longest a video can be, in seconds: alone, and in a post with other photos or videos. */
+  videoSeconds: { alone: number; together: number };
+}
+
+export const MEDIA_RULES: Record<Platform | "tiktok", MediaRules> = {
+  instagram: { mixes: true, maxVideos: 20, videoSeconds: { alone: 15 * 60, together: 60 } },
+  facebook: { mixes: true, maxVideos: 80, videoSeconds: { alone: 4 * 3600, together: 4 * 3600 } },
+  x: { mixes: true, maxVideos: 20, videoSeconds: { alone: 140, together: 140 } },
+  threads: { mixes: true, maxVideos: 20, videoSeconds: { alone: 5 * 60, together: 5 * 60 } },
+  linkedin: { mixes: false, maxVideos: 1, videoSeconds: { alone: 15 * 60, together: 15 * 60 } },
+  bluesky: { mixes: false, maxVideos: 1, videoSeconds: { alone: 10 * 60, together: 10 * 60 } },
+  tiktok: { mixes: false, maxVideos: 1, videoSeconds: { alone: 10 * 60, together: 10 * 60 } },
+};
+
+/** One photo or video in a post, as far as the platforms care. */
+export interface MediaItem {
+  kind: "image" | "video";
+  /** A video's length, when known. */
+  seconds?: number;
+}
+
+/** A platform's limit: "60 seconds", "15 minutes", "4 hours". */
+function duration(seconds: number): string {
+  if (seconds <= 60) return `${seconds} seconds`;
+  const minutes = seconds / 60;
+  if (minutes < 60) return `${Number.isInteger(minutes) ? minutes : minutes.toFixed(1)} minute${minutes === 1 ? "" : "s"}`;
+  return `${seconds / 3600} hours`;
+}
+
+/** A video's own length, as a player shows it: "1:30". */
+function clock(seconds: number): string {
+  const s = Math.round(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/**
+ * What a platform would refuse about a post's photos and videos, in plain
+ * words; empty when it takes them as they are. Unlike platformWarnings,
+ * these stop a post: the platform won't accept it.
+ */
+export function mediaProblems(platform: Platform | "tiktok", items: MediaItem[]): string[] {
+  const rules = MEDIA_RULES[platform];
+  const name = platform === "tiktok" ? "TikTok" : PLATFORM_RULES[platform].name;
+  const videos = items.filter((i) => i.kind === "video");
+  const photos = items.length - videos.length;
+  const problems: string[] = [];
+  if (videos.length === 0) return problems;
+  if (!rules.mixes && photos > 0) {
+    problems.push(
+      rules.maxVideos === 1
+        ? `${name} takes photos or one video in a post, not both.`
+        : `${name} doesn't take photos and videos in the same post.`,
+    );
+  } else if (videos.length > rules.maxVideos) {
+    problems.push(`${name} takes ${rules.maxVideos === 1 ? "one video" : `${rules.maxVideos} videos`} in a post; this one has ${videos.length}.`);
+  }
+  const limit = items.length > 1 ? rules.videoSeconds.together : rules.videoSeconds.alone;
+  const long = videos.filter((v) => (v.seconds ?? 0) > limit);
+  if (long.length > 0) {
+    const where = items.length > 1 && rules.videoSeconds.together < rules.videoSeconds.alone ? " in a post with other photos or videos" : "";
+    problems.push(
+      `${name} takes videos up to ${duration(limit)}${where}; ${long.length === 1 ? `one here runs ${clock(long[0].seconds ?? 0)}` : `${long.length} here run longer`}.`,
+    );
+  }
+  return problems;
 }

@@ -5,6 +5,28 @@ import { blogBlocks, blogHtml, blogPlain, inlineRuns } from "@/lib/blogFormat";
 import { CheckIcon, CopyIcon } from "./icons";
 import { Button } from "./ui";
 import { Marked } from "./companion/TipMarks";
+import { VideoTile, type PreviewMediaMeta } from "./PlayableVideo";
+
+/** A photo or video placed in a blog post. `media` is there for videos, so they play in the preview. */
+export type BlogPhoto = { src: string; alt: string; media?: PreviewMediaMeta | null };
+
+/**
+ * One photo or video in a blog post. A video shows its poster with a play
+ * button and plays in place, in whatever form this browser can show.
+ */
+export function BlogMedia({ photo, className, style }: { photo: BlogPhoto; className?: string; style?: CSSProperties }) {
+  const media = photo.media;
+  if (media?.kind === "video" && (media.videoSrc || media.playableSrc)) {
+    // The wrapper takes the spacing and any fixed shape (the lead's 3:2); otherwise the video keeps its own.
+    return (
+      <div className={`overflow-hidden ${className ?? ""}`} style={style}>
+        <VideoTile media={media} poster={photo.src} fit={className?.includes("aspect-") ? "fill" : "natural"} />
+      </div>
+    );
+  }
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={photo.src} alt={photo.alt} loading="lazy" className={className} style={style} />;
+}
 
 /* ------------------------------------------------------------------ blog */
 
@@ -43,13 +65,12 @@ export interface BlogLook {
  * The post's text with headings and lists, and the photos spread evenly
  * through it, after paragraphs, never before the first.
  */
-export function BlogFlow({ body, photos, look }: { body: string; photos: { src: string; alt: string }[]; look?: BlogLook }) {
+export function BlogFlow({ body, photos, look }: { body: string; photos: BlogPhoto[]; look?: BlogLook }) {
   const blocks = blogBlocks(body);
   const every = photos.length ? Math.max(1, Math.floor(blocks.length / (photos.length + 1))) : 0;
   const m = look ? { margin: `0 0 ${look.gap}px` } : undefined;
-  const img = (photo: { src: string; alt: string }, key: string) => (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img key={key} src={photo.src} alt={photo.alt} loading="lazy" className={look ? "block w-full object-cover" : "w-full rounded-lg object-cover"} style={look ? { ...look.photo, ...m } : undefined} />
+  const img = (photo: BlogPhoto, key: string) => (
+    <BlogMedia key={key} photo={photo} className={look ? "block w-full object-cover" : "w-full rounded-lg object-cover"} style={look ? { ...look.photo, ...m } : undefined} />
   );
   const placed: ReactNode[] = [];
   let next = 0;
@@ -88,14 +109,11 @@ export function BlogFlow({ body, photos, look }: { body: string; photos: { src: 
  * The blog post as it would read once published: title, a lead photo, then
  * the text with headings, and the chosen photos placed between sections.
  */
-export function BlogPreview({ title, body, photos }: { title: string; body: string; photos: { src: string; alt: string }[] }) {
+export function BlogPreview({ title, body, photos }: { title: string; body: string; photos: BlogPhoto[] }) {
   const [lead, ...rest] = photos;
   return (
     <article aria-label="How the blog post will read" className="overflow-hidden rounded-xl border border-stone-200 bg-surface">
-      {lead && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={lead.src} alt={lead.alt} className="aspect-[3/2] w-full object-cover" />
-      )}
+      {lead && <BlogMedia photo={lead} className="aspect-[3/2] w-full object-cover" />}
       <div className="space-y-4 p-4 text-[15px] leading-relaxed text-stone-800 sm:p-6">
         <h1 className="text-2xl font-semibold tracking-tight text-stone-900">{title || "Untitled"}</h1>
         <BlogFlow body={body} photos={rest} />

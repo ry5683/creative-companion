@@ -37,8 +37,9 @@ describe("platformWarnings", () => {
     expect(platformWarnings("threads", "a".repeat(501), 1)[0]).toMatch(/Threads allows 500/);
   });
 
-  it("warns when X would drop photos", () => {
-    expect(platformWarnings("x", "Hi", 6)).toEqual(["X shows up to 4 photos, so only the first 4 would go out."]);
+  it("warns when Bluesky would drop photos (X takes 20 since November 2026)", () => {
+    expect(platformWarnings("bluesky", "Hi", 6)).toEqual(["Bluesky shows up to 4 photos, so only the first 4 would go out."]);
+    expect(platformWarnings("x", "Hi", 6)).toEqual([]);
     expect(platformWarnings("instagram", "Hi", 6)).toEqual([]);
   });
 });

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { beatStarts, cameraAt } from "@/lib/beats";
 import type { ReelShot } from "@/lib/types";
-import type { PreviewMediaMeta } from "./PostPreview";
+import { VideoNotice, usePlayableVideo, type PreviewMediaMeta } from "./PlayableVideo";
 
 /** A jump asked for by the script: to `at` seconds; a new `key` each time. */
 export type TikTokJump = { at: number; key: number };
@@ -51,7 +51,6 @@ export function TikTokPreview({
   const [held, setHeld] = useState(false);
   /** Videos start muted so browser autoplay works smoothly; the Sound button unmutes them. */
   const [muted, setMuted] = useState(true);
-  const [brokenVideos, setBrokenVideos] = useState<Record<string, boolean>>({});
   const time = useRef(0);
   const screen = useRef<HTMLDivElement>(null);
   const bars = useRef<HTMLDivElement>(null);
@@ -137,24 +136,8 @@ export function TikTokPreview({
   const uniqueIds = [...new Set(shots.map((s) => s.photoId).filter((id): id is string => !!id))];
   const hasVideo = uniqueIds.some((id) => {
     const m = mediaFor?.(id);
-    return m?.kind === "video" && !!m.videoSrc && !brokenVideos[id];
+    return m?.kind === "video" && !!(m.videoSrc || m.playableSrc);
   });
-
-  // Keep any uploaded video beats playing/paused in sync with the preview playhead.
-  useEffect(() => {
-    const activePhotoId = shot?.photoId ?? null;
-    const videos = screen.current?.querySelectorAll<HTMLVideoElement>("video[data-photo]");
-    if (!videos) return;
-    videos.forEach((video) => {
-      video.muted = muted;
-      const isCurrent = !!activePhotoId && video.dataset.photo === activePhotoId;
-      if (isCurrent && playing && !held) {
-        void video.play().catch(() => undefined);
-      } else if (!video.paused) {
-        video.pause();
-      }
-    });
-  }, [shot?.photoId, playing, held, muted]);
 
   if (!shots.length || !shot) return null;
   // The first beat opens on the hook, with its own text under it when it has some.
@@ -214,21 +197,16 @@ export function TikTokPreview({
       >
         {uniqueIds.map((id) => {
           const media = mediaFor?.(id);
-          const showVideo = media?.kind === "video" && !!media.videoSrc && !brokenVideos[id];
-          if (showVideo && media.videoSrc) {
+          if (media?.kind === "video" && (media.videoSrc || media.playableSrc)) {
             return (
-              <video
+              <TikTokClip
                 key={id}
-                src={media.videoSrc}
+                id={id}
+                media={media}
                 poster={photoSrc(id)}
-                playsInline
+                on={id === shot.photoId}
+                play={id === shot.photoId && playing && !held}
                 muted={muted}
-                loop
-                preload="metadata"
-                data-on={id === shot.photoId ? "" : undefined}
-                data-photo={id}
-                onError={() => setBrokenVideos((prev) => ({ ...prev, [id]: true }))}
-                className={`pointer-events-none absolute inset-0 h-full w-full bg-black object-cover transition-opacity duration-150 ${id === shot.photoId ? "opacity-100" : "opacity-0"}`}
               />
             );
           }
@@ -373,5 +351,72 @@ function RailIcon({ d, label }: { d: string; label: string }) {
       </svg>
       {label}
     </span>
+  );
+}
+
+/**
+ * One uploaded video in the TikTok preview: plays while its beat is on
+ * screen, and switches to the copy every browser can play when this
+ * browser can't show the original. While the copy is made, and if none can
+ * be, the poster stands in, with a notice.
+ */
+function TikTokClip({
+  id,
+  media,
+  poster,
+  on,
+  play,
+  muted,
+}: {
+  id: string;
+  media: PreviewMediaMeta;
+  poster: string;
+  on: boolean;
+  play: boolean;
+  muted: boolean;
+}) {
+  const { phase, why, retry, videoProps, src } = usePlayableVideo(media);
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    video.muted = muted;
+    if (play) void video.play().catch(() => undefined);
+    else if (!video.paused) video.pause();
+  }, [play, muted, src]);
+  const fade = `transition-opacity duration-150 ${on ? "opacity-100" : "opacity-0"}`;
+  return (
+    <div className={`absolute inset-0 ${fade} ${on ? "" : "pointer-events-none"}`}>
+      {src && phase !== "failed" ? (
+        <video
+          key={src}
+          ref={ref}
+          {...videoProps}
+          poster={poster}
+          playsInline
+          muted={muted}
+          loop
+          preload="metadata"
+          data-on={on ? "" : undefined}
+          data-photo={id}
+          className="pointer-events-none absolute inset-0 h-full w-full bg-black object-cover"
+        />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={poster} alt="" draggable={false} data-on={on ? "" : undefined} data-photo={id} className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
+      )}
+      {on && (
+        // Taps on the notice stay with it, not the preview's play/pause.
+        <div onPointerDown={(event) => event.stopPropagation()} onPointerUp={(event) => event.stopPropagation()}>
+          <VideoNotice
+            phase={phase}
+            why={why}
+            compact={false}
+            downloadSrc={media.downloadSrc}
+            onRetry={retry}
+          />
+        </div>
+      )}
+    </div>
   );
 }

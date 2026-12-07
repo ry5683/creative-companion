@@ -8,7 +8,7 @@ import { findFont, fontNames, loadGoogleFont, previewFontName, type FontPick } f
 import { contrastOf, normalizeAddress, type SiteInfo } from "@/lib/site/read";
 import { useProfile } from "@/lib/companion/store";
 import { saveSite, siteView, useCapture, useSite, type LoadedCapture, type SiteFonts, type SiteView } from "@/lib/site/store";
-import { BlogFlow, BlogPreview, type BlogLook } from "../DraftPreviews";
+import { BlogFlow, BlogMedia, BlogPreview, type BlogLook, type BlogPhoto } from "../DraftPreviews";
 
 /**
  * The blog post as it would look on your own website. A switch picks the
@@ -17,7 +17,7 @@ import { BlogFlow, BlogPreview, type BlogLook } from "../DraftPreviews";
  * capture and pick fonts.
  */
 
-type Photo = { src: string; alt: string };
+type Photo = BlogPhoto;
 
 export function Seg<T extends string>(props: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
   return <UISeg {...props} small />;
@@ -201,10 +201,7 @@ function ConnectedPage({ title, body, photos, author, url }: { title: string; bo
         <div className="mb-5 text-[13px]" style={{ color: site.mut, fontFamily: family(site.body) }}>
           By {author} · {today()}
         </div>
-        {lead && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={lead.src} alt={lead.alt} className="mb-6 block aspect-[3/2] w-full object-cover" />
-        )}
+        {lead && <BlogMedia photo={lead} className="mb-6 block aspect-[3/2] w-full object-cover" />}
         <BlogFlow body={body} photos={rest} look={look} />
       </article>
     </Browser>
@@ -398,10 +395,7 @@ function CapturePage({
                   <p style={{ ...bS, color: C.mut, fontSize: Math.round(C.bs * 0.85), textAlign: C.ha, margin: `0 0 ${C.lh}px` }}>
                     By {author} · {today()}
                   </p>
-                  {lead && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={lead.src} alt={lead.alt} className="block w-full" style={{ marginBottom: C.lh }} />
-                  )}
+                  {lead && <BlogMedia photo={lead} className="block w-full" style={{ marginBottom: C.lh }} />}
                   <BlogFlow body={body} photos={rest} look={look} />
                 </div>
                 {capture.foot && (
