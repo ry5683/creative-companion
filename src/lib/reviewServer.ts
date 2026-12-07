@@ -57,6 +57,17 @@ const CANT_OPEN = new AppError(
   "Your client couldn't open a review link right now, so none was made. Please try again later.",
 );
 
+/**
+ * CANT_OPEN, with what's wrong and how to fix it added for the founder,
+ * the one person who can fix it (CC_FOUNDER_EMAIL). Everyone else gets the
+ * plain message.
+ */
+async function cantOpen(reason: ReviewOffReason): Promise<AppError> {
+  const { isFounder } = await import("./founder");
+  if (!(await isFounder().catch(() => false))) return CANT_OPEN;
+  return new AppError(CANT_OPEN.status, CANT_OPEN.code, `${CANT_OPEN.message} Only you see this: ${REVIEW_OFF_FIX[reason]}`);
+}
+
 const hashToken = (token: string) => createHash("sha256").update(token, "utf8").digest("hex");
 
 /** The photographer's name as the client sees it ("Shared by …"). */
@@ -173,7 +184,7 @@ export async function makeReviewLink(projectId: string): Promise<{ path: string;
     // The client's page opens links with the server's key. Without it every link would look ended, so none is made.
     if (!publicKey()) {
       console.error("[review] CC_DEMO_KEY is not set, so clients couldn't open a review link (docs/deployment.md).");
-      throw CANT_OPEN;
+      throw await cantOpen("no-key");
     }
     const owner = hostedOwner();
     const seconds = REVIEW_DAYS * 86_400;
@@ -202,11 +213,15 @@ export async function makeReviewLink(projectId: string): Promise<{ path: string;
       throw new Error(`create_review_link failed: ${error.code ?? ""} ${error.message.slice(0, 200)}`);
     }
     // Opened once as the client would, so a link that can't open is never handed out.
-    const opens = await openReview(token).catch(() => null);
+    let why: ReviewOffReason = "failing";
+    const opens = await openReview(token).catch((error: unknown) => {
+      if (error instanceof ReviewOff) why = error.reason;
+      return null;
+    });
     if (!opens) {
-      console.error("[review] a new link didn't open on the client's side, so it was switched off.");
+      console.error(`[review] a new link didn't open on the client's side (${why}), so it was switched off.`);
       await stopReviewLinks(project.id).catch(() => undefined);
-      throw CANT_OPEN;
+      throw await cantOpen(why);
     }
     return { path: reviewPagePath(token), expiresAt: new Date(Date.now() + seconds * 1000).toISOString() };
   }
@@ -283,15 +298,37 @@ export async function stopReviewLinks(projectId: string): Promise<void> {
 // ---- The client's side (signed out) -------------------------------------
 
 const GONE = new AppError(410, "REVIEW_LINK_GONE", "This review link has ended. Ask for a new one.");
+
+/** Why the client's side can't open links, for the server log and the founder. */
+export type ReviewOffReason = "no-key" | "key-mismatch" | "not-set-up" | "failing";
+
 /** The client's side is switched off or failing (see CANT_OPEN). Not the same as an ended link. */
-export const REVIEW_OFF = new AppError(503, "REVIEW_OFF", "Reviews aren't available right now. Please try again later.");
-const OFF = REVIEW_OFF;
+export class ReviewOff extends AppError {
+  constructor(readonly reason: ReviewOffReason) {
+    super(503, "REVIEW_OFF", "Reviews aren't available right now. Please try again later.");
+  }
+}
+
+/**
+ * What to do about each reason, in the founder's terms (docs/deployment.md,
+ * "Public site"). Only the founder sees this; clients and other
+ * photographers see the plain message.
+ */
+export const REVIEW_OFF_FIX: Record<ReviewOffReason, string> = {
+  "no-key":
+    "The server has no CC_DEMO_KEY. Add it in Vercel (Settings, Environment Variables, Production), then redeploy: a new variable only reaches the site after a redeploy.",
+  "key-mismatch":
+    "The server's CC_DEMO_KEY doesn't match the key saved in the database. Run the public_limits update from docs/deployment.md with exactly the same key as in Vercel (no spaces or line breaks), or set both again.",
+  "not-set-up":
+    "The database is missing the public site setup. Run supabase/migrations/20261206000000_public_site.sql in the Supabase SQL editor, then save the key's hash as docs/deployment.md says.",
+  failing: "The database refused to open the link for another reason. The Vercel log has a line starting with [review] that says what.",
+};
 
 async function publicCall(fn: string, args: Record<string, unknown>): Promise<unknown> {
   const key = publicKey();
   if (!key) {
     console.error("[review] CC_DEMO_KEY is not set (docs/deployment.md).");
-    throw OFF;
+    throw new ReviewOff("no-key");
   }
   const { plainSupabase } = await import("./auth");
   const { data, error } = await plainSupabase().rpc(fn, { p_key: key, ...args });
@@ -300,9 +337,11 @@ async function publicCall(fn: string, args: Record<string, unknown>): Promise<un
   if (error.message.includes("cc_review_answer_limit")) {
     throw new AppError(429, "REVIEW_ANSWER_LIMIT", "This link has taken all the answers it can. Ask for a new one.");
   }
-  // cc_public_key means CC_DEMO_KEY doesn't match public_limits.key_hash (docs/deployment.md).
   console.error(`[review] ${fn} failed: ${error.code ?? ""} ${error.message.slice(0, 200)}`);
-  throw OFF;
+  // cc_public_key: CC_DEMO_KEY doesn't match public_limits.key_hash (or no hash was saved).
+  if (error.message.includes("cc_public_key")) throw new ReviewOff("key-mismatch");
+  if (isMissingFromDatabase(error)) throw new ReviewOff("not-set-up");
+  throw new ReviewOff("failing");
 }
 
 /** What a client's link opens, or null when it has ended or never existed. */
