@@ -6,7 +6,7 @@ import { companionReact, companionSay } from "@/lib/companion/store";
 import { setCompanionExpression } from "@/lib/companion/mood";
 import { describeMicrophoneError, pickRecordingType } from "@/lib/recording";
 import { parseWakeWord } from "@/lib/wakeWord";
-import { CloseIcon, KeyboardIcon, SendIcon, UndoIcon } from "./icons";
+import { AlwaysOnIcon, CloseIcon, KeyboardIcon, SendIcon, UndoIcon } from "./icons";
 import { BarCompanion } from "./companion/BarCompanion";
 import { spokenLine, stopTalking, talk } from "@/lib/talk";
 import { useTalkBack } from "@/lib/talkBack";
@@ -795,7 +795,7 @@ export function VoiceBar({
       <form
         onSubmit={submit}
         data-open={open ? "" : undefined}
-        className="cc-bar relative flex min-h-14 items-center gap-1.5 py-1.5 pl-2 pr-1.5"
+        className="cc-bar relative flex min-h-14 items-center gap-1.5 px-2 py-1.5"
       >
         {listening && (
           <svg className="cc-listen-edge" aria-hidden>
@@ -923,8 +923,12 @@ export function VoiceBar({
             <SendIcon className="h-5 w-5" />
           </button>
         )}
+        {/*
+          The phone's right side mirrors its left: Type and Always on, each one
+          slot as wide as Home and Approved, so your square sits dead center.
+        */}
         {!open && !talking && (
-          <button type="button" onClick={startTyping} aria-label="Type instead" className="cc-tab cc-type-tab">
+          <button type="button" onClick={startTyping} aria-label="Type instead" className="cc-tab cc-tab-btn">
             <KeyboardIcon className="h-[22px] w-[22px]" />
             <span className="cc-tab-name">Type</span>
           </button>
@@ -934,16 +938,16 @@ export function VoiceBar({
             type="button"
             onClick={toggleHandsFree}
             aria-pressed={handsFree}
-            title={handsFree ? 'Hands-free on — say "Hey Companion"' : "Enable always-on Hey Companion voice mode"}
-            className={`cc-tab !px-2 ${handsFree ? "!text-[var(--comp-strong)]" : ""}`}
+            aria-label='Always on: say "Hey Companion" anytime'
+            title={handsFree ? (wakeAwake ? "Listening now" : 'On: say "Hey Companion"') : 'Turn on to say "Hey Companion" anytime'}
+            className="cc-tab cc-tab-btn"
+            data-on={handsFree ? "" : undefined}
           >
-            <span className="relative inline-flex items-center gap-1 text-[11px] font-semibold">
-              <span
-                aria-hidden
-                className={`h-2 w-2 rounded-full ${handsFree ? (wakeAwake ? "bg-[var(--comp)] animate-pulse" : "bg-emerald-500") : "bg-stone-300"}`}
-              />
-              {handsFree ? (wakeAwake ? "Awake" : "Hey…") : "Always on"}
+            <span className="relative">
+              <AlwaysOnIcon className="h-[22px] w-[22px]" />
+              {handsFree && <span aria-hidden className="cc-tab-live" data-awake={wakeAwake ? "" : undefined} />}
             </span>
+            <span className="cc-tab-name">Always on</span>
           </button>
         )}
         {open && !wide && typing && !listening && !busy && (
