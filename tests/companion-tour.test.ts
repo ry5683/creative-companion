@@ -87,3 +87,81 @@ describe("where his small copy and the bubble hover in Calm and Quiet", () => {
     expect(place.card.x).toBeCloseTo((12 + 1268) / 2 - 150);
   });
 });
+
+describe("his three promises beside any spot, on any screen", () => {
+  type B = { left: number; top: number; right: number; bottom: number };
+  const ov = (a: B, b: B) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+  const gap = (a: B, b: B) => Math.hypot(Math.max(a.left - b.right, 0, b.left - a.right), Math.max(a.top - b.bottom, 0, b.top - a.bottom));
+  // A fixed pseudo-random sequence, so a failure can be replayed.
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const screens = [
+    { left: 8, top: 70, right: 382, bottom: 750 },
+    { left: 8, top: 70, right: 1272, bottom: 712 },
+    { left: 8, top: 70, right: 632, bottom: 390 },
+  ];
+
+  it("keeps the bubble fully on screen and never on him, wherever the spot is", () => {
+    for (const area of screens) {
+      for (let i = 0; i < 400; i++) {
+        const W = area.right - area.left;
+        const H = area.bottom - area.top;
+        const sw = 20 + rnd() * W * 0.9;
+        const sh = 20 + rnd() * H * 0.6;
+        const left = area.left - 40 + rnd() * (W + 40 - sw);
+        const top = area.top - 60 + rnd() * (H + 80 - sh);
+        const spot = { left, top, right: left + sw, bottom: top + sh };
+        const card = { width: Math.min(300, W - 4), height: Math.min(140 + rnd() * 120, H - 70) };
+        const p = placeGuide(spot, card, area, 56);
+        const c = { left: p.card.x, top: p.card.y, right: p.card.x + card.width, bottom: p.card.y + card.height };
+        const m = { left: p.mark.x, top: p.mark.y, right: p.mark.x + 56, bottom: p.mark.y + 56 };
+        expect(c.left).toBeGreaterThanOrEqual(area.left);
+        expect(c.right).toBeLessThanOrEqual(area.right + 0.01);
+        expect(c.top).toBeGreaterThanOrEqual(area.top);
+        expect(c.bottom).toBeLessThanOrEqual(area.bottom + 0.01);
+        expect(ov(c, m)).toBeLessThan(1);
+      }
+    }
+  });
+
+  it("hovers right next to a spot that leaves room, without covering the spot", () => {
+    for (const area of screens) {
+      for (let i = 0; i < 400; i++) {
+        const W = area.right - area.left;
+        const H = area.bottom - area.top;
+        const sw = 20 + rnd() * W * 0.45;
+        const sh = 20 + rnd() * H * 0.3;
+        const left = area.left + rnd() * (W - sw);
+        const top = area.top + rnd() * (H - sh);
+        const spot = { left, top, right: left + sw, bottom: top + sh };
+        const card = { width: Math.min(276, W - 80), height: Math.min(200, H * 0.4) };
+        const p = placeGuide(spot, card, area, 56);
+        const m = { left: p.mark.x, top: p.mark.y, right: p.mark.x + 56, bottom: p.mark.y + 56 };
+        const c = { left: p.card.x, top: p.card.y, right: p.card.x + card.width, bottom: p.card.y + card.height };
+        const why = JSON.stringify({ area, spot, card, p });
+        expect(ov(m, spot), why).toBeLessThan(1);
+        expect(gap(m, spot), why).toBeLessThanOrEqual(32);
+        // A bubble can only stay off the spot when one side of the spot has room for the bubble and him.
+        const room =
+          spot.top - area.top >= card.height + 56 + 22 ||
+          area.bottom - spot.bottom >= card.height + 56 + 22 ||
+          spot.left - area.left >= card.width + 56 + 22 ||
+          area.right - spot.right >= card.width + 56 + 22;
+        if (room) expect(ov(c, spot), why).toBeLessThan(1);
+      }
+    }
+  });
+
+  it("on a phone, a big open menu still gets him beside the menu and the bubble clear of the menu", () => {
+    const area = { left: 8, top: 70, right: 382, bottom: 750 };
+    const menu = { left: 102, top: 40, right: 390, bottom: 465 };
+    const card = { width: 276, height: 240 };
+    const p = placeGuide(menu, card, area, 56);
+    const m = { left: p.mark.x, top: p.mark.y, right: p.mark.x + 56, bottom: p.mark.y + 56 };
+    const c = { left: p.card.x, top: p.card.y, right: p.card.x + 276, bottom: p.card.y + 240 };
+    expect(ov(c, menu)).toBe(0);
+    expect(ov(c, m)).toBe(0);
+    expect(ov(m, menu)).toBe(0);
+    expect(gap(m, menu)).toBeLessThanOrEqual(24);
+  });
+});

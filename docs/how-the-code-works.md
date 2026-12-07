@@ -211,6 +211,12 @@ spot into the clear part of the screen, and shows the stop as a tip that
 stays until you press Next. To point the tour at something new, give it a
 `data-guide="..."` name and add a stop.
 
+Whenever he talks about a spot (a tour stop, or something he noticed), where
+he hovers and where his bubble goes come from `placeGuide()` in
+`src/lib/companion/beside.ts`, in every mode: he sits right next to the
+spot and never on it, the bubble sits right beside him and never over him,
+and the whole bubble always stays on screen between the bars.
+
 ## Where data is kept
 
 Everything goes through the `Storage` interface in `src/lib/storage.ts`,
