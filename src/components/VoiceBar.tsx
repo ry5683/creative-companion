@@ -18,6 +18,46 @@ import { usePresence } from "./usePresence";
 /** Fired after an OS file picker closes so hands-free voice resumes right away. */
 export const RESUME_VOICE_EVENT = "cc-voice-resume";
 
+/** Fired just before an OS file picker opens: hands-free voice lets go of the microphone. */
+export const PAUSE_VOICE_EVENT = "cc-voice-pause";
+
+/**
+ * True while a file picker is open or its files are being read. On iPhones,
+ * holding the microphone while photos are picked makes the picked files
+ * unreadable (NotReadableError), so hands-free listening waits meanwhile.
+ */
+const pickerOpen = { current: false };
+let pickerFallback: ReturnType<typeof setTimeout> | null = null;
+
+if (typeof window !== "undefined") {
+  window.addEventListener(RESUME_VOICE_EVENT, () => {
+    pickerOpen.current = false;
+    if (pickerFallback) clearTimeout(pickerFallback);
+    pickerFallback = null;
+  });
+}
+
+/**
+ * Opens a file input's picker with the microphone released first. Whoever
+ * handles the chosen files fires RESUME_VOICE_EVENT once they've been read;
+ * if nothing is chosen and the browser sends no cancel event, listening
+ * comes back on its own a little after the page regains focus.
+ */
+export function openFilePicker(input: HTMLInputElement | null): void {
+  if (!input) return;
+  pickerOpen.current = true;
+  window.dispatchEvent(new CustomEvent(PAUSE_VOICE_EVENT));
+  const onFocus = () => {
+    window.removeEventListener("focus", onFocus);
+    if (pickerFallback) clearTimeout(pickerFallback);
+    pickerFallback = setTimeout(() => {
+      if (pickerOpen.current) window.dispatchEvent(new CustomEvent(RESUME_VOICE_EVENT));
+    }, 20_000);
+  };
+  window.addEventListener("focus", onFocus);
+  input.click();
+}
+
 /** Active follow-up window (ms) after saying bare "Hey Companion". */
 const WAKE_WINDOW_MS = 12_000;
 
@@ -442,7 +482,7 @@ export function VoiceBar({
     const Ctor = speechRecognitionCtor();
 
     const startSpeechLoop = () => {
-      if (cancelled || !Ctor || !handsFreeRef.current || speakingRef.current || stageRef.current !== "idle") return;
+      if (cancelled || !Ctor || !handsFreeRef.current || pickerOpen.current || speakingRef.current || stageRef.current !== "idle") return;
       stopStandby();
       const rec = new Ctor();
       rec.continuous = true;
@@ -464,7 +504,7 @@ export function VoiceBar({
       };
       rec.onend = () => {
         recognition.current = null;
-        if (!cancelled && handsFreeRef.current && !speakingRef.current && stageRef.current === "idle" && !document.hidden) {
+        if (!cancelled && handsFreeRef.current && !pickerOpen.current && !speakingRef.current && stageRef.current === "idle" && !document.hidden) {
           standbyTimer.current = setTimeout(startSpeechLoop, 250);
         }
       };
@@ -477,11 +517,11 @@ export function VoiceBar({
     };
 
     const startVadLoop = async () => {
-      if (cancelled || !handsFreeRef.current || speakingRef.current || stageRef.current !== "idle") return;
+      if (cancelled || !handsFreeRef.current || pickerOpen.current || speakingRef.current || stageRef.current !== "idle") return;
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") return;
       try {
         const media = standbyStream.current ?? (await navigator.mediaDevices.getUserMedia({ audio: true }));
-        if (cancelled) {
+        if (cancelled || pickerOpen.current) {
           media.getTracks().forEach((t) => t.stop());
           return;
         }
@@ -502,11 +542,11 @@ export function VoiceBar({
           const audio = new Blob(localChunks, { type: active.mimeType || type || "audio/webm" });
           if (!cancelled && heard && audio.size > 0 && !speakingRef.current) {
             void transcribe(audio, true).finally(() => {
-              if (!cancelled && handsFreeRef.current && !speakingRef.current && stageRef.current === "idle") {
+              if (!cancelled && handsFreeRef.current && !pickerOpen.current && !speakingRef.current && stageRef.current === "idle") {
                 standbyTimer.current = setTimeout(() => void startVadLoop(), 180);
               }
             });
-          } else if (!cancelled && handsFreeRef.current && !speakingRef.current && stageRef.current === "idle") {
+          } else if (!cancelled && handsFreeRef.current && !pickerOpen.current && !speakingRef.current && stageRef.current === "idle") {
             standbyTimer.current = setTimeout(() => void startVadLoop(), 250);
           }
         };
@@ -542,7 +582,7 @@ export function VoiceBar({
     };
 
     const ensureRunning = () => {
-      if (cancelled || document.hidden || !handsFreeRef.current || speakingRef.current || stageRef.current !== "idle") return;
+      if (cancelled || document.hidden || !handsFreeRef.current || pickerOpen.current || speakingRef.current || stageRef.current !== "idle") return;
       if (Ctor) {
         if (!recognition.current) startSpeechLoop();
       } else {
@@ -554,15 +594,18 @@ export function VoiceBar({
     const onFocusOrResume = () => {
       if (!cancelled) standbyTimer.current = setTimeout(ensureRunning, 150);
     };
+    const onPause = () => stopStandby();
     window.addEventListener("focus", onFocusOrResume);
     document.addEventListener("visibilitychange", onFocusOrResume);
     window.addEventListener(RESUME_VOICE_EVENT, onFocusOrResume);
+    window.addEventListener(PAUSE_VOICE_EVENT, onPause);
 
     return () => {
       cancelled = true;
       window.removeEventListener("focus", onFocusOrResume);
       document.removeEventListener("visibilitychange", onFocusOrResume);
       window.removeEventListener(RESUME_VOICE_EVENT, onFocusOrResume);
+      window.removeEventListener(PAUSE_VOICE_EVENT, onPause);
       stopStandby();
     };
   }, [handsFree, disabled, speaking, stage, provider, stopStandby, handleWakeTranscript, setHandsFreeEnabled, transcribe]);

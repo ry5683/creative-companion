@@ -24,7 +24,7 @@ import { PhoneHandoff } from "./PhoneHandoff";
 import { PostPreview } from "./PostPreview";
 import { SchedulePost } from "./SchedulePost";
 import { CopyCaption, PostToApp, usePhoneShare } from "./PostToApp";
-import { RESUME_VOICE_EVENT } from "./VoiceBar";
+import { RESUME_VOICE_EVENT, openFilePicker } from "./VoiceBar";
 import { isVideoFile, prepareVideoPoster } from "@/lib/videoClient";
 import { useLeavingList, usePresence } from "./usePresence";
 import { Badge, Button, Card, GrowingTextarea, Hint, Seg, inputClass } from "./ui";
@@ -170,7 +170,7 @@ export function PhotosSection({
         <Button
           variant={project.photos.length === 0 ? "primary" : "secondary"}
           disabled={remaining <= 0 || actions.busy !== null}
-          onClick={() => input.current?.click()}
+          onClick={() => openFilePicker(input.current)}
         >
           <PhotoStackIcon /> {actions.busy === "upload" ? "Adding media…" : "Add photos"}
         </Button>
@@ -188,7 +188,7 @@ export function PhotosSection({
         <Button
           variant="secondary"
           disabled={remaining <= 0 || actions.busy !== null}
-          onClick={() => videoInput.current?.click()}
+          onClick={() => openFilePicker(videoInput.current)}
         >
           Add videos
         </Button>

@@ -13,7 +13,7 @@ import { OUTPUT_KINDS, type NoteTranscription, type OutputKind, type Project } f
 import { BACK, FORWARD } from "./PageMotion";
 import { MAX_PHOTOS, PHOTO_ACCEPT, VIDEO_ACCEPT, isPhotoFile, keepOriginal, originalProblem } from "./sections";
 import { Button, GrowingTextarea, Hint, Seg, inputClass } from "./ui";
-import { RESUME_VOICE_EVENT } from "./VoiceBar";
+import { RESUME_VOICE_EVENT, openFilePicker } from "./VoiceBar";
 import { VoiceCommands } from "./VoiceContext";
 import { VoiceNote } from "./VoiceNote";
 import { isVideoFile, prepareVideoPoster } from "@/lib/videoClient";
@@ -461,11 +461,11 @@ export function NewShoot() {
     const clean = text.trim().replace(/[.!?]+$/, "");
     const lower = clean.toLowerCase();
     if (/^(?:add|choose|upload|pick)\s+videos?$/i.test(lower)) {
-      videoPicker.current?.click();
+      openFilePicker(videoPicker.current);
       return true;
     }
     if (/^(?:add|choose|upload|pick)\s+(?:photos?|media|files?)$/i.test(lower)) {
-      picker.current?.click();
+      openFilePicker(picker.current);
       return true;
     }
     const nameMatch = /^(?:name(?: it)?|call it|title(?: it)?)\s+(.+)$/i.exec(clean);
@@ -591,7 +591,7 @@ export function NewShoot() {
           <button
             type="button"
             disabled={locked || photos.length >= MAX_PHOTOS}
-            onClick={() => picker.current?.click()}
+            onClick={() => openFilePicker(picker.current)}
             className={`flex w-full flex-col items-center gap-1 rounded-xl border-2 border-dashed px-4 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
               photos.length ? "py-4" : "py-10"
             } ${over ? "border-violet-600 bg-violet-50" : "border-stone-300 hover:border-stone-400 hover:bg-stone-100"}`}
@@ -612,7 +612,7 @@ export function NewShoot() {
           <button
             type="button"
             disabled={locked || photos.length >= MAX_PHOTOS}
-            onClick={() => videoPicker.current?.click()}
+            onClick={() => openFilePicker(videoPicker.current)}
             className="w-full rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-900 transition-colors hover:border-stone-400 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60"
           >
             Add videos
