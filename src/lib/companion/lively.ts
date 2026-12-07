@@ -41,7 +41,8 @@
  */
 
 import { IDEA_K, PAIR_D, micGlyph } from "../mark";
-import { clamp as cl, eyesSvg, feelingMarks as sharedFeelingMarks, lerp, markDefs, resolveExpression, type CompanionState, type EyeKind } from "./face";
+import { clamp as cl, lerp, markDefs, type CompanionState } from "./face";
+import { browsSvg, eyesSvg, lookFor } from "./eyes";
 import { burstAt, expressionNow, feelFor, moodNow, MoodColors, readFreeSpirit, setCompanionExpression } from "./mood";
 import { feelingsNow, noteFeeling, type Feelings } from "./feelings";
 import { Pet, puffSvg, QUIRK, quirkPose, spiralEyes, waitPose, type Pose } from "./pet";
@@ -2023,28 +2024,27 @@ export class LivelyEngine {
     gy = lerp(gy, syy < 0 ? Math.min(gy, 0.15) : Math.max(gy, -0.15), eo);
     const bxE = lerp(0.5, 0.5 + 0.12 * sx, eo);
     const byE = lerp(0.47, 0.5 + 0.12 * syy, eo);
-    const open = (L.doze ? 0.08 : L.blink > 0 ? 0.12 : 1) * (L.closeT ? Math.max(0.04, 1 - (t - L.closeT) / 0.32) : 1);
+    const open = (L.blink > 0 && !L.doze ? 0.12 : 1) * (L.closeT ? Math.max(0.04, 1 - (t - L.closeT) / 0.32) : 1);
     const ex0 = cx + cw * bxE + gx * Sc * 0.17;
     const ey0 = cy + ch * byE + gy * Sc * 0.17;
     // In a geometric body his eyes stay inside it.
     const [ex, ey, esp] = geo && lib ? lib.geoEyes(geo, Math.min(1, gm), cx + cw / 2, cy + ch / 2, cw / 2, ch / 2, ex0, ey0, Sc * 0.14, Sc) : [ex0, ey0, Sc * 0.14];
     const eyeColor = L.host.eyeColor();
-    const resolvedExpr = resolveExpression(L.st, expressionNow(), fe, g);
-    const ek: EyeKind | "spiral" =
-      qp?.eyes ??
-      (happy
-        ? "happy"
-        : resolvedExpr === "confused"
-          ? "confused"
-          : resolvedExpr === "angry"
-            ? "angry"
-            : resolvedExpr === "curious" || L.st === "barrelroll"
-              ? "wide"
-              : "open");
-    // Sad, his eyes are half closed.
-    const eyeOpen = open * (perk || alarm ? 1.25 : 1) * (g < 0 ? 1 + 0.45 * g : resolvedExpr === "sad" ? 0.72 : 1);
-    s += `<g transform="${rot}">${ek === "spiral" ? spiralEyes(ex, ey, esp, Sc, eyeColor, t) : eyesSvg(ek, ex, ey, esp, Sc, eyeColor, eyeOpen)}`;
-    if (!L.doze) s += sharedFeelingMarks(fe, ex, ey, esp, Sc, eyeColor, resolvedExpr);
+    // Which eyes fit (eyes.ts): a quirk's own eyes first, then his mood. Brows only for a real change of mood.
+    const look = lookFor({
+      state: L.st,
+      expression: expressionNow(),
+      feelings: fe,
+      mood: g,
+      happy,
+      wide: perk > 0 || (L.st === "barrelroll" && !happy),
+      surprised: alarm > 0,
+      dozing: L.doze,
+    });
+    const closing = !!L.closeT;
+    const ek = qp?.eyes ?? (closing ? "open" : look.eyes);
+    s += `<g transform="${rot}">${ek === "spiral" ? spiralEyes(ex, ey, esp, Sc, eyeColor, t) : eyesSvg(ek, ex, ey, esp, Sc, eyeColor, open, t)}`;
+    if (!L.doze && !closing && !qp?.eyes) s += browsSvg(look, ex, ey, esp, Sc, eyeColor);
     s += "</g>";
     if (barrelArc > 0.05) {
       const r1 = Sc * (0.85 + 0.12 * barrelArc);
