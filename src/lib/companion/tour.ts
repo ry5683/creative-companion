@@ -205,7 +205,7 @@ export const TOUR: TourStop[] = [
       {
         at: guide("settings-mode"),
         title: "Personalize me",
-        text: "Choose how lively I am: Lively flies around the app with you, Calm stays in the bar, and Quiet is just the icon. Further down, give me a name and pick our colors. I help you just as much in every mode.",
+        text: "Choose how lively I am: Lively flies around the app with you, Calm stays in the bar, and Quiet is just the icon. Right around here you can also name me, pick my personality and our colors, and save your favorite mix as a theme. I help you just as much in every mode.",
       },
     ],
   },
@@ -218,12 +218,12 @@ export const TOUR: TourStop[] = [
       {
         at: `${guide("account")} [role=menu]`,
         title: "Everything else is in this menu",
-        text: "Settings, Teach me, your Calendar, Replies from your followers and your Monthly report all live here. Help answers questions, and Take the tour plays this tour again. Every change you ask for teaches me your style.",
+        text: "Your connected accounts, Settings, Teach me, your Calendar, Replies from your followers, Results and your Monthly report all live here. Help answers questions, and Take the tour plays this tour again. Every change you ask for teaches me your style.",
       },
       {
         at: `${guide("account")} button`,
         title: "Everything else is in this menu",
-        text: "Your account menu holds Settings, Teach me, your Calendar, Replies and your Monthly report. Help answers questions, and Take the tour plays this tour again.",
+        text: "Your account menu holds Settings, Teach me, your Calendar, Replies, Results and your Monthly report. Help answers questions, and Take the tour plays this tour again.",
       },
       {
         title: "That's the tour",

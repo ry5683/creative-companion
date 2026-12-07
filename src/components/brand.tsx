@@ -159,9 +159,10 @@ export function Menu({
             align === "right" ? "right-0" : "left-0"
           }`}
         >
-          {items.map((item) => (
+          {items.map((item, index) => (
             <div key={item.label}>
-              {item.separated && <div className="mx-1.5 my-1 h-px bg-stone-200" role="separator" />}
+              {/* A separator only ever goes between items, never above the first. */}
+              {item.separated && index > 0 && <div className="mx-1.5 my-1 h-px bg-stone-200" role="separator" />}
               {item.href ? (
                 <Link role="menuitem" href={item.href} transitionTypes={FORWARD} className={itemClass(item)} onClick={close}>
                   <ItemBody item={item} />
