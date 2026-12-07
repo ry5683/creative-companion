@@ -58,7 +58,8 @@ export function AccountBar() {
   }
 
   return (
-    <div
+    // A <header>, so screen readers list the top bar as the page's banner.
+    <header
       data-top-bar=""
       className="sticky top-0 z-20 border-b border-stone-200 bg-[color-mix(in_srgb,var(--ground)_92%,transparent)] backdrop-blur-md"
       style={{ viewTransitionName: "site-header" }}
@@ -131,7 +132,7 @@ export function AccountBar() {
           )}
         </div>
       </div>
-    </div>
+    </header>
   );
 }
 
