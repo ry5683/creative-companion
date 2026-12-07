@@ -11,12 +11,14 @@ import { FeedbackDialog } from "./FeedbackDialog";
 import { OnPage } from "./OnPage";
 import { HelpDialog } from "./HelpDialog";
 import { Walkthrough } from "./Walkthrough";
-import { Menu } from "./brand";
+import { Menu, type MenuItem } from "./brand";
 import { IdleSignOut } from "./IdleSignOut";
 import { BACK, FORWARD } from "./PageMotion";
 import { Welcome } from "./companion/Welcome";
 import { useProfile } from "@/lib/companion/store";
 import { isPublicPage } from "@/lib/publicPages";
+import { PLATFORM_NAMES } from "@/lib/social/accounts";
+import { useConnections, type ConnectionState } from "@/lib/social/useConnections";
 
 /**
  * The top bar on every page: the mark (it goes home), Home and Approved as
@@ -33,7 +35,6 @@ export function AccountBar() {
   const hosted = useHosted();
   const [email, setEmail] = useState<string | null>(null);
   const [known, setKnown] = useState(false);
-  const profile = useProfile();
   const router = useRouter();
   const [feedback, setFeedback] = useState(false);
   const closeFeedback = useCallback(() => setFeedback(false), []);
@@ -100,38 +101,88 @@ export function AccountBar() {
           )}
           {known && (email || !hosted) && (
             <span data-guide="account" className="contents">
-            <Menu
-              label={email ? `Your account (${email})` : "Your account"}
-              trigger={
-                profile.photo ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- a small data URL from this browser
-                  <img src={profile.photo} alt="" className="ml-1 h-[34px] w-[34px] rounded-[10px] object-cover" />
-                ) : profile.name || email ? (
-                  <span className="ml-1 grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-[var(--you)] font-display text-[15px] font-bold text-[var(--on-you)]">
-                    {(profile.name || email || "").slice(0, 1).toUpperCase()}
-                  </span>
-                ) : (
-                  <span className="ml-1 grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-[var(--you)] text-[var(--on-you)]">
-                    <AccountIcon className="h-[18px] w-[18px]" />
-                  </span>
-                )
-              }
-              items={[
-                ...(email ? [{ label: email, disabled: true }] : []),
-                { label: "Settings", icon: <SettingsIcon />, href: "/settings", separated: !!email },
-                { label: "Teach me", icon: <LearnIcon />, href: "/learning" },
-                { label: "Calendar", icon: <CalendarIcon />, href: "/calendar" },
-                { label: "Replies", icon: <RepliesIcon />, href: "/replies" },
-                { label: "Monthly report", icon: <TimelineIcon />, href: "/report" },
-                { label: "Help and tour", icon: <TourIcon />, onSelect: () => setHelp(true) },
-                ...(email ? [{ label: "Sign out", icon: <SignOutIcon />, separated: true, onSelect: () => void signOut() }] : []),
-              ]}
-            />
+              <AccountMenu email={email} onHelp={() => setHelp(true)} onSignOut={() => void signOut()} />
             </span>
           )}
         </div>
       </div>
     </div>
+  );
+}
+
+const DOT: Record<NonNullable<ConnectionState>, string> = {
+  ok: "bg-[var(--signal-ok)]",
+  attention: "bg-red-600",
+  none: "bg-red-600",
+};
+
+/** A small status dot, ringed in the page color so it stands clear of the photo behind it. */
+function StatusDot({ state, className = "" }: { state: NonNullable<ConnectionState>; className?: string }) {
+  return <i aria-hidden className={`block h-2.5 w-2.5 rounded-full ring-2 ring-[var(--ground)] ${DOT[state]} ${className}`} />;
+}
+
+/**
+ * Your photo (or initial) and the menu it opens. A green dot on the photo
+ * means your social accounts are connected; red means one needs
+ * connecting again, or none are connected yet. The menu lists each one.
+ */
+function AccountMenu({ email, onHelp, onSignOut }: { email: string | null; onHelp: () => void; onSignOut: () => void }) {
+  const profile = useProfile();
+  const { accounts, state, summary } = useConnections();
+  const face = profile.photo ? (
+    // eslint-disable-next-line @next/next/no-img-element -- a small data URL from this browser
+    <img src={profile.photo} alt="" className="h-[34px] w-[34px] rounded-[10px] object-cover" />
+  ) : profile.name || email ? (
+    <span className="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-[var(--you)] font-display text-[15px] font-bold text-[var(--on-you)]">
+      {(profile.name || email || "").slice(0, 1).toUpperCase()}
+    </span>
+  ) : (
+    <span className="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-[var(--you)] text-[var(--on-you)]">
+      <AccountIcon className="h-[18px] w-[18px]" />
+    </span>
+  );
+  const router = useRouter();
+  const linked = (accounts ?? []).filter((a) => a.connected);
+  // To Settings, Connected accounts, opened. Already on Settings, the list just opens (a link wouldn't tell it).
+  const toAccounts = () => {
+    if (window.location.pathname === "/settings") {
+      window.history.replaceState(window.history.state, "", "#accounts");
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    } else router.push("/settings#accounts", { transitionTypes: FORWARD });
+  };
+  const connections: MenuItem[] =
+    state === "none"
+      ? [{ label: "Connect your accounts", icon: <StatusDot state="none" className="mx-[3px]" />, onSelect: toAccounts, separated: true }]
+      : state
+        ? linked.map((a, i) => ({
+            label: PLATFORM_NAMES[a.platform],
+            hint: a.status === "reconnect" ? "Reconnect" : "Connected",
+            icon: <StatusDot state={a.status === "reconnect" ? "attention" : "ok"} className="mx-[3px]" />,
+            onSelect: toAccounts,
+            separated: i === 0,
+          }))
+        : [];
+  return (
+    <Menu
+      label={`Your account${email ? ` (${email})` : ""}${summary ? `. ${summary}` : ""}`}
+      trigger={
+        <span className="relative ml-1 block">
+          {face}
+          {state && <StatusDot state={state} className="absolute -bottom-0.5 -right-0.5" />}
+        </span>
+      }
+      items={[
+        ...(email ? [{ label: email, disabled: true }] : []),
+        ...connections,
+        { label: "Settings", icon: <SettingsIcon />, href: "/settings", separated: true },
+        { label: "Teach me", icon: <LearnIcon />, href: "/learning" },
+        { label: "Calendar", icon: <CalendarIcon />, href: "/calendar" },
+        { label: "Replies", icon: <RepliesIcon />, href: "/replies" },
+        { label: "Monthly report", icon: <TimelineIcon />, href: "/report" },
+        { label: "Help and tour", icon: <TourIcon />, onSelect: onHelp },
+        ...(email ? [{ label: "Sign out", icon: <SignOutIcon />, separated: true, onSelect: onSignOut }] : []),
+      ]}
+    />
   );
 }
 

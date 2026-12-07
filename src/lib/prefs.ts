@@ -6,7 +6,8 @@ import { getStorage } from "./storage";
  * Your settings, kept in your account so every browser and phone you sign
  * in on has them: the companion's mode, Free spirit, the theme, your look
  * (colors, his name and personality, the editor to match), your name and
- * photo, your website, and the words you taught the spell checker.
+ * photo, your website, the words you taught the spell checker, and your
+ * companion themes.
  *
  * The browser still keeps a copy in localStorage under the same names, so
  * the page paints in your colors before anything loads (see lib/theme.ts).
@@ -14,7 +15,7 @@ import { getStorage } from "./storage";
  * cleans it the same way whichever copy it came from.
  */
 
-export const PREF_KEYS = ["cc-companion", "cc-free-spirit", "cc-theme", "cc-look", "cc-profile", "cc-site", "cc-words"] as const;
+export const PREF_KEYS = ["cc-companion", "cc-free-spirit", "cc-theme", "cc-look", "cc-profile", "cc-site", "cc-words", "cc-themes"] as const;
 export type PrefKey = (typeof PREF_KEYS)[number];
 
 export interface Prefs {
