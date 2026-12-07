@@ -166,15 +166,15 @@ export function ReviewLinkPanel({ project, actions }: { project: Project; action
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        <Button variant={link ? "secondary" : "primary"} disabled={busy} onClick={() => void share()}>
-          {busy ? "Making the link…" : link ? "Share again with my latest edits" : "Share for review"}
-        </Button>
+      <div className="flex flex-wrap justify-end gap-2">
         {link && (
           <Button variant="quiet" disabled={busy} onClick={() => void stop()}>
             Stop sharing
           </Button>
         )}
+        <Button variant={link ? "secondary" : "primary"} disabled={busy} onClick={() => void share()}>
+          {busy ? "Making the link…" : link ? "Share again with my latest edits" : "Share for review"}
+        </Button>
       </div>
       {copied && !busy && (
         <p className="cc-rise m-0 text-xs text-stone-500" role="status">
