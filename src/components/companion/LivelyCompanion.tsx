@@ -24,7 +24,7 @@ import {
   useCompanionMode,
   useShownMode,
 } from "@/lib/companion/store";
-import { anyTips, closeTips, findSpot, openTip, openTips, pendingCount, tipState, useTips } from "@/lib/companion/tips";
+import { anyTips, closeTips, openTip, openTips, pendingCount, tipState, useTips } from "@/lib/companion/tips";
 import { TipBody } from "./TipBody";
 
 
@@ -203,11 +203,8 @@ export function LivelyCompanion() {
         return;
       }
       setLine(null);
-      // Something in the bottom bar (a tour stop) is lit where it is: he
-      // talks from where he is rather than squeezing in beside his own nest.
-      const inBar = now.tip.at ? findSpot(now.tip.at)?.closest("[data-voice-dock]") : null;
-      // A tour stop stays until it's answered.
-      lively.point(inBar ? undefined : now.tip.at, now.auto, now.tip.stay ? STAY_MS : 10000);
+      // He hovers right beside the spot, wherever it is (the bottom bar too). A tour stop stays until it's answered.
+      lively.point(now.tip.at, now.auto, now.tip.stay ? STAY_MS : 10000);
     };
     const go = () => {
       // A fix just landed: the next one waits until its idea-born burst has
