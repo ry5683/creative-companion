@@ -71,7 +71,9 @@ Studio can connect Instagram, Facebook, Threads, LinkedIn, X and Bluesky
 Everything is in `src/lib/social/`: `accounts.ts` says what each platform
 allows, `providers/` holds one file per platform's API, `seal.ts` encrypts
 their sign-ins, `store.ts` keeps accounts and the Calendar (a table hosted,
-a file locally), and `publishServer.ts` connects, schedules and sends. A
+a file locally), `publishServer.ts` connects, schedules and sends, and
+`useConnections.ts` shares the account list in the browser (the green or
+red dot on your photo in the top bar, and the account menu). A
 job calls `/api/publish/run` every minute to send what's due. Nothing in it
 is about photography, so other kinds of business can use it as is. Setup
 for each platform is in [publishing.md](publishing.md).
@@ -177,6 +179,9 @@ three modes, chosen in Settings:
   `feelings.ts`: they build up from what happens to him, fade over minutes,
   last across reloads, and show on his face, in how he moves and, with Free
   spirit on, in his colors.
+  A **theme** (Settings, Companion) bundles a mode, personality, Free
+  spirit and both colors under a name; starter themes and the ones you save
+  are in `themes.ts`.
 - **Calm**: he stays in the voice bar at the bottom and reacts in place
   (`src/components/companion/BarCompanion.tsx`).
 - **Quiet**: just the icon, eyes closed.
