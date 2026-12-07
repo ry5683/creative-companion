@@ -75,13 +75,14 @@ function photosLabel(count: number): string {
 /** One row: the whole row opens the shoot. */
 function Row({ project, action, children }: { project: ProjectSummary; action: string; children: ReactNode }) {
   return (
-    <Link href={`/projects/${project.id}`} transitionTypes={FORWARD} className="cc-q-row cc-loaded" aria-label={`${action}: ${project.name}`}>
+    <Link href={`/projects/${project.id}`} transitionTypes={FORWARD} className="cc-q-row cc-loaded">
       <Thumbs project={project} />
       <span className="cc-q-text">
         <span className="cc-q-name">{project.name}</span>
         {children}
       </span>
-      <span className="cc-b cc-q-go" aria-hidden>
+      {/* Read last, as it is seen: the row's name is the shoot, what it holds, then the action. */}
+      <span className="cc-b cc-q-go">
         {action}
       </span>
     </Link>

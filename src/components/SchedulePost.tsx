@@ -225,7 +225,7 @@ export function SchedulePost({
                 min={toLocalInput(new Date())}
                 onChange={(e) => setWhen(e.target.value)}
                 aria-label="Day and time to post"
-                className="min-h-9 rounded-[10px] border border-[var(--line)] bg-[var(--ground)] px-2 text-[14px] text-[var(--ink)]"
+                className="min-h-9 rounded-[10px] border border-[var(--field-edge)] bg-[var(--ground)] px-2 text-[14px] text-[var(--ink)]"
               />
             )}
           </div>

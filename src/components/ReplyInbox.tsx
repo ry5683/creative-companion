@@ -180,7 +180,7 @@ export function ReplyInbox() {
                 maxLength={limit * 2}
                 placeholder={item.category === "spam" ? "Nothing to answer. Skip it, or write a reply if it's real." : "Write your reply"}
                 onChange={(e) => setEdits((all) => ({ ...all, [item.key]: e.target.value }))}
-                className="w-full rounded-[12px] border border-[var(--line)] bg-[var(--input-ground)] px-3 py-2 text-[14.5px] leading-snug text-[var(--ink)]"
+                className="w-full rounded-[12px] border border-[var(--field-edge)] bg-[var(--input-ground)] px-3 py-2 text-[14.5px] leading-snug text-[var(--ink)]"
               />
               {length > limit * 0.8 && (
                 <span className={`text-right text-[12px] ${length > limit ? "text-red-700" : "text-[var(--ink-muted)]"}`}>

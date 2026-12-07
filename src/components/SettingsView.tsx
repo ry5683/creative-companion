@@ -135,7 +135,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 const hint = "mt-1.5 text-[13.5px] leading-snug text-stone-600";
-const field = "w-full max-w-[280px] rounded-[11px] border-[1.5px] border-[var(--line)] bg-[var(--ground)] px-3 py-[9px] text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--ink)] focus:outline-none sm:text-[15px]";
+const field = "w-full max-w-[280px] rounded-[11px] border-[1.5px] border-[var(--field-edge)] bg-[var(--ground)] px-3 py-[9px] text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--ink)] focus:outline-none sm:text-[15px]";
 const smallBtn = "inline-flex min-h-10 items-center rounded-[10px] border border-stone-200 px-3 text-sm font-medium text-stone-800 hover:bg-stone-100 sm:min-h-8";
 /** A color you can change: the square, whose it is, and the color's code. The browser's own picker opens on click. */
 const well =
@@ -665,7 +665,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
                     aria-label="Editing app"
                     value={look.editor}
                     onChange={(e) => setLook({ editor: e.target.value as Look["editor"] })}
-                    className="recessed min-h-10 rounded-md border border-stone-300 px-2 text-sm text-stone-900 sm:min-h-8"
+                    className="recessed min-h-10 rounded-md border border-[var(--field-edge)] px-2 text-sm text-stone-900 sm:min-h-8"
                   >
                     <option value="auto">The shoot&apos;s app</option>
                     {EDITOR_KEYS.map((k) => (
