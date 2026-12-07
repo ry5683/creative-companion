@@ -29,12 +29,31 @@ export const PAUSE_VOICE_EVENT = "cc-voice-pause";
 const pickerOpen = { current: false };
 let pickerFallback: ReturnType<typeof setTimeout> | null = null;
 
+/** Asks hands-free listening to check whether it can start again (a reply finished, say). Never ends a picker pause. */
+const RETRY_VOICE_EVENT = "cc-voice-retry";
+
+/** Lets go of the microphone because a file picker is about to open. */
+function pauseForPicker(): void {
+  pickerOpen.current = true;
+  window.dispatchEvent(new CustomEvent(PAUSE_VOICE_EVENT));
+}
+
 if (typeof window !== "undefined") {
   window.addEventListener(RESUME_VOICE_EVENT, () => {
     pickerOpen.current = false;
     if (pickerFallback) clearTimeout(pickerFallback);
     pickerFallback = null;
   });
+  // Pressing a button that opens a file picker lets go of the mic at once, a
+  // moment before the click itself, so the phone has time to close the
+  // microphone before its photo picker opens.
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (event.target instanceof Element && event.target.closest("[data-file-picker]")) pauseForPicker();
+    },
+    { capture: true },
+  );
 }
 
 /**
@@ -45,8 +64,7 @@ if (typeof window !== "undefined") {
  */
 export function openFilePicker(input: HTMLInputElement | null): void {
   if (!input) return;
-  pickerOpen.current = true;
-  window.dispatchEvent(new CustomEvent(PAUSE_VOICE_EVENT));
+  pauseForPicker();
   const onFocus = () => {
     window.removeEventListener("focus", onFocus);
     if (pickerFallback) clearTimeout(pickerFallback);
@@ -460,7 +478,7 @@ export function VoiceBar({
       setSpeaking(true);
       await talk(line);
       setSpeaking(false);
-      window.dispatchEvent(new CustomEvent(RESUME_VOICE_EVENT));
+      window.dispatchEvent(new CustomEvent(RETRY_VOICE_EVENT));
     })();
   }, [signal, talkBack]);
 
@@ -598,6 +616,7 @@ export function VoiceBar({
     window.addEventListener("focus", onFocusOrResume);
     document.addEventListener("visibilitychange", onFocusOrResume);
     window.addEventListener(RESUME_VOICE_EVENT, onFocusOrResume);
+    window.addEventListener(RETRY_VOICE_EVENT, onFocusOrResume);
     window.addEventListener(PAUSE_VOICE_EVENT, onPause);
 
     return () => {
@@ -605,6 +624,7 @@ export function VoiceBar({
       window.removeEventListener("focus", onFocusOrResume);
       document.removeEventListener("visibilitychange", onFocusOrResume);
       window.removeEventListener(RESUME_VOICE_EVENT, onFocusOrResume);
+      window.removeEventListener(RETRY_VOICE_EVENT, onFocusOrResume);
       window.removeEventListener(PAUSE_VOICE_EVENT, onPause);
       stopStandby();
     };
@@ -626,16 +646,37 @@ export function VoiceBar({
   }, [stage, seconds, stop]);
 
   // Hands-free: once he's done (the reply said, the work finished), the mic opens again.
+  // Never while a file picker is open or its files are being read: on iPhones
+  // the mic being on then makes the picked photos unreadable.
   const working = signal?.tone === "working";
+  const [pickerTick, setPickerTick] = useState(0);
   useEffect(() => {
-    if (!again.current || stage !== "idle" || speaking || working) return;
+    const bump = () => setPickerTick((n) => n + 1);
+    // A picker opening mid-recording (said "add photos"): that recording ends now.
+    const onPause = () => {
+      bump();
+      const active = recorder.current;
+      if (active && active.state !== "inactive") {
+        silentOnly.current = true;
+        active.stop();
+      }
+    };
+    window.addEventListener(PAUSE_VOICE_EVENT, onPause);
+    window.addEventListener(RESUME_VOICE_EVENT, bump);
+    return () => {
+      window.removeEventListener(PAUSE_VOICE_EVENT, onPause);
+      window.removeEventListener(RESUME_VOICE_EVENT, bump);
+    };
+  }, []);
+  useEffect(() => {
+    if (!again.current || stage !== "idle" || speaking || working || pickerOpen.current) return;
     const timer = setTimeout(() => {
-      if (!again.current || !session.current) return;
+      if (!again.current || !session.current || pickerOpen.current) return;
       again.current = false;
       void start();
     }, 650);
     return () => clearTimeout(timer);
-  }, [stage, speaking, working, start]);
+  }, [stage, speaking, working, start, pickerTick]);
 
   const tapMic = () => {
     stopTalking();
