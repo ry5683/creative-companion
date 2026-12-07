@@ -1,5 +1,6 @@
 import { waitUntilReady } from "./meta";
-import { call, credentials, expiresIn, expiresWithin, field, form, need } from "./http";
+import type { Incoming } from "../inbox";
+import { after, call, credentials, expiresIn, expiresWithin, field, form, isoTime, need } from "./http";
 import type { Connection, OutgoingPost, Published, SocialProvider, Tokens } from "./types";
 
 /**
@@ -75,5 +76,39 @@ export const threads: SocialProvider = {
     const link = await call(NAME, api(id, { fields: "permalink", access_token: token })).catch(() => null);
     const permalink = (link?.body as Record<string, unknown> | null)?.permalink;
     return { id, url: typeof permalink === "string" ? permalink : null };
+  },
+
+  async fetchIncoming({ account, tokens }: Connection, since: string): Promise<Incoming[]> {
+    const token = tokens.access;
+    const own = account.handle?.replace(/^@/, "").toLowerCase();
+    const out: Incoming[] = [];
+    const posts = await call(NAME, api(`${account.id}/threads`, { fields: "id,text,permalink", limit: "15", access_token: token }));
+    for (const post of (posts.body as { data?: Record<string, unknown>[] } | null)?.data ?? []) {
+      const replies = await call(NAME, api(`${post.id}/replies`, { fields: "id,text,username,timestamp", access_token: token }));
+      for (const r of (replies.body as { data?: Record<string, unknown>[] } | null)?.data ?? []) {
+        const at = isoTime(r.timestamp);
+        const username = String(r.username ?? "");
+        if (!after(at, since) || username.toLowerCase() === own || !r.text) continue;
+        out.push({
+          id: String(r.id),
+          kind: "comment",
+          from: { id: username, name: `@${username}`, handle: `@${username}` },
+          text: String(r.text),
+          at,
+          post: { id: String(post.id), text: String(post.text ?? "").slice(0, 300), url: typeof post.permalink === "string" ? post.permalink : null },
+          replyTo: { post: String(r.id) },
+        });
+      }
+    }
+    return out;
+  },
+
+  async sendReply(connection: Connection, item: Incoming, text: string): Promise<Published> {
+    const { account, tokens } = connection;
+    const made = await call(NAME, api(`${account.id}/threads`), form({ media_type: "TEXT", text, reply_to_id: item.replyTo.post ?? item.id, access_token: tokens.access }));
+    const container = field(made.body, "id", NAME);
+    await waitUntilReady(NAME, (c) => api(c, { fields: "status", access_token: tokens.access }), container, "status");
+    const published = await call(NAME, api(`${account.id}/threads_publish`), form({ creation_id: container, access_token: tokens.access }));
+    return { id: field(published.body, "id", NAME), url: item.post?.url ?? null };
   },
 };

@@ -76,6 +76,7 @@ export class MockProvider implements AIProvider {
     if (request.kind === "question") {
       return JSON.stringify({ photo: "P1", question: "Who is in this photo, and what was happening just before it?", why: "Placeholder question." });
     }
+    if (request.kind === "replies") return mockReplies(request.user);
     const { project } = request;
     if (!project) throw new Error("A draft request needs a project.");
     if (request.kind === "week") {
@@ -187,4 +188,31 @@ export class MockProvider implements AIProvider {
         .join("\n\n"),
     });
   }
+}
+
+/** Placeholder replies: sorts by a few words and writes a short, plain answer. */
+function mockReplies(user: string): string {
+  const entries = [...user.matchAll(/^R(\d+)\. .*?:\n"(.*)"$/gm)];
+  return JSON.stringify({
+    replies: entries.map(([, n, text]) => {
+      const t = text.toLowerCase();
+      const category = /follow|promo|dm us|cheap|crypto|collab/.test(t)
+        ? "spam"
+        : /book|availab|price|rate|package|cost|hire|date/.test(t)
+          ? "lead"
+          : /\?/.test(t)
+            ? "question"
+            : /love|beautiful|amazing|thank|gorgeous|congrat/.test(t)
+              ? "thanks"
+              : "other";
+      const reply = {
+        lead: "Thank you for reaching out! I'd love to hear more. What date and place do you have in mind?",
+        question: "Great question! I'll send you the details.",
+        thanks: "Thank you so much, that means a lot!",
+        other: "Thanks for writing!",
+        spam: "",
+      }[category];
+      return { n: Number(n), category, why: `Placeholder: looks like ${category}.`, reply };
+    }),
+  });
 }

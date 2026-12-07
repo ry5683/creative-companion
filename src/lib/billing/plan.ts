@@ -107,6 +107,7 @@ const FEATURE_MESSAGES: Record<Feature, string> = {
   weekPlanner: "The week planner comes with Studio.",
   monthlyReport: "The monthly report comes with Studio.",
   autoPublish: "Posting for you, on a calendar, comes with Studio.",
+  replies: "Replies in your voice come with Studio.",
 };
 
 /** Throws an upgrade refusal unless the person's plan has the feature. */
