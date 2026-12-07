@@ -34,6 +34,11 @@ project and were verified live on 2026-11-23/24:
   (https://supabase.com/dashboard/project/_/sql/new) and run it; the last
   comment in the file says how to check it.
 
+- `20261212000000_every_video_type.sql` (**to apply**): lets the photos
+  bucket keep every video type the app takes (M4V, WebM, MKV, AVI, MTS,
+  MXF, 3GP and more, not only MOV/MP4). Until it runs, those videos are
+  still added to the shoot, but their originals are refused by storage.
+
 Originals go from the browser straight to Supabase, so their size is
 limited by **Storage → Settings → Upload file size limit**
 (https://supabase.com/dashboard/project/_/storage/settings), not by Vercel.

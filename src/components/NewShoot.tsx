@@ -600,6 +600,7 @@ export function NewShoot() {
           <button
             type="button"
             disabled={locked || photos.length >= MAX_PHOTOS}
+            data-file-picker
             onClick={() => openFilePicker(picker.current)}
             className={`flex w-full flex-col items-center gap-1 rounded-xl border-2 border-dashed px-4 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
               photos.length ? "py-4" : "py-10"
@@ -621,6 +622,7 @@ export function NewShoot() {
           <button
             type="button"
             disabled={locked || photos.length >= MAX_PHOTOS}
+            data-file-picker
             onClick={() => openFilePicker(videoPicker.current)}
             className="w-full rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-900 transition-colors hover:border-stone-400 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60"
           >
