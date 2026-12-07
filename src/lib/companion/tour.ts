@@ -161,7 +161,7 @@ export const TOUR: TourStop[] = [
       {
         at: guide("voice"),
         title: "Change anything, just by asking",
-        text: "You can change anything on the page you're looking at. Tap your square here (the mic) and say what you want, like \"approve\", \"make the opening shorter\" or \"use a different cover photo\". Tap your square again to stop, or type your request instead.",
+        text: "You can do anything in the app just by asking, in your own words. Tap your square here (the mic) and say what you want, like \"approve this one\", \"make the opening shorter\" or \"take me to my calendar\". I stop listening when you stop talking. Hands-free in Settings keeps me listening, and you can always type instead.",
       },
     ],
   },

@@ -23,6 +23,7 @@ import {
 import { readThemeChoice, saveThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { deleteTheme, MAX_THEME_NAME, MAX_THEMES, PRESET_MIXES, saveTheme, useMyThemes, type ColorMix, type CompanionTheme } from "@/lib/companion/themes";
 import { setTalkBack, useTalkBack } from "@/lib/talkBack";
+import { setHandsFree, useHandsFree } from "@/lib/handsFree";
 import type { ProjectSummary } from "@/lib/types";
 import { CompanionMark } from "./icons";
 import { useHosted } from "@/lib/useHosted";
@@ -124,8 +125,8 @@ function Check({ on }: { on: string }) {
 
 function Row({ label, children, top = false, guide }: { label: string; children: ReactNode; top?: boolean; guide?: string }) {
   return (
-    <div data-guide={guide} className={`grid gap-2 border-t border-[var(--line)] py-3 first:border-t-0 sm:grid-cols-[104px_minmax(0,1fr)] sm:gap-3.5 ${top ? "sm:items-start" : "sm:items-center"}`}>
-      <span className={`text-[14.5px] font-semibold text-[var(--ink)] ${top ? "sm:pt-[9px]" : ""}`}>{label}</span>
+    <div data-guide={guide} data-row="" className={`grid gap-2 border-t border-[var(--line)] py-3 first:border-t-0 sm:grid-cols-[104px_minmax(0,1fr)] sm:gap-3.5 ${top ? "sm:items-start" : "sm:items-center"}`}>
+      <span data-row-label="" className={`text-[14.5px] font-semibold text-[var(--ink)] ${top ? "sm:pt-[9px]" : ""}`}>{label}</span>
       <div className="min-w-0">{children}</div>
     </div>
   );
@@ -207,6 +208,7 @@ export function SettingsView() {
 function SettingsForm({ initial }: { initial: Snap }) {
   const router = useRouter();
   const talkBack = useTalkBack();
+  const handsFree = useHandsFree();
   const hosted = useHosted();
   const [saved, setSavedState] = useState<Snap>(initial);
   const [draft, setDraftState] = useState<Snap>(initial);
@@ -745,6 +747,12 @@ function SettingsForm({ initial }: { initial: Snap }) {
             <Row label="Answer out loud" top>
               <Seg label="Answer out loud" value={talkBack ? "on" : "off"} onChange={(v) => setTalkBack(v === "on")} options={[["off", "Off"], ["on", "On"]]} />
               <p className={hint}>He says his replies when you talk to him. Changes right away.</p>
+            </Row>
+            <Row label="Hands-free" top>
+              <Seg label="Hands-free" value={handsFree ? "on" : "off"} onChange={(v) => setHandsFree(v === "on")} options={[["off", "Off"], ["on", "On"]]} />
+              <p className={hint}>
+                After you tap your square once, the mic opens again after each thing you say, so you can use the whole app by voice. Say “stop listening”, or just go quiet, to end. Changes right away.
+              </p>
             </Row>
           </Group>
 

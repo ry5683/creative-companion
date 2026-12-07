@@ -27,9 +27,11 @@ export interface AIRequest {
    * already learned (see ../meaning). "sample" writes the first caption in a
    * new photographer's voice (see ../quickStart). "week" plans a week of
    * posts from one shoot (see ../weekPlanServer). "replies" sorts comments
-   * and messages and drafts answers (see ../social/repliesServer).
+   * and messages and drafts answers (see ../social/repliesServer). "act"
+   * plans what to tap on the page for something said to the companion
+   * (see ../voiceAgent/agent).
    */
-  kind: DraftKind | "voice" | "question" | "lesson" | "people" | "suggest" | "shape" | "names" | "seen" | "match" | "sample" | "week" | "replies";
+  kind: DraftKind | "voice" | "question" | "lesson" | "people" | "suggest" | "shape" | "names" | "seen" | "match" | "sample" | "week" | "replies" | "act";
   system: string;
   user: string;
   images: AIImage[];

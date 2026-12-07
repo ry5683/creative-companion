@@ -7,6 +7,7 @@ import { feel, justKind, wordsFeel } from "@/lib/companion/mood";
 import { describe as describeFeelings, feelingsNow, noteFeeling } from "@/lib/companion/feelings";
 import { companionPet, companionReact, companionSay, paradeAsk, shapeAsk } from "@/lib/companion/store";
 import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
+import { act, answerPending, type Hands } from "@/lib/voiceAgent/run";
 import { BACK, FORWARD } from "./PageMotion";
 import { CompanionSay } from "./companion/CompanionSay";
 import { CompanionTips } from "./companion/CompanionTips";
@@ -144,8 +145,25 @@ function SharedVoiceBar({ store }: { store: Store }) {
     if (tone !== "working") setTimeout(() => setOwn((s) => (s?.key === key ? null : s)), tone === "miss" ? 5000 : 2600);
   };
 
+  /** How he carries out what you ask, when it takes understanding the page (lib/voiceAgent). */
+  const hands: Hands = {
+    go: (to) => router.push(to, { transitionTypes: to === "/" ? BACK : FORWARD }),
+    back: () => router.back(),
+    scroll: scrollPage,
+    signal,
+    say: (line) => companionSay(line, 2600),
+  };
+
   const onCommand = (text: string) => {
     setOwn(null);
+    void (async () => {
+      // He just asked "should I delete …?": this is the answer.
+      if (await answerPending(text, hands)) return;
+      handle(text);
+    })();
+  };
+
+  const handle = (text: string) => {
     // Asking him for a shape, or to show them off.
     const noun = shapeAsk(text);
     if (noun) return companionPet({ type: "shape", noun });
@@ -195,13 +213,12 @@ function SharedVoiceBar({ store }: { store: Store }) {
       closeTop();
       return signal("Closed.", "ok");
     }
-    if (action?.type === "type") {
-      return typeInto(action.text) ? signal("Typed.", "ok") : signal("Click a box first, then say “type …”.", "miss");
-    }
+    if (action?.type === "type" && typeInto(action.text)) return signal("Typed.", "ok");
+    // A button's exact name is pressed at once; anything that deletes waits for a yes (below).
     const pressed = pressButton(action?.type === "press" ? action.label : text, document, action?.type === "press" ? "fuzzy" : "whole");
     if (pressed.ok) return signal(`Pressed ${pressed.label}.`, "ok");
-    if (!pressed.ok && pressed.reason === "danger") return signal("Delete and remove need a tap.", "miss");
-    signal("Didn't catch that. Try a button's name.", "miss");
+    // Anything else, said however you like: he works out what you mean from the page, and does it.
+    void act(text, hands);
   };
 
   return (

@@ -124,6 +124,18 @@ home on every screen: the button on Home, where the shoots it makes show up
 (`VoiceBar.tsx`, placed by `VoiceContext.tsx`) is voice first: it opens into
 a text field only when you tap the keyboard button.
 
+Anything said or typed there can drive the whole app. Quick, exact commands
+("approve", "yes to the writing", a button's exact name) are handled at once
+in the browser (`src/lib/commands.ts`, `pressButton.ts`). Everything else goes
+to `src/lib/voiceAgent/`: `snapshot.ts` lists the page's controls with a short
+ref each, `/api/voice/act` asks Claude what was meant given that page
+(`agent.ts`), and `run.ts` carries the plan out, lighting up each control as
+it taps it, following it to other pages, and asking for a spoken yes before
+anything that deletes, signs out, publishes, sends or pays. The mic stops by
+itself when you stop talking (`src/lib/voiceActivity.ts` learns the room's
+noise first), and Hands-free in Settings (`src/lib/handsFree.ts`) reopens it
+after each command until you say "stop listening".
+
 ## What happens when a photographer makes a post
 
 Following one shoot through the code is the quickest way to learn it.

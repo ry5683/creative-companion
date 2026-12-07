@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import { cleanPlan, describePage, isNo, isYes, readSnapshot, RISKY, type PageSnapshot } from "../src/lib/voiceAgent/plan";
+import { mockPlan, planVoice } from "../src/lib/voiceAgent/agent";
+import type { AIProvider, AIRequest } from "../src/lib/ai/provider";
+
+const page: PageSnapshot = {
+  path: "/settings",
+  title: "Settings",
+  context: ["h1: Settings"],
+  controls: [
+    { ref: "e1", kind: "toggle", name: "Lively", state: "on", section: "Companion › Mode" },
+    { ref: "e2", kind: "toggle", name: "Calm", state: "off", section: "Companion › Mode" },
+    { ref: "e3", kind: "text", name: "Companion name", state: "empty", section: "Companion › Name" },
+    { ref: "e4", kind: "button", name: "Delete the Work mix" },
+  ],
+};
+const refs = new Set(page.controls.map((c) => c.ref));
+
+describe("voice plans are checked before anything is done", () => {
+  it("keeps real steps and drops made-up refs, pages and junk", () => {
+    const plan = cleanPlan(
+      { steps: [{ click: "e2" }, { click: "e99" }, { fill: "e3", text: "Pip" }, { go: "https://evil.example" }, { go: "/admin" }, { scroll: "sideways" }, "x"], say: "Switched to Calm.", done: true },
+      refs,
+    );
+    expect(plan.steps).toEqual([{ click: "e2" }, { fill: "e3", text: "Pip" }]);
+    expect(plan.say).toBe("Switched to Calm.");
+  });
+
+  it("stops at a page change and plans the rest on the new page", () => {
+    const plan = cleanPlan({ steps: [{ go: "/calendar" }, { click: "e2" }], done: true }, refs);
+    expect(plan.steps).toEqual([{ go: "/calendar" }]);
+    expect(plan.done).toBe(false);
+    expect(cleanPlan({ steps: [{ go: "/projects/abc-123" }] }, refs).steps).toHaveLength(1);
+  });
+
+  it("is done when it doesn't go anywhere, whatever the model said", () => {
+    expect(cleanPlan({ steps: [{ click: "e1" }], done: false }, refs).done).toBe(true);
+    expect(cleanPlan(null, refs)).toEqual({ steps: [], say: "", done: true });
+  });
+
+  it("asks first for anything that can't be undone with a tap", () => {
+    for (const label of ["Delete the Work mix", "Sign out", "Publish now", "Send", "Upgrade to Studio", "Disconnect Instagram"]) expect(RISKY.test(label)).toBe(true);
+    for (const label of ["Calm", "Approve", "Edit the caption", "Next"]) expect(RISKY.test(label)).toBe(false);
+    expect(isYes("yeah do it")).toBe(true);
+    expect(isYes("go ahead")).toBe(true);
+    expect(isNo("never mind")).toBe(true);
+    expect(isYes("make it shorter")).toBe(false);
+  });
+});
+
+describe("the page as sent by the browser", () => {
+  it("is trimmed and checked", () => {
+    const got = readSnapshot({ path: "/settings", title: "Settings", controls: [...page.controls, { ref: "bad", kind: "button", name: "x" }, { ref: "e9", kind: "nope", name: "y" }], context: ["a"] });
+    expect(got?.controls.map((c) => c.ref)).toEqual(["e1", "e2", "e3", "e4"]);
+    expect(readSnapshot({ path: "javascript:alert(1)", controls: [] })).toBeNull();
+    expect(readSnapshot("nope")).toBeNull();
+  });
+
+  it("is described to the model with every control, its state and section, and the app's pages", () => {
+    const text = describePage(page);
+    expect(text).toContain("e2 | toggle | Calm | off | Companion › Mode");
+    expect(text).toContain("/calendar Calendar");
+  });
+});
+
+describe("asking what was meant", () => {
+  it("sends what was said with the page, and returns only the checked plan", async () => {
+    let seen: AIRequest | null = null;
+    const provider: AIProvider = {
+      name: "fake",
+      complete: async (request) => {
+        seen = request;
+        return '```json\n{"steps":[{"click":"e2"},{"click":"e42"}],"say":"Calm it is.","done":true}\n```';
+      },
+    };
+    const plan = await planVoice("chill him out a bit", page, { provider });
+    expect(seen!.kind).toBe("act");
+    expect(seen!.user).toContain('THEY SAID: "chill him out a bit"');
+    expect(seen!.user).toContain("e2 | toggle | Calm");
+    expect(plan.steps).toEqual([{ click: "e2" }]);
+  });
+
+  it("offline, goes to a page it names or presses the closest control", () => {
+    const user = `THEY SAID: "show me my calendar"\n\n${describePage(page)}`;
+    expect(JSON.parse(mockPlan(user)).steps).toEqual([{ go: "/calendar" }]);
+    const press = JSON.parse(mockPlan(`THEY SAID: "calm"\n\n${describePage(page)}`));
+    expect(press.steps).toEqual([{ click: "e2" }]);
+  });
+});
