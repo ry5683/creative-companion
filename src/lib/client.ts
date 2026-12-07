@@ -77,6 +77,29 @@ export const jsonRequest = (method: string, body: unknown): RequestInit => ({
 /** RAW files (DNG and similar), re-exported for the upload screens. */
 export { isRaw };
 
+/**
+ * Copies picked photos into memory straight away. On iPhones the files a
+ * picker hands over can stop being readable a moment later (when the page
+ * regains focus, the microphone restarts, or the picker is reset), so read
+ * them while they are fresh. Videos are left as they are: they can be huge.
+ */
+export async function snapshotFiles(files: FileList | File[] | null): Promise<File[]> {
+  const list = [...(files ?? [])];
+  return Promise.all(
+    list.map(async (file) => {
+      const isImage = file.type.startsWith("image/") || /\.(jpe?g|png|webp|hei[cf]|dng)$/i.test(file.name);
+      if (!isImage || file.size > 80 * 1024 * 1024) return file;
+      try {
+        const bytes = await file.arrayBuffer();
+        if (bytes.byteLength === 0) return file;
+        return new File([bytes], file.name, { type: file.type, lastModified: file.lastModified });
+      } catch {
+        return file;
+      }
+    }),
+  );
+}
+
 /** iPhone photos (HEIC) open in Safari but not in Chrome or Firefox. */
 export function isHeic(file: Blob & { name?: string }): boolean {
   return /^image\/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name ?? "");
@@ -186,27 +209,80 @@ function loadImageDataUrl(blob: Blob): Promise<DecodedImage> {
   });
 }
 
-async function decodeAny(blob: Blob, orientation = 1, useFromImage = true): Promise<DecodedImage> {
+async function decodeAny(blob: Blob, orientation = 1, useFromImage = true, log: string[] = []): Promise<DecodedImage> {
+  const note = (step: string, err: unknown) => log.push(`${step}:${err instanceof Error ? err.name + "/" + err.message : String(err)}`.slice(0, 80));
   if (typeof createImageBitmap === "function") {
     if (useFromImage) {
       try {
         const bitmap = await createImageBitmap(blob, { imageOrientation: "from-image" });
         return { kind: "bitmap", source: bitmap, width: bitmap.width, height: bitmap.height, orientation, close: () => bitmap.close() };
-      } catch {
-        // iOS Chrome (WKWebView) and some browsers reject imageOrientation options or large bitmaps; fall through.
+      } catch (err) {
+        note("bitmap-oriented", err);
       }
     }
     try {
       const bitmap = await createImageBitmap(blob);
       return { kind: "bitmap", source: bitmap, width: bitmap.width, height: bitmap.height, orientation, close: () => bitmap.close() };
-    } catch {
-      // Fall through to <img> element decoding.
+    } catch (err) {
+      note("bitmap", err);
     }
   }
   try {
     return await loadImageElement(blob);
-  } catch {
-    return loadImageDataUrl(blob);
+  } catch (err) {
+    note("img-url", err);
+  }
+  try {
+    return await loadImageDataUrl(blob);
+  } catch (err) {
+    note("img-data", err);
+    throw err;
+  }
+}
+
+/**
+ * Width and height from a JPEG's frame header, so a very large photo can be
+ * decoded straight to a small size (phones run out of memory decoding 24-48 MP
+ * photos at full size).
+ */
+export function jpegSize(buf: Uint8Array): { width: number; height: number } | null {
+  if (buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+  let i = 2;
+  while (i + 9 < buf.length) {
+    if (buf[i] !== 0xff) return null;
+    const marker = buf[i + 1];
+    if (marker === 0xff) {
+      i += 1;
+      continue;
+    }
+    const len = (buf[i + 2] << 8) | buf[i + 3];
+    // SOF0-SOF15, except DHT (C4), JPG (C8) and DAC (CC).
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      const height = (buf[i + 5] << 8) | buf[i + 6];
+      const width = (buf[i + 7] << 8) | buf[i + 8];
+      return width && height ? { width, height } : null;
+    }
+    i += 2 + len;
+  }
+  return null;
+}
+
+/** Decodes a photo already shrunk to fit maxEdge, which needs far less memory. */
+async function decodeSmall(blob: Blob, bytes: Uint8Array, maxEdge: number, log: string[]): Promise<DecodedImage | null> {
+  const size = jpegSize(bytes);
+  if (!size || typeof createImageBitmap !== "function") return null;
+  const scale = Math.min(1, maxEdge / Math.max(size.width, size.height));
+  if (scale >= 1) return null;
+  try {
+    const bitmap = await createImageBitmap(blob, {
+      resizeWidth: Math.max(1, Math.round(size.width * scale)),
+      resizeHeight: Math.max(1, Math.round(size.height * scale)),
+      resizeQuality: "high",
+    });
+    return { kind: "bitmap", source: bitmap, width: bitmap.width, height: bitmap.height, orientation: 1, close: () => bitmap.close() };
+  } catch (err) {
+    log.push(`bitmap-small:${err instanceof Error ? err.name : String(err)}`);
+    return null;
   }
 }
 
@@ -214,8 +290,14 @@ async function decodeAny(blob: Blob, orientation = 1, useFromImage = true): Prom
  * Opens a photo for drawing. Reads the file bytes into memory straight away
  * so clearing a file input never invalidates the underlying handle on iOS.
  */
-async function openPhoto(file: Blob): Promise<{ decoded: DecodedImage; bytes: Uint8Array }> {
-  const rawBuffer = await file.arrayBuffer();
+async function openPhoto(file: Blob, maxEdge: number, log: string[]): Promise<{ decoded: DecodedImage; bytes: Uint8Array }> {
+  let rawBuffer: ArrayBuffer;
+  try {
+    rawBuffer = await file.arrayBuffer();
+  } catch (err) {
+    log.push(`read:${err instanceof Error ? err.name + "/" + err.message : String(err)}`.slice(0, 80));
+    throw err;
+  }
   const bytes = new Uint8Array(rawBuffer);
   if (bytes.byteLength === 0) {
     const name = (file as Blob & { name?: string }).name;
@@ -226,11 +308,18 @@ async function openPhoto(file: Blob): Promise<{ decoded: DecodedImage; bytes: Ui
     if (!preview) throw new Error(unreadablePhoto(file));
     const jpeg = new Blob([bytes.subarray(preview.offset, preview.offset + preview.length)], { type: "image/jpeg" });
     // The preview has no orientation of its own: turn it here, not from its (absent) EXIF.
-    return { decoded: await decodeAny(jpeg, preview.orientation, false), bytes };
+    return { decoded: await decodeAny(jpeg, preview.orientation, false, log), bytes };
   }
   const detected = detectImageMime(bytes);
   const memBlob = new Blob([bytes], { type: detected || file.type || "application/octet-stream" });
-  return { decoded: await decodeAny(memBlob, 1, true), bytes };
+  try {
+    return { decoded: await decodeAny(memBlob, 1, true, log), bytes };
+  } catch (err) {
+    // Full-size decoding can run out of memory on phones: try decoding straight to a small size.
+    const small = await decodeSmall(memBlob, bytes, maxEdge, log);
+    if (small) return { decoded: small, bytes };
+    throw err;
+  }
 }
 
 /**
@@ -240,22 +329,26 @@ async function openPhoto(file: Blob): Promise<{ decoded: DecodedImage; bytes: Ui
  */
 export async function resizeImage(file: Blob, maxEdge = 1568, quality = 0.85): Promise<Blob> {
   let decoded: DecodedImage;
+  const log: string[] = [];
   try {
-    ({ decoded } = await openPhoto(file));
+    ({ decoded } = await openPhoto(file, maxEdge, log));
   } catch (err) {
     if (err instanceof Error && err.message.includes("0 bytes")) throw err;
+    let head = "unread";
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
+      head = Array.from(bytes.subarray(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
       const detected = detectImageMime(bytes);
       // If the file really is a JPEG, PNG, or WebP small enough for the working copy, pass it through instead of failing.
       if (detected && bytes.byteLength > 0 && bytes.byteLength <= 5 * 1024 * 1024) {
         return new Blob([bytes], { type: detected });
       }
-    } catch {
-      // Fall through to readable error.
+    } catch (readErr) {
+      log.push(`reread:${readErr instanceof Error ? readErr.name : String(readErr)}`);
     }
     const actualHeic = await hasHeicBytes(file);
-    throw new Error(unreadablePhoto(file, actualHeic));
+    const details = `[details: type=${file.type || "none"} size=${file.size} head=${head} ${log.join(" ")}]`;
+    throw new Error(`${unreadablePhoto(file, actualHeic)} ${details}`);
   }
   try {
     const scale = Math.min(1, maxEdge / Math.max(decoded.width, decoded.height));

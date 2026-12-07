@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
-import { ApiError, api, jsonRequest, resizeImage } from "@/lib/client";
+import { ApiError, api, jsonRequest, resizeImage, snapshotFiles } from "@/lib/client";
 import { bornSoon } from "@/lib/companion/born";
 import { companionHold, companionReact, companionSay } from "@/lib/companion/store";
 import { askUpgrade, planChanged, usePlan } from "@/lib/planClient";
@@ -566,7 +566,7 @@ export function NewShoot() {
             aria-hidden
             onChange={(event) => {
               const chosen = Array.from(event.target.files ?? []);
-              void add(chosen).finally(() => {
+              void snapshotFiles(chosen).then(add).finally(() => {
                 if (picker.current) picker.current.value = "";
                 window.dispatchEvent(new CustomEvent(RESUME_VOICE_EVENT));
               });

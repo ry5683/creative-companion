@@ -1,7 +1,7 @@
 "use client";
 
 import { ViewTransition, startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, copyText, downloadText, jsonRequest, resizeImage, sendDirect } from "@/lib/client";
+import { api, copyText, downloadText, jsonRequest, resizeImage, sendDirect, snapshotFiles } from "@/lib/client";
 import { verdicts } from "@/lib/components";
 import { keyContextFromEvent, verdictKey } from "@/lib/verdictKeys";
 import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, checkTextOf, hasMaterial, isStale, postsToWrite, reelToText } from "@/lib/drafts";
@@ -164,7 +164,7 @@ export function PhotosSection({
           className="hidden"
           onChange={(event) => {
             const chosen = Array.from(event.target.files ?? []);
-            void upload(chosen);
+            void snapshotFiles(chosen).then(upload);
           }}
         />
         <Button
@@ -182,7 +182,7 @@ export function PhotosSection({
           className="hidden"
           onChange={(event) => {
             const chosen = Array.from(event.target.files ?? []);
-            void upload(chosen);
+            void snapshotFiles(chosen).then(upload);
           }}
         />
         <Button
