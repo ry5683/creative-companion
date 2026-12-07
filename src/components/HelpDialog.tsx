@@ -2,14 +2,16 @@
 
 import { useEffect, type ReactNode } from "react";
 import { DockIconChoice } from "./DockIcon";
+import { TourIcon } from "./icons";
 import { Button } from "./ui";
 import { usePresence } from "./usePresence";
 import { WALKTHROUGH_EVENT } from "./Walkthrough";
 
 /**
  * Help, open whenever it's wanted: a short guide to each part of the app,
- * one topic at a time, and a way into the guided tour. The screens
- * themselves stay simple; the explaining lives here.
+ * one topic at a time. The guided tour has its own item in the account menu,
+ * and a large tile at the top here as well. The screens themselves stay
+ * simple; the explaining lives here.
  */
 
 type Topic = { title: string; body: ReactNode };
@@ -17,7 +19,12 @@ type Topic = { title: string; body: ReactNode };
 const TOPICS: Topic[] = [
   {
     title: "Start a shoot",
-    body: <p>On the home screen, name the shoot after the couple or the event and press Start. Each shoot keeps its own photos, notes and posts.</p>,
+    body: (
+      <p>
+        Export from Lightroom or DaVinci Resolve and the shoot shows up on Home by itself. To start one in the browser, press New shoot, add
+        your photos, pick what to make and write a line about the day. Each shoot keeps its own photos, notes and posts.
+      </p>
+    ),
   },
   {
     title: "Add your photos",
@@ -175,18 +182,36 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
       >
         <div className="p-4 pb-2 sm:p-5 sm:pb-2">
           <h2 id="help-title" className="text-base font-semibold text-stone-900">
-            How it works
+            Help
           </h2>
-          <p className="mt-1 text-sm text-stone-600">Choose a topic, or take the tour and your companion will show you around.</p>
+          <p className="mt-1 text-sm text-stone-600">New here? The tour is the quickest way in. Or pick a topic below.</p>
+          {/* The tour, as one big obvious tile: what it is, how long it takes, and an arrow that says it goes somewhere. */}
+          <button
+            type="button"
+            onClick={startTour}
+            className="group mt-3 flex w-full items-center gap-3 rounded-xl border border-[color-mix(in_srgb,var(--comp)_45%,var(--line))] bg-[color-mix(in_srgb,var(--comp)_10%,var(--surface-color))] p-3 text-left transition-colors hover:bg-[color-mix(in_srgb,var(--comp)_18%,var(--surface-color))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--comp-strong)]"
+          >
+            <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-[var(--peri)] text-[var(--on-peri)]">
+              <TourIcon className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-stone-900">Take the guided tour</span>
+              <span className="block text-[13px] text-stone-600">Your companion walks you through every part of the app. About two minutes.</span>
+            </span>
+            <span aria-hidden className="text-lg text-stone-600 transition-transform group-hover:translate-x-0.5">
+              →
+            </span>
+          </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-5">
+          <h3 className="mb-1 mt-2 text-xs font-semibold uppercase tracking-wide text-stone-600">Topics</h3>
           <ul className="divide-y divide-stone-200">
             {TOPICS.map((topic) => (
               <li key={topic.title}>
                 <details className="group py-1">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg py-2 text-sm font-medium text-stone-900 hover:text-violet-700">
                     {topic.title}
-                    <span aria-hidden className="text-stone-400 transition-transform group-open:rotate-90">
+                    <span aria-hidden className="text-stone-500 transition-transform group-open:rotate-90">
                       ›
                     </span>
                   </summary>
@@ -197,11 +222,8 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
           </ul>
         </div>
         <div className="flex justify-end gap-2 border-t border-stone-200 p-4 sm:px-5">
-          <Button variant="quiet" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Close
-          </Button>
-          <Button variant="primary" onClick={startTour}>
-            Take the guided tour
           </Button>
         </div>
       </div>

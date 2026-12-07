@@ -66,23 +66,40 @@ export interface MenuItem {
   disabled?: boolean;
   /** Draw a separator above this item. */
   separated?: boolean;
+  /** Stands out in his color (the tour, so it's easy to find). */
+  accent?: boolean;
   onSelect?: () => void;
   href?: string;
 }
 
 /**
  * A ··· button that opens a short menu. Escape or a click elsewhere closes
- * it; arrow keys move between items.
+ * it; arrow keys move between items. `showOpen` holds it open from outside
+ * (the guided tour shows what's inside), without moving the keyboard focus.
  */
-export function Menu({ label, items, trigger, align = "right" }: { label: string; items: MenuItem[]; trigger?: ReactNode; align?: "left" | "right" }) {
-  const [open, setOpen] = useState(false);
+export function Menu({
+  label,
+  items,
+  trigger,
+  align = "right",
+  showOpen = false,
+}: {
+  label: string;
+  items: MenuItem[];
+  trigger?: ReactNode;
+  align?: "left" | "right";
+  showOpen?: boolean;
+}) {
+  const [opened, setOpen] = useState(false);
+  const open = opened || showOpen;
   const presence = usePresence(open, 120);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const menuId = useId();
 
+  // Opened by you: the first item takes the focus, and a click elsewhere closes it.
   useEffect(() => {
-    if (!open) return;
+    if (!opened) return;
     const first = box.current?.querySelector<HTMLElement>("[role=menuitem]:not([aria-disabled=true])");
     first?.focus();
     const away = (event: MouseEvent) => {
@@ -90,7 +107,7 @@ export function Menu({ label, items, trigger, align = "right" }: { label: string
     };
     document.addEventListener("mousedown", away);
     return () => document.removeEventListener("mousedown", away);
-  }, [open]);
+  }, [opened]);
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (!open) return;
@@ -111,8 +128,10 @@ export function Menu({ label, items, trigger, align = "right" }: { label: string
 
   const itemClass = (item: MenuItem) =>
     `flex min-h-10 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm sm:min-h-8 ${
-      item.danger ? "text-red-600" : "text-stone-900"
-    } ${item.disabled ? "opacity-50" : "hover:bg-stone-100 focus:bg-stone-100 focus:outline-none"}`;
+      item.danger ? "text-red-600" : item.accent ? "font-semibold text-stone-900" : "text-stone-900"
+    } ${item.accent && !item.disabled ? "bg-[color-mix(in_srgb,var(--comp)_12%,transparent)]" : ""} ${
+      item.disabled ? "opacity-50" : "hover:bg-stone-100 focus:bg-stone-100 focus:outline-none"
+    }`;
   const close = () => setOpen(false);
 
   return (
@@ -140,9 +159,10 @@ export function Menu({ label, items, trigger, align = "right" }: { label: string
             align === "right" ? "right-0" : "left-0"
           }`}
         >
-          {items.map((item) => (
+          {items.map((item, index) => (
             <div key={item.label}>
-              {item.separated && <div className="mx-1.5 my-1 h-px bg-stone-200" role="separator" />}
+              {/* A separator only ever goes between items, never above the first. */}
+              {item.separated && index > 0 && <div className="mx-1.5 my-1 h-px bg-stone-200" role="separator" />}
               {item.href ? (
                 <Link role="menuitem" href={item.href} transitionTypes={FORWARD} className={itemClass(item)} onClick={close}>
                   <ItemBody item={item} />
@@ -173,7 +193,7 @@ export function Menu({ label, items, trigger, align = "right" }: { label: string
 function ItemBody({ item }: { item: MenuItem }) {
   return (
     <>
-      {item.icon && <span className={item.danger ? "text-red-600" : "text-stone-500"}>{item.icon}</span>}
+      {item.icon && <span className={item.danger ? "text-red-600" : item.accent ? "text-[var(--comp-strong)]" : "text-stone-500"}>{item.icon}</span>}
       <span className="min-w-0 flex-1">{item.label}</span>
       {item.hint && <span className="font-mono text-[11px] text-stone-500">{item.hint}</span>}
     </>

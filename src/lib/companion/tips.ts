@@ -18,6 +18,8 @@ export type TipAction = {
   notFix?: boolean;
   /** The one action to take (shown filled). */
   primary?: boolean;
+  /** A way out (End tour): shown as a plain link, apart from the others. */
+  quiet?: boolean;
   run: () => void;
 };
 
