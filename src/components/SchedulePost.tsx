@@ -8,6 +8,7 @@ import { askUpgrade, usePlan } from "@/lib/planClient";
 import { PLANS } from "@/lib/plans";
 import { mediaProblems } from "@/lib/platforms";
 import { preparePhotos } from "@/lib/postPhotos";
+import { DIRECT_POSTING } from "@/lib/social/directPosting";
 import { API_MAX_PHOTOS, PLATFORM_NAMES, STATUS_WORDS, textProblem, type AccountView, type Platform, type ScheduledPost } from "@/lib/social/accounts";
 import { nextGoodTime, toLocalInput, whenWords } from "@/lib/social/bestTime";
 import type { PhotoFocus } from "@/lib/types";
@@ -22,6 +23,11 @@ import { Button, Hint } from "./ui";
  * own. The photos are cropped here exactly as previewed, made small enough
  * for every platform, and uploaded once. Shows what's already scheduled
  * for this post.
+ *
+ * With direct posting off (lib/social/directPosting.ts) it is "Remind me to
+ * post it" instead: the same picks, from the person's own platforms, and at
+ * the time a notification and an email lead to the post on the Calendar,
+ * with its Post button (the share sheet).
  */
 
 export function SchedulePost({
@@ -29,6 +35,7 @@ export function SchedulePost({
   captionFor,
   photos,
   ratio,
+  platforms = [],
 }: {
   projectId: string;
   /** The words for each platform, as previewed. */
@@ -36,8 +43,12 @@ export function SchedulePost({
   /** The post's photos and videos, in order. `kind` and `seconds` are checked against each platform's rules. */
   photos: { url: string; focus?: PhotoFocus; kind?: "image" | "video"; seconds?: number }[];
   ratio: number | null;
+  /** The person's platforms, offered for reminders while direct posting is off. */
+  platforms?: Platform[];
 }) {
   const plan = usePlan();
+  const remind = !DIRECT_POSTING;
+  const title = remind ? "Remind me to post it" : "Post it for me";
   const locked = !!plan && !PLANS[plan.plan].features.has("autoPublish");
   const [accounts, setAccounts] = useState<AccountView[] | null>(null);
   const [mine, setMine] = useState<ScheduledPost[]>([]);
@@ -68,7 +79,10 @@ export function SchedulePost({
     };
   }, [plan, locked, projectId]);
 
-  const connected = useMemo(() => (accounts ?? []).filter((a) => a.connected && a.status === "ok").map((a) => a.platform), [accounts]);
+  const connected = useMemo(
+    () => (remind ? platforms : (accounts ?? []).filter((a) => a.connected && a.status === "ok").map((a) => a.platform)),
+    [remind, platforms, accounts],
+  );
   const chosen = picked ?? connected;
   // With one platform picked, its own best hours; with several, the best hours across all of them.
   const learnedHours = (chosen.length === 1 ? ownHours[chosen[0]] : undefined) ?? ownHours.all;
@@ -76,7 +90,9 @@ export function SchedulePost({
   const at = mode === "now" ? "now" : mode === "best" ? best.toISOString() : when ? new Date(when).toISOString() : "";
   // Posting for you sends photos only for now: a video would go out as its still frame, so it isn't offered.
   const videoBlock = photos.some((p) => p.kind === "video")
-    ? "Posting videos for you isn't ready yet: the video would go out as a still. Post this one from your phone instead."
+    ? remind
+      ? "Reminders hold photos only for now, so a video would come back as a still. Post this one with the Post button above."
+      : "Posting videos for you isn't ready yet: the video would go out as a still. Post this one from your phone instead."
     : null;
   const problems = chosen
     .map((p) => {
@@ -89,11 +105,21 @@ export function SchedulePost({
     return (
       <div className="grid gap-2 rounded-[14px] border border-dashed border-[var(--line)] p-3">
         <p className="m-0 flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-          <CalendarIcon /> Post it for me <span className="cc-mono !ml-auto">Studio</span>
+          <CalendarIcon /> {title} <span className="cc-mono !ml-auto">Studio</span>
         </p>
-        <p className="m-0 text-[13px] text-stone-600">Pick a time and it goes out on its own, to every account you connect.</p>
+        <p className="m-0 text-[13px] text-stone-600">
+          {remind
+            ? "Pick a time, and when it comes you get a notification with the post ready to share."
+            : "Pick a time and it goes out on its own, to every account you connect."}
+        </p>
         <span>
-          <Button onClick={() => askUpgrade({ plan: "studio", message: "Posting for you, on a calendar, comes with Studio." })}>Unlock Studio</Button>
+          <Button
+            onClick={() =>
+              askUpgrade({ plan: "studio", message: remind ? "Planning posts on a calendar comes with Studio." : "Posting for you, on a calendar, comes with Studio." })
+            }
+          >
+            Unlock Studio
+          </Button>
         </span>
       </div>
     );
@@ -125,7 +151,7 @@ export function SchedulePost({
           texts,
           photos: targets.map((t) => ({ key: t.key })),
           tz: new Date().getTimezoneOffset(),
-          mode: askFirst && mode !== "now" ? "ask" : "auto",
+          mode: remind ? "hand" : askFirst && mode !== "now" ? "ask" : "auto",
         }),
       );
       setAccounts(r.accounts);
@@ -133,14 +159,16 @@ export function SchedulePost({
       const names = chosen.map((p) => PLATFORM_NAMES[p]);
       const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
       setDone(
-        mode === "now"
+        remind
+          ? `Planned for ${whenWords(at)} on ${list}. I'll send you a notification and an email then, with the post ready to share.`
+          : mode === "now"
           ? `Sending to ${list} now.`
           : askFirst
             ? `Planned for ${whenWords(at)} on ${list}. I'll check with you then.`
             : `Scheduled for ${whenWords(at)} on ${list}.`,
       );
       companionReact("joy");
-      companionSay(mode === "now" ? "Off it goes." : "It's on the calendar. I'll post it then.", 2400);
+      companionSay(remind ? "It's on the calendar. I'll remind you then." : mode === "now" ? "Off it goes." : "It's on the calendar. I'll post it then.", 2400);
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -151,7 +179,7 @@ export function SchedulePost({
   return (
     <div data-guide="schedule-post" className="grid gap-3 rounded-[14px] border border-[var(--line)] p-3">
       <p className="m-0 flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-        <CalendarIcon /> Post it for me
+        <CalendarIcon /> {title}
         <Link href="/calendar" className="ml-auto text-[13px] font-medium text-[var(--ink-muted)] underline-offset-2 hover:underline">
           Calendar
         </Link>
@@ -176,6 +204,15 @@ export function SchedulePost({
       )}
 
       {connected.length === 0 ? (
+        remind ? (
+          <p className="m-0 text-[13px] text-stone-600">
+            Pick the platforms you post to in{" "}
+            <Link href="/settings" className="underline">
+              Settings
+            </Link>{" "}
+            and I&apos;ll remind you to post this at the time you pick.
+          </p>
+        ) : (
         <p className="m-0 text-[13px] text-stone-600">
           Connect your accounts in{" "}
           <Link href="/settings#accounts" className="underline">
@@ -183,6 +220,7 @@ export function SchedulePost({
           </Link>{" "}
           and I&apos;ll post this for you at the time you pick.
         </p>
+        )
       ) : (
         <>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Where to post">
@@ -209,7 +247,10 @@ export function SchedulePost({
                 ["now", "Now"],
                 ["pick", "Pick a time"],
               ] as const
-            ).map(([id, label]) => (
+            )
+              // A reminder for now is the Post button itself.
+              .filter(([id]) => !(remind && id === "now"))
+              .map(([id, label]) => (
               <button
                 key={id}
                 type="button"
@@ -235,7 +276,7 @@ export function SchedulePost({
               />
             )}
           </div>
-          {mode !== "now" && (
+          {mode !== "now" && !remind && (
             <label className="flex items-start gap-2 text-[13.5px] text-stone-700">
               <input type="checkbox" className="mt-1" checked={askFirst} onChange={(e) => setAskFirst(e.target.checked)} />
               <span>Ask me first. When it&apos;s time, you get a notification and an email with a preview, and it goes out once you press Post it.</span>
@@ -267,7 +308,7 @@ export function SchedulePost({
           )}
           <span>
             <Button variant="primary" disabled={!!busy || chosen.length === 0 || problems.length > 0 || !!videoBlock || !at} onClick={() => void go()}>
-              {busy ?? (mode === "now" ? "Post now" : "Schedule")}
+              {busy ?? (remind ? "Remind me" : mode === "now" ? "Post now" : "Schedule")}
             </Button>
           </span>
         </>

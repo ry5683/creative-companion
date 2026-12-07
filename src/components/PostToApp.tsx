@@ -1,32 +1,36 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { PLATFORM_RULES } from "@/lib/platforms";
-import { STORY_MAX_PHOTOS, destinationName, inAppSteps, nativeOpenUrl, phoneKind, primaryStoreLink, storeLinks, type PostFormat } from "@/lib/postTo";
+import { STORY_MAX_PHOTOS, destinationName, inAppSteps, phoneKind, storeLinks, type PostFormat } from "@/lib/postTo";
 import {
   TARGET_NAMES,
   canShareFiles,
   copyNow,
-  isTouchDevice,
+  downloadFiles,
   framedFiles,
+  handOffPost,
+  isTouchDevice,
   maxPhotosFor,
-  openNativeAppWithFallback,
   wordsOnlyLink,
+  type HandOff,
   type ShareTarget,
 } from "@/lib/shareToApp";
 import type { PhotoFocus } from "@/lib/types";
 import { BrandMark } from "./platformIcons";
-import { CheckIcon, CopyIcon } from "./icons";
+import { CheckIcon, CopyIcon, DownloadIcon } from "./icons";
 import { Button } from "./ui";
 
-type Prepared = { state: "loading" } | { state: "ready"; files: File[]; shareable: boolean } | { state: "failed" };
+type Prepared = { state: "loading" } | { state: "ready"; files: File[] } | { state: "failed" };
 
 /**
- * One tap from the finished post to the social app: the caption is copied
- * and the photos, cropped as previewed and in order, open in the phone's
- * share sheet. Picking the app is the only step between; in the app the
- * photographer pastes and posts. The photos are prepared ahead, because
- * Safari refuses a share that waits on anything after the tap.
+ * One tap from the finished post to the social app: "Post to Instagram"
+ * copies the caption and opens the phone's share sheet with the photos,
+ * cropped as previewed and in order. Picking the app is the only step
+ * between; in the app the photographer pastes and posts. On a computer the
+ * same tap saves the files and opens the platform's site (lib/shareToApp.ts,
+ * handOffPost). The photos are prepared ahead, because Safari refuses a
+ * share that waits on anything after the tap.
  */
 export function PostToApp({
   targets,
@@ -43,108 +47,42 @@ export function PostToApp({
   const key = useMemo(() => JSON.stringify([photos, ratio]), [photos, ratio]);
   // Kept with the photos they were made from, so a change of crop shows "getting ready" again.
   const [made, setMade] = useState<{ key: string; value: Prepared } | null>(null);
-  const [done, setDone] = useState<{
-    key: string;
-    copied: boolean;
-    shared: boolean;
-    openedApp: boolean;
-  } | null>(null);
-  const [openingId, setOpeningId] = useState<string | null>(null);
+  const [done, setDone] = useState<{ key: string; copied: boolean; how: HandOff | "opening" } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  /** The app the photographer may not have: native deep link timed out, share sheet cancelled, or they said so. */
+  /** The app the photographer may not have: they closed the share sheet, or said so. */
   const [missing, setMissing] = useState<string | null>(null);
-  const cancelFallback = useRef<(() => void) | null>(null);
-  useEffect(() => () => cancelFallback.current?.(), []);
+  const phone = usePhoneShare();
 
   const prepared: Prepared =
-    photos.length === 0 ? { state: "ready", files: [], shareable: false } : made?.key === key ? made.value : { state: "loading" };
+    photos.length === 0 ? { state: "ready", files: [] } : made?.key === key ? made.value : { state: "loading" };
 
   useEffect(() => {
     const [list, frameRatio] = JSON.parse(key) as [{ url: string; focus?: PhotoFocus }[], number | null];
     if (list.length === 0) return;
     let cancelled = false;
     framedFiles(list, frameRatio)
-      .then((files) => {
-        if (cancelled) return;
-        const shareable = typeof navigator.canShare === "function" && navigator.canShare({ files });
-        setMade({ key, value: { state: "ready", files, shareable } });
-      })
-      .catch(() => {
-        if (!cancelled) setMade({ key, value: { state: "failed" } });
-      });
+      .then((files) => !cancelled && setMade({ key, value: { state: "ready", files } }))
+      .catch(() => !cancelled && setMade({ key, value: { state: "failed" } }));
     return () => {
       cancelled = true;
     };
   }, [key]);
 
-  /**
-   * Primary action: copies the caption, attempts to open the native social
-   * app via deep link, and automatically falls back to the App Store / Play
-   * Store if the app doesn't open so the user can install it and retry.
-   */
+  /** The "Post to" tap: caption to the clipboard, media to the share sheet (or downloads and the site, on a computer). */
   const post = (target: ShareTarget, caption: string, as: PostFormat) => {
     if (prepared.state !== "ready") return;
     const id = `${target}:${as}`;
     setProblem(null);
     setMissing(null);
-    setOpeningId(id);
-    cancelFallback.current?.();
-    const copying = caption.trim() ? copyNow(caption) : Promise.resolve(true);
-    const nativeUrl = nativeOpenUrl({ app: target, as }, caption);
-    const store = primaryStoreLink(target, navigator.userAgent, navigator.maxTouchPoints);
-    cancelFallback.current = openNativeAppWithFallback({
-      nativeUrl,
-      storeUrl: store.url,
-      onOpened: () => {
-        setOpeningId(null);
-        void copying.then((copied) => setDone({ key: id, copied, shared: false, openedApp: true }));
-      },
-      onMissing: () => {
-        setOpeningId(null);
-        setMissing(id);
-        void copying.then((copied) => setDone({ key: id, copied, shared: false, openedApp: false }));
-      },
-    });
-  };
-
-  /** Secondary share-sheet handoff when the browser can hand cropped files directly to OS share sheet. */
-  const shareFiles = (target: ShareTarget, caption: string, as: PostFormat) => {
-    if (prepared.state !== "ready") return;
-    const id = `${target}:${as}`;
-    setProblem(null);
-    setMissing(null);
-    const copying = caption.trim() ? copyNow(caption) : Promise.resolve(true);
     const files = prepared.files.slice(0, as === "story" ? STORY_MAX_PHOTOS : maxPhotosFor(target));
-    if (!prepared.shareable || files.length === 0) {
-      void copying.then((copied) => setDone({ key: id, copied, shared: false, openedApp: false }));
-      return;
-    }
-    const sharing = navigator.share({ files });
-    void copying.then((copied) => setDone({ key: id, copied, shared: false, openedApp: false }));
-    sharing
-      .then(() => copying.then((copied) => setDone({ key: id, copied, shared: true, openedApp: true })))
-      .catch((error: Error) => {
-        if (error.name === "AbortError") {
-          setMissing(id);
-          return;
-        }
-        setProblem(
-          error.name === "NotAllowedError"
-            ? "Your phone wanted a second tap. Tap the button again."
-            : "Sharing didn't work here. Save each file first, then post from the app.",
-        );
-      });
-  };
-
-  const downloadMedia = (files: File[]) => {
-    for (const file of files) {
-      const url = URL.createObjectURL(file);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = file.name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    }
+    const { copied, done: finished } = handOffPost({ target, files, text: caption });
+    void copied.then((ok) => setDone({ key: id, copied: ok, how: "opening" }));
+    finished
+      .then((how) => {
+        void copied.then((ok) => setDone({ key: id, copied: ok, how }));
+        if (how === "canceled") setMissing(id);
+      })
+      .catch(() => setProblem("Your phone wanted a second tap. Tap the button again."));
   };
 
   return (
@@ -159,35 +97,25 @@ export function PostToApp({
         const words = wordsOnlyLink(target, caption);
         const id = `${target}:${as}`;
         const isDone = done?.key === id;
-        const isOpening = openingId === id;
         const filesForTarget = prepared.state === "ready" ? prepared.files.slice(0, max) : [];
+        const what = filesForTarget.length === 1 ? "the file" : `the ${filesForTarget.length} files`;
         return (
           <div key={id} className="space-y-1.5">
             <Button
               variant="primary"
               size="lg"
               className="min-h-12 w-full justify-center text-base"
-              disabled={prepared.state !== "ready" || isOpening}
+              disabled={prepared.state !== "ready"}
               onClick={() => post(target, caption, as)}
             >
               <BrandMark brand={target} className="h-5 w-5" />
-              {prepared.state === "loading"
-                ? "Getting your media ready…"
-                : isOpening
-                  ? `Opening ${name}…`
-                  : `Post to ${destinationName(destination)}`}
+              {prepared.state === "loading" ? "Getting your media ready…" : `Post to ${destinationName(destination)}`}
             </Button>
-            {prepared.state === "ready" && filesForTarget.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {prepared.shareable && (
-                  <Button variant="secondary" size="sm" onClick={() => shareFiles(target, caption, as)}>
-                    Share media via Share Sheet
-                  </Button>
-                )}
-                <Button variant="quiet" size="sm" onClick={() => downloadMedia(filesForTarget)}>
-                  Save media ({filesForTarget.length})
-                </Button>
-              </div>
+            {/* On a computer the Post button already saves the files; on a phone, saving them is the way around the share sheet. */}
+            {phone && filesForTarget.length > 0 && (
+              <Button variant="quiet" size="sm" onClick={() => void downloadFiles(filesForTarget)}>
+                <DownloadIcon /> Save media ({filesForTarget.length})
+              </Button>
             )}
             {count > max && (
               <p className="text-xs text-stone-600">
@@ -199,7 +127,7 @@ export function PostToApp({
                 The caption is longer than {name} allows. Give {name} its own words in the editor first.
               </p>
             )}
-            {isDone && (
+            {isDone && done.how !== "opening" && (
               <p className="cc-rise flex items-start gap-1.5 text-sm text-stone-700" role="status">
                 <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--comp-strong)]" />
                 <span>
@@ -208,11 +136,15 @@ export function PostToApp({
                       ? "Words copied. "
                       : "Caption copied. "
                     : "Couldn't copy the caption, so copy it by hand. "}
-                  {done.shared
+                  {done.how === "shared"
                     ? `In ${name}, paste it and post.`
-                    : done.openedApp
-                      ? `Opened ${name} with your caption copied—paste and attach your media.`
-                      : inAppSteps(destination)}
+                    : done.how === "canceled"
+                      ? `The share sheet closed. Tap Post to ${destinationName(destination)} again and pick ${name}.`
+                      : filesForTarget.length === 0
+                        ? `Paste it in ${name} and post.`
+                        : phone
+                          ? `Saved ${what} to your phone. Open ${name}, add ${filesForTarget.length === 1 ? "it" : "them"}, paste and post.`
+                          : `Saved ${what} to your downloads and opened ${name}. Add ${filesForTarget.length === 1 ? "it" : "them"} there, paste and post.`}
                 </span>
               </p>
             )}
@@ -221,24 +153,21 @@ export function PostToApp({
                 Copy the caption
               </Button>
             )}
-            {missing === id ? (
-              <GetTheApp
-                app={target}
-                button={`Post to ${destinationName(destination)}`}
-                onRetry={() => post(target, caption, as)}
-              />
-            ) : (
-              isDone && (
-                <button
-                  type="button"
-                  className="inline-flex min-h-10 items-center text-sm text-[var(--ink-muted)] underline underline-offset-4 hover:text-[var(--ink)]"
-                  onClick={() => setMissing(id)}
-                >
-                  {name} isn&apos;t installed?
-                </button>
-              )
-            )}
-            {words && as === "post" && (
+            {phone &&
+              (missing === id ? (
+                <GetTheApp app={target} button={`Post to ${destinationName(destination)}`} onRetry={() => post(target, caption, as)} />
+              ) : (
+                isDone && (
+                  <button
+                    type="button"
+                    className="inline-flex min-h-10 items-center text-sm text-[var(--ink-muted)] underline underline-offset-4 hover:text-[var(--ink)]"
+                    onClick={() => setMissing(id)}
+                  >
+                    {name} isn&apos;t in the list?
+                  </button>
+                )
+              ))}
+            {phone && words && as === "post" && (
               <a
                 className="inline-flex min-h-10 items-center text-sm font-medium text-[var(--comp-strong)] hover:underline"
                 href={words}
@@ -259,10 +188,9 @@ export function PostToApp({
       )}
       {prepared.state === "ready" && !done && targets[0] && (
         <p className="text-xs text-stone-500">
-          {inAppSteps({
-            app: targets[0].target,
-            as: targets[0].as ?? "post",
-          })}
+          {phone
+            ? inAppSteps({ app: targets[0].target, as: targets[0].as ?? "post" })
+            : `The caption is copied, the media saves to your downloads, and ${TARGET_NAMES[targets[0].target]} opens in a new tab.`}
         </p>
       )}
     </div>
@@ -270,8 +198,9 @@ export function PostToApp({
 }
 
 /**
- * For a device without the app: opens its store page automatically, then offers
- * a one-tap Retry once it is installed. The page stays as it was, so nothing is lost.
+ * For a phone without the app (it isn't in the share sheet): its store
+ * page, then a one-tap Retry once it is installed. The page stays as it
+ * was, so nothing is lost.
  */
 function GetTheApp({ app, button, onRetry }: { app: ShareTarget; button: string; onRetry: () => void }) {
   const name = TARGET_NAMES[app];
@@ -289,7 +218,7 @@ function GetTheApp({ app, button, onRetry }: { app: ShareTarget; button: string;
   return (
     <div className="cc-rise space-y-2.5 rounded-xl border border-stone-200 bg-surface p-3 text-sm text-stone-700" role="status">
       <p>
-        {name} didn&apos;t open—it may not be installed on this device. Install it from the store below, sign in, and tap{" "}
+        {name} only shows in the share sheet once it&apos;s installed and signed in. Get it from the store below, then tap{" "}
         <b>Retry post</b>. Your media and caption stay ready.
       </p>
       <div className="flex flex-wrap gap-2">

@@ -8,6 +8,7 @@
  * Pure, and safe in the browser.
  */
 import { PLATFORM_NAMES } from "./social/accounts";
+import { DIRECT_POSTING } from "./social/directPosting";
 import type { Platform } from "./social/accounts";
 import { findings, interactions, scores, timeFinding, timesWords, type Finding, type MeasuredPost, type PostResults, MIN_POSTS } from "./social/results";
 import { MINUTES_BY_HAND, monthName, shiftMonth, type MonthlyReport } from "./monthlyReport";
@@ -207,7 +208,8 @@ export function tellMonth(report: MonthlyReport, results: ResultsMonth | null): 
     if (next.length >= 2) break;
     next.push({ text: f.advice });
   }
-  if (report.creatorId === "studio") {
+  // Results need posting through the app, which waits for direct posting (social/directPosting.ts).
+  if (report.creatorId === "studio" && DIRECT_POSTING) {
     if (!results || results.published === 0) {
       next.push({ text: "Post through the app (“Post it for me” under an approved post), so I can see how each post does and tell you what works.", href: "/calendar", link: "Open the Calendar" });
     } else if (results.basedOn < MIN_POSTS) {

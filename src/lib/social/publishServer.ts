@@ -25,6 +25,7 @@ import { featuresOf, readTz } from "./features";
 import { bestHoursByPlatform, readResults, type MeasuredPost, type PostResults } from "./results";
 import { isMockSocial, providerFor } from "./providers";
 import { PlatformError, type Connection, type Tokens } from "./providers/types";
+import { DIRECT_POSTING, DIRECT_POSTING_OFF } from "./directPosting";
 import { notifyReady } from "./notify";
 import { seal, unseal } from "./seal";
 import {
@@ -89,6 +90,7 @@ interface ConnectState {
 /** Where to send the person to connect a platform, and the sealed cookie that must come back with them. */
 export async function startConnect(platformValue: unknown, requestUrl: string): Promise<{ url: string; cookie: string }> {
   const platform = readPlatform(platformValue);
+  if (!DIRECT_POSTING) throw new AppError(403, "DIRECT_POSTING_OFF", DIRECT_POSTING_OFF);
   await requireFeature("autoPublish");
   const provider = providerFor(platform);
   if (!provider.authorizeUrl) throw badRequest(`${PLATFORM_NAMES[platform]} connects with an app password instead.`);
@@ -136,6 +138,7 @@ export async function finishConnect(
 /** Bluesky: connects with a handle and an app password. The password is used once and never kept. */
 export async function connectWithPassword(platformValue: unknown, handle: unknown, password: unknown): Promise<AccountView[]> {
   const platform = readPlatform(platformValue);
+  if (!DIRECT_POSTING) throw new AppError(403, "DIRECT_POSTING_OFF", DIRECT_POSTING_OFF);
   await requireFeature("autoPublish");
   const provider = providerFor(platform);
   if (!provider.connectWithPassword) throw badRequest(`${PLATFORM_NAMES[platform]} connects through its own sign-in page.`);
@@ -309,8 +312,13 @@ export interface ScheduleRequest {
   photos: { key: string; alt?: string }[];
   /** The browser's getTimezoneOffset(). */
   tz: number;
-  /** "ask": tell me when it's time, and post once I press Post it. Otherwise (the default) it goes out on its own. */
-  mode?: "auto" | "ask";
+  /**
+   * "ask": tell me when it's time, and post once I press Post it. "hand": a
+   * reminder: when it's time, the photos and words come to me to post
+   * through the share sheet. Otherwise (the default) it goes out on its own.
+   * With direct posting off (lib/social/directPosting.ts), always "hand".
+   */
+  mode?: "auto" | "ask" | "hand";
 }
 
 export function readScheduleRequest(body: Record<string, unknown>): ScheduleRequest {
@@ -330,7 +338,7 @@ export function readScheduleRequest(body: Record<string, unknown>): ScheduleRequ
     texts,
     photos,
     tz: readTz(body.tz),
-    mode: body.mode === "ask" ? "ask" : "auto",
+    mode: !DIRECT_POSTING || body.mode === "hand" ? "hand" : body.mode === "ask" ? "ask" : "auto",
   };
 }
 
@@ -358,6 +366,8 @@ export async function schedule(request: ScheduleRequest) {
   await requireFeature("autoPublish");
   const project: Project = await getProject(request.projectId);
   if (request.platforms.length === 0) throw badRequest("Pick at least one place to post.");
+  const hand = request.mode === "hand";
+  if (hand && request.at === "now") throw badRequest("To post it now, tap Post under the preview.");
   const when = request.at === "now" ? { at: new Date().toISOString() } : checkPublishAt(request.at);
   if ("error" in when) throw badRequest(when.error);
 
@@ -368,8 +378,9 @@ export async function schedule(request: ScheduleRequest) {
   const posts: NewPost[] = [];
   for (const platform of request.platforms) {
     const account = accounts.find((a) => a.platform === platform);
-    if (!account) throw badRequest(`Connect ${PLATFORM_NAMES[platform]} first, in Settings.`);
-    if (account.status === "reconnect") throw badRequest(`Connect ${PLATFORM_NAMES[platform]} again in Settings: it stopped accepting the old connection.`);
+    // A reminder needs no account: the person posts it themselves.
+    if (!hand && !account) throw badRequest(`Connect ${PLATFORM_NAMES[platform]} first, in Settings.`);
+    if (!hand && account?.status === "reconnect") throw badRequest(`Connect ${PLATFORM_NAMES[platform]} again in Settings: it stopped accepting the old connection.`);
     const text = (request.texts[platform] ?? "").trim();
     const photos = request.photos.slice(0, API_MAX_PHOTOS[platform]);
     const problem = textProblem(platform, text, photos.length);
@@ -378,7 +389,7 @@ export async function schedule(request: ScheduleRequest) {
     for (const photo of photos) media.push(await mediaFor(photo, when.at));
     posts.push({
       platform,
-      mode: request.at === "now" ? "auto" : (request.mode ?? "auto"),
+      mode: hand ? "hand" : request.at === "now" ? "auto" : (request.mode ?? "auto"),
       projectId: project.id,
       projectName: project.name,
       ref: request.ref,
@@ -738,7 +749,8 @@ export async function scheduleWeek(request: WeekScheduleRequest) {
     const text = planned.caption.trim();
     const photos = item.photos.slice(0, isPlatform(channel) ? API_MAX_PHOTOS[channel] : MAX_PHOTOS_PER_POST);
     // A post the platform would refuse (say, Instagram with no photo) comes back to the person to post by hand.
-    const postable = isPlatform(channel) && !!account && !textProblem(channel, text, photos.length);
+    // With direct posting off, every post comes back to the person to post through the share sheet.
+    const postable = DIRECT_POSTING && isPlatform(channel) && !!account && !textProblem(channel, text, photos.length);
     const mode: PostMode = !postable ? "hand" : request.ask ? "ask" : "auto";
     const media: MediaRecord[] = [];
     for (const photo of photos) media.push(await mediaFor(photo, when.at));

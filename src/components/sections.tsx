@@ -1416,7 +1416,7 @@ function CarouselFields({
           />
         </div>
         <CopyCaption text={captionFor(draft, platform)} label={`Copy the ${PLATFORM_RULES[platform].name} caption`} />
-        {/* Post straight to the app (with App Store fallback & retry if not installed). */}
+        {/* Post to the app through the share sheet: the caption is copied and the photos go to the app picked. */}
         {draft.approved ? (
             <div data-guide="post-kit" className="space-y-3">
               {STORY_APPS.includes(platform) && (
@@ -1440,13 +1440,14 @@ function CarouselFields({
           ) : (
             <Hint>Approve the post, and a button here opens {PLATFORM_RULES[platform].name} with it.</Hint>
           )}
-        {/* Studio: once approved, it can go out on its own at a time picked here. */}
+        {/* Studio: once approved, it can go out on its own (or, while direct posting is off, come back as a reminder) at a time picked here. */}
         {draft.approved && (
           <SchedulePost
             projectId={project.id}
             captionFor={(p) => captionFor(draft, p)}
             photos={photoIds.map((id) => ({ url: photoUrl(project, id), focus: focusOf(draft, id), ...mediaItem(project, id) }))}
             ratio={FRAME_RATIO[frame]}
+            platforms={postsTo}
           />
         )}
       </div>

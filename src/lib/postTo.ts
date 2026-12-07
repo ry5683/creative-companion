@@ -96,31 +96,6 @@ const STORES: Record<ShareTarget, { appStore: string; play: string }> = {
   tiktok: { appStore: "id835599320", play: "com.zhiliaoapp.musically" },
 };
 
-/**
- * Native app URL scheme to open the app straight into its composer (or home
- * screen when the app doesn't expose a composer URL). Captions are already
- * copied to the clipboard before opening; X and Bluesky also take the text.
- */
-export function nativeOpenUrl({ app, as }: Destination, caption = ""): string {
-  const encoded = encodeURIComponent(caption.trim());
-  switch (app) {
-    case "instagram":
-      return as === "story" ? "instagram-stories://share" : "instagram://camera";
-    case "tiktok":
-      return "tiktok://";
-    case "facebook":
-      return "fb://composer";
-    case "x":
-      return encoded ? `twitter://post?message=${encoded}` : "twitter://post";
-    case "threads":
-      return "barcelona://create";
-    case "linkedin":
-      return "linkedin://shareArticle";
-    case "bluesky":
-      return encoded ? `bluesky://intent/compose?text=${encoded}` : "bluesky://";
-  }
-}
-
 export type PhoneKind = "iphone" | "android" | "other";
 
 /** Which store this phone uses, from the browser's description of itself. iPads count as iPhones. */
@@ -140,9 +115,4 @@ export function storeLinks(app: ShareTarget, kind: PhoneKind): { store: string; 
   if (kind === "iphone") return [appStore];
   if (kind === "android") return [play];
   return [appStore, play];
-}
-
-/** Primary store link to fall back to automatically (App Store on iOS/macOS, Google Play on Android). */
-export function primaryStoreLink(app: ShareTarget, userAgent: string, touchPoints = 0): { store: string; url: string } {
-  return storeLinks(app, phoneKind(userAgent, touchPoints))[0];
 }

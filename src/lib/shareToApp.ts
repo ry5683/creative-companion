@@ -7,6 +7,7 @@
  */
 import { cropBox, CENTER } from "./postFrame";
 import { PLATFORM_RULES, type Platform } from "./platforms";
+import { UPLOAD_LINKS } from "./social/accounts";
 import type { PhotoFocus } from "./types";
 
 export type ShareTarget = Platform | "tiktok";
@@ -29,6 +30,72 @@ export function wordsOnlyLink(target: ShareTarget, text: string): string | null 
   if (target === "threads") return `https://www.threads.com/intent/post?text=${t}`;
   if (target === "bluesky") return `https://bsky.app/intent/compose?text=${t}`;
   return null;
+}
+
+/** Where to post on a computer: the composer with the words in where the site takes them, else the site itself. */
+export function webPostLink(target: ShareTarget, text: string): string | null {
+  return wordsOnlyLink(target, text) ?? UPLOAD_LINKS[target];
+}
+
+/** How a "Post to" tap ended: through the share sheet, closed without picking an app, or saved as downloads with the site opened. */
+export type HandOff = "shared" | "canceled" | "downloaded";
+
+/**
+ * The "Post to <platform>" tap. Everything that needs the tap happens
+ * before the first await, because Safari and popup blockers only honor a
+ * share sheet or a new tab opened inside it:
+ *
+ * - The words go on the clipboard (copyNow). Many apps drop words shared
+ *   with photos, so the person pastes them in the app.
+ * - On a phone or tablet that can share files, the photos and videos open
+ *   in the share sheet, where the person picks the app.
+ * - Anywhere else (a computer, or a browser that can't share files), the
+ *   files download and the platform's site opens in a new tab.
+ *
+ * `files` must already be in hand (prepared ahead): fetching them after
+ * the tap would lose it.
+ */
+export function handOffPost({
+  target,
+  files,
+  text,
+}: {
+  target: ShareTarget;
+  files: File[];
+  text: string;
+}): { copied: Promise<boolean>; done: Promise<HandOff> } {
+  const copied = text.trim() ? copyNow(text) : Promise.resolve(true);
+  const sheet = files.length > 0 && isTouchDevice() && typeof navigator.canShare === "function" && navigator.canShare({ files });
+  if (sheet) {
+    const done = navigator.share({ files }).then(
+      (): HandOff => "shared",
+      (error: Error): HandOff | Promise<HandOff> => {
+        if (error.name === "AbortError") return "canceled";
+        // Some browsers refuse this many files, or this kind: save them instead.
+        if (error.name !== "NotAllowedError") return downloadFiles(files).then(() => "downloaded");
+        throw error;
+      },
+    );
+    return { copied, done };
+  }
+  const site = webPostLink(target, text);
+  if (site) window.open(site, "_blank", "noopener,noreferrer");
+  return { copied, done: downloadFiles(files).then(() => "downloaded") };
+}
+
+/** Saves files as downloads, one at a time: browsers drop downloads started all at once. */
+export async function downloadFiles(files: File[]): Promise<void> {
+  for (const [index, file] of files.entries()) {
+    if (index > 0) await new Promise((resolve) => setTimeout(resolve, 400));
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = file.name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
 }
 
 /**
@@ -138,70 +205,6 @@ export async function framedFile(
   } finally {
     bitmap.close();
   }
-}
-
-/**
- * Attempts to launch a native app via its deep link. If the browser stays
- * visible and focused after `timeoutMs` (meaning the app isn't installed or
- * couldn't open), opens the store page automatically and notifies `onMissing`
- * so the user can install it and retry the post.
- */
-export function openNativeAppWithFallback({
-  nativeUrl,
-  storeUrl,
-  onOpened,
-  onMissing,
-  timeoutMs = 1400,
-}: {
-  nativeUrl: string;
-  storeUrl: string;
-  onOpened: () => void;
-  onMissing: () => void;
-  timeoutMs?: number;
-}): () => void {
-  let settled = false;
-  const finish = (opened: boolean) => {
-    if (settled) return;
-    settled = true;
-    clearTimeout(timer);
-    document.removeEventListener("visibilitychange", onLeave);
-    window.removeEventListener("pagehide", onLeave);
-    window.removeEventListener("blur", onLeave);
-    if (opened) {
-      onOpened();
-    } else {
-      onMissing();
-      if (isTouchDevice()) {
-        window.location.assign(storeUrl);
-      } else {
-        window.open(storeUrl, "_blank", "noopener,noreferrer");
-      }
-    }
-  };
-  const onLeave = () => {
-    if (document.hidden || !document.hasFocus()) finish(true);
-  };
-  document.addEventListener("visibilitychange", onLeave);
-  window.addEventListener("pagehide", onLeave);
-  window.addEventListener("blur", onLeave);
-
-  const timer = window.setTimeout(() => {
-    if (document.hidden || !document.hasFocus()) finish(true);
-    else finish(false);
-  }, timeoutMs);
-
-  try {
-    window.location.assign(nativeUrl);
-  } catch {
-    finish(false);
-  }
-  return () => {
-    settled = true;
-    clearTimeout(timer);
-    document.removeEventListener("visibilitychange", onLeave);
-    window.removeEventListener("pagehide", onLeave);
-    window.removeEventListener("blur", onLeave);
-  };
 }
 
 /** Prepares all of a post's photos, one at a time so a phone never holds two big canvases at once. */

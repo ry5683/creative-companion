@@ -6,6 +6,7 @@ import { api } from "@/lib/client";
 import { useProfile } from "@/lib/companion/store";
 import type { ApprovedPost } from "@/lib/approved";
 import type { ProjectSummary } from "@/lib/types";
+import { DIRECT_POSTING } from "@/lib/social/directPosting";
 import { KIND_LABEL, useApproved } from "./ApprovedView";
 import { PlusIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
@@ -91,9 +92,11 @@ export function HomeSummary() {
   useEffect(loadVoice, []);
   useEffect(() => {
     // Comments and messages waiting on an answer (Studio's Replies); nothing shows when there are none.
-    api<{ waiting: number; leads: number }>("/api/replies/waiting")
-      .then(setReplies)
-      .catch(() => setReplies(null));
+    if (DIRECT_POSTING) {
+      api<{ waiting: number; leads: number }>("/api/replies/waiting")
+        .then(setReplies)
+        .catch(() => setReplies(null));
+    }
     api<{ waiting: number; first: string | null }>("/api/schedule/waiting")
       .then(setReadyPosts)
       .catch(() => setReadyPosts(null));
@@ -268,7 +271,7 @@ export function HomeSummary() {
           </div>
         </section>
 
-        <HomeAnalytics />
+        {DIRECT_POSTING && <HomeAnalytics />}
       </div>
     </div>
   );

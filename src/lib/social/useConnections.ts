@@ -5,6 +5,7 @@ import { api } from "../client";
 import { PLANS } from "../plans";
 import { usePlan } from "../planClient";
 import { PLATFORM_NAMES, type AccountView } from "./accounts";
+import { DIRECT_POSTING } from "./directPosting";
 
 /**
  * Your connected social accounts, shared by every part of the page that
@@ -57,9 +58,12 @@ export function useConnections(): { accounts: AccountView[] | null; state: Conne
     () => null,
   );
   const plan = usePlan();
-  useEffect(load, []);
+  // While direct posting is off (directPosting.ts) there is nothing to connect, so no dot.
+  useEffect(() => {
+    if (DIRECT_POSTING) load();
+  }, []);
   const canConnect = !plan || PLANS[plan.plan].features.has("autoPublish");
-  const state = connectionState(list, canConnect);
+  const state = DIRECT_POSTING ? connectionState(list, canConnect) : null;
   return { accounts: list, state, summary: connectionSummary(list, state) };
 }
 

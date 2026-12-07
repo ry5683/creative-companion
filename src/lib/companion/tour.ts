@@ -10,6 +10,8 @@
  * placement math, so it can be tested without a browser.
  */
 
+import { DIRECT_POSTING } from "../social/directPosting";
+
 /**
  * Where a stop happens. "shoot" is the shoot the tour picked to show (your
  * latest); "here" stays on whatever page the last stop was on.
@@ -193,33 +195,45 @@ export const TOUR: TourStop[] = [
     spots: [
       {
         at: "main h1",
-        title: "Posts that go out on their own",
-        text: "Approve a post, pick a time, and I can publish the post for you (that's part of Studio). The calendar shows every post waiting to go out and every post that already went out, day by day.",
+        ...(DIRECT_POSTING
+          ? {
+              title: "Posts that go out on their own",
+              text: "Approve a post, pick a time, and I can publish the post for you (that's part of Studio). The calendar shows every post waiting to go out and every post that already went out, day by day.",
+            }
+          : {
+              title: "Posts planned ahead",
+              text: "Approve a post, pick a time, and I remind you when that time comes (that's part of Studio). The post waits here, and one tap shares the post to the app. The calendar shows every planned post, day by day.",
+            }),
       },
     ],
   },
-  {
-    id: "replies",
-    page: "/replies",
-    spots: [
+  // Replies and Results read connected accounts, so they wait for direct posting (social/directPosting.ts).
+  ...(DIRECT_POSTING
+    ? ([
       {
-        at: "main h1",
-        title: "Replies, written for you",
-        text: "Comments and messages from your followers land on this page, each with a reply I wrote in your voice. Change any reply, then send the reply or skip the comment (that's part of Studio).",
+        id: "replies",
+        page: "/replies",
+        spots: [
+          {
+            at: "main h1",
+            title: "Replies, written for you",
+            text: "Comments and messages from your followers land on this page, each with a reply I wrote in your voice. Change any reply, then send the reply or skip the comment (that's part of Studio).",
+          },
+        ],
       },
-    ],
-  },
-  {
-    id: "results",
-    page: "/results",
-    spots: [
       {
-        at: "main h1",
-        title: "How your posts are doing",
-        text: "Likes, comments, saves and reach for every post I published, and what I learned from them about when and how to post. Tap any number to see the posts behind the number (that's part of Studio).",
+        id: "results",
+        page: "/results",
+        spots: [
+          {
+            at: "main h1",
+            title: "How your posts are doing",
+            text: "Likes, comments, saves and reach for every post I published, and what I learned from them about when and how to post. Tap any number to see the posts behind the number (that's part of Studio).",
+          },
+        ],
       },
-    ],
-  },
+      ] satisfies TourStop[])
+    : []),
   {
     id: "report",
     page: "/report",
@@ -251,12 +265,16 @@ export const TOUR: TourStop[] = [
       {
         at: `${guide("account")} [role=menu]`,
         title: "Everything else is in this menu",
-        text: "Your connected accounts, Settings, Teach me, your Calendar, Replies from your followers, Results and your Monthly report all live here. Help answers questions, and Take the tour plays this tour again. Every change you ask for teaches me your style.",
+        text: DIRECT_POSTING
+          ? "Your connected accounts, Settings, Teach me, your Calendar, Replies from your followers, Results and your Monthly report all live here. Help answers questions, and Take the tour plays this tour again. Every change you ask for teaches me your style."
+          : "Settings, Teach me, your Calendar and your Monthly report all live here. Help answers questions, and Take the tour plays this tour again. Every change you ask for teaches me your style.",
       },
       {
         at: `${guide("account")} button`,
         title: "Everything else is in this menu",
-        text: "Your account menu holds Settings, Teach me, your Calendar, Replies, Results and your Monthly report. Help answers questions, and Take the tour plays this tour again.",
+        text: DIRECT_POSTING
+          ? "Your account menu holds Settings, Teach me, your Calendar, Replies, Results and your Monthly report. Help answers questions, and Take the tour plays this tour again."
+          : "Your account menu holds Settings, Teach me, your Calendar and your Monthly report. Help answers questions, and Take the tour plays this tour again.",
       },
       {
         title: "That's the tour",
