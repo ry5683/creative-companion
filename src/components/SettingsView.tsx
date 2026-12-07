@@ -21,8 +21,7 @@ import {
   type Personality,
 } from "@/lib/look";
 import { readThemeChoice, saveThemeChoice, type ThemeChoice } from "@/lib/theme";
-import { CINEMA } from "@/lib/mark";
-import { deleteTheme, MAX_THEME_NAME, saveTheme, STARTER_THEMES, useMyThemes, type CompanionTheme } from "@/lib/companion/themes";
+import { deleteTheme, MAX_THEME_NAME, MAX_THEMES, PRESET_MIXES, saveTheme, useMyThemes, type ColorMix, type CompanionTheme } from "@/lib/companion/themes";
 import { setTalkBack, useTalkBack } from "@/lib/talkBack";
 import type { ProjectSummary } from "@/lib/types";
 import { CompanionMark } from "./icons";
@@ -91,10 +90,17 @@ const COLOR_HINT: Record<ColorFrom, string> = {
 const MODE_NAME: Record<CompanionMode, string> = { lively: "Lively", calm: "Calm", quiet: "Quiet" };
 const PERSONALITY_NAME: Record<Personality, string> = { curious: "Curious", easy: "Easygoing", playful: "Playful" };
 
-/** True when the draft already looks and acts like this theme. */
-function wearing(t: CompanionTheme, s: Snap): boolean {
-  return t.mode === s.mode && t.personality === s.look.personality && t.fs === s.fs && t.you === s.look.you.toLowerCase() && t.comp === s.look.comp.toLowerCase();
+/** True when the draft already wears this preset's two colors. */
+function wearingColors(t: ColorMix, s: Snap): boolean {
+  return t.you === s.look.you.toLowerCase() && t.comp === s.look.comp.toLowerCase();
 }
+
+/** True when the draft already looks and acts like this mix of yours. */
+function wearing(t: CompanionTheme, s: Snap): boolean {
+  return t.mode === s.mode && t.personality === s.look.personality && t.fs === s.fs && wearingColors(t, s);
+}
+
+const FREE_NAME: Record<FreeSpirit, string> = { off: "", him: "Free spirit", both: "Free spirit, both" };
 
 /** The two squares of a theme, overlapping like the mark. */
 function ThemeSwatch({ you, comp }: { you: string; comp: string }) {
@@ -211,7 +217,8 @@ function SettingsForm({ initial }: { initial: Snap }) {
   const [shapes, setShapes] = useState<number | null>(null);
   const palettes = useShootPalettes();
   const myThemes = useMyThemes();
-  const [themeName, setThemeName] = useState("");
+  /** Making a mix of your own (id set: changing one you made). */
+  const [making, setMaking] = useState<{ id?: string; name: string } | null>(null);
   const [themeNote, setThemeNote] = useState<{ text: string; undo?: CompanionTheme } | null>(null);
   // The latest of each, for handlers that run between renders.
   const savedRef = useRef<Snap>(initial);
@@ -340,22 +347,29 @@ function SettingsForm({ initial }: { initial: Snap }) {
   // With no shoots yet, "My recent work" has nothing to offer: it's grayed out, and the colors he wears show as your own pick.
   const noWork = palettes !== null && palettes.length === 0;
   const from: ColorFrom = noWork && look.from === "work" ? "pick" : look.from;
-  const themes = [...STARTER_THEMES, ...myThemes];
-
+  /** A preset: only the two colors change. */
+  const wearPreset = (t: ColorMix) => {
+    setLook({ you: t.you, comp: t.comp, from: "pick" });
+    setThemeNote({ text: `Wearing ${t.name}. Save settings to keep it.` });
+    companionReact("joy");
+  };
+  /** One of yours: colors, personality and how he behaves. */
   const wearTheme = (t: CompanionTheme) => {
     change((s) => ({ ...s, mode: t.mode, fs: t.fs, look: { ...s.look, personality: t.personality, from: t.from, you: t.you, comp: t.comp } }));
     setThemeNote({ text: `Wearing ${t.name}. Save settings to keep it.` });
     companionReact("joy");
   };
   const keepTheme = () => {
-    const problem = saveTheme({ name: themeName, mode: draft.mode, personality: look.personality, fs: draft.fs, from: look.from, you: look.you.toLowerCase(), comp: look.comp.toLowerCase() });
+    if (!making) return;
+    const problem = saveTheme({ id: making.id, name: making.name, mode: draft.mode, personality: look.personality, fs: draft.fs, from: "pick", you: look.you, comp: look.comp });
     if (problem) {
       setThemeNote({ text: problem });
       return;
     }
-    setThemeNote({ text: `Saved “${themeName.trim()}” to your themes.` });
-    setThemeName("");
-    companionSay("I'll remember that look.", 1800);
+    setLook({ from: "pick" });
+    setThemeNote({ text: `${making.id ? "Updated" : "Saved"} “${making.name.trim()}”. Save settings to keep wearing it.` });
+    setMaking(null);
+    companionSay("I'll remember that mix.", 1800);
   };
 
   return (
@@ -449,67 +463,165 @@ function SettingsForm({ initial }: { initial: Snap }) {
             <Row label="Name">
               <input className={field} value={look.name} maxLength={16} placeholder="Give him a name" aria-label="Companion name" onChange={(e) => setLook({ name: e.target.value })} />
             </Row>
-            <Row label="Themes" top guide="settings-themes">
-              <p className={`${hint} !mt-0 mb-2.5`}>A theme is a mode, a personality and two colors together. Tap one to try it on.</p>
-              <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-2 p-0">
-                {themes.map((t) => {
-                  const on = wearing(t, draft);
+            <Row label="Color mix" top guide="settings-themes">
+              <p className={`${hint} !mt-0 mb-2.5`}>Tap a mix to try its colors on. Your own mixes also keep his personality and how he behaves.</p>
+              <ul aria-label="Preset color mixes" className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-2 p-0">
+                {PRESET_MIXES.map((t) => {
+                  const on = !making && wearingColors(t, draft);
                   return (
-                    <li key={t.id} className="relative">
+                    <li key={t.id}>
                       <button
                         type="button"
                         aria-pressed={on}
-                        onClick={() => wearTheme(t)}
-                        className={`flex w-full flex-col gap-1.5 rounded-[14px] border p-2.5 pr-8 text-left transition-colors ${
+                        onClick={() => wearPreset(t)}
+                        className={`flex w-full items-center gap-2 rounded-[12px] border px-2.5 py-2 text-left transition-colors ${
                           on ? "border-[var(--ink)] bg-[var(--ground)] shadow-[inset_0_0_0_1px_var(--ink)]" : "border-[var(--line)] hover:border-[var(--ink-muted)]"
                         }`}
                       >
-                        <b className="truncate text-[14px] font-semibold text-[var(--ink)]">{t.name}</b>
-                        <span className="flex items-center gap-2">
-                          <ThemeSwatch you={t.you} comp={t.comp} />
-                          <span className="text-[12.5px] leading-tight text-[var(--ink-muted)]">
-                            {MODE_NAME[t.mode]}
-                            <br />
-                            {PERSONALITY_NAME[t.personality]}
-                          </span>
-                        </span>
+                        <ThemeSwatch you={t.you} comp={t.comp} />
+                        <b className="min-w-0 text-[13.5px] font-semibold leading-tight text-[var(--ink)]">{t.name}</b>
                       </button>
-                      {!t.starter && (
-                        <button
-                          type="button"
-                          aria-label={`Delete the ${t.name} theme`}
-                          onClick={() => {
-                            deleteTheme(t.id);
-                            setThemeNote({ text: `Deleted “${t.name}”.`, undo: t });
-                          }}
-                          className="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-[9px] text-lg leading-none text-[var(--ink-muted)] hover:bg-stone-100 hover:text-[var(--ink)]"
-                        >
-                          ×
-                        </button>
-                      )}
                     </li>
                   );
                 })}
               </ul>
-              <form
-                className="mt-2.5 flex flex-wrap items-center gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  keepTheme();
-                }}
-              >
-                <input
-                  className={`${field} !max-w-[220px] flex-1`}
-                  value={themeName}
-                  maxLength={MAX_THEME_NAME}
-                  placeholder="Name this look, like Client days"
-                  aria-label="New theme name"
-                  onChange={(e) => setThemeName(e.target.value)}
-                />
-                <button type="submit" disabled={!themeName.trim()} className={`${smallBtn} disabled:cursor-not-allowed disabled:opacity-50`}>
-                  Save as a theme
+              {myThemes.length > 0 && (
+                <>
+                  <h3 className="mb-2 mt-3.5 text-[13px] font-semibold text-[var(--ink)]">Your mixes</h3>
+                  <ul aria-label="Your mixes" className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2 p-0">
+                    {myThemes.map((t) => {
+                      const on = !making && wearing(t, draft);
+                      return (
+                        <li key={t.id} className="relative">
+                          <button
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => wearTheme(t)}
+                            className={`flex w-full flex-col gap-1.5 rounded-[14px] border p-2.5 pr-[4.5rem] text-left transition-colors ${
+                              on ? "border-[var(--ink)] bg-[var(--ground)] shadow-[inset_0_0_0_1px_var(--ink)]" : "border-[var(--line)] hover:border-[var(--ink-muted)]"
+                            }`}
+                          >
+                            <b className="truncate text-[14px] font-semibold text-[var(--ink)]">{t.name}</b>
+                            <span className="flex items-center gap-2">
+                              <ThemeSwatch you={t.you} comp={t.comp} />
+                              <span className="text-[12.5px] leading-tight text-[var(--ink-muted)]">
+                                {MODE_NAME[t.mode]}, {PERSONALITY_NAME[t.personality].toLowerCase()}
+                                {FREE_NAME[t.fs] && (
+                                  <>
+                                    <br />
+                                    {FREE_NAME[t.fs]}
+                                  </>
+                                )}
+                              </span>
+                            </span>
+                          </button>
+                          <span className="absolute right-1 top-1 flex">
+                            <button
+                              type="button"
+                              aria-label={`Change the ${t.name} mix`}
+                              onClick={() => {
+                                wearTheme(t);
+                                setMaking({ id: t.id, name: t.name });
+                                setThemeNote(null);
+                              }}
+                              className="grid h-8 w-8 place-items-center rounded-[9px] text-[var(--ink-muted)] hover:bg-stone-100 hover:text-[var(--ink)]"
+                            >
+                              <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+                                <path d="M4 20h4L19 9l-4-4L4 16v4Z" />
+                              </svg>
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Delete the ${t.name} mix`}
+                              onClick={() => {
+                                deleteTheme(t.id);
+                                if (making?.id === t.id) setMaking(null);
+                                setThemeNote({ text: `Deleted “${t.name}”.`, undo: t });
+                              }}
+                              className="grid h-8 w-8 place-items-center rounded-[9px] text-lg leading-none text-[var(--ink-muted)] hover:bg-stone-100 hover:text-[var(--ink)]"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
+              {making ? (
+                <form
+                  aria-label={making.id ? "Change your mix" : "Make your own mix"}
+                  className="mt-3 grid gap-3 rounded-[16px] border border-[var(--line)] bg-[var(--ground)] p-3"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    keepTheme();
+                  }}
+                >
+                  <b className="text-[14px] font-semibold text-[var(--ink)]">{making.id ? "Change your mix" : "Make your own mix"}</b>
+                  <input
+                    className={field}
+                    value={making.name}
+                    maxLength={MAX_THEME_NAME}
+                    placeholder="Name it, like Client days"
+                    aria-label="Mix name"
+                    onChange={(e) => setMaking({ ...making, name: e.target.value })}
+                  />
+                  <div className="flex flex-wrap gap-2.5">
+                    {(["you", "comp"] as const).map((k) => (
+                      <label key={k} className={well}>
+                        <span aria-hidden className="h-8 w-8 rounded-[8px] ring-1 ring-black/10" style={{ background: look[k] }} />
+                        <span className="flex flex-col leading-tight">
+                          {k === "you" ? "Yours" : his}
+                          <span className="font-mono text-[11.5px] font-normal uppercase text-[var(--ink-muted)]">{look[k]}</span>
+                        </span>
+                        <input
+                          type="color"
+                          value={look[k]}
+                          aria-label={k === "you" ? "Your color in this mix" : `${his} color in this mix`}
+                          onChange={(e) => setLook({ [k]: e.target.value, from: "pick" })}
+                          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <div className="grid gap-1.5">
+                    <span className="text-[13px] font-semibold text-[var(--ink)]">Personality</span>
+                    <Seg label="Personality in this mix" value={look.personality} onChange={(personality) => setLook({ personality })} options={[["curious", "Curious"], ["easy", "Easygoing"], ["playful", "Playful"]]} />
+                  </div>
+                  <div className="grid gap-1.5">
+                    <span className="text-[13px] font-semibold text-[var(--ink)]">How he behaves</span>
+                    <Seg label="Mode in this mix" value={draft.mode} onChange={(mode) => change((st) => ({ ...st, mode }))} options={[["lively", "Lively"], ["calm", "Calm"], ["quiet", "Quiet"]]} />
+                    <p className={`${hint} !mt-0`}>{MODE_HINT[draft.mode]}</p>
+                  </div>
+                  <div className="grid gap-1.5">
+                    <span className="text-[13px] font-semibold text-[var(--ink)]">Free spirit</span>
+                    <Seg label="Free spirit in this mix" value={draft.fs} onChange={(fs) => change((st) => ({ ...st, fs }))} options={[["off", "Off"], ["him", "Just him"], ["both", "Both of you"]]} />
+                    <p className={`${hint} !mt-0`}>{FREE_HINT[draft.fs]}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" className="text-sm font-medium text-[var(--ink-muted)] underline underline-offset-2 hover:text-[var(--ink)]" onClick={() => setMaking(null)}>
+                      Cancel
+                    </button>
+                    <span className="flex-1" />
+                    <button type="submit" disabled={!making.name.trim()} className={`${smallBtn} disabled:cursor-not-allowed disabled:opacity-50`}>
+                      {making.id ? "Save changes" : "Save mix"}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  className={`${smallBtn} mt-3`}
+                  disabled={myThemes.length >= MAX_THEMES}
+                  onClick={() => {
+                    setMaking({ name: "" });
+                    setThemeNote(null);
+                  }}
+                >
+                  + Make your own mix
                 </button>
-              </form>
+              )}
               <p role="status" className={hint}>
                 {themeNote ? (
                   <>
@@ -528,9 +640,11 @@ function SettingsForm({ initial }: { initial: Snap }) {
                       </button>
                     )}
                   </>
-                ) : (
-                  "Saving a theme keeps what's set below: mode, personality, Free spirit and colors."
-                )}
+                ) : myThemes.length >= MAX_THEMES && !making ? (
+                  `You can keep up to ${MAX_THEMES} mixes. Delete one to make room.`
+                ) : making ? (
+                  "Everything you change here shows on the page right away."
+                ) : null}
               </p>
             </Row>
             <Row label="Mode" top guide="settings-mode">
@@ -620,13 +734,6 @@ function SettingsForm({ initial }: { initial: Snap }) {
                     ))}
                   </ul>
                 )}
-              </Row>
-            )}
-            {(look.you !== CINEMA.you || look.comp !== CINEMA.companion) && (
-              <Row label="">
-                <button type="button" className={smallBtn} onClick={() => setLook({ you: CINEMA.you, comp: CINEMA.companion })}>
-                  Back to the Cinema pair
-                </button>
               </Row>
             )}
             <Row label="Free spirit" top>

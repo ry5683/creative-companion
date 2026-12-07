@@ -205,7 +205,7 @@ export const TOUR: TourStop[] = [
       {
         at: guide("settings-mode"),
         title: "Personalize me",
-        text: "Choose how lively I am: Lively flies around the app with you, Calm stays in the bar, and Quiet is just the icon. Right around here you can also name me, pick my personality and our colors, and save your favorite mix as a theme. I help you just as much in every mode.",
+        text: "Choose how lively I am: Lively flies around the app with you, Calm stays in the bar, and Quiet is just the icon. Right around here you can also name me, pick one of 12 color mixes, or make your own mix with my colors, personality and mode. I help you just as much in every mode.",
       },
     ],
   },
