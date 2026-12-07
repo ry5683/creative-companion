@@ -51,8 +51,11 @@ added to the shoot; only its original is skipped, and the app says so.
   list. Then set the demo key: choose one with `openssl rand -hex 32`, put
   it in Vercel as `CC_DEMO_KEY`, and run
   `update public.public_limits set key_hash = encode(sha256(convert_to('<the key>', 'UTF8')), 'hex');`.
-  Until both are done the demo shows prepared examples and early access is
-  closed. To see who asked for early access:
+  Then redeploy in Vercel (Deployments, the latest one, Redeploy): a new
+  variable only reaches the site after a deploy. Until all of this is done
+  the demo shows prepared examples, early access is closed, and client
+  review links can't be made. When sharing for review fails, the founder
+  (CC_FOUNDER_EMAIL) is told which part is missing. To see who asked for early access:
   `select email, joined_at from public.waitlist where invited_at is null order by joined_at;`
   and after inviting someone with `npm run accounts -- add <email>`:
   `update public.waitlist set invited_at = now() where email = '<email>';`
