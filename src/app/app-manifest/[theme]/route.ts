@@ -23,9 +23,14 @@ export async function GET(_request: Request, { params }: Context) {
     background_color: "#f4f1ea",
     theme_color: "#f4f1ea",
     icons: [
-      { src: dockIconPath(theme, 192), sizes: "192x192", type: "image/png" },
-      { src: dockIconPath(theme, 512), sizes: "512x512", type: "image/png" },
+      { src: dockIconPath(theme, 192), sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: dockIconPath(theme, 512), sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: dockIconPath(theme, 192, true), sizes: "192x192", type: "image/png", purpose: "maskable" },
+      { src: dockIconPath(theme, 512, true), sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
-  return Response.json(manifest, { headers: { "Content-Type": "application/manifest+json" } });
+  // Never kept stale: the manifest is how an installed app learns its icon changed.
+  return Response.json(manifest, {
+    headers: { "Content-Type": "application/manifest+json", "Cache-Control": "no-cache" },
+  });
 }
