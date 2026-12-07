@@ -221,6 +221,7 @@ export function PhotosSection({
         <Button
           variant={project.photos.length === 0 ? "primary" : "secondary"}
           disabled={remaining <= 0 || actions.busy !== null}
+          data-file-picker
           onClick={() => openFilePicker(input.current)}
         >
           <PhotoStackIcon /> {actions.busy === "upload" ? "Adding media…" : "Add photos"}
@@ -239,6 +240,7 @@ export function PhotosSection({
         <Button
           variant="secondary"
           disabled={remaining <= 0 || actions.busy !== null}
+          data-file-picker
           onClick={() => openFilePicker(videoInput.current)}
         >
           Add videos
