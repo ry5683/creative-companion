@@ -49,6 +49,39 @@ export async function emailFounder(email: Email, fetcher: typeof fetch = fetch):
   }
 }
 
+/** True when the app can email the people who use it (Resend key and sender set). */
+export function personEmailConfigured(): boolean {
+  return Boolean(process.env.RESEND_API_KEY && process.env.CC_EMAIL_FROM);
+}
+
+/**
+ * Sends an email to someone who uses the app, about their own account
+ * (a post that's ready for them). `html` is a whole email already built
+ * with lib/email-design. True when Resend accepted it. Never throws.
+ */
+export async function emailPerson(to: string, email: { subject: string; text: string; html: string }, fetcher: typeof fetch = fetch): Promise<boolean> {
+  if (!personEmailConfigured() || !/^[^\s@]+@[^\s@]+$/.test(to)) return false;
+  try {
+    const response = await fetcher(API, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: process.env.CC_EMAIL_FROM,
+        to: [to],
+        subject: email.subject.replace(/[\r\n]+/g, " ").slice(0, 150),
+        text: email.text,
+        html: email.html,
+      }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!response.ok) console.error(`[email] Resend refused a ready-to-post email: ${response.status}`);
+    return response.ok;
+  } catch (error) {
+    console.error(`[email] Could not reach Resend: ${(error as Error).name}`);
+    return false;
+  }
+}
+
 /**
  * At most `limit` times per `windowMs` for each key, counted on this server
  * instance. Enough to stop a loop of errors, or a stuck button, from

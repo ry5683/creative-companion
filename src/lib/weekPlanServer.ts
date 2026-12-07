@@ -4,6 +4,7 @@ import { badRequest, notFound } from "./errors";
 import { buildContext, buildLabels, SYSTEM_PROMPT } from "./prompts";
 import { loadImages, parseJson, readPhotoLabels, withResults, writingStyle } from "./service";
 import { getSettings } from "./settings";
+import { cancelWeekPosts } from "./social/publishServer";
 import { getProject, updateProject } from "./store";
 import type { Project, WeekPlan, WeekPost } from "./types";
 import { CHANNEL_LIMIT, CHANNEL_NAMES, dayLabel, photoLimit, planSlots, weekChannels, type WeekSlot } from "./weekPlan";
@@ -113,9 +114,12 @@ export async function makeWeekPlan(projectId: string, startsOn: string, options:
     generatedAt: new Date().toISOString(),
     provider: provider.name,
   };
-  return updateProject(projectId, (current) => {
+  const saved = await updateProject(projectId, (current) => {
     current.weekPlan = plan;
   });
+  // The old week's posts on the calendar belonged to the old plan.
+  await cancelWeekPosts(projectId);
+  return saved;
 }
 
 /** Edits one post of the plan: its words, or whether it has gone out. */
@@ -133,7 +137,9 @@ export async function changeWeekPost(projectId: string, postId: string, change: 
 
 /** Removes the shoot's week plan. */
 export async function removeWeekPlan(projectId: string): Promise<Project> {
-  return updateProject(projectId, (project) => {
+  const saved = await updateProject(projectId, (project) => {
     project.weekPlan = null;
   });
+  await cancelWeekPosts(projectId);
+  return saved;
 }

@@ -120,9 +120,12 @@ update public.plan_limits set ai_calls_per_day = 1000 where plan = 'tester';
   each channel, and photos that rotate so the days look different. Then
   one AI call (kind `week`, counted like any draft) writes each post's
   angle and words in the creator's voice and may pick better photos. Saved
-  on the shoot as `weekPlan`; each post's words can be edited, copied and
-  ticked off, and "Add to my calendar" downloads an .ics file with a
-  reminder per post at local time.
+  on the shoot as `weekPlan`; each post's words can be edited and copied.
+  **Put my week on the calendar** hands every post to the Calendar
+  (`POST /api/schedule/week`): connected accounts ask first (or post on
+  their own), and TikTok, the blog and unconnected accounts come back at
+  their time with the photos and words to post by hand
+  (docs/publishing.md, "Ask first, by hand, and notifications").
 - **Monthly report** (`src/lib/monthlyReport.ts`, `src/lib/monthlyReportServer.ts`,
   `GET /api/report`, page `/report`, in the account menu). A month read
   back from what the photographer already did, with no AI call: posts

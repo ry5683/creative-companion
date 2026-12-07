@@ -664,7 +664,7 @@ describe("publishing: connected accounts and scheduled posts", () => {
   const nowIso = () => new Date(Date.now() - 1000).toISOString();
 
   beforeEach(async () => {
-    await db.exec(`delete from public.scheduled_posts; delete from public.social_accounts; delete from public.subscriptions;`);
+    await db.exec(`delete from public.scheduled_posts; delete from public.social_accounts; delete from public.subscriptions; delete from public.push_subscriptions;`);
     await db.query(`update public.public_limits set key_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex')`, [KEY]);
   });
 
@@ -736,6 +736,64 @@ describe("publishing: connected accounts and scheduled posts", () => {
     await db.query(`update public.scheduled_posts set claimed_at = now() - interval '11 minutes'`);
     expect(await claim()).toEqual([]);
     expect((await as(alice, `select status from public.scheduled_posts`)).rows).toEqual([{ status: "failed" }]);
+  });
+
+  it("never sends a post that asks first or goes by hand: it waits for the person, once, with who to tell", async () => {
+    await db.exec(`alter table auth.users add column if not exists email text`);
+    await db.query(`update auth.users set email = 'alice@example.com' where id = $1`, [ALICE]);
+    await connect(alice);
+    const ask = JSON.stringify([{ platform: "instagram", mode: "ask", project_id: "p1", body: "Ask me", media: [{ url: "https://x.test/a.jpg" }], publish_at: nowIso() }]);
+    const hand = JSON.stringify([{ platform: "tiktok", mode: "hand", project_id: "p1", body: "By hand", publish_at: nowIso() }]);
+    await schedule(alice, ask);
+    await schedule(alice, hand);
+    // TikTok and the blog can only be by hand.
+    await expect(schedule(alice, JSON.stringify([{ platform: "tiktok", project_id: "p1", body: "x", publish_at: nowIso() }]))).rejects.toThrow(/check/);
+    await as(alice, `select public.save_push_subscription('https://push.example/abc', 'key-1', 'auth-1')`);
+
+    expect(await claim()).toEqual([]);
+    const readyAs = (key = KEY) =>
+      as<{ r: { post: Record<string, unknown>; email: string; devices: unknown[]; studio: boolean }[] }>(anon, `select public.claim_ready_posts($1, 20) as r`, [key]).then(
+        (r) => r.rows[0].r,
+      );
+    await expect(readyAs("wrong")).rejects.toThrow(/cc_public_key/);
+    const ready = (await readyAs()).sort((a, b) => String(a.post.platform).localeCompare(String(b.post.platform)));
+    expect(ready.map((r) => [r.post.platform, r.post.status, r.post.mode])).toEqual([
+      ["instagram", "waiting", "ask"],
+      ["tiktok", "waiting", "hand"],
+    ]);
+    expect(ready[0]).toMatchObject({ email: "alice@example.com", studio: true, devices: [{ endpoint: "https://push.example/abc", p256dh: "key-1", auth: "auth-1" }] });
+    expect(await readyAs()).toEqual([]);
+
+    // Post it: goes out on the next run. A by-hand post can't be "posted" by the app.
+    const askId = ready[0].post.id as string;
+    const handId = ready[1].post.id as string;
+    await as(bob, `select public.approve_scheduled_post($1)`, [askId]);
+    expect(await claim()).toEqual([]);
+    await as(alice, `select public.approve_scheduled_post($1, 'Edited')`, [handId]);
+    await as(alice, `select public.approve_scheduled_post($1, 'Edited')`, [askId]);
+    const [due] = await claim();
+    expect(due.post).toMatchObject({ id: askId, mode: "auto", body: "Edited", status: "publishing" });
+
+    await as(bob, `select public.mark_posted_by_hand($1, 'https://tiktok.com/@a/1')`, [handId]);
+    await as(alice, `select public.mark_posted_by_hand($1, 'javascript:alert(1)')`, [handId]);
+    expect((await as(alice, `select status, url, body from public.scheduled_posts where id = $1`, [handId])).rows).toEqual([
+      { status: "published", url: null, body: "By hand" },
+    ]);
+  });
+
+  it("keeps each person's devices to themselves, and forgets one only with the server's key", async () => {
+    await as(alice, `select public.save_push_subscription('https://push.example/one', 'k', 'a')`);
+    expect((await as(alice, `select endpoint from public.push_subscriptions`)).rows).toEqual([{ endpoint: "https://push.example/one" }]);
+    expect((await as(bob, `select endpoint from public.push_subscriptions`)).rows).toEqual([]);
+    await expect(as(alice, `insert into public.push_subscriptions (endpoint, user_id, p256dh, auth) values ('https://x', $1, 'k', 'a')`, [ALICE])).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(as(alice, `select public.save_push_subscription('http://plain.example/one', 'k', 'a')`)).rejects.toThrow(/check/);
+    await as(bob, `select public.remove_push_subscription('https://push.example/one')`);
+    await expect(as(anon, `select public.forget_push_subscription('wrong', 'https://push.example/one')`)).rejects.toThrow(/cc_public_key/);
+    expect((await as(alice, `select count(*)::int as n from public.push_subscriptions`)).rows).toEqual([{ n: 1 }]);
+    await as(anon, `select public.forget_push_subscription($1, 'https://push.example/one')`, [KEY]);
+    expect((await as(alice, `select count(*)::int as n from public.push_subscriptions`)).rows).toEqual([{ n: 0 }]);
   });
 
   it("removes accounts and posts with the account", async () => {

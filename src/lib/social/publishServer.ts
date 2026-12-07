@@ -7,6 +7,7 @@ import type { Project } from "../types";
 import {
   API_MAX_PHOTOS,
   CAN,
+  CHANNEL_LABELS,
   MAX_ATTEMPTS,
   PLATFORM_NAMES,
   PLATFORMS,
@@ -15,15 +16,28 @@ import {
   readPlatforms,
   textProblem,
   type AccountView,
+  type Channel,
   type Platform,
+  type PostMode,
   type ScheduledPost,
 } from "./accounts";
 import { featuresOf, readTz } from "./features";
 import { bestHoursByPlatform, readResults, type MeasuredPost, type PostResults } from "./results";
 import { isMockSocial, providerFor } from "./providers";
 import { PlatformError, type Connection, type Tokens } from "./providers/types";
+import { notifyReady } from "./notify";
 import { seal, unseal } from "./seal";
-import { publishStore, workerStore, type AccountRecord, type DuePost, type MediaRecord, type NewPost, type Outcome, type PostRecord, type PublishStore } from "./store";
+import {
+  publishStore,
+  workerStore,
+  type AccountRecord,
+  type DuePost,
+  type MediaRecord,
+  type NewPost,
+  type Outcome,
+  type PostRecord,
+  type PublishStore,
+} from "./store";
 
 /**
  * Publish for you, on the server: connecting accounts, putting posts on
@@ -203,6 +217,7 @@ export async function calendar(): Promise<{ posts: ScheduledPost[]; accounts: Ac
     posts: records.map((p) => ({
       id: p.id,
       platform: p.platform,
+      mode: p.mode,
       projectId: p.projectId,
       projectName: p.projectName,
       ref: p.ref,
@@ -224,7 +239,7 @@ export async function calendar(): Promise<{ posts: ScheduledPost[]; accounts: Ac
 function measured(records: PostRecord[]): MeasuredPost[] {
   return records.flatMap((p) => {
     const results = readResults(p.results);
-    if (p.status !== "published" || !results || !p.publishedAt) return [];
+    if (p.status !== "published" || !results || !p.publishedAt || !isPlatform(p.platform)) return [];
     return [
       {
         id: p.id,
@@ -294,6 +309,8 @@ export interface ScheduleRequest {
   photos: { key: string; alt?: string }[];
   /** The browser's getTimezoneOffset(). */
   tz: number;
+  /** "ask": tell me when it's time, and post once I press Post it. Otherwise (the default) it goes out on its own. */
+  mode?: "auto" | "ask";
 }
 
 export function readScheduleRequest(body: Record<string, unknown>): ScheduleRequest {
@@ -313,7 +330,24 @@ export function readScheduleRequest(body: Record<string, unknown>): ScheduleRequ
     texts,
     photos,
     tz: readTz(body.tz),
+    mode: body.mode === "ask" ? "ask" : "auto",
   };
+}
+
+/** Photos the browser uploaded for this shoot's posts, checked: the right folder, and really there. */
+async function checkPhotos(projectId: string, photos: { key: string }[]): Promise<void> {
+  const prefix = `uploads/${projectId}/out/`;
+  for (const photo of photos) {
+    if (!photo.key.startsWith(prefix) || !/^[\w-]+\.jpg$/.test(photo.key.slice(prefix.length))) throw badRequest("A photo wasn't prepared for this shoot.");
+    if (!(await getStorage().blobSize(photo.key))) throw badRequest("A photo didn't finish uploading. Try again.");
+  }
+}
+
+/** A photo as a post keeps it: online, a link the platform can fetch until the post is out; locally, the key. */
+async function mediaFor(photo: { key: string; alt?: string }, publishAt: string): Promise<MediaRecord> {
+  const url = isHosted() ? await getStorage().blobLink(photo.key, linkSeconds(publishAt)) : null;
+  if (isHosted() && !url) throw badRequest("A photo couldn't be prepared. Try again.");
+  return { url, key: photo.key, ...(photo.alt ? { alt: photo.alt } : {}) };
 }
 
 /** How long a photo link must last: until the post's time, plus a week of retries and late runs. */
@@ -329,11 +363,7 @@ export async function schedule(request: ScheduleRequest) {
 
   const store = publishStore();
   const accounts = await store.accounts();
-  const prefix = `uploads/${project.id}/out/`;
-  for (const photo of request.photos) {
-    if (!photo.key.startsWith(prefix) || !/^[\w-]+\.jpg$/.test(photo.key.slice(prefix.length))) throw badRequest("A photo wasn't prepared for this shoot.");
-    if (!(await getStorage().blobSize(photo.key))) throw badRequest("A photo didn't finish uploading. Try again.");
-  }
+  await checkPhotos(project.id, request.photos);
 
   const posts: NewPost[] = [];
   for (const platform of request.platforms) {
@@ -345,14 +375,10 @@ export async function schedule(request: ScheduleRequest) {
     const problem = textProblem(platform, text, photos.length);
     if (problem) throw badRequest(problem);
     const media: MediaRecord[] = [];
-    for (const photo of photos) {
-      // Hosted, a link the platform can fetch until the post is out. Locally, the key.
-      const url = isHosted() ? await getStorage().blobLink(photo.key, linkSeconds(when.at)) : null;
-      if (isHosted() && !url) throw badRequest("A photo couldn't be prepared. Try again.");
-      media.push({ url, key: photo.key, ...(photo.alt ? { alt: photo.alt } : {}) });
-    }
+    for (const photo of photos) media.push(await mediaFor(photo, when.at));
     posts.push({
       platform,
+      mode: request.at === "now" ? "auto" : (request.mode ?? "auto"),
       projectId: project.id,
       projectName: project.name,
       ref: request.ref,
@@ -384,15 +410,107 @@ export async function movePost(id: unknown, at: unknown, text?: unknown) {
   const post = (await store.posts()).find((p) => p.id === id);
   if (!post) throw badRequest("Unknown post.");
   let body: string | undefined;
-  if (typeof text === "string") {
-    body = text.trim();
+  if (typeof text === "string") body = checkedText(post, text);
+  const media = await renewLinks(post.media, when.at);
+  // "Now" on a post that asks first is the same as pressing Post it.
+  if (at === "now" && post.mode === "ask") await store.approve(id, body, media);
+  else await store.move(id, when.at, body, media);
+  if (at === "now" && !isHosted()) await runPublishing(5);
+  return calendar();
+}
+
+/** The words for a post, trimmed and checked against its platform (by-hand posts are the person's to check). */
+function checkedText(post: Pick<PostRecord, "platform" | "mode" | "media">, text: string): string {
+  const body = text.trim().slice(0, 70000);
+  if (post.mode !== "hand" && isPlatform(post.platform)) {
     const problem = textProblem(post.platform, body, post.media.length);
     if (problem) throw badRequest(problem);
   }
-  const media = await renewLinks(post.media, when.at);
-  await store.move(id, when.at, body, media);
-  if (at === "now" && !isHosted()) await runPublishing(5);
+  return body;
+}
+
+/** The signed-in person's post, or a 400 for one that isn't theirs or doesn't exist. */
+async function ownPost(id: unknown, store: PublishStore = publishStore()): Promise<PostRecord> {
+  if (typeof id !== "string" || id.length > 64) throw badRequest("Unknown post.");
+  const post = (await store.posts()).find((p) => p.id === id);
+  if (!post) throw badRequest("Unknown post. It may have been removed.");
+  return post;
+}
+
+/** New words for a post that hasn't gone out, keeping its time (and, when it's waiting for you, keeping it waiting). */
+export async function editPost(id: unknown, text: unknown) {
+  await requireFeature("autoPublish");
+  if (typeof text !== "string") throw badRequest("The words must be text.");
+  const store = publishStore();
+  const post = await ownPost(id, store);
+  await store.edit(post.id, checkedText(post, text));
   return calendar();
+}
+
+/**
+ * "Post it" on a post that asked first: it goes out straight away, with
+ * the words as they are now (edited, if `text` is given). Locally it's
+ * sent at once; online, by the every-minute run, within a minute.
+ */
+export async function approvePost(id: unknown, text?: unknown) {
+  await requireFeature("autoPublish");
+  const store = publishStore();
+  const post = await ownPost(id, store);
+  if (post.mode === "hand" || !isPlatform(post.platform)) throw badRequest(`${CHANNEL_LABELS[post.platform]} can't be posted to by the app. Post it yourself, then press I posted it.`);
+  if (post.status === "published" || post.status === "publishing") return calendar();
+  if (post.status === "canceled") throw badRequest("This post was taken off the calendar. Schedule it again from the shoot.");
+  const body = typeof text === "string" ? checkedText(post, text) : undefined;
+  const now = new Date().toISOString();
+  await store.approve(post.id, body, await renewLinks(post.media, now));
+  if (!isHosted()) await runPublishing(5);
+  return calendar();
+}
+
+/** The person posted a by-hand post themselves (optionally with its link). */
+export async function markPostedByHand(id: unknown, url?: unknown) {
+  const store = publishStore();
+  const post = await ownPost(id, store);
+  if (post.mode !== "hand") throw badRequest("This post goes out by itself.");
+  const link = typeof url === "string" && /^https:\/\/\S+$/.test(url.trim()) ? url.trim().slice(0, 1000) : null;
+  await store.markPosted(post.id, link);
+  return calendar();
+}
+
+/** How many posts are waiting for the person right now, for Home. Never throws. */
+export async function waitingCount(): Promise<{ waiting: number; first: string | null }> {
+  try {
+    const waiting = (await publishStore().posts()).filter((p) => p.status === "waiting");
+    return { waiting: waiting.length, first: waiting[0]?.id ?? null };
+  } catch {
+    return { waiting: 0, first: null };
+  }
+}
+
+/**
+ * One photo of the signed-in person's post, to preview it or download it
+ * for posting by hand. Online, a short link to the stored photo; locally,
+ * the photo itself.
+ */
+export async function postPhoto(id: unknown, index: unknown, download: boolean): Promise<Response> {
+  const post = await ownPost(id);
+  const n = Number(index);
+  const media = Number.isInteger(n) ? post.media[n] : undefined;
+  if (!media?.key || !media.key.startsWith(`uploads/${post.projectId}/out/`)) throw badRequest("That photo isn't part of this post.");
+  const name = `${(post.projectName || "post").replace(/[^\w -]+/g, "").trim().slice(0, 60) || "post"} - ${CHANNEL_LABELS[post.platform]} ${n + 1}.jpg`;
+  if (isHosted()) {
+    const link = await getStorage().blobLink(media.key, 600, download ? name : undefined);
+    if (!link) throw badRequest("This photo is gone (the shoot may have been deleted).");
+    return new Response(null, { status: 302, headers: { Location: link, "Cache-Control": "private, no-store" } });
+  }
+  const bytes = await getStorage().readBlob(media.key);
+  if (!bytes) throw badRequest("This photo is gone (the shoot may have been deleted).");
+  return new Response(new Uint8Array(bytes), {
+    headers: {
+      "Content-Type": "image/jpeg",
+      "Cache-Control": "private, max-age=300",
+      ...(download ? { "Content-Disposition": `attachment; filename="${name.replace(/"/g, "")}"` } : {}),
+    },
+  });
 }
 
 /** Fresh photo links for a post's new time (hosted), so a moved or retried post can still fetch its photos. */
@@ -406,6 +524,19 @@ async function renewLinks(media: MediaRecord[], publishAt: string): Promise<Medi
     out.push({ ...m, url });
   }
   return out;
+}
+
+/** Takes a shoot's week-plan posts that haven't gone out off the calendar (the week was planned again or removed). Never throws. */
+export async function cancelWeekPosts(projectId: string): Promise<void> {
+  try {
+    const store = publishStore();
+    const open = (await store.posts()).filter(
+      (p) => p.projectId === projectId && p.ref.startsWith("week:") && (p.status === "scheduled" || p.status === "waiting" || p.status === "failed"),
+    );
+    for (const p of open) await store.cancel(p.id);
+  } catch {
+    // Publishing isn't set up, or the calendar can't be reached: there's nothing on it to take off.
+  }
 }
 
 /** Cancels a deleted shoot's posts that haven't gone out. Never stops the deletion. */
@@ -423,17 +554,21 @@ const RETRY_MINUTES = [5, 15];
 /** Sends one due post. Never throws: every result is an outcome. */
 export async function sendOne(due: DuePost, saveTokens: (sealed: string | null, expiresAt: string | null, status: "ok" | "reconnect" | null) => Promise<void>): Promise<Outcome> {
   const { post, account } = due;
-  const name = PLATFORM_NAMES[post.platform];
+  if (!isPlatform(post.platform) || post.mode === "hand") {
+    return { outcome: "failed", error: `${CHANNEL_LABELS[post.platform]} can't be posted to by the app. Post it yourself.` };
+  }
+  const platform = post.platform;
+  const name = PLATFORM_NAMES[platform];
   if (!due.studio) return { outcome: "failed", error: "Your Studio plan had ended, so this didn't go out. Try again here once you're back on Studio." };
   if (!account) return { outcome: "failed", error: `${name} isn't connected any more. Connect it in Settings, then try again.` };
   if (account.status === "reconnect") return { outcome: "failed", error: `${name} stopped accepting the connection. Connect it again in Settings, then try again.` };
-  if (!CAN[post.platform].publish) return { outcome: "failed", error: `${name} doesn't let apps post.` };
+  if (!CAN[platform].publish) return { outcome: "failed", error: `${name} doesn't let apps post.` };
   if (post.media.some((m) => !m.url) && !isMockSocial()) {
     return { outcome: "failed", error: "Posting photos needs the online app: platforms can't reach photos on this computer." };
   }
   try {
     const connection = await openConnection(account, saveTokens);
-    const published = await providerFor(post.platform).publish(connection, {
+    const published = await providerFor(platform).publish(connection, {
       text: post.body,
       photos: post.media.map((m) => ({ url: m.url ?? "", ...(m.alt ? { alt: m.alt } : {}) })),
     });
@@ -446,7 +581,7 @@ export async function sendOne(due: DuePost, saveTokens: (sealed: string | null, 
       }
       return { outcome: "failed", error: error.message };
     }
-    console.error(`[publishing] ${post.platform} post ${post.id} failed: ${(error as Error).message?.slice(0, 200)}`);
+    console.error(`[publishing] ${platform} post ${post.id} failed: ${(error as Error).message?.slice(0, 200)}`);
     return { outcome: "failed", error: `Something went wrong sending this to ${name}. Try again, or check ${name} first.` };
   }
 }
@@ -461,7 +596,10 @@ export async function runPublishing(limit = 5): Promise<{ sent: number; failed: 
   const due = await worker.claimDue(limit);
   const tally = { sent: 0, failed: 0, retrying: 0 };
   for (const item of due) {
-    const result = await sendOne(item, (sealed, expiresAt, status) => worker.saveTokens(item.userId, item.post.platform, sealed, expiresAt, status));
+    const platform = item.post.platform;
+    const result = await sendOne(item, async (sealed, expiresAt, status) => {
+      if (isPlatform(platform)) await worker.saveTokens(item.userId, platform, sealed, expiresAt, status);
+    });
     await worker.finish(item.post.id, result);
     if (result.outcome === "published") tally.sent++;
     else if (result.outcome === "retry") tally.retrying++;
@@ -483,13 +621,14 @@ export async function collectResults(limit = 10): Promise<{ read: number; skippe
   const due = await worker.claimResultsDue(limit);
   const tally = { read: 0, skipped: 0 };
   for (const { post, account, userId } of due) {
-    const provider = providerFor(post.platform);
-    if (!account || account.status !== "ok" || !provider.fetchResults || !CAN[post.platform].results || !post.externalId) {
+    const platform = post.platform;
+    const provider = isPlatform(platform) ? providerFor(platform) : null;
+    if (!isPlatform(platform) || !provider || !account || account.status !== "ok" || !provider.fetchResults || !CAN[platform].results || !post.externalId) {
       tally.skipped++;
       continue;
     }
     try {
-      const connection = await openConnection(account, (sealed, expiresAt, status) => worker.saveTokens(userId, post.platform, sealed, expiresAt, status));
+      const connection = await openConnection(account, (sealed, expiresAt, status) => worker.saveTokens(userId, platform, sealed, expiresAt, status));
       const results: PostResults = await provider.fetchResults(connection, post.externalId);
       const clean = readResults(results);
       if (clean) await worker.saveResults(post.id, clean as Record<string, number>);
@@ -500,4 +639,127 @@ export async function collectResults(limit = 10): Promise<{ read: number; skippe
     }
   }
   return tally;
+}
+
+/* ---------- Posts that wait for the person ---------- */
+
+/**
+ * Moves due posts that ask first, or that go out by hand, to "waiting",
+ * and tells each person: a notification on their devices and an email,
+ * with a preview. Called every minute with the publishing run.
+ */
+export async function runReady(limit = 20): Promise<{ ready: number; people: number }> {
+  const worker = workerStore();
+  const ready = await worker.claimReady(limit);
+  if (ready.length === 0) return { ready: 0, people: 0 };
+  const { people } = await notifyReady(ready, worker);
+  return { ready: ready.length, people };
+}
+
+/** This device gets a notification when a post is ready. */
+export async function saveDevice(body: Record<string, unknown>): Promise<void> {
+  const keys = (body.keys ?? {}) as Record<string, unknown>;
+  const endpoint = body.endpoint;
+  if (
+    typeof endpoint !== "string" ||
+    !/^https:\/\/\S+$/.test(endpoint) ||
+    endpoint.length > 1000 ||
+    typeof keys.p256dh !== "string" ||
+    typeof keys.auth !== "string" ||
+    !/^[\w-]{1,200}$/.test(keys.p256dh) ||
+    !/^[\w-]{1,100}$/.test(keys.auth)
+  ) {
+    throw badRequest("This browser's notification details didn't look right. Try turning notifications on again.");
+  }
+  await publishStore().saveDevice({ endpoint, p256dh: keys.p256dh, auth: keys.auth });
+}
+
+export async function removeDevice(endpoint: unknown): Promise<void> {
+  if (typeof endpoint !== "string" || endpoint.length > 1000) throw badRequest("Which device?");
+  await publishStore().removeDevice(endpoint);
+}
+
+/* ---------- A week plan on the calendar ---------- */
+
+export interface WeekScheduleRequest {
+  projectId: string;
+  /** Ask me first (otherwise posts on connected accounts go out on their own). */
+  ask: boolean;
+  tz: number;
+  posts: { weekPostId: string; at: string; photos: { key: string; alt?: string }[] }[];
+}
+
+export function readWeekScheduleRequest(body: Record<string, unknown>): WeekScheduleRequest {
+  const posts = (Array.isArray(body.posts) ? body.posts : []).slice(0, 50).flatMap((raw) => {
+    const item = (raw ?? {}) as Record<string, unknown>;
+    if (typeof item.weekPostId !== "string" || typeof item.at !== "string") return [];
+    const photos = (Array.isArray(item.photos) ? item.photos : [])
+      .slice(0, MAX_PHOTOS_PER_POST)
+      .map((x) => (x ?? {}) as { key?: unknown; alt?: unknown })
+      .filter((x) => typeof x.key === "string")
+      .map((x) => ({ key: x.key as string, ...(typeof x.alt === "string" && x.alt.trim() ? { alt: x.alt.trim().slice(0, 1000) } : {}) }));
+    return [{ weekPostId: item.weekPostId.slice(0, 64), at: item.at, photos }];
+  });
+  return { projectId: typeof body.projectId === "string" ? body.projectId : "", ask: body.ask !== false, tz: readTz(body.tz), posts };
+}
+
+/**
+ * Puts a shoot's week plan on the calendar: each post at its day and time,
+ * with its own words and photos. Posts for connected accounts ask first
+ * (or go out on their own); TikTok, the blog and accounts that aren't
+ * connected become "by hand": at their time, the person gets the photos
+ * and words to post themselves. Replaces what this week put on the
+ * calendar before. Posts whose time has passed are left out.
+ */
+export async function scheduleWeek(request: WeekScheduleRequest) {
+  await requireFeature("autoPublish");
+  const project: Project = await getProject(request.projectId);
+  const plan = project.weekPlan;
+  if (!plan) throw badRequest("Plan the week first.");
+  const store = publishStore();
+  const accounts = await store.accounts();
+  const before = (await store.posts()).filter(
+    (p) => p.projectId === project.id && p.ref.startsWith("week:") && (p.status === "scheduled" || p.status === "waiting" || p.status === "failed"),
+  );
+
+  const posts: NewPost[] = [];
+  let skipped = 0;
+  for (const item of request.posts) {
+    const planned = plan.posts.find((p) => p.id === item.weekPostId);
+    if (!planned) continue;
+    const when = checkPublishAt(item.at);
+    if ("error" in when) {
+      skipped++;
+      continue;
+    }
+    await checkPhotos(project.id, item.photos);
+    const channel: Channel = planned.channel;
+    const account = isPlatform(channel) ? accounts.find((a) => a.platform === channel && a.status === "ok") : undefined;
+    const text = planned.caption.trim();
+    const photos = item.photos.slice(0, isPlatform(channel) ? API_MAX_PHOTOS[channel] : MAX_PHOTOS_PER_POST);
+    // A post the platform would refuse (say, Instagram with no photo) comes back to the person to post by hand.
+    const postable = isPlatform(channel) && !!account && !textProblem(channel, text, photos.length);
+    const mode: PostMode = !postable ? "hand" : request.ask ? "ask" : "auto";
+    const media: MediaRecord[] = [];
+    for (const photo of photos) media.push(await mediaFor(photo, when.at));
+    posts.push({
+      platform: channel,
+      mode,
+      projectId: project.id,
+      projectName: project.name,
+      ref: `week:${planned.id}`,
+      body: text,
+      media,
+      coverPhotoId: planned.photoIds[0] ?? project.photos[0]?.id ?? null,
+      publishAt: when.at,
+      features: featuresOf(text, media.length, when.at, request.tz),
+    });
+  }
+  if (posts.length === 0) {
+    throw badRequest(skipped ? "Every post in this week is already in the past. Plan it again from a later day." : "There's nothing in this week to schedule.");
+  }
+  await store.addPosts(posts);
+  // The week's earlier posts are replaced, once the new ones are safely on the calendar.
+  for (const old of before) await store.cancel(old.id);
+  return { ...(await calendar()), skipped };
 }

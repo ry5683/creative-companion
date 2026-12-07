@@ -7,6 +7,7 @@ import { askUpgrade, usePlan } from "@/lib/planClient";
 import { PLANS } from "@/lib/plans";
 import { CAN, CONNECT_KIND, PLATFORM_NAMES, type AccountView, type Platform } from "@/lib/social/accounts";
 import { connectionsChanged } from "@/lib/social/useConnections";
+import { NotifyToggle } from "./NotifyToggle";
 import { BrandMark } from "./platformIcons";
 import { Button, buttonClass } from "./ui";
 
@@ -207,6 +208,11 @@ export function ConnectedAccounts() {
             </li>
           ))}
         </ul>
+      )}
+      {!locked && accounts && (
+        <div className="mt-3">
+          <NotifyToggle />
+        </div>
       )}
     </section>
   );

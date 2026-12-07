@@ -138,6 +138,7 @@ Environment variables (Production only):
 | `CC_SITE_URL` | `https://<your domain>` |
 | `RESEND_API_KEY` | a Resend key with **Sending access** only, for feedback and error alerts (optional: without the three email settings nothing is sent) |
 | `CC_EMAIL_FROM` | the sender on the domain verified in Resend, e.g. `Creative Companion <app@your-domain>` |
+| `CC_PUSH_PUBLIC_KEY`, `CC_PUSH_PRIVATE_KEY` | from `npx web-push generate-vapid-keys`, for notifications when a planned post is ready (optional: without them, only the email goes out; see docs/publishing.md) |
 | `CC_FOUNDER_EMAIL` | where testers' feedback and server error alerts go |
 | `CC_DEMO_KEY` | a long random string (`openssl rand -hex 32`) whose hash is set in the database (section 2). The landing page's demo and early-access list use it to prove they are the server |
 | `STRIPE_SECRET_KEY` | a Stripe restricted key (`rk_...`) for plans and billing ([plans-and-billing.md](plans-and-billing.md)). Optional: without it plans still apply but can't be bought |

@@ -68,9 +68,6 @@ export const CAN: Record<Platform, PlatformAbilities> = {
   },
 };
 
-export const PLATFORM_NAMES: Record<Platform, string> = Object.fromEntries(
-  PLATFORMS.map((p) => [p, PLATFORM_RULES[p].name]),
-) as Record<Platform, string>;
 
 /** A connected account as the page sees it. Tokens never leave the server. */
 export interface AccountView {
@@ -86,13 +83,38 @@ export interface AccountView {
   connectedAt: string | null;
 }
 
-/** Statuses a scheduled post goes through. */
-export type ScheduledStatus = "scheduled" | "publishing" | "published" | "failed" | "canceled";
+export const PLATFORM_NAMES: Record<Platform, string> = Object.fromEntries(
+  PLATFORMS.map((p) => [p, PLATFORM_RULES[p].name]),
+) as Record<Platform, string>;
+
+/**
+ * Where a calendar post goes: a connected platform, or somewhere the app
+ * can't post for you (TikTok, your blog), which you post to by hand.
+ */
+export type Channel = Platform | "tiktok" | "blog";
+
+/** Channels the app can never post to itself: their posts are always "by hand". */
+export const HAND_ONLY: readonly Channel[] = ["tiktok", "blog"];
+
+export const CHANNEL_LABELS: Record<Channel, string> = { ...PLATFORM_NAMES, tiktok: "TikTok", blog: "Blog" };
+
+/**
+ * How a calendar post goes out when its time comes:
+ * - auto: on its own.
+ * - ask: you're told (notification and email) with a preview, and it goes out once you press Post it.
+ * - hand: you're told, with the photos and words ready to post yourself (TikTok, the blog, or an account that isn't connected).
+ */
+export type PostMode = "auto" | "ask" | "hand";
+
+/** Statuses a scheduled post goes through. "waiting": its time came and it's waiting for you (ask or hand). */
+export type ScheduledStatus = "scheduled" | "waiting" | "publishing" | "published" | "failed" | "canceled";
 
 /** One post on the calendar, going to one platform. */
 export interface ScheduledPost {
   id: string;
-  platform: Platform;
+  platform: Channel;
+  /** How it goes out when its time comes (see PostMode). */
+  mode: PostMode;
   /** The shoot (or other project) it came from, so the calendar can link back. */
   projectId: string;
   projectName: string;
@@ -142,9 +164,26 @@ export function isPlatform(value: unknown): value is Platform {
   return typeof value === "string" && (PLATFORMS as readonly string[]).includes(value);
 }
 
+export function isChannel(value: unknown): value is Channel {
+  return isPlatform(value) || value === "tiktok" || value === "blog";
+}
+
+/** Where to post by hand: the platform's own upload page. Null for the blog (it's the person's own site). */
+export const UPLOAD_LINKS: Record<Channel, string | null> = {
+  instagram: "https://www.instagram.com/",
+  facebook: "https://www.facebook.com/",
+  x: "https://x.com/compose/post",
+  threads: "https://www.threads.com/",
+  linkedin: "https://www.linkedin.com/feed/",
+  bluesky: "https://bsky.app/",
+  tiktok: "https://www.tiktok.com/upload",
+  blog: null,
+};
+
 /** What the person sees while a post is out of their hands. */
 export const STATUS_WORDS: Record<ScheduledStatus, string> = {
   scheduled: "Scheduled",
+  waiting: "Waiting for you",
   publishing: "Posting now",
   published: "Posted",
   failed: "Didn't go out",
