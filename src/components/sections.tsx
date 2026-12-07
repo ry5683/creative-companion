@@ -78,11 +78,13 @@ export function PhotosSection({
   // Photos you remove fade out instead of vanishing.
   const photoRows = useLeavingList(project.photos, (photo) => photo.id);
   const input = useRef<HTMLInputElement>(null);
+  const videoInput = useRef<HTMLInputElement>(null);
   const remaining = MAX_PHOTOS - project.photos.length;
 
   async function upload(files: FileList | File[] | null) {
     await uploadPhotos(project, actions, files, onError);
     if (input.current) input.current.value = "";
+    if (videoInput.current) videoInput.current.value = "";
     window.dispatchEvent(new CustomEvent(RESUME_VOICE_EVENT));
   }
 
@@ -170,7 +172,25 @@ export function PhotosSection({
           disabled={remaining <= 0 || actions.busy !== null}
           onClick={() => input.current?.click()}
         >
-          <PhotoStackIcon /> {actions.busy === "upload" ? "Adding media…" : "Add photos or videos"}
+          <PhotoStackIcon /> {actions.busy === "upload" ? "Adding media…" : "Add photos"}
+        </Button>
+        <input
+          ref={videoInput}
+          type="file"
+          accept={VIDEO_ACCEPT}
+          multiple
+          className="hidden"
+          onChange={(event) => {
+            const chosen = Array.from(event.target.files ?? []);
+            void upload(chosen);
+          }}
+        />
+        <Button
+          variant="secondary"
+          disabled={remaining <= 0 || actions.busy !== null}
+          onClick={() => videoInput.current?.click()}
+        >
+          Add videos
         </Button>
         <span className="text-sm text-stone-600">
           {remaining <= 0 ? `That's the most a shoot can have (${MAX_PHOTOS}).` : "or drop them anywhere on this page"}
@@ -895,9 +915,21 @@ export function SuggestedDetails({ project, actions }: SectionProps) {
   );
 }
 
-/** The kinds of photo and video the picker and drag-and-drop take. */
-export const PHOTO_ACCEPT =
-  "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,image/x-adobe-dng,.dng,video/*,.mp4,.mov,.qt,.m4v,.webm,.mkv,.avi,.mts,.m2ts,.ts,.mxf,.3gp,.3g2,.wmv,.flv,.mpg,.mpeg,.ogv,.dv,.insv,.lrv,.braw,.r3d";
+/**
+ * The kinds of photo the photo picker takes. Keep this image-only: mixing
+ * video types into the same picker makes iOS stop converting iPhone HEIC
+ * photos to JPEG (and on some browsers hides the photo library), which broke
+ * photo uploads. Videos get their own picker (VIDEO_ACCEPT).
+ */
+export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,image/x-adobe-dng,.dng";
+
+/** The kinds of video the video picker takes. Drag-and-drop takes both. */
+export const VIDEO_ACCEPT =
+  "video/*,.mp4,.mov,.qt,.m4v,.webm,.mkv,.avi,.mts,.m2ts,.ts,.mxf,.3gp,.3g2,.wmv,.flv,.mpg,.mpeg,.ogv,.dv,.insv,.lrv,.braw,.r3d";
+
+/** A file that is a photo: by type, or by name when the browser sends no type. */
+export const isPhotoFile = (f: File) =>
+  f.type.startsWith("image/") || /\.(jpe?g|png|webp|hei[cf]|dng)$/i.test(f.name);
 
 /**
  * Adds photos and videos to a shoot. Photos get a resized working copy and
@@ -911,9 +943,7 @@ export async function uploadPhotos(
   files: FileList | File[] | null,
   onError: (message: string) => void,
 ): Promise<void> {
-  const list = [...(files ?? [])].filter(
-    (f) => f.type.startsWith("image/") || /\.(hei[cf]|dng)$/i.test(f.name) || isVideoFile(f),
-  );
+  const list = [...(files ?? [])].filter((f) => isPhotoFile(f) || isVideoFile(f));
   if (list.length === 0) return;
   const remaining = MAX_PHOTOS - project.photos.length;
   if (remaining <= 0) return onError(`A shoot holds up to ${MAX_PHOTOS} items.`);
@@ -921,7 +951,7 @@ export async function uploadPhotos(
     onError(`Only ${remaining} more ${remaining === 1 ? "item fits" : "items fit"}; the rest were skipped.`);
   }
   for (const file of list.slice(0, remaining)) {
-    const isVideo = isVideoFile(file);
+    const isVideo = !isPhotoFile(file) && isVideoFile(file);
     await actions.run("upload", async () => {
       const form = new FormData();
       if (isVideo) {

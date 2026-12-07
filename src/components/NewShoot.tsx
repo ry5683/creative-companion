@@ -11,7 +11,7 @@ import { PLANS, planForOutput } from "@/lib/plans";
 import { dayName, namesFromNote } from "@/lib/shootNames";
 import { OUTPUT_KINDS, type NoteTranscription, type OutputKind, type Project } from "@/lib/types";
 import { BACK, FORWARD } from "./PageMotion";
-import { MAX_PHOTOS, PHOTO_ACCEPT, keepOriginal, originalProblem } from "./sections";
+import { MAX_PHOTOS, PHOTO_ACCEPT, VIDEO_ACCEPT, isPhotoFile, keepOriginal, originalProblem } from "./sections";
 import { Button, GrowingTextarea, Hint, Seg, inputClass } from "./ui";
 import { RESUME_VOICE_EVENT } from "./VoiceBar";
 import { VoiceCommands } from "./VoiceContext";
@@ -83,7 +83,6 @@ function base64Of(blob: Blob): Promise<string> {
   });
 }
 
-const isPhotoFile = (f: File) => f.type.startsWith("image/") || /\.(hei[cf]|dng)$/i.test(f.name);
 const isMediaFile = (f: File) => isPhotoFile(f) || isVideoFile(f);
 
 export function NewShoot() {
@@ -122,6 +121,7 @@ export function NewShoot() {
   const [provider, setProvider] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const videoPicker = useRef<HTMLInputElement>(null);
 
   // "New shoot, Maya and Jordan" said on Home arrives as ?name=.
   useEffect(() => {
@@ -176,7 +176,7 @@ export function NewShoot() {
     setOpening((n) => n + taking.length);
     for (const file of taking) {
       try {
-        if (isVideoFile(file)) {
+        if (!isPhotoFile(file) && isVideoFile(file)) {
           const prepared = await prepareVideoPoster(file);
           const url = URL.createObjectURL(prepared.thumb ?? prepared.working);
           urls.current.add(url);
@@ -460,7 +460,11 @@ export function NewShoot() {
   const onVoiceCommand = (text: string): boolean => {
     const clean = text.trim().replace(/[.!?]+$/, "");
     const lower = clean.toLowerCase();
-    if (/^(?:add|choose|upload|pick)\s+(?:photos?|videos?|media|files?)$/i.test(lower)) {
+    if (/^(?:add|choose|upload|pick)\s+videos?$/i.test(lower)) {
+      videoPicker.current?.click();
+      return true;
+    }
+    if (/^(?:add|choose|upload|pick)\s+(?:photos?|media|files?)$/i.test(lower)) {
       picker.current?.click();
       return true;
     }
@@ -492,11 +496,12 @@ export function NewShoot() {
   };
 
   useEffect(() => {
-    const el = picker.current;
-    if (!el) return;
+    const els = [picker.current, videoPicker.current].filter((el): el is HTMLInputElement => el !== null);
     const onCancel = () => window.dispatchEvent(new CustomEvent(RESUME_VOICE_EVENT));
-    el.addEventListener("cancel", onCancel);
-    return () => el.removeEventListener("cancel", onCancel);
+    for (const el of els) el.addEventListener("cancel", onCancel);
+    return () => {
+      for (const el of els) el.removeEventListener("cancel", onCancel);
+    };
   }, []);
 
   return (
@@ -567,6 +572,22 @@ export function NewShoot() {
               });
             }}
           />
+          <input
+            ref={videoPicker}
+            type="file"
+            accept={VIDEO_ACCEPT}
+            multiple
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden
+            onChange={(event) => {
+              const chosen = Array.from(event.target.files ?? []);
+              void add(chosen).finally(() => {
+                if (videoPicker.current) videoPicker.current.value = "";
+                window.dispatchEvent(new CustomEvent(RESUME_VOICE_EVENT));
+              });
+            }}
+          />
           <button
             type="button"
             disabled={locked || photos.length >= MAX_PHOTOS}
@@ -581,12 +602,20 @@ export function NewShoot() {
                 : photos.length >= MAX_PHOTOS
                   ? "That's the most a shoot holds"
                   : photos.length
-                    ? "Add more photos or videos"
-                    : "Drop photos or videos here, or tap to choose"}
+                    ? "Add more photos"
+                    : "Drop photos or videos here, or tap to choose photos"}
             </b>
             <span className="text-sm text-stone-600">
-              JPEG, PNG, WebP, DNG, HEIC, and videos of any camera or smartphone format. Originals are kept at full quality.
+              JPEG, PNG, WebP, DNG, or HEIC. Originals are kept at full quality.
             </span>
+          </button>
+          <button
+            type="button"
+            disabled={locked || photos.length >= MAX_PHOTOS}
+            onClick={() => videoPicker.current?.click()}
+            className="w-full rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-900 transition-colors hover:border-stone-400 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            Add videos
           </button>
           {problems.length > 0 && (
             <ul role="alert" className="cc-rise space-y-1 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950">
