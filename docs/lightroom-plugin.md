@@ -29,8 +29,10 @@ Lets Creative Companion follow an editing session in Lightroom Classic
    stay (for example Documents).
 3. Lightroom Classic: File > Plug-in Manager > Add > choose the
    `CreativeCompanion.lrplugin` folder > Done.
-4. File > Plug-in Extras > Creative Companion > Sign in… Enter the email you
-   were invited with, then the code from the email.
+4. File > Plug-in Extras > Creative Companion > Sign in… Already signed in
+   to the app? Settings > Export from > Connect Lightroom or Resolve shows a
+   code (like KMTR-QWHX): type it here and you're done, no email. Otherwise
+   enter the email you were invited with, then the code from the email.
 
 For a local tester build, set the companion address in Plug-in Manager to
 `http://localhost:3000`; no sign-in is needed there.
@@ -45,13 +47,28 @@ the live project, 2026-11-25):
 
 ## How sign-in works
 
-The plugin uses the same emailed code as the website
-(`/api/auth/sign-in`, then `/api/plugin/verify`), and gets the same kind of
-login a browser holds in cookies. It keeps it in Lightroom's password store
+Two ways in, from the same box (a code has no "@"):
+
+- **Connect code from the app** (plugin 1.1+): Settings > Export from >
+  Connect makes an 8-letter code (`POST /api/plugin/connect`), kept in the
+  database only as its sha256, working once and for 10 minutes
+  (`supabase/migrations/20261214000000_connect_codes.sql`). The plugin
+  trades it at `/api/plugin/redeem`, which uses the code up first, then
+  makes a one-time sign-in link for its owner with Supabase's secret key
+  (never emailed) and swaps it for the plugin's own login
+  (`src/lib/connectServer.ts`, the only file that reads the key). Tries are
+  capped per address. Settings watches the code and says "Lightroom is
+  connected" once it's used. Without `SUPABASE_SECRET_KEY` on the server,
+  Settings says to use the email instead.
+- **Emailed code**: the same code as the website (`/api/auth/sign-in`, then
+  `/api/plugin/verify`).
+
+Either way the plugin gets the same kind of login a browser holds in
+cookies. It keeps it in Lightroom's password store
 and renews it through `/api/plugin/refresh`. Every request carries it as
 `Authorization: Bearer`, is checked with Supabase, and reaches the database
 as that user, so row-level security applies exactly as for the website. The
-secret key is not involved. Sign out (`/api/plugin/sign-out`) ends the login
+secret key is never involved in those requests. Sign out (`/api/plugin/sign-out`) ends the login
 on the server.
 
 ## Not yet verified

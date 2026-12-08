@@ -27,6 +27,7 @@ import type { ProjectSummary } from "@/lib/types";
 import { useHosted } from "@/lib/useHosted";
 import { DIRECT_POSTING } from "@/lib/social/directPosting";
 import { MyWords } from "./companion/MyWords";
+import { ConnectEditingApp } from "./ConnectEditingApp";
 import { ConnectedAccounts } from "./ConnectedAccounts";
 import { PlanSection } from "./PlanSection";
 import { WebsiteRow } from "./site/WebsiteRow";
@@ -773,7 +774,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
                 </div>
               )}
             </Row>
-            <Row label="Export from">
+            <Row label="Export from" top>
               <div className="flex flex-wrap gap-1.5">
                 {["Lightroom Classic", "DaVinci Resolve", "Browser upload"].map((t) => (
                   <span key={t} className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 px-2.5 py-1 text-[13px] text-stone-700">
@@ -781,6 +782,9 @@ function SettingsForm({ initial }: { initial: Snap }) {
                     {t}
                   </span>
                 ))}
+              </div>
+              <div className="mt-2.5">
+                <ConnectEditingApp />
               </div>
             </Row>
             <Row label="Website" top>
