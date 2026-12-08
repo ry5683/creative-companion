@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { AccountBar } from "@/components/AccountBar";
 import { DockIconLinks } from "@/components/DockIcon";
 import { LookPainter } from "@/components/LookPainter";
+import { ReadAloud } from "@/components/companion/ReadAloud";
 import { SpiritColors } from "@/components/companion/SpiritColors";
 import { PrefsSync } from "@/components/PrefsSync";
 import { PublishTicker } from "@/components/PublishTicker";
@@ -58,6 +59,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <DockIconLinks />
         <LookPainter />
         <SpiritColors />
+        <ReadAloud />
         {/* It follows the page address, which isn't known while prerendering. */}
         <Suspense fallback={null}>
           <PrefsSync />

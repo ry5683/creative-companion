@@ -82,7 +82,7 @@ export function SignInForm({ linkError = false, idle = false }: { linkError?: bo
           aria-describedby={error ? "email-error" : undefined}
         />
         {error && (
-          <p id="email-error" role="alert" className="mt-2 text-[13.5px] text-[var(--danger)]">
+          <p id="email-error" role="alert" className="mt-2 fs-13.5 text-[var(--danger)]">
             {error}
           </p>
         )}
@@ -178,7 +178,7 @@ function CodeForm({ email }: { email: string }) {
         aria-describedby={error ? "code-error" : undefined}
       />
       {error && (
-        <p id="code-error" role="alert" className="mt-2 text-[13.5px] text-[var(--danger)]">
+        <p id="code-error" role="alert" className="mt-2 fs-13.5 text-[var(--danger)]">
           {error}
         </p>
       )}

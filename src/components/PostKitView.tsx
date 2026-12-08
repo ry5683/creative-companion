@@ -125,7 +125,7 @@ export function PostKitView({
   if (loaded.state !== "ready") {
     return (
       <div className="cc-rise space-y-2">
-        <h1 className="font-display text-[28px] font-bold leading-[1.1] tracking-[-0.03em] text-[var(--ink)]">
+        <h1 className="font-display fs-28 font-bold leading-[1.1] tracking-[-0.03em] text-[var(--ink)]">
           {loaded.state === "expired" ? "This post kit has expired" : "This post kit can't be opened"}
         </h1>
         <p className="text-sm text-stone-600">
@@ -141,7 +141,7 @@ export function PostKitView({
     <div className="cc-rise space-y-5">
       <div>
         <p className="text-xs font-medium uppercase tracking-wide text-violet-700">Post kit</p>
-        <h1 className="mt-1 font-display text-[28px] font-bold leading-[1.1] tracking-[-0.03em] text-[var(--ink)]">{kit.name}</h1>
+        <h1 className="mt-1 font-display fs-28 font-bold leading-[1.1] tracking-[-0.03em] text-[var(--ink)]">{kit.name}</h1>
       </div>
 
       {picked && <Picked kit={kit} to={picked} />}
@@ -197,7 +197,7 @@ function Section({ title, children }: { title: string | null; children: ReactNod
   if (!title) return <div className="space-y-4">{children}</div>;
   return (
     <section className="space-y-4 border-t border-stone-200 pt-5" aria-label={title}>
-      <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]">{title}</h2>
+      <h2 className="font-display fs-19 font-bold tracking-[-0.02em] text-[var(--ink)]">{title}</h2>
       {children}
     </section>
   );
@@ -227,7 +227,7 @@ function Photos({ kit, as }: { kit: PostKit; as: "post" | "story" }) {
               className="h-full w-full object-cover"
               style={focus ? { objectPosition: `${focus.x * 100}% ${focus.y * 100}%` } : undefined}
             />
-            <span className="absolute left-1.5 top-1.5 rounded-sm bg-black/55 px-1.5 text-[11px] font-medium text-white">{index + 1}</span>
+            <span className="absolute left-1.5 top-1.5 rounded-sm bg-black/55 px-1.5 fs-11 font-medium text-white">{index + 1}</span>
           </li>
         );
       })}
@@ -273,7 +273,7 @@ function Picked({ kit, to }: { kit: PostKit; to: Destination }) {
 
 function PickedHeading({ to }: { to: Destination }) {
   return (
-    <h2 className="flex items-center gap-2 font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+    <h2 className="flex items-center gap-2 font-display fs-19 font-bold tracking-[-0.02em] text-[var(--ink)]">
       <BrandMark brand={to.app} className="h-5 w-5" /> {destinationLabel(to)}
     </h2>
   );
@@ -287,7 +287,7 @@ function Captions({ kit }: { kit: PostKit }) {
       {kit.caption.trim() && (
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-[var(--ink)]">Caption</h3>
-          <p className="select-all whitespace-pre-line rounded-xl border border-stone-200 bg-surface p-3 text-[15px] leading-relaxed text-stone-900">
+          <p className="select-all whitespace-pre-line rounded-xl border border-stone-200 bg-surface p-3 fs-15 leading-relaxed text-stone-900">
             {kit.caption}
           </p>
           <CopyLine label="Copy the caption" text={kit.caption} quiet />
@@ -298,7 +298,7 @@ function Captions({ kit }: { kit: PostKit }) {
           <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
             <BrandMark brand={platform} className="h-4 w-4" /> For {PLATFORM_RULES[platform].name}
           </h3>
-          <p className="select-all whitespace-pre-line rounded-xl border border-stone-200 bg-surface p-3 text-[15px] leading-relaxed text-stone-900">
+          <p className="select-all whitespace-pre-line rounded-xl border border-stone-200 bg-surface p-3 fs-15 leading-relaxed text-stone-900">
             {kit.captions![platform]}
           </p>
           <CopyLine label={`Copy the ${PLATFORM_RULES[platform].name} caption`} text={kit.captions![platform]!} quiet />
@@ -347,7 +347,7 @@ function ReelPhotos({ reel }: { reel: NonNullable<PostKit["reel"]> }) {
         <li key={`${url}:${index}`} className="relative aspect-[9/16] overflow-hidden rounded-md bg-stone-200">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={url} alt={`Shot ${index + 1}`} className="h-full w-full object-cover" />
-          <span className="absolute left-1 top-1 rounded-sm bg-black/55 px-1.5 text-[11px] font-medium text-white">{index + 1}</span>
+          <span className="absolute left-1 top-1 rounded-sm bg-black/55 px-1.5 fs-11 font-medium text-white">{index + 1}</span>
         </li>
       ))}
     </ol>
@@ -361,7 +361,7 @@ function ReelPhotos({ reel }: { reel: NonNullable<PostKit["reel"]> }) {
 function ReelKit({ reel, scriptOnly = false }: { reel: NonNullable<PostKit["reel"]>; scriptOnly?: boolean }) {
   return (
     <section className="space-y-3 border-t border-stone-200 pt-5" aria-label="Your TikTok">
-      <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+      <h2 className="font-display fs-19 font-bold tracking-[-0.02em] text-[var(--ink)]">
         {scriptOnly ? "Your TikTok script" : "Your TikTok"}
       </h2>
       {/* When TikTok was picked on the computer, its photos and button are already at the top. */}
@@ -415,7 +415,7 @@ function ReelKit({ reel, scriptOnly = false }: { reel: NonNullable<PostKit["reel
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={reel.cover.photo} alt="Cover photo" className="h-full w-full object-cover" />
               {reel.cover.text && (
-                <span className="absolute inset-x-1 bottom-2 text-center text-[11px] font-bold leading-tight text-white [text-shadow:0_1px_3px_rgba(0,0,0,.7)]">
+                <span className="absolute inset-x-1 bottom-2 text-center fs-11 font-bold leading-tight text-white [text-shadow:0_1px_3px_rgba(0,0,0,.7)]">
                   {reel.cover.text}
                 </span>
               )}
@@ -444,7 +444,7 @@ function BlogKit({ blog }: { blog: NonNullable<PostKit["blog"]> }) {
   const text = blogPlain(blog.title, blog.body);
   return (
     <section className="space-y-3 border-t border-stone-200 pt-5" aria-label="Your blog post">
-      <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]">Your blog post</h2>
+      <h2 className="font-display fs-19 font-bold tracking-[-0.02em] text-[var(--ink)]">Your blog post</h2>
       <CopyLine label="Copy the blog post" text={text} />
       <p className="max-h-48 select-all overflow-y-auto whitespace-pre-line rounded-xl border border-stone-200 bg-surface p-3 text-sm leading-relaxed text-stone-800">
         {text}

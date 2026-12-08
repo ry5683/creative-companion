@@ -47,7 +47,7 @@ export function NotifyToggle({ compact = false }: { compact?: boolean }) {
   return (
     <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${compact ? "" : "rounded-[14px] border border-[var(--line)] p-3"}`}>
       <BellIcon className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" />
-      <p className="m-0 min-w-0 flex-1 basis-56 text-[13.5px] leading-snug text-stone-700">{words[state]}</p>
+      <p className="m-0 min-w-0 flex-1 basis-56 fs-13.5 leading-snug text-stone-700">{words[state]}</p>
       {state === "off" && (
         <Button variant="primary" disabled={busy} onClick={() => void flip(true)}>
           {busy ? "Turning on…" : "Notify me here"}
@@ -59,7 +59,7 @@ export function NotifyToggle({ compact = false }: { compact?: boolean }) {
         </Button>
       )}
       {error && (
-        <p role="alert" className="m-0 basis-full text-[13px] text-red-700">
+        <p role="alert" className="m-0 basis-full fs-13 text-red-700">
           {error}
         </p>
       )}

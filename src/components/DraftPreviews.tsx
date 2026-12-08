@@ -114,7 +114,7 @@ export function BlogPreview({ title, body, photos }: { title: string; body: stri
   return (
     <article aria-label="How the blog post will read" className="overflow-hidden rounded-xl border border-stone-200 bg-surface">
       {lead && <BlogMedia photo={lead} className="aspect-[3/2] w-full object-cover" />}
-      <div className="space-y-4 p-4 text-[15px] leading-relaxed text-stone-800 sm:p-6">
+      <div className="space-y-4 p-4 fs-15 leading-relaxed text-stone-800 sm:p-6">
         <h1 className="text-2xl font-semibold tracking-tight text-stone-900">{title || "Untitled"}</h1>
         <BlogFlow body={body} photos={rest} />
       </div>

@@ -6,7 +6,7 @@ import { BACKGROUND_HEADER } from "@/lib/idle";
 import { useHosted } from "@/lib/useHosted";
 
 const smallBtn = "inline-flex min-h-10 cursor-pointer items-center rounded-[10px] border border-stone-200 px-3 text-sm font-medium text-stone-800 hover:bg-stone-100 disabled:cursor-default disabled:opacity-60 sm:min-h-8";
-const hint = "text-[13.5px] leading-snug text-stone-600";
+const hint = "fs-13.5 leading-snug text-stone-600";
 
 type Shown =
   | { step: "idle" }
@@ -121,7 +121,7 @@ export function ConnectEditingApp() {
           <div className="flex flex-wrap items-center gap-3">
             <span
               aria-label={`Your code: ${shown.code.split("").join(" ")}`}
-              className="select-all font-mono text-[26px] font-semibold tracking-[0.14em] text-[var(--ink)]"
+              className="select-all font-mono fs-26 font-semibold tracking-[0.14em] text-[var(--ink)]"
             >
               {shown.code}
             </span>
@@ -129,7 +129,7 @@ export function ConnectEditingApp() {
               {copied ? "Copied" : "Copy"}
             </button>
           </div>
-          <ul className="list-disc space-y-1 pl-5 text-[13.5px] leading-snug text-stone-700">
+          <ul className="list-disc space-y-1 pl-5 fs-13.5 leading-snug text-stone-700">
             <li>
               <b className="font-medium text-stone-900">Lightroom Classic:</b> File &gt; Plug-in Extras &gt; Creative Companion &gt; Sign in, then type
               this code.
@@ -163,7 +163,7 @@ export function ConnectEditingApp() {
         </div>
       )}
       {shown.step === "error" && (
-        <p role="alert" className="text-[13px] text-red-700">
+        <p role="alert" className="fs-13 text-red-700">
           {shown.message}
         </p>
       )}

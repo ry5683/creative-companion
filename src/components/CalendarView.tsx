@@ -171,7 +171,7 @@ export function CalendarView() {
           min={toLocalInput(new Date())}
           onChange={(e) => setMoving({ id: p.id, when: e.target.value })}
           aria-label="New day and time"
-          className="min-h-9 rounded-[10px] border border-[var(--field-edge)] bg-[var(--ground)] px-2 text-[14px] text-[var(--ink)]"
+          className="min-h-9 rounded-[10px] border border-[var(--field-edge)] bg-[var(--ground)] px-2 fs-14 text-[var(--ink)]"
         />
         <Button variant="quiet" onClick={() => setMoving(null)}>
           Cancel
@@ -186,23 +186,23 @@ export function CalendarView() {
 
   const row = (p: ScheduledPost, when: string) => (
     <li key={p.id} className="grid gap-1.5 border-t border-[var(--line)] py-3 first:border-t-0">
-      <div className="flex flex-wrap items-center gap-2 text-[13.5px]">
+      <div className="flex flex-wrap items-center gap-2 fs-13.5">
         <ChannelMark channel={p.platform} className="h-4 w-4" />
         <span className="font-semibold text-[var(--ink)]">
           {new Date(when).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} · {CHANNEL_LABELS[p.platform]}
         </span>
-        <span className={`cc-mono !text-[11px] ${p.status === "failed" ? "!text-red-700" : ""}`}>{STATUS_WORDS[p.status]}</span>
-        {p.status === "scheduled" && p.mode !== "auto" && <span className="cc-mono !text-[11px]">{p.mode === "ask" ? "Asks you first" : "You post it"}</span>}
-        <Link href={`/projects/${p.projectId}`} transitionTypes={FORWARD} className="ml-auto truncate text-[13px] text-[var(--ink-muted)] underline-offset-2 hover:underline">
+        <span className={`cc-mono !fs-11 ${p.status === "failed" ? "!text-red-700" : ""}`}>{STATUS_WORDS[p.status]}</span>
+        {p.status === "scheduled" && p.mode !== "auto" && <span className="cc-mono !fs-11">{p.mode === "ask" ? "Asks you first" : "You post it"}</span>}
+        <Link href={`/projects/${p.projectId}`} transitionTypes={FORWARD} className="ml-auto truncate fs-13 text-[var(--ink-muted)] underline-offset-2 hover:underline">
           {p.projectName}
         </Link>
       </div>
-      <p className="m-0 line-clamp-2 text-[14px] leading-snug text-stone-700">
+      <p className="m-0 line-clamp-2 fs-14 leading-snug text-stone-700">
         {p.text || <em>Photos only</em>}
         {p.photos > 0 && <span className="text-[var(--ink-muted)]"> · {p.photos === 1 ? "1 photo" : `${p.photos} photos`}</span>}
       </p>
-      {p.status === "failed" && p.error && <p className="m-0 text-[13px] text-red-700">{p.error}</p>}
-      {SHOW_ANALYTICS && p.status === "published" && p.results && <p className="m-0 text-[13px] text-[var(--ink-muted)]">{resultsLine(p.results)}</p>}
+      {p.status === "failed" && p.error && <p className="m-0 fs-13 text-red-700">{p.error}</p>}
+      {SHOW_ANALYTICS && p.status === "published" && p.results && <p className="m-0 fs-13 text-[var(--ink-muted)]">{resultsLine(p.results)}</p>}
       {p.status !== "published" && p.status !== "publishing" && p.status !== "canceled" && (
         <div className="flex flex-wrap items-center gap-1.5">
           {moving?.id === p.id ? (
@@ -228,7 +228,7 @@ export function CalendarView() {
         </div>
       )}
       {p.url && (
-        <a href={p.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] text-[var(--ink-muted)] underline-offset-2 hover:underline">
+        <a href={p.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 fs-13 text-[var(--ink-muted)] underline-offset-2 hover:underline">
           See it on {CHANNEL_LABELS[p.platform]} <OpenIcon className="h-3.5 w-3.5" />
         </a>
       )}
@@ -238,7 +238,7 @@ export function CalendarView() {
   const days = (list: ScheduledPost[], at: (p: ScheduledPost) => string) =>
     byDay(list, at).map(([day, items]) => (
       <div key={day} className="grid gap-0">
-        <h3 className="m-0 mt-2 text-[13px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">{day}</h3>
+        <h3 className="m-0 mt-2 fs-13 font-semibold uppercase tracking-wide text-[var(--ink-muted)]">{day}</h3>
         <ul className="m-0 list-none p-0">{items.map((p) => row(p, at(p)))}</ul>
       </div>
     ));
@@ -247,12 +247,12 @@ export function CalendarView() {
     <div className="cc-rise grid gap-4">
       {header}
       {loaded && !DIRECT_POSTING && (
-        <p className="m-0 text-[13.5px] text-stone-600">
+        <p className="m-0 fs-13.5 text-stone-600">
           When a post&apos;s time comes, it waits here with a Post button that opens your phone&apos;s share sheet.
         </p>
       )}
       {loaded && DIRECT_POSTING && (
-        <p className="m-0 flex flex-wrap items-center gap-2 text-[13.5px] text-stone-600">
+        <p className="m-0 flex flex-wrap items-center gap-2 fs-13.5 text-stone-600">
           {connected.length ? (
             <>
               Posting to
@@ -337,7 +337,7 @@ export function CalendarView() {
           {days(out, (p) => p.publishedAt ?? p.publishAt)}
         </section>
       )}
-      {loaded && <p className="m-0 text-[12.5px] text-[var(--ink-muted)]">Times are in your time zone.{" "}
+      {loaded && <p className="m-0 fs-12.5 text-[var(--ink-muted)]">Times are in your time zone.{" "}
           {DIRECT_POSTING ? "Scheduled posts go out within a minute or two of their time." : "Each post comes to you within a minute or two of its time."}</p>}
     </div>
   );

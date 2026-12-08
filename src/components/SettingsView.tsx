@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { api, isHeic, unreadablePhoto } from "@/lib/client";
+import { api } from "@/lib/client";
+import { avatarFrom } from "@/lib/avatar";
 import { companionReact, companionSay, readMode, readProfile, saveProfile, setCompanionMode, type CompanionMode, type Profile } from "@/lib/companion/store";
 import { readFreeSpirit, setFreeSpirit, type FreeSpirit } from "@/lib/companion/mood";
 import {
@@ -23,6 +24,9 @@ import { readThemeChoice, saveThemeChoice, type ThemeChoice } from "@/lib/theme"
 import { deleteTheme, MAX_THEME_NAME, MAX_THEMES, PRESET_MIXES, saveTheme, useMyThemes, type ColorMix, type CompanionTheme } from "@/lib/companion/themes";
 import { setTalkBack, useTalkBack } from "@/lib/talkBack";
 import { setHandsFree, useHandsFree } from "@/lib/handsFree";
+import { saveAccess } from "@/lib/access";
+import { useAccess } from "@/lib/useAccess";
+import { SETUP_PATH } from "@/lib/setup";
 import type { ProjectSummary } from "@/lib/types";
 import { useHosted } from "@/lib/useHosted";
 import { DIRECT_POSTING } from "@/lib/social/directPosting";
@@ -31,6 +35,7 @@ import { ConnectEditingApp } from "./ConnectEditingApp";
 import { ConnectedAccounts } from "./ConnectedAccounts";
 import { PlanSection } from "./PlanSection";
 import { WebsiteRow } from "./site/WebsiteRow";
+import { TextSize } from "./TextSize";
 import { Seg } from "./ui";
 
 /** Everything Settings changes: shown straight away, kept only on Save. */
@@ -126,7 +131,7 @@ function Check({ on }: { on: string }) {
 function Row({ label, children, top = false, guide }: { label: string; children: ReactNode; top?: boolean; guide?: string }) {
   return (
     <div data-guide={guide} data-row="" className={`grid gap-2 border-t border-[var(--line)] py-3 first:border-t-0 sm:grid-cols-[104px_minmax(0,1fr)] sm:gap-3.5 ${top ? "sm:items-start" : "sm:items-center"}`}>
-      <span data-row-label="" className={`text-[14.5px] font-semibold text-[var(--ink)] ${top ? "sm:pt-[9px]" : ""}`}>{label}</span>
+      <span data-row-label="" className={`fs-14.5 font-semibold text-[var(--ink)] ${top ? "sm:pt-[9px]" : ""}`}>{label}</span>
       <div className="min-w-0">{children}</div>
     </div>
   );
@@ -135,35 +140,19 @@ function Row({ label, children, top = false, guide }: { label: string; children:
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="glass scroll-mt-36 rounded-[20px] px-[18px] pb-1.5 pt-1">
-      <h2 className="font-display mb-0.5 mt-3.5 text-[19px] font-bold leading-[1.1] text-[var(--ink)]">{title}</h2>
+      <h2 className="font-display mb-0.5 mt-3.5 fs-19 font-bold leading-[1.1] text-[var(--ink)]">{title}</h2>
       <div>{children}</div>
     </section>
   );
 }
 
-const hint = "mt-1.5 text-[13.5px] leading-snug text-stone-600";
-const field = "w-full max-w-[280px] rounded-[11px] border-[1.5px] border-[var(--field-edge)] bg-[var(--ground)] px-3 py-[9px] text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--ink)] focus:outline-none sm:text-[15px]";
+const hint = "mt-1.5 fs-13.5 leading-snug text-stone-600";
+const field = "w-full max-w-[280px] rounded-[11px] border-[1.5px] border-[var(--field-edge)] bg-[var(--ground)] px-3 py-[9px] text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--ink)] focus:outline-none sm:fs-15";
 const smallBtn = "inline-flex min-h-10 items-center rounded-[10px] border border-stone-200 px-3 text-sm font-medium text-stone-800 hover:bg-stone-100 sm:min-h-8";
 /** A color you can change: the square, whose it is, and the color's code. The browser's own picker opens on click. */
 const well =
   "relative inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--ground)] py-1.5 pl-1.5 pr-3 text-sm font-medium text-[var(--ink)] hover:border-[var(--ink-muted)] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--peri)]";
 
-/** A square crop of a photo, at most 512 px, as a JPEG data URL. */
-async function avatarFrom(file: File): Promise<string> {
-  if (isHeic(file)) throw new Error(unreadablePhoto(file));
-  const bitmap = await createImageBitmap(file).catch(() => {
-    throw new Error(unreadablePhoto(file));
-  });
-  const m = Math.min(bitmap.width, bitmap.height);
-  const n = Math.min(512, m);
-  const c = document.createElement("canvas");
-  c.width = c.height = n;
-  const x = c.getContext("2d");
-  if (!x) throw new Error("This browser can't crop photos.");
-  x.imageSmoothingQuality = "high";
-  x.drawImage(bitmap, (bitmap.width - m) / 2, (bitmap.height - m) / 2, m, m, 0, 0, n, n);
-  return c.toDataURL("image/jpeg", 0.9);
-}
 
 interface ShootPalette {
   id: string;
@@ -209,6 +198,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
   const router = useRouter();
   const talkBack = useTalkBack();
   const handsFree = useHandsFree();
+  const access = useAccess();
   const hosted = useHosted();
   const [saved, setSavedState] = useState<Snap>(initial);
   const [draft, setDraftState] = useState<Snap>(initial);
@@ -343,11 +333,16 @@ function SettingsForm({ initial }: { initial: Snap }) {
   };
 
   const { look, profile } = draft;
-  const pickColor = (c: string) => setLook(slot === "you" ? { you: c } : { comp: c });
+  const pickColor = (c: string) => setLook(slotNow === "you" ? { you: c } : { comp: c });
   const his = look.name ? `${look.name}’s` : "His";
   // With no shoots yet, "My recent work" has nothing to offer: it's grayed out, and the colors he wears show as your own pick.
   const noWork = palettes !== null && palettes.length === 0;
-  const from: ColorFrom = noWork && look.from === "work" ? "pick" : look.from;
+  // Free spirit "Just him": he picks his own colors, so only your square's color is yours to choose.
+  const onlyYou = draft.fs === "him";
+  const squares: ("you" | "comp")[] = onlyYou ? ["you"] : ["you", "comp"];
+  const slotNow = onlyYou ? "you" : slot;
+  const fromWanted: ColorFrom = onlyYou && look.from === "shoot" ? "pick" : look.from;
+  const from: ColorFrom = noWork && fromWanted === "work" ? "pick" : fromWanted;
   /** A preset: only the two colors change. */
   const wearPreset = (t: ColorMix) => {
     setLook({ you: t.you, comp: t.comp, from: "pick" });
@@ -444,7 +439,26 @@ function SettingsForm({ initial }: { initial: Snap }) {
             <Row label="Name">
               <input className={field} value={look.name} maxLength={16} placeholder="Give him a name" aria-label="Companion name" onChange={(e) => setLook({ name: e.target.value })} />
             </Row>
+            <Row label="Mode" top guide="settings-mode">
+              <Seg label="Mode" value={draft.mode} onChange={(mode) => change((s) => ({ ...s, mode }))} options={[["lively", "Lively"], ["calm", "Calm"], ["quiet", "Quiet"]]} />
+              <p className={hint}>
+                {MODE_HINT[draft.mode]} When he spots something, {WHERE[draft.mode]} He&apos;s just as helpful in every mode.
+              </p>
+            </Row>
+            <Row label="Personality" top>
+              <Seg label="Personality" value={look.personality} onChange={(personality) => setLook({ personality })} options={[["curious", "Curious"], ["easy", "Easygoing"], ["playful", "Playful"]]} />
+              <p className={hint}>{PERSONALITY_HINT[look.personality]} Only how he moves changes.</p>
+            </Row>
+            <Row label="Free spirit" top>
+              <Seg label="Free spirit" value={draft.fs} onChange={(fs) => change((s) => ({ ...s, fs }))} options={[["off", "Off"], ["him", "Just him"], ["both", "Both of you"]]} />
+              <p className={hint}>
+                {FREE_HINT[draft.fs]} His help never changes.{shapes ? ` He knows ${shapes} shapes.` : ""} Type “show me your shapes” to see some.
+              </p>
+            </Row>
+            {(draft.fs === "off" || making) && (
             <Row label="Color mix" top guide="settings-themes">
+              {draft.fs === "off" && (
+              <>
               <p className={`${hint} !mt-0 mb-2.5`}>Tap a mix to try its colors on. Your own mixes also keep his personality and how he behaves.</p>
               <ul aria-label="Preset color mixes" className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-2 p-0">
                 {PRESET_MIXES.map((t) => {
@@ -460,15 +474,17 @@ function SettingsForm({ initial }: { initial: Snap }) {
                         }`}
                       >
                         <ThemeSwatch you={t.you} comp={t.comp} />
-                        <b className="min-w-0 text-[13.5px] font-semibold leading-tight text-[var(--ink)]">{t.name}</b>
+                        <b className="min-w-0 fs-13.5 font-semibold leading-tight text-[var(--ink)]">{t.name}</b>
                       </button>
                     </li>
                   );
                 })}
               </ul>
+              </>
+              )}
               {myThemes.length > 0 && (
                 <>
-                  <h3 className="mb-2 mt-3.5 text-[13px] font-semibold text-[var(--ink)]">Your mixes</h3>
+                  <h3 className="mb-2 mt-3.5 fs-13 font-semibold text-[var(--ink)]">Your mixes</h3>
                   <ul aria-label="Your mixes" className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2 p-0">
                     {myThemes.map((t) => {
                       const on = !making && wearing(t, draft);
@@ -482,10 +498,10 @@ function SettingsForm({ initial }: { initial: Snap }) {
                               on ? "border-[var(--ink)] bg-[var(--ground)] shadow-[inset_0_0_0_1px_var(--ink)]" : "border-[var(--line)] hover:border-[var(--ink-muted)]"
                             }`}
                           >
-                            <b className="truncate text-[14px] font-semibold text-[var(--ink)]">{t.name}</b>
+                            <b className="truncate fs-14 font-semibold text-[var(--ink)]">{t.name}</b>
                             <span className="flex items-center gap-2">
                               <ThemeSwatch you={t.you} comp={t.comp} />
-                              <span className="text-[12.5px] leading-tight text-[var(--ink-muted)]">
+                              <span className="fs-12.5 leading-tight text-[var(--ink-muted)]">
                                 {MODE_NAME[t.mode]}, {PERSONALITY_NAME[t.personality].toLowerCase()}
                                 {FREE_NAME[t.fs] && (
                                   <>
@@ -539,7 +555,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
                     keepTheme();
                   }}
                 >
-                  <b className="text-[14px] font-semibold text-[var(--ink)]">{making.id ? "Change your mix" : "Make your own mix"}</b>
+                  <b className="fs-14 font-semibold text-[var(--ink)]">{making.id ? "Change your mix" : "Make your own mix"}</b>
                   <input
                     className={field}
                     value={making.name}
@@ -548,13 +564,14 @@ function SettingsForm({ initial }: { initial: Snap }) {
                     aria-label="Mix name"
                     onChange={(e) => setMaking({ ...making, name: e.target.value })}
                   />
+                  {draft.fs !== "both" && (
                   <div className="flex flex-wrap gap-2.5">
-                    {(["you", "comp"] as const).map((k) => (
+                    {squares.map((k) => (
                       <label key={k} className={well}>
                         <span aria-hidden className="h-8 w-8 rounded-[8px] ring-1 ring-black/10" style={{ background: look[k] }} />
                         <span className="flex flex-col leading-tight">
                           {k === "you" ? "Yours" : his}
-                          <span className="font-mono text-[11.5px] font-normal uppercase text-[var(--ink-muted)]">{look[k]}</span>
+                          <span className="font-mono fs-11.5 font-normal uppercase text-[var(--ink-muted)]">{look[k]}</span>
                         </span>
                         <input
                           type="color"
@@ -566,17 +583,18 @@ function SettingsForm({ initial }: { initial: Snap }) {
                       </label>
                     ))}
                   </div>
+                  )}
                   <div className="grid gap-1.5">
-                    <span className="text-[13px] font-semibold text-[var(--ink)]">Personality</span>
+                    <span className="fs-13 font-semibold text-[var(--ink)]">Personality</span>
                     <Seg label="Personality in this mix" value={look.personality} onChange={(personality) => setLook({ personality })} options={[["curious", "Curious"], ["easy", "Easygoing"], ["playful", "Playful"]]} />
                   </div>
                   <div className="grid gap-1.5">
-                    <span className="text-[13px] font-semibold text-[var(--ink)]">How he behaves</span>
+                    <span className="fs-13 font-semibold text-[var(--ink)]">How he behaves</span>
                     <Seg label="Mode in this mix" value={draft.mode} onChange={(mode) => change((st) => ({ ...st, mode }))} options={[["lively", "Lively"], ["calm", "Calm"], ["quiet", "Quiet"]]} />
                     <p className={`${hint} !mt-0`}>{MODE_HINT[draft.mode]}</p>
                   </div>
                   <div className="grid gap-1.5">
-                    <span className="text-[13px] font-semibold text-[var(--ink)]">Free spirit</span>
+                    <span className="fs-13 font-semibold text-[var(--ink)]">Free spirit</span>
                     <Seg label="Free spirit in this mix" value={draft.fs} onChange={(fs) => change((st) => ({ ...st, fs }))} options={[["off", "Off"], ["him", "Just him"], ["both", "Both of you"]]} />
                     <p className={`${hint} !mt-0`}>{FREE_HINT[draft.fs]}</p>
                   </div>
@@ -628,27 +646,30 @@ function SettingsForm({ initial }: { initial: Snap }) {
                 ) : null}
               </p>
             </Row>
-            <Row label="Mode" top guide="settings-mode">
-              <Seg label="Mode" value={draft.mode} onChange={(mode) => change((s) => ({ ...s, mode }))} options={[["lively", "Lively"], ["calm", "Calm"], ["quiet", "Quiet"]]} />
-              <p className={hint}>
-                {MODE_HINT[draft.mode]} When he spots something, {WHERE[draft.mode]} He&apos;s just as helpful in every mode.
-              </p>
-            </Row>
-            <Row label="Personality" top>
-              <Seg label="Personality" value={look.personality} onChange={(personality) => setLook({ personality })} options={[["curious", "Curious"], ["easy", "Easygoing"], ["playful", "Playful"]]} />
-              <p className={hint}>{PERSONALITY_HINT[look.personality]} Only how he moves changes.</p>
-            </Row>
+            )}
+            {draft.fs === "both" ? (
+              <Row label="Colors">
+                <p className={`${hint} !mt-0`}>While Free spirit is on for both of you, he picks the colors for both squares himself, so there are no colors to choose. Turn Free spirit off, or to Just him, to choose again.</p>
+              </Row>
+            ) : (
+              <>
             <Row label="Colors from" top guide="settings-colors">
               <Seg
                 label="Colors taken from"
                 value={from}
                 onChange={(next) => setLook({ from: next })}
-                options={[["work", "My recent work"], ["shoot", "Each shoot"], ["pick", "I'll pick"]]}
+                options={onlyYou ? [["work", "My recent work"], ["pick", "I'll pick"]] : [["work", "My recent work"], ["shoot", "Each shoot"], ["pick", "I'll pick"]]}
                 disabled={noWork ? ["work"] : []}
               />
-              <p className={hint}>{noWork && from === "pick" ? "My recent work opens up once a shoot has photos. Until then, choose any two colors." : COLOR_HINT[from]}</p>
+              <p className={hint}>
+                {onlyYou
+                  ? `Free spirit is on for him, so he picks his own colors. ${noWork && from === "pick" ? "Choose your square's color. My recent work opens up once a shoot has photos." : from === "work" ? "Pick a color from your shoots for your square." : "Choose your square's color."}`
+                  : noWork && from === "pick"
+                    ? "My recent work opens up once a shoot has photos. Until then, choose any two colors."
+                    : COLOR_HINT[from]}
+              </p>
             </Row>
-            {from === "work" && (
+            {from === "work" && !onlyYou && (
               <Row label="Square">
                 <div role="group" aria-label="Which square to color" className="cc-seg">
                   {(["you", "comp"] as const).map((k) => (
@@ -661,14 +682,14 @@ function SettingsForm({ initial }: { initial: Snap }) {
               </Row>
             )}
             {from === "pick" ? (
-              <Row label="Colors">
+              <Row label={onlyYou ? "Your color" : "Colors"}>
                 <div className="flex flex-wrap gap-2.5">
-                  {(["you", "comp"] as const).map((k) => (
+                  {squares.map((k) => (
                     <label key={k} className={well}>
                       <span aria-hidden className="h-8 w-8 rounded-[8px] ring-1 ring-black/10" style={{ background: look[k] }} />
                       <span className="flex flex-col leading-tight">
                         {k === "you" ? "Yours" : his}
-                        <span className="font-mono text-[11.5px] font-normal uppercase text-[var(--ink-muted)]">{look[k]}</span>
+                        <span className="font-mono fs-11.5 font-normal uppercase text-[var(--ink-muted)]">{look[k]}</span>
                       </span>
                       <input
                         type="color"
@@ -694,13 +715,13 @@ function SettingsForm({ initial }: { initial: Snap }) {
                         <span className="min-w-0 flex-1 truncate text-sm text-stone-700">{p.name}</span>
                         <span className="flex gap-1.5">
                           {p.colors.map((c) => {
-                            const on = from === "work" && (slot === "you" ? look.you : look.comp) === c;
+                            const on = from === "work" && (slotNow === "you" ? look.you : look.comp) === c;
                             return (
                               <button
                                 key={c}
                                 type="button"
                                 disabled={from === "shoot"}
-                                aria-label={`${c} from ${p.name}, for ${slot === "you" ? "your square" : `${his.toLowerCase()} square`}`}
+                                aria-label={`${c} from ${p.name}, for ${slotNow === "you" ? "your square" : `${his.toLowerCase()} square`}`}
                                 aria-pressed={on}
                                 onClick={() => pickColor(c)}
                                 className={`grid h-8 w-8 place-items-center rounded-[9px] ring-1 ring-black/10 transition-transform enabled:hover:scale-110 disabled:cursor-default ${
@@ -719,11 +740,18 @@ function SettingsForm({ initial }: { initial: Snap }) {
                 )}
               </Row>
             )}
-            <Row label="Free spirit" top>
-              <Seg label="Free spirit" value={draft.fs} onChange={(fs) => change((s) => ({ ...s, fs }))} options={[["off", "Off"], ["him", "Just him"], ["both", "Both of you"]]} />
-              <p className={hint}>
-                {FREE_HINT[draft.fs]} His help never changes.{shapes ? ` He knows ${shapes} shapes.` : ""} Type “show me your shapes” to see some.
-              </p>
+              </>
+            )}
+          </Group>
+
+          <Group title="Accessibility">
+            <Row label="Text size" top guide="settings-access">
+              <TextSize />
+              <p className={hint}>Changes right away, on every page and every device you sign in on.</p>
+            </Row>
+            <Row label="Read aloud" top>
+              <Seg label="Read aloud" value={access.readAloud ? "on" : "off"} onChange={(v) => saveAccess({ readAloud: v === "on" })} options={[["off", "Off"], ["on", "On"]]} />
+              <p className={hint}>He says everything he tells you out loud: his bubbles, his tips, and the tour. Changes right away.</p>
             </Row>
             <Row label="Answer out loud" top>
               <Seg label="Answer out loud" value={talkBack ? "on" : "off"} onChange={(v) => setTalkBack(v === "on")} options={[["off", "Off"], ["on", "On"]]} />
@@ -735,9 +763,41 @@ function SettingsForm({ initial }: { initial: Snap }) {
                 After you tap your square once, the mic opens again after each thing you say, so you can use the whole app by voice. Say “stop listening”, or just go quiet, to end. Changes right away.
               </p>
             </Row>
+            <Row label="Motion" top>
+              <Seg
+                label="Motion"
+                value={access.motion}
+                onChange={(motion) => {
+                  saveAccess({ motion });
+                  // Lively shows as Calm with less motion: tell him to look again.
+                  setCompanionMode(readMode());
+                }}
+                options={[["auto", "Match device"], ["less", "Less motion"]]}
+              />
+              <p className={hint}>
+                {access.motion === "less"
+                  ? "Pages change without sliding, nothing loops or bounces, and he stays in the bar (Lively shows as Calm). Changes right away."
+                  : "Follows your computer or phone. Turn on Less motion to keep the app still whatever the device says."}
+              </p>
+            </Row>
+            <Row label="Bubbles" top>
+              <Seg label="How long his bubbles stay" value={access.bubbles} onChange={(bubbles) => saveAccess({ bubbles })} options={[["normal", "Usual"], ["longer", "Longer"], ["longest", "Longest"]]} />
+              <p className={hint}>
+                {access.bubbles === "normal" ? "His tips stay up for 10 seconds." : access.bubbles === "longer" ? "His tips stay up for 20 seconds, and his short lines twice as long." : "His tips stay up for 30 seconds, and his short lines three times as long."} Hovering a tip always holds it.
+              </p>
+            </Row>
           </Group>
 
+
           <Group title="App">
+            <Row label="Setup" guide="settings-setup">
+              <div className="flex flex-wrap items-center gap-2">
+                <Link href={SETUP_PATH} className={smallBtn}>
+                  Set up again
+                </Link>
+                <span className="fs-13 text-[var(--ink-muted)]">Every choice, one page at a time.</span>
+              </div>
+            </Row>
             <Row label="Appearance" top>
               <Seg
                 label="Appearance"
@@ -777,7 +837,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
             <Row label="Export from" top>
               <div className="flex flex-wrap gap-1.5">
                 {["Lightroom Classic", "DaVinci Resolve", "Browser upload"].map((t) => (
-                  <span key={t} className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 px-2.5 py-1 text-[13px] text-stone-700">
+                  <span key={t} className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 px-2.5 py-1 fs-13 text-stone-700">
                     <i className="h-1.5 w-1.5 rounded-full bg-[var(--signal-ok)]" />
                     {t}
                   </span>
@@ -795,7 +855,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
                 <Link href="/learning" className={smallBtn}>
                   Teach me
                 </Link>
-                <span className="text-[13px] text-[var(--ink-muted)]">Samples of your work, habits, and how you sound.</span>
+                <span className="fs-13 text-[var(--ink-muted)]">Samples of your work, habits, and how you sound.</span>
               </div>
             </Row>
             <Row label="My words" top>

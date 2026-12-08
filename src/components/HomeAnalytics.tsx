@@ -109,7 +109,7 @@ export function HomeAnalytics() {
                   : "border-stone-200/80 bg-surface hover:border-stone-300"
               }`}
             >
-              <span className="block font-mono text-[10px] uppercase tracking-[0.06em] text-stone-500">Views</span>
+              <span className="block font-mono fs-10 uppercase tracking-[0.06em] text-stone-500">Views</span>
               <b className="mt-0.5 block font-display text-xl font-bold tabular-nums text-stone-900">
                 {compact(s.totals.views)}
               </b>
@@ -123,7 +123,7 @@ export function HomeAnalytics() {
                   : "border-stone-200/80 bg-surface hover:border-stone-300"
               }`}
             >
-              <span className="block font-mono text-[10px] uppercase tracking-[0.06em] text-stone-500">Engagements</span>
+              <span className="block font-mono fs-10 uppercase tracking-[0.06em] text-stone-500">Engagements</span>
               <b className="mt-0.5 block font-display text-xl font-bold tabular-nums text-stone-900">
                 {compact(s.totals.engagements)}
               </b>
@@ -137,13 +137,13 @@ export function HomeAnalytics() {
                   : "border-stone-200/80 bg-surface hover:border-stone-300"
               }`}
             >
-              <span className="block font-mono text-[10px] uppercase tracking-[0.06em] text-stone-500">Reach</span>
+              <span className="block font-mono fs-10 uppercase tracking-[0.06em] text-stone-500">Reach</span>
               <b className="mt-0.5 block font-display text-xl font-bold tabular-nums text-stone-900">
                 {compact(s.totals.reach)}
               </b>
             </button>
             <div className="rounded-xl border border-stone-200/80 bg-surface px-3 py-2.5">
-              <span className="block font-mono text-[10px] uppercase tracking-[0.06em] text-stone-500">Engagement rate</span>
+              <span className="block font-mono fs-10 uppercase tracking-[0.06em] text-stone-500">Engagement rate</span>
               <b className="mt-0.5 block font-display text-xl font-bold tabular-nums text-stone-900">
                 {s.totals.engagementRate === null ? "–" : `${(s.totals.engagementRate * 100).toFixed(1)}%`}
               </b>
@@ -155,7 +155,7 @@ export function HomeAnalytics() {
               <div className="rounded-xl border border-stone-200/80 bg-surface p-3">
                 <div className="mb-1.5 flex items-center justify-between text-xs text-stone-600">
                   <span className="font-medium capitalize">{metric} over time</span>
-                  <span className="font-mono text-[11px] tabular-nums text-stone-500">
+                  <span className="font-mono fs-11 tabular-nums text-stone-500">
                     {hovered ? `${hovered.label}: ${hovered[metric].toLocaleString()}` : `Last ${days} days`}
                   </span>
                 </div>
@@ -189,7 +189,7 @@ export function HomeAnalytics() {
                     </g>
                   ))}
                 </svg>
-                <div className="mt-1 flex justify-between text-[11px] text-stone-400">
+                <div className="mt-1 flex justify-between fs-11 text-stone-400">
                   <span>{series[0]?.label}</span>
                   <span>
                     {s.totals.likes.toLocaleString()} likes · {s.totals.comments.toLocaleString()} comments ·{" "}
@@ -222,7 +222,7 @@ export function HomeAnalytics() {
                     )}
                     <div className="min-w-0 flex-1">
                       <p className="m-0 truncate text-xs font-semibold text-stone-900">{post.projectName}</p>
-                      <p className="m-0 flex items-center gap-1.5 text-[11px] text-stone-500">
+                      <p className="m-0 flex items-center gap-1.5 fs-11 text-stone-500">
                         <BrandMark brand={post.platform} className="h-3 w-3 shrink-0" />
                         <span>{PLATFORM_NAMES[post.platform]}</span>
                         <span>·</span>
@@ -236,7 +236,7 @@ export function HomeAnalytics() {
                       </p>
                     </div>
                     {post.score >= 1.3 && (
-                      <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700">
+                      <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 font-mono fs-10 font-semibold text-emerald-700">
                         {post.score.toFixed(1)}×
                       </span>
                     )}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { reduceMotion } from "@/lib/access";
 
 /**
  * Keeps something on screen long enough to animate out. While `show` is
@@ -17,7 +18,7 @@ export function usePresence(show: boolean, exitMs: number): { mounted: boolean; 
   // once, so it can never animate out.
   useEffect(() => {
     if (show || !rendered) return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = reduceMotion();
     const timer = setTimeout(() => setRendered(false), still ? 0 : exitMs);
     return () => clearTimeout(timer);
   }, [show, rendered, exitMs]);
@@ -49,7 +50,7 @@ export function useLeavingList<T>(
   }
   useEffect(() => {
     if (!shown.some((entry) => entry.leaving)) return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = reduceMotion();
     const timer = setTimeout(() => setShown((list) => list.filter((entry) => !entry.leaving)), still ? 0 : exitMs);
     return () => clearTimeout(timer);
   }, [shown, exitMs]);

@@ -169,30 +169,30 @@ function Report({ report, results }: { report: MonthlyReport; results: ResultsMo
     <>
       {/* The month in one sentence, then what to know and what to do. */}
       <section className="cc-card !gap-4" aria-labelledby="r-story">
-        <p id="r-story" className="m-0 font-display text-[22px] font-semibold leading-snug tracking-[-0.01em] text-[var(--ink)] sm:text-[26px]">
+        <p id="r-story" className="m-0 font-display fs-22 font-semibold leading-snug tracking-[-0.01em] text-[var(--ink)] sm:fs-26">
           {story.headline}
         </p>
         {story.takeaways.length > 0 && (
           <div className="grid gap-2">
-            <h2 className="!m-0 !text-[15px]">{story.takeaways.length === 1 ? "One thing to know" : `${story.takeaways.length === 2 ? "Two" : "Three"} things to know`}</h2>
+            <h2 className="!m-0 !fs-15">{story.takeaways.length === 1 ? "One thing to know" : `${story.takeaways.length === 2 ? "Two" : "Three"} things to know`}</h2>
             <ol className="m-0 grid list-none gap-3 p-0 md:grid-cols-3">
               {story.takeaways.map((t, i) => (
                 <li key={t.title} className="grid content-start gap-1 rounded-[14px] border border-[var(--line)] p-3">
                   <span className="cc-mono">
                     {i + 1} · {t.title}
                   </span>
-                  <span className="text-[14.5px] leading-snug text-[var(--ink)]">{t.text}</span>
+                  <span className="fs-14.5 leading-snug text-[var(--ink)]">{t.text}</span>
                 </li>
               ))}
             </ol>
           </div>
         )}
         <div className="grid gap-2">
-          <h2 className="!m-0 !text-[15px]">What to do next</h2>
+          <h2 className="!m-0 !fs-15">What to do next</h2>
           <ul className="m-0 grid list-none gap-2 p-0">
             {story.next.map((step) => (
-              <li key={step.text} className="flex items-start gap-2 text-[14.5px] leading-snug text-[var(--ink)]">
-                <span aria-hidden className="mt-[3px] grid h-4 w-4 shrink-0 place-items-center rounded-[4px] bg-[var(--comp)] text-[10px] text-white">
+              <li key={step.text} className="flex items-start gap-2 fs-14.5 leading-snug text-[var(--ink)]">
+                <span aria-hidden className="mt-[3px] grid h-4 w-4 shrink-0 place-items-center rounded-[4px] bg-[var(--comp)] fs-10 text-white">
                   →
                 </span>
                 <span>
@@ -214,7 +214,7 @@ function Report({ report, results }: { report: MonthlyReport; results: ResultsMo
 
       {results && results.published > 0 && <Results results={results} month={report.month} />}
 
-      <h2 className="!mb-0 mt-4 font-display text-[22px]">How your writing went</h2>
+      <h2 className="!mb-0 mt-4 font-display fs-22">How your writing went</h2>
       <p className="m-0 -mt-2 text-sm text-stone-600">
         You approved {approved.total} {approved.total === 1 ? "post" : "posts"} from {report.shoots} {report.shoots === 1 ? "new shoot" : "new shoots"}.{" "}
         {compared(approved.total, report.before.approved)}
@@ -373,7 +373,7 @@ function Results({ results, month }: { results: ResultsMonth; month: string }) {
   const top = Math.max(1, ...posts.map((p) => p.interactions));
   return (
     <>
-      <h2 className="!mb-0 mt-4 flex flex-wrap items-baseline gap-x-3 font-display text-[22px]">
+      <h2 className="!mb-0 mt-4 flex flex-wrap items-baseline gap-x-3 font-display fs-22">
         How your posts did
         <Link href="/results" transitionTypes={FORWARD} className="font-sans text-sm font-semibold text-[var(--ink)] underline underline-offset-2">
           See every number
@@ -393,10 +393,10 @@ function Results({ results, month }: { results: ResultsMonth; month: string }) {
               <img src={photoUrl(best.projectId, best.coverPhotoId)} alt="" className="aspect-square w-full max-w-[140px] rounded-[12px] object-cover" />
             )}
             <div className="grid content-start gap-1.5">
-              <p className="m-0 flex items-center gap-2 text-[13px] text-[var(--ink-muted)]">
+              <p className="m-0 flex items-center gap-2 fs-13 text-[var(--ink-muted)]">
                 <BrandMark brand={best.platform} className="h-4 w-4" /> {PLATFORM_NAMES[best.platform]} · {postDay(best.publishedAt)} · {best.projectName}
               </p>
-              <p className="m-0 text-[15px] leading-snug text-[var(--ink)]">
+              <p className="m-0 fs-15 leading-snug text-[var(--ink)]">
                 <Link href={postHref(best.id)} transitionTypes={FORWARD} className="underline-offset-2 hover:underline">
                   “{best.title || best.projectName}”
                 </Link>
@@ -409,7 +409,7 @@ function Results({ results, month }: { results: ResultsMonth; month: string }) {
                 </p>
               )}
               {best.url && (
-                <a href={best.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] text-[var(--ink-muted)] underline-offset-2 hover:underline">
+                <a href={best.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 fs-13 text-[var(--ink-muted)] underline-offset-2 hover:underline">
                   See it on {PLATFORM_NAMES[best.platform]} <OpenIcon className="h-3.5 w-3.5" />
                 </a>
               )}
@@ -427,7 +427,7 @@ function Results({ results, month }: { results: ResultsMonth; month: string }) {
           <ul className="m-0 grid list-none gap-2 p-0">
             {posts.map((p) => (
               <li key={p.id} className="grid gap-1" title={`${PLATFORM_NAMES[p.platform]}, ${postDay(p.publishedAt)}: ${resultsWords(p.results)}`}>
-                <div className="flex min-w-0 items-center gap-2 text-[13px]">
+                <div className="flex min-w-0 items-center gap-2 fs-13">
                   <BrandMark brand={p.platform} className="h-3.5 w-3.5 shrink-0" />
                   <Link href={postHref(p.id)} transitionTypes={FORWARD} className="min-w-0 truncate text-[var(--ink)] underline-offset-2 hover:underline">
                     {p.title || p.projectName}
@@ -456,14 +456,14 @@ function Results({ results, month }: { results: ResultsMonth; month: string }) {
             <ul className="m-0 grid list-none gap-3 p-0">
               {results.findings.map((f) => (
                 <li key={f.measure} className="grid gap-0.5">
-                  <span className="text-[14.5px] leading-snug text-[var(--ink)]">{f.text}</span>
+                  <span className="fs-14.5 leading-snug text-[var(--ink)]">{f.text}</span>
                   <span className="text-sm text-stone-600">
                     <b className="font-semibold text-[var(--ink)]">Try:</b> {f.advice}
                   </span>
                 </li>
               ))}
             </ul>
-            <p className="m-0 text-[12.5px] text-[var(--ink-muted)]">
+            <p className="m-0 fs-12.5 text-[var(--ink-muted)]">
               From your last {results.basedOn} posts with results (3 months). I only say something when the difference is clear and shows up in at least 3 posts, so a lucky post doesn&apos;t count. I also use this when writing your next posts and when picking Best time.
             </p>
           </>
@@ -486,7 +486,7 @@ function Stat({ metric, label, value, note }: { metric: WritingMetricId; label: 
         {label}
         <ChevronLeftIcon className="h-3.5 w-3.5 shrink-0 rotate-180 transition-transform group-hover:translate-x-0.5" />
       </span>
-      <span className="font-display text-[28px] font-bold leading-none tracking-[-0.03em] text-[var(--ink)]">{value}</span>
+      <span className="font-display fs-28 font-bold leading-none tracking-[-0.03em] text-[var(--ink)]">{value}</span>
       <span className="text-xs text-[var(--ink-muted)]">{note}</span>
     </Link>
   );

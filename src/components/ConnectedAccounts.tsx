@@ -109,10 +109,10 @@ export function ConnectedAccounts() {
 
   return (
     <section id="accounts" aria-labelledby="accounts-title" className="glass scroll-mt-36 rounded-[20px] px-[18px] pb-4 pt-1">
-      <h2 id="accounts-title" className="font-display mb-0.5 mt-3.5 flex items-center gap-2 text-[19px] font-bold leading-[1.1] text-[var(--ink)]">
+      <h2 id="accounts-title" className="font-display mb-0.5 mt-3.5 flex items-center gap-2 fs-19 font-bold leading-[1.1] text-[var(--ink)]">
         Connected accounts {locked && <span className="cc-mono !ml-auto">Studio</span>}
       </h2>
-      <p className="mt-1.5 text-[13.5px] leading-snug text-stone-600">
+      <p className="mt-1.5 fs-13.5 leading-snug text-stone-600">
         Connect your accounts and I&apos;ll post approved posts at the time you pick, draft replies to comments and messages, and learn from how
         each post does. I never post anything you haven&apos;t approved.
       </p>
@@ -135,14 +135,14 @@ export function ConnectedAccounts() {
           onClick={() => setOpen((o) => !o)}
           className="mt-3 flex min-h-11 w-full flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[12px] border border-[var(--line)] bg-[var(--ground)] px-3 py-2 text-left hover:border-[var(--ink-muted)]"
         >
-          <span className="text-[14px] font-semibold text-[var(--ink)]">{open ? "Hide accounts" : "Show accounts"}</span>
+          <span className="fs-14 font-semibold text-[var(--ink)]">{open ? "Hide accounts" : "Show accounts"}</span>
           <span className="flex flex-1 flex-wrap items-center gap-x-3 gap-y-1">
             {accounts
               .filter((a) => a.available || a.connected)
               .map((a) => {
                 const state = !a.connected ? "off" : a.status === "reconnect" ? "attention" : "ok";
                 return (
-                  <span key={a.platform} className="inline-flex items-center gap-1.5 text-[13px] text-[var(--ink-muted)]">
+                  <span key={a.platform} className="inline-flex items-center gap-1.5 fs-13 text-[var(--ink-muted)]">
                     <i
                       aria-hidden
                       className={`h-2 w-2 rounded-full ${state === "ok" ? "bg-[var(--signal-ok)]" : state === "attention" ? "bg-red-600" : "border border-[var(--ink-muted)]"}`}
@@ -165,8 +165,8 @@ export function ConnectedAccounts() {
               <div className="flex flex-wrap items-center gap-2.5">
                 <BrandMark brand={a.platform} className="h-5 w-5 shrink-0" />
                 <span className="min-w-0">
-                  <span className="block text-[14.5px] font-semibold text-[var(--ink)]">{PLATFORM_NAMES[a.platform]}</span>
-                  <span className="block text-[13px] text-[var(--ink-muted)]">
+                  <span className="block fs-14.5 font-semibold text-[var(--ink)]">{PLATFORM_NAMES[a.platform]}</span>
+                  <span className="block fs-13 text-[var(--ink-muted)]">
                     {a.connected
                       ? a.status === "reconnect"
                         ? "Stopped accepting the connection. Connect again."
@@ -193,7 +193,7 @@ export function ConnectedAccounts() {
                   )}
                 </span>
               </div>
-              {CAN[a.platform].note && <p className="m-0 text-[12.5px] leading-snug text-[var(--ink-muted)]">{CAN[a.platform].note}</p>}
+              {CAN[a.platform].note && <p className="m-0 fs-12.5 leading-snug text-[var(--ink-muted)]">{CAN[a.platform].note}</p>}
               {a.platform === "bluesky" && bluesky && !a.connected && (
                 <BlueskyForm
                   onDone={(next) => {
@@ -224,7 +224,7 @@ function BlueskyForm({ onDone, onCancel }: { onDone: (accounts: AccountView[]) =
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const field =
-    "w-full max-w-[280px] rounded-[11px] border-[1.5px] border-[var(--field-edge)] bg-[var(--ground)] px-3 py-[9px] text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--ink)] focus:outline-none sm:text-[15px]";
+    "w-full max-w-[280px] rounded-[11px] border-[1.5px] border-[var(--field-edge)] bg-[var(--ground)] px-3 py-[9px] text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--ink)] focus:outline-none sm:fs-15";
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -243,7 +243,7 @@ function BlueskyForm({ onDone, onCancel }: { onDone: (accounts: AccountView[]) =
 
   return (
     <form onSubmit={(e) => void submit(e)} className="mt-1 grid gap-2 rounded-[14px] border border-[var(--line)] p-3">
-      <p className="m-0 text-[13px] leading-snug text-stone-600">
+      <p className="m-0 fs-13 leading-snug text-stone-600">
         In Bluesky, open Settings, Privacy and security, App passwords, and add one called &ldquo;Creative Companion&rdquo;. Paste it here. It&apos;s
         used once to connect and never stored, and you can remove it in Bluesky any time.
       </p>

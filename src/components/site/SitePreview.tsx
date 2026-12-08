@@ -48,7 +48,7 @@ function Browser({ url, bg, children }: { url: string; bg: string; children: Rea
         <i className="h-2.5 w-2.5 rounded-full bg-stone-300" />
         <i className="h-2.5 w-2.5 rounded-full bg-stone-300" />
         <i className="h-2.5 w-2.5 rounded-full bg-stone-300" />
-        <span className="ml-2 min-w-0 flex-1 truncate rounded-md bg-surface px-2.5 py-1 font-mono text-[11.5px] text-stone-600">{url}</span>
+        <span className="ml-2 min-w-0 flex-1 truncate rounded-md bg-surface px-2.5 py-1 font-mono fs-11.5 text-stone-600">{url}</span>
       </div>
       {children}
     </div>
@@ -70,7 +70,7 @@ export function SitePreview({ title, body, photos, author: creator }: { title: s
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-mono text-[11.5px] uppercase tracking-wide text-stone-600">How it looks on your site</span>
+        <span className="font-mono fs-11.5 uppercase tracking-wide text-stone-600">How it looks on your site</span>
         <Seg<SiteView>
           label="Which page"
           value={view}
@@ -111,7 +111,7 @@ function ConnectCard() {
   return (
     <div className="rounded-xl border border-dashed border-stone-300 p-5 text-center">
       <b className="font-display text-base text-stone-900">Connect your website</b>
-      <p className="mx-auto mt-1 max-w-md text-[13.5px] text-stone-600">I&apos;ll read its name, menu, colors and fonts, so blog posts preview the way they&apos;ll look there.</p>
+      <p className="mx-auto mt-1 max-w-md fs-13.5 text-stone-600">I&apos;ll read its name, menu, colors and fonts, so blog posts preview the way they&apos;ll look there.</p>
       <form
         className="mx-auto mt-3 flex max-w-sm gap-2"
         onSubmit={(e) => {
@@ -133,11 +133,11 @@ function ConnectCard() {
         </button>
       </form>
       {error && (
-        <p role="alert" className="mt-2 text-[13px] text-red-700">
+        <p role="alert" className="mt-2 fs-13 text-red-700">
           {error}
         </p>
       )}
-      <p className="mt-3 text-[13px] text-stone-600">
+      <p className="mt-3 fs-13 text-stone-600">
         Can&apos;t connect it?{" "}
         <button type="button" className={link} onClick={() => saveSite({ view: "shot" })}>
           Upload a screenshot or video
@@ -183,7 +183,7 @@ function ConnectedPage({ title, body, photos, author, url }: { title: string; bo
     <Browser url={url} bg={site.bg}>
       <header className="flex flex-wrap items-center justify-between gap-3 px-5 py-4" style={{ background: bar.bg, borderBottom: `1px solid ${site.mut}33` }}>
         <b style={{ fontFamily: family(site.head), color: bar.fg, fontSize: 18 }}>{site.name}</b>
-        <nav className="flex flex-wrap gap-4 text-[13px]" style={{ fontFamily: family(site.body), color: bar.mut }}>
+        <nav className="flex flex-wrap gap-4 fs-13" style={{ fontFamily: family(site.body), color: bar.mut }}>
           {(site.nav.length ? site.nav : [site.section, "About"]).map((n) => (
             <span key={n} style={n === site.section ? { color: bar.acc, fontWeight: 600 } : undefined}>
               {n}
@@ -192,13 +192,13 @@ function ConnectedPage({ title, body, photos, author, url }: { title: string; bo
         </nav>
       </header>
       <article className="mx-auto max-w-[640px] px-5 py-8">
-        <span className="text-[12px] font-semibold uppercase tracking-[0.12em]" style={{ color: site.acc, fontFamily: family(site.body) }}>
+        <span className="fs-12 font-semibold uppercase tracking-[0.12em]" style={{ color: site.acc, fontFamily: family(site.body) }}>
           {site.section}
         </span>
         <h1 className="mt-2" style={{ ...look.heading, fontSize: 32, margin: "8px 0 6px" }}>
           {title || "Untitled"}
         </h1>
-        <div className="mb-5 text-[13px]" style={{ color: site.mut, fontFamily: family(site.body) }}>
+        <div className="mb-5 fs-13" style={{ color: site.mut, fontFamily: family(site.body) }}>
           By {author} · {today()}
         </div>
         {lead && <BlogMedia photo={lead} className="mb-6 block aspect-[3/2] w-full object-cover" />}
@@ -231,12 +231,12 @@ export function CaptureDrop({ compact = false }: { compact?: boolean }) {
     >
       {!compact && <b className="font-display block text-base text-stone-900">Show me a post on your blog</b>}
       {!compact && (
-        <p className="mx-auto mt-1 max-w-md text-[13.5px] text-stone-600">
+        <p className="mx-auto mt-1 max-w-md fs-13.5 text-stone-600">
           Upload a screenshot, or for long pages a short screen recording of you scrolling a post from top to bottom. I&apos;ll match the header, footer, fonts, sizes, spacing and colors.
         </p>
       )}
       {error && (
-        <p role="alert" className="mx-auto mt-2 max-w-md text-[13px] text-red-700">
+        <p role="alert" className="mx-auto mt-2 max-w-md fs-13 text-red-700">
           {error}
         </p>
       )}
@@ -252,7 +252,7 @@ export function CaptureDrop({ compact = false }: { compact?: boolean }) {
           e.target.value = "";
         }}
       />
-      <p className="mx-auto mt-2 max-w-md text-[12.5px] text-stone-500">
+      <p className="mx-auto mt-2 max-w-md fs-12.5 text-stone-500">
         It stays on this device at full quality. For videos, scroll slowly and steadily, and keep the window the same size. Works with iPhone, Samsung and Pixel screenshots and screen recordings (HEVC or H.264, MOV or MP4).
       </p>
     </label>
@@ -264,11 +264,11 @@ export function ReadingCard() {
   if (!reading) return null;
   return (
     <div className="rounded-xl border border-dashed border-stone-300 p-5 text-center" role="status">
-      <b className="font-display block text-[15px] text-stone-900">{reading.msg}</b>
+      <b className="font-display block fs-15 text-stone-900">{reading.msg}</b>
       <span className="mx-auto mt-3 block h-1.5 max-w-xs overflow-hidden rounded-full bg-stone-200">
         <i className="block h-full rounded-full bg-[var(--comp,#17a398)] transition-[width]" style={{ width: `${Math.round(reading.pct * 100)}%` }} />
       </span>
-      <p className="mt-2 text-[12.5px] text-stone-500">This stays on your device.</p>
+      <p className="mt-2 fs-12.5 text-stone-500">This stays on your device.</p>
     </div>
   );
 }
@@ -288,13 +288,13 @@ function CaptureView({ title, body, photos, author, url }: { title: string; body
         <Seg label="Size" value={zoom} onChange={setZoom} options={[["fit", "Fit"], ["actual", "Actual size"]]} />
       </div>
       {error && (
-        <p role="alert" className="text-[13px] text-red-700">
+        <p role="alert" className="fs-13 text-red-700">
           {error} Your earlier capture is still in use.
         </p>
       )}
       <CapturePage capture={capture} show={show} zoom={zoom} title={title} body={body} photos={photos} author={author} url={url} />
       <FontPicker capture={capture} />
-      <label className={`${link} inline-block cursor-pointer text-[13px]`}>
+      <label className={`${link} inline-block cursor-pointer fs-13`}>
         Use another screenshot or video
         <input
           type="file"
@@ -425,7 +425,7 @@ function Chips({ ranked, current, onPick }: { ranked: FontPick[]; current: strin
           type="button"
           aria-pressed={current === r.f}
           onClick={() => onPick(r)}
-          className={`rounded-full border px-2.5 py-1 text-[13px] transition ${current === r.f ? "border-stone-900 bg-stone-900 text-[var(--ground)]" : "border-stone-200 text-stone-800 hover:bg-stone-100"}`}
+          className={`rounded-full border px-2.5 py-1 fs-13 transition ${current === r.f ? "border-stone-900 bg-stone-900 text-[var(--ground)]" : "border-stone-200 text-stone-800 hover:bg-stone-100"}`}
           style={{ fontFamily: `"${r.f}", serif` }}
         >
           {r.f}
@@ -492,7 +492,7 @@ function AnyFont({ label, onPick }: { label: string; onPick: (f: string) => void
           <option key={n} value={n} />
         ))}
       </datalist>
-      {miss && <p className="mt-1 text-[12.5px] text-red-700">I couldn&apos;t find a Google Font called that.</p>}
+      {miss && <p className="mt-1 fs-12.5 text-red-700">I couldn&apos;t find a Google Font called that.</p>}
     </div>
   );
 }
@@ -506,7 +506,7 @@ function FontPicker({ capture }: { capture: LoadedCapture }) {
   return (
     <div className="grid gap-4 rounded-xl border border-stone-200 p-4 sm:grid-cols-2">
       <div className="min-w-0 space-y-2">
-        <span className="block text-[13px] text-stone-600">
+        <span className="block fs-13 text-stone-600">
           Your headings → <b className="text-stone-900" style={sample(fonts.head, fonts.headItalic)}>{fonts.head ?? "not found"}</b>
           {fonts.headItalic ? " italic" : ""}
         </span>
@@ -520,7 +520,7 @@ function FontPicker({ capture }: { capture: LoadedCapture }) {
         </div>
       </div>
       <div className="min-w-0 space-y-2">
-        <span className="block text-[13px] text-stone-600">
+        <span className="block fs-13 text-stone-600">
           Your body text → <b className="text-stone-900" style={sample(fonts.body, fonts.bodyItalic)}>{fonts.body ?? "not found"}</b>
           {fonts.bodyItalic ? " italic" : ""}
         </span>
@@ -531,14 +531,14 @@ function FontPicker({ capture }: { capture: LoadedCapture }) {
         <Seg label="Body style" value={fonts.bodyItalic ? "1" : "0"} onChange={(v) => setFonts({ bodyItalic: v === "1" })} options={[["0", "Upright"], ["1", "Italic"]]} />
       </div>
       <div className="space-y-2 sm:col-span-2">
-        <p className="text-[13px] leading-snug text-stone-600">
+        <p className="fs-13 leading-snug text-stone-600">
           {M
             ? `Matched letter by letter against all ${M.all.toLocaleString("en-US")} Google Fonts families, closest first. `
             : "I couldn't read enough letters to match your fonts, so pick them here. "}
           {M?.bodyXh != null && M.bodyXh < 11 ? "Your text is small in this capture, so a zoomed-in screenshot or one from your phone will match more closely. " : ""}
           Connecting your site gives the exact fonts.
         </p>
-        <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-stone-600">
+        <div className="flex flex-wrap items-center gap-1.5 fs-12.5 text-stone-600">
           <span>Also matched:</span>
           {[C.bg, C.hc, C.fg, C.acc].map((x, i) => (
             <span key={i} title={x} className="inline-block h-4 w-4 rounded border border-stone-300" style={{ background: x }} />

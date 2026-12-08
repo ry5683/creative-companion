@@ -167,7 +167,7 @@ export function PhotosSection({
                       className="aspect-[4/3] w-full rounded-xs object-cover"
                     />
                     {isVideoItem(photo) && (
-                      <span className="pointer-events-none absolute left-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
+                      <span className="pointer-events-none absolute left-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 fs-10 font-semibold uppercase tracking-wider text-white">
                         Video{photo.durationSeconds ? ` · ${photo.durationSeconds}s` : ""}
                       </span>
                     )}
@@ -795,7 +795,7 @@ function ReviewCard({
     return (
       <div className="grid gap-3">
         <div className="cc-appear cc-actions">
-          <span className="cc-pop mr-auto inline-flex min-h-[46px] items-center gap-2 rounded-[13px] bg-violet-50 px-4 text-[15px] font-semibold text-violet-700">
+          <span className="cc-pop mr-auto inline-flex min-h-[46px] items-center gap-2 rounded-[13px] bg-violet-50 px-4 fs-15 font-semibold text-violet-700">
             <CheckIcon className="h-4 w-4" /> Approved
           </span>
           <Button variant="quiet" disabled={busy} onClick={() => actions.setApproved(kind, false)}>
@@ -1115,7 +1115,7 @@ export function StartCard({
   const photos = project.photos.length;
   return (
     <section className="cc-card !block" aria-labelledby="start-title" data-guide="write-posts">
-      <h2 id="start-title" className="m-0 mb-3 flex items-center gap-3 font-display text-[17px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)]">
+      <h2 id="start-title" className="m-0 mb-3 flex items-center gap-3 font-display fs-17 font-bold leading-tight tracking-[-0.02em] text-[var(--ink)]">
         <span className="grid h-7 w-7 place-items-center rounded-[9px] bg-[var(--raised)] font-mono text-xs font-semibold text-[var(--ink)]" aria-hidden>
           2
         </span>
@@ -1275,14 +1275,14 @@ function TikTokMediaNote({ project, shots }: { project: Project; shots: ReelShot
   const tooLong = items.filter((i) => i.kind === "video").flatMap((i) => mediaProblems("tiktok", [i]));
   if (tooLong.length > 0) {
     return (
-      <p role="alert" className="m-0 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-[13px] text-red-800">
+      <p role="alert" className="m-0 rounded-md border border-red-300 bg-red-50 px-3 py-2 fs-13 text-red-800">
         {tooLong[0]} Pick a shorter clip for that shot.
       </p>
     );
   }
   if (videos === 0) return null;
   return (
-    <p className="m-0 text-[12.5px] leading-snug text-[var(--ink-muted)]">
+    <p className="m-0 fs-12.5 leading-snug text-[var(--ink-muted)]">
       {videos === items.length && videos === 1
         ? "TikTok takes this as one video."
         : "TikTok posts this as one video: pick the photos and clips together in TikTok and it joins them. Its photo posts can't hold videos."}
@@ -1908,7 +1908,7 @@ function TikTokBeats({
             >
               <button
                 type="button"
-                className="self-start rounded-sm pt-0.5 text-left font-mono text-[11px] text-stone-500 hover:text-stone-900"
+                className="self-start rounded-sm pt-0.5 text-left font-mono fs-11 text-stone-500 hover:text-stone-900"
                 aria-label={`Play from beat ${index + 1}, at ${tc(starts[index])}`}
                 onClick={(event) => {
                   event.stopPropagation();
@@ -1925,7 +1925,7 @@ function TikTokBeats({
               )}
               <div className="min-w-0 space-y-0.5">
                 {shot.role && (
-                  <span className="inline-block rounded-sm bg-stone-100 px-1.5 py-px text-[10.5px] font-semibold uppercase tracking-wide text-stone-600">
+                  <span className="inline-block rounded-sm bg-stone-100 px-1.5 py-px fs-10.5 font-semibold uppercase tracking-wide text-stone-600">
                     {ROLE_NAMES[shot.role]}
                   </span>
                 )}
@@ -1938,7 +1938,7 @@ function TikTokBeats({
                   onChange={(event) => setShot(index, { text: event.target.value })}
                 />
                 <label className="block text-xs text-stone-600">
-                  <span className="block text-[10.5px] text-stone-500">Voiceover</span>
+                  <span className="block fs-10.5 text-stone-500">Voiceover</span>
                   <GrowingTextarea
                     className="min-h-0 w-full resize-none! rounded-sm border-0 bg-transparent p-0.5 text-xs text-stone-700 placeholder:text-stone-500 hover:bg-stone-100 focus:bg-surface focus:outline focus:outline-1 focus:outline-stone-300"
                     aria-label={`Voiceover, beat ${index + 1}`}
@@ -1949,7 +1949,7 @@ function TikTokBeats({
                     onChange={(event) => setShot(index, { voiceover: event.target.value })}
                   />
                 </label>
-                <p className="text-[11.5px] text-stone-500">
+                <p className="fs-11.5 text-stone-500">
                   {CAMERA_NAMES[shot.camera ?? "drift"]}
                   {shot.sound ? ` · ${shot.sound}` : ""}
                 </p>
@@ -1989,7 +1989,7 @@ function ReelCover({
           <img src={thumbUrl(project, photoId)} alt="Cover" className="h-full w-full object-cover" />
         )}
         {draft.cover && !oldNote && (
-          <span className="absolute inset-x-1.5 bottom-3 text-center text-[12px] font-extrabold leading-tight text-white [text-shadow:0_1px_3px_rgba(0,0,0,.7)]">
+          <span className="absolute inset-x-1.5 bottom-3 text-center fs-12 font-extrabold leading-tight text-white [text-shadow:0_1px_3px_rgba(0,0,0,.7)]">
             {draft.cover}
           </span>
         )}

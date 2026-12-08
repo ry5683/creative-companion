@@ -140,31 +140,31 @@ export function ReplyInbox() {
     const working = busy === item.key;
     return (
       <li key={item.key} className="grid gap-2 border-t border-[var(--line)] py-3.5 first:border-t-0">
-        <div className="flex flex-wrap items-center gap-2 text-[13.5px]">
+        <div className="flex flex-wrap items-center gap-2 fs-13.5">
           <BrandMark brand={item.platform} className="h-4 w-4" />
           <span className="font-semibold text-[var(--ink)]">{item.from.name}</span>
           {item.from.handle && item.from.handle !== item.from.name && <span className="text-[var(--ink-muted)]">{item.from.handle}</span>}
-          <span className="cc-mono !text-[11px]">{item.kind === "message" ? "Message" : "Comment"}</span>
-          <span className="ml-auto text-[12.5px] text-[var(--ink-muted)]">{ago(item.at, now)}</span>
+          <span className="cc-mono !fs-11">{item.kind === "message" ? "Message" : "Comment"}</span>
+          <span className="ml-auto fs-12.5 text-[var(--ink-muted)]">{ago(item.at, now)}</span>
         </div>
         {item.post?.text && (
-          <p className="m-0 line-clamp-1 text-[12.5px] text-[var(--ink-muted)]">
+          <p className="m-0 line-clamp-1 fs-12.5 text-[var(--ink-muted)]">
             On your post: “{item.post.text}”
           </p>
         )}
-        <blockquote className="m-0 border-l-2 border-[var(--line)] pl-3 text-[14.5px] leading-snug text-[var(--ink)]">{item.text}</blockquote>
-        {item.why && <p className="m-0 text-[12.5px] text-[var(--ink-muted)]">{item.why}</p>}
+        <blockquote className="m-0 border-l-2 border-[var(--line)] pl-3 fs-14.5 leading-snug text-[var(--ink)]">{item.text}</blockquote>
+        {item.why && <p className="m-0 fs-12.5 text-[var(--ink-muted)]">{item.why}</p>}
         {item.status === "sent" ? (
-          <p className="m-0 text-[14px] text-stone-700">
-            <span className="cc-mono !text-[11px]">You replied</span> {item.sent?.text}
+          <p className="m-0 fs-14 text-stone-700">
+            <span className="cc-mono !fs-11">You replied</span> {item.sent?.text}
             {item.sent?.url && (
-              <a href={item.sent.url} target="_blank" rel="noreferrer" className="ml-2 inline-flex items-center gap-1 text-[13px] text-[var(--ink-muted)] underline">
+              <a href={item.sent.url} target="_blank" rel="noreferrer" className="ml-2 inline-flex items-center gap-1 fs-13 text-[var(--ink-muted)] underline">
                 See it <OpenIcon className="h-3.5 w-3.5" />
               </a>
             )}
           </p>
         ) : item.status === "skipped" ? (
-          <div className="flex items-center gap-2 text-[13px] text-[var(--ink-muted)]">
+          <div className="flex items-center gap-2 fs-13 text-[var(--ink-muted)]">
             Put aside.
             <Button variant="quiet" disabled={working} onClick={() => void act(item, { action: "unskip" })}>
               Bring back
@@ -180,10 +180,10 @@ export function ReplyInbox() {
                 maxLength={limit * 2}
                 placeholder={item.category === "spam" ? "Nothing to answer. Skip it, or write a reply if it's real." : "Write your reply"}
                 onChange={(e) => setEdits((all) => ({ ...all, [item.key]: e.target.value }))}
-                className="w-full rounded-[12px] border border-[var(--field-edge)] bg-[var(--input-ground)] px-3 py-2 text-[14.5px] leading-snug text-[var(--ink)]"
+                className="w-full rounded-[12px] border border-[var(--field-edge)] bg-[var(--input-ground)] px-3 py-2 fs-14.5 leading-snug text-[var(--ink)]"
               />
               {length > limit * 0.8 && (
-                <span className={`text-right text-[12px] ${length > limit ? "text-red-700" : "text-[var(--ink-muted)]"}`}>
+                <span className={`text-right fs-12 ${length > limit ? "text-red-700" : "text-[var(--ink-muted)]"}`}>
                   {length} / {limit}
                 </span>
               )}
@@ -196,7 +196,7 @@ export function ReplyInbox() {
                 {working ? "Working…" : "Send"}
               </Button>
             </div>
-              <span className="flex flex-wrap items-center gap-1 text-[12.5px] text-[var(--ink-muted)]">
+              <span className="flex flex-wrap items-center gap-1 fs-12.5 text-[var(--ink-muted)]">
                 <span className="mr-0.5">Rewrite:</span>
                 {REDRAFTS.map((r) => (
                   <button
@@ -204,7 +204,7 @@ export function ReplyInbox() {
                     type="button"
                     disabled={working}
                     onClick={() => void act(item, { action: "redraft", hint: r.hint })}
-                    className="min-h-8 rounded-full border border-[var(--line)] px-2.5 text-[12.5px] text-[var(--ink)] hover:border-[var(--line-strong)] disabled:opacity-50"
+                    className="min-h-8 rounded-full border border-[var(--line)] px-2.5 fs-12.5 text-[var(--ink)] hover:border-[var(--line-strong)] disabled:opacity-50"
                   >
                     {r.label}
                   </button>
@@ -224,7 +224,7 @@ export function ReplyInbox() {
       {header}
       {view && (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="m-0 text-[17px] font-semibold text-[var(--ink)]">{view.headline}</p>
+          <p className="m-0 fs-17 font-semibold text-[var(--ink)]">{view.headline}</p>
           {!nothingConnected && (
             <Button variant="quiet" className="ml-auto" disabled={checking} onClick={() => void load(true)}>
               {checking ? "Checking…" : "Check now"}
@@ -240,7 +240,7 @@ export function ReplyInbox() {
       {!view && !error && <p className="cc-sub">Reading your comments and messages…</p>}
 
       {problems.map((p) => (
-        <p key={p.platform} className="m-0 flex flex-wrap items-center gap-2 text-[13.5px] text-red-700">
+        <p key={p.platform} className="m-0 flex flex-wrap items-center gap-2 fs-13.5 text-red-700">
           <BrandMark brand={p.platform} className="h-4 w-4" />
           {PLATFORM_NAMES[p.platform]} couldn&apos;t be read: {p.problem}{" "}
           <Link href="/settings#accounts" className="underline">
@@ -286,7 +286,7 @@ export function ReplyInbox() {
             <h2 className="!m-0">
               {CATEGORY_NAMES.spam} <span className="cc-mono">{spam.length}</span>
             </h2>
-            <span className="ml-auto text-[13px] text-[var(--ink-muted)]">{showSpam ? "Hide" : "Show"}</span>
+            <span className="ml-auto fs-13 text-[var(--ink-muted)]">{showSpam ? "Hide" : "Show"}</span>
           </button>
           {showSpam && (
             <>
@@ -313,20 +313,20 @@ export function ReplyInbox() {
             <h2 className="!m-0">
               Answered and put aside <span className="cc-mono">{done.length}</span>
             </h2>
-            <span className="ml-auto text-[13px] text-[var(--ink-muted)]">{showDone ? "Hide" : "Show"}</span>
+            <span className="ml-auto fs-13 text-[var(--ink-muted)]">{showDone ? "Hide" : "Show"}</span>
           </button>
           {showDone && <ul className="m-0 list-none p-0">{done.map(card)}</ul>}
         </section>
       )}
 
       {view && view.unsupported.length > 0 && (
-        <p className="m-0 text-[12.5px] text-[var(--ink-muted)]">
+        <p className="m-0 fs-12.5 text-[var(--ink-muted)]">
           {view.unsupported.map((p) => PLATFORM_NAMES[p]).join(" and ")} {view.unsupported.length === 1 ? "doesn't" : "don't"} let apps read comments or
           messages, so answer there in the app itself.
         </p>
       )}
       {view && !nothingConnected && (
-        <p className="m-0 text-[12.5px] text-[var(--ink-muted)]">
+        <p className="m-0 fs-12.5 text-[var(--ink-muted)]">
           Nothing is sent until you press Send. When you change a reply before sending, I remember how you put it and write the next ones closer to that.
         </p>
       )}

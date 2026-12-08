@@ -9,7 +9,7 @@
  * No imports from the settings code, so any of it can call prefsTouched().
  */
 
-export const PREF_KEYS = ["cc-companion", "cc-free-spirit", "cc-theme", "cc-look", "cc-profile", "cc-site", "cc-words", "cc-themes"] as const;
+export const PREF_KEYS = ["cc-companion", "cc-free-spirit", "cc-theme", "cc-look", "cc-profile", "cc-site", "cc-words", "cc-themes", "cc-access", "cc-setup"] as const;
 /** Personal (not just how the app looks): never carried from one account into another. */
 const PERSONAL = ["cc-profile", "cc-site", "cc-words"];
 const AT = "cc-prefs-at";

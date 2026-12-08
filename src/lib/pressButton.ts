@@ -6,6 +6,7 @@
  */
 
 import { pageScroller } from "./pageScroll";
+import { reduceMotion } from "@/lib/access";
 
 const DANGER = /\b(delete|remove|sign out|forget|clear|discard)\b/i;
 
@@ -58,7 +59,7 @@ export function pressButton(spoken: string, root: ParentNode = document, match: 
 
 /** Scrolls the page: a screenful up or down, or to the top or bottom. */
 export function scrollPage(to: "up" | "down" | "top" | "bottom"): void {
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = reduceMotion();
   const behavior: ScrollBehavior = still ? "auto" : "smooth";
   // Inside an open sheet or dialog, scroll that instead of the page behind it.
   const sheet = [...document.querySelectorAll<HTMLElement>("[role=dialog] .overflow-y-auto")].find((el) => el.getClientRects().length > 0);

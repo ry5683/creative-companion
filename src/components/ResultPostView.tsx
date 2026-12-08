@@ -56,16 +56,16 @@ function PostBody({ post, lines, query }: { post: MeasuredPost; lines: PostLine[
           <img src={photoUrl(post.projectId, post.coverPhotoId)} alt="" className="aspect-square w-full max-w-[120px] rounded-[12px] object-cover" />
         )}
         <div className="grid content-start gap-1.5">
-          <p className="m-0 flex items-center gap-2 text-[13px] text-[var(--ink-muted)]">
+          <p className="m-0 flex items-center gap-2 fs-13 text-[var(--ink-muted)]">
             <BrandMark brand={post.platform} className="h-4 w-4" /> {PLATFORM_NAMES[post.platform]} · {postDay(post.publishedAt)} · {post.projectName}
           </p>
-          <h1 className="m-0 font-display text-[22px] font-bold leading-snug tracking-[-0.01em] text-[var(--ink)]">{quoted(title.length > 140 ? `${title.slice(0, 139)}…` : title)}</h1>
+          <h1 className="m-0 font-display fs-22 font-bold leading-snug tracking-[-0.01em] text-[var(--ink)]">{quoted(title.length > 140 ? `${title.slice(0, 139)}…` : title)}</h1>
         </div>
       </header>
 
       <section className="cc-card grid-cols-[minmax(0,1fr)]" aria-labelledby="p-short">
         <h2 id="p-short">How it did</h2>
-        <p className="m-0 text-[16px] leading-snug text-[var(--ink)]">{postVerdict(post, lines)}</p>
+        <p className="m-0 fs-16 leading-snug text-[var(--ink)]">{postVerdict(post, lines)}</p>
         <ul className="m-0 grid list-none gap-x-6 gap-y-1 p-0 sm:grid-cols-2">
           {lines.map((l) => (
             <li key={l.metric}>
@@ -75,26 +75,26 @@ function PostBody({ post, lines, query }: { post: MeasuredPost; lines: PostLine[
                 className="grid min-h-[44px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-[10px] px-2 py-1.5 hover:bg-[var(--raised)]"
               >
                 <span className="grid min-w-0">
-                  <span className="text-[14.5px] font-medium text-[var(--ink)]">{METRICS[l.metric].name}</span>
-                  {l.against && <span className="text-[13px] text-[var(--ink-muted)]">{l.against.charAt(0).toUpperCase() + l.against.slice(1)}</span>}
+                  <span className="fs-14.5 font-medium text-[var(--ink)]">{METRICS[l.metric].name}</span>
+                  {l.against && <span className="fs-13 text-[var(--ink-muted)]">{l.against.charAt(0).toUpperCase() + l.against.slice(1)}</span>}
                 </span>
-                <span className="font-display text-[20px] font-bold tabular-nums text-[var(--ink)]">{shown(l.metric, l.value)}</span>
+                <span className="font-display fs-20 font-bold tabular-nums text-[var(--ink)]">{shown(l.metric, l.value)}</span>
               </Link>
             </li>
           ))}
         </ul>
-        <p className="m-0 text-[12.5px] text-[var(--ink-muted)]">Tap a number to see what it means. {PLATFORM_NAMES[post.platform]} doesn&apos;t share every number with apps, so some may be missing.</p>
+        <p className="m-0 fs-12.5 text-[var(--ink-muted)]">Tap a number to see what it means. {PLATFORM_NAMES[post.platform]} doesn&apos;t share every number with apps, so some may be missing.</p>
       </section>
 
       {traits.length > 0 && (
         <section className="cc-card" aria-labelledby="p-like">
           <h2 id="p-like">What the post was like</h2>
-          <ul className="m-0 grid list-disc gap-1 pl-5 text-[14.5px] text-[var(--ink)]">
+          <ul className="m-0 grid list-disc gap-1 pl-5 fs-14.5 text-[var(--ink)]">
             {traits.map((t) => (
               <li key={t}>{t}</li>
             ))}
           </ul>
-          <p className="m-0 text-[13px] text-[var(--ink-muted)]">I compare these across your posts to find what works for you (shown on Results).</p>
+          <p className="m-0 fs-13 text-[var(--ink-muted)]">I compare these across your posts to find what works for you (shown on Results).</p>
         </section>
       )}
 

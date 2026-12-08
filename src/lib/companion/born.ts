@@ -1,3 +1,5 @@
+import { reduceMotion } from "@/lib/access";
+
 /**
  * The idea-born moment for a change he made: your square and his fly in
  * over what changed, meet, the idea pops between them with a ring, and the
@@ -9,7 +11,7 @@
  */
 export function born(targets: string | Element | (string | Element | null | undefined)[]): void {
   if (typeof document === "undefined") return;
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (reduceMotion()) return;
   const list = (Array.isArray(targets) ? targets : [targets])
     .map((t) => (typeof t === "string" ? document.querySelector(t) : t))
     .filter((el): el is Element => !!el)

@@ -88,7 +88,7 @@ export function Card({
   return (
     <section id={id} data-guide={guide} className="cc-card scroll-mt-24 !block">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="m-0 flex items-center gap-3 font-display text-[17px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)]">
+        <h2 className="m-0 flex items-center gap-3 font-display fs-17 font-bold leading-tight tracking-[-0.02em] text-[var(--ink)]">
           {step !== undefined && (
             <span className="grid h-7 w-7 place-items-center rounded-[9px] bg-[var(--raised)] font-mono text-xs font-semibold text-[var(--ink)]">
               {step}
@@ -179,7 +179,7 @@ export function Seg<T extends string>({
           aria-pressed={value === k}
           disabled={disabled.includes(k)}
           onClick={() => onChange(k)}
-          className={`max-w-[16rem] truncate transition-colors disabled:cursor-not-allowed disabled:text-[var(--ink-muted)] ${small ? "!px-2.5 !py-1.5 !text-[13px]" : ""} ${value === k ? "" : "enabled:hover:bg-stone-100"}`}
+          className={`max-w-[16rem] truncate transition-colors disabled:cursor-not-allowed disabled:text-[var(--ink-muted)] ${small ? "!px-2.5 !py-1.5 !fs-13" : ""} ${value === k ? "" : "enabled:hover:bg-stone-100"}`}
         >
           {text}
         </button>

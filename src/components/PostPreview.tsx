@@ -407,7 +407,7 @@ function PostPreviewBody({
             role="group"
             aria-roledescription="slide"
             aria-label={`${PLATFORM_RULES[current].name} ${view === "post" ? "preview" : "profile"}`}
-            className="mx-auto w-full max-w-[30rem] overflow-hidden rounded-[20px] border border-stone-200 bg-surface text-[15px] leading-snug text-stone-900 shadow-[var(--shadow-float)]"
+            className="mx-auto w-full max-w-[30rem] overflow-hidden rounded-[20px] border border-stone-200 bg-surface fs-15 leading-snug text-stone-900 shadow-[var(--shadow-float)]"
           >
             {view === "post" ? (
               <PlatformPost platform={current} caption={caption} photoIds={shownPhotos} photoSrc={photoSrc} author={author} />
@@ -785,7 +785,7 @@ function ActionBar({ actions }: { actions: [string, ReactNode][] }) {
   return (
     <div className="mx-3 flex justify-around border-t border-stone-200 py-1.5 text-stone-600">
       {actions.map(([label, icon]) => (
-        <span key={label} className="flex items-center gap-1.5 px-1 py-1 text-xs font-semibold sm:text-[13px]">
+        <span key={label} className="flex items-center gap-1.5 px-1 py-1 text-xs font-semibold sm:fs-13">
           {icon}
           {label}
         </span>
@@ -850,7 +850,7 @@ function XPost({ caption, photoIds, photoSrc, author }: PostProps) {
           </p>
           <MoreMenu />
         </div>
-        <div className="text-[15px]">
+        <div className="fs-15">
           <Caption platform="x" text={caption} />
         </div>
         {n > 0 && (
@@ -893,7 +893,7 @@ function ThreadsPost({ caption, photoIds, photoSrc, author }: PostProps) {
           <span className="text-stone-500">now</span>
           <MoreMenu />
         </div>
-        <div className="text-[15px]">
+        <div className="fs-15">
           <Caption platform="threads" text={caption} />
         </div>
         {photoIds.length > 0 && (
@@ -933,7 +933,7 @@ function BlueskyPost({ caption, photoIds, photoSrc, author }: PostProps) {
           </p>
           <MoreMenu />
         </div>
-        <div className="text-[15px]">
+        <div className="fs-15">
           <Caption platform="bluesky" text={caption} />
         </div>
         {n > 0 && (

@@ -14,6 +14,7 @@ import { HowYouSound, PostSamples, useBrandVoice } from "./BrandVoicePanel";
 import { TeachVoice } from "./TeachVoice";
 import { VoicePicker } from "./VoicePicker";
 import type { ToneView } from "@/lib/tones";
+import { reduceMotion } from "@/lib/access";
 
 /**
  * The Teach me page, the one place to show the companion how you write:
@@ -157,7 +158,7 @@ function HabitRow({
             )}
           </div>
           {preference.evidence.length > 0 && (
-            <details className="text-[13px] text-[var(--ink-muted)]">
+            <details className="fs-13 text-[var(--ink-muted)]">
               <summary className="cursor-pointer">Where this came from</summary>
               <ul className="mt-1 grid gap-1">
                 {preference.evidence.map((e, index) => (
@@ -310,7 +311,7 @@ export function TeachMe() {
     const id = window.location.hash.slice(1);
     const card = id ? document.getElementById(id) : null;
     if (!card) return;
-    card.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    card.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
     card.setAttribute("data-flash", "");
     const done = setTimeout(() => card.removeAttribute("data-flash"), 1600);
     return () => clearTimeout(done);
@@ -420,7 +421,7 @@ export function TeachMe() {
         <section id="samples" className="cc-card col-span-full scroll-mt-24" aria-labelledby="vh-samples">
           <h2 id="vh-samples" className="!justify-between">
             Your samples
-            <span className="cc-mono !text-[11px]">{sampleCount}</span>
+            <span className="cc-mono !fs-11">{sampleCount}</span>
           </h2>
           <p className="cc-hint m-0">Anything that shows how you write. I learn your style from these, never the facts in them.</p>
           <div className="grid gap-5 min-[761px]:grid-cols-2">
@@ -445,7 +446,7 @@ export function TeachMe() {
         <section id="habits" className="cc-card scroll-mt-24" aria-labelledby="vh-habits">
           <h2 id="vh-habits" className="!justify-between">
             Habits I follow
-            <span className="cc-mono !text-[11px]">{data.preferences.filter((p) => p.status === "active").length}</span>
+            <span className="cc-mono !fs-11">{data.preferences.filter((p) => p.status === "active").length}</span>
           </h2>
           {habits.length === 0 ? (
             <p className="cc-hint m-0">
@@ -585,7 +586,7 @@ function FeedbackStats({ metrics }: { metrics: CreatorMetrics }) {
   const t = metrics.totals;
   return (
     <details className="cc-card">
-      <summary className="flex min-h-11 cursor-pointer items-center font-display text-[17px] font-bold text-[var(--ink)] sm:min-h-0">
+      <summary className="flex min-h-11 cursor-pointer items-center font-display fs-17 font-bold text-[var(--ink)] sm:min-h-0">
         How your feedback is adding up
       </summary>
       <div className="mt-3">

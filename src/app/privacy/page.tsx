@@ -11,8 +11,8 @@ import { PageMotion } from "@/components/PageMotion";
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-8">
-      <h2 className="font-display text-[19px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)]">{title}</h2>
-      <div className="mt-2 space-y-2 text-[15px] leading-relaxed text-[var(--ink)]">{children}</div>
+      <h2 className="font-display fs-19 font-bold leading-tight tracking-[-0.02em] text-[var(--ink)]">{title}</h2>
+      <div className="mt-2 space-y-2 fs-15 leading-relaxed text-[var(--ink)]">{children}</div>
     </section>
   );
 }

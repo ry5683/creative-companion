@@ -107,7 +107,7 @@ export function SchedulePost({
         <p className="m-0 flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
           <CalendarIcon /> {title} <span className="cc-mono !ml-auto">Studio</span>
         </p>
-        <p className="m-0 text-[13px] text-stone-600">
+        <p className="m-0 fs-13 text-stone-600">
           {remind
             ? "Pick a time, and when it comes you get a notification with the post ready to share."
             : "Pick a time and it goes out on its own, to every account you connect."}
@@ -180,13 +180,13 @@ export function SchedulePost({
     <div data-guide="schedule-post" className="grid gap-3 rounded-[14px] border border-[var(--line)] p-3">
       <p className="m-0 flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
         <CalendarIcon /> {title}
-        <Link href="/calendar" className="ml-auto text-[13px] font-medium text-[var(--ink-muted)] underline-offset-2 hover:underline">
+        <Link href="/calendar" className="ml-auto fs-13 font-medium text-[var(--ink-muted)] underline-offset-2 hover:underline">
           Calendar
         </Link>
       </p>
 
       {mine.length > 0 && (
-        <ul className="m-0 grid list-none gap-1 p-0 text-[13px]">
+        <ul className="m-0 grid list-none gap-1 p-0 fs-13">
           {mine.map((p) => (
             <li key={p.id} className="flex items-center gap-2">
               <ChannelMark channel={p.platform} className="h-3.5 w-3.5" />
@@ -205,7 +205,7 @@ export function SchedulePost({
 
       {connected.length === 0 ? (
         remind ? (
-          <p className="m-0 text-[13px] text-stone-600">
+          <p className="m-0 fs-13 text-stone-600">
             Pick the platforms you post to in{" "}
             <Link href="/settings" className="underline">
               Settings
@@ -213,7 +213,7 @@ export function SchedulePost({
             and I&apos;ll remind you to post this at the time you pick.
           </p>
         ) : (
-        <p className="m-0 text-[13px] text-stone-600">
+        <p className="m-0 fs-13 text-stone-600">
           Connect your accounts in{" "}
           <Link href="/settings#accounts" className="underline">
             Settings
@@ -232,7 +232,7 @@ export function SchedulePost({
                   type="button"
                   aria-pressed={on}
                   onClick={() => setPicked(on ? chosen.filter((x) => x !== p) : connected.filter((x) => x === p || chosen.includes(x)))}
-                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] ${on ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--ground)]" : "border-[var(--line)] text-[var(--ink)]"}`}
+                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 fs-13 ${on ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--ground)]" : "border-[var(--line)] text-[var(--ink)]"}`}
                 >
                   <BrandMark brand={p} className="h-3.5 w-3.5" />
                   {PLATFORM_NAMES[p]}
@@ -260,7 +260,7 @@ export function SchedulePost({
                   setMode(id);
                   if (id === "pick" && !when) setWhen(toLocalInput(best));
                 }}
-                className={`min-h-9 rounded-full border px-3 text-[13px] ${mode === id ? "border-[var(--ink)] shadow-[inset_0_0_0_1px_var(--ink)]" : "border-[var(--line)]"}`}
+                className={`min-h-9 rounded-full border px-3 fs-13 ${mode === id ? "border-[var(--ink)] shadow-[inset_0_0_0_1px_var(--ink)]" : "border-[var(--line)]"}`}
               >
                 {label}
               </button>
@@ -272,34 +272,34 @@ export function SchedulePost({
                 min={toLocalInput(new Date())}
                 onChange={(e) => setWhen(e.target.value)}
                 aria-label="Day and time to post"
-                className="min-h-9 rounded-[10px] border border-[var(--field-edge)] bg-[var(--ground)] px-2 text-[14px] text-[var(--ink)]"
+                className="min-h-9 rounded-[10px] border border-[var(--field-edge)] bg-[var(--ground)] px-2 fs-14 text-[var(--ink)]"
               />
             )}
           </div>
           {mode !== "now" && !remind && (
-            <label className="flex items-start gap-2 text-[13.5px] text-stone-700">
+            <label className="flex items-start gap-2 fs-13.5 text-stone-700">
               <input type="checkbox" className="mt-1" checked={askFirst} onChange={(e) => setAskFirst(e.target.checked)} />
               <span>Ask me first. When it&apos;s time, you get a notification and an email with a preview, and it goes out once you press Post it.</span>
             </label>
           )}
           {mode === "best" && (
-            <p className="m-0 text-[12.5px] text-[var(--ink-muted)]">
+            <p className="m-0 fs-12.5 text-[var(--ink-muted)]">
               {learnedHours?.length ? "Picked from how your own posts have done." : "A usual good hour for these platforms. Once your posts have results, it picks from yours."}
             </p>
           )}
-          {videoBlock && <p className="m-0 text-[13px] text-amber-800">{videoBlock}</p>}
+          {videoBlock && <p className="m-0 fs-13 text-amber-800">{videoBlock}</p>}
           {problems.map(([p, why]) => (
-            <p key={p} className="m-0 text-[13px] text-amber-800">
+            <p key={p} className="m-0 fs-13 text-amber-800">
               {PLATFORM_NAMES[p]}: {why}
             </p>
           ))}
           {error && (
-            <p role="alert" className="m-0 text-[13px] text-red-700">
+            <p role="alert" className="m-0 fs-13 text-red-700">
               {error}
             </p>
           )}
           {done && (
-            <p role="status" className="m-0 text-[13px] text-emerald-800">
+            <p role="status" className="m-0 fs-13 text-emerald-800">
               {done}{" "}
               <Link href="/calendar" className="underline">
                 See the calendar

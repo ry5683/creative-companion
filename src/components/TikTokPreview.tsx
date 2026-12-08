@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { beatStarts, cameraAt } from "@/lib/beats";
 import type { ReelShot } from "@/lib/types";
 import { VideoNotice, usePlayableVideo, type PreviewMediaMeta } from "./PlayableVideo";
+import { reduceMotion } from "@/lib/access";
 
 /** A jump asked for by the script: to `at` seconds; a new `key` each time. */
 export type TikTokJump = { at: number; key: number };
@@ -47,7 +48,7 @@ export function TikTokPreview({
   const total = shots.reduce((sum, s) => sum + s.seconds, 0) || 1;
   const [beat, setBeat] = useState(0);
   // Reduced motion: it starts paused. (Only shown once the shoot has loaded in the browser.)
-  const [playing, setPlaying] = useState(() => typeof window === "undefined" || !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [playing, setPlaying] = useState(() => typeof window === "undefined" || !reduceMotion());
   const [held, setHeld] = useState(false);
   /** Videos start muted so browser autoplay works smoothly; the Sound button unmutes them. */
   const [muted, setMuted] = useState(true);
@@ -98,7 +99,7 @@ export function TikTokPreview({
   useEffect(() => {
     let frame = 0;
     let last = performance.now();
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduce = reduceMotion();
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -235,11 +236,11 @@ export function TikTokPreview({
         {onScreen && (
           <p
             key={`t${beat}`}
-            className="cc-rise pointer-events-none absolute inset-x-4 top-[24%] text-center text-[17px] font-bold leading-snug text-white"
+            className="cc-rise pointer-events-none absolute inset-x-4 top-[24%] text-center fs-17 font-bold leading-snug text-white"
           >
             <span className="box-decoration-clone rounded-md bg-black/55 px-1.5 py-0.5">{onScreen}</span>
             {under && (
-              <span className="mt-1.5 block text-[14px] font-semibold">
+              <span className="mt-1.5 block fs-14 font-semibold">
                 <span className="box-decoration-clone rounded-md bg-black/55 px-1.5 py-0.5">{under}</span>
               </span>
             )}
@@ -248,21 +249,21 @@ export function TikTokPreview({
         {captions && shot.voiceover && (
           <p
             key={`v${beat}`}
-            className="cc-rise pointer-events-none absolute inset-x-6 bottom-[30%] text-center text-[13px] font-semibold leading-snug text-white [text-shadow:0_1px_4px_rgb(0_0_0/0.9)]"
+            className="cc-rise pointer-events-none absolute inset-x-6 bottom-[30%] text-center fs-13 font-semibold leading-snug text-white [text-shadow:0_1px_4px_rgb(0_0_0/0.9)]"
           >
             {shot.voiceover}
           </p>
         )}
         {/* The right-hand rail and caption, like the app. */}
-        <div className="pointer-events-none absolute bottom-24 right-2 flex flex-col items-center gap-3 text-[10px] font-semibold text-white" aria-hidden>
+        <div className="pointer-events-none absolute bottom-24 right-2 flex flex-col items-center gap-3 fs-10 font-semibold text-white" aria-hidden>
           <span className="h-8 w-8 rounded-full border-2 border-white bg-[var(--you)]" />
           <RailIcon d="M12 21s-7.5-4.6-9.6-9.2C1 8.6 3 5 6.5 5c2.1 0 3.5 1.2 5.5 3.2C14 6.2 15.4 5 17.5 5 21 5 23 8.6 21.6 11.8 19.5 16.4 12 21 12 21z" label="2.4K" />
           <RailIcon d="M12 3C6.5 3 2 6.8 2 11.5c0 2.6 1.4 4.9 3.6 6.5L5 21.5l4.1-2.2c.9.2 1.9.3 2.9.3 5.5 0 10-3.8 10-8.5S17.5 3 12 3z" label="86" />
           <RailIcon d="M6 2.5h12a1 1 0 0 1 1 1V22l-7-4.5L5 22V3.5a1 1 0 0 1 1-1z" label="312" />
           <RailIcon d="M13 4v4.5C6 9.5 3.5 14 3 20c2.2-3.3 5.1-4.9 10-5v4.5L21.5 12z" label="Share" />
         </div>
-        <div className="pointer-events-none absolute inset-x-3 bottom-3 space-y-0.5 pr-12 text-[11.5px] leading-snug text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.7)]">
-          <b className="block text-[12.5px]">@{handle}</b>
+        <div className="pointer-events-none absolute inset-x-3 bottom-3 space-y-0.5 pr-12 fs-11.5 leading-snug text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.7)]">
+          <b className="block fs-12.5">@{handle}</b>
           <span className="line-clamp-2">{caption}</span>
           {music && <span className="block truncate opacity-90">♪ {music}</span>}
         </div>

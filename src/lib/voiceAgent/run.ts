@@ -2,6 +2,7 @@ import { api, jsonRequest } from "../client";
 import { spotlight } from "../companion/tips";
 import { RISKY, isNo, isYes, type Plan, type Step } from "./plan";
 import { byRef, snapshot } from "./snapshot";
+import { reduceMotion } from "@/lib/access";
 
 /**
  * Carries out what you asked for, the way you'd do it by hand: each control
@@ -23,7 +24,7 @@ export interface Hands {
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const still = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const still = () => typeof matchMedia !== "undefined" && reduceMotion();
 
 /** A plan waiting on your yes, with what's left of it. */
 let pending: { text: string; steps: Step[]; plan: Plan; label: string; after: string[]; hops: number } | null = null;

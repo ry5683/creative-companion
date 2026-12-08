@@ -8,7 +8,7 @@ import { forgetCapture, useCapture, useSite } from "@/lib/site/store";
 import { CaptureDrop, ReadingCard } from "./SitePreview";
 
 const smallBtn = "inline-flex min-h-10 cursor-pointer items-center rounded-[10px] border border-stone-200 px-3 text-sm font-medium text-stone-800 hover:bg-stone-100 sm:min-h-8";
-const hint = "mt-1.5 text-[13.5px] leading-snug text-stone-600";
+const hint = "mt-1.5 fs-13.5 leading-snug text-stone-600";
 
 /**
  * Settings, Website: connect the photographer's site, or keep a capture of
@@ -68,12 +68,12 @@ export function WebsiteRow() {
         </form>
       )}
       {error && (
-        <p role="alert" className="text-[13px] text-red-700">
+        <p role="alert" className="fs-13 text-red-700">
           {error}
         </p>
       )}
       {capture && captureError && !reading && (
-        <p role="alert" className="text-[13px] text-red-700">
+        <p role="alert" className="fs-13 text-red-700">
           {captureError} Your earlier capture is still in use.
         </p>
       )}

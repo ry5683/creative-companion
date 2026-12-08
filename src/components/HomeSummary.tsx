@@ -17,6 +17,7 @@ import { HomeAnalytics } from "./HomeAnalytics";
 import { ShootCommands } from "./ProjectList";
 import type { ShootGroups } from "@/lib/shootGroups";
 import { buttonClass } from "./ui";
+import { reduceMotion } from "@/lib/access";
 
 /**
  * The top of Home: a greeting with the way in (the first shoot waiting),
@@ -143,7 +144,7 @@ export function HomeSummary() {
                   : "You're all caught up. New shoots show up here when you export from Lightroom or Resolve."}
           </p>
           {readyPosts && readyPosts.waiting > 0 && (
-            <p className="-mt-2 mb-[18px] text-[14.5px]">
+            <p className="-mt-2 mb-[18px] fs-14.5">
               <Link
                 href={readyPosts.waiting === 1 && readyPosts.first ? `/calendar?ready=${readyPosts.first}#ready` : "/calendar#ready"}
                 transitionTypes={FORWARD}
@@ -155,7 +156,7 @@ export function HomeSummary() {
             </p>
           )}
           {replies && replies.waiting > 0 && (
-            <p className="-mt-2 mb-[18px] text-[14.5px]">
+            <p className="-mt-2 mb-[18px] fs-14.5">
               <Link href="/replies" transitionTypes={FORWARD} className="font-semibold text-[var(--ink)] underline underline-offset-2">
                 {replies.leads > 0
                   ? `${replies.leads === 1 ? "1 person is" : `${replies.leads} people are`} asking to book or buy`
@@ -229,7 +230,7 @@ export function HomeSummary() {
                   const list = document.getElementById("waiting");
                   if (!list) return;
                   event.preventDefault();
-                  list.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+                  list.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
                   history.replaceState(null, "", "#waiting");
                 }}
               >
@@ -359,7 +360,7 @@ function YourShoots({ projects }: { projects: ProjectSummary[] | null }) {
             <li key={g.id}>
               <Link href={`/shoots#group-${g.id}`} transitionTypes={FORWARD} className="cc-chip-link">
                 {g.name}
-                <span className="cc-mono !text-[11px]">{countOf(g.id)}</span>
+                <span className="cc-mono !fs-11">{countOf(g.id)}</span>
               </Link>
             </li>
           ))}
