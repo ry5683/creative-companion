@@ -1,8 +1,8 @@
 import { waitUntilReady } from "./meta";
 import type { Incoming } from "../inbox";
 import type { PostResults } from "../results";
-import { after, call, credentials, defined, expiresIn, expiresWithin, field, form, insightValues, isoTime, need } from "./http";
-import type { Connection, OutgoingPost, Published, SocialProvider, Tokens } from "./types";
+import { after, call, credentials, defined, earlierPost, expiresIn, expiresWithin, field, form, insightValues, isoTime, need } from "./http";
+import type { Connection, EarlierPost, OutgoingPost, Published, SocialProvider, Tokens } from "./types";
 
 /**
  * Threads, through Meta's Threads API. Sign-ins last 60 days and are
@@ -118,5 +118,12 @@ export const threads: SocialProvider = {
     const m = insightValues(body);
     const shared = m.reposts === undefined && m.quotes === undefined && m.shares === undefined ? undefined : (m.reposts ?? 0) + (m.quotes ?? 0) + (m.shares ?? 0);
     return defined({ views: m.views, likes: m.likes, comments: m.replies, shares: shared });
+  },
+
+  async fetchEarlierPosts({ tokens }: Connection, limit: number): Promise<EarlierPost[]> {
+    const { body } = await call(NAME, api("me/threads", { fields: "id,text,permalink,timestamp", limit: String(limit), access_token: tokens.access }));
+    return ((body as { data?: Record<string, unknown>[] } | null)?.data ?? [])
+      .map((p) => earlierPost(p.id, p.text, p.permalink, p.timestamp))
+      .filter((p): p is EarlierPost => p !== null);
   },
 };

@@ -3,6 +3,7 @@ import { creatorOf } from "./creators";
 import { badRequest } from "./errors";
 import { getLearning, updateLearning } from "./learning";
 import { getProject, updateProject } from "./store";
+import { voiceConfidence } from "./voiceConfidence";
 import type { CreatorLearning, DraftKind, Preference, Project, SaidSample, TalkNotes, ToneId, ToneState } from "./types";
 
 /**
@@ -88,6 +89,8 @@ export const toneById = (id: unknown): Tone | undefined => TONES.find((t) => t.i
 
 /** Offers a shoot gets at most. */
 const PER_SHOOT = 2;
+/** Once he knows your voice (lib/voiceConfidence), one offer a shoot is enough. */
+const PER_SHOOT_ONCE_KNOWN = 1;
 /** Shoots of yes before a tone settles. */
 const SETTLE = 3;
 /** Not nows in a row before it's not for you. */
@@ -175,8 +178,13 @@ export interface ToneOffer {
   why?: string;
 }
 
-/** Offers he could make on this shoot now, best first, without remembering them. */
-export function pickTones(learning: CreatorLearning, project: Project): ToneOffer[] {
+/**
+ * Offers he could make on this shoot now, best first, without remembering
+ * them. Once he knows the person's voice (`asks` false, lib/voiceConfidence),
+ * he makes one a shoot instead of two: each offer needs an answer, and he
+ * asks less as he learns.
+ */
+export function pickTones(learning: CreatorLearning, project: Project, { asks = true }: { asks?: boolean } = {}): ToneOffer[] {
   const clock = shootClock(learning);
   const open = OFFERED_ON.filter((k) => project[k] && !project[k]!.approved);
   const here = TONES.flatMap((tone) =>
@@ -186,7 +194,7 @@ export function pickTones(learning: CreatorLearning, project: Project): ToneOffe
   const offers: ToneOffer[] = here
     .filter((o) => !o.answer && open.includes(o.kind) && !learning.tones?.[o.tone.id]?.off)
     .map((o) => offer(o.tone, o.kind));
-  let room = PER_SHOOT - here.length;
+  let room = (asks ? PER_SHOOT : PER_SHOOT_ONCE_KNOWN) - here.length;
   if (room <= 0) return offers;
 
   const candidates: { tone: Tone; kind: DraftKind; score: number; why?: string }[] = [];
@@ -230,8 +238,9 @@ function offer(tone: Tone, kind: DraftKind, why?: string): ToneOffer {
 /** The offers for a shoot, remembered as made (so a reload shows the same ones). */
 export async function offerTones(projectId: string): Promise<ToneOffer[]> {
   const project = await getProject(projectId);
+  const { asks } = await voiceConfidence(creatorOf(project));
   return updateLearning(creatorOf(project), (learning) => {
-    const offers = pickTones(learning, project);
+    const offers = pickTones(learning, project, { asks });
     learning.tones = learning.tones ?? {};
     for (const o of offers) {
       const s = (learning.tones[o.tone] = learning.tones[o.tone] ?? blank());

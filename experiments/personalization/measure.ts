@@ -150,7 +150,7 @@ export async function runJourney(fixture: FictionalCreator, writer: AIProvider =
 }
 
 /** The style part of the prompt for one kind of draft on a shoot, exactly as the app sends it. */
-async function promptFor(projectId: string, kind: "carousel" | "blog"): Promise<string> {
+export async function promptFor(projectId: string, kind: "carousel" | "blog"): Promise<string> {
   const seen: AIRequest[] = [];
   const mock = new MockProvider();
   const recording: AIProvider = {

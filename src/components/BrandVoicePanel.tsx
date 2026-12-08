@@ -361,7 +361,11 @@ export function HowYouSound({ brand }: { brand: BrandVoiceState }) {
     <>
       <p className="cc-why m-0" data-voice-status={voice.approved ? "on" : "off"}>
         <i aria-hidden />
-        {voice.approved ? "New drafts are written this way." : "Not in use yet. Check it, then turn it on."}
+        {voice.approved
+          ? voice.fromPosts
+            ? "Written from your published posts, and new drafts are written this way. Change anything that's off."
+            : "New drafts are written this way."
+          : "Not in use yet. Check it, then turn it on."}
         {voice.provider === "mock" && (
           <span className="ml-2">
             <Badge tone="neutral">Placeholder writer</Badge>

@@ -3,6 +3,7 @@ import path from "node:path";
 import { it } from "vitest";
 import { getProvider } from "@/lib/ai/provider";
 import { CREATORS } from "./creators";
+import { scoreExamples } from "./examples";
 import { measureJourneys, meaningMatcher, scorePairs, scoreScopes } from "./measure";
 import { report } from "./report";
 import { measured, measureVoices, type CallLog } from "./voice";
@@ -31,9 +32,12 @@ it("runs the personalization study", async () => {
   const scopes = await scoreScopes();
   const heldOut = await scoreScopes(undefined, "held-out");
   const { runs, scores } = await measureJourneys(CREATORS);
+  const examples = await scoreExamples(runs);
+  // The same captions written twice: from the profile alone, then with examples of their own writing.
   const voices = base.name === "mock" ? null : await measureVoices(runs, provider);
+  const withExamples = base.name === "mock" ? null : await measureVoices(runs, provider, { examples: true });
 
-  const text = report({ provider: base.name, pairs, meaning, scopes, heldOut, journeys: scores, voices, calls });
+  const text = report({ provider: base.name, pairs, meaning, scopes, heldOut, journeys: scores, examples, voices, withExamples, calls });
   await writeFile(path.join(folder, "report.md"), text);
   console.log(`\n${text}\nSaved to ${path.join(folder, "report.md")}\n`);
 });

@@ -1,7 +1,7 @@
 import type { Incoming } from "../inbox";
 import type { PostResults } from "../results";
-import { after, bearer, call, count, defined, isoTime, json, photoBytes } from "./http";
-import { PlatformError, type Connection, type OutgoingPost, type Published, type SocialProvider, type Tokens } from "./types";
+import { after, bearer, call, count, defined, earlierPost, isoTime, json, photoBytes } from "./http";
+import { PlatformError, type Connection, type OutgoingPost, type Published, type SocialProvider, type Tokens, type EarlierPost } from "./types";
 
 /**
  * Bluesky, with an app password: the person makes one in Bluesky
@@ -185,5 +185,19 @@ export const bluesky: SocialProvider = {
       comments: count(post.replyCount),
       shares: reposts === undefined && quotes === undefined ? undefined : (reposts ?? 0) + (quotes ?? 0),
     });
+  },
+
+  async fetchEarlierPosts({ account }: Connection, limit: number): Promise<EarlierPost[]> {
+    // Public posts: read from the public view, without the sign-in. Reposts and replies are left out.
+    const params = new URLSearchParams({ actor: account.id, limit: String(Math.min(limit, 100)), filter: "posts_no_replies" });
+    const { body } = await call(NAME, `${APPVIEW}/xrpc/app.bsky.feed.getAuthorFeed?${params}`);
+    const handle = account.handle?.replace(/^@/, "") ?? account.id;
+    type Item = { reason?: unknown; post?: { uri?: string; record?: { text?: unknown; createdAt?: unknown }; likeCount?: unknown; replyCount?: unknown } };
+    return ((body as { feed?: Item[] } | null)?.feed ?? [])
+      .filter((item) => !item.reason && item.post?.uri)
+      .map(({ post }) =>
+        earlierPost(post!.uri, post!.record?.text, `https://bsky.app/profile/${handle}/post/${post!.uri!.split("/").pop()}`, post!.record?.createdAt, post!.likeCount, post!.replyCount),
+      )
+      .filter((p): p is EarlierPost => p !== null);
   },
 };

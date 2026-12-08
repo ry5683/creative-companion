@@ -1,8 +1,8 @@
 import { GRAPH_VERSION } from "./meta";
 import type { Incoming } from "../inbox";
 import type { PostResults } from "../results";
-import { after, call, count, credentials, defined, field, form, isoTime, json, need } from "./http";
-import { PlatformError, type Connection, type OutgoingPost, type Published, type SocialProvider } from "./types";
+import { after, call, count, credentials, defined, earlierPost, field, form, isoTime, json, need } from "./http";
+import { PlatformError, type Connection, type OutgoingPost, type Published, type SocialProvider, type EarlierPost } from "./types";
 
 /**
  * A Facebook Page, through Facebook Login. Meta only lets apps post to
@@ -146,5 +146,20 @@ export const facebook: SocialProvider = {
     );
     const b = (body ?? {}) as { reactions?: { summary?: { total_count?: unknown } }; comments?: { summary?: { total_count?: unknown } }; shares?: { count?: unknown } };
     return defined({ likes: count(b.reactions?.summary?.total_count), comments: count(b.comments?.summary?.total_count), shares: count(b.shares?.count) ?? 0 });
+  },
+
+  async fetchEarlierPosts({ account, tokens }: Connection, limit: number): Promise<EarlierPost[]> {
+    const { body } = await call(
+      NAME,
+      graph(`${account.id}/posts`, {
+        fields: "id,message,permalink_url,created_time,reactions.summary(total_count),comments.summary(total_count)",
+        limit: String(limit),
+        access_token: tokens.access,
+      }),
+    );
+    type Row = Record<string, unknown> & { reactions?: { summary?: { total_count?: unknown } }; comments?: { summary?: { total_count?: unknown } } };
+    return ((body as { data?: Row[] } | null)?.data ?? [])
+      .map((p) => earlierPost(p.id, p.message, p.permalink_url, p.created_time, p.reactions?.summary?.total_count, p.comments?.summary?.total_count))
+      .filter((p): p is EarlierPost => p !== null);
   },
 };

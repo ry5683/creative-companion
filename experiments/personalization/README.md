@@ -27,7 +27,9 @@ shoots are never touched.
 
 Without an AI key only the mechanics run (free, a second or two). With
 `ANTHROPIC_API_KEY` in `.env.local`, the voice check also runs with the
-real model: about 12 calls, with tokens and seconds for each in the report.
+real model: about 20 calls, with tokens and seconds for each in the report.
+The voice check writes each caption twice, from the profile alone and then
+with examples of the creator's own writing, so the two can be compared.
 
 The mechanics also run in `npm test` (`tests/personalization-eval.test.ts`),
 which checks that nothing leaks between creators or between shoots.
@@ -43,6 +45,7 @@ which checks that nothing leaks between creators or between shoots.
 | Cross-project learning | Preferences meant for all writing must reach the blog on the last shoot; shoot-only instructions must not reach other shoots. |
 | Unnecessary questions | A fact confirmed on shoot 1 at the same venue must be visible to the question asked on shoot 4. |
 | User data isolation | No creator's preferences may appear in another creator's prompts. |
+| Examples of their own writing | Each creator's samples stand in for posts read from their accounts and site: examples must reach the caption and blog requests, only the creator's own, with no names or years left (`examples.ts`). |
 | Brand voice accuracy (real model) | The last caption is checked for each creator's rules (emojis, lowercase, banned words), and a blind reader picks which creator wrote it from their samples. |
 | Cost and latency (real model) | Tokens and seconds for every call, by kind. |
 

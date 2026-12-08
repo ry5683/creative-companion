@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { requireFeature } from "../billing/plan";
 import { AppError, badRequest } from "../errors";
+import { DEFAULT_CREATOR_ID } from "../creators";
 import { getStorage, isHosted } from "../storage";
 import { getProject, outgoingPhotoKey } from "../store";
 import type { Project } from "../types";
@@ -163,7 +164,11 @@ async function saveConnection(platform: Platform, { account, tokens }: Connectio
 }
 
 export async function disconnect(platformValue: unknown): Promise<AccountView[]> {
-  await publishStore().removeAccount(readPlatform(platformValue));
+  const platform = readPlatform(platformValue);
+  await publishStore().removeAccount(platform);
+  // The posts read from it to learn the person's voice go with it.
+  const { forgetPastWork } = await import("../pastWork");
+  await forgetPastWork(DEFAULT_CREATOR_ID, platform);
   return accountViews();
 }
 

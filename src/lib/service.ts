@@ -5,6 +5,7 @@ import { AppError, badRequest } from "./errors";
 import { getProvider, type AIImage, type AIProvider } from "./ai/provider";
 import { activeProfile, buildVoiceSection } from "./brandVoice";
 import { whoseAccountSection } from "./clientVoices";
+import { buildExamplesSection, examplesFor } from "./examples";
 import { DEFAULT_CREATOR_ID, creatorOf } from "./creators";
 import { resultsPromptSection } from "./social/results";
 import { confirmUsedLessons } from "./editLessons";
@@ -284,7 +285,8 @@ export async function requestDraft(
 
 /**
  * How to write for this shoot's creator: whose account it goes on, their
- * brand voice, what they've said and what was learned. Without an approved
+ * brand voice, examples of their own writing, what they've said and what
+ * was learned. Without an approved
  * profile or anything learned, it is empty and the request reads exactly as
  * it did before. `voice` overrides the saved profile (null: none).
  */
@@ -299,7 +301,9 @@ export async function writingStyle(
   const learning = await getLearning(creatorId);
   const preferences = applicablePreferences(learning, project, kind);
   const learned = buildLearningSection(preferences, localInstructions(project, kind));
-  const style = [await whoseAccountSection(creatorId), voiceSection, buildSaidSection(learning), learned].filter(Boolean).join("\n\n");
+  // A few real examples of their own writing (lib/examples.ts): showing the voice, not only describing it.
+  const examples = buildExamplesSection(await examplesFor(project, kind));
+  const style = [await whoseAccountSection(creatorId), voiceSection, examples, buildSaidSection(learning), learned].filter(Boolean).join("\n\n");
   return { style, voiceSection, preferences };
 }
 

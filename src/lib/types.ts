@@ -434,6 +434,8 @@ export interface BrandVoice {
   approved: boolean;
   generatedAt: string | null;
   provider: string | null;
+  /** The profile was written from the person's own published posts and put to use without asking (lib/pastWork.ts). */
+  fromPosts?: boolean;
 }
 
 /** One draft of a shoot, for lists: to check (written, not approved), to write (asked for, not written yet), or approved. */

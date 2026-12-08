@@ -9,8 +9,10 @@ import type { BrandVoice, DraftKind, FormatVoice, VoiceProfile, VoiceSample } fr
  * The studio's brand voice: a few samples of its published writing and a
  * short, editable description of how it writes.
  *
- * The description guides style only. Samples are never sent with a draft
- * request, and nothing here is ever treated as a fact about a shoot.
+ * The description guides style only, and nothing here is ever treated as
+ * a fact about a shoot. The samples themselves are not sent with a draft
+ * request; a few examples of the person's own writing are, picked and with
+ * names taken out by lib/examples.ts (scrubSpecifics, below).
  */
 
 export const MIN_SAMPLES = 2;
@@ -147,12 +149,31 @@ export function applyBrandVoicePatch(patch: BrandVoicePatch, creatorId: string =
       if (!voice.profile) throw badRequest("There is no profile to edit yet. Create one from your samples first.");
       const next = toProfile(patch.profile);
       // Editing withdraws approval, the same as editing an approved draft.
-      if (JSON.stringify(next) !== JSON.stringify(voice.profile)) voice.approved = false;
+      if (JSON.stringify(next) !== JSON.stringify(voice.profile)) {
+        voice.approved = false;
+        delete voice.fromPosts;
+      }
       voice.profile = next;
     }
     if (typeof patch.approved === "boolean") {
       if (patch.approved && !voice.profile) throw badRequest("There is no profile to approve yet.");
       voice.approved = patch.approved;
+    }
+  });
+}
+
+/**
+ * For past work (lib/pastWork.ts): sets the samples a profile is written
+ * from, or (`approve`) puts the profile just written from the person's own
+ * published posts to use without asking, marked so Teach me can say where
+ * it came from. Editing it on Teach me works as for any profile.
+ */
+export function setVoiceFromPosts(creatorId: string, samples: VoiceSample[] | null, options: { approve?: boolean } = {}): Promise<BrandVoice> {
+  return updateBrandVoice(creatorId, (voice) => {
+    if (samples) voice.samples = samples.slice(0, MAX_SAMPLES).map((sample) => ({ ...sample, text: sample.text.slice(0, MAX_SAMPLE_CHARS) }));
+    if (options.approve && voice.profile) {
+      voice.approved = true;
+      voice.fromPosts = true;
     }
   });
 }
@@ -165,6 +186,7 @@ export function deleteProfile(creatorId: string = DEFAULT_CREATOR_ID): Promise<B
     voice.approved = false;
     voice.generatedAt = null;
     voice.provider = null;
+    delete voice.fromPosts;
   });
 }
 
@@ -283,6 +305,30 @@ function specifics(samples: VoiceSample[]): Specific[] {
  */
 export function sampleSpecifics(samples: VoiceSample[]): string[] {
   return specifics(samples).map((item) => item.term);
+}
+
+/** Only the specifics that are surely names or years (seen capitalised mid-sentence, or four digits): what scrubSpecifics takes out. */
+export function sampleNames(samples: VoiceSample[]): string[] {
+  return specifics(samples)
+    .filter((item) => item.strong)
+    .map((item) => item.term);
+}
+
+/**
+ * A piece of someone's earlier writing with the specifics of that shoot
+ * taken out, so it can be shown to the writer as an example of their voice
+ * without carrying facts over: names seen mid-sentence become [name], years
+ * become [year], @handles become @[account] and links are dropped.
+ * Words seen only at the start of a sentence stay, since most are ordinary.
+ */
+export function scrubSpecifics(text: string): string {
+  let out = text.replace(/https?:\/\/\S+/g, "").replace(/@[A-Za-z0-9_.]{2,}/g, "@[account]");
+  for (const { term, strong } of specifics([{ id: "", kind: "caption", text: out }])) {
+    if (!strong) continue;
+    const replacement = /^\d{4}$/.test(term) ? "[year]" : "[name]";
+    out = out.replace(new RegExp(`(?<![A-Za-zÀ-ÿ0-9\\[])${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(['’]s)?(?![A-Za-zÀ-ÿ0-9])`, "g"), (_, owner = "") => replacement + owner);
+  }
+  return out.replace(/[ \t]{2,}/g, " ").trim();
 }
 
 /**

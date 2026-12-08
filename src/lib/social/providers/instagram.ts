@@ -1,8 +1,8 @@
 import { GRAPH_VERSION, waitUntilReady } from "./meta";
 import type { Incoming } from "../inbox";
 import type { PostResults } from "../results";
-import { after, call, count, credentials, defined, expiresIn, expiresWithin, field, form, insightValues, isoTime, json, need } from "./http";
-import { PlatformError, type Connection, type OutgoingPost, type Published, type SocialProvider, type Tokens } from "./types";
+import { after, call, count, credentials, defined, earlierPost, expiresIn, expiresWithin, field, form, insightValues, isoTime, json, need } from "./http";
+import { PlatformError, type Connection, type OutgoingPost, type Published, type SocialProvider, type Tokens, type EarlierPost } from "./types";
 
 /**
  * Instagram, through "Instagram API with Instagram Login": the person signs
@@ -189,5 +189,15 @@ export const instagram: SocialProvider = {
       const b = (body ?? {}) as Record<string, unknown>;
       return defined({ likes: count(b.like_count), comments: count(b.comments_count) });
     }
+  },
+
+  async fetchEarlierPosts({ account, tokens }: Connection, limit: number): Promise<EarlierPost[]> {
+    const { body } = await call(
+      NAME,
+      graph(`${account.id}/media`, { fields: "id,caption,permalink,timestamp,like_count,comments_count", limit: String(limit), access_token: tokens.access }),
+    );
+    return ((body as { data?: Record<string, unknown>[] } | null)?.data ?? [])
+      .map((m) => earlierPost(m.id, m.caption, m.permalink, m.timestamp, m.like_count, m.comments_count))
+      .filter((p): p is EarlierPost => p !== null);
   },
 };

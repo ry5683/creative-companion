@@ -16,6 +16,8 @@ import { TeachVoice } from "./TeachVoice";
 import { VoicePicker } from "./VoicePicker";
 import type { ToneView } from "@/lib/tones";
 import { reduceMotion } from "@/lib/access";
+import type { VoiceConfidence } from "@/lib/voiceConfidence";
+import type { PastSource } from "@/lib/pastWork";
 
 /**
  * The Teach me page, the one place to show the companion how you write:
@@ -33,6 +35,8 @@ interface Reply {
   events: FeedbackEvent[];
   /** Only for the founder; testers get null. */
   metrics: CreatorMetrics | null;
+  /** How well he knows this voice, in a sentence, and what it was learned from. */
+  confidence: VoiceConfidence;
 }
 
 const TARGET_LABEL: Record<PreferenceTarget, string> = {
@@ -365,8 +369,8 @@ export function TeachMe() {
           </p>
         ) : (
           <p className="cc-sub">
-            Show {name === "Your companion" ? "me" : name} how you write: paste posts you&apos;re proud of, or just talk. It only changes
-            the words, never how hard {name === "Your companion" ? "I work" : "he works"}. Everything here is yours to change.
+            What {name === "Your companion" ? "I've" : `${name} has`} learned about how you write, from what you already do: the drafts you
+            approve, the changes you make and the posts you&apos;ve published. Nothing here needs doing. Change anything that&apos;s off.
           </p>
         )}
         <VoicePicker current={creatorId} />
@@ -377,7 +381,13 @@ export function TeachMe() {
             {brand.saveState === "saving" ? "Saving…" : "Not saved"}
           </span>
         )}
-        <TeachVoice creatorId={creatorId} label="Talk to me" variant="primary" size="lg" onTaught={() => void load()} />
+        <TeachVoice
+          creatorId={creatorId}
+          label="Talk to me"
+          variant={data?.confidence.level === "new" ? "primary" : "secondary"}
+          size="lg"
+          onTaught={() => void load()}
+        />
       </span>
     </div>
   );
@@ -420,6 +430,7 @@ export function TeachMe() {
       {head}
       {alert}
       <div className="cc-hgrid">
+        <KnowsYouCard confidence={data.confidence} own={creatorId === "studio"} onForgot={() => void load()} onError={setError} />
         <section id="samples" className="cc-card col-span-full scroll-mt-24" aria-labelledby="vh-samples">
           <h2 id="vh-samples" className="!justify-between">
             Your samples
@@ -443,7 +454,10 @@ export function TeachMe() {
         </section>
         <section id="talk" className="cc-card scroll-mt-24" aria-labelledby="vh-talk">
           <h2 id="vh-talk">How you talk</h2>
-          <TalkToMe key={creatorId} creatorId={creatorId} where="teach" onAnswered={() => void load()} />
+          {/* Once he knows your voice, the questions wait behind a button: there's no need to answer them. */}
+          <TalkWhenWanted asked={data.confidence.level !== "knows"}>
+            <TalkToMe key={creatorId} creatorId={creatorId} where="teach" onAnswered={() => void load()} />
+          </TalkWhenWanted>
         </section>
         <section className="cc-card" aria-labelledby="vh-sound">
           <h2 id="vh-sound">How you sound</h2>
@@ -474,7 +488,7 @@ export function TeachMe() {
           <AddHabit creatorId={creatorId} onAdded={load} />
         </section>
         {voice && voice.tones.length > 0 && <ToneCard tones={voice.tones} onSet={setTone} />}
-        <section className="cc-card" aria-labelledby="vh-lately">
+        <section id="lately" className="cc-card scroll-mt-24" aria-labelledby="vh-lately">
           <h2 id="vh-lately">Lately</h2>
           {log.length === 0 ? (
             <p className="cc-hint m-0">Nothing yet. What you approve and ask for on each shoot shows up here.</p>
@@ -491,6 +505,82 @@ export function TeachMe() {
         </section>
       </div>
       {data.metrics && <FeedbackStats metrics={data.metrics} />}
+    </div>
+  );
+}
+
+const SOURCE_NAMES: Record<PastSource, string> = {
+  instagram: "Instagram",
+  facebook: "Facebook",
+  threads: "Threads",
+  x: "X",
+  linkedin: "LinkedIn",
+  bluesky: "Bluesky",
+  blog: "Your blog",
+};
+
+/**
+ * The top of Teach me: how well he knows your voice, in one sentence, and
+ * the posts he read from your accounts and site (each can be forgotten).
+ */
+function KnowsYouCard({
+  confidence,
+  own,
+  onForgot,
+  onError,
+}: {
+  confidence: VoiceConfidence;
+  own: boolean;
+  onForgot: () => void;
+  onError: (message: string) => void;
+}) {
+  const sources = (Object.entries(confidence.pastPosts) as [PastSource, number][]).filter(([, n]) => n > 0);
+  const [forgetting, setForgetting] = useState<PastSource | null>(null);
+  async function forget(source: PastSource) {
+    setForgetting(source);
+    try {
+      await api(`/api/creators/studio/past-work?source=${source}`, { method: "DELETE" });
+      onForgot();
+    } catch (cause) {
+      onError((cause as Error).message);
+    } finally {
+      setForgetting(null);
+    }
+  }
+  return (
+    <section id="knows" className="cc-card col-span-full scroll-mt-24" aria-labelledby="vh-knows">
+      <h2 id="vh-knows">{confidence.level === "knows" ? "I know your voice" : "How I'm learning"}</h2>
+      <p key={confidence.line} className="cc-appear m-0">
+        {confidence.line}
+      </p>
+      {own && sources.length > 0 && (
+        <ul className="cc-rise m-0 grid list-none gap-1 p-0">
+          {sources.map(([source, n]) => (
+            <li key={source} className="flex flex-wrap items-center justify-between gap-2 fs-14">
+              <span>
+                {SOURCE_NAMES[source]}: read {n} {n === 1 ? "post" : "posts"} to learn your style, never the facts in them.
+              </span>
+              <Button variant="quiet" disabled={forgetting !== null} onClick={() => void forget(source)}>
+                {forgetting === source ? "Forgetting…" : "Forget these"}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Talk to me's questions: shown while he's still learning, behind a button once he knows your voice. */
+function TalkWhenWanted({ asked, children }: { asked: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  if (asked || open) return <div className={open ? "cc-appear" : undefined}>{children}</div>;
+  return (
+    <div className="grid gap-2">
+      <p className="cc-hint m-0">I&apos;ve got your voice from your drafts and posts, so there&apos;s no need. If you&apos;d like to anyway, a few questions out loud help.</p>
+      <div>
+        <Button onClick={() => setOpen(true)}>Answer a few questions</Button>
+      </div>
     </div>
   );
 }

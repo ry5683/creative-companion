@@ -1,3 +1,4 @@
+import type { ExampleScore } from "./examples";
 import type { JourneyScore, PairScore, ScopeScore } from "./measure";
 import type { CallLog, VoiceScore } from "./voice";
 
@@ -15,10 +16,14 @@ export function report(input: {
   scopes: ScopeScore;
   heldOut: ScopeScore;
   journeys: JourneyScore[];
+  /** Examples of their own writing in the requests (mechanics). */
+  examples: ExampleScore[];
+  /** Captions from the profile alone, and with examples too (real model), or null with the placeholder writer. */
   voices: VoiceScore[] | null;
+  withExamples: VoiceScore[] | null;
   calls: CallLog[];
 }): string {
-  const { pairs, meaning, scopes, heldOut, journeys, voices, calls } = input;
+  const { pairs, meaning, scopes, heldOut, journeys, examples, voices, withExamples, calls } = input;
   const both = (f: (p: PairScore) => { hit: number; of: number }) =>
     `${pct(f(pairs).hit, f(pairs).of)} | ${meaning ? pct(f(meaning).hit, f(meaning).of) : "needs an AI key"}`;
   const sum = (f: (j: JourneyScore) => number) => journeys.reduce((n, j) => n + f(j), 0);
@@ -62,15 +67,37 @@ export function report(input: {
     ),
     "",
   ];
+  lines.push(
+    "## Examples of their own writing (from their posts)",
+    "",
+    "| Creator | Shown with the caption | Shown with the blog post | From another creator | Names or years left |",
+    "| --- | --- | --- | --- | --- |",
+    ...examples.map((e) => `| ${e.creator} | ${e.shown.carousel} | ${e.shown.blog} | ${e.fromOthers} | ${list(e.namesLeft)} |`),
+    "",
+  );
   if (voices) {
+    const failures = (v: VoiceScore[]) => v.reduce((n, x) => n + x.ruleFailures.length, 0);
+    const recognized = (v: VoiceScore[]) => v.filter((x) => x.recognized).length;
     lines.push(
       "## Voice (real model)",
       "",
-      "| Creator | Recognized blind | Rule failures |",
-      "| --- | --- | --- |",
-      ...voices.map((v) => `| ${v.creator} | ${v.recognized ? "yes" : "no"} | ${list(v.ruleFailures)} |`),
+      "| Creator | Recognized blind | Rule failures | With examples: recognized | With examples: rule failures |",
+      "| --- | --- | --- | --- | --- |",
+      ...voices.map((v, i) => {
+        const w = withExamples?.[i];
+        return `| ${v.creator} | ${v.recognized ? "yes" : "no"} | ${list(v.ruleFailures)} | ${w ? (w.recognized ? "yes" : "no") : "–"} | ${w ? list(w.ruleFailures) : "–"} |`;
+      }),
+      ...(withExamples
+        ? [`| All | ${recognized(voices)}/${voices.length} | ${failures(voices)} | ${recognized(withExamples)}/${withExamples.length} | ${failures(withExamples)} |`]
+        : []),
       "",
-      ...voices.flatMap((v) => [`**${v.creator}**`, "", "> " + v.caption.replace(/\n/g, "\n> "), ""]),
+      ...voices.flatMap((v, i) => [
+        `**${v.creator}**`,
+        "",
+        "> " + v.caption.replace(/\n/g, "\n> "),
+        "",
+        ...(withExamples?.[i] ? ["With examples:", "", "> " + withExamples[i].caption.replace(/\n/g, "\n> "), ""] : []),
+      ]),
     );
   }
   const real = calls.filter((c) => c.inputTokens + c.outputTokens > 0);

@@ -36,6 +36,13 @@ const MOCK_INCOMING: Record<"instagram" | "facebook", { kind: "comment" | "messa
 /** Posts the stand-in "made", for tests. */
 export const mockPosted: { platform: Platform; text: string; photos: number }[] = [];
 
+const MOCK_EARLIER = [
+  "the fog sat on the hill all morning. we waited. then the light came through right as they turned around. some days you just get lucky.",
+  "small wedding, twelve people, one long table under the oaks. nobody looked at their phone once. that's the whole review.",
+  "a quiet one from last weekend. her grandmother's veil, his brother's terrible jokes, and the softest golden hour we've had all year.",
+  "two families, one very muddy field, and a dog who absolutely did not want to be in the photos. he's in all of them.",
+];
+
 function mock(platform: Platform): SocialProvider {
   return {
     platform,
@@ -64,6 +71,11 @@ function mock(platform: Platform): SocialProvider {
         ...(m.kind === "comment" ? { post } : {}),
         replyTo: m.kind === "comment" ? { comment: `${platform}-demo-${i + 1}` } : { recipient: `fan-${i}` },
       }));
+    },
+    async fetchEarlierPosts() {
+      // A few made-up earlier captions, to try learning from past posts.
+      const day = 86_400_000;
+      return MOCK_EARLIER.map((text, i) => ({ id: `${platform}-earlier-${i + 1}`, text, url: null, at: new Date(Date.now() - (i + 1) * 9 * day).toISOString(), reactions: 40 + ((i * 37) % 90) }));
     },
     async sendReply(_connection, item, text) {
       mockReplies.push({ platform, to: item.id, text });

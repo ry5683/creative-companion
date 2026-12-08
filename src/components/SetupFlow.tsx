@@ -48,7 +48,10 @@ const TITLES: Record<Step, { title: string; sub: string }> = {
   colors: { title: "Our colors", sub: "Your square and mine. The app's buttons and highlights follow them." },
   look: { title: "How the app looks", sub: "Light, dark, or the look of the editor you work in." },
   easy: { title: "Make it easy on you", sub: "Bigger words, reading aloud, less motion, more time to read." },
-  voice: { title: "Last one: how you talk", sub: "Answer a few questions out loud, about your work and about anything else. I'll learn how you naturally talk and write your posts that way. Typing works too." },
+  voice: {
+    title: "Last one: how you talk",
+    sub: "Answer two questions out loud, about your work or anything else, and I'll write your posts the way you naturally talk. Typing works too. Or skip it: I also learn from the drafts you approve and change.",
+  },
 };
 
 const MODE_HINT: Record<CompanionMode, string> = {
