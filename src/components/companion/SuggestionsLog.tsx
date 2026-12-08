@@ -195,7 +195,7 @@ export function SuggestionsLog({
   // On the body: a moving section above would otherwise hold a fixed box inside it.
   return createPortal(
     <div
-      className={`fixed inset-0 z-[70] flex items-end justify-center p-4 sm:items-center ${leaving ? "pointer-events-none" : ""}`}
+      className={`fixed inset-0 bottom-[var(--cc-below-screen)] z-[70] flex items-end justify-center p-4 sm:items-center ${leaving ? "pointer-events-none" : ""}`}
       role={leaving ? undefined : "dialog"}
       aria-modal={leaving ? undefined : true}
       aria-labelledby="sg-title"

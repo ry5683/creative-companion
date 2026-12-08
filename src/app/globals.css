@@ -447,6 +447,35 @@ body::before {
 :root {
   --cc-dock-h: 96px;
 }
+
+/*
+ * Where "the bottom of the screen" really is.
+ *
+ * position: fixed; bottom: 0 sits at the bottom of the layout viewport. In
+ * the installed iPhone app (Home Screen), iOS 26 and 27 can size that as the
+ * whole screen while drawing the page below the status bar, which pushed the
+ * voice bar ~60px off the glass, under where you can tap. 100svh/100dvh still
+ * give the height you can see, so the difference is how far to lift things.
+ * --cc-view-gap covers the other case, iOS leaving the view panned after the
+ * keyboard closes; lib/screenBottom.ts measures it.
+ *
+ * Anything pinned to the bottom uses bottom: var(--cc-below-screen), never
+ * bottom: 0. The percentage is read where it's used, so it means the height
+ * that bottom is measured from. tests/bar-on-screen.test.ts guards this.
+ */
+:root {
+  --cc-view-gap: 0px;
+  --cc-seen-h: 100%;
+  --cc-below-screen: max(var(--cc-view-gap), calc(100% - var(--cc-seen-h)));
+}
+@media (display-mode: standalone) {
+  :root {
+    --cc-seen-h: min(100svh, 100dvh);
+  }
+}
+.cc-voice-dock {
+  bottom: var(--cc-below-screen);
+}
 main {
   min-height: calc(100dvh - 4rem - var(--cc-dock-h));
 }
@@ -1164,6 +1193,16 @@ html {
   html {
     height: 100%;
     overflow: hidden;
+  }
+  /* Installed app: the page ends where the screen does (see --cc-seen-h). */
+  @media (display-mode: standalone) {
+    html {
+      height: min(100%, var(--cc-seen-h));
+    }
+    /* body is the scroller; it fills html and no more (min-h-dvh would undo that). */
+    body {
+      min-height: 0;
+    }
   }
   body {
     position: relative;
@@ -4070,7 +4109,7 @@ html[data-touring="semi"] .cc-spot {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: var(--cc-below-screen);
   padding: 0 12px calc(16px + env(safe-area-inset-bottom));
   border-radius: 18px 18px 0 0;
   background: var(--surface-color);
