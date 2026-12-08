@@ -3878,6 +3878,41 @@ html[data-touring="semi"] .cc-spot {
   cursor: pointer;
   padding: 8px 0;
 }
+.cc-sglink:disabled {
+  color: var(--ink-muted);
+  text-decoration: none;
+  cursor: default;
+}
+/* Paste beside Sign in, under the code box; they stack on a narrow phone. */
+.cc-sgrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+.cc-sgrow > .cc-b {
+  flex: 1 1 auto;
+  min-height: 48px;
+  margin-top: 0;
+}
+.cc-sgrow > .cc-b-go {
+  flex: 1 1 200px;
+  width: auto;
+}
+/* The code on the "Copy the code" page (app/sign-in/code): big, one word, selected whole by a tap. */
+.cc-sgcode {
+  margin: 6px 0 0;
+  padding: 14px 16px;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font: 600 calc(30px * var(--ts, 1)) / 1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 4px;
+  text-align: center;
+  white-space: nowrap;
+  user-select: all;
+  -webkit-user-select: all;
+}
 .cc-sgfoot {
   font-size: calc(12.5px * var(--ts, 1));
   color: var(--ink-muted);
