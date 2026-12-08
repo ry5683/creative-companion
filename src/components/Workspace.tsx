@@ -623,6 +623,17 @@ export function Workspace() {
     url.searchParams.delete("write");
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
   }, []);
+  // Your shoots links straight to one post (?post=carousel|blog|reel): open its tab, once.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const post = url.searchParams.get("post");
+    if (post !== "carousel" && post !== "blog" && post !== "reel") return;
+    // Read once on arrival: the address isn't known while rendering on the server.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTab(post);
+    url.searchParams.delete("post");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, []);
   const canAutoWrite =
     !!project &&
     !project.carousel &&
@@ -947,16 +958,13 @@ export function Workspace() {
         {/* On phones the name takes the whole width and the progress goes under it, so neither is squeezed. */}
         <header className="flex flex-wrap items-end justify-between gap-3.5">
           <div className="min-w-0 flex-1 basis-full sm:basis-0">
-            <Link href="/#waiting" transitionTypes={BACK} className="cc-back">
-              ← Home
-            </Link>
             {/* The name below is a text box you can edit, so the page's heading is kept for screen readers. */}
             <h1 className="sr-only">{project.name}</h1>
             <label className="block">
               <span className="sr-only">Shoot name</span>
               <ShootNameField
                 fieldRef={nameInput}
-                className="cc-h !mb-1 !mt-1.5 w-full rounded-[10px] border border-transparent bg-transparent hover:border-stone-200 focus:border-stone-900 focus:outline-none"
+                className="cc-h !mb-1 w-full rounded-[10px] border border-transparent bg-transparent hover:border-stone-200 focus:border-stone-900 focus:outline-none"
                 value={project.name}
                 onChange={(name) => {
                   if (name.trim()) {

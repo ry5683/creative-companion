@@ -8,7 +8,7 @@ import { VoiceCommands } from "./VoiceContext";
 import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
 import { ViewTransition, startTransition, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, jsonRequest } from "@/lib/client";
-import type { Creator, ProjectSummary } from "@/lib/types";
+import type { Creator, DraftState, ProjectSummary } from "@/lib/types";
 import type { ShootGroups } from "@/lib/shootGroups";
 import { PhotoStackIcon, PlusIcon } from "./icons";
 import { StatusDot } from "./sections";
@@ -256,7 +256,7 @@ export function ProjectList() {
 
       <div className="grid gap-4">
         {shown && shown.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="grid justify-items-start gap-3">
             <p className="cc-hint m-0 max-w-[34rem]">
               {groups.groups.length === 0
                 ? "Sort your shoots into groups, like Weddings or Portraits, so your work isn't one long list."
@@ -296,7 +296,7 @@ export function ProjectList() {
               <ViewTransition key={project.id} enter="cc-item" exit="cc-item" default="none">
                 <li className="cc-loaded cc-panel flex flex-wrap items-center gap-1 rounded-[18px] p-2">
                   <ShootLink project={project} />
-                  <span className="flex shrink-0 items-center gap-1 max-[560px]:w-full max-[560px]:justify-end">
+                  <span className="flex shrink-0 items-center gap-1 max-[560px]:w-full max-[560px]:pl-[68px]">
                     <select
                       aria-label={`Group for ${project.name}`}
                       className="cc-group-pick"
@@ -319,6 +319,7 @@ export function ProjectList() {
                       Delete
                     </Button>
                   </span>
+                  <ShootPosts project={project} />
                 </li>
               </ViewTransition>
             )}
@@ -489,6 +490,31 @@ export function ShootCommands({ projects }: { projects: ProjectSummary[] | null 
   );
 }
 
+const POST_NAME: Record<DraftState["kind"], string> = { carousel: "Social post", blog: "Blog post", reel: "TikTok" };
+const POST_STATE: Record<DraftState["state"], string> = { approved: "Approved", check: "Ready to check", write: "Not written yet" };
+
+/**
+ * The posts inside a shoot, listed under it: Group, then Shoot, then its
+ * posts. Each opens the shoot at that post.
+ */
+function ShootPosts({ project }: { project: ProjectSummary }) {
+  const drafts = project.drafts ?? [];
+  if (drafts.length === 0) return null;
+  return (
+    <ul className="cc-shoot-posts" aria-label={`Posts in ${project.name}`}>
+      {drafts.map((d) => (
+        <li key={d.kind}>
+          <Link href={`/projects/${project.id}?post=${d.kind}`} transitionTypes={FORWARD} data-state={d.state}>
+            <i aria-hidden />
+            {POST_NAME[d.kind]}
+            <span>{POST_STATE[d.state]}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The Group menu's last choice: makes a group and moves the shoot into it. */
 const NEW_GROUP = "__new__";
 
@@ -569,7 +595,7 @@ function GroupedShoots({
               )}
               {renaming?.id === group.id ? (
                 <form
-                  className="flex flex-wrap items-center justify-end gap-2"
+                  className="flex flex-wrap items-center gap-2"
                   onSubmit={(event) => {
                     event.preventDefault();
                     const name = renaming.name.trim();
@@ -594,7 +620,7 @@ function GroupedShoots({
                   </Button>
                 </form>
               ) : (
-              <span className="flex flex-wrap justify-end gap-1">
+              <span className="flex flex-wrap gap-1">
                 <button type="button" className="cc-b cc-b-ghost cc-b-sm" onClick={() => setRenaming({ id: group.id, name: group.name })}>
                   Rename
                 </button>
@@ -657,7 +683,7 @@ function NewGroupForm({
         onChange={(event) => setName(event.target.value)}
         onKeyDown={(event) => event.key === "Escape" && onCancel()}
       />
-      <span className="flex flex-wrap justify-end gap-2">
+      <span className="flex flex-wrap gap-2">
         <Button variant="quiet" onClick={onCancel}>
           Cancel
         </Button>

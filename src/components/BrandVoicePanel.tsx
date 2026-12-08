@@ -293,7 +293,7 @@ export function PostSamples({ brand }: { brand: BrandVoiceState }) {
           ) : (
             <small className="text-[13px] text-[var(--ink-muted)]">One post at a time. It&apos;s saved to the list above.</small>
           )}
-          <span className="flex justify-end">
+          <span className="flex">
             <Button type="submit" variant="primary" disabled={!text}>
               Save this post
             </Button>

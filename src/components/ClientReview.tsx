@@ -58,7 +58,7 @@ export function ClientReview({
         <p className="text-sm text-stone-600">
           Your link is probably fine. Something on our side is having trouble, so please try again in a little while.
         </p>
-        <div className="flex justify-end">
+        <div className="flex">
           <Button variant="primary" onClick={() => window.location.reload()}>
             Try again
           </Button>
@@ -280,7 +280,7 @@ function AnswerBar({ answer, onAnswer }: { answer: ReviewAnswer | null; onAnswer
               onChange={(event) => setComment(event.target.value)}
             />
           </label>
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="quiet" disabled={busy} onClick={() => setWriting(false)}>
               Cancel
             </Button>
@@ -290,7 +290,7 @@ function AnswerBar({ answer, onAnswer }: { answer: ReviewAnswer | null; onAnswer
           </div>
         </>
       ) : (
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex flex-wrap gap-2">
           {answer && (
             <Button variant="quiet" disabled={busy} onClick={() => setChanging(false)}>
               Keep my answer

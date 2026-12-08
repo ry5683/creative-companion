@@ -9,7 +9,7 @@ import type { ProjectSummary } from "@/lib/types";
 import { DIRECT_POSTING } from "@/lib/social/directPosting";
 import { SHOW_ANALYTICS } from "@/lib/showAnalytics";
 import { KIND_LABEL, useApproved } from "./ApprovedView";
-import { PlusIcon } from "./icons";
+import { FolderIcon, PlusIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
 import { ShootQueue, photoUrl, reviewMinutes } from "./ShootQueue";
 import { TeachVoice } from "./TeachVoice";
@@ -185,6 +185,13 @@ export function HomeSummary() {
                   See what you approved
                 </Link>
               </>
+            )}
+            {/* Beside New shoot, so it's plain from the start that shoots can be sorted into your own groups. */}
+            {projects && projects.length > 0 && (
+              <Link href="/shoots" transitionTypes={FORWARD} data-guide="organize-shoots" className={buttonClass("secondary", "lg")}>
+                <FolderIcon />
+                Organize shoots
+              </Link>
             )}
           </div>
         </div>

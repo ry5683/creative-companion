@@ -847,8 +847,8 @@ function ReviewCard({
           before you approve.
         </p>
       )}
-      {/* The way forward sits last, on the right, where the eye ends up after reading the draft.
-          Change and Approve stay side by side; on a narrow column the others go on the line above. */}
+      {/* Card buttons sit on the left; the way forward is last in the row, after the ways out.
+          Change and Approve stay side by side; on a narrow column they go on the line below the others. */}
       <div className="cc-actions">
         <span className="flex items-center gap-2">
         <Menu
@@ -1170,7 +1170,7 @@ export function StartCard({
               <>Add your photos and a line or two about the shoot in Photos and notes. Then I&apos;ll write {posts}.</>
             )}
           </CompanionLine>
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {!ready && (
               <Button variant="quiet" onClick={onOpenSheet}>
                 <PhotoStackIcon /> Go to Photos and notes
@@ -2304,7 +2304,7 @@ function ReelFields({ project, actions, part }: SectionProps & { part: DeskPart 
           }}
         />
       </Field>
-      <div className="flex justify-end">
+      <div className="flex">
         <Button variant="quiet" onClick={() => setEditing(false)}>
           Done editing
         </Button>
