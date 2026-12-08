@@ -13,6 +13,7 @@ import { FolderIcon, PlusIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
 import { ShootQueue, photoUrl, reviewMinutes } from "./ShootQueue";
 import { TeachVoice } from "./TeachVoice";
+import type { VoiceConfidence } from "@/lib/voiceConfidence";
 import { HomeAnalytics } from "./HomeAnalytics";
 import { ShootCommands } from "./ProjectList";
 import type { ShootGroups } from "@/lib/shootGroups";
@@ -53,7 +54,7 @@ function whenLabel(iso: string, now: number): string {
 }
 
 type Voice = { said: { text: string; at: string }[] };
-type Learning = { preferences: { status: string }[] };
+type Learning = { preferences: { status: string }[]; confidence?: VoiceConfidence };
 type Studio = { voice: { samples: { text: string }[] } };
 
 /**
@@ -70,6 +71,8 @@ export function HomeSummary() {
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
   const [voice, setVoice] = useState<Voice | null>(null);
   const [habits, setHabits] = useState<number | null>(null);
+  /** How well he knows your voice (lib/voiceConfidence): the card stops asking you to teach once he does. */
+  const [confidence, setConfidence] = useState<VoiceConfidence | null>(null);
   const [posted, setPosted] = useState<number | null>(null);
   const approved = useApproved();
   const [replies, setReplies] = useState<{ waiting: number; leads: number } | null>(null);
@@ -87,7 +90,10 @@ export function HomeSummary() {
       .then(setVoice)
       .catch(() => setVoice(null));
     api<Learning>("/api/creators/studio/learning")
-      .then((r) => setHabits(r.preferences.filter((p) => p.status === "active").length))
+      .then((r) => {
+        setHabits(r.preferences.filter((p) => p.status === "active").length);
+        setConfidence(r.confidence ?? null);
+      })
       .catch(() => setHabits(null));
     api<Studio>("/api/studio")
       .then((r) => setPosted(r.voice.samples.filter((s) => s.text.trim()).length))
@@ -282,26 +288,41 @@ export function HomeSummary() {
 
         <section className="cc-card" aria-labelledby="home-voice">
           <h2 id="home-voice">
-            Learning your voice
+            {confidence?.level === "knows" ? "Your voice" : "Learning your voice"}
             <Link href="/learning" transitionTypes={FORWARD}>
-              Teach me
+              {confidence?.level === "new" ? "Teach me" : "See what I've learned"}
             </Link>
           </h2>
-          <p className="m-0">{latest ? `“${latest}”` : "Nothing yet. Talk to me for a minute and I'll start sounding like you."}</p>
-          {/* Each number opens Teach me at its own list, to see, add or change what's there. */}
+          {/* What he knows and where it came from. He learns from what you already do, so there's nothing here to do. */}
+          <p key={confidence?.level ?? "loading"} className="cc-appear m-0">
+            {confidence ? confidence.line : latest ? `“${latest}”` : "\u00a0"}
+          </p>
+          {/* Each number opens Teach me at its own list. */}
           <div className="cc-stats !grid-cols-2">
-            <Link href="/learning#samples" transitionTypes={FORWARD} className="cc-stat-link">
-              <b>{samples ?? "–"}</b>
-              <span>{samples === 0 ? "samples · add one" : samples === 1 ? "sample" : "samples"}</span>
-            </Link>
+            {confidence && confidence.recent.approved > 0 ? (
+              <Link href="/learning#lately" transitionTypes={FORWARD} className="cc-stat-link">
+                <b>
+                  {confidence.recent.asWritten}/{confidence.recent.approved}
+                </b>
+                <span>approved as written lately</span>
+              </Link>
+            ) : (
+              <Link href="/learning#samples" transitionTypes={FORWARD} className="cc-stat-link">
+                <b>{samples ?? "–"}</b>
+                <span>{samples === 1 ? "sample" : "samples"}</span>
+              </Link>
+            )}
             <Link href="/learning#habits" transitionTypes={FORWARD} className="cc-stat-link">
               <b>{habits ?? "–"}</b>
-              <span>{habits === 0 ? "habits · add one" : habits === 1 ? "habit" : "habits"}</span>
+              <span>{habits === 1 ? "habit" : "habits"}</span>
             </Link>
           </div>
-          <div>
-            <TeachVoice label="Talk to me" onTaught={loadVoice} />
-          </div>
+          {/* Only until he has something to go on: after that, approving and editing teach him. */}
+          {confidence?.level === "new" && (
+            <div className="cc-appear">
+              <TeachVoice label="Talk to me" onTaught={loadVoice} />
+            </div>
+          )}
         </section>
 
         <YourShoots projects={projects} />

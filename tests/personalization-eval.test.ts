@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CREATORS } from "../experiments/personalization/creators";
+import { scoreExamples } from "../experiments/personalization/examples";
 import { measureJourneys, scorePairs, scoreScopes } from "../experiments/personalization/measure";
 import { useTempDataDir } from "./helpers";
 
@@ -21,6 +22,17 @@ describe("personalization study", () => {
       expect(score.lost).toEqual([]);
       expect(score.missingEverywhere).toEqual([]);
       expect(score.knownFactsVisible.hit).toBe(score.knownFactsVisible.of);
+    }
+  }, 60_000);
+
+  it("shows each creator examples of their own writing only, with the names taken out", async () => {
+    const { runs } = await measureJourneys(CREATORS);
+    const examples = await scoreExamples(runs);
+    for (const score of examples) {
+      expect(score.shown.carousel).toBeGreaterThan(0);
+      expect(score.shown.blog).toBeGreaterThan(0);
+      expect(score.fromOthers).toBe(0);
+      expect(score.namesLeft).toEqual([]);
     }
   }, 60_000);
 

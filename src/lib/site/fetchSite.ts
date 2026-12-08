@@ -3,6 +3,7 @@ import http from "node:http";
 import https from "node:https";
 import { isIP, type LookupFunction } from "node:net";
 import { AppError } from "../errors";
+import { announcedFeeds, parseFeed, USUAL_FEEDS, type FeedPost } from "./feed";
 import { isPrivateAddress, normalizeAddress, parseSite, stylesheetLinks, type SiteInfo } from "./read";
 
 /**
@@ -18,6 +19,9 @@ const MAX_HTML = 1_500_000;
 const MAX_CSS = 400_000;
 const MAX_SHEETS = 3;
 const MAX_REDIRECTS = 4;
+const MAX_FEED = 3_000_000;
+/** Feed addresses tried at most, so a site without one costs a few quick requests, not dozens. */
+const MAX_FEED_TRIES = 4;
 
 const unreachable = (host: string) => new AppError(422, "SITE_UNREACHABLE", `I couldn't open ${host}. Check the address, or upload a screenshot of a post on your blog instead.`);
 
@@ -49,7 +53,7 @@ function getOnce(url: URL, maxBytes: number, lookup: LookupFunction): Promise<{ 
         method: "GET",
         lookup,
         timeout: TIMEOUT_MS,
-        headers: { "User-Agent": "CreativeCompanion-SitePreview/1.0", Accept: "text/html,text/css;q=0.9,*/*;q=0.5", "Accept-Encoding": "identity" },
+        headers: { "User-Agent": "CreativeCompanion-SitePreview/1.0", Accept: "text/html,application/rss+xml,application/atom+xml,application/xml;q=0.9,text/css;q=0.9,*/*;q=0.5", "Accept-Encoding": "identity" },
       },
       (res) => {
         const status = res.statusCode ?? 0;
@@ -142,4 +146,41 @@ export async function fetchSiteInfo(address: string, { lookup = publicLookup, po
     .slice(0, MAX_SHEETS);
   const sheets = await Promise.all(own.map((u) => get(u, MAX_CSS, { lookup, port }).then((r) => r.body, () => "")));
   return parseSite(host, page.body, sheets.join("\n"));
+}
+
+/**
+ * The blog posts on the person's own site, read from its feed, newest
+ * first as the feed lists them. Empty when the site has no feed this can
+ * find: the blog preview still works, only this extra learning is skipped.
+ * Uses the same guarded fetching as fetchSiteInfo.
+ */
+export async function fetchBlogPosts(address: string, { lookup = publicLookup, port }: { lookup?: LookupFunction; port?: number } = {}): Promise<FeedPost[]> {
+  const host = normalizeAddress(address);
+  if (!host) return [];
+  const origin = `https://${host}${port ? `:${port}` : ""}`;
+  let home: Got | null = null;
+  for (const scheme of ["https", "http"]) {
+    home = await get(new URL(`${scheme}://${host}${port ? `:${port}` : ""}/`), MAX_HTML, { lookup, port }).catch(() => null);
+    if (home) break;
+  }
+  const base = home?.url ?? new URL(origin);
+  const tries = [...(home ? announcedFeeds(home.body) : []), ...USUAL_FEEDS]
+    .map((href) => {
+      try {
+        return new URL(href, base);
+      } catch {
+        return null;
+      }
+    })
+    // Only the person's own site: a feed announced on another service is someone else's words.
+    .filter((u): u is URL => !!u && u.hostname.replace(/^www\./, "") === base.hostname.replace(/^www\./, ""));
+  const seen = new Set<string>();
+  for (const url of tries) {
+    if (seen.has(url.href) || seen.size >= MAX_FEED_TRIES) continue;
+    seen.add(url.href);
+    const feed = await get(url, MAX_FEED, { lookup, port }).catch(() => null);
+    const posts = feed ? parseFeed(feed.body) : [];
+    if (posts.length) return posts;
+  }
+  return [];
 }

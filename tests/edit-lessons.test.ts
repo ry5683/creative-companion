@@ -133,3 +133,43 @@ describe("learning from edits", () => {
     expect(parseLesson(`{"lesson": "${"x".repeat(400)}"}`)?.length).toBe(160);
   });
 });
+
+describe("lessons from edits matched by meaning", () => {
+  useTempDataDir();
+
+  /** Lessons come from `lessons` in turn; the meaning check answers `match`. */
+  function judging(lessons: string[], match: string): AIProvider {
+    return {
+      name: "judging",
+      async complete(request) {
+        if (request.kind === "lesson") return JSON.stringify({ lesson: lessons.shift() ?? null });
+        if (request.kind === "match") return match;
+        return mock.complete(request);
+      },
+    };
+  }
+
+  it("adds a lesson in other words to the one already learned, so it settles as it repeats", async () => {
+    const provider = judging(["Keep captions short.", "Get to the point quickly, no long intros."], JSON.stringify({ same: ["E1"], conflicts: [] }));
+    const first = await shoot("Ana and Lee");
+    await editAndApprove(first.id, "Short now.");
+    const a = await learnFromEdits(first.id, "carousel", { provider });
+    const second = await shoot("Bo and Kit");
+    await editAndApprove(second.id, "Short again.");
+    const b = await learnFromEdits(second.id, "carousel", { provider });
+    expect(b?.id).toBe(a?.id);
+    const learning = await getLearning("studio");
+    expect(learning.preferences).toHaveLength(1);
+    expect(new Set(learning.preferences[0].evidence.map((e) => e.projectId)).size).toBe(2);
+  });
+
+  it("drops a guess that goes against something the person said outright", async () => {
+    const { addPreference } = await import("@/lib/learning");
+    await addPreference("studio", "Always end with a question to the reader.", "all");
+    const provider = judging(["End without a question."], JSON.stringify({ same: [], conflicts: ["E1"] }));
+    const project = await shoot("Cy and Dee");
+    await editAndApprove(project.id, "No question here.");
+    expect(await learnFromEdits(project.id, "carousel", { provider })).toBeNull();
+    expect((await getLearning("studio")).preferences).toHaveLength(1);
+  });
+});

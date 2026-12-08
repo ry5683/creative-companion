@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import { getProvider, type AIProvider } from "./ai/provider";
 import { creatorOf } from "./creators";
 import { blogToMarkdown, carouselToText, reelToText } from "./drafts";
-import { updateLearning } from "./learning";
+import { getLearning, updateLearning } from "./learning";
+import { judgeByWords, judgeMeaning, MAX_CANDIDATES, type Judgment } from "./meaning";
 import { learnedFromEdits } from "./lessonView";
-import { SIMILAR, similarity } from "./scope";
 import { getProject } from "./store";
 import type { DraftKind, Preference, PreferenceEvidence, Project } from "./types";
 
@@ -101,6 +101,7 @@ export async function learnFromEdits(
   const lesson = parseLesson(reply);
   if (!lesson) return null;
 
+  const judged = await judgeLesson(creatorOf(project), kind, lesson, provider);
   const at = new Date().toISOString();
   const evidence: PreferenceEvidence = {
     eventId: "",
@@ -110,9 +111,10 @@ export async function learnFromEdits(
     text: lesson,
   };
   return updateLearning(creatorOf(project), (learning) => {
-    const same = learning.preferences.find(
-      (p) => p.status !== "retired" && (p.appliesTo === kind || p.appliesTo === "all") && similarity(p.text, lesson) >= SIMILAR,
-    );
+    const live = learning.preferences.filter((p) => p.status !== "retired" && (p.appliesTo === kind || p.appliesTo === "all"));
+    const same = live.find((p) => judged.same.includes(p.id));
+    // You said otherwise yourself: that stands.
+    if (!same && live.some((p) => p.origin === "explicit" && judged.conflicts.includes(p.id))) return null;
     if (same) {
       if (!same.evidence.some((e) => e.projectId === projectId)) same.evidence.push(evidence);
       same.updatedAt = at;
@@ -130,9 +132,29 @@ export async function learnFromEdits(
       createdAt: at,
       updatedAt: at,
     };
+    // A guess it disagrees with gives way to it until you say otherwise (applicablePreferences).
+    const against = live.filter((p) => judged.conflicts.includes(p.id)).map((p) => p.id);
+    if (against.length) preference.conflictsWith = against;
     learning.preferences.push(preference);
     return preference;
   });
+}
+
+/**
+ * Which live habits a new lesson means the same as, or goes against. Asks
+ * the small model every time there is something to compare with, because
+ * shared words get lessons like "End without a question" and "Always end
+ * with a question" backwards. It happens only when an edited draft is
+ * approved. If the call fails, shared words decide.
+ */
+export async function judgeLesson(creatorId: string, kind: DraftKind, lesson: string, provider?: AIProvider): Promise<Judgment> {
+  const learning = await getLearning(creatorId);
+  const candidates = learning.preferences
+    .filter((p) => p.status !== "retired" && (p.appliesTo === kind || p.appliesTo === "all"))
+    .slice(-MAX_CANDIDATES)
+    .map((p) => ({ id: p.id, text: p.text }));
+  if (!candidates.length) return { same: [], conflicts: [] };
+  return (await judgeMeaning(lesson, candidates, provider)) ?? judgeByWords(lesson, candidates);
 }
 
 /** An inferred preference backed by enough shoots, with none against it, becomes established. */

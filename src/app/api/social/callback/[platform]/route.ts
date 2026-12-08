@@ -1,5 +1,7 @@
+import { after } from "next/server";
 import { AppError } from "@/lib/errors";
 import { handle } from "@/lib/http";
+import { readPostsInBackground } from "@/lib/pastWork";
 import { CONNECT_COOKIE, finishConnect } from "@/lib/social/publishServer";
 
 type Context = { params: Promise<{ platform: string }> };
@@ -17,7 +19,8 @@ function cookie(request: Request, name: string): string | undefined {
  * Where a platform sends the person back after they say yes (or no) on its
  * sign-in page. That visit comes from the platform's site, so this route
  * accepts it (navigation) and instead checks the sign-in's state against
- * the sealed cookie set when they left. Always ends on Settings.
+ * the sealed cookie set when they left. Always ends on Settings. Once
+ * connected, the account's latest posts are read in the background.
  */
 export const GET = handle(
   async (request: Request, { params }: Context) => {
@@ -29,6 +32,8 @@ export const GET = handle(
       const name = await finishConnect(platform, url.searchParams, cookie(request, CONNECT_COOKIE), request.url);
       back.searchParams.set("connected", platform);
       back.searchParams.set("as", name.slice(0, 80));
+      // Learn how they write from their latest posts, without holding up the way back.
+      after(() => readPostsInBackground(platform));
     } catch (error) {
       back.searchParams.set("connect_error", error instanceof AppError ? error.message : "That didn't connect. Please try again.");
       if (!(error instanceof AppError)) console.error(`[social] connecting ${platform} failed: ${(error as Error).message?.slice(0, 200)}`);

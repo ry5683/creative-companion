@@ -196,8 +196,11 @@ caption in their voice, fix what's off, and say whether it sounds like them.
    vendor for the next shoot (`vendors.json`, `GET /api/vendors`).
 4. **Drafts are written.** `generateDraft()` in `src/lib/service.ts` builds
    the request with `src/lib/prompts.ts`, adds the photographer's brand
-   voice (`src/lib/brandVoice.ts`) and what was learned about them
-   (`src/lib/learning.ts`), and sends it through an AI provider in
+   voice (`src/lib/brandVoice.ts`), a few examples of their own writing
+   with names taken out (`src/lib/examples.ts`: posts they approved, and
+   past posts read from their accounts and website by `src/lib/pastWork.ts`)
+   and what was learned about them (`src/lib/learning.ts`), and sends it
+   through an AI provider in
    `src/lib/ai/`. The "story" (`narrative`) is written first, then the posts
    from it.
    A blog post also gets an **SEO pack** on a tap ("Found on Google",
@@ -222,7 +225,9 @@ caption in their voice, fix what's off, and say whether it sounds like them.
    comment is logged by `src/lib/learning.ts`, and edits the photographer
    made become lessons (`src/lib/editLessons.ts`). Whether a new
    instruction means the same as, or contradicts, something already learned
-   is decided by `src/lib/meaning.ts`.
+   is decided by `src/lib/meaning.ts`. How well the companion knows
+   someone's voice (`src/lib/voiceConfidence.ts`) decides how much it still
+   asks: once it knows them, Home and Teach me stop inviting them to teach.
 8. **Posting.** Approved posts are listed by `src/lib/approved.ts`. On a
    phone, `src/lib/shareToApp.ts` copies the caption and opens the share
    sheet with the photos cropped as previewed. On a computer, the
@@ -381,6 +386,8 @@ the code differ from what the screen says. This table maps them.
 | Preference / lesson | A **habit**: something learned about the photographer's style ("no emojis"), or one they added themselves. |
 | Brand voice / `/api/studio` | **How you sound**: the profile written from posts the photographer pasted in (`VoiceSample`). Shown on **Teach me** (`/learning`, `src/components/TeachMe.tsx`). `/studio` only redirects there. |
 | Said sample | Something the photographer said or typed into **Talk to me**. Kept as a sample of how they sound. |
+| Past work | Posts and blog posts the person already published, read once when they connect an account (`fetchEarlierPosts` in `lib/social/providers/`) or their website (its feed, `lib/site/feed.ts`). Kept per creator in `creators/<id>/past-work.json` (`lib/pastWork.ts`), only for their own voice; it writes their "How you sound" profile if they have none and supplies examples. Disconnecting an account forgets its posts. |
+| Examples | A few pieces of the person's own writing sent with each social post or blog post request, names and years replaced by `[name]` and `[year]` (`lib/examples.ts`). Never from a client's voice, the tour's sample, or a shoot marked not OK to post. |
 | Talk notes | What the companion heard about how someone talks, learned from the questions in `/setup` and **Teach me** > How you talk (`TalkToMe.tsx`, `lib/talkQuestions.ts`, `lib/talkVoice.ts`, `/api/creators/[id]/voice/talk`). One editable note per line, stored as `learning.talk`; every draft is written with them (`buildSaidSection`). Only the words are kept, never the recording. |
 | Resting tone | A tone the photographer passed on; on screen it is **on hold** for a few shoots. |
 | Tone | A style the companion offers to try on a draft ("warmer", "punchier"). `src/lib/tones.ts`. |

@@ -1,4 +1,4 @@
-import { PlatformError } from "./types";
+import { PlatformError, type EarlierPost } from "./types";
 
 /**
  * Calls a platform's API and turns its failures into PlatformErrors the
@@ -161,3 +161,22 @@ export function isoTime(value: unknown): string | null {
 
 /** True when `at` is after `since`. */
 export const after = (at: string | null, since: string): at is string => !!at && at > since;
+
+/**
+ * One earlier post from a platform's answer, or null when it has no words
+ * or no date (a photo-only post teaches nothing about how someone writes).
+ */
+export function earlierPost(id: unknown, text: unknown, url: unknown, at: unknown, likes?: unknown, comments?: unknown): EarlierPost | null {
+  const words = typeof text === "string" ? text.trim() : "";
+  const when = isoTime(at);
+  if (!words || !when || (typeof id !== "string" && typeof id !== "number")) return null;
+  const liked = count(likes);
+  const said = count(comments);
+  return {
+    id: String(id),
+    text: words,
+    url: typeof url === "string" && /^https:\/\//.test(url) ? url : null,
+    at: when,
+    ...(liked !== undefined || said !== undefined ? { reactions: (liked ?? 0) + (said ?? 0) } : {}),
+  };
+}

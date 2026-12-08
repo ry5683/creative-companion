@@ -53,6 +53,21 @@ export interface Published {
   url: string | null;
 }
 
+/**
+ * One of the person's own earlier posts, read once when they connect so
+ * drafts sound like them from the first shoot (lib/pastWork.ts).
+ */
+export interface EarlierPost {
+  /** The platform's id for it. */
+  id: string;
+  text: string;
+  url: string | null;
+  /** When it went out (ISO). */
+  at: string;
+  /** Likes plus comments, where the platform says, to prefer the posts people liked most. */
+  reactions?: number;
+}
+
 export interface SocialProvider {
   readonly platform: Platform;
   /** True when the founder has set this platform up (its app id and secret are in the environment). */
@@ -72,6 +87,8 @@ export interface SocialProvider {
   sendReply?(connection: Connection, item: Incoming, text: string): Promise<Published>;
   /** How a published post did, by the id `publish` returned. Missing where the platform doesn't share it. */
   fetchResults?(connection: Connection, externalId: string): Promise<PostResults>;
+  /** The account's own latest posts, newest first, for learning how they write. Missing where the platform doesn't allow it. */
+  fetchEarlierPosts?(connection: Connection, limit: number): Promise<EarlierPost[]>;
 }
 
 /**

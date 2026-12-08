@@ -5,6 +5,7 @@ import { carouselToText } from "@/lib/drafts";
 import { generateDraft } from "@/lib/service";
 import { getProject } from "@/lib/store";
 import type { FictionalCreator } from "./creators";
+import { forgetSamples, samplesAsPastWork } from "./examples";
 import type { JourneyRun } from "./measure";
 
 /**
@@ -91,11 +92,17 @@ async function blindPick(caption: string, creators: FictionalCreator[], provider
   return order[letters.indexOf(letter)]?.id ?? "";
 }
 
-/** Writes and scores each creator's last caption with the given provider. Run after the journeys. */
-export async function measureVoices(runs: JourneyRun[], provider: AIProvider): Promise<VoiceScore[]> {
+/**
+ * Writes and scores each creator's last caption with the given provider. Run
+ * after the journeys. With `examples`, the creator's samples are also there
+ * as past work, so the request carries examples of their own writing
+ * (lib/examples.ts); without, they are taken away, to compare the two.
+ */
+export async function measureVoices(runs: JourneyRun[], provider: AIProvider, { examples = false }: { examples?: boolean } = {}): Promise<VoiceScore[]> {
   const creators = runs.map((r) => r.fixture);
   const scores: VoiceScore[] = [];
   for (const run of runs) {
+    await (examples ? samplesAsPastWork(run) : forgetSamples(run));
     await applyBrandVoicePatch({ samples: run.fixture.samples }, run.creatorId);
     await extractProfile({ provider, creatorId: run.creatorId, force: true });
     await applyBrandVoicePatch({ approved: true }, run.creatorId);

@@ -1,6 +1,7 @@
 import { AppError, badRequest } from "./errors";
 import { getProvider, type AIProvider } from "./ai/provider";
 import { activeProfile, buildVoiceSection } from "./brandVoice";
+import { buildExamplesSection, examplesFor } from "./examples";
 import { activeMarks, listComponents, splitParagraphs, splitSections, type DraftComponent } from "./components";
 import { whoseAccountSection } from "./clientVoices";
 import { creatorOf } from "./creators";
@@ -279,7 +280,8 @@ export async function reviseDraft(
   const voice = await activeProfile(creatorId);
   const learning = await getLearning(creatorId);
   const preferences = applicablePreferences(learning, project, kind);
-  const style = [await whoseAccountSection(creatorId), voice ? buildVoiceSection(voice, kind) : "", buildSaidSection(learning), buildLearningSection(preferences, localInstructions(project, kind))]
+  const examples = buildExamplesSection(await examplesFor(project, kind));
+  const style = [await whoseAccountSection(creatorId), voice ? buildVoiceSection(voice, kind) : "", examples, buildSaidSection(learning), buildLearningSection(preferences, localInstructions(project, kind))]
     .filter(Boolean)
     .join("\n\n");
   const provider = options.provider ?? (await getProvider());
