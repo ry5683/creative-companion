@@ -8,8 +8,11 @@ import { publicKey } from "./publicLimits";
 import {
   MAX_COMMENT,
   MAX_NAME,
+  MAX_WORDS,
   REVIEW_DAYS,
+  allApproved,
   latestAnswers,
+  latestWords,
   parseSnapshot,
   reviewPagePath,
   type OpenedReview,
@@ -22,6 +25,7 @@ import {
 } from "./review";
 import { LocalStorage, getStorage, isHosted } from "./storage";
 import { getProject, photoKey } from "./store";
+import { getSettings } from "./settings";
 import { SupabaseStorage } from "./supabaseStorage";
 import type { Project } from "./types";
 
@@ -42,6 +46,7 @@ import type { Project } from "./types";
 const MAX_ANSWERS = 60;
 
 const MIGRATION = "20261208000000_review_links.sql";
+const TESTIMONIALS_MIGRATION = "20261219000000_testimonials.sql";
 
 /** Shown when sharing is tried before the review links migration has been run. */
 const NOT_SET_UP = new AppError(503, "REVIEW_SETUP", "Client review links aren't switched on yet. Please try again later.");
@@ -78,11 +83,12 @@ async function sharedBy(): Promise<string> {
   return name && name !== "Your studio" ? name : "Your photographer";
 }
 
-/** The snapshot a client sees: each written post, with links to its photos from `link`. */
+/** The snapshot a client sees: each written post, with links to its photos from `link`, and the Google review page when set. */
 export async function reviewSnapshot(
   project: Project,
   from: string,
   link: (photoId: string) => Promise<string | null>,
+  googleReview = "",
 ): Promise<ReviewSnapshot> {
   const photos = async (ids: (string | null | undefined)[]) => {
     const out: string[] = [];
@@ -109,7 +115,7 @@ export async function reviewSnapshot(
     }
     posts.push({ id: "tiktok", hook: r.hook, caption: r.caption, beats });
   }
-  return { v: 1, shoot: project.name, from, posts };
+  return { v: 1, shoot: project.name, from, posts, ...(googleReview ? { googleReview } : {}) };
 }
 
 // ---- Where links are kept ------------------------------------------------
@@ -122,7 +128,17 @@ interface LocalLink {
   createdAt: string;
   expiresAt: string;
   revokedAt?: string;
-  answers: ReviewAnswer[];
+  /** Answers to posts, and kind words (post "words", verdict "share" or "private"). */
+  answers: (ReviewAnswer | StoredWords)[];
+}
+
+/** Kind words as they are kept beside the answers (lib/review.ts reads them back with latestWords). */
+interface StoredWords {
+  post: "words";
+  verdict: "share" | "private";
+  comment: string;
+  name: string;
+  at: string;
 }
 
 const LOCAL_FILE = "review-links.json";
@@ -179,6 +195,8 @@ export async function makeReviewLink(projectId: string): Promise<{ path: string;
   }
   const token = randomBytes(32).toString("base64url");
   const from = await sharedBy();
+  // Offered to the client after they leave kind words (lib/testimonials.ts).
+  const googleReview = (await getSettings()).googleReview;
 
   if (isHosted()) {
     // The client's page opens links with the server's key. Without it every link would look ended, so none is made.
@@ -189,12 +207,17 @@ export async function makeReviewLink(projectId: string): Promise<{ path: string;
     const owner = hostedOwner();
     const seconds = REVIEW_DAYS * 86_400;
     const shared = new Map<string, string>();
-    const snapshot = await reviewSnapshot(project, from, async (photoId) => {
-      const photo = project.photos.find((p) => p.id === photoId);
-      if (!photo) return null;
-      if (!shared.has(photoId)) shared.set(photoId, await owner.shareBlob(photoKey(project.id, photo), seconds));
-      return shared.get(photoId)!;
-    });
+    const snapshot = await reviewSnapshot(
+      project,
+      from,
+      async (photoId) => {
+        const photo = project.photos.find((p) => p.id === photoId);
+        if (!photo) return null;
+        if (!shared.has(photoId)) shared.set(photoId, await owner.shareBlob(photoKey(project.id, photo), seconds));
+        return shared.get(photoId)!;
+      },
+      googleReview,
+    );
     const { error } = await owner.db.rpc("create_review_link", {
       p_project: project.id,
       p_token_hash: hashToken(token),
@@ -226,8 +249,11 @@ export async function makeReviewLink(projectId: string): Promise<{ path: string;
     return { path: reviewPagePath(token), expiresAt: new Date(Date.now() + seconds * 1000).toISOString() };
   }
 
-  const snapshot = await reviewSnapshot(project, from, async (photoId) =>
-    project.photos.some((p) => p.id === photoId) ? `/api/projects/${project.id}/photos/${photoId}?size=thumb` : null,
+  const snapshot = await reviewSnapshot(
+    project,
+    from,
+    async (photoId) => (project.photos.some((p) => p.id === photoId) ? `/api/projects/${project.id}/photos/${photoId}?size=thumb` : null),
+    googleReview,
   );
   const now = new Date();
   const expiresAt = new Date(now.getTime() + REVIEW_DAYS * 86_400_000).toISOString();
@@ -255,11 +281,11 @@ export async function reviewStatus(projectId: string): Promise<ReviewStatus> {
       // Before the migration is run there are no links yet: the shoot page still loads.
       if (isMissingFromDatabase(error)) {
         logMissingMigration("review_links", MIGRATION);
-        return { link: null, answers: [] };
+        return { link: null, answers: [], words: null };
       }
       throw new Error(`review_links read failed: ${error.code ?? ""} ${error.message.slice(0, 200)}`);
     }
-    if (!link) return { link: null, answers: [] };
+    if (!link) return { link: null, answers: [], words: null };
     const answers = await db
       .from("review_answers")
       .select("post, verdict, comment, name, at")
@@ -271,11 +297,16 @@ export async function reviewStatus(projectId: string): Promise<ReviewStatus> {
     return {
       link: live ? { createdAt: link.created_at, expiresAt: link.expires_at } : null,
       answers: latestAnswers(answers.data),
+      words: latestWords(answers.data),
     };
   }
   const latest = (await readLocal()).filter((l) => l.projectId === projectId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-  if (!latest) return { link: null, answers: [] };
-  return { link: isLive(latest) ? { createdAt: latest.createdAt, expiresAt: latest.expiresAt } : null, answers: latestAnswers(latest.answers) };
+  if (!latest) return { link: null, answers: [], words: null };
+  return {
+    link: isLive(latest) ? { createdAt: latest.createdAt, expiresAt: latest.expiresAt } : null,
+    answers: latestAnswers(latest.answers),
+    words: latestWords(latest.answers),
+  };
 }
 
 /** Switches off every link to a shoot. Safe to call when there are none. */
@@ -337,6 +368,11 @@ async function publicCall(fn: string, args: Record<string, unknown>): Promise<un
   if (error.message.includes("cc_review_answer_limit")) {
     throw new AppError(429, "REVIEW_ANSWER_LIMIT", "This link has taken all the answers it can. Ask for a new one.");
   }
+  // A check the table refuses: kind words before the testimonials migration has been run.
+  if (error.code === "23514") {
+    logMissingMigration("review_answers words", TESTIMONIALS_MIGRATION);
+    throw new AppError(503, "WORDS_SETUP", "Kind words can't be saved just yet. Your approvals are saved, and you can come back to this link later.");
+  }
   console.error(`[review] ${fn} failed: ${error.code ?? ""} ${error.message.slice(0, 200)}`);
   // cc_public_key: CC_DEMO_KEY doesn't match public_limits.key_hash (or no hash was saved).
   if (error.message.includes("cc_public_key")) throw new ReviewOff("key-mismatch");
@@ -356,7 +392,7 @@ export async function openReview(token: string): Promise<OpenedReview | null> {
   if (!raw || typeof raw.expiresAt !== "string") return null;
   const snapshot = parseSnapshot(raw.snapshot, photoOk);
   if (!snapshot) return null;
-  return { snapshot, expiresAt: raw.expiresAt, answers: latestAnswers(raw.answers) };
+  return { snapshot, expiresAt: raw.expiresAt, answers: latestAnswers(raw.answers), words: latestWords(raw.answers) };
 }
 
 /** Records a client's answer to one post of a working link, and returns what the page shows next. */
@@ -388,6 +424,37 @@ export async function answerReview(
         throw new AppError(429, "REVIEW_ANSWER_LIMIT", "This link has taken all the answers it can. Ask for a new one.");
       }
       link.answers.push({ post: answer.post, verdict: answer.verdict, comment, name, at: new Date().toISOString() });
+    });
+  }
+  const after = await openReview(token);
+  if (!after) throw GONE;
+  return after;
+}
+
+/**
+ * Records a client's kind words (lib/testimonials.ts), once they have
+ * approved every post on a working link. `share` is their yes to being
+ * quoted. Newer words replace older ones. Returns what the page shows next.
+ */
+export async function leaveKindWords(token: string, words: { text: string; name: string; share: boolean }): Promise<OpenedReview> {
+  const text = words.text.trim().slice(0, MAX_WORDS);
+  const name = words.name.trim().slice(0, MAX_NAME);
+  if (!text) throw badRequest("Write a few words first.");
+  const opened = await openReview(token);
+  if (!opened) throw GONE;
+  if (!allApproved(opened)) throw badRequest("Approve each post first.");
+  const verdict = words.share ? "share" : "private";
+  if (isHosted()) {
+    await publicCall("answer_review_link", { p_token: token, p_post: "words", p_verdict: verdict, p_comment: text, p_name: name });
+  } else {
+    const hash = hashToken(token);
+    await changeLocal((links) => {
+      const link = links.find((l) => l.tokenHash === hash && isLive(l));
+      if (!link) throw GONE;
+      if (link.answers.length >= MAX_ANSWERS) {
+        throw new AppError(429, "REVIEW_ANSWER_LIMIT", "This link has taken all the answers it can. Ask for a new one.");
+      }
+      link.answers.push({ post: "words", verdict, comment: text, name, at: new Date().toISOString() });
     });
   }
   const after = await openReview(token);
