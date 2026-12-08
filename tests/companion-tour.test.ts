@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TOUR, goLine, inMenuLine, menuFirstLine, pathOf, placeGuide, scrollFor } from "../src/lib/companion/tour";
+import { TOUR, goLine, tourFor, inMenuLine, menuFirstLine, pathOf, placeGuide, scrollFor } from "../src/lib/companion/tour";
 import { readingMs } from "../src/lib/companion/tourSample";
 
 describe("the guided tour's script", () => {
@@ -14,6 +14,37 @@ describe("the guided tour's script", () => {
       for (const spot of stop.spots) expect(`${spot.title} ${spot.text} ${spot.phoneText ?? ""}`).not.toMatch(/\bit\b/i);
       if (stop.tap) expect(stop.tap.line).not.toMatch(/\bit\b/i);
     }
+  });
+
+  it("gives phones their own tour: the bottom bar instead of the top tabs, phone words where a phone differs", () => {
+    const phone = tourFor("phone");
+    const computer = tourFor("computer");
+    expect(phone.some((stop) => stop.id === "phone-bar")).toBe(true);
+    expect(phone.some((stop) => stop.id === "nav")).toBe(false);
+    expect(computer.some((stop) => stop.id === "nav")).toBe(true);
+    expect(computer.some((stop) => stop.id === "phone-bar")).toBe(false);
+    for (const tour of [phone, computer]) {
+      expect(tour[0].id).toBe("hello");
+      expect(tour.at(-1)?.id).toBe("done");
+      expect(new Set(tour.map((stop) => stop.id)).size).toBe(tour.length);
+    }
+    // Where a phone works differently, the phone tour has its own words.
+    for (const id of ["home-start", "new-photos", "new-videos", "voice", "feedback", "shoot-post"]) {
+      const spot = phone.find((stop) => stop.id === id)?.spots[0];
+      expect(spot?.phoneText, id).toBeTruthy();
+      expect(spot?.phoneText).not.toMatch(/computer, drag|click/i);
+    }
+  });
+
+  it("tells you videos work too, in both tours, right after the photos", () => {
+    for (const device of ["phone", "computer"] as const) {
+      const tour = tourFor(device);
+      const photos = tour.findIndex((stop) => stop.id === "new-photos");
+      expect(tour[photos + 1].id).toBe("new-videos");
+      expect(tour[photos + 1].spots[0].at).toContain("add-videos");
+    }
+    const words = JSON.stringify(TOUR.find((stop) => stop.id === "home-start"));
+    expect(words).toMatch(/photos and videos/);
   });
 
   it("says exactly where he's taking you before every page change", () => {

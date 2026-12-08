@@ -8,7 +8,7 @@ import { companionName, useLook } from "@/lib/look";
 import { companionReact, companionSay, prefersReducedMotion, useShownMode } from "@/lib/companion/store";
 import { findSpot as spotOf, setTips, showTip, type Tip, type TipAction } from "@/lib/companion/tips";
 import { TAP_PRESS_S, TAP_S, companionTap, onCompanionTap, tapReach, tapSquash, tapVector } from "@/lib/companion/tap";
-import { TOUR, TOUR_MENU_EVENT, goLine, inMenuLine, menuFirstLine, pathOf, placeName, placeGuide, scrollFor, type TourAct, type TourSpot } from "@/lib/companion/tour";
+import { TOUR_MENU_EVENT, tourFor, type TourDevice, type TourStop, goLine, inMenuLine, menuFirstLine, pathOf, placeName, placeGuide, scrollFor, type TourAct, type TourSpot } from "@/lib/companion/tour";
 import { SAMPLE_KEY, SAMPLE_MADE_EVENT, readingMs, sampleStep } from "@/lib/companion/tourSample";
 import { CompanionMark } from "./icons";
 import { playUploadDemo } from "./companion/uploadDemo";
@@ -145,9 +145,19 @@ function postsFromPhone(): boolean {
   return isTouchDevice() && canShareFiles();
 }
 
-/** What he says at a spot: the phone's words on a phone that posts through the share sheet. */
-function textOf(spot: TourSpot): string {
-  return spot.phoneText && postsFromPhone() ? spot.phoneText : spot.text;
+/** Which tour to give: the phone's when the app shows its phone layout (the bottom bar with tabs). */
+function deviceNow(): TourDevice {
+  return window.matchMedia("(min-width: 761px)").matches ? "computer" : "phone";
+}
+
+/**
+ * What he says at a spot: the phone tour's own words where it has them.
+ * Posting goes by how this browser really posts (share menu or QR code), so
+ * the words match what he shows.
+ */
+function textOf(stop: TourStop, spot: TourSpot, device: TourDevice): string {
+  const phone = stop.act === "post" ? postsFromPhone() : device === "phone";
+  return phone && spot.phoneText ? spot.phoneText : spot.text;
 }
 
 /** What he calls the link he taps: the page's own name when the link reads as that (a tab with a count, say "Home 2"). */
@@ -195,7 +205,11 @@ export function Walkthrough() {
   );
 }
 
-type Showing = { index: number; spot: TourSpot };
+/**
+ * The stop on screen, with what the bubble needs from the tour being given
+ * (kept here so drawing it never reads the tour's ref).
+ */
+type Showing = { index: number; spot: TourSpot; id: string; text: string; of: number; afterTap: boolean; taps: boolean };
 
 /** What a button in his tour bubble asks for. */
 type Answer = "next" | "back" | "end" | "done" | "later";
@@ -218,6 +232,9 @@ function Tour() {
   const expected = useRef<string | null>(null);
   const moving = useRef(false);
   const shoot = useRef<string | null>(null);
+  /** The tour being given: the phone\'s or the computer\'s, picked when the tour starts. */
+  const device = useRef<TourDevice>("computer");
+  const tourRef = useRef<TourStop[]>(tourFor("computer"));
   const pathRef = useRef(path);
   const shownRef = useRef(shown);
   /** The stop on screen or being opened, for "carry on when you click through". */
@@ -447,8 +464,8 @@ function Tour() {
       document.documentElement.setAttribute("data-touring", guidedRef.current ? "guided" : "semi");
       setShowing(null);
       setTapping(null);
-      for (let i = index; i >= 0 && i < TOUR.length; i += step) {
-        const stop = TOUR[i];
+      for (let i = index; i >= 0 && i < tourRef.current.length; i += step) {
+        const stop = tourRef.current[i];
         at.current = i;
         const target = pathOf(stop.page, shoot.current, pathRef.current);
         if (!target) continue;
@@ -502,10 +519,19 @@ function Tour() {
         }
         if (run.current !== mine) return;
         moving.current = false;
-        setShowing({ index: i, spot: found.spot });
+        const tour = tourRef.current;
+        setShowing({
+          index: i,
+          spot: found.spot,
+          id: stop.id,
+          text: textOf(stop, found.spot, device.current),
+          of: tour.length - 1,
+          afterTap: !!tour[i - 1]?.tap,
+          taps: !!stop.tap,
+        });
         setHole(found.spot.at ?? null);
         if (guidedRef.current) setDimmed(true);
-        if (stop.act) void act(stop.act, found.el, textOf(found.spot), mine);
+        if (stop.act) void act(stop.act, found.el, textOf(stop, found.spot, device.current), mine);
         return;
       }
       if (run.current === mine) finish();
@@ -520,7 +546,7 @@ function Tour() {
    */
   const tapAndGo = useCallback(
     async (index: number) => {
-      const stop = TOUR[index];
+      const stop = tourRef.current[index];
       const mine = ++run.current;
       moving.current = true;
       setShowing(null);
@@ -545,6 +571,8 @@ function Tour() {
   const start = useCallback(async () => {
     // The first time is fully guided; a replay is semi-guided.
     guidedRef.current = !seen();
+    device.current = deviceNow();
+    tourRef.current = tourFor(device.current);
     // A fresh sample each run: New shoot makes the sample, replacing any left over.
     shoot.current = null;
     void goTo(0);
@@ -576,20 +604,20 @@ function Tour() {
   // Going to the next stop's page yourself (clicking the spot) carries on; anywhere else ends the tour.
   useEffect(() => {
     if (!expected.current || moving.current || path === expected.current) return;
-    const next = TOUR[at.current + 1];
+    const next = tourRef.current[at.current + 1];
     if (next && pathOf(next.page, shoot.current, path) === path) {
       void goTo(at.current + 1);
       return;
     }
-    if (at.current === TOUR.length - 1) finish();
+    if (at.current === tourRef.current.length - 1) finish();
     else finish("I'll stop the tour here. Take the tour, in your account menu, plays the tour again any time.");
   }, [path, finish, goTo]);
 
   // What he says at the stop on screen, with its buttons (they answer through `answer`, below).
   const stop = useMemo(() => {
     if (!showing) return null;
-    const { index, spot } = showing;
-    const last = index === TOUR.length - 1;
+    const { index, spot, of } = showing;
+    const last = index === of;
     const say = (move: Answer) => () => answer(move);
     // The way forward is always last, so it sits on the right; End tour sits apart on the left.
     const actions: TipAction[] =
@@ -601,20 +629,20 @@ function Tour() {
         : [
             ...(last ? [] : [{ label: "End tour", quiet: true, run: say("end") }]),
             // No going back past a tap (Write, Approve): what he did there stays done.
-            ...(TOUR[index - 1]?.tap ? [] : [{ label: "Back", run: say("back") }]),
+            ...(showing.afterTap ? [] : [{ label: "Back", run: say("back") }]),
             { label: last ? "Done" : "Next", primary: true, run: say(last ? "done" : "next") },
           ];
-    const tip: Tip = { id: TOUR[index].id, title: spot.title, text: textOf(spot), at: spot.at, actions, only: true, stay: true };
-    return { tip, lead: index === 0 ? undefined : `Tour · ${index} of ${TOUR.length - 1}` };
+    const tip: Tip = { id: showing.id, title: spot.title, text: showing.text, at: spot.at, actions, only: true, stay: true };
+    return { tip, lead: index === 0 ? undefined : `Tour · ${index} of ${of}` };
   }, [showing]);
 
   // A button in his bubble was pressed.
   useEffect(() => {
     if (!showing) return;
-    const index = showing.index;
+    const { index, taps } = showing;
     const onAnswer = (event: Event) => {
       const move = (event as CustomEvent<Answer>).detail;
-      if (move === "next") void (TOUR[index].tap ? tapAndGo(index) : goTo(index + 1));
+      if (move === "next") void (taps ? tapAndGo(index) : goTo(index + 1));
       else if (move === "back") void goTo(index - 1, -1);
       else if (move === "later") finish("Any time. Take the tour is in your account menu.");
       else {

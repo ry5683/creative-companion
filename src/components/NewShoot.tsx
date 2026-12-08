@@ -717,7 +717,7 @@ export function NewShoot() {
                     : "Drop photos or videos here, or tap to choose photos"}
             </b>
             <span className="text-sm text-stone-600">
-              JPEG, PNG, WebP, DNG, or HEIC. Originals are kept at full quality.
+              Photos: JPEG, PNG, WebP, DNG, or HEIC. For videos, use Add videos below. Originals are kept at full quality.
             </span>
           </button>
           <button
@@ -725,6 +725,7 @@ export function NewShoot() {
             disabled={locked || photos.length >= MAX_PHOTOS}
             data-file-picker
             onClick={() => openFilePicker(videoPicker.current)}
+            data-guide="add-videos"
             className="w-full rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-900 transition-colors hover:border-stone-400 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60"
           >
             Add videos
