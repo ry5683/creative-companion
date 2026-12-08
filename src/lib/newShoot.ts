@@ -129,6 +129,8 @@ export async function seeShoot(projectId: string, options: { provider?: AIProvid
   const provider = options.provider ?? (await getProvider());
   const reply = await provider.complete({
     kind: "seen",
+    // A short judgment: the small model does it as well, for a fraction of the cost.
+    size: "small",
     system: SEEN_SYSTEM,
     user: `There ${images.length === 1 ? "is 1 photo" : `are ${images.length} photos`}, numbered in order.`,
     images,
@@ -215,7 +217,7 @@ export async function suggestNames(request: NameRequest, options: { provider?: A
     .join("\n");
 
   const provider = options.provider ?? (await getProvider());
-  const reply = parseJson(await provider.complete({ kind: "names", system: NAMES_SYSTEM, user, images, effort: "low" }));
+  const reply = parseJson(await provider.complete({ kind: "names", system: NAMES_SYSTEM, user, images, effort: "low", size: "small" }));
   const names = (Array.isArray(reply.names) ? reply.names : [])
     .map((n) => clean(n, 40).replace(/^["“']|["”']$/g, ""))
     .filter((n) => n && !declined.includes(n));

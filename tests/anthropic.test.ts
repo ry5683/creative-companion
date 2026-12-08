@@ -64,4 +64,17 @@ describe("Anthropic provider", () => {
     await new AnthropicProvider().complete(request);
     expect(calls[1].output_config).toBeUndefined();
   });
+
+  it("caches the instructions and the photos, so the next call on the same shoot costs less", async () => {
+    reply = { stop_reason: "end_turn", content: [{ type: "text", text: "{}" }] };
+    const image = { mimeType: "image/jpeg", base64: "AAAA" };
+    await new AnthropicProvider().complete({ ...request, images: [{ label: "P1", ...image }, { label: "P2", ...image }] });
+    const system = calls[0].system as { cache_control?: unknown }[];
+    expect(system[0].cache_control).toEqual({ type: "ephemeral" });
+    const content = (calls[0].messages as { content: { type: string; cache_control?: unknown }[] }[])[0].content;
+    const images = content.filter((b) => b.type === "image");
+    expect(images.map((b) => Boolean(b.cache_control))).toEqual([false, true]);
+    // What was asked comes after the cached photos, so it never breaks the cache.
+    expect(content.at(-1)).toMatchObject({ type: "text", text: "u" });
+  });
 });
