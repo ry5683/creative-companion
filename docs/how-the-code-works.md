@@ -194,6 +194,10 @@ caption in their voice, fix what's off, and say whether it sounds like them.
    (`src/lib/learning.ts`), and sends it through an AI provider in
    `src/lib/ai/`. The "story" (`narrative`) is written first, then the posts
    from it.
+   A blog post also gets an **SEO pack** on a tap ("Found on Google",
+   `SeoPack.tsx`): search title, description, web address ending, search
+   phrase and a description (alt text) for each photo, written by
+   `src/lib/seoServer.ts` and checked in plain words by `src/lib/seo.ts`.
 5. **The draft is checked.** `src/lib/verify.ts` flags names and numbers the
    photographer never gave. In the browser, the companion reads the draft
    with `src/lib/companion/checks.ts` and `src/lib/companion/spell.ts` and
