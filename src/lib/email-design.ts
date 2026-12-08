@@ -84,7 +84,13 @@ export function escapeHtml(text: string): string {
 export type EmailBlock =
   | { kind: "text"; html: string }
   | { kind: "button"; label: string; href: string }
-  | { kind: "code"; label: string; code: string }
+  /**
+   * A code to type in. It is one unbroken run of digits that a tap or a
+   * double-click selects whole (mail apps strip scripts, so the email itself
+   * can't have a working Copy button). `copyHref`, when given, adds a link to
+   * a page on the site that does have one (app/sign-in/code).
+   */
+  | { kind: "code"; label: string; code: string; copyHref?: string }
   | { kind: "panel"; html: string }
   /** A picture across the card, such as the first photo of a post. `src` must be an https link; `alt` is escaped here. */
   | { kind: "image"; src: string; alt: string }
@@ -127,7 +133,12 @@ const block = (b: EmailBlock): string => {
       return (
         `<tr><td style="padding:0 0 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate">` +
         `<tr><td class="cc-ground cc-line cc-muted" bgcolor="${L.ground}" style="background:${L.ground};border:1px solid ${L.line};border-radius:14px;padding:14px 16px;font:14px/1.45 ${SANS};color:${L.muted}">${b.label}` +
-        `<div class="cc-ink" style="margin-top:6px;font:600 26px/1.2 ${MONO};letter-spacing:5px;color:${L.ink}">${b.code}</div></td></tr></table></td></tr>`
+        // user-select:all makes one tap select the whole code where the mail app allows it; nowrap keeps it one word.
+        `<div class="cc-ink" style="margin-top:6px;font:600 30px/1.2 ${MONO};letter-spacing:4px;white-space:nowrap;-webkit-user-select:all;user-select:all;color:${L.ink}">${b.code}</div>` +
+        (b.copyHref
+          ? `<a class="cc-ink" href="${b.copyHref}" target="_blank" style="display:inline-block;margin-top:8px;padding:4px 0;font:600 14px/1.3 ${SANS};color:${L.ink};text-decoration:underline">Copy the code</a>`
+          : "") +
+        `</td></tr></table></td></tr>`
       );
     case "button":
       // A table cell carries the color so Outlook for Windows, which ignores
@@ -240,6 +251,13 @@ const SITE = "{{ .SiteURL }}";
 export const confirmLink = (type: "email" | "invite" | "recovery" | "email_change") =>
   `${SITE}/auth/confirm?token_hash={{ .TokenHash }}&type=${type}`;
 
+/**
+ * The magic-link email's "Copy the code" link: a page with a real Copy
+ * button (app/sign-in/code). The code and address go after the #, so they
+ * never reach the server or its logs (lib/signInCode readCodeLink).
+ */
+export const copyCodeLink = `${SITE}/sign-in/code#c={{ .Token }}&e={{ .Email }}`;
+
 /** Bold, in the ink color, inside muted text. */
 const strong = (html: string) => `<strong class="cc-ink" style="color:${L.ink}">${html}</strong>`;
 
@@ -265,7 +283,12 @@ export const AUTH_TEMPLATES: AuthTemplate[] = [
       blocks: [
         { kind: "text", html: "Tap the button to sign in. The link works once and expires in an hour, and you can open it on any device, such as your phone." },
         { kind: "button", label: "Sign in", href: confirmLink("email") },
-        { kind: "code", label: "Using the installed app or the Lightroom plugin? Enter this code:", code: "{{ .Token }}" },
+        {
+          kind: "code",
+          label: "Using the installed app or the Lightroom plugin? Enter this code:",
+          code: "{{ .Token }}",
+          copyHref: copyCodeLink,
+        },
         { kind: "fallback", href: confirmLink("email") },
       ],
       footnote: IGNORE,

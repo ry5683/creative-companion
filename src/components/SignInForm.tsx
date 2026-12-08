@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ClipboardEvent, type FormEvent } from "react";
 import { api, ApiError, jsonRequest } from "@/lib/client";
 import { BACKGROUND_HEADER } from "@/lib/idle";
+import { codeFromText, RESEND_WAIT_S } from "@/lib/signInCode";
 
 /** How often the page asks whether the link signed this browser in, while the email is on its way. */
 const CHECK_MS = 4000;
@@ -13,6 +14,9 @@ const CHECK_FOR_MS = 60 * 60 * 1000;
 function goHome() {
   window.location.replace("/");
 }
+
+/** Whether the clipboard can be read never changes while the page is open. */
+const noSubscribe = () => () => {};
 
 /** Email in, a sign-in link out: no password. Laid out as the prototype's sign-in card. */
 export function SignInForm({ linkError = false, idle = false }: { linkError?: boolean; idle?: boolean }) {
@@ -46,9 +50,10 @@ export function SignInForm({ linkError = false, idle = false }: { linkError?: bo
       <>
         <div className="cc-sgsent cc-rise" role="status">
           <p>{sent}</p>
-          <p>Open the link on this device and this page signs in by itself. Using the installed app? Type the code from the email below.</p>
+          <p>Open the link on this device and this page signs in by itself. Using the installed app? Paste the code from the email below.</p>
         </div>
         <CodeForm email={email.trim()} />
+        <ResendEmail email={email.trim()} onSent={setSent} />
         <button type="button" className="cc-sglink" onClick={() => setSent(null)}>
           Use a different email
         </button>
@@ -143,13 +148,18 @@ function CodeForm({ email }: { email: string }) {
     };
   }, []);
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    const digits = code.replace(/\s+/g, "");
-    if (!/^\d{6,10}$/.test(digits)) {
-      setError("Type the code from the email: just the numbers.");
-      return;
-    }
+  // Paste reads the clipboard, which only some browsers allow from a button.
+  // False while the server draws the page, which has no clipboard.
+  const canPaste = useSyncExternalStore(
+    noSubscribe,
+    () => typeof navigator.clipboard?.readText === "function",
+    () => false,
+  );
+  const sending = useRef(false);
+
+  async function send(digits: string) {
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -158,6 +168,44 @@ function CodeForm({ email }: { email: string }) {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
       setBusy(false);
+      sending.current = false;
+    }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const digits = codeFromText(code);
+    if (!digits) {
+      setError("Type the code from the email: just the numbers.");
+      return;
+    }
+    void send(digits);
+  }
+
+  /**
+   * A whole code arriving at once (pasted, or filled in by the keyboard's
+   * suggestion, as iPhones do with codes from Mail) signs in right away.
+   * Typing digit by digit still needs the button, since codes can be
+   * 6 to 10 digits long.
+   */
+  function take(text: string) {
+    const digits = codeFromText(text);
+    if (!digits) return false;
+    setCode(digits);
+    void send(digits);
+    return true;
+  }
+
+  function onPaste(event: ClipboardEvent<HTMLInputElement>) {
+    if (take(event.clipboardData.getData("text"))) event.preventDefault();
+  }
+
+  async function pasteFromClipboard() {
+    try {
+      if (!take(await navigator.clipboard.readText())) setError("There's no code on the clipboard. Copy it from the email first.");
+    } catch {
+      // Refused, or this browser doesn't allow it: the field still takes a paste.
+      setError("Couldn't read the clipboard here. Press and hold the code box, then choose Paste.");
     }
   }
 
@@ -172,7 +220,13 @@ function CodeForm({ email }: { email: string }) {
         pattern="[0-9]*"
         maxLength={12}
         value={code}
-        onChange={(e) => setCode(e.target.value.replace(/[^\d\s]/g, ""))}
+        onPaste={onPaste}
+        onChange={(e) => {
+          const next = e.target.value.replace(/[^\d\s]/g, "");
+          // Several digits at once is the keyboard's code suggestion, not typing.
+          if (next.replace(/\s/g, "").length - code.replace(/\s/g, "").length >= 6 && take(next)) return;
+          setCode(next);
+        }}
         placeholder="123456"
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? "code-error" : undefined}
@@ -182,9 +236,63 @@ function CodeForm({ email }: { email: string }) {
           {error}
         </p>
       )}
-      <button type="submit" className="cc-b cc-b-go" disabled={busy}>
-        {busy ? "Signing in…" : "Sign in with the code"}
-      </button>
+      <div className="cc-sgrow">
+        {canPaste && (
+          <button type="button" className="cc-b" onClick={pasteFromClipboard} disabled={busy}>
+            Paste code
+          </button>
+        )}
+        <button type="submit" className="cc-b cc-b-go" disabled={busy}>
+          {busy ? "Signing in…" : "Sign in with the code"}
+        </button>
+      </div>
     </form>
+  );
+}
+
+/**
+ * Sends the sign-in email again to the address already typed, so nobody has
+ * to type it twice. Supabase allows one sign-in email per address a minute,
+ * so the button counts down that minute instead of failing.
+ */
+function ResendEmail({ email, onSent }: { email: string; onSent: (message: string) => void }) {
+  const [wait, setWait] = useState(RESEND_WAIT_S);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const timer = window.setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [wait]);
+
+  async function resend() {
+    setBusy(true);
+    setNote(null);
+    try {
+      const reply = await api<{ message: string }>("/api/auth/sign-in", jsonRequest("POST", { email }));
+      onSent(reply.message);
+      setNote("A new email is on its way. Use the code in the newest one; the earlier code no longer works.");
+      setWait(RESEND_WAIT_S);
+    } catch (e) {
+      setNote(e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
+      // Too soon for Supabase: wait another minute before offering again.
+      if (e instanceof ApiError && e.status === 429) setWait(RESEND_WAIT_S);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-3">
+      <button type="button" className="cc-sglink" onClick={resend} disabled={busy || wait > 0}>
+        {busy ? "Sending…" : wait > 0 ? `Send the email again in ${wait} s` : `Send the email again to ${email}`}
+      </button>
+      {note && (
+        <p role="status" className="fs-13.5 text-[var(--ink-muted)]">
+          {note}
+        </p>
+      )}
+    </div>
   );
 }

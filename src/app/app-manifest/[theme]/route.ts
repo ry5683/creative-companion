@@ -20,6 +20,11 @@ export async function GET(_request: Request, { params }: Context) {
     start_url: "/",
     scope: "/",
     display: "standalone",
+    // Where Chrome opens this site's links in the installed app (Android, and
+    // computers since Chrome 139), a link from the sign-in email reuses the
+    // app's open window instead of opening a second one, so the link signs
+    // the app itself in. Safari and iPhones ignore this.
+    launch_handler: { client_mode: ["navigate-existing", "auto"] },
     background_color: "#f4f1ea",
     theme_color: "#f4f1ea",
     icons: [

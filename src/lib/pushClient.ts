@@ -28,7 +28,8 @@ function isAppleMobile(): boolean {
   return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
 
-function isInstalled(): boolean {
+/** True when this page runs as the installed app (Home Screen, Dock or Install), not in a browser tab. */
+export function isInstalled(): boolean {
   return window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
 
