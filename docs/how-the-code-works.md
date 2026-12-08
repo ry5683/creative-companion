@@ -323,8 +323,10 @@ one-letter shortcut and `videosPlayThemselves()` before starting a video.
 Settings is split into side-by-side sections (You, Companion, Look,
 Accessibility, Connections, App) by `src/components/SideSections.tsx`:
 tabs, arrow keys and swipes all move between them, and the address keeps
-the one showing (`/settings#accessibility`). The guided tour taps a
-section's tab open when the spot it wants is in another section.
+the one showing (`/settings#accessibility`). One swipe moves exactly one
+section and lands lined up (`src/components/sideSwipe.ts`; the browser
+never scrolls the strip itself). The guided tour taps a section's tab
+open when the spot it wants is in another section.
 
 Someone new is sent to the setup (`/setup`, `src/components/SetupFlow.tsx`)
 before the tour; `src/lib/setup.ts` remembers it was done or skipped.

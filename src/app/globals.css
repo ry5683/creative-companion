@@ -156,7 +156,7 @@ html[data-targets="big"] {
   /* How much icons grow with bigger buttons. Kept in one place so the icon set can size from it too. */
   --cc-icon-scale: 1.3;
 }
-html[data-targets="big"] :where(button, select, summary, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], a.cc-tab, a.cc-nav, a.cc-b, a.cc-chip-link, a.cc-tback):not(.cc-lively-hit, [data-small-ok]) {
+html[data-targets="big"] :where(button, select, summary, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], a.cc-tab, a.cc-nav, a.cc-b, a.cc-chip-link, a.cc-home-mark):not(.cc-lively-hit, [data-small-ok]) {
   min-height: var(--big-target);
   min-width: var(--big-target);
 }
@@ -3123,14 +3123,13 @@ html[data-touring="semi"] .cc-spot {
    */
   .cc-bar:not([data-open]) {
     width: auto;
-    /* Solid enough that tab names stay readable over the page. */
-    background: color-mix(in srgb, var(--surface-color) 92%, transparent);
   }
 }
 
-/* The voice bar: frosted glass floating over the page, a dark mic on the right. */
+/* The voice bar: a nearly solid panel floating over the page, a dark mic on the right. */
 .cc-bar {
-  background: color-mix(in srgb, var(--surface-color) 72%, transparent);
+  /* Nearly solid: at 72% the page's words showed through and fought with yours. */
+  background: color-mix(in srgb, var(--surface-color) 94%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(1.5);
   backdrop-filter: blur(20px) saturate(1.5);
   border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
@@ -3565,33 +3564,66 @@ html[data-touring="semi"] .cc-spot {
 .cc-chip-link:hover {
   border-color: var(--ink-muted);
 }
-/* Off Home, the top bar's Home is a clear way back: outlined, with an arrow. */
-.cc-nav.cc-nav-back {
-  border: 1.5px solid var(--line);
-  color: var(--ink);
+/*
+ * The top bar is solid, not see-through: page text used to show through it,
+ * and a hairline of the page peeked above it when a scroll landed between
+ * pixels or bounced at the top. ::before carries the bar's color up past
+ * the top edge (and over the iPhone's status bar area, if the app is ever
+ * drawn there), so nothing can show above it either.
+ */
+.cc-topbar {
+  background: var(--ground);
 }
-.cc-nav.cc-nav-back:hover {
-  border-color: var(--ink-muted);
+.cc-topbar::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: max(120px, calc(env(safe-area-inset-top, 0px) + 8px));
+  background: var(--ground);
+  pointer-events: none;
 }
-/* Phones: "‹ Home" beside the logo on every page but Home (BackHome in NavTabs). */
-.cc-tback {
+/*
+ * The logo: always the way Home. On a phone, off Home, a small arrow slides
+ * out from behind it (HomeMark in NavTabs), so it reads as "back" without
+ * a separate pill.
+ */
+.cc-home-mark {
   display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 40px;
-  padding: 0 12px 0 8px;
-  border-radius: 999px;
-  border: 1.5px solid var(--line);
-  background: var(--surface-color);
-  color: var(--ink);
-  font-size: calc(14.5px * var(--ts, 1));
-  font-weight: 600;
   flex: none;
+  align-items: center;
+  min-height: 40px;
+  margin-right: 6px;
+  padding: 0 4px 0 0;
+  border-radius: 12px;
+  color: var(--ink);
 }
-.cc-tback:hover {
-  border-color: var(--ink-muted);
+.cc-home-mark-arrow {
+  width: 0;
+  height: 18px;
+  opacity: 0;
+  transform: translateX(10px);
+  transition:
+    width 320ms var(--ease-arrive),
+    opacity 220ms var(--ease-arrive),
+    transform 320ms var(--ease-arrive);
 }
-.cc-tback:focus-visible,
+@media (max-width: 760px) {
+  .cc-home-mark[data-away] {
+    padding-left: 2px;
+  }
+  .cc-home-mark[data-away] .cc-home-mark-arrow {
+    width: 18px;
+    margin-right: 2px;
+    opacity: 1;
+    transform: none;
+  }
+}
+.cc-home-mark:hover .cc-home-mark-arrow {
+  color: var(--ink);
+}
+.cc-home-mark:focus-visible,
 .cc-chip-link:focus-visible {
   outline: 2px solid var(--peri);
   outline-offset: 2px;
@@ -5165,8 +5197,8 @@ html:active-view-transition-type(cc-load)::view-transition-new(site-header) {
 /*
  * Sections side by side (SideSections.tsx, used by Settings): a row of tabs
  * that stays under the top bar, then a strip of sections you swipe or tab
- * between. The strip scrolls sideways only, snapping one section at a time;
- * its height is set in JS to the section showing.
+ * between. One swipe moves one section (sideSwipe.ts); its height is set
+ * in JS to the section showing.
  */
 .cc-sections-tabs {
   scrollbar-width: none;
@@ -5204,9 +5236,10 @@ html:active-view-transition-type(cc-load)::view-transition-new(site-header) {
 .cc-sections-track {
   display: flex;
   align-items: flex-start;
-  overflow-x: auto;
+  /* The browser never scrolls it sideways: sideSwipe.ts does, one section per swipe. */
+  overflow-x: hidden;
   overflow-y: hidden;
-  scroll-snap-type: x mandatory;
+  touch-action: pan-y;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
   /* Room for card shadows and focus rings, which the strip would otherwise clip. */
@@ -5218,8 +5251,6 @@ html:active-view-transition-type(cc-load)::view-transition-new(site-header) {
 .cc-section-panel {
   flex: 0 0 100%;
   min-width: 0;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
   padding: 8px 12px 32px;
 }
 

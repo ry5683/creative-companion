@@ -1,13 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { useHosted } from "@/lib/useHosted";
 import type { ProjectSummary } from "@/lib/types";
-import { AccountIcon, AdminIcon, CalendarIcon, CompanionMark, FeedbackIcon, HelpIcon, LearnIcon, PlanIcon, RepliesIcon, ResultsIcon, SettingsIcon, SignOutIcon, TimelineIcon, TourIcon } from "./icons";
-import { BackHome, MainNav, SHOOTS_CHANGED } from "./NavTabs";
+import { AccountIcon, AdminIcon, CalendarIcon, FeedbackIcon, HelpIcon, LearnIcon, PlanIcon, RepliesIcon, ResultsIcon, SettingsIcon, SignOutIcon, TimelineIcon, TourIcon } from "./icons";
+import { HomeMark, MainNav, SHOOTS_CHANGED } from "./NavTabs";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { OnPage } from "./OnPage";
 import { HelpDialog } from "./HelpDialog";
@@ -15,7 +14,7 @@ import { Walkthrough, WALKTHROUGH_EVENT } from "./Walkthrough";
 import { TOUR_MENU_EVENT } from "@/lib/companion/tour";
 import { Menu, type MenuItem } from "./brand";
 import { IdleSignOut } from "./IdleSignOut";
-import { BACK, FORWARD } from "./PageMotion";
+import { FORWARD } from "./PageMotion";
 import { Welcome } from "./companion/Welcome";
 import { useProfile } from "@/lib/companion/store";
 import { planHint, usePlan } from "@/lib/planClient";
@@ -114,21 +113,19 @@ export function AccountBar() {
     // A <header>, so screen readers list the top bar as the page's banner.
     <header
       data-top-bar=""
-      className="sticky top-0 z-20 border-b border-stone-200 bg-[color-mix(in_srgb,var(--ground)_92%,transparent)] backdrop-blur-md"
+      // Solid, and sealed above (.cc-topbar in globals.css): no page text shows through it or peeks over it.
+      className="cc-topbar sticky top-0 z-20 border-b border-stone-200"
       style={{ viewTransitionName: "site-header" }}
     >
       {/* On wide screens the bar's contents stay near the page instead of drifting to the far edges. */}
       <div className="mx-auto flex h-16 max-w-[1280px] items-center gap-1.5 px-[max(clamp(14px,3vw,28px),env(safe-area-inset-left,0px))] text-sm">
         {/* The logo always goes Home, on every page (the tour says so). */}
-        <Link href="/" transitionTypes={BACK} aria-label="Creative Companion, go to Home" title="Go to Home" data-guide="logo-home" className="mr-1.5 grid shrink-0 rounded-[10px]">
-          <CompanionMark className="h-[30px] w-[30px]" />
-        </Link>
+        <HomeMark />
         <div className={`flex min-w-0 items-center ${hosted && !email ? "invisible" : ""}`}>
           <Suspense fallback={null}>
             {known && (!hosted || !!email) && (
               <>
                 <MainNav />
-                <BackHome />
               </>
             )}
           </Suspense>
