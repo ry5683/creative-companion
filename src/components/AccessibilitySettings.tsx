@@ -8,7 +8,6 @@ import { useAccess } from "@/lib/useAccess";
 import { Group, hint, Row } from "./SettingsParts";
 import { TextSize } from "./TextSize";
 import { Seg } from "./ui";
-import { CompanionVoicePicker } from "./CompanionVoicePicker";
 
 /**
  * Settings > Accessibility: everything that makes the app easier to see,
@@ -90,15 +89,17 @@ export function AccessibilitySection() {
         <Group title="Hearing and speaking" note="Nothing here depends on sound: everything he says is also written on screen.">
           <Row label="Read aloud" top>
             <Seg label="Read aloud" value={access.readAloud ? "on" : "off"} onChange={(v) => saveAccess({ readAloud: v === "on" })} options={ON_OFF} />
-            <p className={hint}>He says everything he tells you out loud: his bubbles, his tips, and the tour.</p>
+            <p className={hint}>
+              He says everything he tells you out loud: his bubbles, his tips, and the tour.{" "}
+              <a href="#companion-voice" className="font-medium text-[var(--ink)] underline underline-offset-2">
+                Pick his voice
+              </a>{" "}
+              in Companion.
+            </p>
           </Row>
           <Row label="Answer out loud" top>
             <Seg label="Answer out loud" value={talkBack ? "on" : "off"} onChange={(v) => setTalkBack(v === "on")} options={ON_OFF} />
             <p className={hint}>He says his replies when you talk to him.</p>
-          </Row>
-          <Row label="His voice" top>
-            <CompanionVoicePicker />
-            <p className={hint}>How he sounds when he reads aloud or answers you. Pick one to hear it.</p>
           </Row>
           {/* Hidden for now, with Always on (lib/handsFree.ts). */}
           {HANDS_FREE_ENABLED && (
