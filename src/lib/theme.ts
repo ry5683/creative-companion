@@ -13,7 +13,7 @@ export type ThemeChoice = "auto" | "light" | "dark" | "tool";
 
 export const THEME_KEY = "cc-theme";
 
-export const THEME_SCRIPT = `(function(){try{var r=document.documentElement,t=localStorage.getItem("${THEME_KEY}"),m=window.matchMedia("(prefers-color-scheme: dark)").matches,p=null;try{p=JSON.parse(localStorage.getItem("cc-paint")||"null")}catch(e){}var d=t==="dark"||(t!=="light"&&t!=="tool"&&m);if(p&&t==="tool"&&p.editor)d=p.mode==="dark";r.classList.toggle("dark",d);if(p){var v=Object.assign({},t==="tool"&&p.editor?p.editor:{},d?p.dark:p.light);for(var k in v)r.style.setProperty(k,v[k])}}catch(e){}})();`;
+export const THEME_SCRIPT = `(function(){try{var r=document.documentElement,t=localStorage.getItem("${THEME_KEY}"),m=window.matchMedia("(prefers-color-scheme: dark)").matches,p=null;try{p=JSON.parse(localStorage.getItem("cc-paint")||"null")}catch(e){}var d=t==="dark"||(t!=="light"&&t!=="tool"&&m);if(p&&t==="tool"&&p.editor)d=p.mode==="dark";r.classList.toggle("dark",d);if(p){var v=Object.assign({},t==="tool"&&p.editor?p.editor:{},d?p.dark:p.light);for(var k in v)r.style.setProperty(k,v[k])}try{if(sessionStorage.getItem("cc-sample-reset")){r.setAttribute("data-cc-reset","");setTimeout(function(){r.removeAttribute("data-cc-reset")},4000)}}catch(e){}}catch(e){}})();`;
 
 export function readThemeChoice(): ThemeChoice {
   try {

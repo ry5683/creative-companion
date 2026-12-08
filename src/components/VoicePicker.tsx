@@ -50,7 +50,7 @@ export function VoicePicker({ current }: { current: string }) {
   }
 
   return (
-    <nav aria-label="Whose voice" className="mt-3 flex flex-wrap items-center gap-1.5">
+    <nav aria-label="Whose voice" data-guide="voice-picker" className="mt-3 flex flex-wrap items-center gap-1.5">
       <Link href={hrefFor("studio")} aria-current={current === "studio" ? "page" : undefined} className={chip("studio")}>
         Your voice
       </Link>

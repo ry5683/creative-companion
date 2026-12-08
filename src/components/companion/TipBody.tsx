@@ -46,6 +46,26 @@ export function runTipAction(source: string, tip: Tip, action: TipAction): void 
   }, 120);
 }
 
+/** Buttons explained in his bubble: each drawn as it looks, with what it does. */
+export function TipLegend({ legend }: { legend?: Tip["legend"] }) {
+  if (!legend?.length) return null;
+  return (
+    <ul className="cc-bubble-legend">
+      {legend.map((item) => (
+        <li key={item.label}>
+          <span className="cc-bubble-btn" data-look={item.primary ? "primary" : undefined} aria-hidden>
+            {item.label}
+          </span>
+          <span>
+            <span className="sr-only">{item.label}: </span>
+            {item.means}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The inside of his speech bubble: what he noticed, the fix, Not now, Shoo, and the next one. */
 export function TipBody({ open }: { open: { source: string; tip: Tip; index: number; count: number; lead?: string } }) {
   const { source, tip, index, count, lead } = open;
@@ -55,6 +75,7 @@ export function TipBody({ open }: { open: { source: string; tip: Tip; index: num
       {lead && <span className="cc-bubble-lead">{lead}</span>}
       <b className="cc-bubble-title">{tip.title}</b>
       {tip.text && <p className="cc-bubble-text">{tip.text}</p>}
+      <TipLegend legend={tip.legend} />
       {/* Ways out first (Shoo, Not now), then the fixes, so the fix he suggests sits last, on the right. */}
       <div className="cc-bubble-acts" data-tour={tip.stay ? "" : undefined}>
         {!tip.only && (

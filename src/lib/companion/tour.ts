@@ -25,6 +25,8 @@ export type TourSpot = {
   at?: string;
   title: string;
   text: string;
+  /** Buttons he explains, each drawn as it looks with what it does (his suggestion buttons). */
+  legend?: { label: string; means: string; primary?: boolean }[];
   /** What he says instead on the phone tour, when a phone works differently (the bottom bar, the photo picker, the share menu). */
   phoneText?: string;
 };
@@ -220,6 +222,18 @@ export const TOUR: TourStop[] = [
     ],
   },
   {
+    id: "logo-home",
+    page: "/",
+    spots: [
+      {
+        at: guide("logo"),
+        title: "Home is always one tap away",
+        text: "Wherever you end up, click this logo at the top left and you're back Home. Home, right next to the logo, does the same.",
+        phoneText: "Wherever you end up, tap this logo at the top left and you're back Home. Home, in your bottom bar, does the same.",
+      },
+    ],
+  },
+  {
     id: "home-start",
     page: "/",
     spots: [
@@ -272,6 +286,17 @@ export const TOUR: TourStop[] = [
     ],
   },
   {
+    id: "new-whose",
+    page: "/new",
+    spots: [
+      {
+        at: guide("new-whose"),
+        title: "Your voice or a client's",
+        text: "Is the shoot your own work, or for a client? For your own work, I write as you, in your voice. For a client, I still write as you and mention them naturally, like a post on your page about their wedding. With Studio, pick In their voice and I'll write as the client, for their own accounts, in a voice I learn just for them. Our sample is your own work.",
+      },
+    ],
+  },
+  {
     id: "new-make",
     page: "/new",
     act: "make",
@@ -318,6 +343,22 @@ export const TOUR: TourStop[] = [
         at: `${guide("post-preview")} [aria-label="Platforms"]`,
         title: "Your post, ready to check",
         text: "Here's the post I wrote for the sample, shown just like your followers will see the post. Tap Instagram, Facebook, X, Threads, LinkedIn or Bluesky up here to see the post on each one.",
+      },
+    ],
+  },
+  {
+    id: "shoot-tips",
+    page: "shoot",
+    spots: [
+      {
+        at: guide("post-preview"),
+        title: "When I spot something",
+        text: "While you read a post, I keep an eye out for little things: a typo, a long first line, a missing photo description. When I spot one, I hop over with a suggestion and these buttons:",
+        legend: [
+          { label: "Fix it", primary: true, means: "Makes my change for you, right in the post. The button's name says what it does." },
+          { label: "Not now", means: "Skips just this one suggestion." },
+          { label: "Shoo", means: "Sends me off: no more suggestions on this page until you open the page again." },
+        ],
       },
     ],
   },
@@ -408,6 +449,17 @@ export const TOUR: TourStop[] = [
     ],
   },
   {
+    id: "teach-voices",
+    page: "/learning",
+    spots: [
+      {
+        at: guide("voice-picker"),
+        title: "Your voice and client voices",
+        text: "Your voice is how you sound on your own pages. On Studio, each client can have a voice of their own too. Pick whose voice you're teaching up here first. Samples you add for a client only shape that client's posts, never yours.",
+      },
+    ],
+  },
+  {
     id: "teach-talk",
     page: "/learning",
     spots: [
@@ -453,7 +505,7 @@ export const TOUR: TourStop[] = [
     spots: [
       {
         title: "That's the whole tour",
-        text: "You just took a shoot from photos all the way to a post. When you press Done, I'll delete the sample. Ready for a real one? Tap New shoot on Home. And Take the tour, in your account menu, shows you all this again.",
+        text: "You just took a shoot from photos all the way to a post. Press Done and watch me clear the sample away, so your Home is fresh for your own work. Then tap New shoot to make a real one. Take the tour, in your account menu, shows you all this again.",
       },
     ],
   },
