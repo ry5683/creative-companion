@@ -6,6 +6,7 @@
 import { coverPhotoOf, coverWords, isCamera, isRole } from "./beats";
 import { cleanPlatforms, type Platform } from "./platforms";
 import { readCaptions, readFrame } from "./postFrame";
+import { readCredits, type Credit } from "./credits";
 import type { BeatRole, CameraMove, PhotoFocus, PostFrame, Project } from "./types";
 
 /** How long a kit link works. */
@@ -26,6 +27,8 @@ export interface PostKit {
   focus?: PhotoFocus[];
   /** Words of its own for a platform, where the main caption doesn't fit. */
   captions?: Partial<Record<Platform, string>>;
+  /** The shoot's vendor credits, added to the end of each platform's words (lib/credits.ts). */
+  credits?: Credit[];
   /** The reel, when written: its photos in shot order, caption, and what to say over each shot. */
   reel?: KitReel;
   /** The blog post, when written, to copy into the website. */
@@ -133,6 +136,8 @@ export function parseKit(value: unknown, photoOrigin: string): PostKit | null {
     });
   }
   const captions = readCaptions(kit.captions);
+  let n = 0;
+  const credits = readCredits(kit.credits, () => `credit-${++n}`);
   return {
     v: 1,
     name: kit.name.slice(0, 200),
@@ -143,16 +148,18 @@ export function parseKit(value: unknown, photoOrigin: string): PostKit | null {
     ...(frame ? { frame } : {}),
     ...(focus ? { focus } : {}),
     ...(Object.keys(captions).length ? { captions } : {}),
+    ...(credits.length ? { credits } : {}),
     ...(reel ? { reel } : {}),
     ...(blog ? { blog } : {}),
   };
 }
 
-/** How the post's photos are framed and its per-platform words, for a kit whose photos follow `photoIds`. */
-export function kitFraming(project: Project, photoIds: string[]): Pick<PostKit, "frame" | "focus" | "captions"> {
+/** How the post's photos are framed, its per-platform words and vendor credits, for a kit whose photos follow `photoIds`. */
+export function kitFraming(project: Project, photoIds: string[]): Pick<PostKit, "frame" | "focus" | "captions" | "credits"> {
   const c = project.carousel;
   if (!c) return {};
   return {
+    ...(project.credits?.length ? { credits: project.credits.map((credit) => ({ ...credit })) } : {}),
     ...(c.frame ? { frame: c.frame } : {}),
     ...(c.focus && photoIds.some((id) => c.focus![id]) ? { focus: photoIds.map((id) => c.focus![id] ?? { x: 0.5, y: 0.5 }) } : {}),
     ...(c.captions && Object.keys(c.captions).length ? { captions: { ...c.captions } } : {}),

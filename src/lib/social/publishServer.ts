@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { requireFeature } from "../billing/plan";
+import { MAX_COLLABS, cleanHandle, collaboratorsOf } from "../credits";
 import { AppError, badRequest } from "../errors";
 import { getStorage, isHosted } from "../storage";
 import { getProject, outgoingPhotoKey } from "../store";
@@ -397,7 +398,10 @@ export async function schedule(request: ScheduleRequest) {
       media,
       coverPhotoId: project.photos[0]?.id ?? null,
       publishAt: when.at,
-      features: featuresOf(text, media.length, when.at, request.tz),
+      features: {
+        ...featuresOf(text, media.length, when.at, request.tz),
+        ...(platform === "instagram" && collaboratorsOf(project.credits).length ? { collaborators: collaboratorsOf(project.credits) } : {}),
+      },
     });
   }
   await store.addPosts(posts);
@@ -582,6 +586,9 @@ export async function sendOne(due: DuePost, saveTokens: (sealed: string | null, 
     const published = await providerFor(platform).publish(connection, {
       text: post.body,
       photos: post.media.map((m) => ({ url: m.url ?? "", ...(m.alt ? { alt: m.alt } : {}) })),
+      ...(platform === "instagram" && Array.isArray(post.features?.collaborators)
+        ? { collaborators: post.features.collaborators.map(cleanHandle).filter(Boolean).slice(0, MAX_COLLABS) }
+        : {}),
     });
     return { outcome: "published", externalId: published.id, url: published.url };
   } catch (error) {

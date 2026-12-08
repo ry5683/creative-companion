@@ -1,4 +1,5 @@
 import { CAMERA_NAMES, ROLE_NAMES, coverPhotoOf, coverWords } from "./beats";
+import { collaboratorsOf, creditsMarkdown, withCredits } from "./credits";
 import type { BlogContent, CarouselContent, DraftKind, OutputKind, Project, ReelContent } from "./types";
 
 /** Pure helpers shared by the server and the browser. */
@@ -128,7 +129,9 @@ export function carouselToText(project: Project): string {
     const photo = project.photos.find((p) => p.id === slide.photoId);
     lines.push(`Slide ${index + 1}${photo ? ` (${photo.originalName})` : ""}: ${slide.caption}`);
   });
-  lines.push("", "Post caption:", c.postCaption);
+  lines.push("", "Post caption:", withCredits(c.postCaption, project.credits, "instagram"));
+  const collabs = collaboratorsOf(project.credits);
+  if (collabs.length) lines.push("", `Invite as collaborators: ${collabs.map((h) => `@${h}`).join(", ")}`);
   return lines.join("\n");
 }
 
@@ -139,7 +142,8 @@ export function blogToMarkdown(project: Project): string {
     .map((id) => project.photos.find((p) => p.id === id))
     .filter((p) => !!p)
     .map((p, i) => `${i + 1}. ${p.originalName}${p.description.trim() ? ` (${p.description.trim()})` : ""}`);
-  return `# ${b.title}\n\n${b.body}${photos.length ? `\n\nPhotos to use, in order:\n${photos.join("\n")}` : ""}`;
+  const credits = creditsMarkdown(project.credits);
+  return `# ${b.title}\n\n${b.body}${credits ? `\n\n${credits}` : ""}${photos.length ? `\n\nPhotos to use, in order:\n${photos.join("\n")}` : ""}`;
 }
 
 /** One Markdown file containing every approved draft. */

@@ -32,6 +32,8 @@ export type Feature =
   | "editorPlugins"
   /** Reading the photographer's own website to match the blog preview. */
   | "siteMatch"
+  /** Vendor credits and @tags on every post, remembered across shoots (lib/credits.ts). */
+  | "credits"
   /** A separate voice and memory for each client. */
   | "clientVoices"
   /** Links a client can open to approve posts, without an account. */
@@ -65,7 +67,7 @@ export interface Plan {
   highlights: readonly string[];
 }
 
-const CREATOR_FEATURES: Feature[] = ["allOutputs", "allPlatforms", "editorPlugins", "siteMatch"];
+const CREATOR_FEATURES: Feature[] = ["allOutputs", "allPlatforms", "editorPlugins", "siteMatch", "credits"];
 
 export const PLANS: Record<PlanId, Plan> = {
   free: {
@@ -102,6 +104,7 @@ export const PLANS: Record<PlanId, Plan> = {
       "Teach me in full, with memory that keeps everything",
       "Send shoots straight from Lightroom and Resolve",
       "Blog previews matched to your own site and fonts",
+      "Vendor credits: @tags and Collab invites, remembered for next time",
       "Best time to post",
     ],
   },

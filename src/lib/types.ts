@@ -1,3 +1,5 @@
+import type { Credit } from "./credits";
+
 /**
  * Where a piece of context came from: typed by hand, or spoken and
  * transcribed. Editor imports (for example Lightroom Classic or DaVinci
@@ -335,6 +337,8 @@ export interface Project {
   reel?: ReelDraft | null;
   /** Who this shoot belongs to. Missing means the default creator. */
   creatorId?: string;
+  /** The vendors credited on its posts (planner, florist, venue...). See lib/credits.ts. */
+  credits?: Credit[];
   /** Instructions that apply only inside this project. */
   instructions?: LocalInstruction[];
   /** Questions the companion asked about this shoot. */

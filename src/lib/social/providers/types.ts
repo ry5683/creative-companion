@@ -36,6 +36,8 @@ export interface Connection {
 export interface OutgoingPost {
   text: string;
   photos: { url: string; alt?: string }[];
+  /** Instagram usernames invited as collaborators (at most three). Other platforms ignore it. */
+  collaborators?: string[];
 }
 
 export interface Published {

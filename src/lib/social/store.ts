@@ -53,6 +53,11 @@ export interface PostFeatures {
   emoji?: number;
   /** Minutes the person's clock is behind UTC, to read times back in their day. */
   tz?: number;
+  /**
+   * Instagram only: vendors invited as collaborators (lib/credits.ts). Not a
+   * measure like the rest; kept here so the calendar needs no new column.
+   */
+  collaborators?: string[];
 }
 
 export interface PostRecord {
