@@ -72,11 +72,11 @@ export function PasskeySettings() {
 
   return (
     <Row label="Passkeys" top>
-      <div className="space-y-2" data-testid="passkey-settings">
+      <div className="cc-rise space-y-2" data-testid="passkey-settings">
         {list.length > 0 && (
           <ul className="space-y-1.5">
             {list.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <li key={p.id} className="cc-rise flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="fs-14.5 font-medium text-[var(--ink)]">{p.name}</span>
                 <span className="fs-13 text-[var(--ink-muted)]">
                   Added {day(p.createdAt)}
@@ -96,7 +96,7 @@ export function PasskeySettings() {
         ) : (
           <p className={hint}>This browser can&apos;t make passkeys. Try Safari, Chrome or Edge.</p>
         )}
-        <p className={note?.bad ? "fs-13.5 leading-snug text-[var(--danger)]" : hint} role={note ? (note.bad ? "alert" : "status") : undefined}>
+        <p key={note?.text ?? "about"} className={`cc-rise ${note?.bad ? "fs-13.5 leading-snug text-[var(--danger)]" : hint}`} role={note ? (note.bad ? "alert" : "status") : undefined}>
           {note?.text ??
             "Sign in with your face or fingerprint instead of an email. It only works on this website, so it can't be phished, and it syncs through your iCloud Keychain or Google Password Manager."}
         </p>

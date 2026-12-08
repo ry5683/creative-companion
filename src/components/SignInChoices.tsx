@@ -58,7 +58,7 @@ export function SignInChoices({ providers, passkeys, problem = null }: { provide
   return (
     <div className="cc-sgways">
       {problem && (
-        <p role="alert" className="cc-sgsent fs-13.5 text-[var(--danger)]" style={{ marginTop: 0 }}>
+        <p role="alert" className="cc-sgsent cc-rise fs-13.5 text-[var(--danger)]" style={{ marginTop: 0 }}>
           {problem}
         </p>
       )}
@@ -78,13 +78,13 @@ export function SignInChoices({ providers, passkeys, problem = null }: { provide
         </a>
       ))}
       {canPasskey && (
-        <button type="button" className="cc-sgway cc-sgway-key" onClick={withPasskey} disabled={busy} aria-describedby={error ? "passkey-error" : undefined}>
+        <button type="button" className="cc-sgway cc-sgway-key cc-rise" onClick={withPasskey} disabled={busy} aria-describedby={error ? "passkey-error" : undefined}>
           <KeyIcon />
           <span>{busy ? "Waiting for your passkey…" : "Sign in with a passkey"}</span>
         </button>
       )}
       {error && (
-        <p id="passkey-error" role="alert" className="fs-13.5 text-[var(--danger)]">
+        <p id="passkey-error" role="alert" className="cc-rise fs-13.5 text-[var(--danger)]">
           {error}
         </p>
       )}
