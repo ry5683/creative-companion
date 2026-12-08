@@ -178,6 +178,14 @@ caption in their voice, fix what's off, and say whether it sounds like them.
    `src/lib/zip.ts` opens it in the browser. `src/lib/gallery.ts` says why
    it works this way (none of these services offers an open API). The link
    is kept on the shoot (`gallery`) and never sent to the AI.
+   A shoot can also be a **throwback** (`throwbackOf`, `src/lib/throwback.ts`):
+   on a slow week Home offers past shoots to share again (`ThrowbackCard.tsx`,
+   `/api/throwbacks`), and `src/lib/throwbackServer.ts` makes a new shoot
+   from one, with its details, notes, credits, gallery link and "OK to
+   post?" answer, and its never-posted photos first (`copyPhotos()` in
+   `store.ts`). New shoot can mark a shoot from before the app as a
+   throwback with the month it happened. The writer is told when it really
+   was, so the post looks back. Shoots marked "Don't post" are never offered.
 2. **Photos are added.** The browser shrinks each photo
    (`resizeImage()` in `src/lib/client.ts`) and uploads it to
    `src/app/api/projects/[id]/photos/route.ts`. When hosted, the untouched

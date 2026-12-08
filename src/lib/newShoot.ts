@@ -4,6 +4,7 @@ import { getCreator } from "./creators";
 import { countNewShoot, requireOutputs } from "./billing/plan";
 import { badRequest } from "./errors";
 import { readSavedGallery } from "./gallery";
+import { readPastMonth } from "./throwback";
 import { PLANS, type PlanId } from "./plans";
 import { cleanSeen } from "./seen";
 import { namesFromNote } from "./shootNames";
@@ -45,6 +46,8 @@ export interface NewShoot {
   note?: { text?: unknown; source?: unknown; transcription?: unknown };
   /** The client gallery it was started from (lib/gallery.ts). */
   gallery?: unknown;
+  /** A past shoot shared as a throwback: the month it happened, "YYYY-MM" (lib/throwback.ts). */
+  throwbackWhen?: unknown;
   /** The photographer's plan: what it can make, and its shoots a month are counted. */
   plan?: PlanId;
 }
@@ -61,6 +64,8 @@ export async function createShoot(input: NewShoot): Promise<Project> {
   if (make.length === 0 && input.plan && !PLANS[input.plan].outputs.includes("blog")) make = ["carousel"];
   const client = clean(input.client, MAX_CLIENT);
   const note = typeof input.note?.text === "string" ? input.note.text.trim().slice(0, MAX_NOTE) : "";
+  const throwbackWhen = input.throwbackWhen === undefined || input.throwbackWhen === "" ? null : readPastMonth(input.throwbackWhen);
+  if (input.throwbackWhen !== undefined && input.throwbackWhen !== "" && !throwbackWhen) throw badRequest("Pick the month the shoot happened, no later than this month.");
   if (input.plan) requireOutputs(make, input.plan);
   // Counted last, once the request is known to be good, so a mistake doesn't use up a shoot.
   await countNewShoot();
@@ -82,10 +87,11 @@ export async function createShoot(input: NewShoot): Promise<Project> {
     });
   }
   const gallery = readSavedGallery(input.gallery);
-  if (make.length === 0 && !gallery) return getProject(project.id);
+  if (make.length === 0 && !gallery && !throwbackWhen) return getProject(project.id);
   return updateProject(project.id, (p) => {
     if (make.length) p.make = make;
     if (gallery) p.gallery = gallery;
+    if (throwbackWhen) p.throwbackOf = { name: p.name, when: throwbackWhen };
   });
 }
 

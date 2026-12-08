@@ -2,6 +2,7 @@ import type { Credit } from "./credits";
 import type { GalleryLink } from "./gallery";
 import type { OkToPost, PostLimit } from "./okToPost";
 import type { GoogleButton, Platform } from "./platforms";
+import type { ThrowbackOf } from "./throwback";
 
 /**
  * Where a piece of context came from: typed by hand, or spoken and
@@ -390,6 +391,8 @@ export interface Project {
   weekPlan?: WeekPlan | null;
   /** The guided tour's sample shoot (lib/sampleShoot.ts): prewritten, never counted, teaches nothing, deleted after. */
   sample?: boolean;
+  /** A throwback: a past shoot shared again, and when it really happened (lib/throwback.ts). */
+  throwbackOf?: ThrowbackOf;
 }
 
 /** Where a week-plan post goes: a social platform, TikTok, or the photographer's blog. */
