@@ -128,7 +128,7 @@ export function ResultsLocked({ title, children }: { title: string; children: Re
         {title} <span className="cc-mono !ml-auto">Studio</span>
       </h2>
       <p className="m-0 text-sm text-[var(--ink-muted)]">{children}</p>
-      <span className="flex justify-end">
+      <span className="flex">
         <button type="button" className="cc-b cc-b-sm cc-b-go" onClick={() => askUpgrade({ plan: "studio", message: "Results come with Studio." })}>
           Unlock Studio
         </button>
@@ -181,7 +181,7 @@ function Overview({ data, days, setDays, query, now }: { data: Data; days: Perio
           Results show up here once posts go out with “Post it for me” (under an approved post, or in the Calendar). I read how each post did a day after it goes out, and
           again after a week.
         </p>
-        <span className="flex justify-end">
+        <span className="flex">
           <Link href="/calendar" transitionTypes={FORWARD} className="cc-b cc-b-sm cc-b-go">
             Open the Calendar
           </Link>

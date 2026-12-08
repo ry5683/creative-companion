@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ApprovedKind, ApprovedPost } from "@/lib/approved";
+import type { ShootGroups } from "@/lib/shootGroups";
+import { Seg } from "./ui";
 import { api, copyText } from "@/lib/client";
 import { BlogIcon, ReelIcon, SocialIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
@@ -147,24 +149,51 @@ function ApprovedDetail({ post, onBack }: { post: ApprovedPost; onBack: () => vo
 export function ApprovedView() {
   const posts = useApproved();
   const [filter, setFilter] = useState<ApprovedKind | "all">("all");
+  /** By date (Today, This week, Earlier) or by shoot (your groups, then each shoot, then its posts). */
+  const [sortBy, setSortBy] = useState<"date" | "shoot">("date");
+  const [shootGroups, setShootGroups] = useState<ShootGroups | null>(null);
+  useEffect(() => {
+    if (sortBy !== "shoot" || shootGroups) return;
+    api<ShootGroups>("/api/shoots/groups")
+      .then(setShootGroups)
+      .catch(() => setShootGroups({ groups: [], of: {} }));
+  }, [sortBy, shootGroups]);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const lastOpen = useRef<string | null>(null);
 
-  const groups = useMemo(() => {
+  const matching = useMemo(() => {
     if (!Array.isArray(posts)) return [];
     const q = query.trim().toLowerCase();
-    const list = posts
+    return posts
       .filter((p) => (filter === "all" || p.kind === filter) && (!q || `${p.projectName} ${p.title} ${p.text}`.toLowerCase().includes(q)))
       .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  }, [posts, filter, query]);
+
+  const groups = useMemo(() => {
     const used = new Set<string>();
     return GROUPS.map(([label, fits]) => {
-      const items = list.filter((p) => !used.has(p.id) && fits(daysAgo(p.at)));
+      const items = matching.filter((p) => !used.has(p.id) && fits(daysAgo(p.at)));
       items.forEach((p) => used.add(p.id));
       return { label, items };
     }).filter((g) => g.items.length > 0);
-  }, [posts, filter, query]);
+  }, [matching]);
 
+  /** By shoot: each of your groups (then "Not in a group"), each shoot in it newest first, each shoot's posts under it. */
+  const byShoot = useMemo(() => {
+    const g = shootGroups ?? { groups: [], of: {} };
+    const shoots = new Map<string, { id: string; name: string; items: ApprovedPost[] }>();
+    for (const p of matching) {
+      const shoot = shoots.get(p.projectId) ?? { id: p.projectId, name: p.projectName, items: [] };
+      shoot.items.push(p);
+      shoots.set(p.projectId, shoot);
+    }
+    const sections = [...g.groups, { id: "", name: g.groups.length ? "Not in a group" : "" }].map((group) => ({
+      ...group,
+      shoots: [...shoots.values()].filter((s) => (g.of[s.id] && g.groups.some((x) => x.id === g.of[s.id]) ? g.of[s.id] : "") === group.id),
+    }));
+    return sections.filter((section) => section.shoots.length > 0);
+  }, [matching, shootGroups]);
   // Coming back from a post puts focus back on its row.
   useEffect(() => {
     if (open === null && lastOpen.current) {
@@ -174,6 +203,40 @@ export function ApprovedView() {
 
   const selected = open && Array.isArray(posts) ? posts.find((p) => p.id === open) : undefined;
   if (selected) return <ApprovedDetail post={selected} onBack={() => setOpen(null)} />;
+
+  const row = (post: ApprovedPost) => {
+    const src = thumb(post);
+    return (
+      <button
+        key={post.id}
+        type="button"
+        className="cc-arow"
+        data-approved-row={post.id}
+        onClick={() => {
+          lastOpen.current = post.id;
+          setOpen(post.id);
+        }}
+      >
+        {src ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={src} alt="" decoding="async" />
+        ) : (
+          <span className="cc-arow-blank" aria-hidden>
+            <KindIcon kind={post.kind} className="h-5 w-5" />
+          </span>
+        )}
+        <div>
+          <b>{shortTitle(post)}</b>
+          <small>
+            {post.projectName} · {KIND_LABEL[post.kind]} · {approvedWhen(post.at)}
+          </small>
+        </div>
+        <span className="cc-arow-kind">
+          <KindMark kind={post.kind} />
+        </span>
+      </button>
+    );
+  };
 
   const empty = (text: string) => <div className="cc-aempty">{text}</div>;
   return (
@@ -202,44 +265,40 @@ export function ApprovedView() {
               aria-label="Search your approved posts"
             />
           </div>
-          {groups.length === 0
+          <Seg
+            label="Sort by"
+            small
+            value={sortBy}
+            options={[
+              ["date", "By date"],
+              ["shoot", "By shoot"],
+            ]}
+            onChange={setSortBy}
+            className="w-fit"
+          />
+          {matching.length === 0
             ? empty(posts.length === 0 ? "Nothing here yet. Posts you approve show up here." : "Nothing matches that.")
-            : groups.map((g) => (
+            : sortBy === "shoot"
+              ? byShoot.map((section) => (
+                  <section key={section.id || "none"} className="cc-agrp" aria-label={section.name || "Your shoots"}>
+                    {section.name && <span>{section.name.toUpperCase()}</span>}
+                    {section.shoots.map((shoot) => (
+                      <div key={shoot.id} className="cc-ashoot">
+                        <Link href={`/projects/${shoot.id}`} transitionTypes={FORWARD} className="cc-ashoot-name">
+                          {shoot.name}
+                          <small>
+                            {shoot.items.length} {shoot.items.length === 1 ? "post" : "posts"}
+                          </small>
+                        </Link>
+                        {shoot.items.map(row)}
+                      </div>
+                    ))}
+                  </section>
+                ))
+              : groups.map((g) => (
                 <section key={g.label} className="cc-agrp" aria-label={g.label}>
                   <span>{g.label.toUpperCase()}</span>
-                  {g.items.map((post) => {
-                    const src = thumb(post);
-                    return (
-                      <button
-                        key={post.id}
-                        type="button"
-                        className="cc-arow"
-                        data-approved-row={post.id}
-                        onClick={() => {
-                          lastOpen.current = post.id;
-                          setOpen(post.id);
-                        }}
-                      >
-                        {src ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={src} alt="" decoding="async" />
-                        ) : (
-                          <span className="cc-arow-blank" aria-hidden>
-                            <KindIcon kind={post.kind} className="h-5 w-5" />
-                          </span>
-                        )}
-                        <div>
-                          <b>{shortTitle(post)}</b>
-                          <small>
-                            {post.projectName} · {KIND_LABEL[post.kind]} · {approvedWhen(post.at)}
-                          </small>
-                        </div>
-                        <span className="cc-arow-kind">
-                          <KindMark kind={post.kind} />
-                        </span>
-                      </button>
-                    );
-                  })}
+                  {g.items.map(row)}
                 </section>
               ))}
         </>

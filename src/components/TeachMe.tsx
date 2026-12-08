@@ -9,7 +9,7 @@ import type { Creator, FeedbackEvent, Preference, PreferenceTarget, ProjectSumma
 import { companionName, useLook } from "@/lib/look";
 import { approvedWhen } from "./ApprovedView";
 import { Button, Hint, inputClass } from "./ui";
-import { BACK, FORWARD } from "./PageMotion";
+import { FORWARD } from "./PageMotion";
 import { HowYouSound, PostSamples, useBrandVoice } from "./BrandVoicePanel";
 import { TeachVoice } from "./TeachVoice";
 import { VoicePicker } from "./VoicePicker";
@@ -346,9 +346,6 @@ export function TeachMe() {
   const head = (
     <div className="cc-rhead">
       <div className="min-w-0">
-        <Link href="/" transitionTypes={BACK} className="cc-back">
-          ← Home
-        </Link>
         <h1 className="cc-h mb-1">Teach me</h1>
         {data?.creator.client ? (
           <p className="cc-sub">
