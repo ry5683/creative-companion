@@ -49,6 +49,7 @@ import { Pet, puffSvg, QUIRK, quirkPose, spiralEyes, waitPose, type Pose } from 
 import { findSpot } from "./tips";
 import { placeGuide, type GuidePlace } from "./beside";
 import { TAP_S, tapReach, tapSquash, tapVector } from "./tap";
+import { onPageScroll, pageScrollY } from "../pageScroll";
 
 export type Personality = "curious" | "easy" | "playful";
 /** His own reactions in Lively, besides the shared ones. */
@@ -1225,10 +1226,11 @@ export class LivelyEngine {
       }
     };
     const onScroll = (() => {
-      let lastY = scrollY;
+      let lastY = pageScrollY();
       return () => {
-        const dy = scrollY - lastY;
-        lastY = scrollY;
+        const y = pageScrollY();
+        const dy = y - lastY;
+        lastY = y;
         if (this.cx == null) return;
         this.last = now();
         this.check = Math.min(this.check, 0.15);
@@ -1246,14 +1248,14 @@ export class LivelyEngine {
     hit.addEventListener("pointerdown", onDown);
     document.addEventListener("pointerup", onUp);
     hit.addEventListener("click", onClick);
-    addEventListener("scroll", onScroll, { passive: true });
+    const offScroll = onPageScroll(onScroll);
     document.addEventListener("visibilitychange", onVisible);
     this.off.push(
       () => document.removeEventListener("pointermove", onMove),
       () => hit.removeEventListener("pointerdown", onDown),
       () => document.removeEventListener("pointerup", onUp),
       () => hit.removeEventListener("click", onClick),
-      () => removeEventListener("scroll", onScroll),
+      offScroll,
       () => document.removeEventListener("visibilitychange", onVisible),
     );
   }

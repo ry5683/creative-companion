@@ -8,6 +8,7 @@ import type { Project, ProjectSummary } from "@/lib/types";
 import { CompanionMark } from "./icons";
 import { BACK, FORWARD } from "./PageMotion";
 import { PhoneHandoff } from "./PhoneHandoff";
+import { scrollPageTo } from "@/lib/pageScroll";
 
 /** Reduced motion is read once; nothing to subscribe to. */
 const noSubscription = () => () => {};
@@ -61,7 +62,7 @@ export function AllDone({
   // cut short on phones (the page shrinks under it), leaving the title
   // hidden under the top bar and the stage for the companion off screen.
   useLayoutEffect(() => {
-    window.scrollTo({ top: 0, behavior: "instant" });
+    scrollPageTo({ top: 0, behavior: "instant" });
     heading.current?.focus({ preventScroll: true });
   }, []);
 

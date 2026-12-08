@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { companionReact, prefersReducedMotion, useShownMode } from "@/lib/companion/store";
 import { closeTips, findSpot, openTip, spotlight, useTips } from "@/lib/companion/tips";
 import { DIM_PAD, dimPath } from "@/lib/companion/dim";
+import { pageScroller } from "@/lib/pageScroll";
 
 /**
  * Mounted once for the whole app. Puts what the companion noticed on screen
@@ -98,7 +99,9 @@ export function CompanionTips() {
         }, 320);
       }
       was = o.dataset.sel = target;
-      o.style.transform = `translate(${(r.left + scrollX - pad).toFixed(1)}px,${(r.top + scrollY - pad).toFixed(1)}px)`;
+      // In page coordinates, so it scrolls with what it marks (the page is <body> on phones, the window on computers).
+      const page = pageScroller();
+      o.style.transform = `translate(${(r.left + page.scrollLeft - pad).toFixed(1)}px,${(r.top + page.scrollTop - pad).toFixed(1)}px)`;
       o.style.width = `${(r.width + pad * 2).toFixed(1)}px`;
       o.style.height = `${(r.height + pad * 2).toFixed(1)}px`;
       o.style.borderRadius = mark ? "9px" : "20px";
