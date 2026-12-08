@@ -10,7 +10,7 @@ import { FORWARD } from "./PageMotion";
  * "in your account" when hosted), with a link to the privacy page.
  */
 
-const box = "mt-2 max-w-[48em] text-[13px] text-stone-500 ";
+const box = "mt-2 max-w-[48em] fs-13 text-stone-500 ";
 
 export function PrivacyNote() {
   if (!useHosted()) {

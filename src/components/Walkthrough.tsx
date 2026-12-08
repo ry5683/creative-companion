@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "@/lib/client";
+import { SETUP_PATH, setupDone } from "@/lib/setup";
 import { companionName, useLook } from "@/lib/look";
 import { companionReact, companionSay, prefersReducedMotion, useShownMode } from "@/lib/companion/store";
 import { findSpot as spotOf, setTips, showTip, type Tip, type TipAction } from "@/lib/companion/tips";
@@ -48,6 +49,9 @@ import { pageMaxScroll, pageScrollY, scrollPageTo } from "@/lib/pageScroll";
  * - Semi-guided, every time after ("Take the tour" in the account menu or
  *   Help): no dimming, but the outline and his hovering still point the way.
  *
+ * Someone new goes through the setup (/setup) first; finishing or skipping
+ * it starts the tour.
+ *
  * Going to the next stop's page yourself (clicking the spot) carries on;
  * going anywhere else ends the tour. Whether it was seen is kept in this
  * browser only (a convenience, not account data).
@@ -60,7 +64,7 @@ export const WALKTHROUGH_EVENT = "cc-walkthrough-start";
 const SOURCE = "tour";
 
 /** Seen once: it doesn't start by itself again. */
-function seen(): boolean {
+export function seen(): boolean {
   try {
     return localStorage.getItem(STORAGE_KEY) !== null;
   } catch {
@@ -635,7 +639,13 @@ function Tour() {
     const replay = () => void start();
     window.addEventListener(WALKTHROUGH_EVENT, replay);
     let timer: ReturnType<typeof setTimeout> | undefined;
-    if (!seen() && !isPublicPage(pathRef.current)) timer = setTimeout(replay, 1200);
+    if (!seen() && !isPublicPage(pathRef.current))
+      timer = setTimeout(() => {
+        // Someone new sets the app up first (/setup); finishing it starts the tour.
+        if (!setupDone()) {
+          if (pathRef.current !== SETUP_PATH) router.replace(SETUP_PATH);
+        } else if (pathRef.current !== SETUP_PATH) replay();
+      }, 1200);
     // A sample shoot left behind (the tab closed mid-tour) is tidied away on the next visit.
     else if (!isPublicPage(pathRef.current)) tidySample();
     return () => {

@@ -126,7 +126,7 @@ export function QuickStart() {
   return (
     <div className="grid max-w-2xl gap-5">
       <header className="grid gap-1">
-        <h1 className="font-display text-[28px] leading-tight">Let me learn how you write</h1>
+        <h1 className="font-display fs-28 leading-tight">Let me learn how you write</h1>
         <p className="cc-sub m-0">
           A few minutes, then every draft starts in your voice. You can change or forget anything I learn on the{" "}
           <Link href="/learning">Teach me</Link> page.
@@ -190,7 +190,7 @@ export function QuickStart() {
                 {sample.caption}
               </p>
               {before && (
-                <details className="text-[13px] text-[var(--ink-muted)]">
+                <details className="fs-13 text-[var(--ink-muted)]">
                   <summary className="cursor-pointer">Before your fix</summary>
                   <p className="m-0 mt-1">{before}</p>
                 </details>

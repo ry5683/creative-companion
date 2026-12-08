@@ -212,7 +212,7 @@ function AccountMenu({
     // eslint-disable-next-line @next/next/no-img-element -- a small data URL from this browser
     <img src={profile.photo} alt="" className="h-[34px] w-[34px] rounded-[10px] object-cover" />
   ) : profile.name || email ? (
-    <span className="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-[var(--you)] font-display text-[15px] font-bold text-[var(--on-you)]">
+    <span className="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-[var(--you)] font-display fs-15 font-bold text-[var(--on-you)]">
       {(profile.name || email || "").slice(0, 1).toUpperCase()}
     </span>
   ) : (
@@ -262,7 +262,7 @@ function AccountMenu({
       header={
         <div data-guide="menu-sessions" className="mb-1 rounded-lg border border-stone-200/80 bg-stone-50/80 px-2.5 py-2">
           {email && <p className="mb-1.5 truncate text-xs font-medium text-stone-500">{email}</p>}
-          <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[0.07em] text-stone-400">
+          <p className="mb-1 font-mono fs-10 font-semibold uppercase tracking-[0.07em] text-stone-400">
             Connected sessions
           </p>
           <div className="space-y-1 text-xs">
@@ -271,7 +271,7 @@ function AccountMenu({
                 <span aria-hidden className={`h-2 w-2 rounded-full ${sessions.lightroom ? "bg-[#d6453d]" : "bg-stone-300"}`} />
                 Lightroom Classic
               </span>
-              <span className={`font-mono text-[10px] uppercase ${sessions.lightroom ? "font-semibold text-[#d6453d]" : "text-stone-400"}`}>
+              <span className={`font-mono fs-10 uppercase ${sessions.lightroom ? "font-semibold text-[#d6453d]" : "text-stone-400"}`}>
                 {sessions.lightroom ? "Connected" : "Idle"}
               </span>
             </div>
@@ -280,7 +280,7 @@ function AccountMenu({
                 <span aria-hidden className={`h-2 w-2 rounded-full ${sessions.resolve ? "bg-[#d6453d]" : "bg-stone-300"}`} />
                 DaVinci Resolve
               </span>
-              <span className={`font-mono text-[10px] uppercase ${sessions.resolve ? "font-semibold text-[#d6453d]" : "text-stone-400"}`}>
+              <span className={`font-mono fs-10 uppercase ${sessions.resolve ? "font-semibold text-[#d6453d]" : "text-stone-400"}`}>
                 {sessions.resolve ? "Connected" : "Idle"}
               </span>
             </div>

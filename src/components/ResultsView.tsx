@@ -91,7 +91,7 @@ export function ChangeLine({ change }: { change: Change | null }) {
   if (!change) return null;
   const arrow = change.direction === "up" ? "↑" : change.direction === "down" ? "↓" : "→";
   return (
-    <p className="m-0 flex items-start gap-1.5 text-[13.5px] leading-snug text-[var(--ink)]">
+    <p className="m-0 flex items-start gap-1.5 fs-13.5 leading-snug text-[var(--ink)]">
       <span aria-hidden className="font-semibold">
         {arrow}
       </span>
@@ -113,8 +113,8 @@ export function MetricTile({ summary, query }: { summary: Summary; query: string
         {info.name}
         <ChevronLeftIcon className="h-4 w-4 shrink-0 rotate-180 text-[var(--ink-muted)] transition-transform group-hover:translate-x-0.5" />
       </span>
-      <span className="font-display text-[30px] font-bold leading-none tracking-[-0.03em] text-[var(--ink)]">{summary.value}</span>
-      <span className="text-[13px] leading-snug text-[var(--ink-muted)]">{summary.caption}</span>
+      <span className="font-display fs-30 font-bold leading-none tracking-[-0.03em] text-[var(--ink)]">{summary.value}</span>
+      <span className="fs-13 leading-snug text-[var(--ink-muted)]">{summary.caption}</span>
       <ChangeLine change={summary.change} />
     </Link>
   );
@@ -203,7 +203,7 @@ function Overview({ data, days, setDays, query, now }: { data: Data; days: Perio
 
       <section className="cc-card" aria-labelledby="r-short">
         <h2 id="r-short">The short version</h2>
-        <p className="m-0 font-display text-[19px] font-semibold leading-snug tracking-[-0.01em] text-[var(--ink)] sm:text-[22px]">{headline(data, days, now)}</p>
+        <p className="m-0 font-display fs-19 font-semibold leading-snug tracking-[-0.01em] text-[var(--ink)] sm:fs-22">{headline(data, days, now)}</p>
         {waiting > 0 && (
           <p className="m-0 text-sm text-[var(--ink-muted)]">
             {waiting === 1 ? "1 post is" : `${waiting} posts are`} still waiting for results: I read them a day after posting, and again after a week.
@@ -213,7 +213,7 @@ function Overview({ data, days, setDays, query, now }: { data: Data; days: Perio
 
       {tiles.length > 0 && (
         <section aria-labelledby="r-numbers" className="grid gap-3">
-          <h2 id="r-numbers" className="m-0 font-display text-[19px] font-bold text-[var(--ink)]">
+          <h2 id="r-numbers" className="m-0 font-display fs-19 font-bold text-[var(--ink)]">
             Your numbers for {periodWords(days)}
           </h2>
           <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3">
@@ -230,7 +230,7 @@ function Overview({ data, days, setDays, query, now }: { data: Data; days: Perio
           <ul className="m-0 grid list-none gap-3 p-0">
             {works.map((f) => (
               <li key={f.measure} className="grid gap-0.5">
-                <span className="text-[14.5px] leading-snug text-[var(--ink)]">{f.text}</span>
+                <span className="fs-14.5 leading-snug text-[var(--ink)]">{f.text}</span>
                 <span className="text-sm text-[var(--ink-muted)]">
                   <b className="font-semibold text-[var(--ink)]">Try:</b> {f.advice}
                 </span>

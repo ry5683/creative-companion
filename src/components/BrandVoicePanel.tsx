@@ -174,7 +174,7 @@ function SampleRow({
             onChange={(event) => onChange({ text: event.target.value })}
           />
           {text.length > 0 && text.length < USABLE_LENGTH && (
-            <small className="text-[13px] text-[var(--ink-muted)]">A little longer, please: a few sentences tell me much more.</small>
+            <small className="fs-13 text-[var(--ink-muted)]">A little longer, please: a few sentences tell me much more.</small>
           )}
         </div>
       ) : (
@@ -256,7 +256,7 @@ export function PostSamples({ brand }: { brand: BrandVoiceState }) {
             save();
           }}
         >
-          <h4 id="sample-new-title" className="m-0 text-[15px] font-semibold text-[var(--ink)]">
+          <h4 id="sample-new-title" className="m-0 fs-15 font-semibold text-[var(--ink)]">
             {samples.length === 0 ? "Add your first post" : "Add another post"}
           </h4>
           <Seg
@@ -285,13 +285,13 @@ export function PostSamples({ brand }: { brand: BrandVoiceState }) {
             }}
           />
           {justSaved && !text ? (
-            <small role="status" className="text-[13px] font-medium text-[var(--ink)]">
+            <small role="status" className="fs-13 font-medium text-[var(--ink)]">
               Saved. Paste another one here, or you&apos;re all set.
             </small>
           ) : text.length > 0 && text.length < USABLE_LENGTH ? (
-            <small className="text-[13px] text-[var(--ink-muted)]">A little longer, please: a few sentences tell me much more.</small>
+            <small className="fs-13 text-[var(--ink-muted)]">A little longer, please: a few sentences tell me much more.</small>
           ) : (
-            <small className="text-[13px] text-[var(--ink-muted)]">One post at a time. It&apos;s saved to the list above.</small>
+            <small className="fs-13 text-[var(--ink-muted)]">One post at a time. It&apos;s saved to the list above.</small>
           )}
           <span className="flex justify-end">
             <Button type="submit" variant="primary" disabled={!text}>

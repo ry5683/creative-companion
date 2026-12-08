@@ -174,7 +174,7 @@ function SocialPreview({ post }: { post: Extract<ReviewPost, { id: "post" }> }) 
           ))}
         </div>
       )}
-      {post.caption.trim() && <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-stone-800">{post.caption}</p>}
+      {post.caption.trim() && <p className="whitespace-pre-wrap fs-15 leading-relaxed text-stone-800">{post.caption}</p>}
     </div>
   );
 }
@@ -182,7 +182,7 @@ function SocialPreview({ post }: { post: Extract<ReviewPost, { id: "post" }> }) 
 function BlogPreview({ post }: { post: Extract<ReviewPost, { id: "blog" }> }) {
   // Photos are kept short here: the client is checking the words and the picks, not the full-size photos.
   return (
-    <article className="grid gap-3 text-[15px] leading-relaxed text-stone-800 [&_img]:max-h-72">
+    <article className="grid gap-3 fs-15 leading-relaxed text-stone-800 [&_img]:max-h-72">
       <h3 className="font-display text-xl font-bold tracking-[-0.02em] text-[var(--ink)]">{post.title}</h3>
       <BlogFlow body={post.body} photos={post.photos.map((src, i) => ({ src, alt: `Photo ${i + 1}` }))} />
     </article>
@@ -192,7 +192,7 @@ function BlogPreview({ post }: { post: Extract<ReviewPost, { id: "blog" }> }) {
 function TikTokPreview({ post }: { post: Extract<ReviewPost, { id: "tiktok" }> }) {
   const seconds = post.beats.reduce((sum, b) => sum + b.seconds, 0);
   return (
-    <div className="grid gap-3 text-[15px] text-stone-800">
+    <div className="grid gap-3 fs-15 text-stone-800">
       {post.hook && (
         <p>
           <span className="cc-mono">Opens with</span> <b>{post.hook}</b>

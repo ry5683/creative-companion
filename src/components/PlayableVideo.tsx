@@ -228,7 +228,7 @@ export function VideoTile({
             className={`${fill ? "h-full w-full" : "block h-auto w-full"} bg-stone-200 object-cover ${className}`}
             style={style}
           />
-          <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
+          <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/70 px-1.5 py-0.5 fs-10 font-semibold uppercase tracking-wider text-white">
             Video{media.durationSeconds ? ` · ${media.durationSeconds}s` : ""}
           </span>
           {!compact && phase === "ready" && (

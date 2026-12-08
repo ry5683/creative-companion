@@ -108,16 +108,16 @@ export function UpgradeSheet() {
         <div className="flex items-center gap-3">
           <CompanionMark className="h-10 w-10 shrink-0" />
           <div className="min-w-0">
-            <h2 id="upgrade-title" className="font-display text-[19px] font-bold leading-tight text-[var(--ink)]">
+            <h2 id="upgrade-title" className="font-display fs-19 font-bold leading-tight text-[var(--ink)]">
               Unlock {plan.name}
             </h2>
-            <p className="text-[13.5px] text-[var(--ink-muted)]">{plan.tagline}</p>
+            <p className="fs-13.5 text-[var(--ink-muted)]">{plan.tagline}</p>
           </div>
         </div>
-        {shown.message && <p className="mt-3 text-[14.5px] leading-snug text-stone-800">{shown.message}</p>}
+        {shown.message && <p className="mt-3 fs-14.5 leading-snug text-stone-800">{shown.message}</p>}
         <ul className="mt-3 space-y-1.5">
           {plan.highlights.slice(0, 4).map((line) => (
-            <li key={line} className="flex gap-2 text-[14px] leading-snug text-stone-700">
+            <li key={line} className="flex gap-2 fs-14 leading-snug text-stone-700">
               <i aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-[2px] bg-[var(--you)]" />
               {line}
             </li>
@@ -137,14 +137,14 @@ export function UpgradeSheet() {
                 ]}
               />
             </div>
-            <p className="mt-2 text-[13.5px] text-stone-600">{priceLabel(shown.plan, interval)}. Cancel any time.</p>
+            <p className="mt-2 fs-13.5 text-stone-600">{priceLabel(shown.plan, interval)}. Cancel any time.</p>
             {error && (
               <p className="cc-rise mt-2 text-sm text-red-700" role="alert">
                 {error}
               </p>
             )}
             <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
-              <Link href="/settings#plan" onClick={close} className="mr-auto text-[13.5px] text-stone-600 underline underline-offset-2">
+              <Link href="/settings#plan" onClick={close} className="mr-auto fs-13.5 text-stone-600 underline underline-offset-2">
                 Compare plans
               </Link>
               <Button variant="quiet" onClick={close}>
@@ -157,7 +157,7 @@ export function UpgradeSheet() {
           </>
         ) : (
           <>
-            <p className="mt-4 text-[13.5px] text-stone-600">Paid plans open soon. Everything you made stays as it is.</p>
+            <p className="mt-4 fs-13.5 text-stone-600">Paid plans open soon. Everything you made stays as it is.</p>
             <div className="mt-4 flex justify-end">
               <Button variant="primary" data-autofocus onClick={close}>
                 OK

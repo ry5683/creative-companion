@@ -661,7 +661,7 @@ export function NewShoot() {
               Photos &amp; videos <Req />
             </span>
             {photos.length > 0 && (
-              <span className="font-mono text-[11px] font-normal uppercase tracking-[0.06em] text-stone-500">
+              <span className="font-mono fs-11 font-normal uppercase tracking-[0.06em] text-stone-500">
                 {photos.length} of {MAX_PHOTOS} · first is the cover
               </span>
             )}
@@ -761,7 +761,7 @@ export function NewShoot() {
                       />
                       {photo.mediaKind === "video" && (
                         <>
-                          <span className="pointer-events-none absolute left-1 top-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
+                          <span className="pointer-events-none absolute left-1 top-1 rounded bg-black/70 px-1.5 py-0.5 fs-10 font-semibold uppercase tracking-wider text-white">
                             Video{photo.durationSeconds ? ` · ${photo.durationSeconds}s` : ""}
                           </span>
                           {photo.videoUrl && (
@@ -783,7 +783,7 @@ export function NewShoot() {
                     </>
                   )}
                   {index === 0 ? (
-                    <span className="absolute bottom-1 left-1 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] font-medium text-white">
+                    <span className="absolute bottom-1 left-1 rounded-md bg-black/65 px-1.5 py-0.5 fs-11 font-medium text-white">
                       Cover
                     </span>
                   ) : (
@@ -792,7 +792,7 @@ export function NewShoot() {
                       disabled={locked}
                       onClick={() => makeCover(photo.key)}
                       aria-label={`Make photo ${index + 1} the cover`}
-                      className="absolute bottom-1 left-1 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] font-medium text-white opacity-100 hover:bg-black/80 disabled:hidden sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+                      className="absolute bottom-1 left-1 rounded-md bg-black/65 px-1.5 py-0.5 fs-11 font-medium text-white opacity-100 hover:bg-black/80 disabled:hidden sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
                     >
                       Cover
                     </button>
@@ -863,7 +863,7 @@ export function NewShoot() {
               {!names.busy && suggestion && !locked && (
                 <div role="status" className="cc-rise space-y-2 rounded-xl bg-stone-100 px-3 py-2.5">
                   <p className="text-sm text-stone-900">
-                    <span className="mr-2 font-mono text-[11px] uppercase tracking-[0.06em] text-stone-500">He suggests</span>
+                    <span className="mr-2 font-mono fs-11 uppercase tracking-[0.06em] text-stone-500">He suggests</span>
                     <b className="font-semibold">{suggestion}</b>
                   </p>
                   {names.why && <p className="text-xs text-stone-600">{names.why}</p>}
@@ -988,7 +988,7 @@ export function NewShoot() {
                   >
                     {m.label}
                     {!open && (
-                      <span className="ml-1.5 rounded-full bg-stone-100 px-1.5 py-0.5 text-[11px] font-semibold text-stone-600">
+                      <span className="ml-1.5 rounded-full bg-stone-100 px-1.5 py-0.5 fs-11 font-semibold text-stone-600">
                         {PLANS[planForOutput(m.kind)].name}
                       </span>
                     )}

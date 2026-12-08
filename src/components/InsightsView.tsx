@@ -26,7 +26,7 @@ function Tile({ title, value, detail }: { title: string; value: string; detail: 
   return (
     <section className="cc-card">
       <h2 className="m-0 text-sm font-semibold text-[var(--ink-muted)]">{title}</h2>
-      <p className="m-0 font-display text-[34px] font-bold leading-none tracking-[-0.03em] text-[var(--ink)]">{value}</p>
+      <p className="m-0 font-display fs-34 font-bold leading-none tracking-[-0.03em] text-[var(--ink)]">{value}</p>
       <p className="m-0 text-sm text-[var(--ink-muted)]">{detail}</p>
     </section>
   );
@@ -118,7 +118,7 @@ export function InsightsView() {
           </div>
 
           <section className="cc-card overflow-x-auto">
-            <h2 className="m-0 font-display text-[19px] font-bold">Day by day</h2>
+            <h2 className="m-0 font-display fs-19 font-bold">Day by day</h2>
             {s.days.length === 0 ? (
               <p className="m-0 text-sm text-[var(--ink-muted)]">Nothing counted yet in this period.</p>
             ) : (

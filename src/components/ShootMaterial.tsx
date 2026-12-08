@@ -7,6 +7,7 @@ import { QuestionPanel } from "./QuestionPanel";
 import { ContextSection, PhotosSection } from "./sections";
 import { Button } from "./ui";
 import type { WorkspaceActions } from "./Workspace";
+import { reduceMotion } from "@/lib/access";
 
 /** The id the page scrolls to when someone asks for Photos and notes. */
 export const MATERIAL_ID = "photos-and-notes";
@@ -53,7 +54,7 @@ export function ShootMaterial({
 
   useEffect(() => {
     if (!focusKey) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduce = reduceMotion();
     section.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
     section.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
   }, [focusKey]);
@@ -69,7 +70,7 @@ export function ShootMaterial({
             <h2
               id="material-title"
               tabIndex={-1}
-              className="m-0 font-display text-[17px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)] focus:outline-none"
+              className="m-0 font-display fs-17 font-bold leading-tight tracking-[-0.02em] text-[var(--ink)] focus:outline-none"
             >
               <span className="sr-only">Step 1: </span>Photos and notes
             </h2>

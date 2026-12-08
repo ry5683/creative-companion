@@ -2,6 +2,7 @@ import { contrast, currentShootColor, mix, onColor, readLook, strongOn } from "@
 import type { Personality } from "./lively";
 import { FEELINGS_EVENT, feelingsNow, type Feeling, type Feelings } from "./feelings";
 import type { FreeSpirit } from "./mood";
+import { reduceMotion } from "@/lib/access";
 
 /**
  * His favorite color of the moment (Free spirit). Every few minutes he
@@ -211,7 +212,7 @@ const W = {
 const ease = (k: number) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 const reduced = () => {
   try {
-    return matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return reduceMotion();
   } catch {
     return false;
   }

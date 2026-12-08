@@ -229,7 +229,7 @@ export function WeekPlanner({ project, actions }: { project: Project; actions: W
           const today = posts.filter((p) => p.day === day);
           return (
             <li key={day} className="grid min-w-0 content-start justify-items-center gap-1 rounded-lg bg-[var(--ground)] px-0.5 py-2 text-center">
-              <span className="cc-mono truncate text-[11px]">{dayLabel(week.startsOn, day).split(",")[0]}</span>
+              <span className="cc-mono truncate fs-11">{dayLabel(week.startsOn, day).split(",")[0]}</span>
               <span className="flex flex-wrap justify-center gap-1">
                 {today.map((p) => (
                   <a
@@ -277,7 +277,7 @@ export function WeekPlanner({ project, actions }: { project: Project; actions: W
         <div className="grid gap-2 rounded-[14px] border border-[var(--line)] p-3">
           <p className="m-0 flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
             <CalendarIcon /> {scheduled ? "On your calendar" : "When each post's time comes"}
-            <Link href="/calendar" className="ml-auto text-[13px] font-medium text-[var(--ink-muted)] underline-offset-2 hover:underline">
+            <Link href="/calendar" className="ml-auto fs-13 font-medium text-[var(--ink-muted)] underline-offset-2 hover:underline">
               Calendar
             </Link>
           </p>
@@ -295,14 +295,14 @@ export function WeekPlanner({ project, actions }: { project: Project; actions: W
                   role="radio"
                   aria-checked={askFirst === value}
                   onClick={() => setAskFirst(value)}
-                  className={`min-h-9 rounded-full border px-3 text-[13px] ${askFirst === value ? "border-[var(--ink)] shadow-[inset_0_0_0_1px_var(--ink)]" : "border-[var(--line)]"}`}
+                  className={`min-h-9 rounded-full border px-3 fs-13 ${askFirst === value ? "border-[var(--ink)] shadow-[inset_0_0_0_1px_var(--ink)]" : "border-[var(--line)]"}`}
                 >
                   {label}
                 </button>
               ))}
             </div>
           )}
-          <p className="m-0 text-[13px] leading-snug text-stone-600">
+          <p className="m-0 fs-13 leading-snug text-stone-600">
             {byApp.length > 0 &&
               (askFirst
                 ? `${list(byApp.map((c) => CHANNEL_LABELS[c]))}: you get a notification and an email with a preview, and it goes out when you press Post it. `
@@ -321,12 +321,12 @@ export function WeekPlanner({ project, actions }: { project: Project; actions: W
             )}
           </p>
           {sendError && (
-            <p role="alert" className="m-0 text-[13px] text-red-700">
+            <p role="alert" className="m-0 fs-13 text-red-700">
               {sendError}
             </p>
           )}
           {sent && (
-            <p role="status" className="m-0 text-[13px] text-emerald-800">
+            <p role="status" className="m-0 fs-13 text-emerald-800">
               {sent}{" "}
               <Link href="/calendar" className="underline">
                 See the calendar
@@ -342,7 +342,7 @@ export function WeekPlanner({ project, actions }: { project: Project; actions: W
         </div>
       )}
       {!choosing && calendar && upcoming.length === 0 && (
-        <p className="m-0 text-[13px] text-stone-600">This week has passed. Plan it again from a new day to keep posting from this shoot.</p>
+        <p className="m-0 fs-13 text-stone-600">This week has passed. Plan it again from a new day to keep posting from this shoot.</p>
       )}
 
       {choosing ? (
@@ -355,7 +355,7 @@ export function WeekPlanner({ project, actions }: { project: Project; actions: W
         </div>
       )}
       {choosing && scheduled > 0 && (
-        <p className="m-0 text-[13px] text-stone-600">Planning it again takes this week&apos;s posts off your calendar. You can put the new week on it after.</p>
+        <p className="m-0 fs-13 text-stone-600">Planning it again takes this week&apos;s posts off your calendar. You can put the new week on it after.</p>
       )}
     </section>
   );
@@ -415,7 +415,7 @@ function WeekPostRow({
       <label className="grid gap-1">
         <span className="sr-only">Words for {CHANNEL_NAMES[post.channel]}</span>
         <GrowingTextarea
-          className={`${inputClass} text-[15px]`}
+          className={`${inputClass} fs-15`}
           value={text}
           maxLength={limit}
           readOnly={!editable}
@@ -436,15 +436,15 @@ function WeekPostRow({
         </Button>
         {placed ? (
           placed.status === "waiting" ? (
-            <Link href={`/calendar?ready=${placed.id}#ready`} className="text-[13px] font-semibold text-[var(--ink)] underline underline-offset-2">
+            <Link href={`/calendar?ready=${placed.id}#ready`} className="fs-13 font-semibold text-[var(--ink)] underline underline-offset-2">
               {placeWords(placed)}
             </Link>
           ) : placed.status === "published" && placed.url ? (
-            <a href={placed.url} target="_blank" rel="noreferrer" className="text-[13px] text-[var(--ink-muted)] underline underline-offset-2">
+            <a href={placed.url} target="_blank" rel="noreferrer" className="fs-13 text-[var(--ink-muted)] underline underline-offset-2">
               Posted · see it
             </a>
           ) : (
-            <span className={`cc-mono !text-[11px] ${placed.status === "failed" ? "!text-red-700" : ""}`}>{placeWords(placed)}</span>
+            <span className={`cc-mono !fs-11 ${placed.status === "failed" ? "!text-red-700" : ""}`}>{placeWords(placed)}</span>
           )
         ) : (
           <Button variant={post.done ? "quiet" : "secondary"} disabled={busy} aria-pressed={!!post.done} onClick={() => onChange({ done: !post.done })}>

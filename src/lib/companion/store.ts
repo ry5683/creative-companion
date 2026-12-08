@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { CompanionState } from "./face";
 import { noteFeeling } from "./feelings";
 import { prefsTouched } from "@/lib/prefsSync";
+import { bubbleMs, reduceMotion } from "@/lib/access";
 
 /**
  * The companion's mode, what he's doing, and what he says, shared by the
@@ -151,7 +152,8 @@ export function companionHold(source: string, state: "listen" | "think" | null):
 /** A short line from him, beside the bar. */
 export function companionSay(text: string, ms = 2200): void {
   if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent(SAY_EVENT, { detail: { text, ms } }));
+  // Longer with the Bubbles setting (Settings > Accessibility).
+  window.dispatchEvent(new CustomEvent(SAY_EVENT, { detail: { text, ms: bubbleMs(ms) } }));
 }
 
 /** For the companion's components: runs `listener` on every companionReact(). Returns a function that stops listening. */
@@ -197,7 +199,7 @@ export function heldState(holds: ReadonlyMap<string, "listen" | "think">): "list
 /** Whether the person asked for less motion. Read once per mount. */
 export function prefersReducedMotion(): boolean {
   try {
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return reduceMotion();
   } catch {
     return false;
   }

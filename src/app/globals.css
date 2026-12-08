@@ -40,6 +40,42 @@
   --radius-3xl: 20px;
 
   --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /*
+   * Text size (Settings > Accessibility): every font size is multiplied by
+   * --ts, which lib/access.ts sets on <html> (1 by default). Tailwind's own
+   * sizes follow it here; sizes in px use the fs-N classes below.
+   */
+  --text-xs: calc(0.75rem * var(--ts, 1));
+  --text-sm: calc(0.875rem * var(--ts, 1));
+  --text-base: calc(1rem * var(--ts, 1));
+  --text-lg: calc(1.125rem * var(--ts, 1));
+  --text-xl: calc(1.25rem * var(--ts, 1));
+  --text-2xl: calc(1.5rem * var(--ts, 1));
+  --text-3xl: calc(1.875rem * var(--ts, 1));
+  --text-4xl: calc(2.25rem * var(--ts, 1));
+  --text-5xl: calc(3rem * var(--ts, 1));
+}
+
+/* A font size in px that follows the Text size setting: fs-13 is 13px at the usual size. */
+@utility fs-* {
+  font-size: calc(--value(number) * 1px * var(--ts, 1));
+}
+
+/*
+ * Less motion (Settings > Accessibility): the same calm as the device's own
+ * reduced-motion setting, whatever the device says. Script-driven motion
+ * asks reduceMotion() in lib/access.ts.
+ */
+html[data-motion="less"] *,
+html[data-motion="less"] *::before,
+html[data-motion="less"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  animation-delay: 0ms !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
 }
 
 :root {
@@ -1293,7 +1329,7 @@ html {
 }
 .cc-hello-title {
   margin: 10px 0 0;
-  font-size: clamp(36px, 6.4vw, 60px);
+  font-size: calc(clamp(36px, 6.4vw, 60px) * var(--ts, 1));
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.04em;
@@ -1301,12 +1337,12 @@ html {
 .cc-hello-copy {
   max-width: 24em;
   margin: 0;
-  font-size: 17px;
+  font-size: calc(17px * var(--ts, 1));
   color: var(--ink-muted);
 }
 .cc-hello-hint {
   margin-top: 10px;
-  font: 500 12px var(--font-geist-mono), monospace;
+  font: 500 calc(12px * var(--ts, 1)) var(--font-geist-mono), monospace;
   color: var(--ink-muted);
 }
 .cc-hello-form {
@@ -1329,7 +1365,7 @@ html {
   background: color-mix(in srgb, currentColor 4%, transparent);
   color: inherit;
   font: inherit;
-  font-size: 18px;
+  font-size: calc(18px * var(--ts, 1));
   text-align: center;
 }
 .cc-hello-input[aria-invalid] {
@@ -1340,7 +1376,7 @@ html {
   min-height: 44px;
   padding: 0 18px;
   border-radius: 12px;
-  font-size: 15px;
+  font-size: calc(15px * var(--ts, 1));
   font-weight: 600;
   cursor: pointer;
 }
@@ -1392,7 +1428,7 @@ html {
   border-radius: 14px;
   background: var(--surface-color);
   color: var(--ink);
-  font-size: 14px;
+  font-size: calc(14px * var(--ts, 1));
   box-shadow: 0 14px 30px -18px rgb(0 0 0 / 0.5);
   opacity: 0;
   transform: translateY(4px);
@@ -1508,7 +1544,7 @@ html {
   border-radius: 14px;
   background: var(--surface-color);
   color: var(--ink);
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--ts, 1));
   line-height: 1.4;
   box-shadow:
     0 1px 0 rgb(255 255 255 / 0.35) inset,
@@ -1542,13 +1578,13 @@ html {
 .cc-bubble-lead {
   display: block;
   margin-bottom: 2px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--ts, 1));
   color: var(--ink-muted);
 }
 .cc-bubble-title {
   display: block;
   font-weight: 600;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts, 1));
   line-height: 1.35;
 }
 .cc-bubble-text {
@@ -1580,7 +1616,7 @@ html {
   background: var(--ground);
   color: var(--ink);
   font-weight: 600;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--ts, 1));
   cursor: pointer;
 }
 .cc-bubble-btn:hover,
@@ -1612,7 +1648,7 @@ html {
   justify-content: space-between;
   margin-top: 6px;
   font-family: var(--font-geist-mono), monospace;
-  font-size: 12px;
+  font-size: calc(12px * var(--ts, 1));
   color: var(--ink-muted);
 }
 .cc-bubble-x {
@@ -1625,7 +1661,7 @@ html {
   border-radius: 8px;
   background: transparent;
   color: var(--ink-muted);
-  font-size: 19px;
+  font-size: calc(19px * var(--ts, 1));
   line-height: 1;
   cursor: pointer;
 }
@@ -1766,7 +1802,7 @@ html[data-touring="guided"] .cc-spot-dim {
 }
 .cc-tipcard-btn {
   min-height: 32px;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts, 1));
 }
 @media (prefers-reduced-motion: reduce) {
   .cc-spot[data-on] {
@@ -2041,7 +2077,7 @@ html[data-touring="semi"] .cc-spot {
 }
 .cc-mono {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--ts, 1));
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-muted);
@@ -2050,7 +2086,7 @@ html[data-touring="semi"] .cc-spot {
   font-family: var(--font-display);
   font-weight: 700;
   letter-spacing: -0.035em;
-  font-size: clamp(34px, 5vw, 60px);
+  font-size: calc(clamp(34px, 5vw, 60px) * var(--ts, 1));
   line-height: 0.95;
   margin: 6px 0 10px;
   color: var(--ink);
@@ -2079,7 +2115,7 @@ html[data-touring="semi"] .cc-spot {
 
 /* Buttons: an ink outline with a small square that turns on hover. */
 .cc-b {
-  font: 600 15px/1 var(--font-sans);
+  font: 600 calc(15px * var(--ts, 1))/1 var(--font-sans);
   min-height: 46px;
   padding: 0 18px 0 15px;
   border-radius: 13px;
@@ -2164,7 +2200,7 @@ html[data-touring="semi"] .cc-spot {
 }
 .cc-b-sm {
   min-height: 36px;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts, 1));
   padding: 0 14px;
   border-radius: 11px;
   gap: 8px;
@@ -2174,7 +2210,7 @@ html[data-touring="semi"] .cc-spot {
   height: 16px;
 }
 .cc-b kbd {
-  font: 500 11px var(--font-mono);
+  font: 500 calc(11px * var(--ts, 1)) var(--font-mono);
   border: 1px solid currentColor;
   border-radius: 5px;
   padding: 1px 5px;
@@ -2208,7 +2244,7 @@ html[data-touring="semi"] .cc-spot {
 .cc-seg > button,
 .cc-seg > a {
   font: inherit;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts, 1));
   border: 0;
   background: transparent;
   color: var(--ink);
@@ -2231,7 +2267,7 @@ html[data-touring="semi"] .cc-spot {
 /* Chips: a choice among a few (filters, platforms). */
 .cc-chip {
   font: inherit;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts, 1));
   min-height: 36px;
   padding: 6px 12px;
   border-radius: 11px;
@@ -2268,7 +2304,7 @@ html[data-touring="semi"] .cc-spot {
 }
 .cc-card > h2 {
   margin: 0;
-  font: 700 17px/1.2 var(--font-display);
+  font: 700 calc(17px * var(--ts, 1))/1.2 var(--font-display);
   letter-spacing: -0.02em;
   display: flex;
   align-items: center;
@@ -2278,7 +2314,7 @@ html[data-touring="semi"] .cc-spot {
 .cc-card > h2 > a,
 .cc-card > h2 > button {
   margin-left: auto;
-  font: 500 13.5px var(--font-sans);
+  font: 500 calc(13.5px * var(--ts, 1)) var(--font-sans);
   letter-spacing: 0;
   color: var(--ink-muted);
   background: none;
@@ -2318,7 +2354,7 @@ html[data-touring="semi"] .cc-spot {
   margin-left: -18px;
 }
 .cc-badge {
-  font: 700 10.5px/1 var(--font-mono);
+  font: 700 calc(10.5px * var(--ts, 1))/1 var(--font-mono);
   padding: 4px 5px;
   border-radius: 5px;
   color: #fff;
@@ -2347,13 +2383,13 @@ html[data-touring="semi"] .cc-spot {
 }
 .cc-stats b {
   display: block;
-  font: 700 26px/1 var(--font-display);
+  font: 700 calc(26px * var(--ts, 1))/1 var(--font-display);
   letter-spacing: -0.5px;
   color: var(--ink);
 }
 .cc-stats span {
   display: block;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--ts, 1));
   color: var(--ink-muted);
   margin-top: 6px;
 }
@@ -2415,14 +2451,14 @@ html[data-touring="semi"] .cc-spot {
   }
 }
 .cc-hint {
-  font-size: 13px;
+  font-size: calc(13px * var(--ts, 1));
   color: var(--ink-muted);
 }
 
 /* The top bar's buttons (Feedback). */
 .cc-tfb {
   font: inherit;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts, 1));
   font-weight: 500;
   display: inline-flex;
   align-items: center;
@@ -2457,7 +2493,7 @@ html[data-touring="semi"] .cc-spot {
   }
 }
 .cc-count {
-  font: 600 11px var(--font-mono);
+  font: 600 calc(11px * var(--ts, 1)) var(--font-mono);
   background: var(--ink);
   color: var(--ground);
   border-radius: 6px;
@@ -2472,7 +2508,7 @@ html[data-touring="semi"] .cc-spot {
   min-height: 40px;
   padding: 0 12px;
   border-radius: 10px;
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--ts, 1));
   font-weight: 500;
   color: var(--ink-muted);
   flex: none;
@@ -2535,7 +2571,7 @@ html[data-touring="semi"] .cc-spot {
   font-weight: 600;
 }
 .cc-tab-name {
-  font-size: 11px;
+  font-size: calc(11px * var(--ts, 1));
   line-height: 1.1;
   white-space: nowrap;
 }
@@ -2549,7 +2585,7 @@ html[data-touring="semi"] .cc-spot {
   border-radius: 6px;
   background: var(--ink);
   color: var(--ground);
-  font: 600 10.5px/17px var(--font-mono);
+  font: 600 calc(10.5px * var(--ts, 1))/17px var(--font-mono);
   text-align: center;
 }
 @media (min-width: 761px) {
@@ -2560,7 +2596,7 @@ html[data-touring="semi"] .cc-spot {
 /* The smallest phones (iPhone SE, zoomed-in displays): smaller tab names so "Approved" never runs into the companion. */
 @media (max-width: 359px) {
   .cc-tab-name {
-    font-size: 10px;
+    font-size: calc(10px * var(--ts, 1));
     letter-spacing: -0.01em;
   }
 }
@@ -2625,7 +2661,7 @@ html[data-touring="semi"] .cc-spot {
   min-width: 0;
   margin: 0;
   padding-left: 10px;
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--ts, 1));
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
@@ -2634,11 +2670,11 @@ html[data-touring="semi"] .cc-spot {
 .cc-talk-hint {
   padding: 0 10px 0 0;
   text-align: right;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts, 1));
   color: var(--ink-muted);
 }
 .cc-talk-clock {
-  font: 500 12px var(--font-mono);
+  font: 500 calc(12px * var(--ts, 1)) var(--font-mono);
   color: var(--ink-muted);
 }
 @media (max-width: 760px) {
@@ -2751,7 +2787,7 @@ html[data-touring="semi"] .cc-spot {
 }
 .cc-hrow b {
   display: block;
-  font-size: 15px;
+  font-size: calc(15px * var(--ts, 1));
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -2761,7 +2797,7 @@ html[data-touring="semi"] .cc-spot {
 .cc-hrow small {
   display: block;
   color: var(--ink-muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--ts, 1));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2778,7 +2814,7 @@ html[data-touring="semi"] .cc-spot {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--ts, 1));
   background: var(--ground);
   border-radius: 10px;
   padding: 8px 10px;
@@ -2799,7 +2835,7 @@ html[data-touring="semi"] .cc-spot {
   display: flex;
   align-items: center;
   gap: 10px;
-  font: 700 22px/1.2 var(--font-display);
+  font: 700 calc(22px * var(--ts, 1))/1.2 var(--font-display);
   letter-spacing: -0.02em;
   color: var(--ink);
 }
@@ -2860,7 +2896,7 @@ html[data-touring="semi"] .cc-spot {
   min-width: 0;
 }
 .cc-q-name {
-  font: 700 21px/1.1 var(--font-display);
+  font: 700 calc(21px * var(--ts, 1))/1.1 var(--font-display);
   letter-spacing: -0.02em;
   white-space: nowrap;
   overflow: hidden;
@@ -2870,7 +2906,7 @@ html[data-touring="semi"] .cc-spot {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font: 11.5px var(--font-mono);
+  font: calc(11.5px * var(--ts, 1)) var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-muted);
@@ -2885,7 +2921,7 @@ html[data-touring="semi"] .cc-spot {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts, 1));
   padding: 3px 9px 3px 7px;
   border-radius: 8px;
   background: var(--ground);
@@ -2951,7 +2987,7 @@ html[data-touring="semi"] .cc-spot {
     margin-left: -30px;
   }
   .cc-q-name {
-    font-size: 19px;
+    font-size: calc(19px * var(--ts, 1));
   }
 }
 
@@ -2977,7 +3013,7 @@ html[data-touring="semi"] .cc-spot {
   align-items: center;
   gap: 10px;
   min-height: 44px;
-  font: 600 17px/1.2 var(--font-display);
+  font: 600 calc(17px * var(--ts, 1))/1.2 var(--font-display);
   color: var(--ink);
 }
 .cc-group summary::-webkit-details-marker {
@@ -3009,7 +3045,7 @@ html[data-touring="semi"] .cc-spot {
   background: var(--surface-color);
   color: var(--ink);
   padding: 0 8px;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts, 1));
 }
 /* A group on Home's Your shoots card, opening Your shoots at that group. */
 .cc-chip-link {
@@ -3022,7 +3058,7 @@ html[data-touring="semi"] .cc-spot {
   border: 1px solid var(--line);
   background: var(--ground);
   color: var(--ink);
-  font-size: 14px;
+  font-size: calc(14px * var(--ts, 1));
   font-weight: 500;
 }
 .cc-chip-link:hover {
@@ -3047,7 +3083,7 @@ html[data-touring="semi"] .cc-spot {
   border: 1.5px solid var(--line);
   background: var(--surface-color);
   color: var(--ink);
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--ts, 1));
   font-weight: 600;
   flex: none;
 }
@@ -3073,7 +3109,7 @@ html[data-touring="semi"] .cc-spot {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font: 500 11.5px var(--font-mono);
+  font: 500 calc(11.5px * var(--ts, 1)) var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-muted);
@@ -3141,7 +3177,7 @@ html[data-touring="semi"] .cc-spot {
 .cc-text {
   display: block;
   font: inherit;
-  font-size: 17px;
+  font-size: calc(17px * var(--ts, 1));
   line-height: 1.55;
   padding: 14px 16px;
   border-radius: 16px;
@@ -3157,7 +3193,7 @@ html[data-touring="semi"] .cc-spot {
   box-shadow: inset 0 0 0 1px var(--ink);
 }
 .cc-why {
-  font-size: 14px;
+  font-size: calc(14px * var(--ts, 1));
   color: var(--ink-muted);
   display: flex;
   gap: 10px;
@@ -3187,7 +3223,7 @@ html[data-touring="semi"] .cc-spot {
   align-items: center;
   gap: 10px;
   font-weight: 600;
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--ts, 1));
   color: var(--ink);
   min-height: 32px;
 }
@@ -3225,7 +3261,7 @@ html[data-touring="semi"] .cc-spot {
 }
 .cc-afl button {
   font: inherit;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--ts, 1));
   border: 1.5px solid var(--line);
   background: var(--surface-color);
   color: var(--ink);
@@ -3246,7 +3282,7 @@ html[data-touring="semi"] .cc-spot {
 .cc-afl input {
   margin-left: auto;
   font: inherit;
-  font-size: 16px;
+  font-size: calc(16px * var(--ts, 1));
   min-height: 38px;
   border: 1.5px solid var(--field-edge);
   background: var(--surface-color);
@@ -3260,7 +3296,7 @@ html[data-touring="semi"] .cc-spot {
   gap: 8px;
 }
 .cc-agrp > span {
-  font: 500 12px var(--font-mono);
+  font: 500 calc(12px * var(--ts, 1)) var(--font-mono);
   color: var(--ink-muted);
   letter-spacing: 0.02em;
 }
@@ -3307,13 +3343,13 @@ html[data-touring="semi"] .cc-spot {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 15px;
+  font-size: calc(15px * var(--ts, 1));
   font-weight: 600;
 }
 .cc-arow small {
   display: block;
   color: var(--ink-muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--ts, 1));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3333,7 +3369,7 @@ html[data-touring="semi"] .cc-spot {
 .cc-ro {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 16px;
+  font-size: calc(16px * var(--ts, 1));
   line-height: 1.55;
   background: var(--surface-color);
   border: 1px solid var(--line);
@@ -3345,7 +3381,7 @@ html[data-touring="semi"] .cc-spot {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--ts, 1));
   color: var(--ink-muted);
 }
 .cc-when > i {
@@ -3390,7 +3426,7 @@ html[data-touring="semi"] .cc-spot {
   border-radius: 12px;
   background: var(--surface-color);
   border: 1px solid var(--line);
-  font-size: 14px;
+  font-size: calc(14px * var(--ts, 1));
   color: var(--ink);
 }
 
@@ -3422,11 +3458,11 @@ html[data-touring="semi"] .cc-spot {
 }
 .cc-vtr span {
   color: var(--ink-muted);
-  font-size: 14px;
+  font-size: calc(14px * var(--ts, 1));
 }
 .cc-vtr b {
   font-weight: 600;
-  font-size: 15px;
+  font-size: calc(15px * var(--ts, 1));
   color: var(--ink);
 }
 .cc-vrow {
@@ -3442,7 +3478,7 @@ html[data-touring="semi"] .cc-spot {
 }
 .cc-vrow b {
   display: block;
-  font-size: 15px;
+  font-size: calc(15px * var(--ts, 1));
   font-weight: 600;
   color: var(--ink);
   overflow-wrap: anywhere;
@@ -3450,7 +3486,7 @@ html[data-touring="semi"] .cc-spot {
 .cc-vrow small {
   display: block;
   color: var(--ink-muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--ts, 1));
   line-height: 1.35;
 }
 .cc-vrow-off b {
@@ -3462,13 +3498,13 @@ html[data-touring="semi"] .cc-spot {
 }
 .cc-vrow-smp p {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts, 1));
   line-height: 1.4;
   color: var(--ink);
   overflow-wrap: anywhere;
 }
 .cc-vsrc {
-  font: 11px var(--font-mono);
+  font: calc(11px * var(--ts, 1)) var(--font-mono);
   text-transform: uppercase;
   color: var(--ink-muted);
   border: 1px solid var(--line);
@@ -3477,7 +3513,7 @@ html[data-touring="semi"] .cc-spot {
   white-space: nowrap;
 }
 .cc-vst {
-  font: 600 12px var(--font-sans);
+  font: 600 calc(12px * var(--ts, 1)) var(--font-sans);
   padding: 4px 9px;
   border-radius: 999px;
   background: var(--raised);
@@ -3510,11 +3546,11 @@ html[data-touring="semi"] .cc-spot {
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr);
   gap: 10px;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts, 1));
   color: var(--ink);
 }
 .cc-vlog .cc-mono {
-  font-size: 11px;
+  font-size: calc(11px * var(--ts, 1));
   padding-top: 2px;
 }
 @media (max-width: 560px) {
@@ -3553,7 +3589,7 @@ html[data-touring="semi"] .cc-spot {
 }
 .cc-sgcard h1 {
   margin: 16px 0 4px;
-  font: 700 28px/1.1 var(--font-display);
+  font: 700 calc(28px * var(--ts, 1))/1.1 var(--font-display);
   letter-spacing: -0.5px;
 }
 .cc-sg-tag {
@@ -3563,17 +3599,17 @@ html[data-touring="semi"] .cc-spot {
 .cc-sg-note {
   margin: 10px 0 18px;
   color: var(--ink-muted);
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--ts, 1));
 }
 .cc-sgcard label {
   display: block;
   font-weight: 600;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts, 1));
   margin-bottom: 6px;
 }
 .cc-sgcard input {
   width: 100%;
-  font: 16px var(--font-sans);
+  font: calc(16px * var(--ts, 1)) var(--font-sans);
   min-height: 48px;
   border: 1.5px solid var(--field-edge);
   border-radius: 12px;
@@ -3596,7 +3632,7 @@ html[data-touring="semi"] .cc-spot {
   border: 1px solid var(--line);
   border-radius: 14px;
   padding: 14px;
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--ts, 1));
 }
 .cc-sgsent p {
   margin: 0;
@@ -3612,12 +3648,12 @@ html[data-touring="semi"] .cc-spot {
   text-decoration: underline;
   text-underline-offset: 3px;
   font: inherit;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts, 1));
   cursor: pointer;
   padding: 8px 0;
 }
 .cc-sgfoot {
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--ts, 1));
   color: var(--ink-muted);
   text-align: center;
   margin: 0;
@@ -3656,7 +3692,7 @@ html[data-touring="semi"] .cc-spot {
   gap: 5px;
   padding: 7px 10px;
   border-bottom: 1px solid var(--line);
-  font-size: 12px;
+  font-size: calc(12px * var(--ts, 1));
   font-weight: 600;
   color: var(--ink);
 }
@@ -3730,7 +3766,7 @@ html[data-touring="semi"] .cc-spot {
   align-items: center;
   justify-content: space-between;
   padding: 14px 4px 12px;
-  font-size: 15px;
+  font-size: calc(15px * var(--ts, 1));
   color: var(--ink);
 }
 .cc-ud-sheet-head span {
@@ -3764,7 +3800,7 @@ html[data-touring="semi"] .cc-spot {
   border: 1.5px solid #fff;
   background: var(--peri);
   color: var(--on-peri);
-  font-size: 12px;
+  font-size: calc(12px * var(--ts, 1));
   font-weight: 700;
 }
 
@@ -3789,7 +3825,7 @@ html[data-touring="semi"] .cc-spot {
   border-radius: 12px;
   background: var(--surface-color);
   color: var(--ink);
-  font-size: 15px;
+  font-size: calc(15px * var(--ts, 1));
   font-weight: 600;
   line-height: 1.35;
   text-align: center;
@@ -3830,7 +3866,7 @@ html[data-touring="semi"] .cc-spot {
 }
 .cc-ip-desk-text {
   margin: 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts, 1));
   color: var(--ink-muted);
 }
 .cc-ip-code {
@@ -3878,7 +3914,7 @@ html[data-touring="semi"] .cc-spot {
   background: #fff;
   color: #111;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts, 1));
 }
 .cc-ip-status {
   position: absolute;
@@ -3890,7 +3926,7 @@ html[data-touring="semi"] .cc-spot {
   height: 46px;
   padding: 4px 26px 0 34px;
   font-weight: 600;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts, 1));
   color: #111;
 }
 .cc-ip-screen[data-dark] .cc-ip-status {
@@ -4000,7 +4036,7 @@ html[data-touring="semi"] .cc-spot {
 .cc-ip-modes {
   display: flex;
   gap: 16px;
-  font-size: 11px;
+  font-size: calc(11px * var(--ts, 1));
   letter-spacing: 0.06em;
   color: rgb(255 255 255 / 0.7);
 }
@@ -4026,7 +4062,7 @@ html[data-touring="semi"] .cc-spot {
   background: #ffd60a;
   color: #111;
   font-weight: 600;
-  font-size: 12px;
+  font-size: calc(12px * var(--ts, 1));
   translate: -50% 0;
   white-space: nowrap;
 }
@@ -4043,7 +4079,7 @@ html[data-touring="semi"] .cc-spot {
 .cc-ip-kit-title {
   margin: 0;
   font-weight: 700;
-  font-size: 17px;
+  font-size: calc(17px * var(--ts, 1));
 }
 .cc-ip-kit-photo {
   width: 100%;
@@ -4092,7 +4128,7 @@ html[data-touring="semi"] .cc-spot {
   border-radius: 12px;
   background: #f0f0f2;
   color: #333;
-  font-size: 12px;
+  font-size: calc(12px * var(--ts, 1));
 }
 .cc-ip-toast {
   position: absolute;
@@ -4102,7 +4138,7 @@ html[data-touring="semi"] .cc-spot {
   border-radius: 999px;
   background: #111;
   color: #fff;
-  font-size: 12px;
+  font-size: calc(12px * var(--ts, 1));
   font-weight: 600;
   white-space: nowrap;
 }
@@ -4157,11 +4193,11 @@ html[data-touring="semi"] .cc-spot {
 }
 .cc-ip-sheet-words {
   display: grid;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts, 1));
 }
 .cc-ip-sheet-words span {
   color: #0a7aff;
-  font-size: 12px;
+  font-size: calc(12px * var(--ts, 1));
 }
 .cc-ip-apps {
   display: grid;
@@ -4173,7 +4209,7 @@ html[data-touring="semi"] .cc-spot {
   display: grid;
   justify-items: center;
   gap: 5px;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--ts, 1));
 }
 .cc-ip-tile {
   width: 52px;
@@ -4225,7 +4261,7 @@ html[data-touring="semi"] .cc-spot {
   align-items: center;
   justify-content: space-between;
   min-height: 30px;
-  font-size: 15px;
+  font-size: calc(15px * var(--ts, 1));
 }
 .cc-ip-edit-photo {
   width: calc(100% + 28px);
@@ -4306,7 +4342,7 @@ html[data-touring="semi"] .cc-spot {
   background: #1c1c1e;
   color: #fff;
   font-weight: 600;
-  font-size: 12px;
+  font-size: calc(12px * var(--ts, 1));
 }
 .cc-ip-feed {
   gap: 8px;
@@ -4460,7 +4496,7 @@ html[data-cc-reset] body::after {
   margin: 8px 0 2px;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts, 1));
   line-height: 1.35;
 }
 .cc-bubble-legend li {
@@ -4484,4 +4520,15 @@ html[data-cc-reset] body::after {
   border-color: var(--ink);
   background: var(--ink);
   color: var(--surface-color);
+}
+
+/* A slider (Text size): the companion color on the filled part and the knob; a clear outline when focused. */
+.cc-range {
+  accent-color: var(--comp-strong);
+  cursor: pointer;
+}
+.cc-range:focus-visible {
+  outline: 2px solid var(--peri);
+  outline-offset: 3px;
+  border-radius: 6px;
 }

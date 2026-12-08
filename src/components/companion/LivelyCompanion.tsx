@@ -27,6 +27,7 @@ import {
 import { onCompanionTap } from "@/lib/companion/tap";
 import { anyTips, closeTips, openTip, openTips, pendingCount, tipState, useTips } from "@/lib/companion/tips";
 import { TipBody } from "./TipBody";
+import { bubbleMs } from "@/lib/access";
 
 
 const subscribeNothing = () => () => {};
@@ -210,7 +211,7 @@ export function LivelyCompanion() {
       }
       setLine(null);
       // He hovers right beside the spot, wherever it is (the bottom bar too). A tour stop stays until it's answered.
-      lively.point(now.tip.at, now.auto, now.tip.stay ? STAY_MS : 10000);
+      lively.point(now.tip.at, now.auto, now.tip.stay ? STAY_MS : bubbleMs(10000));
     };
     const go = () => {
       // A fix just landed: the next one waits until its idea-born burst has

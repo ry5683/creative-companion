@@ -882,7 +882,7 @@ export function VoiceBar({
           <button
             key={`why-${signal.key}`}
             type="button"
-            className="cc-rise min-w-0 flex-1 truncate text-left text-[15px] text-[var(--signal-miss)]"
+            className="cc-rise min-w-0 flex-1 truncate text-left fs-15 text-[var(--signal-miss)]"
             title={signal.label}
             onClick={() => {
               signal.onDismiss?.();
@@ -892,11 +892,11 @@ export function VoiceBar({
             {signal.label}
           </button>
         ) : listening ? (
-          <p key="listening" className="cc-rise flex-1 text-[15px] text-stone-900" role="status">
+          <p key="listening" className="cc-rise flex-1 fs-15 text-stone-900" role="status">
             Listening… <span className="cc-talk-clock">{clock(seconds)}</span>
           </p>
         ) : busy ? (
-          <p key={stage} className="cc-rise flex-1 text-[15px] text-stone-600" role="status">
+          <p key={stage} className="cc-rise flex-1 fs-15 text-stone-600" role="status">
             {stage === "starting" ? "Waiting for the microphone…" : "Turning that into text…"}
           </p>
         ) : (
@@ -910,7 +910,7 @@ export function VoiceBar({
               autoFocus={typing}
               id="command"
               key="command"
-              className="cc-appear-now min-h-[42px] min-w-0 flex-1 bg-transparent text-base text-stone-900 placeholder:text-stone-500 focus:outline-none sm:text-[15px]"
+              className="cc-appear-now min-h-[42px] min-w-0 flex-1 bg-transparent text-base text-stone-900 placeholder:text-stone-500 focus:outline-none sm:fs-15"
               placeholder={placeholder}
               value={typed}
               maxLength={300}

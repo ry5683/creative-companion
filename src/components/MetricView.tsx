@@ -62,8 +62,8 @@ function Head({ metric, value, caption }: { metric: MetricId; value?: string; ca
       <h1 className="cc-h !m-0">{METRICS[metric].name}</h1>
       {value && (
         <p className="m-0 flex flex-wrap items-baseline gap-x-2">
-          <span className="font-display text-[40px] font-bold leading-none tracking-[-0.03em] text-[var(--ink)]">{value}</span>
-          {caption && <span className="text-[15px] text-[var(--ink-muted)]">{caption}</span>}
+          <span className="font-display fs-40 font-bold leading-none tracking-[-0.03em] text-[var(--ink)]">{value}</span>
+          {caption && <span className="fs-15 text-[var(--ink-muted)]">{caption}</span>}
         </p>
       )}
     </header>
@@ -74,7 +74,7 @@ function InShort({ lines }: { lines: string[] }) {
   return (
     <section className="cc-card" aria-labelledby="m-short">
       <h2 id="m-short">In short</h2>
-      <ul className="m-0 grid list-disc gap-1.5 pl-5 text-[15px] leading-snug text-[var(--ink)]">
+      <ul className="m-0 grid list-disc gap-1.5 pl-5 fs-15 leading-snug text-[var(--ink)]">
         {lines.map((l) => (
           <li key={l}>{l}</li>
         ))}
@@ -88,8 +88,8 @@ function Meaning({ metric }: { metric: MetricId }) {
   return (
     <section className="cc-card" aria-labelledby="m-means">
       <h2 id="m-means">What it means</h2>
-      <p className="m-0 text-[14.5px] leading-relaxed text-[var(--ink)]">{info.means}</p>
-      <p className="m-0 text-[14.5px] leading-relaxed text-[var(--ink-muted)]">
+      <p className="m-0 fs-14.5 leading-relaxed text-[var(--ink)]">{info.means}</p>
+      <p className="m-0 fs-14.5 leading-relaxed text-[var(--ink-muted)]">
         <b className="font-semibold text-[var(--ink)]">Why it matters:</b> {info.why}
       </p>
     </section>
@@ -102,8 +102,8 @@ function Helps({ metric }: { metric: MetricId }) {
       <h2 id="m-helps">What helps</h2>
       <ul className="m-0 grid list-none gap-2 p-0">
         {METRICS[metric].helps.map((h) => (
-          <li key={h} className="flex items-start gap-2 text-[14.5px] leading-snug text-[var(--ink)]">
-            <span aria-hidden className="mt-[3px] grid h-4 w-4 shrink-0 place-items-center rounded-[4px] bg-[var(--comp-strong)] text-[10px] text-white">
+          <li key={h} className="flex items-start gap-2 fs-14.5 leading-snug text-[var(--ink)]">
+            <span aria-hidden className="mt-[3px] grid h-4 w-4 shrink-0 place-items-center rounded-[4px] bg-[var(--comp-strong)] fs-10 text-white">
               →
             </span>
             <span>{h}</span>
@@ -123,7 +123,7 @@ function Bars({ bars, label, format }: { bars: Bar[]; label: string; format: (v:
   return (
     <ul className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-2 p-0" aria-label={label}>
       {bars.map((b) => (
-        <li key={b.label} className="grid grid-cols-[minmax(84px,30%)_minmax(0,1fr)_auto] items-center gap-2 text-[13px]">
+        <li key={b.label} className="grid grid-cols-[minmax(84px,30%)_minmax(0,1fr)_auto] items-center gap-2 fs-13">
           <span className="truncate text-[var(--ink-muted)]">{b.label}</span>
           <span aria-hidden className="h-2.5 rounded-full bg-[var(--raised)]">
             {b.value !== null && b.value > 0 && <span className="block h-full rounded-full bg-[var(--comp-strong)]" style={{ width: `${Math.max(2, (b.value / top) * 100)}%` }} />}
@@ -216,7 +216,7 @@ function PostMetricBody({ metric, data, days, setDays, query, now }: { metric: P
           <p className="m-0 text-sm text-[var(--ink-muted)]">How your posts did at each time of day, against your usual post on the same platform.</p>
           <ul className="m-0 grid list-none gap-2 p-0">
             {page.times.map((t) => (
-              <li key={t.label} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-[var(--line)] pb-2 text-[14px] last:border-0 last:pb-0">
+              <li key={t.label} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-[var(--line)] pb-2 fs-14 last:border-0 last:pb-0">
                 <span className="text-[var(--ink)]">{t.label}</span>
                 <span className="text-[var(--ink-muted)]">
                   {t.score === null
@@ -235,11 +235,11 @@ function PostMetricBody({ metric, data, days, setDays, query, now }: { metric: P
           <p className="m-0 text-sm text-[var(--ink-muted)]">{metric === "response-rate" ? "How many in 100 responded on each platform." : "A usual post on each platform: half did better, half did worse."}</p>
           <ul className="m-0 grid list-none gap-2 p-0">
             {page.platforms.map((pl) => (
-              <li key={pl.platform} className="flex items-center gap-2 text-[14px]">
+              <li key={pl.platform} className="flex items-center gap-2 fs-14">
                 <BrandMark brand={pl.platform} className="h-4 w-4 shrink-0" />
                 <span className="flex-1 text-[var(--ink)]">{PLATFORM_NAMES[pl.platform]}</span>
                 <span className="tabular-nums text-[var(--ink)]">{format(pl.usual)}</span>
-                <span className="w-16 text-right text-[13px] text-[var(--ink-muted)]">
+                <span className="w-16 text-right fs-13 text-[var(--ink-muted)]">
                   {pl.posts} {pl.posts === 1 ? "post" : "posts"}
                 </span>
               </li>

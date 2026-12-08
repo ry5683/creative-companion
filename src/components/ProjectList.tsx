@@ -16,6 +16,7 @@ import { Button, Hint, LinkButton, inputClass } from "./ui";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { SHOOTS_CHANGED } from "./NavTabs";
 import { FORWARD } from "./PageMotion";
+import { reduceMotion } from "@/lib/access";
 
 /**
  * Your shoots (/shoots): every shoot with its stage, sorted into your own
@@ -176,7 +177,7 @@ export function ProjectList() {
     const id = window.location.hash.slice(1);
     const group = id.startsWith("group-") ? document.getElementById(id) : null;
     if (!group) return;
-    group.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    group.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
     group.setAttribute("data-flash", "");
     const done = setTimeout(() => group.removeAttribute("data-flash"), 1600);
     return () => clearTimeout(done);
@@ -559,7 +560,7 @@ function GroupedShoots({
           <details key={group.id} id={`group-${group.id}`} open className="cc-group scroll-mt-24">
             <summary>
               <span className="min-w-0 flex-1 truncate">{group.name}</span>
-              <span className="cc-mono !text-[11px]">{inside.length}</span>
+              <span className="cc-mono !fs-11">{inside.length}</span>
             </summary>
             <div className="mt-2 grid gap-2">
               {inside.length === 0 ? (
@@ -611,7 +612,7 @@ function GroupedShoots({
         <details id="group-none" open className="cc-group scroll-mt-24">
           <summary>
             <span className="min-w-0 flex-1 truncate">Not in a group</span>
-            <span className="cc-mono !text-[11px]">{loose.length}</span>
+            <span className="cc-mono !fs-11">{loose.length}</span>
           </summary>
           <ul className="mt-2 space-y-2">{loose.map(row)}</ul>
         </details>

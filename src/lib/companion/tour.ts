@@ -512,6 +512,28 @@ export const TOUR: TourStop[] = [
     ],
   },
   {
+    id: "settings-access",
+    page: "/settings",
+    spots: [
+      {
+        at: guide("settings-access"),
+        title: "Make the app easy on you",
+        text: "Here you can make all the words bigger, have me read everything I say out loud, keep the app still, and give yourself more time to read my bubbles.",
+      },
+    ],
+  },
+  {
+    id: "settings-setup",
+    page: "/settings",
+    spots: [
+      {
+        at: guide("settings-setup"),
+        title: "Set up again",
+        text: "Want to go through the setup from the start? This button walks you through every choice again, one page at a time.",
+      },
+    ],
+  },
+  {
     id: "done",
     page: "/",
     spots: [

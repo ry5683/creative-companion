@@ -50,7 +50,7 @@ function wordCount(node: ReactNode): number {
 export function CompanionLine({ children, className = "" }: { children: ReactNode; className?: string }) {
   const body = wordCount(children) <= SPEAK_MAX_WORDS ? speak(children, { n: 0 }) : children;
   return (
-    <p className={`cc-why cc-why-comp w-fit max-w-full !text-[15px] !text-stone-900 ${className}`}>
+    <p className={`cc-why cc-why-comp w-fit max-w-full !fs-15 !text-stone-900 ${className}`}>
       <i aria-hidden />
       <span>{body}</span>
     </p>
@@ -199,7 +199,7 @@ function ItemBody({ item }: { item: MenuItem }) {
     <>
       {item.icon && <span className={item.danger ? "text-red-600" : item.accent ? "text-[var(--comp-strong)]" : "text-stone-500"}>{item.icon}</span>}
       <span className="min-w-0 flex-1">{item.label}</span>
-      {item.hint && <span className="font-mono text-[11px] text-stone-500">{item.hint}</span>}
+      {item.hint && <span className="font-mono fs-11 text-stone-500">{item.hint}</span>}
     </>
   );
 }

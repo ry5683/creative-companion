@@ -43,17 +43,17 @@ export function PlanSection() {
 
   return (
     <section id="plan" aria-labelledby="plan-title" className="glass scroll-mt-36 rounded-[20px] px-[18px] pb-4 pt-1">
-      <h2 id="plan-title" className="font-display mb-0.5 mt-3.5 text-[19px] font-bold leading-[1.1] text-[var(--ink)]">
+      <h2 id="plan-title" className="font-display mb-0.5 mt-3.5 fs-19 font-bold leading-[1.1] text-[var(--ink)]">
         Plan
       </h2>
       {!plan ? (
-        <p className="py-3 text-[14px] text-stone-600" aria-busy="true">
+        <p className="py-3 fs-14 text-stone-600" aria-busy="true">
           Reading your plan…
         </p>
       ) : (
         <>
           {welcome && plan.source === "paid" && (
-            <p className="cc-rise mt-2 rounded-[12px] bg-[var(--peri-tint)] px-3 py-2 text-[14px] text-[var(--ink)]" role="status">
+            <p className="cc-rise mt-2 rounded-[12px] bg-[var(--peri-tint)] px-3 py-2 fs-14 text-[var(--ink)]" role="status">
               Welcome to {PLANS[plan.paidPlan].name}. Thank you for backing Creative Companion.
             </p>
           )}
@@ -98,9 +98,9 @@ export function PlanSection() {
               </div>
             </>
           ) : (
-            <p className="mt-3 text-[13.5px] text-stone-600">Paid plans open soon. Everything you make now stays yours.</p>
+            <p className="mt-3 fs-13.5 text-stone-600">Paid plans open soon. Everything you make now stays yours.</p>
           )}
-          <p className="mt-3 text-[13px] leading-snug text-[var(--ink-muted)]">
+          <p className="mt-3 fs-13 leading-snug text-[var(--ink-muted)]">
             The companion is the same on every plan: every mode, mood, shape and color. His mood never changes how well he helps.
           </p>
         </>
@@ -113,13 +113,13 @@ export function PlanSection() {
 function Current({ plan }: { plan: MyPlan }) {
   return (
     <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-      <b className="font-display text-[17px] text-[var(--ink)]">{PLANS[plan.plan].name}</b>
+      <b className="font-display fs-17 text-[var(--ink)]">{PLANS[plan.plan].name}</b>
       {(plan.source === "trial" || plan.source === "tester") && (
-        <span className="rounded-full bg-[var(--peri-tint)] px-2 py-0.5 text-[12px] font-semibold text-[var(--ink)]">
+        <span className="rounded-full bg-[var(--peri-tint)] px-2 py-0.5 fs-12 font-semibold text-[var(--ink)]">
           {plan.source === "trial" ? "Trial" : "Tester"}
         </span>
       )}
-      <p className={`w-full text-[13.5px] leading-snug ${plan.status === "past_due" ? "text-red-700" : "text-stone-600"}`}>{planStatusLine(plan)}</p>
+      <p className={`w-full fs-13.5 leading-snug ${plan.status === "past_due" ? "text-red-700" : "text-stone-600"}`}>{planStatusLine(plan)}</p>
     </div>
   );
 }
@@ -146,7 +146,7 @@ function Meter({ label, used, limit, note }: { label: string; used: number; limi
   const share = limit ? Math.min(1, used / limit) : 0;
   return (
     <div>
-      <div className="flex items-baseline justify-between gap-2 text-[13.5px]">
+      <div className="flex items-baseline justify-between gap-2 fs-13.5">
         <span className="text-stone-700">{label}</span>
         <span className="tabular-nums text-[var(--ink)]">{limit === null ? used : `${used} of ${limit}`}</span>
       </div>
@@ -162,7 +162,7 @@ function Meter({ label, used, limit, note }: { label: string; used: number; limi
           <div className={`h-full rounded-full ${share >= 1 ? "bg-[var(--signal-miss)]" : "bg-[var(--you)]"}`} style={{ width: `${share * 100}%` }} />
         </div>
       )}
-      {note && <p className="mt-1 text-[12.5px] text-stone-600">{note}</p>}
+      {note && <p className="mt-1 fs-12.5 text-stone-600">{note}</p>}
     </div>
   );
 }
@@ -204,21 +204,21 @@ function PlanCard({
   return (
     <div className={`flex flex-col rounded-[16px] border p-3.5 ${current || trying ? "border-[var(--ink)]" : "border-[var(--line)]"}`}>
       <div className="flex items-baseline justify-between gap-2">
-        <b className="font-display text-[16px] text-[var(--ink)]">{plan.name}</b>
-        {current && <span className="text-[12px] font-semibold text-[var(--ink-muted)]">Your plan</span>}
-        {trying && <span className="text-[12px] font-semibold text-[var(--ink-muted)]">Trying now</span>}
+        <b className="font-display fs-16 text-[var(--ink)]">{plan.name}</b>
+        {current && <span className="fs-12 font-semibold text-[var(--ink-muted)]">Your plan</span>}
+        {trying && <span className="fs-12 font-semibold text-[var(--ink-muted)]">Trying now</span>}
       </div>
-      <p className="text-[13px] text-[var(--ink-muted)]">{plan.tagline}</p>
+      <p className="fs-13 text-[var(--ink-muted)]">{plan.tagline}</p>
       <p className="mt-2 tabular-nums text-[var(--ink)]">
-        <b className="font-display text-[22px]">${monthly(id, interval)}</b>
-        <span className="text-[13px] text-stone-600">{id === "free" ? " forever" : "/mo"}</span>
+        <b className="font-display fs-22">${monthly(id, interval)}</b>
+        <span className="fs-13 text-stone-600">{id === "free" ? " forever" : "/mo"}</span>
       </p>
-      <p className="min-h-[1.2em] text-[12px] text-stone-600">
+      <p className="min-h-[1.2em] fs-12 text-stone-600">
         {id === "free" ? "" : interval === "year" ? `Billed $${PLANS[id].price.year} yearly, ${monthsFreeYearly(id)} months free` : "Billed monthly"}
       </p>
       <ul className="mt-2 flex-1 space-y-1">
         {plan.highlights.map((line) => (
-          <li key={line} className="flex gap-2 text-[13px] leading-snug text-stone-700">
+          <li key={line} className="flex gap-2 fs-13 leading-snug text-stone-700">
             <i aria-hidden className="mt-[6px] h-1.5 w-1.5 shrink-0 rounded-[2px] bg-[var(--you)]" />
             {line}
           </li>

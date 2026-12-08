@@ -282,6 +282,17 @@ Small personal settings (the companion's mode, colors, theme) live in the
 browser's `localStorage` under keys that start with `cc-`, and are copied to
 the person's account by `src/lib/prefsSync.ts` so every device matches.
 
+Accessibility settings (Settings > Accessibility) are in `src/lib/access.ts`:
+Text size sets `--ts` on `<html>`, and every font size is written as "N px
+times `--ts`" (the `fs-N` classes, like `fs-13`, and the font sizes in
+`globals.css`), so write new text sizes that way, never as `text-[13px]`.
+Ask `reduceMotion()` (not the browser) before animating: it also honors the
+Less motion setting. `ReadAloud.tsx` speaks his bubbles, tips and the tour
+when Read aloud is on.
+
+Someone new is sent to the setup (`/setup`, `src/components/SetupFlow.tsx`)
+before the tour; `src/lib/setup.ts` remembers it was done or skipped.
+
 ## Security, in one place
 
 - **Sign-in** (hosted only): email links, no passwords (`src/lib/auth.ts`,

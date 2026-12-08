@@ -75,7 +75,7 @@ const thumb = (post: ApprovedPost, size: "thumb" | "full" = "thumb") =>
 /** Where it goes, as a mark: Instagram for social, words for the rest (never letters in a box). */
 function KindMark({ kind }: { kind: ApprovedKind }) {
   if (kind === "social") return <BrandMark brand="instagram" className="h-[18px] w-[18px]" />;
-  return <span className="cc-mono text-[11px]">{kind === "blog" ? "Blog" : "TikTok"}</span>;
+  return <span className="cc-mono fs-11">{kind === "blog" ? "Blog" : "TikTok"}</span>;
 }
 
 /** One approved post, opened: its photo, the words to copy, and a way back to the shoot. */

@@ -42,7 +42,7 @@ export function MyWords({ field, hint, smallBtn }: { field: string; hint: string
       {words.length > 0 && (
         <ul aria-label="Your words" className="mt-2 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
           {words.map((w) => (
-            <li key={w} className="inline-flex items-center gap-1 rounded-full border border-stone-200 py-0.5 pl-2.5 pr-1 text-[13px] text-stone-700">
+            <li key={w} className="inline-flex items-center gap-1 rounded-full border border-stone-200 py-0.5 pl-2.5 pr-1 fs-13 text-stone-700">
               {w}
               <button
                 type="button"

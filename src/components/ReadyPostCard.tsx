@@ -102,11 +102,11 @@ export function ReadyPostCard({
       aria-label={`${name} post from ${post.projectName}`}
       className={`grid gap-3 rounded-[16px] border p-3 sm:p-4 ${highlighted ? "border-[var(--ink)] shadow-[0_0_0_1px_var(--ink)]" : "border-[var(--line)]"}`}
     >
-      <div className="flex flex-wrap items-center gap-2 text-[13.5px]">
+      <div className="flex flex-wrap items-center gap-2 fs-13.5">
         <ChannelMark channel={post.platform} className="h-5 w-5" />
         <b className="font-semibold text-[var(--ink)]">{hand ? `Post it yourself on ${name}` : `Ready for ${name}`}</b>
-        <span className="cc-mono !text-[11px]">Planned {whenWords(post.publishAt)}</span>
-        <Link href={`/projects/${post.projectId}`} transitionTypes={FORWARD} className="ml-auto truncate text-[13px] text-[var(--ink-muted)] underline-offset-2 hover:underline">
+        <span className="cc-mono !fs-11">Planned {whenWords(post.publishAt)}</span>
+        <Link href={`/projects/${post.projectId}`} transitionTypes={FORWARD} className="ml-auto truncate fs-13 text-[var(--ink-muted)] underline-offset-2 hover:underline">
           {post.projectName}
         </Link>
       </div>
@@ -127,16 +127,16 @@ export function ReadyPostCard({
       )}
 
       {hand ? (
-        <p className="m-0 whitespace-pre-wrap text-[15px] leading-relaxed text-stone-800">{post.text || <em>No words, just the photos.</em>}</p>
+        <p className="m-0 whitespace-pre-wrap fs-15 leading-relaxed text-stone-800">{post.text || <em>No words, just the photos.</em>}</p>
       ) : (
         <label className="grid gap-1">
           <span className="sr-only">Words for {name}</span>
-          <GrowingTextarea className={`${inputClass} text-[15px]`} value={text} onChange={(e) => setText(e.target.value)} />
+          <GrowingTextarea className={`${inputClass} fs-15`} value={text} onChange={(e) => setText(e.target.value)} />
         </label>
       )}
-      {problem && <p className="m-0 text-[13px] text-amber-800">{problem}</p>}
+      {problem && <p className="m-0 fs-13 text-amber-800">{problem}</p>}
       {saving && (
-        <p role="status" className="m-0 text-[13px] text-[var(--ink-muted)]">
+        <p role="status" className="m-0 fs-13 text-[var(--ink-muted)]">
           {saving}
         </p>
       )}
