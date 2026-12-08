@@ -346,6 +346,7 @@ export function ContextSection({ project, actions }: SectionProps) {
             provider={actions.transcription}
             disabled={actions.busy !== null || project.notes.length >= 20}
             onSave={saveVoiceNote}
+            review
           />
         </div>
 

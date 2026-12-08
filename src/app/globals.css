@@ -560,14 +560,20 @@ h2 {
   --ease-leave: cubic-bezier(0.55, 0, 1, 0.45);
 }
 
-/* Content that was loading: it fades up into place instead of popping in. */
+/*
+ * Content that was loading: it fades up into place instead of popping in.
+ * "backwards", not "both": an animation that stays applied after it ends
+ * leaves a transform on the box, and any transform turns the box into the
+ * frame for "fixed" pop-ups inside it. Teach me's dialog then opened in the
+ * middle of the page, far down, and the page scrolled there to reach it.
+ */
 .cc-loaded {
-  animation: cc-rise-in 450ms var(--ease-arrive) both;
+  animation: cc-rise-in 450ms var(--ease-arrive) backwards;
 }
 
 /* Something appears in place (a reply box, a banner, your answer)… */
 .cc-rise {
-  animation: cc-rise-in 450ms var(--ease-arrive) both;
+  animation: cc-rise-in 450ms var(--ease-arrive) backwards;
 }
 /*
  * …and leaves the same way, a little faster. Each close has its own
@@ -1066,7 +1072,8 @@ h2 {
 .cc-tap-ripple,
 .cc-tour-dim,
 .cc-born,
-.cc-hello {
+.cc-hello,
+.cc-you-visit {
   view-transition-name: match-element;
   view-transition-class: cc-steady;
 }
@@ -1515,6 +1522,149 @@ html {
   }
   .cc-voice-mark[data-state="listening"],
   .cc-voice-mark[data-state="speaking"] {
+    animation: none;
+  }
+}
+
+/*
+ * Your square away from the bar, listening where you can speak instead of
+ * type (lib/companion/visit.ts moves it with a transform every frame). While
+ * it's away the bar's copy is hidden and can't be tapped, so there's only
+ * ever one microphone.
+ */
+.cc-you-visit {
+  --m: 100%;
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 58;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.18));
+}
+.cc-you-visit-mark {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* Your edge in your color, his a step further out; both swell with your voice (as in the bar). */
+.cc-you-visit-ring {
+  position: absolute;
+  inset: 4%;
+  border: 2px solid var(--you);
+  border-radius: 30%;
+  opacity: 0;
+  transform: scale(calc(1.08 + var(--cc-level, 0) * 0.16));
+  transition:
+    opacity 300ms var(--ease-arrive),
+    transform 120ms linear;
+}
+.cc-you-visit-ring-comp {
+  inset: -2%;
+  border-color: var(--comp);
+  transform: scale(calc(1.12 + var(--cc-level, 0) * 0.24));
+  transition-duration: 300ms, 240ms;
+}
+.cc-you-visit[data-there] .cc-you-visit-ring {
+  opacity: 0.85;
+}
+.cc-you-visit[data-there] .cc-you-visit-ring-comp {
+  opacity: 0.55;
+}
+html[data-you-away] .cc-voice-mark {
+  pointer-events: none;
+}
+html[data-you-away] .cc-voice-mark .cc-voice-mark-size,
+html[data-you-away] .cc-voice-mark .cc-voice-ring {
+  visibility: hidden;
+}
+
+/*
+ * "Say it" (VoiceNote): the mic pad is where your square lands to listen.
+ * Idle it's an empty dashed nest with a mic. While your square is on it the
+ * pad fades back; where nothing flies (Less motion, no voice bar) the pad
+ * itself turns into your square with the mic, so recording always shows.
+ */
+.cc-say-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+}
+.cc-say-pad {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 17px;
+  border: 2px dashed color-mix(in srgb, var(--you), transparent 35%);
+  color: color-mix(in srgb, var(--you), var(--ink) 35%);
+  transition:
+    background-color 300ms var(--ease-arrive),
+    border-color 300ms var(--ease-arrive),
+    color 300ms var(--ease-arrive);
+}
+.cc-say-pad[data-tappable] {
+  cursor: pointer;
+}
+.cc-say-pad[data-tappable]:hover {
+  background: color-mix(in srgb, var(--you), transparent 88%);
+}
+.cc-say-pad-mic {
+  width: 24px;
+  height: 24px;
+  transition: opacity 250ms var(--ease-arrive);
+}
+html[data-you-away] .cc-say-pad[data-state="listening"],
+html[data-you-away] .cc-say-pad[data-state="writing"],
+html[data-you-away] .cc-say-pad[data-state="starting"] {
+  border-color: color-mix(in srgb, var(--you), transparent 70%);
+}
+html[data-you-away] .cc-say-pad:not([data-state="idle"]) .cc-say-pad-mic {
+  opacity: 0;
+}
+html:not([data-you-away]) .cc-say-pad:is([data-state="listening"], [data-state="writing"], [data-state="starting"]) {
+  background: var(--you);
+  border-style: solid;
+  border-color: var(--you);
+  color: var(--on-you, #191816);
+}
+html:not([data-you-away]) .cc-say-pad[data-state="listening"]::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border: 2px solid var(--comp);
+  border-radius: 21px;
+  opacity: 0.6;
+  animation: cc-say-pulse 1.6s ease-in-out infinite;
+}
+@keyframes cc-say-pulse {
+  50% {
+    transform: scale(1.08);
+    opacity: 0.25;
+  }
+}
+.cc-rec-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #dc2626;
+  animation: cc-rec-blink 1.2s ease-in-out infinite;
+}
+@keyframes cc-rec-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-you-away]) .cc-say-pad[data-state="listening"]::after,
+  .cc-rec-dot {
     animation: none;
   }
 }

@@ -1,58 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "@/lib/client";
-import {
-  MAX_RECORDING_SECONDS,
-  SPEAKING_CUES,
-  describeMicrophoneError,
-  formatClock,
-  pickRecordingType,
-} from "@/lib/recording";
+import { useEffect, useRef, useState } from "react";
+import { MAX_RECORDING_SECONDS, SPEAKING_CUES, formatClock } from "@/lib/recording";
 import { applySuggestion, findNearMisses } from "@/lib/nearMiss";
 import type { NoteTranscription } from "@/lib/types";
+import { MicIcon } from "./icons";
 import { OnlyWhen, StoredWhere } from "./PrivacyNote";
-import { Button, Hint, inputClass } from "./ui";
+import { Button, inputClass } from "./ui";
+import { useSpeakInto, type Transcript } from "./useSpeakInto";
 
 /**
- * Recording a voice note: a one-time notice on where audio goes, then record,
- * stop, transcribe or discard, and check the transcript (with possible
- * misheard names pointed out) before saving it as a note.
- */
-
-const CONSENT_KEY = "cc-voice-notice-accepted";
-
-interface Transcript {
-  text: string;
-  transcription: NoteTranscription;
-  remoteTranscriptDeleted: boolean | null;
-  /** This project's names, used to point out possible mishearings. */
-  names?: string[];
-}
-
-type Stage =
-  | { name: "idle" }
-  | { name: "notice" }
-  | { name: "starting" }
-  | { name: "recording" }
-  | { name: "recorded"; audio: Blob; seconds: number; note?: string }
-  | { name: "transcribing" }
-  | { name: "review"; transcript: Transcript; text: string; kept?: string[] };
-
-function noticeAccepted(): boolean {
-  try {
-    return window.localStorage.getItem(CONSENT_KEY) === "yes";
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Records a spoken note, sends it for transcription and lets the
- * photographer correct the transcript before it is saved.
+ * Speaking instead of typing. One tap on "Say it": your square jumps up out
+ * of the voice bar onto the mic pad here and listens (see useSpeakInto and
+ * lib/companion/visit.ts), stops by itself when you pause, and the words go
+ * straight into your text. With `review`, you check them first instead
+ * (with possible misheard names pointed out) before they're saved.
  *
- * Recording starts only from a click and always shows an indicator. The
- * audio is held in this page's memory until it is sent or discarded.
+ * Recording starts only from a tap and always shows. The audio is held in
+ * this page's memory until it is sent, and dropped if you cancel.
  */
 export function VoiceNote({
   projectId,
@@ -62,177 +27,59 @@ export function VoiceNote({
   cues = SPEAKING_CUES,
   intro = "Talk for a minute or two, like you’re telling a friend about the shoot.",
   title = "Or say it out loud",
-  button = "Record a voice note",
+  button = "Say it",
   saveLabel = "Save as a note",
+  review = false,
 }: {
   /** The shoot (its names help transcription). Left out outside a shoot, such as Teach me. */
   projectId?: string;
   /** "whisper", "elevenlabs", "mock", or null while unknown. */
   provider: string | null;
   disabled: boolean;
+  /** The words. Without `review` they arrive as soon as they're written down. */
   onSave: (text: string, transcription: NoteTranscription) => Promise<void>;
   /** Prompts shown while recording. Pass [] where they do not fit. */
   cues?: readonly string[];
   /** The first sentence shown before recording. */
   intro?: string;
-  /** The box's heading, and the label of the button that starts recording. */
+  /** The small heading. */
   title?: string;
+  /** The button that starts listening. */
   button?: string;
-  /** The label of the button that keeps the checked words. */
+  /** With `review`: the button that saves the checked words. */
   saveLabel?: string;
+  /** Show the words to check and fix before they're saved, instead of putting them straight in. */
+  review?: boolean;
 }) {
-  const [stage, setStage] = useState<Stage>({ name: "idle" });
-  const [seconds, setSeconds] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-
-  const recorder = useRef<MediaRecorder | null>(null);
-  const stream = useRef<MediaStream | null>(null);
-  const chunks = useRef<Blob[]>([]);
-  const startedAt = useRef(0);
-  const keep = useRef(true);
-  const stopNote = useRef<string | undefined>(undefined);
-  const request = useRef<AbortController | null>(null);
-
-  const releaseMicrophone = useCallback(() => {
-    stream.current?.getTracks().forEach((track) => track.stop());
-    stream.current = null;
-    recorder.current = null;
-  }, []);
-
-  const stop = useCallback((options: { keepAudio: boolean; note?: string }) => {
-    keep.current = options.keepAudio;
-    stopNote.current = options.note;
-    const active = recorder.current;
-    if (active && active.state !== "inactive") active.stop();
-    else releaseMicrophone();
-  }, [releaseMicrophone]);
-
-  const start = useCallback(async () => {
-    setError(null);
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setError("This browser cannot record audio. You can type your note instead.");
-      setStage({ name: "idle" });
-      return;
-    }
-    setStage({ name: "starting" });
-    try {
-      const media = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.current = media;
-      const type = pickRecordingType((candidate) => MediaRecorder.isTypeSupported(candidate));
-      const active = new MediaRecorder(media, type ? { mimeType: type } : undefined);
-      recorder.current = active;
-      chunks.current = [];
-      keep.current = true;
-      stopNote.current = undefined;
-      active.ondataavailable = (event) => {
-        if (event.data.size > 0) chunks.current.push(event.data);
-      };
-      active.onerror = () => {
-        setError("Recording stopped unexpectedly. Try again, or type your note instead.");
-        stop({ keepAudio: false });
-      };
-      active.onstop = () => {
-        const length = Math.round((Date.now() - startedAt.current) / 1000);
-        const audio = new Blob(chunks.current, { type: active.mimeType || type || "audio/webm" });
-        chunks.current = [];
-        releaseMicrophone();
-        if (keep.current && audio.size > 0) {
-          setStage({ name: "recorded", audio, seconds: length, note: stopNote.current });
-        } else {
-          setStage({ name: "idle" });
-        }
-      };
-      startedAt.current = Date.now();
-      setSeconds(0);
-      active.start(1000);
-      setStage({ name: "recording" });
-    } catch (cause) {
-      releaseMicrophone();
-      setError(describeMicrophoneError(cause));
-      setStage({ name: "idle" });
-    }
-  }, [releaseMicrophone, stop]);
-
-  // The timer, and the five-minute limit.
-  useEffect(() => {
-    if (stage.name !== "recording") return;
-    const tick = setInterval(() => {
-      const elapsed = Math.floor((Date.now() - startedAt.current) / 1000);
-      setSeconds(elapsed);
-      if (elapsed >= MAX_RECORDING_SECONDS) {
-        stop({ keepAudio: true, note: "Recording stopped at the five-minute limit." });
-      }
-    }, 250);
-    return () => clearInterval(tick);
-  }, [stage.name, stop]);
-
-  // Never keep recording in a tab nobody is looking at.
-  useEffect(() => {
-    if (stage.name !== "recording") return;
-    const onHidden = () => {
-      if (document.hidden) {
-        stop({ keepAudio: true, note: "Recording stopped because you left this tab." });
-      }
-    };
-    document.addEventListener("visibilitychange", onHidden);
-    return () => document.removeEventListener("visibilitychange", onHidden);
-  }, [stage.name, stop]);
-
-  // Leaving the page releases the microphone and drops any unsent audio.
-  useEffect(
-    () => () => {
-      keep.current = false;
-      request.current?.abort();
-      const active = recorder.current;
-      if (active && active.state !== "inactive") active.stop();
-      stream.current?.getTracks().forEach((track) => track.stop());
-    },
-    [],
-  );
-
-  const transcribe = async (audio: Blob, length: number) => {
-    setError(null);
-    setStage({ name: "transcribing" });
-    const controller = new AbortController();
-    request.current = controller;
-    try {
-      const form = new FormData();
-      form.append("audio", audio, "voice-note");
-      const result = await api<{ transcript: Transcript }>(projectId ? `/api/projects/${projectId}/transcribe` : "/api/transcribe", {
-        method: "POST",
-        body: form,
-        signal: controller.signal,
-      });
-      setStage({ name: "review", transcript: result.transcript, text: result.transcript.text });
-    } catch (cause) {
-      if (controller.signal.aborted) {
-        setStage({ name: "idle" });
+  const pad = useRef<HTMLSpanElement>(null);
+  const [checking, setChecking] = useState<{ transcript: Transcript; text: string; kept?: string[] } | null>(null);
+  /** "Added": a moment's confirmation after the words went straight in. */
+  const [added, setAdded] = useState(false);
+  const speak = useSpeakInto({
+    spot: pad,
+    projectId,
+    provider,
+    onWords: async (transcript) => {
+      if (review) {
+        setChecking({ transcript, text: transcript.text });
         return;
       }
-      setError((cause as Error).message);
-      // Keep the recording so a failed request does not cost a retake.
-      setStage({ name: "recorded", audio, seconds: length });
-    } finally {
-      request.current = null;
-    }
-  };
+      await onSave(transcript.text.trim(), transcript.transcription);
+      setAdded(true);
+    },
+  });
+  useEffect(() => {
+    if (!added) return;
+    const timer = setTimeout(() => setAdded(false), 3500);
+    return () => clearTimeout(timer);
+  }, [added]);
 
-  const begin = () => {
-    if (provider === "elevenlabs" && !noticeAccepted()) setStage({ name: "notice" });
-    else void start();
-  };
-
-  const acceptNotice = () => {
-    try {
-      window.localStorage.setItem(CONSENT_KEY, "yes");
-    } catch {
-      // Without storage the notice simply shows again next time.
-    }
-    void start();
-  };
+  const { stage, error } = speak;
+  const on = stage === "starting" || stage === "listening" || stage === "writing";
+  const shown = checking ? "review" : stage;
 
   return (
-    <div className="glass-inner mt-4 rounded-2xl p-4" data-voice-stage={stage.name}>
+    <div className="glass-inner mt-4 rounded-2xl p-4" data-voice-stage={shown}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-medium text-stone-900">{title}</h3>
         {provider === "mock" && <span className="text-xs text-stone-500">Demo transcriber: returns placeholder text</span>}
@@ -245,19 +92,81 @@ export function VoiceNote({
           {error}
         </p>
       )}
-
-      {stage.name === "idle" && (
-        <>
-          <Hint>
-            {intro} You’ll check the words before they’re saved.
-          </Hint>
-          <Button className="mt-3" disabled={disabled} onClick={begin}>
-            {button}
-          </Button>
-        </>
+      {speak.note && !on && (
+        <p role="status" className="cc-rise mt-2 text-sm text-stone-700">
+          {speak.note}
+        </p>
       )}
 
-      {stage.name === "notice" && (
+      {/* The mic pad: your square lands here to listen. The words beside it say what's happening. */}
+      {(shown === "idle" || on) && (
+        <div className="cc-say-row mt-3" data-on={on ? "" : undefined}>
+          {/* Tapping the pad works too (the Say it button is the one for keyboards and screen readers). */}
+          <span
+            ref={pad}
+            className="cc-say-pad"
+            data-state={stage}
+            data-tappable={stage === "idle" && !disabled ? "" : undefined}
+            aria-hidden
+            onClick={stage === "idle" && !disabled ? speak.begin : undefined}
+          >
+            <MicIcon className="cc-say-pad-mic" />
+          </span>
+          <div key={stage} className="cc-rise min-w-[9rem] flex-1">
+            {stage === "idle" && (
+              <>
+                <Button disabled={disabled} onClick={speak.begin}>
+                  <MicIcon className="h-4 w-4" />
+                  {button}
+                </Button>
+                <p className="mt-2 text-sm text-stone-600">
+                  {intro} I&apos;ll stop when you pause and write it down{review ? " for you to check" : " for you"}.
+                </p>
+              </>
+            )}
+            {stage === "starting" && (
+              <p className="text-sm text-stone-700" role="status">
+                Getting the microphone ready…
+              </p>
+            )}
+            {stage === "listening" && (
+              <>
+                <p className="flex items-center gap-2 text-sm font-medium text-stone-900" role="status">
+                  <span className="cc-rec-dot" aria-hidden />
+                  Listening… {formatClock(speak.seconds)}
+                  <span className="sr-only"> of {formatClock(MAX_RECORDING_SECONDS)}</span>
+                </p>
+                <p className="mt-0.5 text-xs text-stone-600">I&apos;ll stop by myself when you pause.</p>
+                {cues.length > 0 && <p className="mt-1 text-xs text-stone-500">If you are stuck, try: {cues.join(" · ")}</p>}
+              </>
+            )}
+            {stage === "writing" && (
+              <p className="text-sm text-stone-700" role="status">
+                Writing down what you said…
+              </p>
+            )}
+          </div>
+          {on && (
+            <div className="cc-actions">
+              <Button variant="quiet" onClick={speak.cancel}>
+                Cancel
+              </Button>
+              {stage === "listening" && (
+                <Button variant="primary" onClick={speak.finish}>
+                  Done
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      {added && !on && (
+        <p role="status" className="cc-rise mt-2 text-sm text-stone-700">
+          Added what you said. Change anything you like.
+        </p>
+      )}
+
+      {shown === "notice" && (
         <div className="cc-rise mt-2 space-y-2 text-sm text-stone-800" role="group" aria-label="Before you record">
           <p className="font-medium">Before you record</p>
           <ul className="list-disc space-y-1 pl-5">
@@ -277,73 +186,23 @@ export function VoiceNote({
             </OnlyWhen>
           </ul>
           <div className="cc-actions pt-1">
-            <Button variant="quiet" onClick={() => setStage({ name: "idle" })}>
+            <Button variant="quiet" onClick={speak.dismissNotice}>
               Not now
             </Button>
-            <Button variant="primary" onClick={acceptNotice}>
+            <Button variant="primary" onClick={speak.acceptNotice}>
               I understand, start recording
             </Button>
           </div>
         </div>
       )}
 
-      {stage.name === "starting" && <p className="mt-2 text-sm text-stone-600">Waiting for the microphone…</p>}
-
-      {stage.name === "recording" && (
-        <div className="cc-rise mt-2">
-          <p className="flex items-center gap-2 text-sm font-medium text-red-700" role="status">
-            <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-red-600" aria-hidden />
-            Recording {formatClock(seconds)} of {formatClock(MAX_RECORDING_SECONDS)}
-          </p>
-          {cues.length > 0 && (
-            <p className="cc-rise mt-2 text-xs text-stone-500">If you are stuck, try: {cues.join(" · ")}</p>
-          )}
-          <div className="mt-3 cc-actions">
-            <Button variant="quiet" onClick={() => stop({ keepAudio: false })}>
-              Cancel and discard
-            </Button>
-            <Button variant="primary" onClick={() => stop({ keepAudio: true })}>
-              Stop
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {stage.name === "recorded" && (
-        <div className="cc-rise mt-2">
-          <p className="text-sm text-stone-800">
-            {stage.note ? `${stage.note} ` : ""}
-            {formatClock(stage.seconds)} recorded. It has not been sent anywhere yet.
-          </p>
-          <div className="mt-3 cc-actions">
-            <Button variant="quiet" onClick={() => setStage({ name: "idle" })}>
-              Discard
-            </Button>
-            <Button variant="primary" onClick={() => void transcribe(stage.audio, stage.seconds)}>
-              Transcribe
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {stage.name === "transcribing" && (
-        <div className="cc-rise mt-2 flex flex-wrap items-center gap-3">
-          <p className="text-sm text-stone-600" role="status">
-            Transcribing…
-          </p>
-          <Button variant="quiet" onClick={() => request.current?.abort()}>
-            Cancel
-          </Button>
-        </div>
-      )}
-
-      {stage.name === "review" && (
+      {checking && (
         <div className="cc-rise mt-2">
           <p className="text-sm text-stone-800">Read this through and fix anything that was misheard, especially names.</p>
-          {stage.transcript.transcription.provider === "whisper" && (
+          {checking.transcript.transcription.provider === "whisper" && (
             <p className="cc-rise mt-1 text-xs text-stone-500">Transcribed on this Mac. The recording was not sent anywhere.</p>
           )}
-          {stage.transcript.remoteTranscriptDeleted === false && (
+          {checking.transcript.remoteTranscriptDeleted === false && (
             <p className="cc-rise mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
               ElevenLabs did not confirm deleting its copy of this transcript.{" "}
               <OnlyWhen hosted={false}>You can remove it from the history in your ElevenLabs account.</OnlyWhen>
@@ -353,13 +212,13 @@ export function VoiceNote({
           <textarea
             className={`${inputClass} mt-2 min-h-32`}
             aria-label="Transcript to review"
-            value={stage.text}
+            value={checking.text}
             maxLength={4000}
-            onChange={(event) => setStage({ ...stage, text: event.target.value })}
+            onChange={(event) => setChecking({ ...checking, text: event.target.value })}
           />
           {(() => {
-            const kept = new Set(stage.kept ?? []);
-            const misses = findNearMisses(stage.text, stage.transcript.names ?? []).filter(
+            const kept = new Set(checking.kept ?? []);
+            const misses = findNearMisses(checking.text, checking.transcript.names ?? []).filter(
               (miss) => !kept.has(`${miss.heard}|${miss.suggestion}`),
             );
             if (misses.length === 0) return null;
@@ -372,12 +231,12 @@ export function VoiceNote({
                       <span>
                         “{miss.heard}”, did you mean <strong>{miss.suggestion}</strong>?
                       </span>
-                      <Button onClick={() => setStage({ ...stage, text: applySuggestion(stage.text, miss) })}>
+                      <Button onClick={() => setChecking({ ...checking, text: applySuggestion(checking.text, miss) })}>
                         Use {miss.suggestion}
                       </Button>
                       <Button
                         variant="quiet"
-                        onClick={() => setStage({ ...stage, kept: [...(stage.kept ?? []), `${miss.heard}|${miss.suggestion}`] })}
+                        onClick={() => setChecking({ ...checking, kept: [...(checking.kept ?? []), `${miss.heard}|${miss.suggestion}`] })}
                       >
                         Keep “{miss.heard}”
                       </Button>
@@ -390,15 +249,15 @@ export function VoiceNote({
           <div className="mt-3 flex flex-wrap gap-2">
             <Button
               variant="primary"
-              disabled={!stage.text.trim() || disabled}
+              disabled={!checking.text.trim() || disabled}
               onClick={async () => {
-                await onSave(stage.text.trim(), stage.transcript.transcription);
-                setStage({ name: "idle" });
+                await onSave(checking.text.trim(), checking.transcript.transcription);
+                setChecking(null);
               }}
             >
               {saveLabel}
             </Button>
-            <Button variant="quiet" onClick={() => setStage({ name: "idle" })}>
+            <Button variant="quiet" onClick={() => setChecking(null)}>
               Discard
             </Button>
           </div>

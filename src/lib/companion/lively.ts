@@ -47,6 +47,7 @@ import { burstAt, expressionNow, feelFor, moodNow, MoodColors, readFreeSpirit, s
 import { feelingsNow, noteFeeling, type Feelings } from "./feelings";
 import { Pet, puffSvg, QUIRK, quirkPose, spiralEyes, waitPose, type Pose } from "./pet";
 import { findSpot } from "./tips";
+import { youAway } from "./visit";
 import { placeGuide, type GuidePlace } from "./beside";
 import { TAP_S, tapReach, tapSquash, tapVector } from "./tap";
 import { onPageScroll, pageScrollY } from "../pageScroll";
@@ -1558,6 +1559,8 @@ export class LivelyEngine {
         this.cvx += (this.yvx - this.cvx) * a;
         this.cvy += (this.yvy - this.cvy) * a;
       }
+      // Your square left to listen somewhere else: a docked pair lets go, so he isn't left sitting in an empty box.
+      if (this.merge.kind === "home" && !this.retire && youAway()) this.merge.until = Math.min(this.merge.until, now());
       if (this.merged && this.merge.kind === "stage" && now() > this.merge.until) {
         // The finale is over: the pair flies back down into the bar together,
         // stays docked a moment, then he goes about his day.
@@ -1618,7 +1621,8 @@ export class LivelyEngine {
       if (t > this.next && !this.doze && !this.taskPt() && !this.holdStill() && !hoveringHim) {
         const [home, orbit, wait] = WHIMS[this.host.personality()];
         const r = Math.random();
-        if (r < home) {
+        // Your square is away listening (visit.ts): no docking with an empty box.
+        if (r < home && !youAway()) {
           this.path = null;
           this.merge = { kind: "home", state: "rest", until: now() + 6 + Math.random() * 7, hold: 5 + Math.random() * 6 };
           this.merged = false;
@@ -2034,8 +2038,10 @@ export class LivelyEngine {
     const YR = `x="${f(YX)}" y="${f(YY)}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}"`;
     const CR = `x="${f(cx)}" y="${f(cy)}" width="${f(cw)}" height="${f(ch)}" rx="${f(R)}" transform="${rot}"`;
     // Settled alone in its box, your square is drawn in the box itself (see nestSvg).
-    const nest = L.pinned && !L.merged && !over && L.nestAt ? L.nestAt : null;
-    const ysq = nest ? "" : `<rect ${YR} fill="url(#lvY)"/><rect ${YR} fill="url(#lvH)"/>`;
+    // Away listening somewhere else (visit.ts draws it there): not drawn here at all.
+    const away = youAway();
+    const nest = L.pinned && !L.merged && !over && L.nestAt && !away ? L.nestAt : null;
+    const ysq = nest || away ? "" : `<rect ${YR} fill="url(#lvY)"/><rect ${YR} fill="url(#lvH)"/>`;
     if (nest) {
       const NR = `x="${f(YX - nest[0])}" y="${f(YY - nest[1])}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}"`;
       // Still in its box: a small mic on it says it's the button to talk (gone again the moment it moves).

@@ -270,7 +270,7 @@ export function TalkToMe({
           title="Say it out loud"
           button="Start talking"
           saveLabel="Use these words"
-          intro="Answer the way you'd tell a friend, ums and all. Tap Stop when you're done."
+          intro="Answer the way you'd tell a friend, ums and all."
           onSave={async (words) => {
             setText((t) => (t.trim() ? `${t.trim()} ${words}` : words));
             setHow("said");
