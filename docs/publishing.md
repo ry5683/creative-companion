@@ -113,9 +113,17 @@ runs in Supabase instead (free on every plan):
 
 To stop it: `select cron.unschedule('publish-due-posts');`
 
-(On Vercel Pro you could use a Vercel cron instead: the route also answers
-GET, with the same `Authorization` header Vercel sends as `CRON_SECRET`.
-Set `CC_CRON_SECRET` to the same value.)
+**Later option, now that Vercel is on Pro:** Vercel's own cron can run the
+job every minute instead. The route already answers Vercel's GET call.
+To switch, in this order, so posts never get two callers or none:
+1. In Vercel, add `CRON_SECRET` (Production) with the same value as
+   `CC_CRON_SECRET`; Vercel sends it as `Authorization: Bearer ...`.
+2. Add `"crons": [{ "path": "/api/publish/run", "schedule": "* * * * *" }]`
+   to `vercel.json` and merge. (Hobby refuses to deploy an every-minute
+   cron, so this only works while on Pro.)
+3. Once Vercel's Cron Jobs page shows runs with status 200, run
+   `select cron.unschedule('publish-due-posts');` in Supabase.
+Two callers for a minute or two is safe: each due post is claimed once.
 
 ## 4. Registering with each platform
 

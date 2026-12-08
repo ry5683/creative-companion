@@ -9,7 +9,7 @@ in this file.
 
 | Service | What for | Plan |
 | --- | --- | --- |
-| Vercel | Runs the app | Pro, about $20/month (approval). The free Hobby plan is for non-commercial use only. Currently on Hobby for a single free tester, by the founder's decision (see release-progress.md); move to Pro before any commercial use. |
+| Vercel | Runs the app | Pro, about $20/month, since 2026-12-08. (The free Hobby plan is for non-commercial use only.) |
 | Supabase | Accounts, database, photos | Free tier to start. |
 | Anthropic | Drafting | A **separate "Hosted" workspace** with its own monthly spend limit and its own key (approval). |
 | ElevenLabs | Voice-note transcription | An account with enough speech-to-text quota (approval). |
@@ -174,12 +174,18 @@ Do **not** set these on Vercel:
 
 Keep Vercel's Deployment Protection on for preview deployments.
 
+Turn on **Skew Protection** (Pro): Settings, Advanced, Skew Protection,
+then redeploy the latest production deployment. A page that was open
+during a deploy then keeps loading its own version's scripts instead of
+breaking on the new ones.
+
 ### What deploys
 
 Only `main` deploys on its own. Every merge to `main` builds and goes live as
-production. Pull requests get **no** preview site by default, because the
-free Hobby plan allows only a set number of deploys a day, and a preview for
-every pull request on top of every merge used that up on 2026-12-08. The
+production. Pull requests get **no** preview site by default. On the free
+Hobby plan a preview for every pull request, on top of every merge, used up
+the day's deploys on 2026-12-08; on Pro it would still spend build minutes
+and the included usage on sites nobody opens. The
 rule is in `vercel.json` (`git.deploymentEnabled`): `"**": false` turns
 automatic deploys off for every branch, then `main` and any branch whose
 name starts with `preview/` turn them back on. When a branch matches more
