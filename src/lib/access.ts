@@ -11,8 +11,8 @@ import { DEFAULT_VOICE, isVoice, type CompanionVoice } from "./voices";
  * - readAloud: he says everything he tells you out loud: his speech
  *   bubbles, his tips and the tour. (Answer out loud, in lib/talkBack, is
  *   only for replies when you talk to him.)
- * - voice: which voice he speaks in, for both of those: female or male,
- *   warm, brighter or deeper, or British. The list is in lib/voices.ts.
+ * - voice: which voice he speaks in, for both of those: female, male or a
+ *   playful little robot helper. The list is in lib/voices.ts.
  * - motion: "less" calms the whole app whatever the device says: no page
  *   slides, no flights, no loops. "auto" follows the device's own setting.
  * - bubbles: how long his bubbles stay up: normal, twice as long, or three
@@ -102,7 +102,8 @@ export function cleanAccess(raw: unknown): Access {
   return {
     textSize: Math.round(Math.min(TEXT_MAX, Math.max(TEXT_MIN, size)) * 100) / 100,
     readAloud: r.readAloud === true,
-    voice: isVoice(r.voice) ? r.voice : DEFAULT_VOICE,
+    // The old playful voices (Dec 8) became the little robot helpers: keep "playful" for whoever picked one.
+    voice: isVoice(r.voice) ? r.voice : typeof r.voice === "string" && r.voice.startsWith("fun-") ? "fun-pixel" : DEFAULT_VOICE,
     motion: r.motion === "less" ? "less" : "auto",
     bubbles: r.bubbles === "longer" || r.bubbles === "longest" ? r.bubbles : "normal",
     contrast: r.contrast === "more" ? "more" : "auto",
