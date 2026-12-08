@@ -1,5 +1,3 @@
-import { useId } from "react";
-
 /**
  * The action icons each platform shows under a post, drawn to match their
  * shapes, so a preview reads like the real feed. They are the platforms'
@@ -183,7 +181,14 @@ export function LinkedInCommentGlyph({ className = "h-5 w-5" }: GlyphProps) {
 
 /* ------------------------------------------------------- brand marks */
 
-/** Official marks (Simple Icons), in each brand's color; X and Threads follow the text color. */
+/**
+ * The platforms' own marks, as vector paths from Simple Icons
+ * (https://simpleicons.org, CC0: free to copy with no credit). CC0 covers the
+ * drawing only: each mark is still its company's trademark, so how it may be
+ * shown is set by that company's brand rules, kept in BRAND_RULES below.
+ * Never recolor, redraw, outline, rotate or animate them, and never use one
+ * as part of our own logo or icon.
+ */
 export const BRAND_PATHS = {
   instagram: "M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077",
   facebook: "M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z",
@@ -196,32 +201,85 @@ export const BRAND_PATHS = {
 
 export type Brand = keyof typeof BRAND_PATHS;
 
-const BRAND_COLOR: Record<Brand, string | null> = {
-  instagram: null,
-  facebook: "#0866FF",
-  x: "currentColor",
-  threads: "currentColor",
-  linkedin: "#0A66C2",
-  bluesky: "#1185FE",
-  tiktok: "currentColor",
+/**
+ * What each platform's brand guidelines allow (checked Dec 8, 2026):
+ * - color: the only colors we may show the mark in. "currentColor" is the
+ *   text color, which is near black or near white, the plain one-color
+ *   version every platform allows.
+ * - knockout: the white the letter inside the mark must be. Facebook's "f"
+ *   and LinkedIn's "in" are white, never see-through, so on a dark page we
+ *   paint the white in behind the cut-out letters.
+ * - minPx: the smallest size the platform allows on screen.
+ * - clear: empty space to keep around it, as a share of its size.
+ */
+export const BRAND_RULES: Record<Brand, { name: string; color: string; knockout?: "circle" | "square"; minPx: number; clear: number; guide: string }> = {
+  // "You can change the glyph to any solid color"; black or white recommended. Never the homemade gradient. Min 29x29, clear space half its size.
+  instagram: { name: "Instagram", color: "currentColor", minPx: 29, clear: 0.5, guide: "https://about.meta.com/brand/resources/instagram/icons" },
+  // Facebook Blue with a white "f" (never transparent). Min 16px wide, clear space a quarter of its width.
+  facebook: { name: "Facebook", color: "#0866FF", knockout: "circle", minPx: 16, clear: 0.25, guide: "https://www.meta.com/brand/resources/facebook/logo/" },
+  // Black or white only.
+  x: { name: "X", color: "currentColor", minPx: 16, clear: 0.25, guide: "https://about.twitter.com/en/who-we-are/brand-toolkit" },
+  // Shown in black or white; clear space a quarter of its width.
+  threads: { name: "Threads", color: "currentColor", minPx: 16, clear: 0.25, guide: "https://www.meta.com/brand/resources/threads/" },
+  // LinkedIn Blue, black or white; the "in" is white. Min 21px tall on screen.
+  linkedin: { name: "LinkedIn", color: "#0A66C2", knockout: "square", minPx: 21, clear: 0.25, guide: "https://brand.linkedin.com/content/brand/global/en_us/index/visual-identity/logo" },
+  // The one-color (black or white) version, never TikTok's cyan and red.
+  tiktok: { name: "TikTok", color: "currentColor", minPx: 16, clear: 0.25, guide: "https://developers.tiktok.com/doc/getting-started-design-guidelines" },
+  // Bluesky's butterfly blue. Bluesky has published no logo rules yet, so the same care as the rest.
+  bluesky: { name: "Bluesky", color: "#1185FE", minPx: 16, clear: 0.25, guide: "https://bsky.social" },
 };
 
-export function BrandMark({ brand, className = "h-4 w-4" }: { brand: Brand; className?: string }) {
-  const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const color = BRAND_COLOR[brand];
+/** Whether a platform's mark may be shown at this size (in CSS pixels at the usual text size). */
+export function brandMarkFits(brand: Brand, size: number): boolean {
+  return size >= BRAND_RULES[brand].minPx;
+}
+
+/**
+ * A platform's mark, shown the way its brand rules allow.
+ *
+ * size is the size you'd like, in pixels at the usual text size (it grows
+ * with the Text size setting, and with Bigger buttons inside a button).
+ * When that is below the platform's minimum, tooSmall says what happens:
+ * - "grow" (the default, for a mark on its own): it grows to the minimum;
+ * - "hide" (the platform's name is written beside it): it's left out;
+ * - "word" (no name beside it): the platform's name is written instead.
+ * row lists every platform shown in the same row of chips or list. If any
+ * of them can't be shown at this size, none are, so a row never mixes
+ * logos and bare names. A mark with words beside it keeps the clear space
+ * its rules ask for.
+ */
+export function BrandMark({
+  brand,
+  size = 16,
+  tooSmall = "grow",
+  row,
+  className = "",
+}: {
+  brand: Brand;
+  size?: number;
+  tooSmall?: "grow" | "hide" | "word";
+  row?: readonly Brand[];
+  className?: string;
+}) {
+  const rule = BRAND_RULES[brand];
+  const fits = (row ?? [brand]).every((b) => brandMarkFits(b, size)) && brandMarkFits(brand, size);
+  if (!fits) {
+    if (tooSmall === "hide") return null;
+    if (tooSmall === "word") return <span aria-hidden className={`shrink-0 ${className}`}>{rule.name}</span>;
+    size = Math.max(size, rule.minPx);
+  }
+  // Clear space beside words, less the small gap the rows around it already leave.
+  const room = tooSmall === "grow" ? 0 : Math.max(0, size * rule.clear - 6);
   return (
-    <svg viewBox="0 0 24 24" aria-hidden className={className}>
-      {color === null && (
-        <defs>
-          <linearGradient id={`ig${id}`} x1="0" y1="1" x2="1" y2="0">
-            <stop offset="0" stopColor="#FEDA75" />
-            <stop offset=".3" stopColor="#FA7E1E" />
-            <stop offset=".6" stopColor="#D62976" />
-            <stop offset="1" stopColor="#4F5BD5" />
-          </linearGradient>
-        </defs>
-      )}
-      <path fill={color ?? `url(#ig${id})`} d={BRAND_PATHS[brand]} />
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden
+      className={`cc-brand-mark shrink-0 ${className}`}
+      style={{ width: `${size / 16}rem`, height: `${size / 16}rem`, minWidth: rule.minPx, minHeight: rule.minPx, marginInline: room || undefined }}
+    >
+      {rule.knockout === "circle" && <circle cx="12" cy="12" r="10.5" fill="#fff" />}
+      {rule.knockout === "square" && <rect x="2" y="2" width="20" height="20" rx="1" fill="#fff" />}
+      <path fill={rule.color} d={BRAND_PATHS[brand]} />
     </svg>
   );
 }

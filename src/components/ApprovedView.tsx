@@ -8,7 +8,6 @@ import { Seg } from "./ui";
 import { api, copyText } from "@/lib/client";
 import { BlogIcon, ReelIcon, SocialIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
-import { BrandMark } from "./platformIcons";
 import { scrollPageTo } from "@/lib/pageScroll";
 
 /**
@@ -74,10 +73,9 @@ const GROUPS: [string, (days: number) => boolean][] = [
 const thumb = (post: ApprovedPost, size: "thumb" | "full" = "thumb") =>
   post.photoId ? `/api/projects/${post.projectId}/photos/${post.photoId}${size === "thumb" ? "?size=thumb" : ""}` : null;
 
-/** Where it goes, as a mark: Instagram for social, words for the rest (never letters in a box). */
+/** Where it goes, in words. (A social post can go to any platform, so no one platform's logo stands for it.) */
 function KindMark({ kind }: { kind: ApprovedKind }) {
-  if (kind === "social") return <BrandMark brand="instagram" className="h-[18px] w-[18px]" />;
-  return <span className="cc-mono fs-11">{kind === "blog" ? "Blog" : "TikTok"}</span>;
+  return <span className="cc-mono fs-11">{kind === "blog" ? "Blog" : kind === "tiktok" ? "TikTok" : "Social"}</span>;
 }
 
 /** One approved post, opened: its photo, the words to copy, and a way back to the shoot. */

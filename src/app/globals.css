@@ -147,9 +147,9 @@ html[data-spacing="roomy"] :where(p, li, label, dd, blockquote, textarea) {
  * Bigger buttons: everything you press or type in is at least 52px each
  * way (well past WCAG 2.5.5's 44px), with roomier padding and a bigger
  * gap, and the icons inside them grow by the same share (30%) so they
- * still fit the button. Icons are grown with `zoom` on the usual icon
- * sizes only, so pictures, the companion and the post previews (which
- * copy other apps exactly) keep their size.
+ * still fit the button. Only the app's icons (.cc-icon) and platform
+ * logos (.cc-brand-mark) grow, with `zoom`, so pictures, the companion and
+ * the post previews (which copy other apps exactly) keep their size.
  */
 html[data-targets="big"] {
   --big-target: 52px;
@@ -180,9 +180,10 @@ html[data-targets="big"] :where(input[type="checkbox"], input[type="radio"]) {
 html[data-targets="big"] input[type="range"] {
   height: 36px;
 }
+/* The app's icons (.cc-icon, icons.tsx) and platform logos (.cc-brand-mark) in anything you press grow with the buttons. */
 html[data-targets="big"]
   :where(button, a, summary, label, [role="button"], [role="tab"], [role="menuitem"])
-  svg:is([class~="h-3"], [class~="h-3.5"], [class~="h-4"], [class~="h-[18px]"], [class~="h-5"], [class~="h-[22px]"]):not([data-guide="post-preview"] *, .cc-ip-screen *, .cc-voice-mark *, [data-no-grow]) {
+  :is(.cc-icon, .cc-brand-mark):not([data-guide="post-preview"] *, .cc-ip-screen *, .cc-voice-mark *, [data-no-grow]) {
   zoom: var(--cc-icon-scale);
 }
 
@@ -2663,6 +2664,10 @@ html[data-touring="semi"] .cc-spot {
   background: var(--raised);
   color: var(--ink);
 }
+/* The page you're on: the idea square in its icon takes your color (decoration only; the words and the pill say where you are). */
+:is(.cc-nav, .cc-tab)[aria-current="page"] {
+  --cc-icon-idea: var(--you);
+}
 .cc-nav[aria-current="page"] {
   background: var(--raised);
   color: var(--ink);
@@ -4409,12 +4414,8 @@ html[data-touring="semi"] .cc-spot {
   width: 52px;
   height: 52px;
   border-radius: 13px;
-  background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285aeb 90%);
-}
-.cc-ip-ig-small {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #dedede;
 }
 /* Share sheet */
 .cc-ip-shade {

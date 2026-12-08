@@ -139,7 +139,7 @@ export function PhoneHandoff({ project }: { project: Project }) {
               className="cc-b inline-flex min-h-11 items-center justify-start gap-2 text-left"
               onClick={() => void pick(to)}
             >
-              <BrandMark brand={to.app} className="h-4 w-4 shrink-0" />
+              <BrandMark brand={to.app} size={16} tooSmall="hide" />
               <span className="min-w-0 truncate">
                 {making && chosen && destinationId(chosen) === destinationId(to) ? "Making your code…" : destinationLabel(to)}
               </span>
@@ -163,7 +163,7 @@ export function PhoneHandoff({ project }: { project: Project }) {
             />
             <div className="min-w-0 space-y-2 text-sm text-stone-700">
               <p className="flex items-center gap-2 font-medium text-stone-900">
-                <BrandMark brand={chosen.app} className="h-4 w-4" /> {destinationLabel(chosen)}
+                <BrandMark brand={chosen.app} size={16} tooSmall="hide" /> {destinationLabel(chosen)}
               </p>
               <p>
                 Your phone opens straight to it. One tap copies the {chosen.as === "story" ? "words" : "caption"} and hands{" "}

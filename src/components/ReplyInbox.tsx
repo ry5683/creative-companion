@@ -141,7 +141,7 @@ export function ReplyInbox() {
     return (
       <li key={item.key} className="grid gap-2 border-t border-[var(--line)] py-3.5 first:border-t-0">
         <div className="flex flex-wrap items-center gap-2 fs-13.5">
-          <BrandMark brand={item.platform} className="h-4 w-4" />
+          <BrandMark brand={item.platform} size={16} tooSmall="word" />
           <span className="font-semibold text-[var(--ink)]">{item.from.name}</span>
           {item.from.handle && item.from.handle !== item.from.name && <span className="text-[var(--ink-muted)]">{item.from.handle}</span>}
           <span className="cc-mono !fs-11">{item.kind === "message" ? "Message" : "Comment"}</span>
@@ -241,7 +241,7 @@ export function ReplyInbox() {
 
       {problems.map((p) => (
         <p key={p.platform} className="m-0 flex flex-wrap items-center gap-2 fs-13.5 text-red-700">
-          <BrandMark brand={p.platform} className="h-4 w-4" />
+          <BrandMark brand={p.platform} size={16} tooSmall="hide" />
           {PLATFORM_NAMES[p.platform]} couldn&apos;t be read: {p.problem}{" "}
           <Link href="/settings#accounts" className="underline">
             Check it in Settings

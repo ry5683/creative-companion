@@ -378,3 +378,14 @@ the code differ from what the screen says. This table maps them.
   error.
 - This uses a newer Next.js than most guides describe. Read
   `node_modules/next/dist/docs/` before changing how routes or pages work.
+- **Icons** come from `src/components/icons.tsx`, drawn for this app (no
+  icon package, so no license to follow). Draw a new one there in the same
+  style: 24px grid, 1.75px round outline, soft corners, and where it fits one
+  small solid square (`<Idea>`). Every icon has the class `cc-icon`, which is
+  how Bigger buttons grows it (`--cc-icon-scale` in `globals.css`).
+- **Platform logos** (Instagram, Facebook and the rest) only go through
+  `BrandMark` in `src/components/platformIcons.tsx`. It follows each
+  platform's brand rules (`BRAND_RULES`): allowed colors only, never below
+  the platform's smallest size (Instagram 29px, LinkedIn 21px, others 16px),
+  and clear space beside words. Never recolor, fade or animate a logo, and
+  never draw a letter in a box in place of one.

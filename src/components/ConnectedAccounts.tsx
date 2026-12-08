@@ -10,6 +10,7 @@ import { connectionsChanged } from "@/lib/social/useConnections";
 import { NotifyToggle } from "./NotifyToggle";
 import { BrandMark } from "./platformIcons";
 import { Button, buttonClass } from "./ui";
+import { ChevronDownIcon } from "./icons";
 
 /**
  * Settings, Connected accounts (Studio): the social accounts the companion
@@ -153,9 +154,9 @@ export function ConnectedAccounts() {
                 );
               })}
           </span>
-          <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={`h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform ${open ? "rotate-180" : ""}`}>
-            <path d="m6 9 6 6 6-6" />
-          </svg>
+          <span className={`inline-grid shrink-0 text-[var(--ink-muted)] transition-transform ${open ? "rotate-180" : ""}`}>
+            <ChevronDownIcon className="h-4 w-4" />
+          </span>
         </button>
       )}
       {accounts && open && (
@@ -163,7 +164,7 @@ export function ConnectedAccounts() {
           {accounts.map((a) => (
             <li key={a.platform} className="grid gap-1 border-t border-[var(--line)] py-3 first:border-t-0">
               <div className="flex flex-wrap items-center gap-2.5">
-                <BrandMark brand={a.platform} className="h-5 w-5 shrink-0" />
+                <BrandMark brand={a.platform} size={29} tooSmall="hide" />
                 <span className="min-w-0">
                   <span className="block fs-14.5 font-semibold text-[var(--ink)]">{PLATFORM_NAMES[a.platform]}</span>
                   <span className="block fs-13 text-[var(--ink-muted)]">

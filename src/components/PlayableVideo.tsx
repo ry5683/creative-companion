@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type SyntheticEvent } from "react";
+import { PlayIcon } from "./icons";
 
 /**
  * Playing uploaded videos in the previews, whatever phone or camera made them.
@@ -246,9 +247,7 @@ export function VideoTile({
                 }}
                 className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-black/65 text-white shadow-lg ring-2 ring-white/80 transition-transform hover:scale-105 hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden>
-                  <path d="M8 5v14l11-7z" />
-                </svg>
+                <PlayIcon className="h-6 w-6" />
               </button>
             </div>
           )}

@@ -236,7 +236,7 @@ function PostMetricBody({ metric, data, days, setDays, query, now }: { metric: P
           <ul className="m-0 grid list-none gap-2 p-0">
             {page.platforms.map((pl) => (
               <li key={pl.platform} className="flex items-center gap-2 fs-14">
-                <BrandMark brand={pl.platform} className="h-4 w-4 shrink-0" />
+                <BrandMark brand={pl.platform} size={16} tooSmall="hide" row={page.platforms.map((x) => x.platform)} />
                 <span className="flex-1 text-[var(--ink)]">{PLATFORM_NAMES[pl.platform]}</span>
                 <span className="tabular-nums text-[var(--ink)]">{format(pl.usual)}</span>
                 <span className="w-16 text-right fs-13 text-[var(--ink-muted)]">
@@ -259,7 +259,7 @@ function PostMetricBody({ metric, data, days, setDays, query, now }: { metric: P
                   transitionTypes={FORWARD}
                   className="flex min-h-[44px] min-w-0 items-center gap-2 rounded-[10px] px-2 py-1.5 text-sm hover:bg-[var(--raised)]"
                 >
-                  <BrandMark brand={t.post.platform} className="h-4 w-4 shrink-0" />
+                  <BrandMark brand={t.post.platform} size={16} tooSmall="word" />
                   <span className="sr-only">{PLATFORM_NAMES[t.post.platform]}: </span>
                   <span className="min-w-0 flex-1 truncate text-[var(--ink)]">{firstLine(t.post.text) || t.post.projectName}</span>
                   <span className="shrink-0 tabular-nums text-[var(--ink-muted)]">

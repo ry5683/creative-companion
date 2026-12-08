@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Children, Fragment, cloneElement, isValidElement, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { FORWARD } from "./PageMotion";
 import { usePresence } from "./usePresence";
+import { ChevronRightIcon, MoreIcon } from "./icons";
 
 /**
  * The brand's own pieces (see the brand guide): the companion's line, the
@@ -204,14 +205,6 @@ function ItemBody({ item }: { item: MenuItem }) {
   );
 }
 
-function MoreIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden className="h-5 w-5">
-      <path d="M6 12h.01M12 12h.01M18 12h.01" />
-    </svg>
-  );
-}
-
 /**
  * Something that opens and closes in place: it unfolds when opened and folds
  * away when closed. Already open when the page loads, it simply shows.
@@ -239,19 +232,9 @@ export function Disclosure({ label, children }: { label: string; children: React
         onClick={() => setOpen((o) => !o)}
         className="flex min-h-8 items-center gap-1.5 text-left font-medium text-stone-700 hover:text-stone-900 sm:min-h-0"
       >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden
-          className={`h-4 w-4 transition-transform duration-500 ${open ? "rotate-90" : ""}`}
-          style={{ transitionTimingFunction: "var(--ease-move)" }}
-        >
-          <path d="M9 6l6 6-6 6" />
-        </svg>
+        <span className={`inline-grid transition-transform duration-500 ${open ? "rotate-90" : ""}`} style={{ transitionTimingFunction: "var(--ease-move)" }}>
+          <ChevronRightIcon className="h-4 w-4" />
+        </span>
         {label}
       </button>
       <Collapsible open={open}>{children}</Collapsible>

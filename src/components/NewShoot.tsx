@@ -19,6 +19,7 @@ import { VoiceNote } from "./VoiceNote";
 import { isVideoFile, prepareVideoPoster } from "@/lib/videoClient";
 import { SAMPLE_KEY, SAMPLE_MADE_EVENT, SAMPLE_NAME, SAMPLE_NOTE, SAMPLE_PHOTOS, SAMPLE_STEP_EVENT, type SampleStep } from "@/lib/companion/tourSample";
 import { prefersReducedMotion } from "@/lib/companion/store";
+import { PlayIcon } from "./icons";
 
 /**
  * New shoot, in the browser. The main way in stays exporting from Lightroom
@@ -781,9 +782,7 @@ export function NewShoot() {
                                 onClick={() => setPlayingVideos((prev) => ({ ...prev, [photo.key]: true }))}
                                 className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full bg-black/65 text-white shadow ring-2 ring-white/80 hover:bg-black/80"
                               >
-                                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden>
-                                  <path d="M8 5v14l11-7z" />
-                                </svg>
+                                <PlayIcon className="h-[18px] w-[18px]" />
                               </button>
                             </div>
                           )}
