@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { ViewTransition, addTransitionType, startTransition, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { reduceMotion, saveAccess } from "@/lib/access";
 import { useAccess } from "@/lib/useAccess";
+import { useHosted } from "@/lib/useHosted";
+import { settleWithin } from "@/lib/warmUp";
 import { avatarFrom } from "@/lib/avatar";
 import { companionReact, companionSay, readMode, readProfile, saveProfile, setCompanionMode, useCompanionMode, type CompanionMode, type Profile } from "@/lib/companion/store";
 import { FS_EVENT, readFreeSpirit, setFreeSpirit, type FreeSpirit } from "@/lib/companion/mood";
@@ -13,10 +15,10 @@ import { readLook, saveLook, useLook, type Look, type Personality } from "@/lib/
 import { markSetupDone } from "@/lib/setup";
 import { setTalkBack, useTalkBack } from "@/lib/talkBack";
 import { readThemeChoice, saveThemeChoice, type ThemeChoice } from "@/lib/theme";
-import { ConnectEditingApp } from "./ConnectEditingApp";
+import { ConnectEditingApp, warmUpConnectEditingApp } from "./ConnectEditingApp";
 import { TextSize } from "./TextSize";
 import { CompanionVoicePicker } from "./CompanionVoicePicker";
-import { TalkToMe } from "./TalkToMe";
+import { TalkToMe, warmUpTalkToMe } from "./TalkToMe";
 import { Button, Seg } from "./ui";
 import { seen as tourSeen, WALKTHROUGH_EVENT } from "./Walkthrough";
 
@@ -28,9 +30,9 @@ import { seen as tourSeen, WALKTHROUGH_EVENT } from "./Walkthrough";
  * can all be changed later). Skip setup leaves the defaults. Finishing, or
  * skipping, goes Home and starts the tour the first time.
  *
- * Nothing here changes in a blink. Next slides the steps along like a strip,
- * the old step out to the left as the next comes in from the right (Back the
- * other way), in time with the progress bar. A choice that
+ * Nothing here changes in a blink. Next turns the step like a page: the old
+ * step swipes off to the left, then the next swipes in from the right (Back
+ * the other way), in time with the progress bar. A choice that
  * adds or removes a question lets it fade in or out while the rest glides
  * to its new place, and a line that explains a choice fades to its new
  * words. With Less motion (or the device's reduced motion) it all just
@@ -104,9 +106,9 @@ function animated(kind: "setup-next" | "setup-back" | "setup-choice", change: ()
 }
 
 /**
- * What a step does as it leaves and arrives: the steps sit side by side like
- * a strip, and Next slides the whole strip left by one step (Back slides it
- * right), in time with the progress bar filling or emptying above.
+ * What a step does as it leaves and arrives: like turning a page, Next swipes
+ * the old step off to the left, then the next one swipes in from the right
+ * (Back the other way). The new step never shows while the old one is there.
  */
 const STEP_MOTION = { "setup-next": "cc-step-next", "setup-back": "cc-step-back", default: "none" };
 /** A question a choice adds or removes: the old one fades out, then the new one rises in (as drafts switch). */
@@ -118,7 +120,9 @@ const CHOICE_GLIDE = { "setup-choice": "cc-glide", default: "none" };
  * and fade back in under the new one (gliding there would cross the new
  * step's questions); when a choice resizes the step, they glide with its edge.
  */
-const BUTTONS_MOTION = { "setup-next": "cc-hop", "setup-back": "cc-hop", "setup-choice": "cc-glide", default: "none" };
+/** The progress bar waits where it is until the old step is gone (its title may be a different height), filling all the while. */
+const BAR_MOTION = { "setup-next": "cc-step-hold", "setup-back": "cc-step-hold", default: "none" };
+const BUTTONS_MOTION = { "setup-next": "cc-step-hop", "setup-back": "cc-step-hop", "setup-choice": "cc-glide", default: "none" };
 
 const subscribeNothing = () => () => {};
 
@@ -189,12 +193,35 @@ function Setup() {
     else companionSay(how === "done" ? "All set. Settings has all of this any time." : "No problem. Settings has all of this any time.", 2600);
   };
 
-  /** Moves to another step, sliding the way you're going. */
-  const go = (to: number) => animated(to > at ? "setup-next" : "setup-back", () => setAt(to));
+  // Steps with parts that ask the server for something: start those loads
+  // early, so each step slides in complete rather than filling in after.
+  const hosted = useHosted();
+  const warmUpStep = (s: Step): Promise<unknown>[] =>
+    s === "look" && hosted ? [warmUpConnectEditingApp()] : s === "voice" ? [warmUpTalkToMe()] : [];
+  useEffect(() => {
+    if (hosted) void warmUpConnectEditingApp();
+    void warmUpTalkToMe();
+  }, [hosted]);
+
+  /**
+   * Moves to another step, sliding the way you're going. If the step is
+   * still loading something, it waits for it (briefly) before sliding.
+   */
+  const going = useRef(false);
+  const go = async (to: number) => {
+    if (going.current) return;
+    going.current = true;
+    try {
+      await settleWithin(warmUpStep(STEPS[to]), 900);
+      animated(to > at ? "setup-next" : "setup-back", () => setAt(to));
+    } finally {
+      going.current = false;
+    }
+  };
 
   const next = () => {
     if (at < STEPS.length - 1) {
-      go(at + 1);
+      void go(at + 1);
       companionReact("nod");
     } else {
       companionReact("joy");
@@ -205,11 +232,11 @@ function Setup() {
   return (
     <div ref={root} className="mx-auto max-w-[680px]">
       <header>
-        <p className="cc-mono" aria-live="polite">
-          Step {at + 1} of {STEPS.length}
-        </p>
         <ViewTransition key={step} enter={STEP_MOTION} exit={STEP_MOTION} default="none">
           <div>
+            <p className="cc-mono" aria-live="polite">
+              Step {at + 1} of {STEPS.length}
+            </p>
             <h1 ref={heading} tabIndex={-1} className="cc-h focus:outline-none">
               {TITLES[step].title}
             </h1>
@@ -217,6 +244,7 @@ function Setup() {
           </div>
         </ViewTransition>
         {/* The bar fills (and empties, going back) with a slide instead of switching color. */}
+        <ViewTransition update={BAR_MOTION} default="none">
         <ol aria-hidden className="mt-4 flex gap-1.5">
           {STEPS.map((s, i) => (
             <li key={s} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--line)]">
@@ -227,6 +255,7 @@ function Setup() {
             </li>
           ))}
         </ol>
+        </ViewTransition>
       </header>
 
       <ViewTransition key={step} enter={STEP_MOTION} exit={STEP_MOTION} update={CHOICE_GLIDE} default="none">
@@ -458,7 +487,7 @@ function Setup() {
         <button type="button" className="mr-auto text-sm font-medium text-[var(--ink-muted)] underline underline-offset-2 hover:text-[var(--ink)]" onClick={() => leave("skipped")}>
           Skip setup
         </button>
-        {at > 0 && <Button onClick={() => go(at - 1)}>Back</Button>}
+        {at > 0 && <Button onClick={() => void go(at - 1)}>Back</Button>}
         <Button variant="primary" onClick={next}>
           {at === STEPS.length - 1 ? "Finish" : "Next"}
         </Button>

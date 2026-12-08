@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api, copyText, jsonRequest } from "@/lib/client";
 import { BACKGROUND_HEADER } from "@/lib/idle";
 import { useHosted } from "@/lib/useHosted";
+import { warmUp, warmed } from "@/lib/warmUp";
 
 const smallBtn = "inline-flex min-h-10 cursor-pointer items-center rounded-[10px] border border-stone-200 px-3 text-sm font-medium text-stone-800 hover:bg-stone-100 disabled:cursor-default disabled:opacity-60 sm:min-h-8";
 const hint = "fs-13.5 leading-snug text-stone-600";
@@ -29,24 +30,41 @@ function left(ms: number): string {
  * sign-in email (src/lib/connectServer.ts). Once the plugin uses the code,
  * this says so on its own.
  */
+const CONNECT_KEY = "plugin-connect";
+
+/**
+ * Asks whether connecting by code is set up on this server, ahead of time
+ * (lib/warmUp), so the setup's step with this on it can arrive complete.
+ * Not being able to ask counts as not set up.
+ */
+export function warmUpConnectEditingApp(): Promise<boolean> {
+  return warmUp(CONNECT_KEY, () =>
+    api<{ available: boolean }>("/api/plugin/connect", { headers: { [BACKGROUND_HEADER]: "1" } }).then(
+      (r) => r.available,
+      () => false,
+    ),
+  );
+}
+
 export function ConnectEditingApp() {
   const hosted = useHosted();
   const [shown, setShown] = useState<Shown>({ step: "idle" });
   const [now, setNow] = useState(() => Date.now());
   const [copied, setCopied] = useState(false);
   // Unknown until asked; off when the server isn't set up for it (no secret key).
-  const [available, setAvailable] = useState<boolean | null>(null);
+  // Asked ahead of time (warmUpConnectEditingApp)? Then it shows complete right away.
+  const [available, setAvailable] = useState<boolean | null>(() => warmed<boolean>(CONNECT_KEY) ?? null);
 
   useEffect(() => {
-    if (!hosted) return;
+    if (!hosted || available !== null) return;
     let stopped = false;
-    api<{ available: boolean }>("/api/plugin/connect", { headers: { [BACKGROUND_HEADER]: "1" } })
-      .then((r) => !stopped && setAvailable(r.available))
+    warmUpConnectEditingApp()
+      .then((ok) => !stopped && setAvailable(ok))
       .catch(() => !stopped && setAvailable(false));
     return () => {
       stopped = true;
     };
-  }, [hosted]);
+  }, [hosted, available]);
 
   // A code past its time shows as ran out, without waiting for the next check.
   const live = shown.step === "code" && now < shown.expiresAt;
