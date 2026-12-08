@@ -352,6 +352,7 @@ the code differ from what the screen says. This table maps them.
 | Preference / lesson | A **habit**: something learned about the photographer's style ("no emojis"), or one they added themselves. |
 | Brand voice / `/api/studio` | **How you sound**: the profile written from posts the photographer pasted in (`VoiceSample`). Shown on **Teach me** (`/learning`, `src/components/TeachMe.tsx`). `/studio` only redirects there. |
 | Said sample | Something the photographer said or typed into **Talk to me**. Kept as a sample of how they sound. |
+| Talk notes | What the companion heard about how someone talks, learned from the questions in `/setup` and **Teach me** > How you talk (`TalkToMe.tsx`, `lib/talkQuestions.ts`, `lib/talkVoice.ts`, `/api/creators/[id]/voice/talk`). One editable note per line, stored as `learning.talk`; every draft is written with them (`buildSaidSection`). Only the words are kept, never the recording. |
 | Resting tone | A tone the photographer passed on; on screen it is **on hold** for a few shoots. |
 | Tone | A style the companion offers to try on a draft ("warmer", "punchier"). `src/lib/tones.ts`. |
 | Tip | One thing the companion noticed, with its fix. |

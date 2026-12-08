@@ -29,9 +29,10 @@ export interface AIRequest {
    * posts from one shoot (see ../weekPlanServer). "replies" sorts comments
    * and messages and drafts answers (see ../social/repliesServer). "act"
    * plans what to tap on the page for something said to the companion
-   * (see ../voiceAgent/agent).
+   * (see ../voiceAgent/agent). "talk" turns how someone talks, from
+   * questions answered out loud, into notes on how they'd write (see ../talkVoice).
    */
-  kind: DraftKind | "voice" | "question" | "lesson" | "people" | "suggest" | "shape" | "names" | "seen" | "match" | "sample" | "week" | "replies" | "act";
+  kind: DraftKind | "voice" | "question" | "lesson" | "people" | "suggest" | "shape" | "names" | "seen" | "match" | "sample" | "week" | "replies" | "act" | "talk";
   system: string;
   user: string;
   images: AIImage[];

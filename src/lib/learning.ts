@@ -690,11 +690,21 @@ export function buildLearningSection(preferences: Preference[], local: { project
 
 /** For the prompts: how you talk, in your own words (style only). */
 export function buildSaidSection(learning: CreatorLearning): string {
+  const parts: string[] = [];
   const said = (learning.said ?? []).slice(-6);
-  if (!said.length) return "";
-  return `HOW THE CREATOR TALKS (things they said or typed to teach their voice; match the rhythm and word choice, never take facts from these)\n${said
-    .map((s) => `- "${s.text.replace(/\s+/g, " ").slice(0, 400)}"`)
-    .join("\n")}`;
+  if (said.length) {
+    parts.push(
+      `HOW THE CREATOR TALKS (things they said or typed to teach their voice; match the rhythm and word choice, never take facts from these)\n${said
+        .map((s) => `- "${s.text.replace(/\s+/g, " ").slice(0, 400)}"`)
+        .join("\n")}`,
+    );
+  }
+  // Notes learned from Talk to me (lib/talkVoice), as the person left them.
+  const notes = (learning.talk?.notes ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+  if (notes.length) {
+    parts.push(`HOW THEIR TALK CARRIES INTO WRITING (learned from them talking and checked by them; style only, never facts)\n${notes.map((l) => `- ${l}`).join("\n")}`);
+  }
+  return parts.join("\n\n");
 }
 
 /* ----------------------------------------------------------------- metrics */

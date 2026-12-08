@@ -17,7 +17,7 @@ export const POST = handle(async (request: Request, { params }: Context) => {
   const { creatorId } = await params;
   await getCreator(creatorId);
   const body = await readJson(request);
-  return Response.json(await teachVoice(creatorId, body.text, body.how));
+  return Response.json(await teachVoice(creatorId, body.text, body.how, body.question));
 });
 
 /** A tone: offer it again, or never. */

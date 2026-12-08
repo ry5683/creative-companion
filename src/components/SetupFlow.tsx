@@ -16,13 +16,14 @@ import { readThemeChoice, saveThemeChoice, type ThemeChoice } from "@/lib/theme"
 import { ConnectEditingApp } from "./ConnectEditingApp";
 import { TextSize } from "./TextSize";
 import { CompanionVoicePicker } from "./CompanionVoicePicker";
+import { TalkToMe } from "./TalkToMe";
 import { Button, Seg } from "./ui";
 import { seen as tourSeen, WALKTHROUGH_EVENT } from "./Walkthrough";
 
 /**
  * The setup (/setup): the first thing someone new sees, before the tour.
  * One choice at a time, six short steps: you, him, colors, how the app
- * looks, what makes it easy on you, and your voice. Every choice shows at
+ * looks, what makes it easy on you, and how you talk (TalkToMe). Every choice shows at
  * once and is kept as it's made (the same settings as Settings, where they
  * can all be changed later). Skip setup leaves the defaults. Finishing, or
  * skipping, goes Home and starts the tour the first time.
@@ -45,7 +46,7 @@ const TITLES: Record<Step, { title: string; sub: string }> = {
   colors: { title: "Our colors", sub: "Your square and mine. The app's buttons and highlights follow them." },
   look: { title: "How the app looks", sub: "Light, dark, or the look of the editor you work in." },
   easy: { title: "Make it easy on you", sub: "Bigger words, reading aloud, less motion, more time to read." },
-  voice: { title: "Last one: your voice", sub: "Show me a few things you've written and I'll write captions that sound like you." },
+  voice: { title: "Last one: how you talk", sub: "Answer a few questions out loud, about your work and about anything else. I'll learn how you naturally talk and write your posts that way. Typing works too." },
 };
 
 const MODE_HINT: Record<CompanionMode, string> = {
@@ -429,21 +430,20 @@ function Setup() {
 
         {step === "voice" && (
           <div className="py-2">
-            <p className="m-0 text-base leading-relaxed text-[var(--ink)]">
-              Paste two or three captions or blog bits you&apos;ve written. In about five minutes you&apos;ll see a caption written in your voice, side by side with a plain one. You can also do this any time from Teach me.
-            </p>
-            <div className="mt-4">
+            <TalkToMe where="setup" />
+            <p className="m-0 mt-5 border-t border-[var(--line)] pt-4 fs-13.5 leading-snug text-[var(--ink-muted)]">
+              Rather show me things you&apos;ve written?{" "}
               <button
                 type="button"
-                className={smallBtn}
+                className="font-medium text-[var(--ink)] underline underline-offset-2"
                 onClick={() => {
                   markSetupDone("done");
                   router.push("/start");
                 }}
               >
-                Show you how I write
+                Paste a few captions instead
               </button>
-            </div>
+            </p>
           </div>
         )}
       </section>

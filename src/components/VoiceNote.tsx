@@ -61,6 +61,9 @@ export function VoiceNote({
   onSave,
   cues = SPEAKING_CUES,
   intro = "Talk for a minute or two, like you’re telling a friend about the shoot.",
+  title = "Or say it out loud",
+  button = "Record a voice note",
+  saveLabel = "Save as a note",
 }: {
   /** The shoot (its names help transcription). Left out outside a shoot, such as Teach me. */
   projectId?: string;
@@ -72,6 +75,11 @@ export function VoiceNote({
   cues?: readonly string[];
   /** The first sentence shown before recording. */
   intro?: string;
+  /** The box's heading, and the label of the button that starts recording. */
+  title?: string;
+  button?: string;
+  /** The label of the button that keeps the checked words. */
+  saveLabel?: string;
 }) {
   const [stage, setStage] = useState<Stage>({ name: "idle" });
   const [seconds, setSeconds] = useState(0);
@@ -226,7 +234,7 @@ export function VoiceNote({
   return (
     <div className="glass-inner mt-4 rounded-2xl p-4" data-voice-stage={stage.name}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-medium text-stone-900">Or say it out loud</h3>
+        <h3 className="text-sm font-medium text-stone-900">{title}</h3>
         {provider === "mock" && <span className="text-xs text-stone-500">Demo transcriber: returns placeholder text</span>}
         {provider === "whisper" && <span className="text-xs text-stone-500">Transcribed on this Mac</span>}
         {provider === "elevenlabs" && <span className="text-xs text-stone-500">Transcribed by ElevenLabs (cloud)</span>}
@@ -244,7 +252,7 @@ export function VoiceNote({
             {intro} You’ll check the words before they’re saved.
           </Hint>
           <Button className="mt-3" disabled={disabled} onClick={begin}>
-            Record a voice note
+            {button}
           </Button>
         </>
       )}
@@ -388,7 +396,7 @@ export function VoiceNote({
                 setStage({ name: "idle" });
               }}
             >
-              Save as a note
+              {saveLabel}
             </Button>
             <Button variant="quiet" onClick={() => setStage({ name: "idle" })}>
               Discard
