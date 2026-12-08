@@ -11,7 +11,7 @@ import { isPublicPage } from "@/lib/publicPages";
 
 /**
  * The app's main places, each in one spot: Home (with how many shoots are
- * waiting) and Approved. On a computer they sit in the top bar as icons
+ * waiting for your review) and Approved. On a computer they sit in the top bar as icons
  * with names (MainNav). On a phone they sit in the bottom bar, left of
  * the companion (TabsLeft, placed by the voice bar), with Type and
  * Settings on his right (SettingsTab). Calendar lives in the account menu. New shoot has one home:
@@ -51,14 +51,27 @@ function useWaiting(): number {
   return waiting;
 }
 
+/**
+ * What the number beside Home means, in words: "1 shoot to review".
+ * Screen readers hear it, and it's the tooltip on the Home button.
+ */
+export function toReviewLabel(n: number): string {
+  return `${n} ${n === 1 ? "shoot" : "shoots"} to review`;
+}
+
+/**
+ * The count beside Home in the top bar. A bare "1" didn't say what it
+ * counted, so it reads "1 to review". It's keyed by the number, so it
+ * pops in again whenever the count changes (still under Less motion).
+ */
 function Count({ n }: { n: number }) {
   if (n <= 0) return null;
   return (
     <>
-      <span className="cc-count" aria-hidden>
-        {n}
+      <span key={n} className="cc-count cc-count-pop" aria-hidden>
+        {n} to review
       </span>
-      <span className="sr-only">, {n} awaiting approval</span>
+      <span className="sr-only">, {toReviewLabel(n)}</span>
     </>
   );
 }
@@ -76,6 +89,7 @@ export function MainNav() {
       transitionTypes={href === "/" ? BACK : FORWARD}
       aria-current={here ? "page" : undefined}
       data-guide={guide}
+      title={href === "/" && waiting > 0 ? `Home: ${toReviewLabel(waiting)}` : undefined}
       className={href === "/" && away ? "cc-nav cc-nav-back" : "cc-nav"}
     >
       {href === "/" && away && <ChevronLeftIcon className="-mr-1 h-4 w-4" />}
@@ -128,13 +142,30 @@ function Tab({ href, label, icon, here, guide, extra }: { href: string; label: s
   );
 }
 
+/**
+ * The count on the phone's Home tab. The tab is too narrow for words, so it
+ * stays a number; screen readers hear "1 shoot to review", and Home's
+ * "Waiting for your review" list says what the number means.
+ */
+function TabCount({ n }: { n: number }) {
+  if (n <= 0) return null;
+  return (
+    <>
+      <span key={n} className="cc-tab-dot cc-count-pop" aria-hidden>
+        {n}
+      </span>
+      <span className="sr-only">, {toReviewLabel(n)}</span>
+    </>
+  );
+}
+
 /** The phone bar's left side: Home and Approved. */
 export function TabsLeft() {
   const path = usePathname() ?? "";
   const waiting = useWaiting();
   return (
     <>
-      <Tab href="/" label="Home" icon={<HomeIcon className="h-[22px] w-[22px]" />} here={isHome(path)} guide="nav-home" extra={waiting > 0 ? <><span className="cc-tab-dot" aria-hidden>{waiting}</span><span className="sr-only">, {waiting} awaiting approval</span></> : null} />
+      <Tab href="/" label="Home" icon={<HomeIcon className="h-[22px] w-[22px]" />} here={isHome(path)} guide="nav-home" extra={<TabCount n={waiting} />} />
       <Tab href="/approved" label="Approved" icon={<ApprovedIcon className="h-[22px] w-[22px]" />} here={isApproved(path)} guide="nav-approved" />
     </>
   );

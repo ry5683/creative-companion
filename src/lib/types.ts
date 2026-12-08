@@ -586,6 +586,20 @@ export interface CreatorLearning {
   tones?: Partial<Record<ToneId, ToneState>>;
   /** Things the creator said or typed to teach their voice ("Teach me"), newest last. Style only, never facts. */
   said?: SaidSample[];
+  /** How they talk, carried into writing: learned from questions they answered out loud (lib/talkVoice). */
+  talk?: TalkNotes;
+}
+
+/** Notes on how someone talks, for writing in their voice. Editable; style only, never facts. */
+export interface TalkNotes {
+  /** One note per line, as shown in Teach me (with the person's edits). */
+  notes: string;
+  /** What the AI wrote, kept so edits can be told apart. */
+  generated: string;
+  /** When they were last learned or edited. */
+  at: string;
+  /** How many answers they were learned from. */
+  answers: number;
 }
 
 export type ToneId = "punchier" | "warmer" | "story" | "playful" | "lens" | "understated";
@@ -617,4 +631,6 @@ export interface SaidSample {
   text: string;
   at: string;
   how: "said" | "typed";
+  /** The question it answered, when it came from Talk to me's questions (lib/talkVoice). */
+  question?: string;
 }

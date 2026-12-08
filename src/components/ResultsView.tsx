@@ -258,7 +258,7 @@ function Overview({ data, days, setDays, query, now }: { data: Data; days: Perio
                     transitionTypes={FORWARD}
                     className="flex min-h-[44px] min-w-0 items-center gap-2 rounded-[10px] px-2 py-1.5 text-sm hover:bg-[var(--raised)]"
                   >
-                    <BrandMark brand={p.platform} className="h-4 w-4 shrink-0" />
+                    <BrandMark brand={p.platform} size={16} tooSmall="word" />
                     <span className="sr-only">{PLATFORM_NAMES[p.platform]}: </span>
                     <span className="min-w-0 flex-1 truncate text-[var(--ink)]">{firstLine(p.text) || p.projectName}</span>
                     <span className="shrink-0 tabular-nums text-[var(--ink-muted)]">

@@ -147,9 +147,9 @@ html[data-spacing="roomy"] :where(p, li, label, dd, blockquote, textarea) {
  * Bigger buttons: everything you press or type in is at least 52px each
  * way (well past WCAG 2.5.5's 44px), with roomier padding and a bigger
  * gap, and the icons inside them grow by the same share (30%) so they
- * still fit the button. Icons are grown with `zoom` on the usual icon
- * sizes only, so pictures, the companion and the post previews (which
- * copy other apps exactly) keep their size.
+ * still fit the button. Only the app's icons (.cc-icon) and platform
+ * logos (.cc-brand-mark) grow, with `zoom`, so pictures, the companion and
+ * the post previews (which copy other apps exactly) keep their size.
  */
 html[data-targets="big"] {
   --big-target: 52px;
@@ -180,9 +180,10 @@ html[data-targets="big"] :where(input[type="checkbox"], input[type="radio"]) {
 html[data-targets="big"] input[type="range"] {
   height: 36px;
 }
+/* The app's icons (.cc-icon, icons.tsx) and platform logos (.cc-brand-mark) in anything you press grow with the buttons. */
 html[data-targets="big"]
   :where(button, a, summary, label, [role="button"], [role="tab"], [role="menuitem"])
-  svg:is([class~="h-3"], [class~="h-3.5"], [class~="h-4"], [class~="h-[18px]"], [class~="h-5"], [class~="h-[22px]"]):not([data-guide="post-preview"] *, .cc-ip-screen *, .cc-voice-mark *, [data-no-grow]) {
+  :is(.cc-icon, .cc-brand-mark):not([data-guide="post-preview"] *, .cc-ip-screen *, .cc-voice-mark *, [data-no-grow]) {
   zoom: var(--cc-icon-scale);
 }
 
@@ -965,6 +966,30 @@ h2 {
 }
 ::view-transition-new(.cc-swipe-back) {
   --cc-slide: -24px;
+}
+/*
+ * Something that stays while things around it change (the setup's buttons
+ * after a new step, a question box that grows or shrinks): it glides to its
+ * new place and size over the whole change instead of jumping there.
+ */
+::view-transition-group(.cc-glide) {
+  animation-duration: calc(var(--vt-out) + var(--vt-in));
+  animation-timing-function: var(--ease-move);
+}
+/*
+ * Something that stays but has to move across new content (the setup's
+ * buttons when the step changes): it fades out where it was, then fades in
+ * at its new place, so it never slides over anything.
+ */
+::view-transition-group(.cc-hop) {
+  animation-duration: var(--vt-out);
+  animation-timing-function: steps(1, end);
+}
+::view-transition-old(.cc-hop) {
+  animation: var(--vt-out) var(--ease-leave) both cc-vt-out;
+}
+::view-transition-new(.cc-hop) {
+  animation: var(--vt-in) var(--ease-arrive) var(--vt-out) both cc-vt-fade;
 }
 /* A shoot added to or removed from your list. */
 ::view-transition-old(.cc-item) {
@@ -2788,6 +2813,22 @@ html[data-touring="semi"] .cc-spot {
   color: var(--ground);
   border-radius: 6px;
   padding: 2px 6px;
+  white-space: nowrap;
+}
+/* The count beside Home pops in when it appears or changes. Less motion turns it off (rule at the top). */
+.cc-count-pop {
+  animation: cc-count-pop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes cc-count-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-count-pop {
+    animation: none;
+  }
 }
 
 /* Main places in the top bar (computers): an icon and a name. */
@@ -2806,6 +2847,10 @@ html[data-touring="semi"] .cc-spot {
 .cc-nav:hover {
   background: var(--raised);
   color: var(--ink);
+}
+/* The page you're on: the idea square in its icon takes your color (decoration only; the words and the pill say where you are). */
+:is(.cc-nav, .cc-tab)[aria-current="page"] {
+  --cc-icon-idea: var(--you);
 }
 .cc-nav[aria-current="page"] {
   background: var(--raised);
@@ -3119,7 +3164,16 @@ html[data-touring="semi"] .cc-spot {
   background: var(--signal-ok);
 }
 
-/* Home's "Waiting for you": one big row per shoot, the whole row a link. */
+/* Home's "Waiting for your review": one big row per shoot, the whole row a link. */
+/* The line under its title that says what the number beside Home means. */
+.cc-q-why {
+  margin: 4px 0 2px;
+  max-width: 60ch;
+}
+.cc-q-why .cc-count {
+  margin: 0 1px;
+  vertical-align: 1px;
+}
 .cc-q-title {
   margin: 0;
   display: flex;
@@ -4553,12 +4607,8 @@ html[data-touring="semi"] .cc-spot {
   width: 52px;
   height: 52px;
   border-radius: 13px;
-  background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285aeb 90%);
-}
-.cc-ip-ig-small {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #dedede;
 }
 /* Share sheet */
 .cc-ip-shade {
@@ -5026,4 +5076,84 @@ html:active-view-transition-type(cc-load)::view-transition-new(site-header) {
   scroll-snap-align: start;
   scroll-snap-stop: always;
   padding: 8px 12px 32px;
+}
+
+/* Sign in: Apple, Google and passkey buttons above the email form (SignInChoices).
+   Apple's and Google's follow their makers' button rules, light and dark. */
+.cc-sgways {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+.cc-sgway {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  font: 600 calc(16px * var(--ts, 1))/1.2 var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+.cc-sgway:hover {
+  filter: brightness(1.06);
+}
+.cc-sgway:focus-visible {
+  outline: 2px solid var(--peri);
+  outline-offset: 2px;
+}
+.cc-sgway[aria-disabled="true"],
+.cc-sgway:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.cc-sgway > svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.cc-sgway-apple {
+  background: #000;
+  color: #fff;
+}
+:root.dark .cc-sgway-apple {
+  background: #fff;
+  color: #000;
+}
+.cc-sgway-google {
+  background: #fff;
+  color: #1f1f1f;
+  border-color: #747775;
+  font-family: Roboto, var(--font-sans);
+  font-weight: 500;
+}
+:root.dark .cc-sgway-google {
+  background: #131314;
+  color: #e3e3e3;
+  border-color: #8e918f;
+}
+.cc-sgway-key {
+  background: transparent;
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+}
+.cc-sgor {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 0;
+  color: var(--ink-muted);
+  font-size: calc(13.5px * var(--ts, 1));
+}
+.cc-sgor::before,
+.cc-sgor::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
 }

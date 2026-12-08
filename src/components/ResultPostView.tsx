@@ -57,7 +57,7 @@ function PostBody({ post, lines, query }: { post: MeasuredPost; lines: PostLine[
         )}
         <div className="grid content-start gap-1.5">
           <p className="m-0 flex items-center gap-2 fs-13 text-[var(--ink-muted)]">
-            <BrandMark brand={post.platform} className="h-4 w-4" /> {PLATFORM_NAMES[post.platform]} · {postDay(post.publishedAt)} · {post.projectName}
+            <BrandMark brand={post.platform} size={16} tooSmall="hide" /> {PLATFORM_NAMES[post.platform]} · {postDay(post.publishedAt)} · {post.projectName}
           </p>
           <h1 className="m-0 font-display fs-22 font-bold leading-snug tracking-[-0.01em] text-[var(--ink)]">{quoted(title.length > 140 ? `${title.slice(0, 139)}…` : title)}</h1>
         </div>

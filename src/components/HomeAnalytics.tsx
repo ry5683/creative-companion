@@ -217,13 +217,13 @@ export function HomeAnalytics() {
                       />
                     ) : (
                       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-stone-100">
-                        <BrandMark brand={post.platform} className="h-4 w-4" />
+                        <BrandMark brand={post.platform} size={16} />
                       </span>
                     )}
                     <div className="min-w-0 flex-1">
                       <p className="m-0 truncate text-xs font-semibold text-stone-900">{post.projectName}</p>
                       <p className="m-0 flex items-center gap-1.5 fs-11 text-stone-500">
-                        <BrandMark brand={post.platform} className="h-3 w-3 shrink-0" />
+                        <BrandMark brand={post.platform} size={12} tooSmall="hide" />
                         <span>{PLATFORM_NAMES[post.platform]}</span>
                         <span>·</span>
                         <span className="tabular-nums">{compact(post.engagements)} eng</span>

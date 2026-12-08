@@ -1,23 +1,51 @@
 /**
- * The brand's icon set (see the brand guide): a 24px grid, 1.5px outline,
- * round ends, corners rounded at 1.5px. Drawn here, not taken
- * from an icon package, and never another company's logo.
+ * The app's own icon set, drawn for Creative Companion (not taken from an
+ * icon package, so there is no license to follow and nothing to credit).
+ *
+ * The style comes from the logo, two rounded squares with an idea between them:
+ * - a 24px grid with a 1.75px outline, round ends and round joins;
+ * - boxes have soft corners (3 to 4px), like the squares in the mark;
+ * - circles become rounded squares where the meaning allows (your head, the
+ *   help badge, slider knobs, the day on the calendar);
+ * - many icons carry one small solid square, "the idea": the photo's sun,
+ *   the house's door, the lock's keyhole. It is drawn by <Idea>, filled with
+ *   --cc-icon-idea, which is the text color unless a place sets it (the
+ *   page you're on in the navigation paints it in your color).
+ *
+ * Every icon has the class "cc-icon", so the Bigger buttons setting can
+ * grow them with the buttons they sit in (globals.css, --cc-icon-scale).
+ * Icons are decoration: the button or link around them carries the words.
+ *
+ * Platform logos are not here: see platformIcons.tsx and its BrandMark.
  */
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { COMPANION_AT, ideaRect, MOAT_RECT, OVERLAP, SQUARE, SQUARE_R, YOU_AT } from "@/lib/mark";
 
 type IconProps = { className?: string };
 
-const base = {
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 1.5,
-  strokeLinecap: "round" as const,
-  strokeLinejoin: "round" as const,
-  viewBox: "0 0 24 24",
-  "aria-hidden": true,
-};
+/** The frame every icon shares: the grid, the outline and the class. */
+function Icon({ className, children }: { className: string; children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      className={`cc-icon ${className}`}
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** The idea: a small solid rounded square, the brand's signature in each icon. */
+function Idea({ x, y, size = 4 }: { x: number; y: number; size?: number }) {
+  return <rect className="cc-icon-idea" x={x} y={y} width={size} height={size} rx={size * 0.28} fill="var(--cc-icon-idea, currentColor)" stroke="none" />;
+}
 
 /**
  * The logo: two rounded squares, yours (bottom-left, your color) and the
@@ -91,106 +119,144 @@ export function CompanionMark({
   );
 }
 
-/** A carousel post: a square with another behind it. */
+/** A carousel post: a square with another behind it, and the idea on the front one. */
 export function SocialIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <rect x="8" y="4" width="12" height="12" rx="1.5" />
-      <path d="M4 8v10.5A1.5 1.5 0 0 0 5.5 20H16" />
-    </svg>
+    <Icon className={className}>
+      <rect x="8" y="3.5" width="12.5" height="12.5" rx="3.5" />
+      <path d="M4 8v9a3 3 0 0 0 3 3h9" />
+      <Idea x={12.25} y={7.75} />
+    </Icon>
   );
 }
 
-/** A page of writing. */
+/** A page of writing: a picture block (the idea) and two lines. */
 export function BlogIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <rect x="5" y="3" width="14" height="18" rx="1.5" />
-      <path d="M9 8h6M9 12h6M9 16h3.5" />
-    </svg>
+    <Icon className={className}>
+      <rect x="4.5" y="3" width="15" height="18" rx="3.5" />
+      <Idea x={8} y={6.5} />
+      <path d="M8 14h8M8 17.5h5" />
+    </Icon>
   );
 }
 
 /** A tall video frame with a play mark. */
 export function ReelIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <rect x="7" y="3" width="10" height="18" rx="1.5" />
-      <path d="M11 9.5l3.5 2.5-3.5 2.5z" />
-    </svg>
+    <Icon className={className}>
+      <rect x="6" y="2.75" width="12" height="18.5" rx="3.5" />
+      <path d="M10.5 9.25v5.5l4.25-2.75z" fill="currentColor" />
+    </Icon>
   );
 }
 
 /** The story: the companion's corners around lines of text. */
 export function StoryIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M4 10V5.5A1.5 1.5 0 0 1 5.5 4H10" />
-      <path d="M20 14v4.5a1.5 1.5 0 0 1-1.5 1.5H14" />
+    <Icon className={className}>
+      <path d="M4 10V7a3 3 0 0 1 3-3h3" />
+      <path d="M20 14v3a3 3 0 0 1-3 3h-3" />
       <path d="M8 10.5h8M8 14h5" />
-    </svg>
+    </Icon>
   );
 }
 
 export function MicIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <rect x="9" y="3" width="6" height="11" rx="3" />
+    <Icon className={className}>
+      <rect x="8.75" y="2.75" width="6.5" height="11.5" rx="3.25" />
       <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
-    </svg>
+    </Icon>
   );
 }
 
 /** Send what was typed: an arrow up. */
 export function SendIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
+    <Icon className={className}>
       <path d="M12 19V5M6.5 10.5 12 5l5.5 5.5" />
-    </svg>
+    </Icon>
   );
 }
 
-/** Stop listening: a rounded square. */
+/** Stop listening: a solid rounded square, the shape of the mark. */
 export function StopIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <rect x="6.5" y="6.5" width="11" height="11" rx="1.5" />
-    </svg>
+    <Icon className={className}>
+      <rect x="6.5" y="6.5" width="11" height="11" rx="3" fill="currentColor" />
+    </Icon>
   );
 }
 
 export function CheckIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
+    <Icon className={className}>
       <path d="M5 12.5l4.5 4.5L19 7.5" />
-    </svg>
+    </Icon>
   );
 }
 
 export function ChevronLeftIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
+    <Icon className={className}>
       <path d="M15 5l-7 7 7 7" />
-    </svg>
+    </Icon>
   );
 }
 
-/** Photos. */
+export function ChevronRightIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M9 5l7 7-7 7" />
+    </Icon>
+  );
+}
+
+export function ChevronDownIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M5 9l7 7 7-7" />
+    </Icon>
+  );
+}
+
+/** Play a video: a solid triangle with soft corners. */
+export function PlayIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M8.5 5.75v12.5L18.5 12z" fill="currentColor" strokeWidth={2} />
+    </Icon>
+  );
+}
+
+/** More: three small squares in a row. */
+export function MoreIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <Icon className={className}>
+      <Idea x={3.75} y={10.25} size={3.5} />
+      <Idea x={10.25} y={10.25} size={3.5} />
+      <Idea x={16.75} y={10.25} size={3.5} />
+    </Icon>
+  );
+}
+
+/** Photos: a frame with hills, and the idea for the sun. */
 export function PhotoStackIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <rect x="3" y="5" width="18" height="14" rx="1.5" />
-      <path d="M3 16l5-5 4.5 4.5 3-3L21 18" />
-      <path d="M16 9h.01" />
-    </svg>
+    <Icon className={className}>
+      <rect x="3" y="4.5" width="18" height="15" rx="3.5" />
+      <path d="M3.5 16.5l4.5-4.5 4.5 4.5 3-3 5 5" />
+      <Idea x={14.5} y={7.5} size={3.5} />
+    </Icon>
   );
 }
 
 export function CloseIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
+    <Icon className={className}>
       <path d="M6 6l12 12M18 6L6 18" />
-    </svg>
+    </Icon>
   );
 }
 
@@ -203,280 +269,309 @@ export function ThinkingFrame({ className = "h-9 w-9" }: IconProps) {
   return <CompanionMark className={className} thinking />;
 }
 
-/** Copy. */
+/** Copy: two overlapping rounded squares. */
 export function CopyIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <rect x="8" y="8" width="12" height="12" rx="1.5" /><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" />
-    </svg>
+    <Icon className={className}>
+      <rect x="8.5" y="8.5" width="12" height="12" rx="3" />
+      <path d="M15.5 8.5V6.5a3 3 0 0 0-3-3h-6a3 3 0 0 0-3 3v6a3 3 0 0 0 3 3h2" />
+    </Icon>
   );
 }
 
-/** Write it again. */
+/** Write it again: a circling arrow. */
 export function RetryIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" /><path d="M19.5 4v4h-4" />
-    </svg>
+    <Icon className={className}>
+      <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
+      <path d="M19.5 4v4h-4" />
+    </Icon>
   );
 }
 
-/** Edit or rename. */
+/** Edit or rename: a pencil. */
 export function EditIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M4 20l.9-3.8L16 5.1a2 2 0 0 1 2.9 2.9L7.8 19.1z" />
-    </svg>
+    <Icon className={className}>
+      <path d="M4 20l.9-3.8L15.6 5.5a2.1 2.1 0 0 1 3 3L7.8 19.1z" />
+      <path d="M13.5 7.5l3 3" />
+    </Icon>
   );
 }
 
-/** Delete. */
+/** Delete: a bin with soft corners. */
 export function DeleteIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
-    </svg>
+    <Icon className={className}>
+      <path d="M4 7h16M9.5 7V5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 5v2" />
+      <path d="M6.25 7l.85 11.15A2.5 2.5 0 0 0 9.6 20.5h4.8a2.5 2.5 0 0 0 2.5-2.35L17.75 7" />
+    </Icon>
   );
 }
 
-/** Undo. */
+/** Undo: an arrow turning back. */
 export function UndoIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M9 14L4 9l5-5" /><path d="M4 9h11a5 5 0 0 1 0 10h-3" />
-    </svg>
+    <Icon className={className}>
+      <path d="M9 14L4 9l5-5" />
+      <path d="M4 9h11a5 5 0 0 1 0 10h-3" />
+    </Icon>
   );
 }
 
-/** Review part by part: the notes icon. */
+/** Review part by part: notes with a pencil. */
 export function PartsIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M4 7h10M4 12h7M4 17h5" /><path d="M14 20l.8-3.4 5-5a1.4 1.4 0 0 1 2 2l-5 5z" />
-    </svg>
+    <Icon className={className}>
+      <path d="M4 7h10M4 12h7M4 17h5" />
+      <path d="M14 20l.8-3.4 5-5a1.4 1.4 0 0 1 2 2l-5 5z" />
+    </Icon>
   );
 }
 
-/** Your account. */
+/** Your account: a rounded-square head, like the companion's, over shoulders. */
 export function AccountIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <circle cx="12" cy="8" r="4" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
-    </svg>
+    <Icon className={className}>
+      <rect x="8" y="3.5" width="8" height="8" rx="2.75" />
+      <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" />
+    </Icon>
   );
 }
 
-/** What the companion learned. */
+/** What the companion learned: its corners closing around an idea (one corner still dotted, still learning). */
 export function LearnIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15" /><path d="M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" strokeDasharray="1.5 2.5" />
-    </svg>
+    <Icon className={className}>
+      <path d="M4 9V7a3 3 0 0 1 3-3h2M15 4h2a3 3 0 0 1 3 3v2M20 15v2a3 3 0 0 1-3 3h-2" />
+      <path d="M9 20H7a3 3 0 0 1-3-3v-2" strokeDasharray="1.5 2.5" />
+      <Idea x={10} y={10} />
+    </Icon>
   );
 }
 
-/** Privacy. */
+/** Privacy: a lock with a square keyhole. */
 export function PrivacyIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <rect x="5" y="10" width="14" height="10" rx="1.5" /><path d="M8 10V7a4 4 0 0 1 8 0v3" />
-    </svg>
+    <Icon className={className}>
+      <rect x="4.75" y="10" width="14.5" height="10.5" rx="3" />
+      <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+      <Idea x={10.25} y={13.5} size={3.5} />
+    </Icon>
   );
 }
 
 /** Talk back: a speaker, with sound waves, or a cross when muted. */
 export function SpeakerIcon({ className = "h-4 w-4", muted = false }: IconProps & { muted?: boolean }) {
   return (
-    <svg {...base} className={className}>
+    <Icon className={className}>
       <path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" />
       {muted ? <path d="M16 10l4 4M20 10l-4 4" /> : <path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10" />}
-    </svg>
+    </Icon>
   );
 }
 
 /** The guided tour: a signpost. */
 export function TourIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M12 3v18M12 5h6l2 2.5L18 10h-6M12 12H6l-2 2.5L6 17h6" />
-    </svg>
+    <Icon className={className}>
+      <path d="M12 3v18M12 5h5.5l2.5 2.5-2.5 2.5H12M12 12H6.5L4 14.5 6.5 17H12" />
+    </Icon>
   );
 }
 
-/** Help: a question mark in a circle. */
+/** Help: a question mark in a rounded square. */
 export function HelpIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17h.01" />
-    </svg>
+    <Icon className={className}>
+      <rect x="3.25" y="3.25" width="17.5" height="17.5" rx="5" />
+      <path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6" />
+      <Idea x={10.6} y={15.9} size={2.8} />
+    </Icon>
   );
 }
 
-/** Send feedback: a speech bubble. */
+/** Send feedback: a speech bubble holding an idea. */
 export function FeedbackIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M5.5 5h13A1.5 1.5 0 0 1 20 6.5v8a1.5 1.5 0 0 1-1.5 1.5H11l-4 3.5V16H5.5A1.5 1.5 0 0 1 4 14.5v-8A1.5 1.5 0 0 1 5.5 5z" /><path d="M8 9.5h8M8 12.5h5" />
-    </svg>
+    <Icon className={className}>
+      <path d="M7 4.5h10a3 3 0 0 1 3 3v5.5a3 3 0 0 1-3 3h-6l-4 3.5V16a3 3 0 0 1-3-3V7.5a3 3 0 0 1 3-3z" />
+      <Idea x={10} y={8.25} />
+    </Icon>
   );
 }
 
-/** Settings: three sliders. */
+/** Settings: three sliders with square knobs. */
 export function SettingsIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="17" r="2" />
-    </svg>
+    <Icon className={className}>
+      <path d="M4 7h8M18 7h2M4 12h2.5M12.5 12H20M4 17h10" />
+      <Idea x={13} y={5} />
+      <Idea x={7.5} y={10} />
+      <Idea x={15} y={15} />
+    </Icon>
   );
 }
 
-/** Sign out. */
+/** Sign out: an arrow leaving a door. */
 export function SignOutIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10" /><path d="M14 8l4 4-4 4M18 12H9" />
-    </svg>
+    <Icon className={className}>
+      <path d="M10 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h3" />
+      <path d="M14 8l4 4-4 4M18 12H9" />
+    </Icon>
   );
 }
 
-/** Following an editing session. */
+/** Following an editing session: an arrow forward. */
 export function FollowIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
+    <Icon className={className}>
       <path d="M4 12h12M12 7l5 5-5 5" />
-    </svg>
+    </Icon>
   );
 }
 
-/** A video timeline. */
+/** A video timeline: tracks and a playhead topped with the idea. */
 export function TimelineIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M3 7h9M3 12h18M3 17h6M15 4v16" />
-    </svg>
+    <Icon className={className}>
+      <path d="M3 8h8M3 13h18M3 18h6M15 7.5V21" />
+      <Idea x={13} y={2.75} />
+    </Icon>
   );
 }
 
 /** New: a plus. */
 export function PlusIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
+    <Icon className={className}>
       <path d="M12 5v14M5 12h14" />
-    </svg>
+    </Icon>
   );
 }
 
-/** Home: a simple house. */
+/** Home: a house with soft corners and the idea for its door. */
 export function HomeIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M4 11l8-6.5 8 6.5" /><path d="M6 9.5V19a1 1 0 0 0 1 1h3.5v-5h3v5H17a1 1 0 0 0 1-1V9.5" />
-    </svg>
+    <Icon className={className}>
+      <path d="M3.5 11.25 12 4.5l8.5 6.75" />
+      <path d="M5.75 9.75v8a2.75 2.75 0 0 0 2.75 2.75h7a2.75 2.75 0 0 0 2.75-2.75v-8" />
+      <Idea x={10} y={13.5} />
+    </Icon>
   );
 }
 
-/** Approved posts: a square with a tick. */
+/** Approved posts: a rounded square with a tick. */
 export function ApprovedIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8.5 12.5l2.5 2.5 4.5-5" />
-    </svg>
+    <Icon className={className}>
+      <rect x="3.75" y="3.75" width="16.5" height="16.5" rx="4.5" />
+      <path d="M8.25 12.5l2.75 2.75 4.75-5.25" />
+    </Icon>
   );
 }
 
-/** Type instead of talking: a keyboard. */
+/** Type instead of talking: a keyboard with square keys. */
 export function KeyboardIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <rect x="3" y="6" width="18" height="12" rx="2" /><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10" />
-    </svg>
+    <Icon className={className}>
+      <rect x="2.75" y="5.5" width="18.5" height="13" rx="3" />
+      <Idea x={6} y={8.75} size={2.5} />
+      <Idea x={10.75} y={8.75} size={2.5} />
+      <Idea x={15.5} y={8.75} size={2.5} />
+      <path d="M7.5 15h9" />
+    </Icon>
   );
 }
 
-/** Always on ("Hey Companion"): a dot sending out waves both ways, like a live signal. */
+/** Always on ("Hey Companion"): the idea sending out waves both ways, like a live signal. */
 export function AlwaysOnIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <circle cx="12" cy="12" r="2" />
+    <Icon className={className}>
+      <Idea x={10} y={10} />
       <path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8" />
-    </svg>
+    </Icon>
   );
 }
 
-/** Calendar: a page with two rings and a dot for the day. */
+/** Calendar: a page with two rings and the idea for the day. */
 export function CalendarIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <rect x="3.75" y="5" width="16.5" height="15.25" rx="2" />
-      <path d="M3.75 9.75h16.5M8 3.25v3.5M16 3.25v3.5" />
-      <circle cx="12" cy="14.75" r="1.1" fill="currentColor" stroke="none" />
-    </svg>
+    <Icon className={className}>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="3.5" />
+      <path d="M3.5 9.75h17M8 3.25v3.5M16 3.25v3.5" />
+      <Idea x={10} y={12.75} />
+    </Icon>
   );
 }
 
-/** Plan: a card, for your plan and billing. */
+/** Plan: a card, for your plan and billing, with its chip. */
 export function PlanIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <rect x="3.25" y="5.5" width="17.5" height="13" rx="2" />
-      <path d="M3.25 9.75h17.5M7 15h3.5" />
-    </svg>
+    <Icon className={className}>
+      <rect x="3" y="5.25" width="18" height="13.5" rx="3" />
+      <path d="M3 9.75h18M11.5 15h3.5" />
+      <Idea x={6.5} y={13.25} size={3.5} />
+    </Icon>
   );
 }
 
 /** Replies: two speech bubbles. */
 export function RepliesIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M4 5.5h10a1.5 1.5 0 0 1 1.5 1.5v5.5A1.5 1.5 0 0 1 14 14H8.5L5 16.75V14H4a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 4 5.5Z" />
-      <path d="M18 9.25h1.5A1.5 1.5 0 0 1 21 10.75v5.5a1.5 1.5 0 0 1-1.5 1.5H19v2.5l-3.25-2.5H11a1.5 1.5 0 0 1-1.5-1.5" />
-    </svg>
+    <Icon className={className}>
+      <path d="M5 5h8.5a2.5 2.5 0 0 1 2.5 2.5v4A2.5 2.5 0 0 1 13.5 14H8.75L5.5 16.75V14H5a2.5 2.5 0 0 1-2.5-2.5v-4A2.5 2.5 0 0 1 5 5z" />
+      <path d="M18.5 9.25h.5a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1-2.5 2.5h-.25v2.5l-3.25-2.5H12a2.5 2.5 0 0 1-2.5-2.25" />
+    </Icon>
   );
 }
 
 /** Link out: a box with an arrow leaving it. */
 export function OpenIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M13.5 4.5h6v6M19.5 4.5l-8 8M17.5 13.5v4.5a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5V8A1.5 1.5 0 0 1 6 6.5h4.5" />
-    </svg>
+    <Icon className={className}>
+      <path d="M13.5 4.5h6v6M19.5 4.5l-8 8" />
+      <path d="M17.5 13.5v3a3 3 0 0 1-3 3h-7a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3h3" />
+    </Icon>
   );
 }
 
-/** Results: three bars rising. */
+/** Results: three bars rising, the tallest topped with the idea. */
 export function ResultsIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M5 19.5V14M12 19.5V9M19 19.5V4.5M3.5 19.5h17" />
-    </svg>
+    <Icon className={className}>
+      <path d="M5.5 20v-5.5M12 20v-9M18.5 20v-9.5M3.5 20h17" />
+      <Idea x={16.5} y={3.5} />
+    </Icon>
   );
 }
 
 /** Notifications: a bell. */
 export function BellIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
+    <Icon className={className}>
       <path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.75H5l1.5-1.75Z" />
       <path d="M10 20.5a2.1 2.1 0 0 0 4 0" />
-    </svg>
+    </Icon>
   );
 }
 
 /** Download: an arrow into a tray. */
 export function DownloadIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M12 4v11M7.5 10.75 12 15.25l4.5-4.5M4.5 16.5v2A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-2" />
-    </svg>
+    <Icon className={className}>
+      <path d="M12 4v11M7.5 10.75 12 15.25l4.5-4.5" />
+      <path d="M4.5 15.5v2a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3v-2" />
+    </Icon>
   );
 }
 
 /** A folder: your shoot groups (Organize shoots). */
 export function FolderIcon({ className = "h-4 w-4" }: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.38a1.5 1.5 0 0 1 1.06.44L11.5 8h8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" />
-    </svg>
+    <Icon className={className}>
+      <path d="M3 8a2.5 2.5 0 0 1 2.5-2.5h3.4a2 2 0 0 1 1.4.6l1.7 1.65h6.5A2.5 2.5 0 0 1 21 10.25v7.25a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" />
+    </Icon>
   );
 }

@@ -151,7 +151,7 @@ export function PostToApp({
               data-caption={caption}
               onClick={() => tap(target, caption, as)}
             >
-              <BrandMark brand={target} className="h-5 w-5" />
+              <BrandMark brand={target} size={20} tooSmall="hide" />
               {prepared.state === "loading" ? "Getting your media ready…" : `Post to ${destinationName(destination)}`}
             </Button>
             {code?.id === id && (
@@ -351,7 +351,7 @@ function GetTheApp({ app, button, onRetry }: { app: ShareTarget; button: string;
             rel="noopener noreferrer"
             onClick={() => setAway(true)}
           >
-            <BrandMark brand={app} className="h-4 w-4" />{" "}
+            <BrandMark brand={app} size={16} tooSmall="hide" />{" "}
             {store === "App Store" ? `Open ${name} in App Store` : `Get ${name} on Google Play`}
           </a>
         ))}

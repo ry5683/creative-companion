@@ -3,12 +3,14 @@ import { Suspense } from "react";
 import { CompanionMark } from "@/components/icons";
 import { SignInForm } from "@/components/SignInForm";
 import { PageMotion } from "@/components/PageMotion";
+import { passkeysOn, signInProviders } from "@/lib/signInOptions";
 
 type Props = { searchParams: Promise<{ error?: string; reason?: string }> };
 
 /**
  * Sign-in (hosted only): enter your email and get a sign-in link.
  * `?error=link` means a sign-in link did not work (expired or already used); `?reason=idle` means you were signed out after a while away.
+ * `?error=no-account`, `cancelled` or `provider` come back from Sign in with Apple or Google (app/auth/callback).
  */
 export default function SignIn({ searchParams }: Props) {
   return (
@@ -19,7 +21,7 @@ export default function SignIn({ searchParams }: Props) {
             <CompanionMark className="h-14 w-14" draw />
             <h1>Sign in to Creative Companion</h1>
             <p className="cc-sg-tag">Right beside you, every shoot.</p>
-            <Suspense fallback={<SignInForm />}>
+            <Suspense fallback={<SignInForm providers={signInProviders()} passkeys={passkeysOn()} />}>
               <Form searchParams={searchParams} />
             </Suspense>
           </div>
@@ -43,5 +45,21 @@ export default function SignIn({ searchParams }: Props) {
 
 async function Form({ searchParams }: Props) {
   const { error, reason } = await searchParams;
-  return <SignInForm linkError={error === "link"} idle={reason === "idle"} />;
+  return (
+    <SignInForm
+      linkError={error === "link"}
+      idle={reason === "idle"}
+      problem={PROBLEMS[error ?? ""] ?? null}
+      providers={signInProviders()}
+      passkeys={passkeysOn()}
+    />
+  );
 }
+
+/** What went wrong with Sign in with Apple or Google, by the ?error= that app/auth/callback sends. */
+const PROBLEMS: Record<string, string> = {
+  "no-account":
+    "There's no Creative Companion account with that email yet. It's invite-only for now, so use the email your invitation went to. With Apple, choose Share My Email rather than Hide My Email.",
+  cancelled: "Sign-in was cancelled. Pick a way to sign in below whenever you're ready.",
+  provider: "That didn't work this time. Try again, or get a sign-in link by email below.",
+};

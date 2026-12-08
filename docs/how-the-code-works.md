@@ -352,6 +352,7 @@ the code differ from what the screen says. This table maps them.
 | Preference / lesson | A **habit**: something learned about the photographer's style ("no emojis"), or one they added themselves. |
 | Brand voice / `/api/studio` | **How you sound**: the profile written from posts the photographer pasted in (`VoiceSample`). Shown on **Teach me** (`/learning`, `src/components/TeachMe.tsx`). `/studio` only redirects there. |
 | Said sample | Something the photographer said or typed into **Talk to me**. Kept as a sample of how they sound. |
+| Talk notes | What the companion heard about how someone talks, learned from the questions in `/setup` and **Teach me** > How you talk (`TalkToMe.tsx`, `lib/talkQuestions.ts`, `lib/talkVoice.ts`, `/api/creators/[id]/voice/talk`). One editable note per line, stored as `learning.talk`; every draft is written with them (`buildSaidSection`). Only the words are kept, never the recording. |
 | Resting tone | A tone the photographer passed on; on screen it is **on hold** for a few shoots. |
 | Tone | A style the companion offers to try on a draft ("warmer", "punchier"). `src/lib/tones.ts`. |
 | Tip | One thing the companion noticed, with its fix. |
@@ -372,9 +373,34 @@ the code differ from what the screen says. This table maps them.
   easy to test.
 - **"Server only"** means the file must never be imported by a browser
   component, usually because it reads a secret key.
+- **Nothing on screen changes in a blink.** Anything that appears, leaves,
+  or switches (a step, a panel, a question that a choice adds, a line of
+  text that a choice rewrites) gets a short, calm transition, and the old
+  content is fully gone before the new one shows. Reuse what is there: the
+  view-transition classes in `globals.css` (`cc-swipe-next`/`cc-swipe-back`
+  for steps and slides, `cc-pane` for a part that swaps, `cc-glide` for
+  what moves to make room, `cc-hop` for what would
+  otherwise slide across new content) with React's `<ViewTransition>`, or the small
+  classes `cc-rise`/`cc-sink`, `cc-appear`, `cc-pop-in`. Animate only
+  `transform` and `opacity` so it stays smooth on phones. Less motion and
+  the device's reduced motion turn it off: CSS does this by itself, and
+  script-driven motion checks `reduceMotion()` (`src/lib/access.ts`) and
+  then just makes the change. `src/components/SetupFlow.tsx` is a short
+  example of all of this.
 - `@/` in an import means `src/`.
 - Errors that are safe to show the person are thrown as `AppError`
   (`src/lib/errors.ts`). Anything else is logged and shown as a generic
   error.
 - This uses a newer Next.js than most guides describe. Read
   `node_modules/next/dist/docs/` before changing how routes or pages work.
+- **Icons** come from `src/components/icons.tsx`, drawn for this app (no
+  icon package, so no license to follow). Draw a new one there in the same
+  style: 24px grid, 1.75px round outline, soft corners, and where it fits one
+  small solid square (`<Idea>`). Every icon has the class `cc-icon`, which is
+  how Bigger buttons grows it (`--cc-icon-scale` in `globals.css`).
+- **Platform logos** (Instagram, Facebook and the rest) only go through
+  `BrandMark` in `src/components/platformIcons.tsx`. It follows each
+  platform's brand rules (`BRAND_RULES`): allowed colors only, never below
+  the platform's smallest size (Instagram 29px, LinkedIn 21px, others 16px),
+  and clear space beside words. Never recolor, fade or animate a logo, and
+  never draw a letter in a box in place of one.

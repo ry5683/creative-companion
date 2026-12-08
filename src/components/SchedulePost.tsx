@@ -189,7 +189,7 @@ export function SchedulePost({
         <ul className="m-0 grid list-none gap-1 p-0 fs-13">
           {mine.map((p) => (
             <li key={p.id} className="flex items-center gap-2">
-              <ChannelMark channel={p.platform} className="h-3.5 w-3.5" />
+              <ChannelMark channel={p.platform} size={16} tooSmall="word" />
               <span className={p.status === "failed" ? "text-red-700" : "text-stone-700"}>
                 {STATUS_WORDS[p.status]} {p.status === "published" && p.publishedAt ? whenWords(p.publishedAt) : whenWords(p.publishAt)}
               </span>
@@ -234,7 +234,7 @@ export function SchedulePost({
                   onClick={() => setPicked(on ? chosen.filter((x) => x !== p) : connected.filter((x) => x === p || chosen.includes(x)))}
                   className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 fs-13 ${on ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--ground)]" : "border-[var(--line)] text-[var(--ink)]"}`}
                 >
-                  <BrandMark brand={p} className="h-3.5 w-3.5" />
+                  <BrandMark brand={p} size={16} tooSmall="hide" row={connected} />
                   {PLATFORM_NAMES[p]}
                 </button>
               );

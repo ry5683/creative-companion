@@ -103,7 +103,7 @@ export function ReadyPostCard({
       className={`grid gap-3 rounded-[16px] border p-3 sm:p-4 ${highlighted ? "border-[var(--ink)] shadow-[0_0_0_1px_var(--ink)]" : "border-[var(--line)]"}`}
     >
       <div className="flex flex-wrap items-center gap-2 fs-13.5">
-        <ChannelMark channel={post.platform} className="h-5 w-5" />
+        <ChannelMark channel={post.platform} size={20} tooSmall="hide" />
         <b className="font-semibold text-[var(--ink)]">{hand ? `Post it yourself on ${name}` : `Ready for ${name}`}</b>
         <span className="cc-mono !fs-11">Planned {whenWords(post.publishAt)}</span>
         <Link href={`/projects/${post.projectId}`} transitionTypes={FORWARD} className="ml-auto truncate fs-13 text-[var(--ink-muted)] underline-offset-2 hover:underline">
@@ -146,7 +146,7 @@ export function ReadyPostCard({
           <>
             {target && (
               <Button variant="primary" size="lg" className="min-h-12 w-full justify-center text-base" disabled={!files} onClick={postIt}>
-                <BrandMark brand={target} className="h-5 w-5" />
+                <BrandMark brand={target} size={20} tooSmall="hide" />
                 {files ? `Post to ${name}` : "Getting the photos ready…"}
               </Button>
             )}

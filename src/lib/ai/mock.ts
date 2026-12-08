@@ -27,6 +27,9 @@ export class MockProvider implements AIProvider {
         caption: { conventions: none, openings: "", closings: "" },
       });
     }
+    if (request.kind === "talk") {
+      return "- Placeholder: add an AI key to have this written from what you said.\n- Your answers are kept, so it can be written later.";
+    }
     if (request.kind === "match") {
       // Offline stand-in: shared words only, as matching worked before meaning.ts. It never sees a conflict.
       const [, fresh = ""] = /^NEW: (.*)$/m.exec(request.user) ?? [];

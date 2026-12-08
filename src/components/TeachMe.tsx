@@ -11,6 +11,7 @@ import { approvedWhen } from "./ApprovedView";
 import { Button, Hint, inputClass } from "./ui";
 import { FORWARD } from "./PageMotion";
 import { HowYouSound, PostSamples, useBrandVoice } from "./BrandVoicePanel";
+import { TalkToMe } from "./TalkToMe";
 import { TeachVoice } from "./TeachVoice";
 import { VoicePicker } from "./VoicePicker";
 import type { ToneView } from "@/lib/tones";
@@ -19,6 +20,7 @@ import { reduceMotion } from "@/lib/access";
 /**
  * The Teach me page, the one place to show the companion how you write:
  * your samples (posts you've published and things you told him), how you
+ * talk (notes learned from questions you answered out loud, TalkToMe), how you
  * sound (the profile made from your posts), the habits he follows (each can
  * be edited, confirmed, turned off or forgotten), other tones he offers,
  * recent feedback, and, for the founder only, feedback numbers.
@@ -438,6 +440,10 @@ export function TeachMe() {
               </div>
             </div>
           </div>
+        </section>
+        <section id="talk" className="cc-card scroll-mt-24" aria-labelledby="vh-talk">
+          <h2 id="vh-talk">How you talk</h2>
+          <TalkToMe key={creatorId} creatorId={creatorId} where="teach" onAnswered={() => void load()} />
         </section>
         <section className="cc-card" aria-labelledby="vh-sound">
           <h2 id="vh-sound">How you sound</h2>

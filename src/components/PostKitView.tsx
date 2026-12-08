@@ -274,7 +274,7 @@ function Picked({ kit, to }: { kit: PostKit; to: Destination }) {
 function PickedHeading({ to }: { to: Destination }) {
   return (
     <h2 className="flex items-center gap-2 font-display fs-19 font-bold tracking-[-0.02em] text-[var(--ink)]">
-      <BrandMark brand={to.app} className="h-5 w-5" /> {destinationLabel(to)}
+      <BrandMark brand={to.app} size={24} tooSmall="hide" /> {destinationLabel(to)}
     </h2>
   );
 }
@@ -296,7 +296,7 @@ function Captions({ kit }: { kit: PostKit }) {
       {own.map((platform) => (
         <div key={platform} className="space-y-2">
           <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
-            <BrandMark brand={platform} className="h-4 w-4" /> For {PLATFORM_RULES[platform].name}
+            <BrandMark brand={platform} size={16} tooSmall="hide" /> For {PLATFORM_RULES[platform].name}
           </h3>
           <p className="select-all whitespace-pre-line rounded-xl border border-stone-200 bg-surface p-3 fs-15 leading-relaxed text-stone-900">
             {kit.captions![platform]}

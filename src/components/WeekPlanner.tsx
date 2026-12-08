@@ -236,9 +236,10 @@ export function WeekPlanner({ project, actions }: { project: Project; actions: W
                     key={p.id}
                     href={`#week-${p.id}`}
                     title={`${CHANNEL_NAMES[p.channel]}, ${clock(p.time)}`}
+                    aria-label={`${CHANNEL_NAMES[p.channel]}, ${clock(p.time)}`}
                     className={onCalendar.get(p.id)?.status === "published" || p.done ? "opacity-40" : ""}
                   >
-                    <ChannelMark channel={p.channel} className="h-4 w-4" />
+                    <ChannelMark channel={p.channel} size={16} />
                   </a>
                 ))}
               </span>
@@ -393,7 +394,7 @@ function WeekPostRow({
   return (
     <li id={`week-${post.id}`} className={`grid gap-2 rounded-xl border border-[var(--line)] p-3 ${finished ? "opacity-60" : ""}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-        <ChannelMark channel={post.channel} />
+        <ChannelMark channel={post.channel} size={16} tooSmall="hide" />
         <b className="font-medium text-stone-900">{CHANNEL_NAMES[post.channel]}</b>
         <span className="cc-mono">{clock(post.time)}</span>
         {post.angle && <span className="text-stone-600">· {post.angle}</span>}
