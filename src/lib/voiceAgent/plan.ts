@@ -13,6 +13,7 @@
  */
 
 import { DIRECT_POSTING } from "../social/directPosting";
+import { OUTPUT_KINDS, type OutputKind } from "../types";
 
 /** One control on the page, as the companion is told about it. */
 export interface Control {
@@ -59,8 +60,28 @@ export const APP_PAGES: { path: string; name: string; what: string }[] = [
   { path: "/setup", name: "Setup", what: "step-by-step setup of every preference: your name and photo, his name, mode, personality, colors, appearance, text size and other accessibility, your voice" },
 ];
 
+/**
+ * One of your shoots, as he's told about it, so he can work on shoots that
+ * aren't on screen ("write the Smith wedding's posts and plan its week").
+ */
+export interface ShootInfo {
+  id: string;
+  name: string;
+  /** "2026-12-08" */
+  updated: string;
+  /** Each post it should have and where it stands: "carousel: approved". */
+  drafts: string[];
+}
+
 export type Step =
   | { click: string }
+  // Work on a shoot directly, wherever you are (run.ts calls the app's own API for each):
+  /** Writes these drafts for the shoot (its story first, if it has none). */
+  | { write: string; kinds: OutputKind[] }
+  /** Approves these drafts, only when you said approve. Nothing is posted. */
+  | { approve: string; kinds: OutputKind[] }
+  /** Plans a week of posts from the shoot, starting that day (Studio). */
+  | { week: string; startsOn: string }
   | { fill: string; text: string }
   | { choose: string; option: string }
   | { go: string }
@@ -88,7 +109,7 @@ export function allowedPath(path: string): boolean {
  * Checks a plan as it came back from the model: unknown refs, made-up
  * paths and anything malformed are dropped, never acted on.
  */
-export function cleanPlan(raw: unknown, refs: Set<string>): Plan {
+export function cleanPlan(raw: unknown, refs: Set<string>, shoots: Set<string> = new Set()): Plan {
   const out: Plan = { steps: [], say: "", done: true };
   if (!raw || typeof raw !== "object") return out;
   const r = raw as Record<string, unknown>;
@@ -104,6 +125,9 @@ export function cleanPlan(raw: unknown, refs: Set<string>): Plan {
     else if (typeof step.go === "string" && allowedPath(step.go)) out.steps.push({ go: step.go });
     else if (typeof step.scroll === "string" && ["up", "down", "top", "bottom"].includes(step.scroll)) out.steps.push({ scroll: step.scroll as "up" | "down" | "top" | "bottom" });
     else if (step.back === true) out.steps.push({ back: true });
+    else if (typeof step.write === "string" && shoots.has(step.write) && kindsOf(step.kinds).length) out.steps.push({ write: step.write, kinds: kindsOf(step.kinds) });
+    else if (typeof step.approve === "string" && shoots.has(step.approve) && kindsOf(step.kinds).length) out.steps.push({ approve: step.approve, kinds: kindsOf(step.kinds) });
+    else if (typeof step.week === "string" && shoots.has(step.week) && typeof step.startsOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(step.startsOn)) out.steps.push({ week: step.week, startsOn: step.startsOn });
   }
   // Going somewhere ends this page's steps: the rest is planned on the new page.
   const go = out.steps.findIndex((s) => "go" in s || "back" in s);
@@ -113,6 +137,23 @@ export function cleanPlan(raw: unknown, refs: Set<string>): Plan {
   }
   if (!out.steps.some((s) => "go" in s || "back" in s)) out.done = true;
   return out;
+}
+
+/** Known post kinds from a model's list, each once. */
+function kindsOf(raw: unknown): OutputKind[] {
+  const list = Array.isArray(raw) ? raw : [];
+  return OUTPUT_KINDS.filter((k) => list.includes(k));
+}
+
+/** Whether a step works on a shoot directly (rather than tapping the page). */
+export function shootStep(step: Step): step is Extract<Step, { write: string } | { approve: string } | { week: string }> {
+  return "write" in step || "approve" in step || "week" in step;
+}
+
+/** Your shoots as the model reads them: one per line, newest first. */
+export function describeShoots(shoots: ShootInfo[]): string {
+  if (!shoots.length) return "YOUR SHOOTS: none yet";
+  return ["YOUR SHOOTS (id | name | last changed | posts):", ...shoots.map((s) => `${s.id} | ${s.name} | ${s.updated} | ${s.drafts.join(", ") || "no posts yet"}`)].join("\n");
 }
 
 /** Steps that can't be undone with a tap: he asks first, and a spoken yes goes ahead. */

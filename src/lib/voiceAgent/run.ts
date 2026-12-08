@@ -1,7 +1,8 @@
 import { api, jsonRequest } from "../client";
 import { spotlight } from "../companion/tips";
-import { addTask, askTask, dropQuestions, endJob, setTask, startJob } from "../companion/jobs";
-import { APP_PAGES, RISKY, isNo, isYes, type Plan, type Step } from "./plan";
+import { addTask, askTask, boardNow, dropQuestions, endJob, setTask, startJob } from "../companion/jobs";
+import { APP_PAGES, RISKY, isNo, isYes, shootStep, type Plan, type Step } from "./plan";
+import type { OutputKind, Project } from "../types";
 import { byRef, snapshot } from "./snapshot";
 import { reduceMotion } from "@/lib/access";
 
@@ -80,6 +81,124 @@ function pageName(path: string): string {
   return APP_PAGES.find((p) => p.path === bare)?.name ?? (bare.startsWith("/projects/") ? "the shoot" : bare);
 }
 
+/** What each post is called on the board. */
+const POST_NAME: Record<OutputKind, string> = { carousel: "social post", blog: "blog post", reel: "TikTok" };
+
+const COULDNT = { Writing: "write", Approving: "approve", Planning: "plan" } as const;
+
+/** You asked for a fresh version of something already written. */
+const SAID_AGAIN = /\b(re-?write|redo|again|fresh|new (one|version)|start over)\b/i;
+
+/** You said to approve (he never approves on his own). */
+const SAID_APPROVE = /\bapprov/i;
+
+/**
+ * Works on a shoot directly, through the app's own API, so the same checks,
+ * limits and plans apply as when you press the buttons yourself. Each post
+ * is its own step on the board, with a moving bar while it's written.
+ * Returns what was done, for the next plan.
+ */
+async function onShoot(step: Extract<Step, { write: string } | { approve: string } | { week: string }>, said: string): Promise<string> {
+  const id = "write" in step ? step.write : "approve" in step ? step.approve : step.week;
+  const load = async () => (await api<{ project: Project }>(`/api/projects/${id}`)).project;
+  let project: Project;
+  try {
+    project = await load();
+  } catch (cause) {
+    addTask(job, "Finding the shoot", { state: "failed" });
+    return `couldn't open the shoot: ${(cause as Error).message}`;
+  }
+  const name = project.name;
+  // "Writing X" becomes "Couldn't write X", with the app's own reason ("Add at least one photo first.").
+  const failed = (task: string, cause: unknown) => {
+    const label = boardNow().jobs.find((j) => j.id === job)?.tasks.find((t) => t.id === task)?.label ?? "";
+    const verb = /^(Writing|Approving|Planning) /.exec(label)?.[1] as keyof typeof COULDNT | undefined;
+    const couldnt = verb ? `Couldn't ${COULDNT[verb]} ${label.slice(verb.length + 1)}` : label;
+    setTask(job, task, { state: "failed", label: couldnt, note: (cause as Error).message });
+  };
+
+  if ("write" in step) {
+    const wrote: string[] = [];
+    // Posts are written from the shoot's story, so it comes first.
+    if (!project.narrative?.text.trim()) {
+      const task = addTask(job, `Writing the story of ${name}`);
+      try {
+        project = (await api<{ project: Project }>(`/api/projects/${id}/generate`, jsonRequest("POST", { kind: "narrative" }))).project;
+        setTask(job, task, { state: "done", label: `Wrote the story of ${name}` });
+      } catch (cause) {
+        failed(task, cause);
+        return `couldn't write ${name}'s story`;
+      }
+    }
+    for (const kind of step.kinds) {
+      const existing = project[kind];
+      // A post that's already written stays as it is unless you asked for a fresh one,
+      // so nothing is written twice by accident (and your credits aren't spent on it).
+      if (existing?.approved || (existing && !SAID_AGAIN.test(said))) {
+        addTask(job, `${name}'s ${POST_NAME[kind]} was already written`, { state: "done" });
+        continue;
+      }
+      const task = addTask(job, `Writing ${name}'s ${POST_NAME[kind]}`);
+      try {
+        project = (await api<{ project: Project }>(`/api/projects/${id}/generate`, jsonRequest("POST", { kind }))).project;
+        setTask(job, task, { state: "done", label: `Wrote ${name}'s ${POST_NAME[kind]}` });
+        wrote.push(POST_NAME[kind]);
+      } catch (cause) {
+        // Your own edits are never written over.
+        if ((cause as { code?: string }).code === "DRAFT_HAS_EDITS") setTask(job, task, { state: "done", label: `Kept your edits on ${name}'s ${POST_NAME[kind]}` });
+        else failed(task, cause);
+      }
+    }
+    return `wrote ${wrote.join(", ") || "nothing new"} for ${name}`;
+  }
+
+  if ("approve" in step) {
+    // Approving is yours to ask for: never on a guess.
+    if (!SAID_APPROVE.test(said)) return `didn't approve ${name}'s posts (you didn't say approve)`;
+    const approved: string[] = [];
+    for (const kind of step.kinds) {
+      if (!project[kind]) {
+        addTask(job, `${name}'s ${POST_NAME[kind]} isn't written yet`, { state: "failed" });
+        continue;
+      }
+      if (project[kind]?.approved) continue;
+      const task = addTask(job, `Approving ${name}'s ${POST_NAME[kind]}`, {
+        undo: async () => {
+          await api(`/api/projects/${id}`, jsonRequest("PATCH", { [kind]: { approved: false } }));
+          return true;
+        },
+      });
+      try {
+        await api(`/api/projects/${id}`, jsonRequest("PATCH", { [kind]: { approved: true } }));
+        setTask(job, task, { state: "done", label: `Approved ${name}'s ${POST_NAME[kind]}` });
+        approved.push(POST_NAME[kind]);
+      } catch (cause) {
+        failed(task, cause);
+      }
+    }
+    return `approved ${approved.join(", ") || "nothing"} for ${name}`;
+  }
+
+  // A week of posts. Undo takes the plan away again, if there wasn't one before.
+  const hadPlan = Boolean(project.weekPlan);
+  const task = addTask(job, `Planning a week of posts from ${name}`, {
+    undo: hadPlan
+      ? undefined
+      : async () => {
+          await api(`/api/projects/${id}/week`, { method: "DELETE" });
+          return true;
+        },
+  });
+  try {
+    await api(`/api/projects/${id}/week`, jsonRequest("POST", { startsOn: step.startsOn }));
+    setTask(job, task, { state: "done", label: `Planned a week of posts from ${name}` });
+    return `planned a week from ${step.startsOn} for ${name}`;
+  } catch (cause) {
+    failed(task, cause);
+    return `couldn't plan ${name}'s week`;
+  }
+}
+
 /** A control that flips on and off: pressing it again undoes it. */
 function flips(el: HTMLElement): boolean {
   if (el instanceof HTMLInputElement && el.type === "checkbox") return true;
@@ -149,6 +268,10 @@ async function carryOut(text: string, plan: Plan, hands: Hands, after: string[],
       if (!plan.done && hops < 3) return ask(text, hands, done, hops + 1);
       break;
     }
+    if (shootStep(step)) {
+      done.push(await onShoot(step, text));
+      continue;
+    }
     if ("scroll" in step) {
       hands.scroll(step.scroll);
       done.push(`scrolled ${step.scroll}`);
@@ -212,7 +335,10 @@ async function ask(text: string, hands: Hands, after: string[] = [], hops = 0): 
   const page = snapshot();
   let plan: Plan;
   try {
-    plan = await api<Plan>("/api/voice/act", jsonRequest("POST", { text, page, after }));
+    // Today as you see it, so "this week" starts on your calendar's day.
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    plan = await api<Plan>("/api/voice/act", jsonRequest("POST", { text, page, after, today }));
   } catch (cause) {
     hands.signal((cause as Error).message, "miss");
     endJob(job, (cause as Error).message, true);
