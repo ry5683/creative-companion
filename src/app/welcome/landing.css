@@ -770,3 +770,537 @@ html.dark .cc-lp-light {
     display: none;
   }
 }
+
+/* ---------- alive: the page moves too (Alive.tsx) ---------- */
+
+/*
+ * Only transforms and opacity, so it all stays on the compositor (60fps on
+ * phones). Loops play only while on screen ([data-live][data-on]) and stop
+ * with "Keep still" ([data-still]); with less motion, Alive never sets
+ * data-alive and the hero's rise is off, so the page is simply all there.
+ */
+.cc-lp {
+  --lp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.cc-lp-w {
+  display: inline-block;
+}
+
+@keyframes cc-lp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+@keyframes cc-lp-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes cc-lp-spin-in {
+  from {
+    opacity: 0;
+    transform: rotate(-120deg) scale(0.3);
+  }
+}
+@keyframes cc-lp-draw-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes cc-lp-bob {
+  50% {
+    translate: 0 -10px;
+  }
+}
+@keyframes cc-lp-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes cc-lp-tick {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes cc-lp-scan {
+  0%,
+  10% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  62% {
+    transform: translateY(74px);
+    opacity: 1;
+  }
+  70%,
+  100% {
+    transform: translateY(74px);
+    opacity: 0;
+  }
+}
+/* One row of "3 ways in" lit at a time, 2 s each. */
+@keyframes cc-lp-turn-on {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  6%,
+  30% {
+    opacity: 1;
+  }
+  38% {
+    opacity: 0;
+  }
+}
+@keyframes cc-lp-nudge {
+  0%,
+  40%,
+  100% {
+    transform: none;
+  }
+  8% {
+    transform: scale(1.35) rotate(12deg);
+  }
+  16% {
+    transform: none;
+  }
+}
+@keyframes cc-lp-hop {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: translateY(-5px);
+  }
+}
+/* "Writing in your voice", then "3 drafts ready", over and over. */
+@keyframes cc-lp-swap-a {
+  0%,
+  56% {
+    opacity: 1;
+    transform: none;
+  }
+  60%,
+  96% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes cc-lp-swap-b {
+  0%,
+  61% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  65%,
+  91% {
+    opacity: 1;
+    transform: none;
+  }
+  95%,
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+/* The hero rises in as the page opens, word by word. Pure CSS: it plays before the page is interactive. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="less"]) .cc-lp-w,
+  html:not([data-motion="less"]) .cc-lp-in {
+    animation: cc-lp-rise 900ms var(--lp-ease) calc(120ms + var(--d, 0) * 70ms) backwards;
+  }
+}
+
+/* Parts rise in the first time you reach them. "backwards" lets go once played, so hover can still move them. */
+.cc-lp[data-alive] [data-reveal]:not([data-in]) {
+  opacity: 0;
+}
+.cc-lp[data-alive] [data-reveal][data-in] {
+  animation: cc-lp-rise 850ms var(--lp-ease) calc(var(--d, 0) * 90ms) backwards;
+}
+
+/* Pictures drift a little against the scroll. */
+.cc-lp[data-alive] [data-drift] {
+  transform: translate3d(0, calc(var(--p, 0) * var(--k, 0px)), 0);
+  will-change: transform;
+}
+
+/* Loops: only on screen, never once kept still. */
+.cc-lp [data-live]:not([data-on]) *,
+.cc-lp[data-still] [data-live] * {
+  animation-play-state: paused !important;
+}
+.cc-lp[data-alive] .cc-lp-bob {
+  animation: cc-lp-bob 6s ease-in-out infinite;
+}
+.cc-lp[data-alive] .cc-lp-pair .cc-lp-bob {
+  animation-delay: -2.5s;
+}
+
+/* The header firms up once you scroll; the link for the part you're in is marked. */
+.cc-lp-top {
+  transition:
+    box-shadow 300ms ease,
+    background-color 300ms ease;
+}
+.cc-lp-top[data-scrolled] {
+  background: color-mix(in srgb, var(--ground) 96%, transparent);
+  box-shadow: 0 10px 30px -24px rgb(25 24 22 / 0.5);
+}
+.cc-lp-nav a {
+  position: relative;
+}
+.cc-lp-nav a::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--comp-strong);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 350ms var(--lp-ease);
+}
+.cc-lp-nav a[aria-current] {
+  color: var(--ink);
+}
+.cc-lp-nav a[aria-current]::after {
+  transform: none;
+}
+
+/* Hero: outlined squares turning slowly behind the screenshots. */
+.cc-lp-deco {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cc-lp-deco i {
+  position: absolute;
+  display: block;
+  border-radius: 22%;
+  border: 1.5px solid var(--line-strong);
+}
+.cc-lp-deco i:nth-child(1) {
+  width: 64px;
+  height: 64px;
+  left: -34px;
+  top: -26px;
+}
+.cc-lp-deco i:nth-child(2) {
+  width: 38px;
+  height: 38px;
+  right: 18%;
+  top: -40px;
+  border-color: var(--comp);
+}
+.cc-lp-deco i:nth-child(3) {
+  width: 28px;
+  height: 28px;
+  left: 10%;
+  bottom: 0;
+  border-color: var(--you);
+}
+.cc-lp[data-alive] .cc-lp-deco i {
+  animation: cc-lp-turn 38s linear infinite;
+}
+.cc-lp[data-alive] .cc-lp-deco i:nth-child(2) {
+  animation-duration: 26s;
+  animation-direction: reverse;
+}
+.cc-lp[data-alive] .cc-lp-deco i:nth-child(3) {
+  animation-duration: 31s;
+}
+.cc-lp-hero-art > .cc-lp-shot {
+  position: relative;
+}
+
+/* The ticker: where the drafts go. */
+.cc-lp-ticker {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: clamp(8px, 2vw, 24px);
+  padding: 16px 0 16px var(--lp-pad);
+  border-block: 1px solid var(--line);
+  overflow: hidden;
+}
+.cc-lp-ticker-label {
+  flex: none;
+  margin: 0;
+  font: 500 calc(11.5px * var(--ts, 1)) / 1.3 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+.cc-lp-ticker-view {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.cc-lp-ticker-track {
+  display: flex;
+  width: max-content;
+}
+.cc-lp[data-alive] .cc-lp-ticker-track {
+  animation: cc-lp-tick 46s linear infinite;
+}
+.cc-lp-ticker:hover .cc-lp-ticker-track {
+  animation-play-state: paused;
+}
+.cc-lp-ticker-row {
+  display: flex;
+}
+.cc-lp-ticker-row > span {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  font: 700 calc(19px * var(--ts, 1)) / 1 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.cc-lp-ticker-row i {
+  width: 8px;
+  height: 8px;
+  margin-inline: 22px;
+  border-radius: 2.5px;
+  background: var(--comp);
+  transition: background-color 600ms ease;
+}
+.cc-lp-ticker-row > span:nth-child(3n + 2) i {
+  background: var(--you);
+}
+@media (max-width: 560px) {
+  .cc-lp-ticker-label {
+    display: none;
+  }
+  .cc-lp-ticker {
+    padding-left: 0;
+  }
+}
+
+/* How it works: a rail down the side that fills as you read. */
+.cc-lp-steps {
+  position: relative;
+}
+.cc-lp-steps::before,
+.cc-lp-steps::after {
+  content: "";
+  position: absolute;
+  top: 172px;
+  bottom: 0;
+  left: calc(var(--lp-pad) * -0.55);
+  width: 2px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.cc-lp-steps::after {
+  background: var(--comp);
+  transform: scaleY(var(--fill, 0));
+  transform-origin: top;
+  transition: background-color 600ms ease;
+}
+.cc-lp:not([data-alive]) .cc-lp-steps::after {
+  display: none;
+}
+.cc-lp-step {
+  position: relative;
+}
+.cc-lp-rail-dot {
+  position: absolute;
+  z-index: 1;
+  top: 172px;
+  left: calc(var(--lp-pad) * -0.55 - 5px);
+  width: 12px;
+  height: 12px;
+  border-radius: 3.5px;
+  border: 2px solid var(--line-strong);
+  background: var(--ground);
+  transition:
+    background-color 300ms ease,
+    border-color 300ms ease,
+    transform 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.cc-lp-rail-dot[data-lit] {
+  background: var(--comp);
+  border-color: var(--comp);
+  transform: rotate(45deg) scale(1.1);
+}
+
+/* Step 1: each way in lights up in turn; the file types pop in. */
+.cc-lp-sources li {
+  position: relative;
+  overflow: hidden;
+}
+.cc-lp-sources li > * {
+  position: relative;
+}
+.cc-lp-sources li::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--comp) 13%, transparent);
+  box-shadow: inset 3px 0 0 var(--comp);
+}
+.cc-lp[data-alive] .cc-lp-sources li::before {
+  animation: cc-lp-turn-on 6s ease-in-out calc(var(--d, 0) * 2s) infinite;
+}
+.cc-lp[data-alive] .cc-lp-src-dot {
+  animation: cc-lp-nudge 6s ease-in-out calc(var(--d, 0) * 2s) infinite;
+}
+.cc-lp-src-dot {
+  transition: background-color 600ms ease;
+}
+.cc-lp[data-alive] [data-in] .cc-lp-types span {
+  animation: cc-lp-pop 450ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(600ms + var(--d, 0) * 80ms) backwards;
+}
+
+/* Step 2: the drafting chip. */
+.cc-lp-drafting {
+  position: relative;
+}
+.cc-lp-chip {
+  position: absolute;
+  left: -12px;
+  bottom: -14px;
+  display: grid;
+  padding: 10px 14px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--surface-color);
+  box-shadow: var(--shadow-float);
+  font-weight: 600;
+  font-size: calc(14px * var(--ts, 1));
+}
+.cc-lp-chip > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cc-lp-chip-b {
+  visibility: hidden;
+}
+.cc-lp[data-alive] .cc-lp-chip-b {
+  visibility: visible;
+}
+.cc-lp-chip-b::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 2.5px;
+  background: var(--you);
+}
+.cc-lp-chip i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--comp);
+}
+.cc-lp-chip i:last-of-type {
+  margin-right: 6px;
+}
+.cc-lp[data-alive] .cc-lp-chip-a {
+  animation: cc-lp-swap-a 7s ease-in-out infinite;
+}
+.cc-lp[data-alive] .cc-lp-chip-b {
+  animation: cc-lp-swap-b 7s ease-in-out infinite;
+}
+.cc-lp[data-alive] .cc-lp-chip i {
+  animation: cc-lp-hop 1s ease-in-out infinite;
+}
+.cc-lp[data-alive] .cc-lp-chip i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.cc-lp[data-alive] .cc-lp-chip i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@media (max-width: 560px) {
+  .cc-lp-chip {
+    left: 8px;
+  }
+}
+
+/* Step 4: the code being scanned, and the approval stamped. */
+.cc-lp-qr-box {
+  position: relative;
+  flex: none;
+  display: block;
+}
+.cc-lp-qr-scan {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--comp);
+  opacity: 0;
+}
+.cc-lp[data-alive] .cc-lp-qr-scan {
+  animation: cc-lp-scan 3.2s ease-in-out infinite;
+}
+.cc-lp[data-alive] [data-in] .cc-lp-approved {
+  animation: cc-lp-pop 500ms cubic-bezier(0.34, 1.56, 0.64, 1) 700ms backwards;
+}
+
+/* The companion's traits: each top line draws in, in his color. */
+.cc-lp-traits li {
+  position: relative;
+}
+.cc-lp-traits li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -2px;
+  height: 2px;
+  background: var(--comp);
+  transform-origin: left;
+  transition: background-color 600ms ease;
+}
+.cc-lp:not([data-alive]) .cc-lp-traits li::before {
+  display: none;
+}
+.cc-lp[data-alive] .cc-lp-traits li[data-in]::before {
+  animation: cc-lp-draw-x 900ms var(--lp-ease) calc(250ms + var(--d, 0) * 90ms) backwards;
+}
+
+/* You're in charge: the squares turn into place. */
+.cc-lp-checks li::before {
+  transition: background-color 600ms ease;
+}
+.cc-lp[data-alive] .cc-lp-checks li[data-in]::before {
+  animation: cc-lp-spin-in 650ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(200ms + var(--d, 0) * 90ms) backwards;
+}
+
+/* Plans lift toward you. */
+.cc-lp[data-alive] .cc-lp-plan {
+  transition:
+    transform 300ms var(--lp-ease),
+    box-shadow 300ms ease;
+}
+.cc-lp[data-alive] .cc-lp-plan:hover {
+  transform: translateY(-5px);
+  box-shadow: var(--shadow-float);
+}
+
+.cc-lp-drawmark {
+  display: inline-flex;
+}
