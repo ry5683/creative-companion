@@ -177,6 +177,8 @@ describe("tone offers", () => {
       l.tones = { story: { liked: 0, likedOn: [], passed: 0, streak: 0, restUntil: 0, offered: shoots.map((p) => ({ projectId: p.id, kind: "blog" as const })) } };
     });
     for (const p of shoots.slice(1)) await answerTone(p.id, "story", "blog", "no");
+    // Answers are ordered by time; make sure the yes lands on a later millisecond.
+    await new Promise((r) => setTimeout(r, 5));
     await answerTone(shoots[0].id, "story", "blog", "yes");
     await deleteProjectCompletely(shoots[1].id);
     const s = (await getLearning("studio")).tones?.story;

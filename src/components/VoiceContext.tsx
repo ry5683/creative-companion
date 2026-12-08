@@ -15,6 +15,7 @@ import { CompanionSay } from "./companion/CompanionSay";
 import { CompanionTips } from "./companion/CompanionTips";
 import { LivelyCompanion } from "./companion/LivelyCompanion";
 import { VoiceBar, type VoiceSignal } from "./VoiceBar";
+import { FieldMic } from "./FieldMic";
 import { TabsLeft } from "./NavTabs";
 import { isPublicPage } from "@/lib/publicPages";
 import { keyboardMayBeUp, watchScreenBottom } from "@/lib/screenBottom";
@@ -278,6 +279,8 @@ function SharedVoiceBar({ store }: { store: Store }) {
       </div>
       </div>
     </section>
+    {/* The bar comes to whichever box you're typing in (your square perches on it). */}
+    <FieldMic />
     </>
   );
 }
