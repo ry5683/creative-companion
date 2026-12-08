@@ -194,7 +194,18 @@ export const TOUR: TourStop[] = [
       {
         at: guide("nav-home"),
         title: "Your two main places",
-        text: "Home shows the shoots that are waiting for you. Approved holds every post you've said yes to. These two buttons are always on screen.",
+        text: "Home shows the shoots that are waiting for you. Approved holds every post you've said yes to. These two buttons are always on screen. And from any page, tapping the logo at the top left brings you straight back Home. On a phone, every other page also has a Home button up at the top.",
+      },
+    ],
+  },
+  {
+    id: "home-shoots",
+    page: "/",
+    spots: [
+      {
+        at: guide("home-shoots"),
+        title: "All your shoots, your way",
+        text: "Every shoot you make is kept in Your shoots. Make your own groups there, like Weddings, Portraits or one for each client, so your work stays organized instead of one long list.",
       },
     ],
   },
@@ -359,9 +370,9 @@ export const TOUR: TourStop[] = [
     page: "/learning",
     spots: [
       {
-        at: `${guide("add-sample")} button`,
+        at: guide("add-sample"),
         title: "Add your samples here",
-        text: "Tap Add a post and paste in something you wrote and loved, like an old Instagram caption or a blog post. Three to five is perfect. I learn how you sound from them: your words, your humor, your little habits.",
+        text: "Pick caption or blog post, paste in one post you wrote and loved, then tap Save this post. The box empties so you can add the next one. Three to five is perfect. I learn how you sound from them: your words, your humor, your little habits.",
       },
     ],
   },

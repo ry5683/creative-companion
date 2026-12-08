@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, jsonRequest } from "@/lib/client";
 import type { BrandVoice, FormatVoice, VoiceProfile, VoiceSample } from "@/lib/types";
-import { Badge, Button, inputClass } from "./ui";
+import { Badge, Button, Seg, inputClass } from "./ui";
 
 /**
  * The written half of Teach me: posts you've published (pasted as samples)
@@ -194,22 +194,39 @@ function SampleRow({
   );
 }
 
-/** Posts you've published, pasted in as samples of how you write. */
+/**
+ * Posts you've published, pasted in as samples of how you write. The ones
+ * you saved are listed first, each with Edit and Remove. Below them is
+ * always one clearly marked box for the next post: pick what kind it is,
+ * paste it, press Save this post. The box empties, ready for another, so
+ * adding more is just doing it again.
+ */
 export function PostSamples({ brand }: { brand: BrandVoiceState }) {
-  const [added, setAdded] = useState<string | null>(null);
+  const [kind, setKind] = useState<VoiceSample["kind"]>("caption");
+  const [draft, setDraft] = useState("");
+  const [justSaved, setJustSaved] = useState(false);
+  /** Saved posts you emptied while editing here: they stay in the list (open) instead of vanishing mid-edit. */
+  const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
   const { voice, edit } = brand;
   if (!voice) return null;
-  const { samples } = voice;
-  const add = () => {
-    const id = crypto.randomUUID();
-    setAdded(id);
-    edit({ samples: [...samples, { id, kind: "caption", text: "" }] });
+  // Empty rows left by the old "Add a post" button aren't shown as blank boxes, and are dropped on the next save.
+  const samples = voice.samples.filter((s) => s.text.trim() || kept.has(s.id));
+  const full = samples.length >= MAX_SAMPLES;
+  const text = draft.trim();
+  const save = () => {
+    if (!text || full) return;
+    edit({ samples: [...samples, { id: crypto.randomUUID(), kind, text }] });
+    setDraft("");
+    setJustSaved(true);
   };
   return (
-    <div className="grid gap-2">
-      <h3 className="m-0 text-sm font-semibold text-[var(--ink)]">Posts you&apos;ve published</h3>
+    <div className="grid content-start gap-2">
+      <h3 className="m-0 text-sm font-semibold text-[var(--ink)]">
+        Posts you&apos;ve published
+        {samples.length > 0 && <span className="cc-hint ml-2 font-normal">{samples.length} saved</span>}
+      </h3>
       {samples.length === 0 ? (
-        <p className="cc-hint m-0">None yet. Paste three to five captions or blog posts you&apos;re proud of.</p>
+        <p className="cc-hint m-0">None yet. Three to five captions or blog posts you&apos;re proud of is perfect.</p>
       ) : (
         <div className="cc-rise">
           {samples.map((sample, index) => (
@@ -217,19 +234,72 @@ export function PostSamples({ brand }: { brand: BrandVoiceState }) {
               key={sample.id}
               sample={sample}
               index={index}
-              autoFocus={sample.id === added}
-              onChange={(change) => edit({ samples: samples.map((s) => (s.id === sample.id ? { ...s, ...change } : s)) })}
+              autoFocus={false}
+              onChange={(change) => {
+                if (change.text !== undefined && !kept.has(sample.id)) setKept(new Set(kept).add(sample.id));
+                edit({ samples: samples.map((s) => (s.id === sample.id ? { ...s, ...change } : s)) });
+              }}
               onRemove={() => edit({ samples: samples.filter((s) => s.id !== sample.id) })}
             />
           ))}
         </div>
       )}
-      <div data-guide="add-sample">
-        <Button disabled={samples.length >= MAX_SAMPLES} onClick={add}>
-          Add a post
-        </Button>
-        {samples.length >= MAX_SAMPLES && <span className="cc-hint ml-2">That&apos;s plenty: {MAX_SAMPLES} is the most I use.</span>}
-      </div>
+      {full ? (
+        <p className="cc-hint m-0">That&apos;s plenty: {MAX_SAMPLES} is the most I use. Remove one to add a different post.</p>
+      ) : (
+        <form
+          className="cc-sample-new"
+          data-guide="add-sample"
+          aria-labelledby="sample-new-title"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save();
+          }}
+        >
+          <h4 id="sample-new-title" className="m-0 text-[15px] font-semibold text-[var(--ink)]">
+            {samples.length === 0 ? "Add your first post" : "Add another post"}
+          </h4>
+          <Seg
+            label="What kind of post"
+            small
+            value={kind}
+            options={[
+              ["caption", "Social caption"],
+              ["blog", "Blog post"],
+            ]}
+            onChange={setKind}
+          />
+          <textarea
+            className={`${inputClass} min-h-28`}
+            aria-label={kind === "caption" ? "The caption, pasted in" : "The blog post, pasted in"}
+            placeholder={
+              kind === "caption"
+                ? "Paste one caption here, the words just as you posted them."
+                : "Paste one blog post here, the words just as you published them."
+            }
+            value={draft}
+            maxLength={12000}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setJustSaved(false);
+            }}
+          />
+          {justSaved && !text ? (
+            <small role="status" className="text-[13px] font-medium text-[var(--ink)]">
+              Saved. Paste another one here, or you&apos;re all set.
+            </small>
+          ) : text.length > 0 && text.length < USABLE_LENGTH ? (
+            <small className="text-[13px] text-[var(--ink-muted)]">A little longer, please: a few sentences tell me much more.</small>
+          ) : (
+            <small className="text-[13px] text-[var(--ink-muted)]">One post at a time. It&apos;s saved to the list above.</small>
+          )}
+          <span className="flex justify-end">
+            <Button type="submit" variant="primary" disabled={!text}>
+              Save this post
+            </Button>
+          </span>
+        </form>
+      )}
     </div>
   );
 }
