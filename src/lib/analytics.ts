@@ -7,10 +7,9 @@ import { publicKey } from "./publicLimits";
  * docs/plans/personalization.md). No cookies, no outside trackers, and
  * nothing anyone wrote, uploaded or typed as an email:
  *
- * - Public site visits are counted per day by a daily visitor code; the
- *   database keeps only the daily counts. Nothing records them while the
- *   landing page is being rebuilt (it was removed in December 2026; git
- *   history has it, including the daily code and the /api/site-visit beacon).
+ * - Landing page visits are counted per day by the visitor's daily code
+ *   (lib/publicLimits.ts visitorCode, sent by components/landing/CountVisit
+ *   to /api/site-visit); the database keeps only the daily counts.
  * - Signed-in events are a name, the time and at most one number.
  * - A request with Do Not Track or Global Privacy Control is never counted.
  *

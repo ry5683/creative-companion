@@ -29,6 +29,12 @@ export default function SignIn({ searchParams }: Props) {
             </Link>
             : only what you export is sent, and nothing posts until you approve it.
           </p>
+          <p className="cc-sgfoot">
+            New here?{" "}
+            <Link href="/welcome" transitionTypes={["nav-back"]} className="underline underline-offset-2 hover:text-[var(--ink)]">
+              See how Creative Companion works
+            </Link>
+          </p>
         </div>
       </main>
     </PageMotion>

@@ -133,9 +133,10 @@ next step for this phase.
 
 ## Phase 3 (Dec 6, 2026)
 
-**Removed Dec 7, 2026** to be rebuilt: the landing page, its demo and the
-early-access form are gone, and signed-out visitors go to sign-in. What
-follows describes the removed version (git history has the code).
+**Removed Dec 7, 2026** to be rebuilt, and **rebuilt Dec 8, 2026** without
+the demo: the new landing page explains how the app works and has the live
+companion guide visitors (see docs/how-the-code-works.md, "Signed-out
+visitors"). What follows describes the first version (git history has it).
 
 Landing page at `/welcome` (`src/components/landing/`), where hosted
 signed-out visitors to `/` are sent (`src/proxy.ts`). Sections: hero

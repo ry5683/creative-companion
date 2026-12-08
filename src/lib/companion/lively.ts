@@ -207,6 +207,8 @@ export class LivelyEngine {
   private pinAt: [number, number] | null = null;
   /** The box's top-left corner on screen, as home() last measured it. */
   private nestAt: [number, number] | null = null;
+  /** The box isn't a microphone (data-no-mic, the landing page's dock): no mic on your square there. */
+  private nestNoMic = false;
   /**
    * Pinned and alone, your square is drawn inside its box (this SVG lives in
    * the nest) instead of on the overlay, so the browser moves the two as one.
@@ -869,8 +871,10 @@ export class LivelyEngine {
   /* ---------- the page around him ---------- */
 
   topLimit() {
-    const bar = document.querySelector("[data-top-bar]");
-    return (bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0) + 6;
+    // The lowest top bar on screen (a hidden one measures 0): the app's, or the landing page's own header.
+    let bottom = 0;
+    document.querySelectorAll("[data-top-bar]").forEach((bar) => (bottom = Math.max(bottom, bar.getBoundingClientRect().bottom)));
+    return bottom + 6;
   }
 
   private dockTop() {
@@ -937,6 +941,7 @@ export class LivelyEngine {
     }
     const r = n.getBoundingClientRect();
     this.nestAt = [r.left, r.top];
+    this.nestNoMic = n.hasAttribute("data-no-mic");
     const hs = (0.52 * r.width) / S;
     const ncx = r.left + r.width / 2;
     const ncy = r.top + r.height / 2;
@@ -2034,7 +2039,7 @@ export class LivelyEngine {
     if (nest) {
       const NR = `x="${f(YX - nest[0])}" y="${f(YY - nest[1])}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}"`;
       // Still in its box: a small mic on it says it's the button to talk (gone again the moment it moves).
-      const mic = micGlyph(YX - nest[0] + Sy / 2, YY - nest[1] + Sy / 2, Sy * 0.46);
+      const mic = L.nestNoMic ? "" : micGlyph(YX - nest[0] + Sy / 2, YY - nest[1] + Sy / 2, Sy * 0.46);
       L.inNest(`<defs>${markDefs("lvn")}</defs><rect ${NR} fill="url(#lvnY)"/><rect ${NR} fill="url(#lvnH)"/>${mic}`);
     } else L.inNest("");
     // A geometric shape: his whole body morphs (the rounded square becomes a path).

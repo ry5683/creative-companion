@@ -31,18 +31,25 @@ Outside the web app:
 ## Signed-out visitors
 
 Hosted, someone who isn't signed in and opens the site's address is sent
-by `src/proxy.ts` straight to sign-in. (The public landing page, its demo
-and its early-access form were removed in December 2026 to be rebuilt;
-git history has them.) Pages that show none of the app around them
-(sign-in, the post kit, a client's review link) are listed in
-`src/lib/publicPages.ts`.
+by `src/proxy.ts` to the public landing page at `/welcome`
+(`src/app/welcome/`, `src/components/landing/`), and someone signed in who
+opens `/welcome` goes to the app. Locally `/` is always the app and the
+landing page is at `/welcome`. The landing page has "Sign in" and "Get
+early access" (`POST /api/waitlist`, the `public.waitlist` table; limits
+in `src/lib/publicLimits.ts`). Its live companion is the app's own Lively
+companion (`LandingCompanion.tsx` mounts `LivelyCompanion` with a small
+dock); as you scroll he flies beside each part marked `data-stop` and says
+the line for it in `STOPS`. To add a part, mark its heading with
+`data-stop="<id>"` and add the line. Pages that show none of the app
+around them (sign-in, the post kit, a client's review link, the landing
+page) are listed in `src/lib/publicPages.ts`.
 
 The founder's `/insights` page (`src/components/InsightsView.tsx`,
 `GET /api/insights`) shows six numbers, from landing page to early access
 through people coming back each week. They are counted by
 `src/lib/analytics.ts` without cookies or trackers: website visitors by a
-daily visitor code (nothing records them until the landing page is
-rebuilt, so those numbers stay at zero), signed-in people as an event name with at most
+daily visitor code (the landing page's `CountVisit` beacon to
+`/api/site-visit`), signed-in people as an event name with at most
 one number. Nothing is counted with Do Not Track or Global Privacy Control.
 To count something new, add its name to the `kind` check in the funnel
 migration and to `AppKind`, then call `recordAppEvent()` where it happens.
