@@ -74,7 +74,9 @@ export async function synthesize(text: string, choice: CompanionVoice = DEFAULT_
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) {
-    console.error(`[speech] ElevenLabs refused: ${response.status}`);
+    // Say why (a voice that needs a paid plan, a voice id that's gone, a key without Text to Speech) so it can be fixed from the logs.
+    const why = await response.text().catch(() => "");
+    console.error(`[speech] ElevenLabs refused voice "${choice}" (${voice}): ${response.status} ${why.slice(0, 300)}`);
     throw new AppError(503, "SPEECH_FAILED", "The spoken reply didn't work.");
   }
   return response.arrayBuffer();

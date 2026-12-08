@@ -112,7 +112,13 @@ export function SideSections({ label, sections }: { label: string; sections: Sid
     const el = track.current;
     if (el) el.scrollLeft = activeRef.current * el.clientWidth;
     fitHeight();
-    const onHash = () => show(fromHash(sections));
+    const onHash = () => {
+      show(fromHash(sections));
+      // A link to a setting inside a section (#companion-voice): once the strip has glided over, bring that setting into view.
+      const want = decodeURIComponent(location.hash.slice(1));
+      if (!want || sections.some((s) => s.id === want)) return;
+      setTimeout(() => document.getElementById(want)?.scrollIntoView({ block: "center", behavior: reduceMotion() ? "auto" : "smooth" }), reduceMotion() ? 0 : 450);
+    };
     addEventListener("hashchange", onHash);
     return () => removeEventListener("hashchange", onHash);
     // Once: the sections are the same for the page's life.

@@ -32,6 +32,7 @@ import { ConnectedAccounts } from "./ConnectedAccounts";
 import { PasskeySettings } from "./PasskeySettings";
 import { PlanSummary } from "./PlanSection";
 import { WebsiteRow } from "./site/WebsiteRow";
+import { CompanionVoicePicker } from "./CompanionVoicePicker";
 import { AccessibilitySection } from "./AccessibilitySettings";
 import { field, Group, hint, Row, smallBtn, well } from "./SettingsParts";
 import { SideSections } from "./SideSections";
@@ -420,6 +421,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
               title: "Companion",
               guide: "settings-tab-companion",
               content: (
+                <div className="flex flex-col gap-3">
                 <Group>
                   <Row label="Name">
                     <input className={field} value={look.name} maxLength={16} placeholder="Give him a name" aria-label="Companion name" onChange={(e) => setLook({ name: e.target.value })} />
@@ -441,13 +443,14 @@ function SettingsForm({ initial }: { initial: Snap }) {
                     </p>
                   </Row>
                 </Group>
-              ),
-            },
-            {
-              id: "look",
-              title: "Look",
-              content: (
-                <div className="flex flex-col gap-3">
+                <Group title="His voice">
+                  <Row label="Voice" top>
+                    <div id="companion-voice" className="grid w-full gap-1.5">
+                      <CompanionVoicePicker />
+                      <p className={hint}>How he sounds when he reads aloud or answers you. Tap one to hear it. Turn on Read aloud in Accessibility.</p>
+                    </div>
+                  </Row>
+                </Group>
                   <Group title="His colors and yours">
                     {(draft.fs === "off" || making) && (
                     <Row label="Color mix" top guide="settings-themes">
@@ -735,6 +738,14 @@ function SettingsForm({ initial }: { initial: Snap }) {
                       </>
                     )}
                   </Group>
+                </div>
+              ),
+            },
+            {
+              id: "look",
+              title: "Look",
+              content: (
+                <div className="flex flex-col gap-3">
                   <Group title="The app">
                     <Row label="Appearance" top>
                       <Seg
