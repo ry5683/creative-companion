@@ -28,6 +28,7 @@ vi.mock("@/lib/auth", async (importOriginal) => {
 const board = await import("@/app/api/admin/board/route");
 const feedback = await import("@/app/api/admin/feedback/route");
 const revenue = await import("@/app/api/admin/revenue/route");
+const invites = await import("@/app/api/admin/invites/route");
 
 const get = (path: string) => new Request(`http://localhost${path}`);
 const post = (path: string, body: unknown) =>
@@ -40,7 +41,7 @@ describe("admin routes", () => {
     vi.stubEnv("CC_STORAGE", "supabase");
     vi.stubEnv("CC_FOUNDER_EMAIL", "founder@example.com");
     signedIn.user = { id: "u1", email: "tester@example.com" };
-    for (const response of [await board.GET(get("/api/admin/board")), await feedback.GET(get("/api/admin/feedback")), await feedback.POST(post("/api/admin/feedback", { id: 1 })), await revenue.GET(get("/api/admin/revenue"))]) {
+    for (const response of [await board.GET(get("/api/admin/board")), await feedback.GET(get("/api/admin/feedback")), await feedback.POST(post("/api/admin/feedback", { id: 1 })), await revenue.GET(get("/api/admin/revenue")), await invites.GET(get("/api/admin/invites")), await invites.POST(post("/api/admin/invites", { action: "approve", email: "x@y.com" }))]) {
       expect(response.status).toBe(403);
       expect((await response.json()).error.code).toBe("FOUNDER_ONLY");
     }
@@ -70,5 +71,27 @@ describe("admin routes", () => {
     const { revenue: r } = await (await revenue.GET(get("/api/admin/revenue?days=28"))).json();
     expect(r.mode).toBe("sample");
     expect(r.subscriptions.mrr).toBeGreaterThan(0);
+  });
+
+  it("let the founder approve, make codes and testers in the local sample", async () => {
+    const before = await (await invites.GET(get("/api/admin/invites"))).json();
+    expect(before.sample).toBe(true);
+    const first = before.requests[0].email;
+    expect((await invites.POST(post("/api/admin/invites", { action: "approve", email: first }))).status).toBe(200);
+    const after = await (await invites.GET(get("/api/admin/invites"))).json();
+    expect(after.waiting).toBe(before.waiting - 1);
+    expect(after.decided.find((r: { email: string }) => r.email === first).status).toBe("approved");
+
+    const made = await (await invites.POST(post("/api/admin/invites", { action: "code", label: "Workshop", maxUses: 5, expiresInDays: 30 }))).json();
+    expect(made.code).toMatch(/^CC-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    const again = await invites.POST(post("/api/admin/invites", { action: "code", code: made.code, maxUses: 5 }));
+    expect(again.status).toBe(400);
+    expect((await invites.POST(post("/api/admin/invites", { action: "code", maxUses: 0 }))).status).toBe(400);
+
+    expect((await invites.POST(post("/api/admin/invites", { action: "tester", userId: "sample-4", on: true }))).status).toBe(200);
+    const { board: b } = await (await board.GET(get("/api/admin/board"))).json();
+    expect(b.people.find((p: { id: string }) => p.id === "sample-4").plan.kind).toBe("tester");
+    expect((await invites.POST(post("/api/admin/invites", { action: "tester", userId: "not-an-id", on: true }))).status).toBe(400);
+    expect((await invites.POST(post("/api/admin/invites", { action: "explode" }))).status).toBe(400);
   });
 });

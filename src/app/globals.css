@@ -4146,6 +4146,47 @@ html[data-touring="semi"] .cc-spot {
   text-decoration: none;
   cursor: default;
 }
+/* "No account yet?": ask for access or use an invite code (components/JoinOptions). */
+.cc-sgjoin {
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.cc-sgjoin-title {
+  margin: 0;
+  font-weight: 600;
+  font-size: calc(14px * var(--ts, 1));
+}
+.cc-sgjoin-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.cc-sgjoin-form {
+  margin-top: 8px;
+}
+.cc-sgcard textarea {
+  width: 100%;
+  font: calc(16px * var(--ts, 1)) / 1.45 var(--font-sans);
+  border: 1.5px solid var(--field-edge);
+  border-radius: 12px;
+  padding: 10px 14px;
+  background: var(--ground);
+  color: var(--ink);
+  resize: vertical;
+}
+.cc-sgcard textarea:focus-visible {
+  outline: 2px solid var(--peri);
+  outline-offset: 1px;
+}
+/* The bots-only field: off screen, never seen or reached by people. */
+.cc-sghide {
+  position: absolute !important;
+  left: -9999px;
+  width: 1px !important;
+  height: 1px;
+  opacity: 0;
+}
 /* Paste beside Sign in, under the code box; they stack on a narrow phone. */
 .cc-sgrow {
   display: flex;

@@ -863,3 +863,73 @@ describe("the admin board", () => {
     await expect(as(bob, `select public.send_feedback('/home', 'one too many')`)).rejects.toThrow(/cc_feedback_limit/);
   });
 });
+
+describe("invites and testers", () => {
+  const KEY = "test-demo-key";
+  const V1 = "a".repeat(32);
+  const V2 = "b".repeat(32);
+
+  beforeEach(async () => {
+    await db.query(`update public.public_limits set key_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex')`, [KEY]);
+    await db.exec(`delete from public.admins; delete from public.access_requests; delete from public.invite_codes;
+      delete from public.tester_requests; delete from public.public_hits;`);
+    await db.query(`select public.make_admin('alice@example.com')`);
+  });
+
+  it("records a request once, never for an account, and only the server may", async () => {
+    const first = await as<{ r: boolean }>(anon, `select public.request_access($1, $2, 'New@Studio.com', 'sign_in') as r`, [KEY, V1]);
+    expect(first.rows[0].r).toBe(true);
+    const again = await as<{ r: boolean }>(anon, `select public.request_access($1, $2, 'new@studio.com', 'form', 'I shoot weddings') as r`, [KEY, V1]);
+    expect(again.rows[0].r).toBe(false);
+    const member = await as<{ r: boolean }>(anon, `select public.request_access($1, $2, 'bob@example.com', 'sign_in') as r`, [KEY, V1]);
+    expect(member.rows[0].r).toBe(false);
+    await expect(as(anon, `select public.request_access('wrong', $1, 'x@y.com', 'form')`, [V1])).rejects.toThrow(/cc_public_key/);
+    await expect(as(anon, `select * from public.access_requests`)).rejects.toThrow(/permission denied/);
+    for (let i = 0; i < 2; i++) await as(anon, `select public.request_access($1, $2, $3, 'form')`, [KEY, V1, `p${i}@x.com`]);
+    await expect(as(anon, `select public.request_access($1, $2, 'late@x.com', 'form')`, [KEY, V1])).rejects.toThrow(/cc_access_limit/);
+
+    const list = await as<{ r: { waiting: number; items: { email: string; note: string; attempts: number }[] } }>(
+      alice, `select public.admin_requests($1) as r`, [KEY]);
+    expect(list.rows[0].r.waiting).toBe(3);
+    expect(list.rows[0].r.items.find((x) => x.email === "new@studio.com")).toMatchObject({ note: "I shoot weddings", attempts: 2 });
+    await expect(as(bob, `select public.admin_requests($1)`, [KEY])).rejects.toThrow(/cc_not_admin/);
+
+    await as(alice, `select public.admin_decide_request($1, 'new@studio.com', true)`, [KEY]);
+    const approved = await as<{ r: { items: { email: string }[] } }>(alice, `select public.admin_requests($1, 'approved') as r`, [KEY]);
+    expect(approved.rows[0].r.items.map((x) => x.email)).toEqual(["new@studio.com"]);
+  });
+
+  it("lets a working code in, up to its uses, and limits guessing", async () => {
+    await as(alice, `select public.admin_save_code($1, 'spring-26', 'Workshop', 1, null)`, [KEY]);
+    await expect(as(bob, `select public.admin_save_code($1, 'NOPE', null, 1, null)`, [KEY])).rejects.toThrow(/cc_not_admin/);
+    const ok = await as<{ r: boolean }>(anon, `select public.redeem_invite_code($1, $2, ' spring-26 ', 'one@x.com') as r`, [KEY, V1]);
+    expect(ok.rows[0].r).toBe(true);
+    const full = await as<{ r: boolean }>(anon, `select public.redeem_invite_code($1, $2, 'SPRING-26', 'two@x.com') as r`, [KEY, V1]);
+    expect(full.rows[0].r).toBe(false);
+    // Someone already let in doesn't use a place.
+    const repeat = await as<{ r: boolean }>(anon, `select public.redeem_invite_code($1, $2, 'SPRING-26', 'one@x.com') as r`, [KEY, V1]);
+    expect(repeat.rows[0].r).toBe(true);
+    const codes = await as<{ c: { code: string; uses: number }[] }>(alice, `select public.admin_codes($1) as c`, [KEY]);
+    expect(codes.rows[0].c[0]).toMatchObject({ code: "SPRING-26", uses: 1 });
+    await as(alice, `select public.admin_save_code($1, 'OPEN', null, 50, null)`, [KEY]);
+    expect((await as<{ r: boolean }>(alice, `select public.admin_save_code($1, 'open', null, 5, null) as r`, [KEY])).rows[0].r).toBe(false);
+    await as(alice, `select public.admin_code_active($1, 'open', false)`, [KEY]);
+    expect((await as<{ r: boolean }>(anon, `select public.redeem_invite_code($1, $2, 'OPEN', 'z@x.com') as r`, [KEY, V2])).rows[0].r).toBe(false);
+    for (let i = 0; i < 9; i++) await as(anon, `select public.redeem_invite_code($1, $2, 'GUESS', 'z@x.com')`, [KEY, V2]);
+    await expect(as(anon, `select public.redeem_invite_code($1, $2, 'GUESS', 'z@x.com')`, [KEY, V2])).rejects.toThrow(/cc_code_limit/);
+  });
+
+  it("makes someone a tester only on an admin's say-so", async () => {
+    expect((await as<{ s: string }>(bob, `select public.my_tester_request() as s`)).rows[0].s).toBe("none");
+    expect((await as<{ s: string }>(bob, `select public.request_tester('I post every day') as s`)).rows[0].s).toBe("waiting");
+    await expect(as(anon, `select public.request_tester()`)).rejects.toThrow(/permission denied/);
+    await expect(as(bob, `select public.admin_set_tester($1, $2, true)`, [KEY, BOB])).rejects.toThrow(/cc_not_admin/);
+    const asks = await as<{ t: { email: string; note: string; status: string }[] }>(alice, `select public.admin_tester_requests($1) as t`, [KEY]);
+    expect(asks.rows[0].t[0]).toMatchObject({ email: "bob@example.com", note: "I post every day", status: "waiting" });
+    await as(alice, `select public.admin_set_tester($1, $2, true)`, [KEY, BOB]);
+    expect((await as<{ p: { source: string } }>(bob, `select public.my_plan() as p`)).rows[0].p.source).toBe("tester");
+    expect((await as<{ s: string }>(bob, `select public.my_tester_request() as s`)).rows[0].s).toBe("approved");
+    await as(alice, `select public.admin_set_tester($1, $2, false)`, [KEY, BOB]);
+    expect((await as<{ p: { source: string } }>(bob, `select public.my_plan() as p`)).rows[0].p.source).not.toBe("tester");
+  });
+});

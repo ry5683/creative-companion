@@ -8,6 +8,7 @@ import { goToBilling, goToCheckout, planStatusLine, shortDate, syncPlan, usePlan
 import { PLAN_IDS, PLANS, TRIAL_DAYS, atLeast, monthsFreeYearly, type BillingInterval, type MyPlan, type PlanId } from "@/lib/plans";
 import { useHosted } from "@/lib/useHosted";
 import { FORWARD } from "./PageMotion";
+import { TesterAsk } from "./TesterAsk";
 import { Button, buttonClass, Seg } from "./ui";
 
 /** Where Stripe sent the person back to, from the address (?plan=): paid, came back from billing, or left checkout. */
@@ -36,6 +37,7 @@ export function PlanView() {
       {hosted ? (
         <>
           <PlanSection />
+          <TesterAsk />
           <GoodToKnow />
         </>
       ) : (

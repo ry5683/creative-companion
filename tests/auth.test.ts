@@ -212,6 +212,9 @@ describe("no route can skip the check", () => {
       if (source.includes("signedOut: true")) signedOut.push(path.relative(root, file));
     }
     expect(signedOut.sort()).toEqual([
+      // Asking for access and joining with an invite code (lib/joining.ts), each with its own per-visitor limits.
+      "app/api/access/code/route.ts",
+      "app/api/access/request/route.ts",
       "app/api/auth/me/route.ts",
       // Sign in with a passkey: a challenge for the device, then its signed answer (lib/passkeyServer.ts).
       "app/api/auth/passkey/options/route.ts",
@@ -237,11 +240,11 @@ describe("no route can skip the check", () => {
     ]);
   });
 
-  it("uses the secret key only to turn a used-up connect code into a login, and keeps server modules out of the browser", () => {
+  it("uses the secret key only for connect codes and letting invited people in, and keeps server modules out of the browser", () => {
     for (const file of files(root)) {
       const source = readFileSync(file, "utf8");
-      // lib/connectServer.ts: the one place, for the plugin's sign-in without an email.
-      expect(source.includes("SUPABASE_SECRET_KEY"), file).toBe(path.relative(root, file) === "lib/connectServer.ts");
+      // lib/connectServer.ts, for the plugin's sign-in without an email, and lib/letIn.ts, to make the account of someone the founder let in.
+      expect(source.includes("SUPABASE_SECRET_KEY"), file).toBe(["lib/connectServer.ts", "lib/letIn.ts"].includes(path.relative(root, file)));
       if (source.startsWith('"use client"')) {
         expect(/@\/lib\/(auth|storage|supabaseStorage|http|store)["/]/.test(source), file).toBe(false);
       }

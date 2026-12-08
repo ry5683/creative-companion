@@ -20,14 +20,14 @@ import { publicKey } from "../publicLimits";
 import { getStorage, isHosted } from "../storage";
 import { SupabaseStorage } from "../supabaseStorage";
 import { buildBoard, type Board } from "./board";
-import { sampleFeedback, samplePeople, sampleUsage } from "./sample";
+import { sampleFeedback, samplePeople, sampleUsage, withSampleTesters } from "./sample";
 import type { FeedbackInbox, RawPerson, RawUsage, SiteCounts } from "./types";
 
 const MIGRATION = "20261215000000_admin_board.sql";
 
 export const FOUNDER_ONLY = new AppError(403, "FOUNDER_ONLY", "This page is for the person running Creative Companion.");
 
-type Db = SupabaseStorage["db"];
+export type Db = SupabaseStorage["db"];
 
 /** The signed-in founder's own database client, or throws. Locally, null (the sample is used). */
 export async function adminDb(): Promise<Db | null> {
@@ -39,14 +39,14 @@ export async function adminDb(): Promise<Db | null> {
 }
 
 /** Calls one admin_* function with the server's key, turning its refusals into plain errors. */
-export async function adminCall<T>(db: Db, fn: string, args: Record<string, unknown> = {}): Promise<T> {
+export async function adminCall<T>(db: Db, fn: string, args: Record<string, unknown> = {}, migration = MIGRATION): Promise<T> {
   const key = publicKey();
   if (!key) throw new AppError(503, "ADMIN_OFF", "The admin board needs CC_DEMO_KEY on the server (docs/admin-board.md).");
   const { data, error } = await db.rpc(fn, { p_key: key, ...args });
   if (!error) return data as T;
   if (isMissingFromDatabase(error)) {
-    logMissingMigration(`The admin board (${fn})`, MIGRATION);
-    throw new AppError(503, "ADMIN_SETUP", `The admin board needs a database update: run supabase/migrations/${MIGRATION} in the Supabase SQL editor.`);
+    logMissingMigration(`The admin board (${fn})`, migration);
+    throw new AppError(503, "ADMIN_SETUP", `The admin board needs a database update: run supabase/migrations/${migration} in the Supabase SQL editor.`);
   }
   if (error.message.includes("cc_not_admin")) {
     throw new AppError(403, "NOT_ADMIN", "Your account isn't an admin in the database yet. In the Supabase SQL editor run: select public.make_admin('your email');");
@@ -69,7 +69,7 @@ async function siteCounts(days: number): Promise<SiteCounts | null> {
 export async function loadBoard(days: number, now = Date.now()): Promise<Board> {
   const db = await adminDb();
   if (!db) {
-    return buildBoard({ people: samplePeople(now), usage: sampleUsage(days, now), site: null, feedbackOpen: localInbox(false, now).open, days, sample: true }, now);
+    return buildBoard({ people: withSampleTesters(samplePeople(now)), usage: sampleUsage(days, now), site: null, feedbackOpen: localInbox(false, now).open, days, sample: true }, now);
   }
   const [people, usage, inbox, site] = await Promise.all([
     adminCall<RawPerson[]>(db, "admin_people"),

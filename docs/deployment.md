@@ -65,10 +65,8 @@ added to the shoot; only its original is skipped, and the app says so.
   variable only reaches the site after a deploy. Until all of this is done client
   review links can't be made and "Get early access" on the landing page
   says sign-ups aren't open. When sharing for review fails, the founder
-  (CC_FOUNDER_EMAIL) is told which part is missing. To see who asked for early access:
-  `select email, joined_at from public.waitlist where invited_at is null order by joined_at;`
-  and after inviting someone with `npm run accounts -- add <email>`:
-  `update public.waitlist set invited_at = now() where email = '<email>';`
+  (CC_FOUNDER_EMAIL) is told which part is missing. Who asked for early access, and letting them in, is now on the admin
+  board's Invites section (docs/admin-board.md, "Invites").
 
 - `20261206120000_funnel.sql` (**to apply**, after the one above): the
   founder's Insights numbers (now the Usage section of `/admin`). Uses the same `CC_DEMO_KEY`.
@@ -94,6 +92,11 @@ added to the shoot; only its original is skipped, and the app says so.
   the founder's admin board (`/admin`) and its feedback inbox. Afterward,
   sign in once and run `select public.make_admin('you@example.com');`.
   See [admin-board.md](admin-board.md).
+
+- `20261216000000_invites.sql` (**to apply**, after the admin board one):
+  access requests, invite codes and tester requests on the admin board.
+  One-tap Approve also needs `SUPABASE_SECRET_KEY` in Vercel. See
+  [admin-board.md](admin-board.md), "Invites".
 
 To change a plan's AI allowance later, run this in the SQL editor:
 `update public.plan_limits set ai_calls_per_day = 60 where plan = 'creator';`
