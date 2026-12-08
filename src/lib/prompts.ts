@@ -1,6 +1,7 @@
 import { PIN_TITLE_LIMIT, type Platform } from "./platforms";
 import { limitsForWriter } from "./okToPost";
 import { throwbackForWriter } from "./throwback";
+import { testimonialForWriter } from "./testimonials";
 import type { LightroomPhoto, LightroomSession, Project } from "./types";
 
 /**
@@ -56,6 +57,9 @@ export function buildContext(project: Project): string {
 
   const throwback = throwbackForWriter(project);
   if (throwback) sections.push(throwback);
+
+  const words = testimonialForWriter(project);
+  if (words) sections.push(words);
 
   const limits = limitsForWriter(project);
   if (limits) sections.push(limits);

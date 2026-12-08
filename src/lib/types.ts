@@ -3,6 +3,7 @@ import type { GalleryLink } from "./gallery";
 import type { OkToPost, PostLimit } from "./okToPost";
 import type { GoogleButton, Platform } from "./platforms";
 import type { ThrowbackOf } from "./throwback";
+import type { Testimonial } from "./testimonials";
 
 /**
  * Where a piece of context came from: typed by hand, or spoken and
@@ -393,6 +394,8 @@ export interface Project {
   sample?: boolean;
   /** A throwback: a past shoot shared again, and when it really happened (lib/throwback.ts). */
   throwbackOf?: ThrowbackOf;
+  /** A quote post: the client's kind words it is built around (lib/testimonials.ts). */
+  testimonial?: Testimonial;
 }
 
 /** Where a week-plan post goes: a social platform, TikTok, or the photographer's blog. */

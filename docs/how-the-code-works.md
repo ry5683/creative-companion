@@ -158,6 +158,24 @@ stops at a pause, and the words go straight into the field (or, with
 `review`, wait to be checked first). With Less motion nothing flies: the pad
 itself turns into your square.
 
+Any other text box you'd fill with words gets the bar too (`FieldMic.tsx`,
+mounted beside the bar in `VoiceContext.tsx`). Focus a caption, note, name or
+search box and your square perches on its corner (`visitSpot(spot, { perch:
+true })`), hopping box to box and flying home when you leave. Tap it or press
+Alt+M to speak; the words go in at the cursor (`src/lib/fieldWords.ts`).
+Which boxes count is `speakableField`: never emails, passwords, codes or
+numbers, and never anything inside `[data-cc-plain]` (add that to opt a box out).
+
+Everything he does for you is a job on his jobs board (`src/lib/companion/jobs.ts`,
+shown by `components/companion/JobsBoard.tsx`). The voice agent's `run.ts`
+starts a job per request and adds a task for each step: opening a page,
+pressing, typing, choosing, and a step waiting for your yes (Yes and No on the
+board work like saying them). While a job runs he becomes a small board above
+the bar; tap it, say "what did you do", or pick "What I did" in the account
+menu to open the full board, with "Done today" and Undo. Undo is a function
+kept in memory, so it lasts until the page reloads; give `addTask` an `undo`
+for any new step that can be reversed.
+
 ## What happens when a photographer makes a post
 
 Following one shoot through the code is the quickest way to learn it.
@@ -259,6 +277,14 @@ caption in their voice, fix what's off, and say whether it sounds like them.
    is decided by `src/lib/meaning.ts`. How well the companion knows
    someone's voice (`src/lib/voiceConfidence.ts`) decides how much it still
    asks: once it knows them, Home and Teach me stop inviting them to teach.
+   A client can approve too, on a review link (Studio; `src/lib/review.ts`,
+   `src/lib/reviewServer.ts`, the signed-out page `ClientReview.tsx`).
+   Once they approve every post they're asked for **kind words**, and
+   whether they may be quoted, then nudged to the photographer's Google
+   review page (`googleReview` in settings, set in `ReviewLinkPanel.tsx`).
+   Words they may be quoted in become a **quote post**, a new shoot with
+   `testimonial` set, written around the quote word for word
+   (`src/lib/testimonials.ts`, `src/lib/testimonialServer.ts`).
 8. **Posting.** Approved posts are listed by `src/lib/approved.ts`. On a
    phone, `src/lib/shareToApp.ts` copies the caption and opens the share
    sheet with the photos cropped as previewed. On a computer, the

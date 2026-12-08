@@ -8,8 +8,13 @@
  * shared. Each post gets one answer at a time from the client: approve, or
  * ask for a change with a comment. A newer answer to the same post
  * replaces the older one.
+ *
+ * Once every post is approved, the client may leave kind words about
+ * working with the photographer (`KindWords`, lib/testimonials.ts), and is
+ * then nudged toward the photographer's Google review page when they set one.
  */
 import { readFrame } from "./postFrame";
+import { readGoogleReviewLink } from "./testimonials";
 import type { PostFrame } from "./types";
 
 /** How long a review link works. */
@@ -50,6 +55,23 @@ export interface ReviewSnapshot {
   /** Who shared it: the photographer's name. */
   from: string;
   posts: ReviewPost[];
+  /** The photographer's Google review page, for the nudge after kind words. Absent when not set. */
+  googleReview?: string;
+}
+
+/** The most a client's kind words can be (the same room as a comment). */
+export const MAX_WORDS = 1000;
+
+/**
+ * A client's kind words, left after approving every post. `share` is their
+ * yes to being quoted in posts and on the website; without it the words
+ * are for the photographer only and never become a post.
+ */
+export interface KindWords {
+  text: string;
+  name: string;
+  share: boolean;
+  at: string;
 }
 
 export interface ReviewAnswer {
@@ -66,6 +88,8 @@ export interface OpenedReview {
   expiresAt: string;
   /** The latest answer to each post. */
   answers: ReviewAnswer[];
+  /** The kind words they left, if any. */
+  words: KindWords | null;
 }
 
 /** What the photographer sees on the shoot: the current link, if any, and what came back. */
@@ -73,6 +97,8 @@ export interface ReviewStatus {
   link: { createdAt: string; expiresAt: string } | null;
   /** The latest answer to each post, newest first. */
   answers: ReviewAnswer[];
+  /** The client's latest kind words on the most recent link, if any. */
+  words: KindWords | null;
 }
 
 export function isReviewPost(value: unknown): value is ReviewPostId {
@@ -105,6 +131,28 @@ export function latestAnswers(raw: unknown): ReviewAnswer[] {
     if (!before || Date.parse(answer.at) >= Date.parse(before.at)) latest.set(answer.post, answer);
   }
   return [...latest.values()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}
+
+/**
+ * The client's latest kind words among a link's answers (stored as post
+ * "words", verdict "share" or "private"), or null when there are none.
+ */
+export function latestWords(raw: unknown): KindWords | null {
+  if (!Array.isArray(raw)) return null;
+  let latest: KindWords | null = null;
+  for (const entry of raw) {
+    const a = (typeof entry === "object" && entry !== null ? entry : {}) as Record<string, unknown>;
+    if (a.post !== "words" || (a.verdict !== "share" && a.verdict !== "private") || typeof a.at !== "string") continue;
+    const text = str(a.comment, MAX_WORDS).trim();
+    if (!text) continue;
+    if (!latest || Date.parse(a.at) >= Date.parse(latest.at)) latest = { text, name: str(a.name, MAX_NAME).trim(), share: a.verdict === "share", at: a.at };
+  }
+  return latest;
+}
+
+/** True when every post on the link is approved: then the client is asked for kind words. */
+export function allApproved(review: Pick<OpenedReview, "snapshot" | "answers">): boolean {
+  return review.snapshot.posts.every((p) => review.answers.some((a) => a.post === p.id && a.verdict === "approve"));
 }
 
 /**
@@ -142,7 +190,8 @@ export function parseSnapshot(value: unknown, photoOk: (url: string) => boolean)
   }
   if (posts.length === 0) return null;
   posts.sort((a, b) => REVIEW_POSTS.indexOf(a.id) - REVIEW_POSTS.indexOf(b.id));
-  return { v: 1, shoot: str(s.shoot, 200) || "A new shoot", from: str(s.from, 120), posts };
+  const googleReview = readGoogleReviewLink(s.googleReview);
+  return { v: 1, shoot: str(s.shoot, 200) || "A new shoot", from: str(s.from, 120), posts, ...(googleReview ? { googleReview } : {}) };
 }
 
 /** One line for the photographer, e.g. "Maria approved the blog post" or "Asked for changes to the TikTok". */
