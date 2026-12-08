@@ -3,51 +3,117 @@
  * setup's accessibility step). Shared by the server and the browser, so it
  * holds no browser or server code.
  *
+ * Three groups: 10 female, 10 male, and 8 playful character voices for
+ * people who'd like him to sound more like a cartoon sidekick.
+ *
  * Each voice has two sides:
- * - an ElevenLabs stock voice, used where spoken replies are set up (the
- *   hosted app). The browser only ever sends the voice's name ("him-deep"),
- *   never an ElevenLabs id, so nobody can make the server speak in a voice
- *   that isn't on this list.
+ * - an ElevenLabs voice, used where spoken replies are set up (the hosted
+ *   app). The browser only ever sends the voice's name ("him-deep"), never
+ *   an ElevenLabs id, so nobody can make the server speak in a voice that
+ *   isn't on this list.
  * - what to look for among the browser's own built-in voices, for when
  *   ElevenLabs isn't set up or fails. Browsers don't say whether a voice is
  *   male or female, so we look for well-known voice names on each platform
  *   (Apple, Windows, Chrome, Android) and fall back to a lower or higher
  *   pitch when none of them is there.
  *
- * All of the ElevenLabs voices are from its "default voices" list, which
- * every account can use: https://elevenlabs.io/docs/voices/default-voices
+ * Every ElevenLabs voice here is one of its "Infinity" voices: made by
+ * ElevenLabs from licensed recordings and kept in its Voice Library for
+ * good (the old default voices stop working on December 31, 2026). See
+ * https://elevenlabs.io/docs/help-center/product/voices/my-voices/what-are-default-voices
+ * Library voices need a paid ElevenLabs plan to use through the API; on the
+ * free plan the browser's voice is used instead. Any one voice can be
+ * swapped without a code change: ELEVENLABS_VOICE_HER_BRIGHT=<voice id>,
+ * and so on (lib/speech.ts).
+ *
+ * The playful voices are ordinary voices played higher and faster (a tiny
+ * sprite) or lower and slower (a gentle giant), or voices ElevenLabs made
+ * as characters. `tone` is how much: 1 plays the voice as it is.
  */
 
-export type CompanionVoice = "her-warm" | "her-bright" | "her-british" | "him-warm" | "him-deep" | "him-british";
+export type VoiceGroup = "her" | "him" | "fun";
 
 export interface VoiceInfo {
-  who: "her" | "him";
+  group: VoiceGroup;
+  /** Which kind of browser voice to fall back on. Always "her" or "him", playful voices included. */
+  sounds: "her" | "him";
   /** What the settings call it. */
   label: string;
+  /** A few words on how it sounds, shown under the name. */
+  note: string;
   /** ElevenLabs voice id. */
   elevenLabs: string;
   /** Built-in browser voices to try, best first. A voice matches when its name contains one of these. */
   browserNames: string[];
-  /** British voices look for an en-GB browser voice first. */
-  british: boolean;
+  /** Which English the browser voice should speak: an en-GB or en-AU voice is looked for first. */
+  accent: "us" | "gb" | "au";
+  /** Higher and faster (above 1) or lower and slower (below 1). 1 for most voices. */
+  tone: number;
 }
 
 /** Well-known female voices on Apple, Windows, Chrome and Android, best first. */
 const HER = ["Ava", "Samantha", "Allison", "Susan", "Zoe", "Jenny", "Aria", "Emma", "Michelle", "Zira", "Google US English", "Female"];
 const HER_UK = ["Serena", "Kate", "Stephanie", "Libby", "Sonia", "Maisie", "Hazel", "Google UK English Female", "Female"];
+const HER_AU = ["Karen", "Natasha", "Catherine", ...HER];
 /** Well-known male voices, best first. */
 const HIM = ["Evan", "Nathan", "Tom", "Aaron", "Alex", "Andrew", "Guy", "Brian", "Christopher", "Eric", "Davis", "David", "Mark", "Male"];
 const HIM_UK = ["Daniel", "Oliver", "Arthur", "Ryan", "Thomas", "Google UK English Male", "George", "Male"];
+const HIM_AU = ["Lee", "William", "Gordon", ...HIM];
+const HIM_DEEP = ["Aaron", "Tom", "Guy", "David", ...HIM];
 
-export const VOICES: Record<CompanionVoice, VoiceInfo> = {
-  // The voice he has always had, so nothing changes for anyone who never picks one.
-  "her-warm": { who: "her", label: "Warm", elevenLabs: "21m00Tcm4TlvDq8ikWAM", browserNames: HER, british: false },
-  "her-bright": { who: "her", label: "Bright", elevenLabs: "cgSgspJ2msm6clMCkdW9", browserNames: ["Allison", "Zoe", "Ava", ...HER], british: false },
-  "her-british": { who: "her", label: "British", elevenLabs: "pFZP5JQG7iQjIQuC4Bku", browserNames: HER_UK, british: true },
-  "him-warm": { who: "him", label: "Warm", elevenLabs: "cjVigY5qzO86Huf0OWal", browserNames: HIM, british: false },
-  "him-deep": { who: "him", label: "Deep", elevenLabs: "nPczCjzI2devNBz1zQrb", browserNames: ["Aaron", "Tom", "Guy", "David", ...HIM], british: false },
-  "him-british": { who: "him", label: "British", elevenLabs: "JBFqnCBsd6RMkjVDRZzb", browserNames: HIM_UK, british: true },
-};
+/** A shorthand for the table below. */
+function v(group: VoiceGroup, label: string, note: string, elevenLabs: string, browserNames: string[], more: Partial<VoiceInfo> = {}): VoiceInfo {
+  const sounds = group === "fun" ? (more.sounds ?? "her") : group;
+  return { group, sounds, label, note, elevenLabs, browserNames, accent: "us", tone: 1, ...more };
+}
+
+/**
+ * Every voice, in the order the settings show them. The first three of
+ * each kind are the ones there have always been, so a saved choice keeps
+ * its name; add new voices at the end of their group.
+ */
+export const VOICES = {
+  // The voice he has always had (Janet is what ElevenLabs moved the old one, Rachel, to).
+  "her-warm": v("her", "Warm", "Calm and reassuring", "eLDc7xhWxG2FElT3kUTj", HER),
+  "her-bright": v("her", "Bright", "Upbeat and natural", "g7LVvkPWALzPxOQbF6OE", ["Allison", "Zoe", "Ava", ...HER]),
+  "her-british": v("her", "British", "Storyteller", "22N9cF8z0o7y23njdyaY", HER_UK, { accent: "gb" }),
+  "her-soft": v("her", "Soft", "Gentle and warm", "OZ0L6eISlOejga3XjDFt", ["Samantha", "Susan", ...HER]),
+  "her-friendly": v("her", "Friendly", "Casual, like a neighbor", "QtY3JBOUKEB5xzrRfOKc", ["Allison", "Ava", ...HER]),
+  "her-crisp": v("her", "Crisp", "Clear narrator", "WQP7cQUF5aAS6Axh5yaa", ["Ava", "Jenny", ...HER]),
+  "her-lively": v("her", "Lively", "Modern and upbeat", "dvbL7qkNGZY1IqPGZAjM", ["Zoe", "Aria", ...HER]),
+  "her-polished": v("her", "Polished", "Newsreader", "BFd5oBc2DDna33pSi4Gf", ["Susan", "Michelle", ...HER]),
+  "her-elegant": v("her", "Elegant", "Refined British", "KKqCgJEpQqvlGXepFfmn", ["Kate", "Serena", ...HER_UK], { accent: "gb" }),
+  "her-aussie": v("her", "Australian", "Relaxed and kind", "L4bD71zGAYHMT7a6MLwc", HER_AU, { accent: "au" }),
+
+  "him-warm": v("him", "Warm", "Grounded storyteller", "gOupLcAkjEnguROwi4oS", HIM),
+  "him-deep": v("him", "Deep", "Late-night storyteller", "8dEUmyPMdDdK91vboYih", HIM_DEEP),
+  "him-british": v("him", "British", "Crisp baritone", "6WwXjDDEMyNmFG95zycZ", HIM_UK, { accent: "gb" }),
+  "him-friendly": v("him", "Friendly", "Natural and helpful", "l7kNoIfnJKPg7779LI2t", ["Evan", "Nathan", ...HIM]),
+  "him-steady": v("him", "Steady", "Trusted guide", "AaOhDHYJ1XLZk74lXhdE", ["Alex", "Andrew", ...HIM]),
+  "him-bright": v("him", "Bright", "Clear and upbeat", "ktkP7Nsj67dw2zcplQYt", ["Andrew", "Christopher", ...HIM]),
+  "him-cool": v("him", "Cool", "Effortless and easy", "7QN34D2r3hCNwbOYIeK0", ["Guy", "Davis", ...HIM]),
+  "him-anchor": v("him", "Anchor", "Articulate newsreader", "fnYMz3F5gMEDGMWcH1ex", ["Christopher", "Mark", ...HIM]),
+  "him-seasoned": v("him", "Seasoned", "Older, a mentor", "FrS6cKLB1wg4WYgPa9GW", HIM_DEEP),
+  "him-aussie": v("him", "Australian", "Dry and calm", "jSuBIjxMKhqIfb0wCK1F", HIM_AU, { accent: "au" }),
+
+  "fun-sprite": v("fun", "Sprite", "Tiny and chirpy", "g7LVvkPWALzPxOQbF6OE", HER, { tone: 1.3 }),
+  "fun-sidekick": v("fun", "Sidekick", "Bouncy cartoon pal", "QtY3JBOUKEB5xzrRfOKc", HER, { tone: 1.15 }),
+  "fun-trickster": v("fun", "Trickster", "Husky and sly", "fs2OqxduwXgp9foh2xjK", HIM, { sounds: "him" }),
+  "fun-hero": v("fun", "Hero", "Brave, a bit nervous", "10NkTYmU7tSz3Kkl3Lex", HIM, { sounds: "him" }),
+  "fun-rascal": v("fun", "Rascal", "Raspy and dramatic", "5PEXwsADjqmz7GO58o3B", HIM, { sounds: "him", tone: 1.06 }),
+  "fun-dreamy": v("fun", "Dreamy", "Slow and sleepy", "OZ0L6eISlOejga3XjDFt", HER, { tone: 0.88 }),
+  "fun-owl": v("fun", "Wise owl", "Old and kindly", "FrS6cKLB1wg4WYgPa9GW", HIM_DEEP, { sounds: "him", tone: 0.9 }),
+  "fun-giant": v("fun", "Gentle giant", "Big, low and slow", "8dEUmyPMdDdK91vboYih", HIM_DEEP, { sounds: "him", tone: 0.78 }),
+} satisfies Record<string, VoiceInfo>;
+
+export type CompanionVoice = keyof typeof VOICES;
+
+/** The groups, in the order the settings show them, and what they're called there. */
+export const VOICE_GROUPS: [VoiceGroup, string][] = [
+  ["her", "Female"],
+  ["him", "Male"],
+  ["fun", "Playful"],
+];
 
 export const DEFAULT_VOICE: CompanionVoice = "her-warm";
 
@@ -55,25 +121,27 @@ export function isVoice(value: unknown): value is CompanionVoice {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(VOICES, value);
 }
 
-/** The voices of one kind, in the order the settings show them. */
-export function voicesOf(who: "her" | "him"): CompanionVoice[] {
-  return (Object.keys(VOICES) as CompanionVoice[]).filter((k) => VOICES[k].who === who);
+/** The voices of one group, in the order the settings show them. */
+export function voicesOf(group: VoiceGroup): CompanionVoice[] {
+  return (Object.keys(VOICES) as CompanionVoice[]).filter((k) => VOICES[k].group === group);
 }
 
 /**
- * Switching between female and male keeps the same spot in the row (warm
- * stays warm, British stays British), so the change is only the one asked for.
+ * Switching groups keeps the same spot in the row where it can (warm stays
+ * warm, British stays British), so the change is only the one asked for.
  */
-export function switchWho(voice: CompanionVoice, who: "her" | "him"): CompanionVoice {
-  if (VOICES[voice].who === who) return voice;
-  const at = voicesOf(VOICES[voice].who).indexOf(voice);
-  return voicesOf(who)[at] ?? voicesOf(who)[0];
+export function switchGroup(voice: CompanionVoice, group: VoiceGroup): CompanionVoice {
+  if (VOICES[voice].group === group) return voice;
+  const at = voicesOf(VOICES[voice].group).indexOf(voice);
+  return voicesOf(group)[at] ?? voicesOf(group)[0];
 }
 
 /** A short line for the "Hear it" button. */
 export function sampleLine(voice: CompanionVoice, name: string): string {
   const who = name.trim() || "your companion";
-  return VOICES[voice].who === "her"
+  const info: VoiceInfo = VOICES[voice];
+  if (info.group === "fun") return `Hiya, I'm ${who}! This is my ${info.label.toLowerCase()} voice. Fun, right?`;
+  return info.group === "her"
     ? `Hi, I'm ${who}. This is how I'll sound when I talk to you.`
     : `Hey, I'm ${who}. This is how I'll sound when I talk to you.`;
 }
@@ -90,11 +158,11 @@ export interface BrowserVoice {
  * caller shifts the pitch so the choice still makes a difference.
  */
 export function pickBrowserVoice<V extends BrowserVoice>(voices: V[], choice: CompanionVoice): { voice: V | null; matched: boolean } {
-  const info = VOICES[choice];
+  const info: VoiceInfo = VOICES[choice];
   const english = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
-  const british = english.filter((v) => /en[-_]gb/i.test(v.lang));
-  const pools = info.british ? [british, english] : [english.filter((v) => /en[-_]us/i.test(v.lang)), english];
-  const other = info.who === "her" ? [...HIM, ...HIM_UK] : [...HER, ...HER_UK];
+  const accent = new RegExp(`^en[-_]${info.accent}`, "i");
+  const pools = [english.filter((v) => accent.test(v.lang)), english];
+  const other = info.sounds === "her" ? [...HIM, ...HIM_UK, ...HIM_AU] : [...HER, ...HER_UK, ...HER_AU];
   for (const pool of pools) {
     for (const name of info.browserNames) {
       const hit = pool.find((v) => named(v, name));
@@ -112,8 +180,20 @@ function named(voice: BrowserVoice, word: string): boolean {
   return new RegExp(`(^|[^a-z])${escaped}([^a-z]|$)`, "i").test(voice.name);
 }
 
-/** The pitch to use with a browser voice: lower or higher when no voice of the right kind was found. */
+/**
+ * The pitch to use with a browser voice (browsers take 0 to 2, 1 as usual):
+ * lower or higher when no voice of the right kind was found, and pushed
+ * further for the playful voices.
+ */
 export function browserPitch(choice: CompanionVoice, matched: boolean): number {
-  if (matched) return 1;
-  return VOICES[choice].who === "him" ? 0.75 : 1.15;
+  const info: VoiceInfo = VOICES[choice];
+  const base = matched ? 1 : info.sounds === "him" ? 0.75 : 1.15;
+  // Browser pitch changes sound much milder than playing audio faster, so the tone counts for more here.
+  const pitch = base * (1 + (info.tone - 1) * 2.5);
+  return Math.round(Math.min(2, Math.max(0.1, pitch)) * 100) / 100;
+}
+
+/** How fast the browser voice speaks: a touch quicker than usual, and quicker or slower for playful voices. */
+export function browserRate(choice: CompanionVoice): number {
+  return Math.round(1.04 * Math.sqrt(VOICES[choice].tone) * 100) / 100;
 }

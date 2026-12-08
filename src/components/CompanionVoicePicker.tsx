@@ -5,15 +5,16 @@ import { saveAccess } from "@/lib/access";
 import { companionName } from "@/lib/look";
 import { stopTalking, talk } from "@/lib/talk";
 import { useAccess } from "@/lib/useAccess";
-import { sampleLine, switchWho, VOICES, voicesOf, type CompanionVoice } from "@/lib/voices";
+import { sampleLine, switchGroup, VOICE_GROUPS, VOICES, voicesOf, type CompanionVoice } from "@/lib/voices";
 import { smallBtn } from "./SettingsParts";
 import { Seg } from "./ui";
 
 /**
  * Which voice the companion speaks in (Settings > Accessibility, and the
- * setup's accessibility step): female or male, then warm, brighter or
- * deeper, or British. Picking one saves it at once and he says a line in
- * it, so you hear the difference right away; "Hear it" says it again.
+ * setup's accessibility step). Female, Male or Playful on top, then that
+ * group's voices as a grid of cards, each with a few words on how it
+ * sounds. Picking one saves it at once and he says a line in it, so you
+ * hear the difference right away; "Hear it" says it again.
  * The voices themselves are listed in lib/voices.ts.
  */
 export function CompanionVoicePicker() {
@@ -40,22 +41,12 @@ export function CompanionVoicePicker() {
     saveAccess({ voice: choice });
     void hear(choice);
   };
-  const who = VOICES[voice].who;
+  const group = VOICES[voice].group;
 
   return (
-    <div className="grid justify-items-start gap-2">
-      <Seg
-        label="Female or male voice"
-        value={who}
-        onChange={(next) => pick(switchWho(voice, next))}
-        options={[
-          ["her", "Female"],
-          ["him", "Male"],
-        ]}
-      />
+    <div className="grid w-full max-w-xl justify-items-start gap-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        {/* Its voices change with Female or Male, so they fade in instead of swapping in a blink. */}
-        <Seg key={who} className="cc-appear-now" label="Kind of voice" value={voice} onChange={pick} options={voicesOf(who).map((k) => [k, VOICES[k].label])} />
+        <Seg label="Kind of voice" value={group} onChange={(next) => pick(switchGroup(voice, next))} options={VOICE_GROUPS} />
         <button
           type="button"
           className={smallBtn}
@@ -70,6 +61,26 @@ export function CompanionVoicePicker() {
         >
           {playing ? "Stop" : "Hear it"}
         </button>
+      </div>
+      {/* The cards change with the group, so they fade in instead of swapping in a blink. */}
+      <div key={group} role="group" aria-label={`${VOICE_GROUPS.find(([g]) => g === group)?.[1]} voices`} className="cc-appear-now grid w-full grid-cols-2 gap-1.5">
+        {voicesOf(group).map((k) => {
+          const on = k === voice;
+          return (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={on}
+              onClick={() => pick(k)}
+              className={`grid min-h-12 content-center rounded-[11px] border px-3 py-2 text-left transition-colors duration-200 ${
+                on ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--ground)]" : "border-[var(--line)] bg-[var(--surface-color)] text-[var(--ink)] hover:bg-stone-100"
+              }`}
+            >
+              <span className="fs-14 font-medium leading-tight">{VOICES[k].label}</span>
+              <span className={`fs-12.5 leading-snug ${on ? "opacity-80" : "text-stone-600"}`}>{VOICES[k].note}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

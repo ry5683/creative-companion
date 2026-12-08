@@ -1,5 +1,5 @@
 import { readAccess } from "./access";
-import { browserPitch, pickBrowserVoice, type CompanionVoice } from "./voices";
+import { browserPitch, browserRate, pickBrowserVoice, VOICES, type CompanionVoice } from "./voices";
 
 /**
  * The companion's voice, in the browser. Asks the server for a natural
@@ -41,8 +41,9 @@ async function speakInBrowser(text: string, choice: CompanionVoice, mine: number
     const line = new SpeechSynthesisUtterance(text);
     if (voice) line.voice = voice;
     // No voice of the kind picked on this device (some phones have one only): shift the pitch instead.
+    // Playful voices are pitched up or down further still.
     line.pitch = browserPitch(choice, matched);
-    line.rate = 1.04;
+    line.rate = browserRate(choice);
     line.onend = () => resolve();
     line.onerror = () => resolve();
     window.speechSynthesis.cancel();
@@ -80,6 +81,16 @@ export async function talk(text: string, voice: CompanionVoice = readAccess().vo
       if (mine !== turn) return;
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
+      // Playful voices play faster and higher (a tiny sprite) or slower and lower (a gentle giant).
+      const tone = VOICES[voice].tone;
+      if (tone !== 1) {
+        audio.preservesPitch = false;
+        // Older Safari only knows the prefixed name.
+        Object.assign(audio, { webkitPreservesPitch: false });
+        // Loading resets playbackRate to the default rate, so set both.
+        audio.defaultPlaybackRate = tone;
+        audio.playbackRate = tone;
+      }
       current = audio;
       await new Promise<void>((resolve) => {
         const done = () => {
