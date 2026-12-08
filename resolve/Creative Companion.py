@@ -1,7 +1,8 @@
 """
 Creative Companion for DaVinci Resolve Studio.
 
-Run it from Workspace > Scripts > Creative Companion. It signs in with the
+Run it from Workspace > Scripts > Creative Companion. It signs in with a
+connect code from the app (Settings > Export from > Connect), or with the
 same emailed code as the website, and "Send this timeline" sends a shoot:
 
 - the clips on the timeline, in order, with their marker notes and names,
@@ -209,8 +210,21 @@ def email_code(email):
     return _send("POST", "/api/auth/sign-in", {"email": email})
 
 
+CONNECT_CODE = re.compile(r"^[A-Za-z]{4}-?[A-Za-z]{4}$")
+
+
+def is_connect_code(code):
+    """A code from the app (letters, like KMTR-QWHX), not the digits from the sign-in email."""
+    return bool(CONNECT_CODE.match(re.sub(r"\s+", "", code or "")))
+
+
 def sign_in(email, code):
-    login = _send("POST", "/api/plugin/verify", {"email": email, "code": re.sub(r"\s+", "", code)})["login"]
+    """Signs in with a connect code from the app (no email needed), or with the email and its emailed code."""
+    code = re.sub(r"\s+", "", code or "")
+    if is_connect_code(code):
+        login = _send("POST", "/api/plugin/redeem", {"code": code, "app": "resolve"})["login"]
+    else:
+        login = _send("POST", "/api/plugin/verify", {"email": email, "code": code})["login"]
     save_login(login)
     return login
 
@@ -416,7 +430,7 @@ def run_window(resolve, ui, dispatcher):
     project = resolve.GetProjectManager().GetCurrentProject()
     timeline = project.GetCurrentTimeline() if project else None
     window = dispatcher.AddWindow(
-        {"ID": "CC", "WindowTitle": "Creative Companion", "Geometry": [200, 200, 460, 330]},
+        {"ID": "CC", "WindowTitle": "Creative Companion", "Geometry": [200, 200, 460, 350]},
         ui.VGroup([
             ui.Label({"ID": "Status", "Text": "", "WordWrap": True}),
             ui.HGroup([ui.Label({"Text": "Email", "Weight": 0.25}), ui.LineEdit({"ID": "Email", "Weight": 0.75})]),
@@ -493,7 +507,8 @@ def run_window(resolve, ui, dispatcher):
     if not is_hosted() or token():
         load_shoots()
     else:
-        status("Sign in with the email you were invited with: press Email me a code, then enter the code.")
+        status("Signed in to Creative Companion already? Make a code there (Settings > Export from > Connect), "
+               "put it in Code and press Sign in. Otherwise enter your email and press Email me a code.")
     window.Show()
     dispatcher.RunLoop()
     window.Hide()

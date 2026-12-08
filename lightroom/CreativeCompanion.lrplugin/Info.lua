@@ -25,5 +25,5 @@ return {
     { title = "Start Creative Companion session…", file = "StartSession.lua" },
     { title = "Stop Creative Companion session", file = "StopSession.lua" },
   },
-  VERSION = { major = 1, minor = 0, revision = 0, build = 1 },
+  VERSION = { major = 1, minor = 1, revision = 0, build = 1 },
 }
