@@ -231,6 +231,13 @@ screen and shows the stop as a tip that stays until you press Next. Every
 page in the app has a stop. To point the tour at something new, give it a
 `data-guide="..."` name and add a stop; a new page also needs a stop.
 
+Phones get their own tour: `tourFor("phone")` or `tourFor("computer")`
+picks the stops (a stop with `only` is in one tour), and a spot's
+`phoneText` is what he says on the phone tour. The phone tour starts at the
+bottom bar instead of the top tabs and talks about the camera roll, the mic
+square and the share menu. Which tour you get follows the layout (the
+phone's bottom bar below 761 px).
+
 The first half of the tour is one sample shoot, start to finish. On New
 shoot he shows how adding photos looks (`components/companion/uploadDemo.ts`,
 drawn in the app rather than a video), the sample photos land, he fills in

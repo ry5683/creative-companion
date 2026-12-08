@@ -25,7 +25,7 @@ export type TourSpot = {
   at?: string;
   title: string;
   text: string;
-  /** What he says instead on a phone, when that's different (posting works differently there). */
+  /** What he says instead on the phone tour, when a phone works differently (the bottom bar, the photo picker, the share menu). */
   phoneText?: string;
 };
 
@@ -38,9 +38,14 @@ export type TourSpot = {
  */
 export type TourAct = "upload" | "name" | "make" | "note" | "post";
 
+/** Which tour: phones (the bottom bar layout) get their own, with their own stops and words. */
+export type TourDevice = "phone" | "computer";
+
 export type TourStop = {
   id: string;
   page: TourPage;
+  /** Only in one tour (left out: in both). */
+  only?: TourDevice;
   /**
    * What to point at, best first: the first one on the page wins. When none
    * of them shows up (a menu item that's switched off, say), the stop is skipped.
@@ -81,6 +86,8 @@ const MENU_STOPS: TourStop[] = [
         at: guide("menu-sessions"),
         title: "Lightroom and Resolve",
         text: "Edit your photos in Lightroom Classic or DaVinci Resolve? These dots light up while that app is linked to me. A lit dot means a shoot is on its way to your Home page.",
+        phoneText:
+          "Edit your photos in Lightroom Classic or DaVinci Resolve on your computer? These dots light up while that app is linked to me, and the shoots you send from there show up here on your phone too.",
       },
     ],
   },
@@ -119,6 +126,7 @@ const MENU_STOPS: TourStop[] = [
         text: DIRECT_POSTING
           ? "See which posts go out on which day, and which ones already went out."
           : "See the posts you've planned, day by day. I'll remind you when each one is due.",
+        phoneText: "See the posts you've planned, day by day. Calendar is also right in your bottom bar, so you're always one tap away.",
       },
     ],
   },
@@ -190,11 +198,24 @@ export const TOUR: TourStop[] = [
   {
     id: "nav",
     page: "/",
+    only: "computer",
     spots: [
       {
         at: guide("nav-home"),
         title: "Your two main places",
         text: "Home shows the shoots that are waiting for you. Approved holds every post you've said yes to. These two buttons are always on screen.",
+      },
+    ],
+  },
+  {
+    id: "phone-bar",
+    page: "/",
+    only: "phone",
+    spots: [
+      {
+        at: guide("phone-bar"),
+        title: "Your bar at the bottom",
+        text: "This bar stays at the bottom of every screen. Home shows the shoots waiting for you, and Approved holds every post you've said yes to. The square in the middle is me: tap me and just talk. Type lets you type to me instead, and Calendar shows the posts you've planned.",
       },
     ],
   },
@@ -205,7 +226,9 @@ export const TOUR: TourStop[] = [
       {
         at: guide("new-shoot"),
         title: "Every post starts with a shoot",
-        text: "A shoot is just a set of photos from one day of work. If you edit in Lightroom Classic or DaVinci Resolve, your shoots show up here by themselves. Otherwise, tap New shoot and add photos from your computer or phone. Let's do that now.",
+        text: "A shoot is just a set of photos and videos from one day of work. If you edit in Lightroom Classic or DaVinci Resolve, your shoots show up here by themselves. Otherwise, click New shoot and add photos and videos from your computer. Let's do that now.",
+        phoneText:
+          "A shoot is just a set of photos and videos from one day of work. Tap New shoot and pick them right from your phone. (Edit in Lightroom Classic or DaVinci Resolve on your computer? Those shoots show up here by themselves.) Let's make one now.",
       },
     ],
   },
@@ -217,7 +240,22 @@ export const TOUR: TourStop[] = [
       {
         at: `${guide("new-photos")} button[data-file-picker]`,
         title: "Step 1: add your photos",
-        text: "This box is where photos go. On a computer, drag them in from a folder. On a phone, tap the box and pick them from your photos. Watch me add four sample photos once you've read this. For your own shoots, 5 to 10 photos work best.",
+        text: "This box is where your photos go. Drag them in from a folder on your computer, or click the box to pick them. Watch me add four sample photos once you've read this. For your own shoots, 5 to 10 photos work best.",
+        phoneText:
+          "This box is where your photos go. Tap the box and pick photos from your camera roll. Watch me add four sample photos once you've read this. For your own shoots, 5 to 10 photos work best.",
+      },
+    ],
+  },
+  {
+    id: "new-videos",
+    page: "/new",
+    spots: [
+      {
+        at: guide("add-videos"),
+        title: "Videos work too",
+        text: "Got video from the shoot? Click Add videos, or drag the clips into the box with your photos. I'll write about your clips too, and they can go into your Instagram posts and your TikTok. Our sample is just photos, so on we go.",
+        phoneText:
+          "Shot some video on your phone? Tap Add videos and pick the clips from your camera roll. I'll write about your clips too, and they can go into your Instagram posts and your TikTok. Our sample is just photos, so on we go.",
       },
     ],
   },
@@ -316,7 +354,9 @@ export const TOUR: TourStop[] = [
       {
         at: guide("voice"),
         title: "Change anything, just by asking",
-        text: "Rather talk than tap? Tap the mic down here and tell me what you want, like \"approve this one\", \"make the first line shorter\" or \"take me to my calendar\". You can type here too.",
+        text: "Rather talk than click? Click the mic down here and tell me what you want, like \"approve this one\", \"make the first line shorter\" or \"take me to my calendar\". You can type here too.",
+        phoneText:
+          "Rather talk than tap? Tap me, the square in the middle of your bottom bar, and tell me what you want, like \"approve this one\", \"make the first line shorter\" or \"take me to my calendar\". Tap Type, right next to me, to type instead.",
       },
     ],
   },
@@ -338,7 +378,9 @@ export const TOUR: TourStop[] = [
       {
         at: guide("feedback"),
         title: "Tell us what you think",
-        text: "See the Feedback button, the little speech bubble up at the top? Tap Feedback any time to tell us what's confusing, what's broken, or what you wish I could do. Every note goes straight to the person who builds this app and gets read, and your notes are how the app gets better for you. Even one line helps!",
+        phoneText:
+          "See the little speech bubble up at the top? That's Feedback. Tap the bubble any time to tell us what's confusing, what's broken, or what you wish I could do. Every note goes straight to the person who builds this app and gets read, and your notes are how the app gets better for you. Even one line helps!",
+        text: "See Feedback, up at the top? Click Feedback any time to tell us what's confusing, what's broken, or what you wish I could do. Every note goes straight to the person who builds this app and gets read, and your notes are how the app gets better for you. Even one line helps!",
       },
     ],
   },
@@ -416,6 +458,11 @@ export const TOUR: TourStop[] = [
     ],
   },
 ];
+
+/** The tour for phones or for computers: the stops for that one, in order. */
+export function tourFor(device: TourDevice): TourStop[] {
+  return TOUR.filter((stop) => !stop.only || stop.only === device);
+}
 
 /** What each page is called, for the line he says before he takes you there. */
 const PLACE_NAMES: Record<string, string> = {

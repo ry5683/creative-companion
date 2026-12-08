@@ -813,6 +813,7 @@ export function VoiceBar({
       <form
         onSubmit={submit}
         data-open={open ? "" : undefined}
+        data-guide="phone-bar"
         className="cc-bar relative flex min-h-14 items-center gap-1.5 px-2 py-1.5"
       >
         {listening && (
@@ -947,7 +948,7 @@ export function VoiceBar({
           (Always on used to sit here; it's hidden until it's ready.)
         */}
         {!open && !talking && (
-          <button type="button" onClick={startTyping} aria-label="Type instead" className="cc-tab cc-tab-btn">
+          <button type="button" onClick={startTyping} aria-label="Type instead" className="cc-tab cc-tab-btn" data-guide="type-tab">
             <KeyboardIcon className="h-[22px] w-[22px]" />
             <span className="cc-tab-name">Type</span>
           </button>
