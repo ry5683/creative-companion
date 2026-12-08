@@ -301,7 +301,18 @@ times `--ts`" (the `fs-N` classes, like `fs-13`, and the font sizes in
 `globals.css`), so write new text sizes that way, never as `text-[13px]`.
 Ask `reduceMotion()` (not the browser) before animating: it also honors the
 Less motion setting. `ReadAloud.tsx` speaks his bubbles, tips and the tour
-when Read aloud is on.
+when Read aloud is on. The settings that change how the page is drawn (More
+contrast, Color-blind safe, Easier to read font, Roomier spacing, Bigger
+buttons, Bold focus) are attributes on `<html>` (`PAINTED` in access.ts,
+styled near the top of `globals.css`), so new screens get them for free as
+long as they use the color tokens. Ask `singleKeys()` before adding a
+one-letter shortcut and `videosPlayThemselves()` before starting a video.
+
+Settings is split into side-by-side sections (You, Companion, Look,
+Accessibility, Connections, App) by `src/components/SideSections.tsx`:
+tabs, arrow keys and swipes all move between them, and the address keeps
+the one showing (`/settings#accessibility`). The guided tour taps a
+section's tab open when the spot it wants is in another section.
 
 Someone new is sent to the setup (`/setup`, `src/components/SetupFlow.tsx`)
 before the tour; `src/lib/setup.ts` remembers it was done or skipped.

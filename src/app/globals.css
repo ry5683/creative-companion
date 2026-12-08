@@ -78,6 +78,91 @@ html[data-motion="less"] *::after {
   scroll-behavior: auto !important;
 }
 
+/*
+ * The other Accessibility settings (lib/access.ts PAINTED): each is an
+ * attribute on <html>. Colors are mixed from --ink and --ground, so they
+ * work in light, dark, every editor look and every personal color, and
+ * they are !important because the look's colors are set inline on <html>.
+ */
+
+/* More contrast: gray text and edges darken, see-through glass and film grain go. Also when the device asks for it. */
+html[data-contrast="more"] {
+  --ink-muted: color-mix(in srgb, var(--ink) 84%, var(--ground)) !important;
+  --line: color-mix(in srgb, var(--ink) 42%, var(--ground)) !important;
+  --line-strong: color-mix(in srgb, var(--ink) 60%, var(--ground)) !important;
+  --field-edge: var(--ink) !important;
+  --color-stone-400: color-mix(in srgb, var(--ink) 70%, var(--ground)) !important;
+  --color-stone-500: color-mix(in srgb, var(--ink) 84%, var(--ground)) !important;
+  --color-stone-600: color-mix(in srgb, var(--ink) 84%, var(--ground)) !important;
+  --grain-opacity: 0 !important;
+}
+@media (prefers-contrast: more) {
+  html:not([data-contrast]) {
+    --ink-muted: color-mix(in srgb, var(--ink) 84%, var(--ground)) !important;
+    --line: color-mix(in srgb, var(--ink) 42%, var(--ground)) !important;
+    --line-strong: color-mix(in srgb, var(--ink) 60%, var(--ground)) !important;
+    --field-edge: var(--ink) !important;
+    --color-stone-500: color-mix(in srgb, var(--ink) 84%, var(--ground)) !important;
+    --color-stone-600: color-mix(in srgb, var(--ink) 84%, var(--ground)) !important;
+    --grain-opacity: 0 !important;
+  }
+}
+html[data-contrast="more"] *,
+html[data-contrast="more"] *::before,
+html[data-contrast="more"] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Color-blind safe: status colors become blue (good) and orange (needs you), told apart by every kind of color vision. */
+html[data-colors="safe"] {
+  --signal-ok: #0b6aa8 !important;
+  --signal-miss: #b85000 !important;
+  --color-emerald-500: #0b6aa8 !important;
+  --color-emerald-700: #0a5a8f !important;
+  --color-emerald-800: #084a75 !important;
+}
+html.dark[data-colors="safe"] {
+  --signal-ok: #5ab4ea !important;
+  --signal-miss: #f0a000 !important;
+}
+
+/* Easier to read: Atkinson Hyperlegible Next everywhere, headings too. */
+html[data-font="easy"] {
+  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Roomier text: a little more space between letters, words and lines (the app also holds up at WCAG 1.4.12's larger amounts). */
+html[data-spacing="roomy"] body {
+  letter-spacing: 0.035em;
+  word-spacing: 0.12em;
+}
+html[data-spacing="roomy"] :where(p, li, label, dd, blockquote, textarea) {
+  line-height: 1.6;
+}
+
+/* Bigger buttons: everything you press or type in is at least 44px each way (WCAG 2.5.5). */
+html[data-targets="big"] :where(button, select, summary, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], a.cc-tab, a.cc-nav):not(.cc-lively-hit, [data-small-ok]) {
+  min-height: 44px;
+  min-width: 44px;
+}
+html[data-targets="big"] :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea) {
+  min-height: 44px;
+}
+html[data-targets="big"] :where(input[type="checkbox"], input[type="radio"]) {
+  width: 24px;
+  height: 24px;
+}
+
+/* Bold focus: a thick ring in the text color with a gap of the page color, easy to follow on any background. */
+html[data-focus="bold"] :focus-visible {
+  outline: 3px solid var(--ink) !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 3px var(--ground) !important;
+}
+
 :root {
   color-scheme: light;
 
@@ -4671,4 +4756,65 @@ html:active-view-transition-type(cc-load)::view-transition-old(site-header) {
 }
 html:active-view-transition-type(cc-load)::view-transition-new(site-header) {
   animation: none;
+}
+
+/*
+ * Sections side by side (SideSections.tsx, used by Settings): a row of tabs
+ * that stays under the top bar, then a strip of sections you swipe or tab
+ * between. The strip scrolls sideways only, snapping one section at a time;
+ * its height is set in JS to the section showing.
+ */
+.cc-sections-tabs {
+  scrollbar-width: none;
+  padding: 3px;
+}
+.cc-sections-tabs::-webkit-scrollbar {
+  display: none;
+}
+.cc-section-tab {
+  flex: none;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: calc(14.5px * var(--ts, 1));
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cc-section-tab:hover {
+  color: var(--ink);
+  border-color: var(--line);
+}
+.cc-section-tab[aria-selected="true"] {
+  background: var(--ink);
+  color: var(--ground);
+}
+.cc-section-tab:focus-visible {
+  outline: 2px solid var(--peri);
+  outline-offset: 2px;
+}
+.cc-sections-track {
+  display: flex;
+  align-items: flex-start;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* Room for card shadows and focus rings, which the strip would otherwise clip. */
+  margin-inline: -12px;
+}
+.cc-sections-track::-webkit-scrollbar {
+  display: none;
+}
+.cc-section-panel {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  padding: 8px 12px 32px;
 }

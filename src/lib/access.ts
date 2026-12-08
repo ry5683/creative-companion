@@ -14,6 +14,21 @@ import { prefsTouched } from "./prefsSync";
  *   slides, no flights, no loops. "auto" follows the device's own setting.
  * - bubbles: how long his bubbles stay up: normal, twice as long, or three
  *   times as long, for people who read slowly.
+ * - contrast: "more" darkens gray text and edges and takes away see-through
+ *   glass and film grain. "auto" still does that when the device asks for
+ *   more contrast (globals.css follows prefers-contrast).
+ * - colors: "safe" swaps the green/orange/red status colors for blue and
+ *   orange, which people with any kind of color blindness can tell apart.
+ * - font: "easy" sets all text in Atkinson Hyperlegible, a font made to keep
+ *   look-alike letters (I l 1, O 0, b d) apart, for low vision and dyslexia.
+ * - spacing: "roomy" spreads letters, words and lines out a little.
+ * - targets: "big" makes every button, tab and field at least 44px each way,
+ *   for shaky hands, big fingers or a hard-to-aim pointer.
+ * - focus: "bold" draws a thick, high-contrast ring around whatever the
+ *   keyboard is on, so it's easy to follow.
+ * - videos: "tap" keeps videos and the TikTok preview still until you press play.
+ * - keys: false turns off the one-letter review shortcuts (A, C, S, P, X),
+ *   which speech input and stray key presses can set off by accident.
  *
  * Kept in this browser (localStorage cc-access) and in your account, so
  * every device you sign in on has them. The theme script (lib/theme.ts)
@@ -26,6 +41,14 @@ export interface Access {
   readAloud: boolean;
   motion: "auto" | "less";
   bubbles: "normal" | "longer" | "longest";
+  contrast: "auto" | "more";
+  colors: "usual" | "safe";
+  font: "usual" | "easy";
+  spacing: "usual" | "roomy";
+  targets: "usual" | "big";
+  focus: "usual" | "bold";
+  videos: "auto" | "tap";
+  keys: boolean;
 }
 
 export const ACCESS_KEY = "cc-access";
@@ -34,7 +57,34 @@ export const ACCESS_EVENT = "cc-access";
 
 export const TEXT_MIN = 0.85;
 export const TEXT_MAX = 1.5;
-export const DEFAULT_ACCESS: Access = { textSize: 1, readAloud: false, motion: "auto", bubbles: "normal" };
+export const DEFAULT_ACCESS: Access = {
+  textSize: 1,
+  readAloud: false,
+  motion: "auto",
+  bubbles: "normal",
+  contrast: "auto",
+  colors: "usual",
+  font: "usual",
+  spacing: "usual",
+  targets: "usual",
+  focus: "usual",
+  videos: "auto",
+  keys: true,
+};
+
+/**
+ * The settings that change how the page is drawn, each as an attribute on
+ * <html> (data-contrast="more", data-font="easy", ...) that globals.css
+ * styles. Each is on only for the value given here.
+ */
+export const PAINTED = {
+  contrast: "more",
+  colors: "safe",
+  font: "easy",
+  spacing: "roomy",
+  targets: "big",
+  focus: "bold",
+} as const satisfies Partial<Record<keyof Access, string>>;
 
 /** How much longer his bubbles stay up. */
 export const BUBBLE_SCALE: Record<Access["bubbles"], number> = { normal: 1, longer: 2, longest: 3 };
@@ -48,6 +98,14 @@ export function cleanAccess(raw: unknown): Access {
     readAloud: r.readAloud === true,
     motion: r.motion === "less" ? "less" : "auto",
     bubbles: r.bubbles === "longer" || r.bubbles === "longest" ? r.bubbles : "normal",
+    contrast: r.contrast === "more" ? "more" : "auto",
+    colors: r.colors === "safe" ? "safe" : "usual",
+    font: r.font === "easy" ? "easy" : "usual",
+    spacing: r.spacing === "roomy" ? "roomy" : "usual",
+    targets: r.targets === "big" ? "big" : "usual",
+    focus: r.focus === "bold" ? "bold" : "usual",
+    videos: r.videos === "tap" ? "tap" : "auto",
+    keys: r.keys !== false,
   };
 }
 
@@ -73,7 +131,7 @@ export function readAccess(): Access {
   return cached;
 }
 
-/** Puts them on the page: the text size and the motion setting, on <html>. */
+/** Puts them on the page: the text size, the motion setting and the PAINTED ones, on <html>. */
 export function paintAccess(a: Access = readAccess()): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
@@ -81,6 +139,10 @@ export function paintAccess(a: Access = readAccess()): void {
   else root.style.setProperty("--ts", String(a.textSize));
   if (a.motion === "less") root.setAttribute("data-motion", "less");
   else root.removeAttribute("data-motion");
+  for (const [key, on] of Object.entries(PAINTED) as [keyof typeof PAINTED, string][]) {
+    if (a[key] === on) root.setAttribute(`data-${key}`, on);
+    else root.removeAttribute(`data-${key}`);
+  }
 }
 
 /** Changes some of them, shows the change at once, and keeps it (here and in the account). */
@@ -118,8 +180,21 @@ export function bubbleMs(ms: number): number {
   return ms * BUBBLE_SCALE[readAccess().bubbles];
 }
 
+/** Whether he should answer the one-letter review keys (A, C, S, P, X). */
+export function singleKeys(): boolean {
+  if (typeof window === "undefined") return true;
+  return readAccess().keys;
+}
+
+/** Whether videos may start by themselves (the Videos setting, and Less motion). */
+export function videosPlayThemselves(): boolean {
+  if (typeof window === "undefined") return true;
+  return readAccess().videos === "auto" && !reduceMotion();
+}
+
 /**
  * For the theme script, which runs before anything loads: puts the text
- * size and Less motion on <html> straight from localStorage.
+ * size, Less motion and the PAINTED settings on <html> straight from
+ * localStorage, so the page never flashes the usual look first.
  */
-export const ACCESS_SCRIPT = `try{var a=JSON.parse(localStorage.getItem("${ACCESS_KEY}")||"null");if(a){var s=+a.textSize;if(s>=${TEXT_MIN}&&s<=${TEXT_MAX}&&s!==1)r.style.setProperty("--ts",String(s));if(a.motion==="less")r.setAttribute("data-motion","less")}}catch(e){}`;
+export const ACCESS_SCRIPT = `try{var a=JSON.parse(localStorage.getItem("${ACCESS_KEY}")||"null");if(a){var s=+a.textSize;if(s>=${TEXT_MIN}&&s<=${TEXT_MAX}&&s!==1)r.style.setProperty("--ts",String(s));if(a.motion==="less")r.setAttribute("data-motion","less");var P=${JSON.stringify(PAINTED)};for(var k in P)if(a[k]===P[k])r.setAttribute("data-"+k,P[k])}}catch(e){}`;

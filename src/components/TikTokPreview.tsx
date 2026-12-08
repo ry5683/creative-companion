@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { beatStarts, cameraAt } from "@/lib/beats";
 import type { ReelShot } from "@/lib/types";
 import { VideoNotice, usePlayableVideo, type PreviewMediaMeta } from "./PlayableVideo";
-import { reduceMotion } from "@/lib/access";
+import { reduceMotion, videosPlayThemselves } from "@/lib/access";
 
 /** A jump asked for by the script: to `at` seconds; a new `key` each time. */
 export type TikTokJump = { at: number; key: number };
@@ -48,7 +48,7 @@ export function TikTokPreview({
   const total = shots.reduce((sum, s) => sum + s.seconds, 0) || 1;
   const [beat, setBeat] = useState(0);
   // Reduced motion: it starts paused. (Only shown once the shoot has loaded in the browser.)
-  const [playing, setPlaying] = useState(() => typeof window === "undefined" || !reduceMotion());
+  const [playing, setPlaying] = useState(() => typeof window === "undefined" || videosPlayThemselves());
   const [held, setHeld] = useState(false);
   /** Videos start muted so browser autoplay works smoothly; the Sound button unmutes them. */
   const [muted, setMuted] = useState(true);

@@ -9,7 +9,7 @@ import { companionName, useLook } from "@/lib/look";
 import { companionReact, companionSay, prefersReducedMotion, useShownMode } from "@/lib/companion/store";
 import { findSpot as spotOf, setTips, showTip, type Tip, type TipAction } from "@/lib/companion/tips";
 import { TAP_PRESS_S, TAP_S, companionTap, onCompanionTap, tapReach, tapSquash, tapVector } from "@/lib/companion/tap";
-import { TOUR_MENU_EVENT, tourFor, type TourDevice, type TourPage, type TourStop, goLine, inMenuLine, menuFirstLine, pathOf, placeName, placeGuide, scrollFor, type TourAct, type TourSpot } from "@/lib/companion/tour";
+import { TOUR_MENU_EVENT, tourFor, type TourDevice, type TourPage, type TourStop, goLine, inMenuLine, menuFirstLine, pathOf, sectionLine, placeName, placeGuide, scrollFor, type TourAct, type TourSpot } from "@/lib/companion/tour";
 import { useHosted } from "@/lib/useHosted";
 import { SAMPLE_KEY, SAMPLE_MADE_EVENT, readingMs, sampleStep } from "@/lib/companion/tourSample";
 import { CompanionMark } from "./icons";
@@ -574,6 +574,19 @@ function Tour() {
         const found = await until(() => findSpot(stop.spots), 5000);
         if (run.current !== mine) return;
         if (!found) continue;
+        // The spot is in a section of the page that isn't showing (Settings' side-by-side sections): he taps its tab first.
+        const panel = found.el?.closest<HTMLElement>("[data-section-panel]");
+        if (panel?.inert) {
+          const tab = document.getElementById(panel.getAttribute("aria-labelledby") ?? "");
+          if (tab && onScreen(tab)) {
+            if (!(await showTap(tab, sectionLine(tab.textContent?.trim() || "this part"), mine))) return;
+            if (!(await press(tab, mine, () => tab.click()))) return;
+            await until(() => (panel.inert ? null : true), 2500);
+            // The section slides in sideways: let it land before he points.
+            await wait(prefersReducedMotion() ? 50 : 500);
+            if (run.current !== mine) return;
+          }
+        }
         // Something in the top or bottom bar is always on screen: no scrolling for it.
         if (found.el && !found.el.closest("[data-top-bar], [data-voice-dock]")) {
           // Twice at most: something may open above it while it scrolls (a card he noticed), moving it.
@@ -611,7 +624,7 @@ function Tour() {
       }
       if (run.current === mine) finish();
     },
-    [finish, router, tapThrough, openMenu, act, announce, rewind],
+    [finish, router, tapThrough, openMenu, act, announce, rewind, showTap, press],
   );
 
   /**

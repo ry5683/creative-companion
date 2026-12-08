@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCESS_SCRIPT, BUBBLE_SCALE, cleanAccess, DEFAULT_ACCESS, TEXT_MAX, TEXT_MIN } from "@/lib/access";
+import { ACCESS_SCRIPT, BUBBLE_SCALE, cleanAccess, DEFAULT_ACCESS, PAINTED, TEXT_MAX, TEXT_MIN } from "@/lib/access";
 import { speakable } from "@/components/companion/ReadAloud";
 import { PREF_KEYS as SERVER_KEYS } from "@/lib/prefs";
 import { PREF_KEYS as BROWSER_KEYS } from "@/lib/prefsSync";
@@ -22,6 +22,23 @@ describe("accessibility settings", () => {
     expect(cleanAccess({ readAloud: "yes", motion: "none", bubbles: "forever" })).toEqual(DEFAULT_ACCESS);
     expect(cleanAccess({ readAloud: true, motion: "less", bubbles: "longest" })).toMatchObject({ readAloud: true, motion: "less", bubbles: "longest" });
     expect(BUBBLE_SCALE.longest).toBe(3);
+  });
+
+  it("take the newer choices only as they exist, and keep the one-letter keys on unless turned off", () => {
+    const junk = { contrast: "max", colors: "rainbow", font: "comic", spacing: 3, targets: "huge", focus: true, videos: "never", keys: "no" };
+    expect(cleanAccess(junk)).toEqual(DEFAULT_ACCESS);
+    expect(cleanAccess({ keys: false }).keys).toBe(false);
+    const all = { contrast: "more", colors: "safe", font: "easy", spacing: "roomy", targets: "big", focus: "bold", videos: "tap" };
+    expect(cleanAccess(all)).toMatchObject(all);
+  });
+
+  it("paint every drawn setting on the page before it shows, from the theme script", () => {
+    const html = { attrs: {} as Record<string, string>, style: {} as Record<string, string> };
+    const r = { setAttribute: (k: string, v: string) => (html.attrs[k] = v), style: { setProperty: (k: string, v: string) => (html.style[k] = v) } };
+    const localStorage = { getItem: () => JSON.stringify({ ...PAINTED, textSize: 1.2 }) };
+    new Function("r", "localStorage", ACCESS_SCRIPT)(r, localStorage);
+    for (const [key, value] of Object.entries(PAINTED)) expect(html.attrs[`data-${key}`]).toBe(value);
+    expect(html.style["--ts"]).toBe("1.2");
   });
 
   it("are synced with the account like the other settings", () => {

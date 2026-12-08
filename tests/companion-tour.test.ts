@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TOUR, goLine, quoted, tourFor, inMenuLine, menuFirstLine, pathOf, placeGuide, scrollFor } from "../src/lib/companion/tour";
+import { TOUR, goLine, quoted, tourFor, inMenuLine, menuFirstLine, pathOf, placeGuide, scrollFor, sectionLine } from "../src/lib/companion/tour";
 import { readingMs } from "../src/lib/companion/tourSample";
 
 describe("the guided tour's script", () => {
@@ -73,6 +73,9 @@ describe("the guided tour's script", () => {
     expect(goLine("/calendar")).toBe("Now I'll take you to \u201cCalendar\u201d.");
     expect(menuFirstLine("/learning")).toMatch(/^Now I'll take you to \u201cTeach me\u201d\. \u201cTeach me\u201d is in your account menu/);
     expect(inMenuLine("/settings", "Settings")).toContain("Settings");
+    // Opening a part of Settings is said first too, with the part's name in quotes and no bare "it".
+    expect(sectionLine("Accessibility")).toContain(quoted("Accessibility"));
+    expect(sectionLine("Accessibility")).not.toMatch(/\bit\b/i);
     // Write says where it leads, too.
     expect(TOUR.find((stop) => stop.id === "new-write")?.tap?.line).toMatch(/take you to the sample shoot's page/);
   });
