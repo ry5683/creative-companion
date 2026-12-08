@@ -106,7 +106,7 @@ function TeachDialog({ open, onClose, creatorId, onTaught }: { open: boolean; on
   return (
     <OnPage>
     <div
-      className={`fixed inset-0 z-40 flex items-end justify-center p-4 sm:items-center ${leaving ? "pointer-events-none" : ""}`}
+      className={`fixed inset-0 bottom-[var(--cc-below-screen)] z-40 flex items-end justify-center p-4 sm:items-center ${leaving ? "pointer-events-none" : ""}`}
       style={visible}
       role={leaving ? undefined : "dialog"}
       aria-modal={leaving ? undefined : true}

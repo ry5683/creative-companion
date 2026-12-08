@@ -101,7 +101,7 @@ export function IdleSignOut() {
 
   if (!warning.mounted) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center p-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[var(--cc-below-screen)] z-40 flex justify-center p-4">
       <div
         role="alertdialog"
         aria-labelledby="idle-title"

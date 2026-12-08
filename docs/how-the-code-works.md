@@ -400,6 +400,13 @@ the code differ from what the screen says. This table maps them.
   then just makes the change. `src/components/SetupFlow.tsx` is a short
   example of all of this.
 - `@/` in an import means `src/`.
+- **Pinning something to the bottom of the screen** (a bar, a sheet, a
+  toast): use `bottom: var(--cc-below-screen)` (Tailwind
+  `bottom-[var(--cc-below-screen)]`), never `bottom: 0`. In the installed
+  iPhone app, iOS can lay the page out taller than the screen, and
+  `bottom: 0` then lands under the glass where nobody can tap it.
+  `globals.css` and `src/lib/screenBottom.ts` explain how it's measured;
+  `tests/bar-on-screen.test.ts` fails if a new one uses `bottom: 0`.
 - Errors that are safe to show the person are thrown as `AppError`
   (`src/lib/errors.ts`). Anything else is logged and shown as a generic
   error.

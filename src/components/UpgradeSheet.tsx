@@ -104,7 +104,7 @@ export function UpgradeSheet() {
 
   return (
     <div
-      className={`fixed inset-0 z-[56] flex items-end justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] sm:items-center ${leaving ? "pointer-events-none" : ""}`}
+      className={`fixed inset-0 bottom-[var(--cc-below-screen)] z-[56] flex items-end justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] sm:items-center ${leaving ? "pointer-events-none" : ""}`}
       role={leaving ? undefined : "dialog"}
       aria-modal={leaving ? undefined : true}
       aria-labelledby="upgrade-title"
