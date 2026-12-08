@@ -1,5 +1,9 @@
 import { spawn } from "node:child_process";
-import { accessSync, chmodSync, constants, copyFileSync, existsSync } from "node:fs";
+import { accessSync, chmodSync, constants, copyFileSync, createWriteStream, existsSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import os from "node:os";
 import path from "node:path";
 
@@ -140,4 +144,29 @@ export function parseVideoFacts(text: string): VideoFacts {
 /** Describes a video file or link. */
 export async function probeVideo(input: string): Promise<VideoFacts> {
   return parseVideoFacts(await runFfmpeg(["-i", input], 30_000, true));
+}
+
+/**
+ * Puts an original where ffmpeg can read it: a file in `dir`.
+ *
+ * Never hand ffmpeg a link. The bundled build is statically linked, and
+ * a static glibc can't look up host names: on Vercel it crashed on the
+ * storage link, so no video was ever converted. Node downloads it instead,
+ * straight to disk (Vercel's temp folder holds 500 MB).
+ */
+export async function originalOnDisk(
+  original: { link: string } | { bytes: Buffer },
+  name: string,
+  dir: string,
+): Promise<string> {
+  const extension = path.extname(name).replace(/[^.a-z0-9]/gi, "").slice(0, 8) || ".mov";
+  const file = path.join(dir, `input${extension}`);
+  if ("bytes" in original) {
+    await writeFile(file, original.bytes);
+    return file;
+  }
+  const response = await fetch(original.link);
+  if (!response.ok || !response.body) throw new Error(`The original couldn't be downloaded (${response.status}).`);
+  await pipeline(Readable.fromWeb(response.body as WebReadableStream<Uint8Array>), createWriteStream(file));
+  return file;
 }

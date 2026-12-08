@@ -20,12 +20,12 @@ import type { TranscriptionInput, TranscriptionProvider, TranscriptionResult } f
 const SEARCH = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"];
 
 function findBinary(names: string[], override?: string): string | null {
-  if (override) return existsSync(override) ? override : null;
+  if (override) return existsSync(/* turbopackIgnore: true */ override) ? override : null;
   const dirs = [...(process.env.PATH ?? "").split(path.delimiter), ...SEARCH].filter(Boolean);
   for (const dir of dirs) {
     for (const name of names) {
       const candidate = path.join(dir, name);
-      if (existsSync(candidate)) return candidate;
+      if (existsSync(/* turbopackIgnore: true */ candidate)) return candidate;
     }
   }
   return null;
@@ -44,7 +44,7 @@ export function whisperMissing(): string | null {
   const paths = whisperPaths();
   if (!paths.whisper) return "whisper.cpp is not installed";
   if (!paths.ffmpeg) return "ffmpeg is not installed";
-  if (!existsSync(paths.model)) return "the Whisper model has not been downloaded";
+  if (!existsSync(/* turbopackIgnore: true */ paths.model)) return "the Whisper model has not been downloaded";
   return null;
 }
 

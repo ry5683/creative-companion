@@ -61,7 +61,21 @@ export type PlayableCopy =
   /** The copy is stored beside the original. */
   | { bytes: number; madeAt: string }
   /** No copy could be made (too long to convert in time, or ffmpeg couldn't read it), so it isn't tried again for this original. */
-  | { failed: "too-long" | "unreadable"; madeAt: string };
+  | { failed: "too-long" | "unreadable"; madeAt: string; converter?: number };
+
+/**
+ * Bumped when the converter itself is fixed. A failure recorded by an older
+ * converter isn't trusted: the copy is tried again. (Version 2: the original
+ * is downloaded before ffmpeg runs; version 1 crashed on Vercel for every
+ * video and marked them all "unreadable".)
+ */
+export const PLAYABLE_CONVERTER = 2;
+
+/** The recorded failure, if it still holds for the current converter. */
+export function playableFailure(playable: PlayableCopy | undefined): "too-long" | "unreadable" | undefined {
+  if (!playable || !("failed" in playable)) return undefined;
+  return playable.converter === PLAYABLE_CONVERTER ? playable.failed : undefined;
+}
 
 export interface Photo {
   id: string;

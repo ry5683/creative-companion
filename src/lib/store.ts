@@ -2,7 +2,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { badRequest, notFound } from "./errors";
 import { getStorage } from "./storage";
-import type { Photo, Project, ProjectSummary } from "./types";
+import { PLAYABLE_CONVERTER, type Photo, type Project, type ProjectSummary } from "./types";
 import { checkDeclaredSize, MAX_ORIGINAL_BYTES, ORIGINAL_TYPES, originalType } from "./uploads";
 import type { UploadTarget } from "./storage";
 import { activeSession } from "./sessionView";
@@ -471,7 +471,7 @@ export async function savePlayable(
     current = !!photo?.original && photo.original.mimeType === madeFrom.mimeType && photo.original.bytes === madeFrom.bytes;
     if (!photo || !current) return;
     const madeAt = new Date().toISOString();
-    photo.playable = "bytes" in result ? { bytes: result.bytes.byteLength, madeAt } : { failed: result.failed, madeAt };
+    photo.playable = "bytes" in result ? { bytes: result.bytes.byteLength, madeAt } : { failed: result.failed, madeAt, converter: PLAYABLE_CONVERTER };
   });
   if (!current && "bytes" in result) await getStorage().remove(key);
   return project;
