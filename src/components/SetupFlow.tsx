@@ -323,7 +323,7 @@ function Setup() {
             <Field label="Contrast" note={access.contrast === "more" ? "Gray words and edges turn darker, and nothing is see-through." : "Turns to more contrast by itself when your device asks for it."}>
               <Seg label="Contrast" value={access.contrast} onChange={(contrast) => saveAccess({ contrast })} options={[["auto", "Match device"], ["more", "More contrast"]]} />
             </Field>
-            <Field label="Buttons" note="Bigger makes every button and box easier to hit.">
+            <Field label="Buttons" note="Bigger makes every button, box and icon larger and easier to hit.">
               <Seg label="Button size" value={access.targets} onChange={(targets) => saveAccess({ targets })} options={[["usual", "Usual"], ["big", "Bigger"]]} />
             </Field>
             <Field label="Read aloud" note="I say everything I tell you out loud: my bubbles, my tips, and the tour.">
