@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { reduceMotion } from "@/lib/access";
 import { api, jsonRequest } from "@/lib/client";
 import { companionReact, companionSay } from "@/lib/companion/store";
+import { forget, warmUp, warmed } from "@/lib/warmUp";
 import { MIN_TALK_ANSWERS, MIN_TALK_CHARS, TALK_QUESTIONS } from "@/lib/talkQuestions";
 import type { TalkNotes } from "@/lib/types";
 import { Button, GrowingTextarea, inputClass } from "./ui";
@@ -27,6 +28,24 @@ import { VoiceNote } from "./VoiceNote";
 
 type Phase = "start" | "ask" | "learning" | "notes";
 
+/** What Talk to me asks the server for before it can show anything. */
+type Start = { talk: TalkNotes | null; provider: string | null };
+
+const voiceUrlFor = (creatorId: string) => `/api/creators/${encodeURIComponent(creatorId)}/voice`;
+
+/**
+ * Loads what Talk to me needs ahead of time (lib/warmUp), so a page that is
+ * about to show it (the setup's last step) can have it arrive complete.
+ */
+export function warmUpTalkToMe(creatorId = "studio"): Promise<Start> {
+  return warmUp(`talk:${creatorId}`, () =>
+    Promise.all([
+      api<{ talk: TalkNotes | null }>(voiceUrlFor(creatorId)).catch(() => ({ talk: null })),
+      api<{ transcription: string }>("/api/status").catch(() => null),
+    ]).then(([v, s]) => ({ talk: v.talk, provider: s?.transcription ?? null })),
+  );
+}
+
 export function TalkToMe({
   creatorId = "studio",
   where,
@@ -37,11 +56,13 @@ export function TalkToMe({
   /** After each answer is kept, so a page listing them can refresh. */
   onAnswered?: () => void;
 }) {
-  const voiceUrl = `/api/creators/${encodeURIComponent(creatorId)}/voice`;
-  const [loaded, setLoaded] = useState(false);
-  const [phase, setPhase] = useState<Phase>(where === "teach" ? "start" : "ask");
-  const [provider, setProvider] = useState<string | null>(null);
-  const [talk, setTalk] = useState<TalkNotes | null>(null);
+  const voiceUrl = voiceUrlFor(creatorId);
+  // Loaded ahead of time? Then it shows complete right away.
+  const [ready] = useState(() => warmed<Start>(`talk:${creatorId}`));
+  const [loaded, setLoaded] = useState(!!ready);
+  const [phase, setPhase] = useState<Phase>(ready?.talk ? "notes" : where === "teach" ? "start" : "ask");
+  const [provider, setProvider] = useState<string | null>(ready?.provider ?? null);
+  const [talk, setTalk] = useState<TalkNotes | null>(ready?.talk ?? null);
   const [at, setAt] = useState(0);
   /** Questions answered (by id) since this opened. */
   const [answered, setAnswered] = useState<string[]>([]);
@@ -49,13 +70,17 @@ export function TalkToMe({
   const [how, setHow] = useState<"said" | "typed">("typed");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(ready?.talk?.notes ?? "");
   const [saved, setSaved] = useState<"" | "saving" | "saved">("");
   const question = useRef<HTMLParagraphElement>(null);
   const moved = useRef(false);
 
-  // What's already been learned, and which transcriber is set up.
+  // Once shown, answers here change what was learned, so the next showing asks again.
+  useEffect(() => () => forget(`talk:${creatorId}`), [creatorId]);
+
+  // What's already been learned, and which transcriber is set up (unless loaded ahead).
   useEffect(() => {
+    if (ready) return;
     let live = true;
     api<{ talk: TalkNotes | null }>(voiceUrl)
       .then((v) => {
@@ -74,7 +99,7 @@ export function TalkToMe({
     return () => {
       live = false;
     };
-  }, [voiceUrl]);
+  }, [voiceUrl, ready]);
 
   // A new question takes focus (not the first), so a screen reader reads it out.
   useEffect(() => {

@@ -1016,23 +1016,24 @@ h2 {
   animation-timing-function: var(--ease-move);
 }
 /*
- * The setup's steps: they sit side by side like a strip, so Next slides the
- * old step out to the left while the next one comes in right behind it from
- * the right (Back the other way), in the same time and easing as the
- * progress bar above, so you see yourself moving along. They never overlap:
- * each moves its own full width plus a gap. A short fade at the far end
- * keeps the edges of the screen soft.
+ * The setup's steps turn like pages: Next swipes the old step off to the
+ * left, and only once it is fully gone does the next one swipe in from the
+ * right (Back the other way). Nothing of the new step shows while the old
+ * one is still on screen. The progress bar fills over the same total time,
+ * and the buttons under the step wait for the new step too (cc-step-hop).
  */
 :root {
-  --step-slide: 520ms;
+  --step-out: 260ms;
+  --step-in: 340ms;
+  --step-slide: calc(var(--step-out) + var(--step-in));
 }
 ::view-transition-old(.cc-step-next),
 ::view-transition-old(.cc-step-back) {
-  animation: var(--step-slide) var(--ease-move) both cc-step-out;
+  animation: var(--step-out) var(--ease-leave) both cc-step-out;
 }
 ::view-transition-new(.cc-step-next),
 ::view-transition-new(.cc-step-back) {
-  animation: var(--step-slide) var(--ease-move) both cc-step-in;
+  animation: var(--step-in) var(--ease-arrive) var(--step-out) both cc-step-in;
 }
 ::view-transition-old(.cc-step-next),
 ::view-transition-new(.cc-step-back) {
@@ -1042,8 +1043,9 @@ h2 {
 ::view-transition-old(.cc-step-back) {
   --cc-step: calc(100% + 48px);
 }
+/* Leaving: slides its whole width off toward its side, invisible by the end. */
 @keyframes cc-step-out {
-  70% {
+  60% {
     opacity: 1;
   }
   to {
@@ -1051,17 +1053,41 @@ h2 {
     opacity: 0;
   }
 }
+/* Arriving (after the wait): comes in from the other side. */
 @keyframes cc-step-in {
   from {
     translate: var(--cc-step);
     opacity: 0;
   }
-  30% {
+  40% {
     opacity: 1;
   }
   to {
     translate: 0;
+    opacity: 1;
   }
+}
+/* The progress bar: stays put (and keeps filling) until the old step is gone, then takes its new place. */
+::view-transition-group(.cc-step-hold) {
+  animation-duration: var(--step-out);
+  animation-timing-function: steps(1, end);
+}
+::view-transition-old(.cc-step-hold) {
+  display: none;
+}
+::view-transition-new(.cc-step-hold) {
+  animation: none;
+}
+/* The buttons: gone with the old step, back with the new one. */
+::view-transition-group(.cc-step-hop) {
+  animation-duration: var(--step-out);
+  animation-timing-function: steps(1, end);
+}
+::view-transition-old(.cc-step-hop) {
+  animation: var(--step-out) var(--ease-leave) both cc-vt-out;
+}
+::view-transition-new(.cc-step-hop) {
+  animation: var(--step-in) var(--ease-arrive) var(--step-out) both cc-vt-fade;
 }
 
 /*

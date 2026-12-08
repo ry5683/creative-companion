@@ -389,7 +389,7 @@ the code differ from what the screen says. This table maps them.
   text that a choice rewrites) gets a short, calm transition, and the old
   content is fully gone before the new one shows. Reuse what is there: the
   view-transition classes in `globals.css` (`cc-step-next`/`cc-step-back` for steps that
-  slide along like a strip, `cc-swipe-next`/`cc-swipe-back`
+  turn like pages, `cc-swipe-next`/`cc-swipe-back`
   for steps and slides, `cc-pane` for a part that swaps, `cc-glide` for
   what moves to make room, `cc-hop` for what would
   otherwise slide across new content) with React's `<ViewTransition>`, or the small
