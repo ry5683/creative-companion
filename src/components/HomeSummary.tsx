@@ -14,6 +14,8 @@ import { FORWARD } from "./PageMotion";
 import { ShootQueue, photoUrl, reviewMinutes } from "./ShootQueue";
 import { TeachVoice } from "./TeachVoice";
 import { HomeAnalytics } from "./HomeAnalytics";
+import { ShootCommands } from "./ProjectList";
+import type { ShootGroups } from "@/lib/shootGroups";
 import { buttonClass } from "./ui";
 
 /**
@@ -198,23 +200,45 @@ export function HomeSummary() {
       </section>
 
       <ShootQueue projects={projects} />
+      <ShootCommands projects={projects} />
 
       <div className="grid gap-4 min-[761px]:grid-cols-2">
         <section className="cc-card" aria-labelledby="home-week">
           <h2 id="home-week">This week</h2>
+          {/* Each number opens its own place: what you approved, the shoots waiting (or the one waiting), every shoot. */}
           <div className="cc-stats">
-            <div>
+            <Link href="/approved" transitionTypes={FORWARD} className="cc-stat-link">
               <b>{approved === null ? "–" : thisWeek}</b>
               <span>{thisWeek === 1 ? "post approved" : "posts approved"}</span>
-            </div>
-            <div>
-              <b>{projects === null ? "–" : ready.length}</b>
-              <span>{ready.length === 1 ? "shoot awaiting approval" : "shoots awaiting approval"}</span>
-            </div>
-            <div>
+            </Link>
+            {ready.length > 0 ? (
+              <Link
+                href={ready.length === 1 ? `/projects/${ready[0].id}` : "/#waiting"}
+                transitionTypes={ready.length === 1 ? FORWARD : undefined}
+                className="cc-stat-link"
+                onClick={(event) => {
+                  // The list is just above on this page: glide to it instead of jumping.
+                  if (ready.length === 1) return;
+                  const list = document.getElementById("waiting");
+                  if (!list) return;
+                  event.preventDefault();
+                  list.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+                  history.replaceState(null, "", "#waiting");
+                }}
+              >
+                <b>{ready.length}</b>
+                <span>{ready.length === 1 ? "shoot awaiting approval" : "shoots awaiting approval"}</span>
+              </Link>
+            ) : (
+              <Link href="/shoots" transitionTypes={FORWARD} className="cc-stat-link">
+                <b>{projects === null ? "–" : 0}</b>
+                <span>shoots awaiting approval</span>
+              </Link>
+            )}
+            <Link href="/shoots" transitionTypes={FORWARD} className="cc-stat-link">
               <b>{projects === null ? "–" : projects.length}</b>
               <span>{projects?.length === 1 ? "shoot in all" : "shoots in all"}</span>
-            </div>
+            </Link>
           </div>
         </section>
 
@@ -272,6 +296,8 @@ export function HomeSummary() {
           </div>
         </section>
 
+        <YourShoots projects={projects} />
+
         {DIRECT_POSTING && SHOW_ANALYTICS && <HomeAnalytics />}
       </div>
     </div>
@@ -288,4 +314,55 @@ export function statusLine(toApprove: number, inProgress: number): string {
   if (toApprove > 0) return `${toApprove} awaiting approval`;
   if (inProgress > 0) return `${inProgress} in progress`;
   return "All caught up";
+}
+
+/**
+ * Your shoots, on Home: how many, the groups you sorted them into (each
+ * opens Your shoots at that group), and the way to all of them.
+ */
+function YourShoots({ projects }: { projects: ProjectSummary[] | null }) {
+  const [groups, setGroups] = useState<ShootGroups | null>(null);
+  useEffect(() => {
+    api<ShootGroups>("/api/shoots/groups")
+      .then(setGroups)
+      .catch(() => setGroups(null));
+  }, []);
+  const ids = new Set(projects?.map((p) => p.id) ?? []);
+  const countOf = (group: string) => Object.entries(groups?.of ?? {}).filter(([shoot, g]) => g === group && ids.has(shoot)).length;
+  return (
+    <section className="cc-card" aria-labelledby="home-shoots" data-guide="home-shoots">
+      <h2 id="home-shoots">
+        Your shoots
+        <Link href="/shoots" transitionTypes={FORWARD}>
+          All
+        </Link>
+      </h2>
+      <p className="m-0">
+        {projects === null
+          ? "Loading…"
+          : projects.length === 0
+            ? "No shoots yet. Start one with New shoot."
+            : groups && groups.groups.length > 0
+              ? `${projects.length === 1 ? "1 shoot" : `${projects.length} shoots`}, sorted into your groups.`
+              : `${projects.length === 1 ? "1 shoot" : `${projects.length} shoots`}. Sort them into groups, like Weddings or Portraits.`}
+      </p>
+      {groups && groups.groups.length > 0 && (
+        <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+          {groups.groups.map((g) => (
+            <li key={g.id}>
+              <Link href={`/shoots#group-${g.id}`} transitionTypes={FORWARD} className="cc-chip-link">
+                {g.name}
+                <span className="cc-mono !text-[11px]">{countOf(g.id)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div>
+        <Link href="/shoots" transitionTypes={FORWARD} className={buttonClass("secondary")}>
+          {groups && groups.groups.length > 0 ? "Open your shoots" : "Organize your shoots"}
+        </Link>
+      </div>
+    </section>
+  );
 }

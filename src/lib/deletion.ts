@@ -3,6 +3,7 @@ import { AppError, badRequest } from "./errors";
 import { forgetProjects, getLearning, mentionedProjects } from "./learning";
 import { getStorage } from "./storage";
 import { stopReviewLinks } from "./reviewServer";
+import { forgetShootGroup } from "./shootGroups";
 import { cancelProjectPosts } from "./social/publishServer";
 import { deleteProject, getProject, listProjects } from "./store";
 
@@ -44,6 +45,8 @@ export async function deleteProjectCompletely(id: string): Promise<void> {
   // Its photos are about to go, so posts still waiting on the calendar can't go out.
   await cancelProjectPosts(id);
   await deleteProject(id);
+  // It leaves its group too, so the group's count stays right.
+  await forgetShootGroup(id);
 }
 
 /**
