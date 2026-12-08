@@ -85,6 +85,11 @@ npm run build       # production build
 npm run check       # all of the above, plus the hosted build
 ```
 
+The same checks run on GitHub for every pull request (the **Checks**
+workflow). Vercel deploys only `main`; a pull request gets its own preview
+site only when its branch name starts with `preview/`. See "What deploys"
+in [docs/deployment.md](docs/deployment.md).
+
 ## For testers
 
 Setup takes one command and about ten minutes (most of it downloading

@@ -27,6 +27,7 @@ Outside the web app:
 | `experiments/` | One-off studies (for example, "does a brand-voice profile improve drafts?"). Not part of the app. |
 | `public/` | Files served as-is: the spell-check dictionary, the Google Fonts index used to match a blog's fonts, email images. |
 | `docs/` | Plans, deployment steps and this guide. |
+| `.github/workflows/` and `vercel.json` | What runs on GitHub for each pull request (the **Checks** workflow) and which branches Vercel deploys. See "What deploys" in [deployment.md](deployment.md). |
 
 ## Signed-out visitors
 
@@ -447,6 +448,11 @@ the code differ from what the screen says. This table maps them.
   then just makes the change. `src/components/SetupFlow.tsx` is a short
   example of all of this.
 - `@/` in an import means `src/`.
+- **Branches and previews.** Only merges to `main` deploy. Run
+  `npm run check` before merging; the **Checks** workflow runs the same on
+  each pull request. Start a branch name with `preview/` only when someone
+  wants to try the change on a preview site first: each such push uses one
+  of the day's limited deploys. See "What deploys" in `docs/deployment.md`.
 - **Pinning something to the bottom of the screen** (a bar, a sheet, a
   toast): use `bottom: var(--cc-below-screen)` (Tailwind
   `bottom-[var(--cc-below-screen)]`), never `bottom: 0`. In the installed
