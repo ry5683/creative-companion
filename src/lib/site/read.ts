@@ -92,7 +92,8 @@ function attr(tag: string, name: string): string | null {
   return m ? decode(m[2] ?? m[3] ?? m[4] ?? "") : null;
 }
 
-function meta(html: string, key: string): string | null {
+/** A page's <meta> value by property or name ("og:title", "theme-color"), decoded. */
+export function meta(html: string, key: string): string | null {
   for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
     const t = m[0];
     if ((attr(t, "property") ?? attr(t, "name"))?.toLowerCase() === key) return attr(t, "content");

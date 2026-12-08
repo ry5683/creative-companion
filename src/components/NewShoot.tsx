@@ -20,6 +20,9 @@ import { isVideoFile, prepareVideoPoster } from "@/lib/videoClient";
 import { SAMPLE_KEY, SAMPLE_MADE_EVENT, SAMPLE_NAME, SAMPLE_NOTE, SAMPLE_PHOTOS, SAMPLE_STEP_EVENT, type SampleStep } from "@/lib/companion/tourSample";
 import { prefersReducedMotion } from "@/lib/companion/store";
 import { PlayIcon } from "./icons";
+import { GalleryStart } from "./GalleryStart";
+import type { GalleryPreview } from "@/lib/gallery";
+import { isZipFile, photosFromZip, zipNote } from "@/lib/zip";
 
 /**
  * New shoot, in the browser. The main way in stays exporting from Lightroom
@@ -129,6 +132,11 @@ export function NewShoot() {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [provider, setProvider] = useState<string | null>(null);
   const [over, setOver] = useState(false);
+  /** The client gallery link it's started from, if any (GalleryStart). */
+  const [gallery, setGallery] = useState<GalleryPreview | null>(null);
+  /** Said after a big gallery ZIP: how many photos it held and which were taken. */
+  const [zipNotes, setZipNotes] = useState<string[]>([]);
+  const [unzipping, setUnzipping] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const videoPicker = useRef<HTMLInputElement>(null);
   /** Filled in by the tour: Write makes the sample shoot (no upload, no AI, not counted). */
@@ -267,12 +275,33 @@ export function NewShoot() {
   async function add(files: FileList | File[] | null) {
     if (locked) return;
     const all = [...(files ?? [])];
-    const list = all.filter(isMediaFile);
+    const zips = all.filter(isZipFile);
+    const loose = all.filter((f) => !isZipFile(f));
+    const list = loose.filter(isMediaFile);
     const skipped: string[] = [];
-    if (all.length > list.length) {
+    const notes: string[] = [];
+    if (loose.length > list.length) {
       skipped.push("Some of those weren't supported photos or videos.");
     }
     const room = MAX_PHOTOS - photos.length - opening;
+    // A client gallery download: its photos are opened here, in the browser, and join the rest.
+    if (zips.length && room <= 0) skipped.push(`A shoot holds up to ${MAX_PHOTOS} items.`);
+    if (zips.length && room > 0) {
+      setUnzipping(true);
+      for (const zip of zips) {
+        if (list.length >= room) break;
+        try {
+          const { files: inside, total } = await photosFromZip(zip, room - list.length);
+          if (total === 0) skipped.push(`${zip.name} has no photos I can open.`);
+          else if (total > inside.length) notes.push(zipNote(total, inside.length));
+          list.push(...inside);
+        } catch (cause) {
+          skipped.push((cause as Error).message);
+        }
+      }
+      setUnzipping(false);
+    }
+    setZipNotes(notes);
     if (list.length > room) {
       skipped.push(
         room <= 0
@@ -481,6 +510,7 @@ export function NewShoot() {
             client: mine ? "" : who,
             ...(!mine && theirVoice ? { clientVoice: true } : {}),
             make: make.filter(canMake),
+            ...(gallery ? { gallery: { url: gallery.url, title: gallery.title } } : {}),
             note: text
               ? spoken && spoken.text === text
                 ? { text, source: "voice", transcription: spoken.transcription }
@@ -718,16 +748,18 @@ export function NewShoot() {
             } ${over ? "border-violet-600 bg-violet-50" : "border-stone-300 hover:border-stone-400 hover:bg-stone-100"}`}
           >
             <b className="font-semibold text-stone-900">
-              {opening > 0
-                ? `Opening ${opening} ${opening === 1 ? "file" : "files"}…`
-                : photos.length >= MAX_PHOTOS
-                  ? "That's the most a shoot holds"
-                  : photos.length
-                    ? "Add more photos"
-                    : "Drop photos or videos here, or tap to choose photos"}
+              {unzipping
+                ? "Opening your ZIP…"
+                : opening > 0
+                  ? `Opening ${opening} ${opening === 1 ? "file" : "files"}…`
+                  : photos.length >= MAX_PHOTOS
+                    ? "That's the most a shoot holds"
+                    : photos.length
+                      ? "Add more photos"
+                      : "Drop photos or videos here, or tap to choose photos"}
             </b>
             <span className="text-sm text-stone-600">
-              Photos: JPEG, PNG, WebP, DNG, or HEIC. For videos, use Add videos below. Originals are kept at full quality.
+              Photos: JPEG, PNG, WebP, DNG, or HEIC, or drop a gallery ZIP. For videos, use Add videos below. Originals are kept at full quality.
             </span>
           </button>
           <button
@@ -740,6 +772,28 @@ export function NewShoot() {
           >
             Add videos
           </button>
+          <GalleryStart
+            disabled={locked}
+            gallery={gallery}
+            onGallery={(found) => {
+              setGallery(found);
+              // The gallery's title names the shoot, unless it has a name already.
+              if (found?.title && !nameNow.current.trim()) {
+                setName(found.title);
+                bornSoon("[data-ns-name]");
+              }
+            }}
+            onZip={(chosen) => void add(chosen)}
+          />
+          {zipNotes.length > 0 && (
+            <div role="status" className="cc-rise space-y-1 rounded-md bg-stone-100 px-3 py-2 text-sm text-stone-800">
+              {zipNotes.map((n, i) => (
+                <p key={i} className="m-0">
+                  {n}
+                </p>
+              ))}
+            </div>
+          )}
           {problems.length > 0 && (
             <ul role="alert" className="cc-rise space-y-1 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950">
               {problems.map((p, i) => (

@@ -9,6 +9,7 @@ import { ContextSection, PhotosSection } from "./sections";
 import { Button } from "./ui";
 import type { WorkspaceActions } from "./Workspace";
 import { reduceMotion } from "@/lib/access";
+import { GALLERY_SERVICES } from "@/lib/gallery";
 
 /** The id the page scrolls to when someone asks for Photos and notes. */
 export const MATERIAL_ID = "photos-and-notes";
@@ -108,6 +109,16 @@ export function ShootMaterial({
             if (event.target.matches("input, textarea")) onTypingChange?.(false);
           }}
         >
+          {project.gallery && (
+            <p className="cc-card m-0 text-sm text-stone-700">
+              From the client gallery
+              {project.gallery.service !== "other" && GALLERY_SERVICES[project.gallery.service] ? ` on ${GALLERY_SERVICES[project.gallery.service].name}` : ""}
+              {project.gallery.title ? `, “${project.gallery.title}”` : ""}.{" "}
+              <a href={project.gallery.url} target="_blank" rel="noopener noreferrer" className="font-medium text-stone-900 underline underline-offset-2">
+                Open the gallery<span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </p>
+          )}
           <PhotosSection project={project} actions={actions} onError={onError} />
           <ContextSection project={project} actions={actions} />
           <CreditsSection project={project} actions={actions} />

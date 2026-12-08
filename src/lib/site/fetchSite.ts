@@ -116,6 +116,21 @@ async function get(start: URL, maxBytes: number, { lookup, port }: Via): Promise
 }
 
 /**
+ * Downloads one public web page (at most `maxBytes`) with the same checks as
+ * the site reader: public addresses only, a few redirects, a deadline. Used by
+ * the client gallery link (lib/galleryServer.ts). Throws when it can't.
+ */
+export async function fetchPublicPage(
+  address: URL,
+  maxBytes = MAX_HTML,
+  { lookup = publicLookup, port }: { lookup?: LookupFunction; port?: number } = {},
+): Promise<{ url: URL; html: string }> {
+  const page = await get(address, maxBytes, { lookup, port });
+  if (!/html/i.test(page.type) && !/<html/i.test(page.body.slice(0, 2000))) throw new Error("not a page");
+  return { url: page.url, html: page.body };
+}
+
+/**
  * Reads the look of the site at an address the person typed. `lookup` and
  * `port` exist for tests (a local server); the app always uses the defaults.
  */
