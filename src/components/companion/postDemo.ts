@@ -97,7 +97,7 @@ export async function playPostDemo(
   }
 
   steps.push(async () => {
-    step(phone ? "On your post, tap Post to Instagram" : "Your post opens on the phone. Tap Post to Instagram");
+    step(phone ? "On your post, tap “Post to Instagram”" : "Your post opens on the phone. Tap “Post to Instagram”");
     const page = device.view("cc-ip-kit");
     el("p", "cc-ip-kit-title", page).textContent = "Your post";
     img(page, SAMPLE_PHOTOS[0].thumb, "cc-ip-kit-photo");
@@ -120,7 +120,7 @@ export async function playPostDemo(
   });
 
   steps.push(async () => {
-    step("Pick Instagram, then Feed");
+    step("Pick “Instagram”, then “Feed”");
     const shade = device.overlay("cc-ip-shade");
     shade.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, fill: "both" });
     const sheet = device.overlay("cc-ip-sheet");
@@ -173,7 +173,7 @@ export async function playPostDemo(
   });
 
   steps.push(async () => {
-    step("Instagram opens with your photos. Tap Next");
+    step("Instagram opens with your photos. Tap “Next”");
     const edit = device.view("cc-ip-edit", true);
     const top = el("div", "cc-ip-edit-top", edit);
     el("span", "", top).textContent = "✕";
@@ -192,7 +192,7 @@ export async function playPostDemo(
   });
 
   steps.push(async () => {
-    step("Paste the caption I copied, then tap Share");
+    step("“Paste” the caption I copied, then tap “Share”");
     const post = device.view("cc-ip-new");
     const top = el("div", "cc-ip-new-top", post);
     el("span", "", top).textContent = "‹";

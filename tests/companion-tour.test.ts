@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TOUR, goLine, tourFor, inMenuLine, menuFirstLine, pathOf, placeGuide, scrollFor } from "../src/lib/companion/tour";
+import { TOUR, goLine, quoted, tourFor, inMenuLine, menuFirstLine, pathOf, placeGuide, scrollFor } from "../src/lib/companion/tour";
 import { readingMs } from "../src/lib/companion/tourSample";
 
 describe("the guided tour's script", () => {
@@ -47,12 +47,31 @@ describe("the guided tour's script", () => {
     expect(words).toMatch(/photos and videos/);
   });
 
+  it("puts every button and page name he mentions in quotes", () => {
+    const names = [
+      "New shoot", "Teach me", "Add videos", "Suggest a name", "In their voice", "Post to Instagram", "Skip for now",
+      "Save this post", "Say or type something", "Take the tour", "Your shoots", "Feedback", "Set up again",
+      "Lively", "Calm", "Quiet",
+    ];
+    for (const stop of TOUR) {
+      const lines = [...stop.spots.flatMap((spot) => [spot.text, spot.phoneText ?? ""]), stop.tap?.line ?? ""];
+      for (const line of lines) {
+        for (const name of names) {
+          // Every mention of the name sits right inside quotes.
+          const bare = line.split(quoted(name)).join("");
+          expect(bare, `${stop.id}: ${name}`).not.toMatch(new RegExp(`\\b${name}\\b(?![a-z])`));
+        }
+      }
+    }
+    expect(goLine("/learning", "Teach me")).toContain(quoted("Teach me"));
+  });
+
   it("says exactly where he's taking you before every page change", () => {
-    expect(goLine("/learning", "Teach me")).toBe("Now I'll take you to Teach me. I'll tap Teach me right here.");
-    expect(goLine("/", "Home")).toBe("Now I'll take you back to Home. I'll tap Home right here.");
-    expect(goLine("/new", "New shoot")).toMatch(/^Now I'll take you to New shoot\./);
-    expect(goLine("/calendar")).toBe("Now I'll take you to Calendar.");
-    expect(menuFirstLine("/learning")).toMatch(/^Now I'll take you to Teach me\. Teach me is in your account menu/);
+    expect(goLine("/learning", "Teach me")).toBe("Now I'll take you to \u201cTeach me\u201d. I'll tap \u201cTeach me\u201d right here.");
+    expect(goLine("/", "Home")).toBe("Now I'll take you back to \u201cHome\u201d. I'll tap \u201cHome\u201d right here.");
+    expect(goLine("/new", "New shoot")).toMatch(/^Now I'll take you to \u201cNew shoot\u201d\./);
+    expect(goLine("/calendar")).toBe("Now I'll take you to \u201cCalendar\u201d.");
+    expect(menuFirstLine("/learning")).toMatch(/^Now I'll take you to \u201cTeach me\u201d\. \u201cTeach me\u201d is in your account menu/);
     expect(inMenuLine("/settings", "Settings")).toContain("Settings");
     // Write says where it leads, too.
     expect(TOUR.find((stop) => stop.id === "new-write")?.tap?.line).toMatch(/take you to the sample shoot's page/);
