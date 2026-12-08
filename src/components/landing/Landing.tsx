@@ -6,6 +6,7 @@ import { CountVisit } from "./CountVisit";
 import { EarlyAccess } from "./EarlyAccess";
 import { LandingCompanion } from "./LandingCompanion";
 import { MeetHim } from "./MeetHim";
+import { Perch } from "./Perch";
 
 /**
  * The public landing page, for visitors who aren't signed in (src/proxy.ts
@@ -13,8 +14,9 @@ import { MeetHim } from "./MeetHim";
  * buttons, the visit count and the early-access form run in the browser.
  *
  * The live companion (LandingCompanion) is the app's own Lively companion.
- * As you scroll he flies beside each part marked data-stop and says what
- * it is (the lines are in LandingCompanion's STOPS).
+ * As you scroll he flies into the empty band (Perch) before each part and
+ * adds something the page doesn't say (the lines are in LandingCompanion's
+ * STOPS). The bands keep him and his bubble off the page's words.
  *
  * Every claim matches the app: Lightroom and Resolve (docs/lightroom-plugin.md,
  * docs/resolve-script.md), privacy (/privacy), plans (lib/plans.ts) and the
@@ -39,8 +41,9 @@ function Shot({ name, alt, phone = false, className = "", eager = false }: { nam
 function Section({ id, eyebrow, title, children, stop }: { id: string; eyebrow: string; title: ReactNode; children: ReactNode; stop?: string }) {
   return (
     <section id={id} className="cc-lp-section" aria-labelledby={`${id}-title`}>
+      {stop && <Perch id={stop} />}
       <p className="cc-lp-eyebrow">{eyebrow}</p>
-      <h2 id={`${id}-title`} className="cc-lp-h2" data-stop={stop}>
+      <h2 id={`${id}-title`} className="cc-lp-h2">
         {title}
       </h2>
       {children}
@@ -52,11 +55,12 @@ function Section({ id, eyebrow, title, children, stop }: { id: string; eyebrow: 
 function Step({ n, id, title, children, art }: { n: number; id: string; title: string; children: ReactNode; art: ReactNode }) {
   return (
     <li className="cc-lp-step" id={id}>
+      <Perch id={id} />
       <div className="cc-lp-step-words">
         <p className="cc-lp-num" aria-hidden>
           {String(n).padStart(2, "0")}
         </p>
-        <h3 className="cc-lp-h3" data-stop={id}>
+        <h3 className="cc-lp-h3">
           <span className="sr-only">Step {n}: </span>
           {title}
         </h3>
@@ -155,8 +159,9 @@ export function Landing() {
       <main id="main" tabIndex={-1}>
         <section id="top" className="cc-lp-hero" aria-labelledby="hero-title">
           <div className="cc-lp-hero-words">
+            <Perch id="hello" tall />
             <p className="cc-lp-eyebrow">For photographers and filmmakers</p>
-            <h1 id="hero-title" className="cc-lp-h1" data-stop="hello">
+            <h1 id="hero-title" className="cc-lp-h1">
               Your shoot, ready to post. In your own words.
             </h1>
             <p className="cc-lp-lede">
@@ -342,8 +347,9 @@ export function Landing() {
         </Section>
 
         <section id="early-access" className="cc-lp-final" aria-labelledby="early-access-title">
+          <Perch id="early" tall />
           <CompanionMark className="h-14 w-14" />
-          <h2 id="early-access-title" className="cc-lp-h2" data-stop="early">
+          <h2 id="early-access-title" className="cc-lp-h2">
             Be one of the first in
           </h2>
           <p className="cc-lp-p">

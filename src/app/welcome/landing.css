@@ -12,6 +12,19 @@ body:has([data-landing]) [data-top-bar]:not(.cc-lp-top) {
   display: none;
 }
 
+/*
+ * The top links glide to their part of the page instead of jumping, so you
+ * see where it is. On phones the page scrolls inside <body> (globals.css),
+ * so both get it. Never with less motion (the device's, or the app's
+ * setting, html[data-motion=less]).
+ */
+@media (prefers-reduced-motion: no-preference) {
+  html:has([data-landing]):not([data-motion="less"]),
+  html:has([data-landing]):not([data-motion="less"]) body {
+    scroll-behavior: smooth;
+  }
+}
+
 .cc-lp {
   --lp-max: 1180px;
   --lp-pad: max(clamp(18px, 4vw, 40px), env(safe-area-inset-left, 0px));
@@ -43,6 +56,57 @@ html.dark .cc-lp-dark {
 }
 html.dark .cc-lp-light {
   display: none;
+}
+
+/* ---------- his own space ---------- */
+
+/*
+ * The empty band before each part (Perch.tsx). He hovers just right of the
+ * spot at its left edge with his bubble beside him, so the band is tall
+ * enough for the bubble and nothing of the page sits in it.
+ */
+.cc-lp-perch {
+  position: relative;
+  height: 172px;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+}
+.cc-lp-perch[data-tall] {
+  height: 212px;
+}
+.cc-lp-final .cc-lp-perch {
+  align-self: stretch;
+}
+.cc-lp-perch-spot {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 2px;
+  height: 2px;
+  pointer-events: none;
+}
+/* Calm and Quiet: his line shows in the band itself. */
+.cc-lp-perch-line {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  max-width: 560px;
+  margin: 0;
+  text-align: left;
+  color: var(--ink-muted);
+  font-size: calc(15px * var(--ts, 1));
+}
+.cc-lp-perch-line b {
+  color: var(--ink);
+}
+.cc-lp-perch-mark {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--comp), #fff 16%), color-mix(in srgb, var(--comp), #000 12%));
 }
 
 /* ---------- header ---------- */
@@ -191,7 +255,7 @@ html.dark .cc-lp-light {
   align-items: center;
   max-width: var(--lp-max);
   margin-inline: auto;
-  padding: clamp(40px, 7vw, 96px) var(--lp-pad) clamp(48px, 7vw, 96px);
+  padding: 16px var(--lp-pad) clamp(32px, 5vw, 72px);
 }
 .cc-lp-ctas {
   display: flex;
@@ -243,7 +307,7 @@ html.dark .cc-lp-light {
 .cc-lp-section {
   max-width: var(--lp-max);
   margin-inline: auto;
-  padding: clamp(56px, 8vw, 112px) var(--lp-pad) 0;
+  padding: clamp(24px, 4vw, 48px) var(--lp-pad) 0;
 }
 .cc-lp-card {
   background: var(--surface-color);
@@ -257,7 +321,7 @@ html.dark .cc-lp-light {
   margin: clamp(32px, 5vw, 64px) 0 0;
   padding: 0;
   display: grid;
-  gap: clamp(48px, 7vw, 96px);
+  gap: clamp(8px, 2vw, 24px);
 }
 .cc-lp-step {
   display: grid;
@@ -581,7 +645,7 @@ html.dark .cc-lp-light {
 
 .cc-lp-final {
   max-width: 720px;
-  margin: clamp(72px, 10vw, 128px) auto 0;
+  margin: clamp(24px, 4vw, 48px) auto 0;
   padding: 0 var(--lp-pad);
   text-align: center;
   display: flex;

@@ -162,8 +162,24 @@ if (typeof window !== "undefined") {
   window.addEventListener(FS_EVENT, (e) => (cached = e instanceof CustomEvent && e.detail ? (e.detail as FreeSpirit) : null));
 }
 
+/** True while a page holds Free spirit off (the landing page, which shows its own colors). */
+let held = false;
+
+/**
+ * Holds Free spirit off on this page, whatever this browser chose, or lets
+ * the choice back. The landing page uses it so a visitor's own color
+ * whims don't cover the color mixes it offers to try. Nothing is saved.
+ */
+export function holdFreeSpirit(on: boolean): void {
+  if (typeof window === "undefined" || held === on) return;
+  held = on;
+  cached = null;
+  window.dispatchEvent(new CustomEvent(FS_EVENT));
+}
+
 /** Free spirit as chosen in this browser (localStorage cc-free-spirit), Off by default. */
 export function readFreeSpirit(): FreeSpirit {
+  if (held) return "off";
   if (cached) return cached;
   try {
     const v = localStorage.getItem(FS_KEY);

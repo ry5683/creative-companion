@@ -4,9 +4,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { BarCompanion } from "@/components/companion/BarCompanion";
 import { CompanionSay } from "@/components/companion/CompanionSay";
 import { LivelyCompanion } from "@/components/companion/LivelyCompanion";
-import { bubbleMs } from "@/lib/access";
 import {
-  companionSay,
   effectiveMode,
   prefersReducedMotion,
   readMode,
@@ -15,7 +13,9 @@ import {
   useCompanionMode,
   useShownMode,
 } from "@/lib/companion/store";
+import { holdFreeSpirit } from "@/lib/companion/mood";
 import { closeTips, openTip, setTips, showTip, subscribeTips, tipState, type Tip } from "@/lib/companion/tips";
+import { LINE_EVENT, type PerchLine } from "./Perch";
 
 /**
  * The live companion on the landing page: the app's own Lively companion
@@ -23,10 +23,11 @@ import { closeTips, openTip, setTips, showTip, subscribeTips, tipState, type Tip
  * bottom where your square waits and he goes home, the same way the
  * app's voice bar works.
  *
- * He guides you as you scroll: when a part marked data-stop="<id>" comes
- * into view, he flies beside it and says what it is (STOPS). Each part is
- * said once a visit. In Calm or Quiet (or with less motion asked for) he
- * stays in the dock and says the same lines in a bubble above it.
+ * He guides you as you scroll: when a part's band (Perch, its spot marked
+ * data-stop="<id>") comes into view, he flies into the band and adds
+ * something about that part (STOPS). Each part is said once a visit. In
+ * Calm or Quiet (or with less motion asked for) he stays in the dock and
+ * the line shows in the band itself, so it never covers the page either.
  *
  * "Keep still" switches him to Calm, as the account menu does in the app
  * (remembered in this browser).
@@ -43,48 +44,53 @@ const scrollToId = (id: string) => {
   el.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
 };
 
-/** What he says at each part of the page. Plain words; page and button names in quotes. */
+/**
+ * What he says at each part of the page. Each line adds something the page
+ * itself doesn't say (Ryan: never repeat it). Plain words; page and button
+ * names in quotes. Every claim matches the app (docs/lightroom-plugin.md,
+ * lib/companion/checks.ts, /privacy, the Plan page).
+ */
 const STOPS: Record<string, Stop> = {
   hello: {
     title: "Hi, I'm the companion.",
-    text: "I live in Creative Companion and help you turn each shoot into posts. Scroll down and I'll show you around.",
+    text: "As you scroll, I'll add a few things this page doesn't mention.",
     action: { label: "Show me", run: () => scrollToId("how") },
   },
   "step-in": {
-    title: "First, bring in your shoot.",
-    text: "Export from Lightroom or Resolve, or tap “Add photos” on your phone. Videos are welcome too.",
+    title: "A tip from me.",
+    text: "From Lightroom, only photos you pick or rate 4 or 5 stars come over, up to 12 a shoot, with location and face data taken out.",
   },
   "step-write": {
-    title: "Then I write the drafts.",
-    text: "In your voice, for each place you post. A quick note from you about the shoot helps a lot.",
+    title: "Your note can be messy.",
+    text: "Say it the way you'd tell a friend. I pick out names, places and details, and ask before I use them.",
   },
   "step-check": {
-    title: "This is where we check them together.",
-    text: "If I spot something, I fly right beside it and offer a fix. A bit like I'm doing now.",
+    title: "I read along as you edit.",
+    text: "Typos, doubled words, a hashtag used twice, more than five hashtags: I point them out, and “Fix all” sorts them in one go.",
   },
   "step-post": {
-    title: "Nothing goes out until you say so.",
-    text: "Tap “Approve”, then “Post to Instagram”, and your phone does the rest.",
+    title: "Not ready to post yet?",
+    text: "Approved posts wait on the “Approved” page until you are.",
   },
   companion: {
-    title: "That's me.",
-    text: "Try the buttons below. I can turn into a camera, and I do a mean barrel roll.",
+    title: "Go ahead, poke me.",
+    text: "Tap me, or drag me somewhere else. I'll find a quiet spot again.",
   },
   voice: {
-    title: "I learn from every edit you make.",
-    text: "You can see what I've learned on the “Teach me” page, and change any of it.",
+    title: "Want me to sound like you from day one?",
+    text: "The quick start takes a few minutes: paste a few captions you wrote, and every draft starts in your voice.",
   },
   control: {
-    title: "You're always in charge.",
-    text: "I change the words, never the facts, and nothing posts without your OK.",
+    title: "You can take it all back.",
+    text: "Delete a shoot and its photos, drafts and notes go with it, straight away.",
   },
   plans: {
-    title: "Every plan gets all of me.",
-    text: "Plans differ in how many shoots you make each month and the pro tools around me.",
+    title: "No pressure.",
+    text: "You can switch plans or cancel any time from the “Plan” page in the app.",
   },
   early: {
-    title: "Want in?",
-    text: "Leave your email and press “Get early access”. You'll get an invitation as places open.",
+    title: "One more thing.",
+    text: "The first time you sign in, I'll walk you through a sample shoot, start to finish.",
     action: { label: "Type my email", run: () => document.getElementById("early-email")?.focus() },
   },
 };
@@ -103,7 +109,8 @@ export function LandingCompanion() {
     let raf = 0;
     let wait: ReturnType<typeof setTimeout> | undefined;
     let ready = false;
-    let calmLineUntil = 0;
+    // His own colors only here: a visitor's Free spirit whims would cover the mixes to try (MeetHim).
+    holdFreeSpirit(true);
     const stops = () => [...document.querySelectorAll<HTMLElement>("[data-stop]")].filter((el) => STOPS[el.dataset.stop ?? ""]);
     const ours = () => {
       const open = openTip(tipState());
@@ -114,11 +121,12 @@ export function LandingCompanion() {
       raf = 0;
       if (!ready) return;
       const all = stops();
-      const top = (document.querySelector(".cc-lp-top")?.getBoundingClientRect().bottom ?? 64) + 30;
-      // In the band where he can talk about it without the page having to scroll for it.
+      const top = document.querySelector(".cc-lp-top")?.getBoundingClientRect().bottom ?? 64;
+      const bottom = document.querySelector(".cc-lp-dock")?.getBoundingClientRect().top ?? innerHeight;
+      // A part's whole band is on screen, in the upper part, so he and the bubble fit in it without the page scrolling.
       const inView = all.filter((el) => {
-        const r = el.getBoundingClientRect();
-        return r.top >= Math.max(top, 92) && r.top <= innerHeight * 0.62 && r.bottom <= innerHeight - 130;
+        const band = (el.parentElement ?? el).getBoundingClientRect();
+        return band.top >= top + 8 && band.top <= innerHeight * 0.6 && band.bottom <= bottom - 8;
       });
       const next = inView.filter((el) => !said.current.has(el.dataset.stop!)).at(-1);
       const open = ours();
@@ -131,7 +139,7 @@ export function LandingCompanion() {
         return;
       }
       const now = performance.now();
-      if ((open || now < calmLineUntil) && now - openedAt.current < MIN_READ_MS) {
+      if (open && now - openedAt.current < MIN_READ_MS) {
         clearTimeout(wait);
         wait = setTimeout(soon, MIN_READ_MS - (now - openedAt.current));
         return;
@@ -162,9 +170,9 @@ export function LandingCompanion() {
         };
         showTip(SOURCE, tip);
       } else {
-        const ms = bubbleMs(Math.min(9000, 2600 + (stop.title.length + stop.text.length) * 45));
-        calmLineUntil = now + ms;
-        companionSay(`${stop.title} ${stop.text}`, ms);
+        // Not flying: the line shows in that part's own band (Perch) and stays, so it never covers the page.
+        const detail: PerchLine = { id, title: stop.title, text: stop.text };
+        dispatchEvent(new CustomEvent(LINE_EVENT, { detail }));
       }
     };
     const soon = () => {
@@ -192,6 +200,7 @@ export function LandingCompanion() {
       removeEventListener("resize", soon);
       offTips();
       setTips(SOURCE, []);
+      holdFreeSpirit(false);
     };
   }, []);
 
