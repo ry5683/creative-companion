@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { saveAccess } from "@/lib/access";
-import { companionName } from "@/lib/look";
+import { readLook } from "@/lib/look";
 import { stopTalking, talk } from "@/lib/talk";
 import { useAccess } from "@/lib/useAccess";
 import { sampleLine, switchGroup, VOICE_GROUPS, VOICES, voicesOf, type CompanionVoice } from "@/lib/voices";
@@ -10,7 +10,7 @@ import { smallBtn } from "./SettingsParts";
 import { Seg } from "./ui";
 
 /**
- * Which voice the companion speaks in (Settings > Accessibility, and the
+ * Which voice the companion speaks in (Settings > Companion, and the
  * setup's accessibility step). Female, Male or Playful on top, then that
  * group's voices as a grid of cards, each with a few words on how it
  * sounds. Picking one saves it at once and he says a line in it, so you
@@ -34,7 +34,7 @@ export function CompanionVoicePicker() {
   const hear = async (choice: CompanionVoice) => {
     const mine = ++tries.current;
     setPlaying(true);
-    await talk(sampleLine(choice, companionName()), choice);
+    await talk(sampleLine(choice, readLook().name), choice);
     if (live.current && mine === tries.current) setPlaying(false);
   };
   const pick = (choice: CompanionVoice) => {
