@@ -27,6 +27,7 @@ vi.mock("@/lib/auth", async (importOriginal) => {
 
 const board = await import("@/app/api/admin/board/route");
 const feedback = await import("@/app/api/admin/feedback/route");
+const revenue = await import("@/app/api/admin/revenue/route");
 
 const get = (path: string) => new Request(`http://localhost${path}`);
 const post = (path: string, body: unknown) =>
@@ -39,7 +40,7 @@ describe("admin routes", () => {
     vi.stubEnv("CC_STORAGE", "supabase");
     vi.stubEnv("CC_FOUNDER_EMAIL", "founder@example.com");
     signedIn.user = { id: "u1", email: "tester@example.com" };
-    for (const response of [await board.GET(get("/api/admin/board")), await feedback.GET(get("/api/admin/feedback")), await feedback.POST(post("/api/admin/feedback", { id: 1 }))]) {
+    for (const response of [await board.GET(get("/api/admin/board")), await feedback.GET(get("/api/admin/feedback")), await feedback.POST(post("/api/admin/feedback", { id: 1 })), await revenue.GET(get("/api/admin/revenue"))]) {
       expect(response.status).toBe(403);
       expect((await response.json()).error.code).toBe("FOUNDER_ONLY");
     }
@@ -62,5 +63,12 @@ describe("admin routes", () => {
     const after = await (await feedback.GET(get("/api/admin/feedback"))).json();
     expect(after.open).toBe(before.open - 1);
     expect((await feedback.POST(post("/api/admin/feedback", { id: "x" }))).status).toBe(400);
+  });
+
+  it("show sample revenue on a computer without Stripe", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "");
+    const { revenue: r } = await (await revenue.GET(get("/api/admin/revenue?days=28"))).json();
+    expect(r.mode).toBe("sample");
+    expect(r.subscriptions.mrr).toBeGreaterThan(0);
   });
 });

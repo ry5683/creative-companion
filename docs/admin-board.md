@@ -15,6 +15,7 @@ to you on purpose.
 | --- | --- |
 | Overview | People, active today / this week / 30 days, paying people per plan, free trials vs the Free plan, testers, AI requests and their estimated cost, what's left after AI, the site-wide AI limit today, feedback to read |
 | People | Everyone with an account: plan in plain words (a free trial always says it's a trial and when it ends), joined, last seen, sign-in methods, shoots, AI requests, AI cost, what they pay a month, what they use most. Filter by plan, find by email |
+| Revenue | From Stripe: monthly recurring revenue (and a year at that rate), paying subscribers, Stripe trials, failed payments, churn, average per subscriber; for the period, what customers paid, Stripe's card fees, Stripe Billing and Tax, refunds, disputes, what you keep, AI cost and what's left after AI; subscribers per plan; six months of what you kept. Says "test mode" while Stripe is in test mode |
 | Usage | Features used most, the way in (invited, signed in, made a shoot, approved a post, came back), landing-page click-throughs, the quick-start and approval measures (the old Insights page), and a day-by-day table |
 | Feedback | Every note from the Feedback button, with who sent it and from which page. Mark done, move back, reply by email. Notes are still emailed too |
 
@@ -48,6 +49,18 @@ says so.
 3. Check Vercel has `CC_FOUNDER_EMAIL` (your email) and `CC_DEMO_KEY` (it
    already does if plans or review links work). Redeploy if you changed
    either.
+4. For Revenue: give the Stripe restricted key **Balance: Read** (see
+   "Revenue from Stripe" below).
+
+## Revenue from Stripe
+
+Revenue reads Stripe with the same `STRIPE_SECRET_KEY` as billing, so it
+needs one more permission: in Stripe, Developers, API keys, edit the
+restricted key and set **Balance** to **Read**. Without it the section says
+Stripe refused. MRR uses list prices, before coupons. "You keep" comes from
+Stripe's balance, so it matches your payouts. Stripe is asked at most once
+every 5 minutes per period (`src/lib/admin/revenueServer.ts`); the math is
+in `src/lib/admin/revenue.ts`, in cents.
 
 ## What AI costs
 
@@ -67,7 +80,9 @@ prices change, change them there. Voice notes are counted but not priced
   (pure: plan labels, costs per person, features, the way in, the daily
   table), `costs.ts` (prices), `sample.ts` (the local sample), `server.ts`
   (server only: the two locks and the database calls).
-- `src/app/api/admin/board` and `src/app/api/admin/feedback`.
+- `src/app/api/admin/board`, `src/app/api/admin/feedback` and
+  `src/app/api/admin/revenue` (`src/lib/admin/revenue.ts` and
+  `revenueServer.ts`).
 - `src/components/admin/`: `AdminBoard.tsx` (the page and Overview) and a
   file per section.
 - To add a number: add it to an `admin_*` function (keep it a count), to

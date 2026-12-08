@@ -8,6 +8,7 @@ import { SideSections } from "../SideSections";
 import { SetupNote, Stat, StatGrid } from "./AdminParts";
 import { FeedbackSection } from "./FeedbackSection";
 import { PeopleSection } from "./PeopleSection";
+import { RevenueSection } from "./RevenueSection";
 import { UsageSection } from "./UsageSection";
 
 /**
@@ -78,6 +79,7 @@ export function AdminBoard() {
             sections={[
               { id: "overview", title: "Overview", content: <Overview board={board} feedbackOpen={feedbackOpen ?? board.feedbackOpen} /> },
               { id: "people", title: "People", content: <PeopleSection people={board.people} /> },
+              { id: "revenue", title: "Revenue", content: <RevenueSection days={board.days} aiCost={board.overview.aiCost} /> },
               { id: "usage", title: "Usage", content: <UsageSection board={board} /> },
               {
                 id: "feedback",
@@ -102,7 +104,7 @@ function Overview({ board, feedbackOpen }: { board: Board; feedbackOpen: number 
         <Stat label="People" value={o.people} detail={p.none ? `${p.none} invited but haven't opened the app yet` : "Everyone with an account"} />
         <Stat label="Active" value={o.active.week} detail={`this week · ${o.active.today} today · ${o.active.month} in 30 days`} />
         <Stat label="Paying" value={p.paid} detail={`${p.creator} Creator · ${p.studio} Studio`} />
-        <Stat label="Expected a month" value={dollars(o.expectedMonthly)} detail="From plan prices. Revenue has Stripe's real numbers." />
+        <Stat label="Expected a month" value={dollars(o.expectedMonthly)} detail="From plan prices. The Revenue section has Stripe's real numbers." />
       </StatGrid>
       <StatGrid>
         <Stat label="Free trial" value={p.trial} detail="Studio for 14 days, then Free unless they pick a plan" />

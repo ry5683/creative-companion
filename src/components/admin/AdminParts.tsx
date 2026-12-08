@@ -29,7 +29,7 @@ export function StatGrid({ children }: { children: ReactNode }) {
  * nothing depends on reading the bar's length alone.
  */
 export function BarRow({ label, value, max, note }: { label: string; value: number; max: number; note?: string }) {
-  const share = max > 0 ? Math.max(0.015, value / max) : 0;
+  const share = max > 0 && value > 0 ? Math.max(0.015, Math.min(1, value / max)) : 0;
   return (
     <li className="grid gap-1">
       <div className="flex items-baseline justify-between gap-3 fs-13.5">

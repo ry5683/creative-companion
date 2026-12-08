@@ -4,6 +4,7 @@
  * sample. Pure, and the people in it are fictional.
  */
 
+import type { MoneyRow, SubscriptionRow } from "./revenue";
 import type { FeedbackInbox, RawPerson, RawUsage } from "./types";
 
 const DAY = 86_400_000;
@@ -119,4 +120,61 @@ export function sampleFeedback(done: boolean, now = Date.now()): FeedbackInbox {
   ];
   const finished = [{ id: 1, userId: "sample-1", email: "wren@hollis.example", page: "/settings", message: "Love the new colors.", createdAt: iso(now, 6), doneAt: iso(now, 5) }];
   return { open: open.length, done: finished.length, items: done ? finished : open };
+}
+
+// ---- Revenue (made up) ------------------------------------------------------------
+
+
+const seconds = (now: number, daysAgo: number) => Math.floor((now - daysAgo * DAY) / 1000);
+
+/** A Creator or Studio price as Stripe would list it. */
+const price = (plan: "creator" | "studio", interval: "month" | "year") => ({
+  lookupKey: `${plan}_${interval === "month" ? "monthly" : "yearly"}`,
+  unitAmount: (plan === "creator" ? 20 : 40) * 100 * (interval === "year" ? 10 : 1),
+  interval,
+  intervalCount: 1,
+  quantity: 1,
+});
+
+export function sampleSubscriptions(now = Date.now()): SubscriptionRow[] {
+  const sub = (p: Partial<SubscriptionRow> & Pick<SubscriptionRow, "items">, i: number): SubscriptionRow => ({
+    status: "active",
+    customer: `cus_Sample${i}`,
+    created: seconds(now, 60 + i * 9),
+    canceledAt: null,
+    endedAt: null,
+    cancelAtPeriodEnd: false,
+    ...p,
+  });
+  return [
+    sub({ items: [price("studio", "month")] }, 1),
+    sub({ items: [price("creator", "year")] }, 2),
+    sub({ items: [price("creator", "month")] }, 3),
+    sub({ items: [price("studio", "month")], cancelAtPeriodEnd: true }, 4),
+    sub({ items: [price("creator", "month")], status: "past_due" }, 5),
+    sub({ items: [price("studio", "month")], created: seconds(now, 6) }, 6),
+    sub({ items: [price("creator", "month")], status: "canceled", canceledAt: seconds(now, 12), endedAt: seconds(now, 12) }, 7),
+  ];
+}
+
+/** Monthly payments for the sample subscriptions, with card fees and one refund. */
+export function sampleMoney(now = Date.now()): MoneyRow[] {
+  const rows: MoneyRow[] = [];
+  const pay = (daysAgo: number, cents: number) => {
+    const fee = Math.round(cents * 0.029) + 30;
+    rows.push({ created: seconds(now, daysAgo), type: "charge", amount: cents, fee, net: cents - fee });
+  };
+  for (let month = 0; month < 6; month++) {
+    const base = month * 30;
+    pay(base + 3, 4000);
+    pay(base + 8, 2000);
+    if (month < 4) pay(base + 11, 4000);
+    if (month < 3) pay(base + 15, 2000);
+    if (month < 2) pay(base + 20, 4000);
+    rows.push({ created: seconds(now, base + 25), type: "stripe_fee", amount: -Math.round(140 - month * 15), fee: 0, net: -Math.round(140 - month * 15) });
+  }
+  pay(170, 20000);
+  rows.push({ created: seconds(now, 18), type: "refund", amount: -2000, fee: 0, net: -2000 });
+  rows.push({ created: seconds(now, 40), type: "payout", amount: -9000, fee: 0, net: -9000 });
+  return rows;
 }
