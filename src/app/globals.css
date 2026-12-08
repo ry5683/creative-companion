@@ -4580,3 +4580,32 @@ html[data-cc-reset] body::after {
   background: var(--ink);
   color: var(--surface-color);
 }
+
+/*
+ * Full page loads (an update to the app, signing out, the tour clearing its
+ * sample) keep the old screen on show until the new page is ready, instead of
+ * a blank or white window, then follow the one-screen-at-a-time rule above:
+ * the old screen fades out in --vt-out, then the new one fades in. Browsers
+ * without cross-document view transitions just load as before.
+ */
+@view-transition {
+  navigation: auto;
+  types: cc-load;
+}
+html:active-view-transition-type(cc-load)::view-transition-group(*) {
+  animation: none;
+}
+html:active-view-transition-type(cc-load)::view-transition-old(*) {
+  display: block;
+  animation: var(--vt-out) var(--ease-leave) both cc-vt-out;
+}
+html:active-view-transition-type(cc-load)::view-transition-new(*) {
+  animation: var(--vt-in) var(--ease-arrive) var(--vt-out) both cc-vt-fade;
+}
+/* The top bar stays put through it, as it does between screens. */
+html:active-view-transition-type(cc-load)::view-transition-old(site-header) {
+  display: none;
+}
+html:active-view-transition-type(cc-load)::view-transition-new(site-header) {
+  animation: none;
+}

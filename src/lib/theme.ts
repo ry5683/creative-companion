@@ -15,6 +15,16 @@ export const THEME_KEY = "cc-theme";
 
 export const THEME_SCRIPT = `(function(){try{var r=document.documentElement,t=localStorage.getItem("${THEME_KEY}"),m=window.matchMedia("(prefers-color-scheme: dark)").matches,p=null;try{p=JSON.parse(localStorage.getItem("cc-paint")||"null")}catch(e){}var d=t==="dark"||(t!=="light"&&t!=="tool"&&m);if(p&&t==="tool"&&p.editor)d=p.mode==="dark";r.classList.toggle("dark",d);if(p){var v=Object.assign({},t==="tool"&&p.editor?p.editor:{},d?p.dark:p.light);for(var k in v)r.style.setProperty(k,v[k])}try{if(sessionStorage.getItem("cc-sample-reset")){r.setAttribute("data-cc-reset","");setTimeout(function(){r.removeAttribute("data-cc-reset")},4000)}}catch(e){}}catch(e){}})();`;
 
+/**
+ * The page's ground color, inline in <head>, so a page that is loading
+ * (opening the installed app, a reload after an update) is never white for a
+ * moment: the window shows cream, or near-black in dark mode, from the first
+ * frame. --ground is your own colors when THEME_SCRIPT has set them; the
+ * fallbacks match globals.css. color-scheme makes the browser's own
+ * scrollbars and overscroll follow too.
+ */
+export const FIRST_PAINT_CSS = `html{background-color:var(--ground,#f4f1ea);color-scheme:light}html.dark{background-color:var(--ground,#121210);color-scheme:dark}`;
+
 export function readThemeChoice(): ThemeChoice {
   try {
     const value = window.localStorage.getItem(THEME_KEY);
