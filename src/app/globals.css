@@ -2645,6 +2645,22 @@ html[data-touring="semi"] .cc-spot {
   color: var(--ground);
   border-radius: 6px;
   padding: 2px 6px;
+  white-space: nowrap;
+}
+/* The count beside Home pops in when it appears or changes. Less motion turns it off (rule at the top). */
+.cc-count-pop {
+  animation: cc-count-pop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes cc-count-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-count-pop {
+    animation: none;
+  }
 }
 
 /* Main places in the top bar (computers): an icon and a name. */
@@ -2980,7 +2996,16 @@ html[data-touring="semi"] .cc-spot {
   background: var(--signal-ok);
 }
 
-/* Home's "Waiting for you": one big row per shoot, the whole row a link. */
+/* Home's "Waiting for your review": one big row per shoot, the whole row a link. */
+/* The line under its title that says what the number beside Home means. */
+.cc-q-why {
+  margin: 4px 0 2px;
+  max-width: 60ch;
+}
+.cc-q-why .cc-count {
+  margin: 0 1px;
+  vertical-align: 1px;
+}
 .cc-q-title {
   margin: 0;
   display: flex;

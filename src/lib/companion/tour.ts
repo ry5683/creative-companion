@@ -222,7 +222,7 @@ export const TOUR: TourStop[] = [
       {
         at: guide("nav-home"),
         title: "Your two main places",
-        text: "“Home” shows the shoots that are waiting for you. “Approved” holds every post you've said yes to. These two buttons are always on screen.",
+        text: "“Home” shows the shoots waiting for your review, and the number beside “Home” says how many. “Approved” holds every post you've said yes to. These two buttons are always on screen.",
       },
     ],
   },
@@ -245,7 +245,7 @@ export const TOUR: TourStop[] = [
       {
         at: guide("phone-bar"),
         title: "Your bar at the bottom",
-        text: "This bar stays at the bottom of every screen. “Home” shows the shoots waiting for you, and “Approved” holds every post you've said yes to. The square in the middle is me: tap me and just talk. “Type” lets you type to me instead, and “Settings” is where you make the app work your way.",
+        text: "This bar stays at the bottom of every screen. “Home” shows the shoots waiting for your review (the number on “Home” says how many), and “Approved” holds every post you've said yes to. The square in the middle is me: tap me and just talk. “Type” lets you type to me instead, and “Settings” is where you make the app work your way.",
       },
     ],
   },

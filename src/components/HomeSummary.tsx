@@ -235,12 +235,12 @@ export function HomeSummary() {
                 }}
               >
                 <b>{ready.length}</b>
-                <span>{ready.length === 1 ? "shoot awaiting approval" : "shoots awaiting approval"}</span>
+                <span>{ready.length === 1 ? "shoot to review" : "shoots to review"}</span>
               </Link>
             ) : (
               <Link href="/shoots" transitionTypes={FORWARD} className="cc-stat-link">
                 <b>{projects === null ? "–" : 0}</b>
-                <span>shoots awaiting approval</span>
+                <span>shoots to review</span>
               </Link>
             )}
             <Link href="/shoots" transitionTypes={FORWARD} className="cc-stat-link">
@@ -319,7 +319,7 @@ export function HomeSummary() {
  * caught up.
  */
 export function statusLine(toApprove: number, inProgress: number): string {
-  if (toApprove > 0) return `${toApprove} awaiting approval`;
+  if (toApprove > 0) return `${toApprove} to review`;
   if (inProgress > 0) return `${inProgress} in progress`;
   return "All caught up";
 }
