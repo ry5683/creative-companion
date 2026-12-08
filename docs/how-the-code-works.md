@@ -170,6 +170,13 @@ caption in their voice, fix what's off, and say whether it sounds like them.
    `src/lib/newShoot.ts`. From Lightroom or Resolve, the plugin sends its
    editing session to `src/app/api/projects/[id]/lightroom/route.ts`. Either
    way the shoot is saved by `src/lib/store.ts`.
+   A shoot can also **start from a client gallery link** (Pixieset,
+   Pic-Time, ShootProof...; `GalleryStart.tsx`). `src/lib/galleryServer.ts`
+   reads only the gallery's public title, like a link preview, and the
+   photographer downloads the photos as a ZIP and drops it in;
+   `src/lib/zip.ts` opens it in the browser. `src/lib/gallery.ts` says why
+   it works this way (none of these services offers an open API). The link
+   is kept on the shoot (`gallery`) and never sent to the AI.
 2. **Photos are added.** The browser shrinks each photo
    (`resizeImage()` in `src/lib/client.ts`) and uploads it to
    `src/app/api/projects/[id]/photos/route.ts`. When hosted, the untouched

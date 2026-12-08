@@ -31,6 +31,7 @@ import { SchedulePost } from "./SchedulePost";
 import { CopyCaption, PostToApp } from "./PostToApp";
 import { RESUME_VOICE_EVENT, openFilePicker } from "./VoiceBar";
 import { isVideoFile, prepareVideoPoster } from "@/lib/videoClient";
+import { isZipFile, photosFromZip, zipNote } from "@/lib/zip";
 import { useLeavingList, usePresence } from "./usePresence";
 import { Badge, Button, Card, GrowingTextarea, Hint, Seg, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
@@ -1011,9 +1012,21 @@ export async function uploadPhotos(
   files: FileList | File[] | null,
   onError: (message: string) => void,
 ): Promise<void> {
-  const list = [...(files ?? [])].filter((f) => isPhotoFile(f) || isVideoFile(f));
-  if (list.length === 0) return;
+  const all = [...(files ?? [])];
+  const list = all.filter((f) => isPhotoFile(f) || isVideoFile(f));
   const remaining = MAX_PHOTOS - project.photos.length;
+  // A client gallery download (lib/zip.ts): its photos join the rest, spread from first to last when there are many.
+  for (const zip of all.filter(isZipFile)) {
+    if (list.length >= remaining) break;
+    try {
+      const { files: photos, total } = await photosFromZip(zip, remaining - list.length);
+      list.push(...photos);
+      if (total > photos.length) onError(zipNote(total, photos.length));
+    } catch (error) {
+      onError((error as Error).message);
+    }
+  }
+  if (list.length === 0) return;
   if (remaining <= 0) return onError(`A shoot holds up to ${MAX_PHOTOS} items.`);
   if (list.length > remaining) {
     onError(`Only ${remaining} more ${remaining === 1 ? "item fits" : "items fit"}; the rest were skipped.`);

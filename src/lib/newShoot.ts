@@ -3,6 +3,7 @@ import { activeProfile } from "./brandVoice";
 import { getCreator } from "./creators";
 import { countNewShoot, requireOutputs } from "./billing/plan";
 import { badRequest } from "./errors";
+import { readSavedGallery } from "./gallery";
 import { PLANS, type PlanId } from "./plans";
 import { cleanSeen } from "./seen";
 import { namesFromNote } from "./shootNames";
@@ -42,6 +43,8 @@ export interface NewShoot {
   client?: unknown;
   make?: unknown;
   note?: { text?: unknown; source?: unknown; transcription?: unknown };
+  /** The client gallery it was started from (lib/gallery.ts). */
+  gallery?: unknown;
   /** The photographer's plan: what it can make, and its shoots a month are counted. */
   plan?: PlanId;
 }
@@ -78,9 +81,11 @@ export async function createShoot(input: NewShoot): Promise<Project> {
         : {}),
     });
   }
-  if (make.length === 0) return getProject(project.id);
+  const gallery = readSavedGallery(input.gallery);
+  if (make.length === 0 && !gallery) return getProject(project.id);
   return updateProject(project.id, (p) => {
-    p.make = make;
+    if (make.length) p.make = make;
+    if (gallery) p.gallery = gallery;
   });
 }
 

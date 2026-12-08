@@ -1,4 +1,5 @@
 import type { Credit } from "./credits";
+import type { GalleryLink } from "./gallery";
 import type { GoogleButton, Platform } from "./platforms";
 
 /**
@@ -358,6 +359,11 @@ export interface Project {
   reel?: ReelDraft | null;
   /** Who this shoot belongs to. Missing means the default creator. */
   creatorId?: string;
+  /**
+   * The client gallery the shoot was started from (Pixieset, Pic-Time...),
+   * kept only to open it again. Never sent to the AI: client galleries are private.
+   */
+  gallery?: GalleryLink;
   /** The vendors credited on its posts (planner, florist, venue...). See lib/credits.ts. */
   credits?: Credit[];
   /** Instructions that apply only inside this project. */
