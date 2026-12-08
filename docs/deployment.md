@@ -105,6 +105,8 @@ In the Supabase dashboard for the project:
 2. **Authentication → URL Configuration:**
    - Site URL: `https://<your domain>`
    - Redirect URLs: add `https://<your domain>/auth/confirm`
+     (and `https://<your domain>/auth/callback` for Sign in with Apple or
+     Google: see [sign-in-options.md](sign-in-options.md))
 3. **Authentication → SMTP (custom SMTP):** required. Supabase's built-in
    email only delivers to members of your Supabase organisation, at about 2
    emails an hour, so trial users would never receive their link.
@@ -137,6 +139,7 @@ Environment variables (Production only):
 | `ELEVENLABS_API_KEY` | the ElevenLabs key |
 | `CC_ALLOWED_HOSTS` | the production domain, e.g. `creative-companion.vercel.app` (comma-separate a custom domain too) |
 | `CC_SITE_URL` | `https://<your domain>` |
+| `CC_SIGN_IN_WITH`, `CC_PASSKEYS` | optional: `apple,google` and `on` once each is set up ([sign-in-options.md](sign-in-options.md)) |
 | `RESEND_API_KEY` | a Resend key with **Sending access** only, for feedback and error alerts (optional: without the three email settings nothing is sent) |
 | `CC_EMAIL_FROM` | the sender on the domain verified in Resend, e.g. `Creative Companion <app@your-domain>` |
 | `CC_PUSH_PUBLIC_KEY`, `CC_PUSH_PRIVATE_KEY` | from `npx web-push generate-vapid-keys`, for notifications when a planned post is ready (optional: without them, only the email goes out; see docs/publishing.md) |

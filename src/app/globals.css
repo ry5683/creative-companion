@@ -4883,3 +4883,83 @@ html:active-view-transition-type(cc-load)::view-transition-new(site-header) {
   scroll-snap-stop: always;
   padding: 8px 12px 32px;
 }
+
+/* Sign in: Apple, Google and passkey buttons above the email form (SignInChoices).
+   Apple's and Google's follow their makers' button rules, light and dark. */
+.cc-sgways {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+.cc-sgway {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  font: 600 calc(16px * var(--ts, 1))/1.2 var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+.cc-sgway:hover {
+  filter: brightness(1.06);
+}
+.cc-sgway:focus-visible {
+  outline: 2px solid var(--peri);
+  outline-offset: 2px;
+}
+.cc-sgway[aria-disabled="true"],
+.cc-sgway:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.cc-sgway > svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.cc-sgway-apple {
+  background: #000;
+  color: #fff;
+}
+:root.dark .cc-sgway-apple {
+  background: #fff;
+  color: #000;
+}
+.cc-sgway-google {
+  background: #fff;
+  color: #1f1f1f;
+  border-color: #747775;
+  font-family: Roboto, var(--font-sans);
+  font-weight: 500;
+}
+:root.dark .cc-sgway-google {
+  background: #131314;
+  color: #e3e3e3;
+  border-color: #8e918f;
+}
+.cc-sgway-key {
+  background: transparent;
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+}
+.cc-sgor {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 0;
+  color: var(--ink-muted);
+  font-size: calc(13.5px * var(--ts, 1));
+}
+.cc-sgor::before,
+.cc-sgor::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}

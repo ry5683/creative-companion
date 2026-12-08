@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ClipboardEvent,
 import { api, ApiError, jsonRequest } from "@/lib/client";
 import { BACKGROUND_HEADER } from "@/lib/idle";
 import { codeFromText, RESEND_WAIT_S } from "@/lib/signInCode";
+import type { Provider } from "@/lib/signInOptions";
+import { SignInChoices } from "./SignInChoices";
 
 /** How often the page asks whether the link signed this browser in, while the email is on its way. */
 const CHECK_MS = 4000;
@@ -19,7 +21,21 @@ function goHome() {
 const noSubscribe = () => () => {};
 
 /** Email in, a sign-in link out: no password. Laid out as the prototype's sign-in card. */
-export function SignInForm({ linkError = false, idle = false }: { linkError?: boolean; idle?: boolean }) {
+export function SignInForm({
+  linkError = false,
+  idle = false,
+  problem = null,
+  providers = [],
+  passkeys = false,
+}: {
+  linkError?: boolean;
+  idle?: boolean;
+  /** Why Sign in with Apple or Google didn't work, in plain words (app/sign-in/page.tsx). */
+  problem?: string | null;
+  /** The one-tap ways switched on (lib/signInOptions), shown above the email form. */
+  providers?: Provider[];
+  passkeys?: boolean;
+}) {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
@@ -63,6 +79,7 @@ export function SignInForm({ linkError = false, idle = false }: { linkError?: bo
 
   return (
     <>
+      <SignInChoices providers={providers} passkeys={passkeys} problem={problem} />
       <p className="cc-sg-note">
         You&apos;ll get a sign-in link by email; there&apos;s no password. Creative Companion is invite-only while it&apos;s in trial.
       </p>
