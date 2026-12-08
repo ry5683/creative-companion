@@ -101,7 +101,15 @@ export function VoiceNote({
       {/* The mic pad: your square lands here to listen. The words beside it say what's happening. */}
       {(shown === "idle" || on) && (
         <div className="cc-say-row mt-3" data-on={on ? "" : undefined}>
-          <span ref={pad} className="cc-say-pad" data-state={stage} aria-hidden>
+          {/* Tapping the pad works too (the Say it button is the one for keyboards and screen readers). */}
+          <span
+            ref={pad}
+            className="cc-say-pad"
+            data-state={stage}
+            data-tappable={stage === "idle" && !disabled ? "" : undefined}
+            aria-hidden
+            onClick={stage === "idle" && !disabled ? speak.begin : undefined}
+          >
             <MicIcon className="cc-say-pad-mic" />
           </span>
           <div key={stage} className="cc-rise min-w-[9rem] flex-1">

@@ -1560,6 +1560,12 @@ html[data-you-away] .cc-voice-mark .cc-voice-ring {
     border-color 300ms var(--ease-arrive),
     color 300ms var(--ease-arrive);
 }
+.cc-say-pad[data-tappable] {
+  cursor: pointer;
+}
+.cc-say-pad[data-tappable]:hover {
+  background: color-mix(in srgb, var(--you), transparent 88%);
+}
 .cc-say-pad-mic {
   width: 24px;
   height: 24px;

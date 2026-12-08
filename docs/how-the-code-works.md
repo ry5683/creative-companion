@@ -146,6 +146,15 @@ noise first). Hands-free (`src/lib/handsFree.ts`, reopens the mic after each
 command) and Always on ("Hey Companion", `src/lib/wakeWord.ts`) are hidden
 for now: they only show in a build with `NEXT_PUBLIC_CC_ALWAYS_ON=on`.
 
+Everywhere else you can speak instead of type (Teach me, a shoot's notes,
+answers, feedback, setup's Talk to me) uses one component, `VoiceNote.tsx`,
+with its recorder in `useSpeakInto.ts`. One tap on "Say it" and your square
+jumps up out of the voice bar onto the mic pad (`src/lib/companion/visit.ts`;
+the bar's copy hides while `<html data-you-away>` is set), listens there,
+stops at a pause, and the words go straight into the field (or, with
+`review`, wait to be checked first). With Less motion nothing flies: the pad
+itself turns into your square.
+
 ## What happens when a photographer makes a post
 
 Following one shoot through the code is the quickest way to learn it.
