@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { reduceMotion } from "@/lib/access";
 import { pageScrollY, scrollPageTo } from "@/lib/pageScroll";
+import { glideStripTo, useOneSwipe } from "./sideSwipe";
 import { ChevronLeftIcon, ChevronRightIcon } from "./icons";
 
 /**
@@ -14,8 +15,9 @@ import { ChevronLeftIcon, ChevronRightIcon } from "./icons";
  *   arrow buttons for the section before and after;
  * - the keyboard, the standard tabs way: on a tab, Left and Right move
  *   between sections, Home and End go to the first and last;
- * - a sideways swipe on a phone or a trackpad: the sections are a native
- *   scroll-snap strip, so the section follows your finger.
+ * - a sideways swipe on a phone or a trackpad: the section follows your
+ *   finger, and one swipe moves exactly one section, however hard you
+ *   flick (useOneSwipe below). It always lands lined up with the edges.
  *
  * Only the section showing can be reached with Tab or a screen reader: the
  * others are `inert` until you move to them. The strip is as tall as the
@@ -86,7 +88,7 @@ export function SideSections({ label, sections }: { label: string; sections: Sid
       setActive(next);
       if (!el) return;
       heading.current = next;
-      el.scrollTo({ left: next * el.clientWidth, behavior: how === "jump" || reduceMotion() ? "auto" : "smooth" });
+      glideStripTo(el, next, how === "jump" || reduceMotion());
       // Scrolled down the page? Come back up to the top of the section.
       const bar = tabsBar.current;
       if (bar) {
@@ -117,16 +119,23 @@ export function SideSections({ label, sections }: { label: string; sections: Sid
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // One swipe or trackpad flick moves one section, back or forward.
+  useOneSwipe(track, activeRef, show);
+
   // Swiping: the height follows along, and once the strip comes to rest that section is the one showing.
   useEffect(() => {
     const el = track.current;
     if (!el) return;
     let rest: ReturnType<typeof setTimeout> | undefined;
     const settle = () => {
+      // A finger on the strip, or a slide still running: it isn't at rest yet.
+      if (el.dataset.moving) return;
       const at = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
       // A tab press slides past the sections in between: they don't count.
       if (heading.current !== null && heading.current !== at) return;
       heading.current = null;
+      // Something else nudged the strip (find in page, say): line it back up on the nearest section.
+      if (Math.abs(el.scrollLeft - at * el.clientWidth) > 1) glideStripTo(el, at, reduceMotion());
       if (at !== activeRef.current) {
         activeRef.current = at;
         setActive(at);
@@ -204,7 +213,7 @@ export function SideSections({ label, sections }: { label: string; sections: Sid
       <div
         ref={tabsBar}
         data-companion-avoid=""
-        className="sticky z-[4] -mx-2 flex items-center gap-1.5 bg-[color-mix(in_srgb,var(--ground)_94%,transparent)] px-2 py-2"
+        className="sticky z-[4] -mx-2 flex items-center gap-1.5 bg-[var(--ground)] px-2 py-2"
         style={{ top: stickTop }}
       >
         <button type="button" className={arrow} disabled={!prev} aria-label={prev ? `Back to ${prev.title}` : "No section before this one"} onClick={() => show(active - 1)}>

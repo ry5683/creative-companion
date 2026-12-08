@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import type { ProjectSummary } from "@/lib/types";
-import { ApprovedIcon, ChevronLeftIcon, HomeIcon, SettingsIcon } from "./icons";
+import { ApprovedIcon, ChevronLeftIcon, CompanionMark, HomeIcon, SettingsIcon } from "./icons";
 import { BACK, FORWARD } from "./PageMotion";
 import { isPublicPage } from "@/lib/publicPages";
 
@@ -80,8 +80,6 @@ function Count({ n }: { n: number }) {
 export function MainNav() {
   const path = usePathname();
   const waiting = useWaiting();
-  // Off Home, the Home button turns into a clear way back: outlined, with an arrow.
-  const away = path !== null && path !== "/";
   const item = (href: string, label: string, icon: React.ReactNode, here: boolean, guide: string, extra?: React.ReactNode) => (
     <Link
       key={href}
@@ -90,9 +88,8 @@ export function MainNav() {
       aria-current={here ? "page" : undefined}
       data-guide={guide}
       title={href === "/" && waiting > 0 ? `Home: ${toReviewLabel(waiting)}` : undefined}
-      className={href === "/" && away ? "cc-nav cc-nav-back" : "cc-nav"}
+      className="cc-nav"
     >
-      {href === "/" && away && <ChevronLeftIcon className="-mr-1 h-4 w-4" />}
       {icon}
       {label}
       {extra}
@@ -107,18 +104,39 @@ export function MainNav() {
 }
 
 /**
- * On a phone, every page but Home shows "‹ Home" in the top bar, beside the
- * logo. The top bar never scrolls away or hides while you type (the bottom
- * bar does), so the way home is always on screen. Computers have Home in
- * the top bar already (MainNav), so this is phones only.
+ * The logo, top left on every page: it always goes Home (the tour says so).
+ * On a phone, off Home, a small arrow slides out beside it, so it reads as
+ * the way back without a separate button: the bottom bar's Home tab is
+ * the main way, and this one stays on screen while you type (the bottom
+ * bar steps aside then). Computers have Home in the top bar (MainNav).
  */
-export function BackHome() {
-  const path = usePathname();
-  if (!path || path === "/" || isPublicPage(path)) return null;
+export function HomeMark() {
+  // The address is only known in the browser: until then it's the plain logo.
   return (
-    <Link href="/" transitionTypes={BACK} data-guide="back-home" className="cc-tback min-[761px]:hidden">
-      <ChevronLeftIcon className="h-4 w-4" />
-      Home
+    <Suspense fallback={<HomeMarkLink away={false} />}>
+      <HomeMarkHere />
+    </Suspense>
+  );
+}
+
+function HomeMarkHere() {
+  const path = usePathname();
+  return <HomeMarkLink away={!!path && path !== "/" && !isPublicPage(path)} />;
+}
+
+function HomeMarkLink({ away }: { away: boolean }) {
+  return (
+    <Link
+      href="/"
+      transitionTypes={BACK}
+      aria-label={away ? "Back to Home" : "Creative Companion, go to Home"}
+      title="Go to Home"
+      data-guide="logo-home"
+      data-away={away ? "" : undefined}
+      className="cc-home-mark"
+    >
+      <ChevronLeftIcon className="cc-home-mark-arrow" />
+      <CompanionMark className="h-[30px] w-[30px]" />
     </Link>
   );
 }
