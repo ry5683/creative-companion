@@ -2,17 +2,20 @@ import { useEffect, useSyncExternalStore } from "react";
 import { PLATFORM_RULES, type Platform } from "../platforms";
 import type { Project } from "../types";
 import type { CheckContext } from "./checks";
+import { cleanWritingRules, type WritingRules } from "../writingRules";
 import { currentSpeller, loadSpeller } from "./spell";
 import { myWords, useMyWordsVersion } from "./words";
 
 /**
  * What the companion knows when he reads a draft, beyond the words
  * themselves: the dictionary (once it has loaded), your own words, this
- * shoot's names (people, places, the client), and the platforms you post
- * to. Browser only; on the server he reads with none of it.
+ * shoot's names (people, places, the client), the platforms you post
+ * to, and your writing rules (Settings > Writing). Browser only; on the
+ * server he reads with none of it.
  */
 
 let platforms: Platform[] | null = null;
+let writing: WritingRules | null = null;
 let asked = false;
 let version = 0;
 const listeners = new Set<() => void>();
@@ -29,12 +32,19 @@ export function notePlatforms(list: Platform[]): void {
   changed();
 }
 
+/** Settings > Writing tells him when you change your writing rules. */
+export function noteWritingRules(next: WritingRules): void {
+  writing = { ...next };
+  changed();
+}
+
 function askPlatforms(): void {
   if (asked || typeof window === "undefined") return;
   asked = true;
   fetch("/api/settings", { cache: "no-store" })
-    .then((r) => (r.ok ? (r.json() as Promise<{ settings?: { platforms?: Platform[] } }>) : null))
+    .then((r) => (r.ok ? (r.json() as Promise<{ settings?: { platforms?: Platform[]; writing?: unknown } }>) : null))
     .then((r) => {
+      if (!writing && r?.settings?.writing) noteWritingRules(cleanWritingRules(r.settings.writing));
       // The preview may have said first; it knows best.
       if (!platforms && r?.settings?.platforms?.length) notePlatforms(r.settings.platforms);
     })
@@ -58,6 +68,8 @@ export function readContext(project: Project | null): CheckContext {
     speller: currentSpeller(),
     known,
     limit: strictest ? { name: strictest.name, chars: strictest.limit } : undefined,
+    // A client voice's posts go on the client's accounts ("studio" is your own voice): your rules don't apply there.
+    rules: writing && (!project?.creatorId || project.creatorId === "studio") ? writing : undefined,
   };
 }
 

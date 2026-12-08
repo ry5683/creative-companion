@@ -33,6 +33,7 @@ import { PasskeySettings } from "./PasskeySettings";
 import { PlanSummary } from "./PlanSection";
 import { WebsiteRow } from "./site/WebsiteRow";
 import { AccessibilitySection } from "./AccessibilitySettings";
+import { WritingRulesSection } from "./WritingRulesSettings";
 import { field, Group, hint, Row, smallBtn, well } from "./SettingsParts";
 import { SideSections } from "./SideSections";
 import { Seg } from "./ui";
@@ -775,6 +776,11 @@ function SettingsForm({ initial }: { initial: Snap }) {
                   </Group>
                 </div>
               ),
+            },
+            {
+              id: "writing",
+              title: "Writing",
+              content: <WritingRulesSection />,
             },
             {
               id: "accessibility",

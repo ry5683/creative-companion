@@ -217,6 +217,14 @@ caption in their voice, fix what's off, and say whether it sounds like them.
    through an AI provider in
    `src/lib/ai/`. The "story" (`narrative`) is written first, then the posts
    from it.
+   **Writing rules** (Settings > Writing, `WritingRulesSettings.tsx`, every
+   plan) go last in the request so they win: how many emoji and hashtags,
+   a call to action, a sign-off, and where you post. `src/lib/writingRules.ts`
+   turns them into the request's WRITING RULES section (`writingRulesFor()`
+   in `service.ts`, also used by `revise.ts` and the week planner) and the
+   companion holds posted captions to them. They are saved with the app's
+   settings (`settings.json`, `src/lib/settings.ts`) and apply only to your
+   own voice, never a client voice's posts.
    A blog post also gets an **SEO pack** on a tap ("Found on Google",
    `SeoPack.tsx`): search title, description, web address ending, search
    phrase and a description (alt text) for each photo, written by

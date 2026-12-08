@@ -54,8 +54,8 @@ export function draftText(project: Project, kind: OutputKind): DraftText | null 
           }
         });
       },
-      // The post's caption goes out to your platforms, so it has to fit them.
-      [{ post: true }],
+      // The post's caption goes out to your platforms, so it has to fit them and follow your writing rules.
+      [{ post: true, rules: true }],
     );
   }
   if (kind === "blog" && project.blog) {
@@ -83,8 +83,8 @@ export function draftText(project: Project, kind: OutputKind): DraftText | null 
         }
       });
     },
-    // The caption reads as sentences; the hook and script lines may start lowercase.
-    [{}, ...Array.from({ length: 1 + 2 * n }, () => ({ script: true }))]);
+    // The caption reads as sentences and follows your writing rules; the hook and script lines may start lowercase.
+    [{ rules: true }, ...Array.from({ length: 1 + 2 * n }, () => ({ script: true }))]);
   }
   return null;
 }
