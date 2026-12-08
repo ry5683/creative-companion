@@ -5,7 +5,8 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { useHosted } from "@/lib/useHosted";
 import type { ProjectSummary } from "@/lib/types";
-import { AccountIcon, AdminIcon, CalendarIcon, FeedbackIcon, HelpIcon, LearnIcon, PlanIcon, RepliesIcon, ResultsIcon, SettingsIcon, SignOutIcon, TimelineIcon, TourIcon } from "./icons";
+import { AccountIcon, AdminIcon, CalendarIcon, CheckIcon, FeedbackIcon, HelpIcon, LearnIcon, PlanIcon, RepliesIcon, ResultsIcon, SettingsIcon, SignOutIcon, TimelineIcon, TourIcon } from "./icons";
+import { openBoard } from "@/lib/companion/jobs";
 import { HomeMark, MainNav, SHOOTS_CHANGED } from "./NavTabs";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { OnPage } from "./OnPage";
@@ -302,6 +303,8 @@ function AccountMenu({
         ...(email ? [{ label: "Plan", icon: <PlanIcon />, href: "/plan", ...(plan ? { hint: planHint(plan) } : {}) }] : []),
         { label: "Teach me", icon: <LearnIcon />, href: "/learning" },
         { label: "Calendar", icon: <CalendarIcon />, href: "/calendar" },
+        // His jobs board: what he's doing and what he did today, with Undo.
+        { label: "What I did", icon: <CheckIcon />, onSelect: openBoard },
         // Replies and Results read the connected accounts, so they wait for direct posting.
         ...(DIRECT_POSTING
           ? [
