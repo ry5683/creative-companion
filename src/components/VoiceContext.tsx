@@ -16,6 +16,8 @@ import { CompanionTips } from "./companion/CompanionTips";
 import { LivelyCompanion } from "./companion/LivelyCompanion";
 import { VoiceBar, type VoiceSignal } from "./VoiceBar";
 import { FieldMic } from "./FieldMic";
+import { JobsBoard } from "./companion/JobsBoard";
+import { openBoard } from "@/lib/companion/jobs";
 import { TabsLeft } from "./NavTabs";
 import { isPublicPage } from "@/lib/publicPages";
 import { keyboardMayBeUp, watchScreenBottom } from "@/lib/screenBottom";
@@ -183,6 +185,11 @@ function SharedVoiceBar({ store }: { store: Store }) {
     const parade = paradeAsk(text);
     if (parade) return companionPet({ type: "parade", all: parade.all });
     // Kind words light him up and harsh ones dim him (his help stays the same). A plain thanks gets a reply.
+    // Asking what he did or is doing: the board opens.
+    if (/^(?:hey |so )?(?:what (?:did|have) (?:you|u) (?:do|done)|what (?:are|r) (?:you|u) (?:doing|working on)|show (?:me )?(?:your|the) (?:board|jobs|tasks)|what i did)\b/i.test(text.trim())) {
+      openBoard();
+      return;
+    }
     // Asking how he is: he says how he feels (feelings.ts + persistent expression).
     if (/^(?:hey |so )?(?:how (?:are|r) (?:you|u)(?: feeling| doing)?|how(?:'s| is) it going|are (?:you|u) (?:ok|okay|mad|angry|upset|grumpy|sad|happy|confused|curious)|what(?:'s| is) (?:wrong|up with you))\b/i.test(text.trim())) {
       companionSay(describeFeelings(feelingsNow(), expressionNow()), 3200);
@@ -281,6 +288,8 @@ function SharedVoiceBar({ store }: { store: Store }) {
     </section>
     {/* The bar comes to whichever box you're typing in (your square perches on it). */}
     <FieldMic />
+    {/* While he works, he turns into a board you can open (lib/companion/jobs.ts). */}
+    <JobsBoard />
     </>
   );
 }

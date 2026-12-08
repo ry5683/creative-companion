@@ -166,6 +166,16 @@ Alt+M to speak; the words go in at the cursor (`src/lib/fieldWords.ts`).
 Which boxes count is `speakableField`: never emails, passwords, codes or
 numbers, and never anything inside `[data-cc-plain]` (add that to opt a box out).
 
+Everything he does for you is a job on his jobs board (`src/lib/companion/jobs.ts`,
+shown by `components/companion/JobsBoard.tsx`). The voice agent's `run.ts`
+starts a job per request and adds a task for each step: opening a page,
+pressing, typing, choosing, and a step waiting for your yes (Yes and No on the
+board work like saying them). While a job runs he becomes a small board above
+the bar; tap it, say "what did you do", or pick "What I did" in the account
+menu to open the full board, with "Done today" and Undo. Undo is a function
+kept in memory, so it lasts until the page reloads; give `addTask` an `undo`
+for any new step that can be reversed.
+
 ## What happens when a photographer makes a post
 
 Following one shoot through the code is the quickest way to learn it.
