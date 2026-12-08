@@ -291,6 +291,56 @@ export async function removePhoto(
   });
 }
 
+/** Originals larger than this stay behind when photos are copied (a throwback still has the working copy). */
+const MAX_COPIED_ORIGINAL_BYTES = 30 * 1024 * 1024;
+
+/**
+ * Copies photos from one shoot to another (a throwback, lib/throwbackServer.ts):
+ * the working copy, its thumbnail and, when not too large, the original, with
+ * the photographer's descriptions. Each copy gets its own id and files, so
+ * deleting either shoot never touches the other. Videos are not copied.
+ */
+export async function copyPhotos(fromId: string, toId: string, photoIds: string[]): Promise<Project> {
+  const from = await getProject(fromId);
+  const room = MAX_PHOTOS - (await getProject(toId)).photos.length;
+  const storage = getStorage();
+  const copies: Photo[] = [];
+  for (const photoId of photoIds.slice(0, Math.max(0, room))) {
+    const photo = from.photos.find((p) => p.id === photoId && p.mediaKind !== "video");
+    if (!photo) continue;
+    const bytes = await storage.readBlob(photoKey(fromId, photo));
+    if (!bytes) continue;
+    const id = randomUUID();
+    const fileName = `${id}${path.extname(photo.fileName)}`;
+    await storage.writeBlob(`${photoPrefix(toId)}/${fileName}`, bytes, photo.mimeType);
+    const thumb = photo.hasThumb ? await storage.readBlob(thumbKey(fromId, photo.id)) : null;
+    if (thumb) await storage.writeBlob(thumbKey(toId, id), thumb, "image/jpeg");
+    let original: Photo["original"];
+    if (photo.original && photo.original.bytes <= MAX_COPIED_ORIGINAL_BYTES) {
+      const raw = await storage.readBlob(originalKey(fromId, photo.id, photo.original.mimeType));
+      if (raw) {
+        await storage.writeBlob(originalKey(toId, id, photo.original.mimeType), raw, photo.original.mimeType);
+        original = { ...photo.original };
+      }
+    }
+    copies.push({
+      id,
+      fileName,
+      originalName: photo.originalName,
+      mimeType: photo.mimeType,
+      description: photo.description,
+      source: photo.source,
+      addedAt: new Date().toISOString(),
+      ...(thumb ? { hasThumb: true } : {}),
+      ...(original ? { original } : {}),
+      ...(photo.descriptionFrom ? { descriptionFrom: photo.descriptionFrom } : {}),
+    });
+  }
+  return updateProject(toId, (project) => {
+    project.photos.push(...copies);
+  });
+}
+
 /* -------------------------------------------------------------- originals */
 
 /**

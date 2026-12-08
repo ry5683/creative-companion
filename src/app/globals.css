@@ -1305,9 +1305,23 @@ html {
     scroll-padding-bottom: calc(var(--cc-dock-h, 0px) + 12px);
   }
 }
-/* Typing into the page on a phone: the bar steps aside for the keyboard (see useTypingOnPage). */
-.cc-voice-dock[data-page-typing] [data-voice-bar] {
+/*
+ * Typing into the page on a phone: the whole bar (and what floats over it)
+ * fades aside for the keyboard, since your square is already on the box
+ * (see useTypingOnPage and FieldMic). It fades back when the keyboard closes.
+ * Opacity only: a transform here would trap the fixed layers inside the dock.
+ */
+.cc-voice-dock {
+  transition:
+    opacity 0.22s ease,
+    visibility 0s;
+}
+.cc-voice-dock[data-page-typing] {
+  opacity: 0;
   visibility: hidden;
+  transition:
+    opacity 0.16s ease,
+    visibility 0s 0.16s;
 }
 
 /*

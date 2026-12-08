@@ -12,6 +12,7 @@ import { Button } from "./ui";
 import type { WorkspaceActions } from "./Workspace";
 import { reduceMotion } from "@/lib/access";
 import { GALLERY_SERVICES } from "@/lib/gallery";
+import { monthWords } from "@/lib/throwback";
 
 /** The id the page scrolls to when someone asks for Photos and notes. */
 export const MATERIAL_ID = "photos-and-notes";
@@ -112,6 +113,20 @@ export function ShootMaterial({
             if (event.target.matches("input, textarea")) onTypingChange?.(false);
           }}
         >
+          {project.throwbackOf && (
+            <p className="cc-card m-0 text-sm text-stone-700">
+              A throwback to {project.throwbackOf.projectId ? `“${project.throwbackOf.name}”` : "a past shoot"}, from {monthWords(project.throwbackOf.when)}. The posts look back to then.
+              {project.gallery ? " Want other photos? Download them from the gallery below and add them here." : ""}
+            </p>
+          )}
+          {project.testimonial && (
+            <figure className="cc-card m-0 grid gap-1 text-sm text-stone-700">
+              <blockquote className="m-0 whitespace-pre-wrap text-stone-900">“{project.testimonial.quote}”</blockquote>
+              <figcaption>
+                {project.testimonial.name || "Your client"}, about {project.testimonial.shoot ? `“${project.testimonial.shoot}”` : "their shoot"}. The post is written around these words, quoted exactly.
+              </figcaption>
+            </figure>
+          )}
           {project.gallery && (
             <p className="cc-card m-0 text-sm text-stone-700">
               From the client gallery

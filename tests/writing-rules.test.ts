@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import { addClientVoice } from "@/lib/clientVoices";
+import { checkText, fixEverything } from "@/lib/companion/checks";
+import { createShoot } from "@/lib/newShoot";
+import { writingRulesFor } from "@/lib/service";
+import { getSettings, updateSettings } from "@/lib/settings";
+import {
+  DEFAULT_WRITING_RULES,
+  addSignOff,
+  buildWeekRulesSection,
+  buildWritingRulesSection,
+  cleanWritingRules,
+  emojiIn,
+  endsWithSignOff,
+  noRules,
+  type WritingRules,
+} from "@/lib/writingRules";
+import { useTempDataDir } from "./helpers";
+
+/** Writing rules (Settings > Writing, lib/writingRules.ts). */
+
+const rules = (patch: Partial<WritingRules>): WritingRules => ({ ...DEFAULT_WRITING_RULES, ...patch });
+
+describe("writing rules", () => {
+  useTempDataDir();
+
+  it("keep only valid choices, and tidy the words", () => {
+    expect(cleanWritingRules(undefined)).toEqual(DEFAULT_WRITING_RULES);
+    expect(cleanWritingRules({ emoji: "lots", hashtags: 30, cta: "  Book   now ", ctaExact: "yes", signOff: "\n– Ana\n" })).toEqual({
+      emoji: "voice",
+      hashtags: null,
+      cta: "Book now",
+      ctaExact: false,
+      signOff: "– Ana",
+    });
+    expect(cleanWritingRules({ hashtags: 0 }).hashtags).toBe(0);
+    expect(cleanWritingRules({ signOff: "x".repeat(200) }).signOff).toHaveLength(60);
+    expect(noRules(DEFAULT_WRITING_RULES)).toBe(true);
+  });
+
+  it("change nothing in the request until one is set", () => {
+    for (const kind of ["narrative", "carousel", "reel", "blog"] as const) {
+      expect(buildWritingRulesSection(DEFAULT_WRITING_RULES, kind)).toBe("");
+    }
+    expect(buildWeekRulesSection(DEFAULT_WRITING_RULES)).toBe("");
+  });
+
+  it("tell the writer each rule, social posts all of them and the blog only the ending", () => {
+    const set = rules({ emoji: "none", hashtags: 3, cta: "Booking 2027. Link in bio.", signOff: "– Ana" });
+    const social = buildWritingRulesSection(set, "carousel");
+    expect(social).toContain("WRITING RULES");
+    expect(social).toContain('"postCaption"');
+    expect(social).toContain("No emoji at all.");
+    expect(social).toContain("at most 3");
+    expect(social).toMatch(/a little differently from last time.*"Booking 2027\. Link in bio\."/);
+    expect(social).toContain('exactly as written: "– Ana"');
+    expect(social).toMatch(/replace rule 4/);
+
+    const blog = buildWritingRulesSection(set, "blog");
+    expect(blog).not.toMatch(/Emoji|Hashtags/);
+    expect(blog).toContain("Booking 2027");
+    expect(blog).toContain("– Ana");
+    expect(buildWritingRulesSection(set, "narrative")).toBe("");
+    expect(buildWritingRulesSection({ ...set, ctaExact: true }, "reel")).toMatch(/word for word: "Booking 2027/);
+
+    // A week of posts carries the call to action only now and then.
+    expect(buildWeekRulesSection(set)).toMatch(/at most two of the week's posts/);
+  });
+
+  it("are saved with the settings, a part at a time", async () => {
+    await updateSettings({ writing: { hashtags: 5, signOff: "– Ana" } });
+    await updateSettings({ writing: { emoji: "few" } });
+    expect((await getSettings()).writing).toEqual(rules({ hashtags: 5, signOff: "– Ana", emoji: "few" }));
+    await expect(updateSettings({ writing: "lots" })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("apply to your own voice only, not a client's", async () => {
+    await updateSettings({ writing: { signOff: "– Ana" } });
+    const own = await createShoot({ name: "Maya and Jordan", plan: "studio" });
+    expect(await writingRulesFor(own, "carousel")).toContain("– Ana");
+    const voice = await addClientVoice("Ember Bakery");
+    const client = await createShoot({ name: "Menu launch", creatorId: voice.id, plan: "studio" });
+    expect(await writingRulesFor(client, "carousel")).toBe("");
+  });
+
+  it("count emoji, and find and add the sign-off before any hashtags", () => {
+    expect(emojiIn("Golden hour ☀️ and cake 🎂🇺🇸 1️⃣ 👩‍👩‍👧")).toHaveLength(5);
+    expect(endsWithSignOff("What a day.\n\n– Ana\n\n#bostonwedding", "– Ana")).toBe(true);
+    expect(endsWithSignOff("What a day.", "– Ana")).toBe(false);
+    expect(addSignOff("What a day.\n\n#bostonwedding #elopement", "– Ana")).toBe("What a day.\n\n– Ana\n\n#bostonwedding #elopement");
+  });
+
+  it("are what the companion holds your captions to", () => {
+    const ctx = { rules: rules({ emoji: "none", hashtags: 1, signOff: "– Ana" }) };
+    const text = "What a day 🎉 at the barn.\n\n#bostonwedding #barnwedding";
+    const found = checkText(text, { rules: true }, ctx).map((c) => c.id);
+    expect(found).toEqual(expect.arrayContaining(["hashtags", "emoji-rule", "sign-off"]));
+    // Fields that aren't posted captions aren't held to them.
+    expect(checkText(text, {}, ctx).map((c) => c.id)).not.toContain("sign-off");
+
+    const fixed = fixEverything(text, () => true, { rules: true }, ctx).text;
+    expect(fixed).toBe("What a day at the barn.\n\n– Ana\n\n#bostonwedding");
+    expect(checkText(fixed, { rules: true }, ctx)).toEqual([]);
+
+    // Without a rule, the general limit of 5 stands.
+    expect(checkText("Hi. #a #b #c #d #e #f", { rules: true }, {}).find((c) => c.id === "hashtags")?.say).toBe("Lots of hashtags.");
+  });
+});
