@@ -34,6 +34,7 @@ import { readCredits } from "./credits";
 import { readSeo } from "./seo";
 import { rememberVendors } from "./vendors";
 import { getSettings } from "./settings";
+import { buildWritingRulesSection } from "./writingRules";
 import { PAID_PLATFORMS, PLANS } from "./plans";
 import { PIN_TITLE_LIMIT, PLATFORM_RULES, type Platform } from "./platforms";
 import { currentPlanId } from "./billing/plan";
@@ -323,6 +324,16 @@ export async function writingStyle(
 }
 
 /**
+ * The writing rules from Settings > Writing (lib/writingRules.ts) for this
+ * draft. Only for posts in your own voice: a client voice posts on the
+ * client's accounts, where your sign-off and call to action don't belong.
+ */
+export async function writingRulesFor(project: Project, kind: DraftKind): Promise<string> {
+  if (creatorOf(project) !== DEFAULT_CREATOR_ID) return "";
+  return buildWritingRulesSection((await getSettings()).writing, kind);
+}
+
+/**
  * What the person's own published results say works (Studio), for social
  * posts on their own accounts. A client's voice is left alone: those posts
  * go out on the client's accounts, not these.
@@ -350,7 +361,9 @@ export async function generateDraft(
   const narrative = project.narrative?.text ?? "";
   const { style, voiceSection, preferences } = await writingStyle(project, kind, options.voice);
   const places = kind === "carousel" ? await extraPlaces() : [];
-  const raw = await requestDraft(project, kind, provider, await withResults(style, project, kind), places);
+  // The writing rules go last: they win over the voice and what was learned.
+  const rules = await writingRulesFor(project, kind);
+  const raw = await requestDraft(project, kind, provider, [await withResults(style, project, kind), rules].filter(Boolean).join("\n\n"), places);
 
   const meta = {
     approved: false,

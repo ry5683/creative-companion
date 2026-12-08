@@ -1,4 +1,5 @@
 import { isBritishFor, type Speller } from "./spell";
+import { addSignOff, EMOJI_MAX, emojiIn, endsWithSignOff, MAX_HASHTAGS, type WritingRules } from "../writingRules";
 
 /**
  * What the companion notices in a draft's text. Spelling and grammar first
@@ -9,7 +10,9 @@ import { isBritishFor, type Speller } from "./spell";
  * lowercase. Then style (kind "tone"): a throat-clearing opening ("So,"),
  * wordy phrases, a pile of exclamation marks, salesy phrases, repeated or
  * spammy hashtags, more than 5 hashtags, and a post too long for a
- * platform you post to. Started from the prototype's live checks (v40 `checks()`).
+ * platform you post to. On captions that get posted he also holds you to
+ * your writing rules (Settings > Writing, lib/writingRules.ts): your hashtag
+ * and emoji counts and your sign-off. Started from the prototype's live checks (v40 `checks()`).
  *
  * Each finding can fix itself: `fix(text)` returns the text with it fixed.
  * `mark` is the exact words it's about, so the page can underline them and
@@ -41,6 +44,8 @@ export interface FieldOptions {
   script?: boolean;
   /** The social post's caption: checked against your platforms' length limits. */
   post?: boolean;
+  /** A caption that gets posted (the social post's, the TikTok's): held to your writing rules. */
+  rules?: boolean;
 }
 
 /** What he knows beyond the text itself. Everything is optional. */
@@ -51,6 +56,8 @@ export interface CheckContext {
   known?: ReadonlySet<string>;
   /** The strictest length limit among the platforms you post to. */
   limit?: { name: string; chars: number };
+  /** Your writing rules. Only captions that get posted (`rules: true`) are held to them. */
+  rules?: WritingRules;
 }
 
 /** Common misspellings, American spelling. */
@@ -577,17 +584,56 @@ export function checkText(text: string, options: FieldOptions = {}, ctx: CheckCo
       fix: (t) => t.replace(new RegExp(`[^\\S\\n]*${escape(spam)}(?![\\p{L}\\p{N}_])`, "giu"), "").trim(),
     });
   }
-  if (tags.length > 5) {
+  // Your own hashtag rule wins over the general "5 or fewer" (Instagram's cap).
+  const rules = options.rules ? ctx.rules : undefined;
+  const most = rules && rules.hashtags !== null ? rules.hashtags : MAX_HASHTAGS;
+  if (tags.length > most) {
+    const mine = most !== MAX_HASHTAGS;
     out.push({
       id: "hashtags",
       kind: "tone",
-      say: "Lots of hashtags.",
-      text: `${tags.length} hashtags. Posts tend to do better with 5 or fewer.`,
-      button: "Keep the first 5",
+      say: mine ? "More hashtags than your rule." : "Lots of hashtags.",
+      text: mine
+        ? most === 0
+          ? `${tags.length} hashtags, and your writing rules say none.`
+          : `${tags.length} hashtags, and your writing rules say up to ${most}.`
+        : `${tags.length} hashtags. Instagram takes 5 at most, and posts tend to do better with 5 or fewer.`,
+      button: most === 0 ? "Take them out" : `Keep the first ${most}`,
       fix: (t) => {
         let n = 0;
-        return t.replace(/\s*#[\p{L}\p{N}_]+/gu, (m) => (++n > 5 ? "" : m));
+        return t.replace(/[^\S\n]*#[\p{L}\p{N}_]+/gu, (m) => (++n > most ? "" : m)).replace(/\s+$/, "");
       },
+    });
+  }
+  if (rules && rules.emoji !== "voice") {
+    const emoji = emojiIn(text);
+    const max = EMOJI_MAX[rules.emoji];
+    if (emoji.length > max) {
+      out.push({
+        id: "emoji-rule",
+        kind: "tone",
+        mark: max === 0 ? emoji[0] : undefined,
+        say: max === 0 ? "An emoji slipped in." : "More emoji than your rule.",
+        text: max === 0 ? "Your writing rules say no emoji." : `${emoji.length} emoji, and your writing rules say up to ${max}.`,
+        button: max === 0 ? "Take them out" : `Keep the first ${max}`,
+        fix: (t) => {
+          let n = 0;
+          return t
+            .replace(/[^\S\n]?(?:\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3|\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}\uFE0F?)*)/gu, (m) => (++n > max ? "" : m))
+            .replace(/[^\S\n]+$/gm, "");
+        },
+      });
+    }
+  }
+  if (rules?.signOff && text.trim() && !endsWithSignOff(text, rules.signOff)) {
+    const signOff = rules.signOff;
+    out.push({
+      id: "sign-off",
+      kind: "tone",
+      say: "Your sign-off is missing.",
+      text: `Your posts end with “${signOff}”.`,
+      button: "Add my sign-off",
+      fix: (t) => addSignOff(t, signOff),
     });
   }
 
@@ -718,6 +764,8 @@ export const FAMILY_NAMES: Record<string, string> = {
   exclamations: "Too many exclamation marks",
   salesy: "Salesy phrases",
   hashtags: "Too many hashtags",
+  "emoji-rule": "Emoji beyond your writing rules",
+  "sign-off": "Missing sign-off",
   captions: "Burned-in captions on TikToks",
 };
 

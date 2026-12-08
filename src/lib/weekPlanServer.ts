@@ -5,6 +5,8 @@ import { NOT_OK_MESSAGE, mayPost } from "./okToPost";
 import { buildContext, buildLabels, SYSTEM_PROMPT } from "./prompts";
 import { loadImages, parseJson, readPhotoLabels, withResults, writingStyle } from "./service";
 import { getSettings } from "./settings";
+import { buildWeekRulesSection } from "./writingRules";
+import { DEFAULT_CREATOR_ID, creatorOf } from "./creators";
 import { cancelWeekPosts } from "./social/publishServer";
 import { getProject, updateProject } from "./store";
 import type { Project, WeekPlan, WeekPost } from "./types";
@@ -100,10 +102,13 @@ export async function makeWeekPlan(projectId: string, startsOn: string, options:
   if (!project.narrative?.text.trim() || !(project.carousel || project.blog || project.reel)) {
     throw badRequest("Write the shoot's posts first. The week is planned from them.", "NO_POST");
   }
-  const channels = weekChannels(project, (await getSettings()).platforms);
+  const settings = await getSettings();
+  const channels = weekChannels(project, settings.platforms);
   const slots = planSlots(project, channels, startsOn);
   const provider = options.provider ?? (await getProvider());
-  const style = await withResults((await writingStyle(project, "carousel")).style, project, "carousel");
+  // Writing rules (Settings > Writing) only for posts in your own voice; they go last so they win.
+  const rules = creatorOf(project) === DEFAULT_CREATOR_ID ? buildWeekRulesSection(settings.writing) : "";
+  const style = [await withResults((await writingStyle(project, "carousel")).style, project, "carousel"), rules].filter(Boolean).join("\n\n");
   const base = buildWeekPrompt(project, slots, startsOn);
   const raw = await provider.complete({
     kind: "week",

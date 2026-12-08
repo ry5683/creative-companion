@@ -2,26 +2,30 @@ import { badRequest } from "./errors";
 import { cleanPlatforms, DEFAULT_PLATFORMS, PLATFORMS, type Platform } from "./platforms";
 import { getStorage } from "./storage";
 import type { TranscriptionSetting } from "./transcription/provider";
+import { cleanWritingRules, DEFAULT_WRITING_RULES, type WritingRules } from "./writingRules";
 
 /** Settings for this installation of the app, shared by every creator. */
 export interface AppSettings {
   transcription: TranscriptionSetting;
   /** The platforms the social post is previewed for. Never empty. */
   platforms: Platform[];
+  /** Emoji, hashtags, call to action and sign-off for every post (lib/writingRules.ts). */
+  writing: WritingRules;
 }
 
-const DEFAULTS: AppSettings = { transcription: "auto", platforms: DEFAULT_PLATFORMS };
+const DEFAULTS: AppSettings = { transcription: "auto", platforms: DEFAULT_PLATFORMS, writing: DEFAULT_WRITING_RULES };
 const SETTINGS: TranscriptionSetting[] = ["auto", "local", "cloud"];
 const KEY = "settings.json";
 
 export async function getSettings(): Promise<AppSettings> {
   const saved = await getStorage().readJson<Partial<AppSettings>>(KEY);
-  if (!saved) return { ...DEFAULTS, platforms: [...DEFAULTS.platforms] };
+  if (!saved) return { ...DEFAULTS, platforms: [...DEFAULTS.platforms], writing: { ...DEFAULTS.writing } };
   return {
     transcription: SETTINGS.includes(saved.transcription as TranscriptionSetting)
       ? (saved.transcription as TranscriptionSetting)
       : DEFAULTS.transcription,
     platforms: cleanPlatforms(saved.platforms),
+    writing: cleanWritingRules(saved.writing),
   };
 }
 
@@ -41,6 +45,11 @@ export function updateSettings(patch: Record<string, unknown>): Promise<AppSetti
         throw badRequest("Choose at least one known platform.");
       }
       settings.platforms = cleanPlatforms(list);
+    }
+    if (patch.writing !== undefined) {
+      if (!patch.writing || typeof patch.writing !== "object") throw badRequest("Send the writing rules as an object.");
+      // A partial change keeps the rules it doesn't name.
+      settings.writing = cleanWritingRules({ ...settings.writing, ...(patch.writing as object) });
     }
     await getStorage().writeJson(KEY, settings);
     return settings;
