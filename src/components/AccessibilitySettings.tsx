@@ -8,6 +8,7 @@ import { useAccess } from "@/lib/useAccess";
 import { Group, hint, Row } from "./SettingsParts";
 import { TextSize } from "./TextSize";
 import { Seg } from "./ui";
+import { CompanionVoicePicker } from "./CompanionVoicePicker";
 
 /**
  * Settings > Accessibility: everything that makes the app easier to see,
@@ -95,6 +96,10 @@ export function AccessibilitySection() {
             <Seg label="Answer out loud" value={talkBack ? "on" : "off"} onChange={(v) => setTalkBack(v === "on")} options={ON_OFF} />
             <p className={hint}>He says his replies when you talk to him.</p>
           </Row>
+          <Row label="His voice" top>
+            <CompanionVoicePicker />
+            <p className={hint}>How he sounds when he reads aloud or answers you. Pick one to hear it.</p>
+          </Row>
           {/* Hidden for now, with Always on (lib/handsFree.ts). */}
           {HANDS_FREE_ENABLED && (
             <Row label="Hands-free" top>
@@ -109,7 +114,7 @@ export function AccessibilitySection() {
         <Group title="Moving and pressing">
           <Row label="Buttons" top>
             <Choice<"targets"> name="Button size" value={access.targets} set={set("targets")} options={[["usual", "Usual"], ["big", "Bigger"]]} />
-            <p className={hint}>Bigger makes every button, tab and box at least 44 pixels each way, easier to hit with a shaky hand or a big finger.</p>
+            <p className={hint}>Bigger makes every button, tab and box at least 52 pixels each way, with bigger icons to match, easier to hit with a shaky hand or a big finger.</p>
           </Row>
           <Row label="Motion" top>
             <Seg

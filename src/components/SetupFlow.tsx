@@ -15,6 +15,7 @@ import { setTalkBack, useTalkBack } from "@/lib/talkBack";
 import { readThemeChoice, saveThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { ConnectEditingApp } from "./ConnectEditingApp";
 import { TextSize } from "./TextSize";
+import { CompanionVoicePicker } from "./CompanionVoicePicker";
 import { Button, Seg } from "./ui";
 import { seen as tourSeen, WALKTHROUGH_EVENT } from "./Walkthrough";
 
@@ -323,7 +324,7 @@ function Setup() {
             <Field label="Contrast" note={access.contrast === "more" ? "Gray words and edges turn darker, and nothing is see-through." : "Turns to more contrast by itself when your device asks for it."}>
               <Seg label="Contrast" value={access.contrast} onChange={(contrast) => saveAccess({ contrast })} options={[["auto", "Match device"], ["more", "More contrast"]]} />
             </Field>
-            <Field label="Buttons" note="Bigger makes every button and box easier to hit.">
+            <Field label="Buttons" note="Bigger makes every button, box and icon larger and easier to hit.">
               <Seg label="Button size" value={access.targets} onChange={(targets) => saveAccess({ targets })} options={[["usual", "Usual"], ["big", "Bigger"]]} />
             </Field>
             <Field label="Read aloud" note="I say everything I tell you out loud: my bubbles, my tips, and the tour.">
@@ -331,6 +332,9 @@ function Setup() {
             </Field>
             <Field label="Answer out loud" note="I say my replies when you talk to me.">
               <Seg label="Answer out loud" value={talkBack ? "on" : "off"} onChange={(v) => setTalkBack(v === "on")} options={[["off", "Off"], ["on", "On"]]} />
+            </Field>
+            <Field label="My voice" note="How I sound when I talk to you. Pick one to hear it.">
+              <CompanionVoicePicker />
             </Field>
             {/* Hidden for now, with Always on (lib/handsFree.ts). */}
             {HANDS_FREE_ENABLED && (

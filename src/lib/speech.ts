@@ -1,5 +1,6 @@
 import { AppError, badRequest } from "./errors";
 import { cloudTranscriptionAllowed } from "./features";
+import { DEFAULT_VOICE, isVoice, VOICES, type CompanionVoice } from "./voices";
 
 /**
  * The companion's spoken replies ("Done, your reel's ready"), as audio from
@@ -10,8 +11,6 @@ import { cloudTranscriptionAllowed } from "./features";
  */
 
 const API = "https://api.elevenlabs.io/v1/text-to-speech";
-/** A warm, natural ElevenLabs stock voice; ELEVENLABS_VOICE_ID picks another. */
-const DEFAULT_VOICE = "21m00Tcm4TlvDq8ikWAM";
 /** ElevenLabs' fastest model, so replies start almost at once. */
 const DEFAULT_MODEL = "eleven_flash_v2_5";
 export const MAX_SPEECH_CHARS = 240;
@@ -37,9 +36,23 @@ export function speechText(input: unknown): string {
   return text;
 }
 
-export async function synthesize(text: string, fetcher: typeof fetch = fetch): Promise<ArrayBuffer> {
+/** The voice the person picked (lib/voices.ts), or the usual one for anything else. */
+export function speechVoice(input: unknown): CompanionVoice {
+  return isVoice(input) ? input : DEFAULT_VOICE;
+}
+
+/**
+ * The ElevenLabs voice id for a choice. ELEVENLABS_VOICE_ID swaps only the
+ * usual voice (the one everyone has until they pick another).
+ */
+export function elevenLabsVoice(choice: CompanionVoice): string {
+  if (choice === DEFAULT_VOICE && process.env.ELEVENLABS_VOICE_ID) return process.env.ELEVENLABS_VOICE_ID;
+  return VOICES[choice].elevenLabs;
+}
+
+export async function synthesize(text: string, choice: CompanionVoice = DEFAULT_VOICE, fetcher: typeof fetch = fetch): Promise<ArrayBuffer> {
   if (!speechAvailable()) throw new AppError(404, "SPEECH_UNAVAILABLE", "Spoken replies aren't set up here.");
-  const voice = process.env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE;
+  const voice = elevenLabsVoice(choice);
   const response = await fetcher(`${API}/${encodeURIComponent(voice)}?output_format=mp3_44100_64`, {
     method: "POST",
     headers: {

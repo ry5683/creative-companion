@@ -1,4 +1,5 @@
 import { prefsTouched } from "./prefsSync";
+import { DEFAULT_VOICE, isVoice, type CompanionVoice } from "./voices";
 
 /**
  * Accessibility settings (Settings > Accessibility, and the setup):
@@ -10,6 +11,8 @@ import { prefsTouched } from "./prefsSync";
  * - readAloud: he says everything he tells you out loud: his speech
  *   bubbles, his tips and the tour. (Answer out loud, in lib/talkBack, is
  *   only for replies when you talk to him.)
+ * - voice: which voice he speaks in, for both of those: female or male,
+ *   warm, brighter or deeper, or British. The list is in lib/voices.ts.
  * - motion: "less" calms the whole app whatever the device says: no page
  *   slides, no flights, no loops. "auto" follows the device's own setting.
  * - bubbles: how long his bubbles stay up: normal, twice as long, or three
@@ -22,7 +25,8 @@ import { prefsTouched } from "./prefsSync";
  * - font: "easy" sets all text in Atkinson Hyperlegible, a font made to keep
  *   look-alike letters (I l 1, O 0, b d) apart, for low vision and dyslexia.
  * - spacing: "roomy" spreads letters, words and lines out a little.
- * - targets: "big" makes every button, tab and field at least 44px each way,
+ * - targets: "big" makes every button, tab and field at least 52px each way
+ *   (icons inside grow to match),
  *   for shaky hands, big fingers or a hard-to-aim pointer.
  * - focus: "bold" draws a thick, high-contrast ring around whatever the
  *   keyboard is on, so it's easy to follow.
@@ -39,6 +43,7 @@ import { prefsTouched } from "./prefsSync";
 export interface Access {
   textSize: number;
   readAloud: boolean;
+  voice: CompanionVoice;
   motion: "auto" | "less";
   bubbles: "normal" | "longer" | "longest";
   contrast: "auto" | "more";
@@ -60,6 +65,7 @@ export const TEXT_MAX = 1.5;
 export const DEFAULT_ACCESS: Access = {
   textSize: 1,
   readAloud: false,
+  voice: DEFAULT_VOICE,
   motion: "auto",
   bubbles: "normal",
   contrast: "auto",
@@ -96,6 +102,7 @@ export function cleanAccess(raw: unknown): Access {
   return {
     textSize: Math.round(Math.min(TEXT_MAX, Math.max(TEXT_MIN, size)) * 100) / 100,
     readAloud: r.readAloud === true,
+    voice: isVoice(r.voice) ? r.voice : DEFAULT_VOICE,
     motion: r.motion === "less" ? "less" : "auto",
     bubbles: r.bubbles === "longer" || r.bubbles === "longest" ? r.bubbles : "normal",
     contrast: r.contrast === "more" ? "more" : "auto",
