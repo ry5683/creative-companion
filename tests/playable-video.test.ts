@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { readdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -7,11 +9,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GET as playRoute, POST as makeRoute } from "@/app/api/projects/[id]/photos/[photoId]/playable/route";
 import { PATCH as finishRoute, POST as startRoute } from "@/app/api/projects/[id]/photos/[photoId]/original/route";
 import { PUT as localUpload } from "@/app/api/uploads/local/route";
-import { ffmpegBinary, parseVideoFacts, probeVideo } from "@/lib/ffmpeg";
+import { ffmpegBinary, originalOnDisk, parseVideoFacts, probeVideo } from "@/lib/ffmpeg";
 import { canCopyPicture, playableArgs } from "@/lib/playableVideo";
 import { mediaProblems } from "@/lib/platforms";
 import { inlineMediaResponse } from "@/lib/serveMedia";
-import { addPhoto, createProject, getProject, removePhoto } from "@/lib/store";
+import { addPhoto, createProject, getProject, removePhoto, updateProject } from "@/lib/store";
 import { dataDir } from "@/lib/storage";
 import { PHOTO_BYTES, useTempDataDir } from "./helpers";
 
@@ -185,4 +187,55 @@ describe.skipIf(!ffmpeg)("making a copy every browser plays", () => {
     const missing = await playRoute(new Request(`${BASE}/x`, { headers }), ctx(id, photoId));
     expect(missing.status).toBe(404);
   }, 60_000);
+
+  it("tries again by itself when an older converter recorded the failure", async () => {
+    const { id, photoId } = await shootWithVideo(hevcClip!);
+    // What the first converter saved for every video on Vercel.
+    await updateProject(id, (project) => {
+      project.photos[0].playable = { failed: "unreadable", madeAt: "2026-12-07T00:00:00.000Z" };
+    });
+    expect((await makeRoute(json("POST", {}), ctx(id, photoId))).status).toBe(200);
+    const playable = (await getProject(id)).photos[0].playable;
+    expect(playable && "bytes" in playable && playable.bytes > 0).toBe(true);
+  }, 60_000);
+});
+
+describe.skipIf(!ffmpeg)("handing ffmpeg the original", () => {
+  // ffmpeg-static can't look up host names, so a signed storage link is
+  // downloaded to disk first instead of being passed to ffmpeg.
+  it("downloads a linked original to a local file ffmpeg can read", async () => {
+    const server = createServer((_request, response) => {
+      response.writeHead(200, { "content-type": "video/quicktime" });
+      response.end(hevcClip);
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const dir = mkdtempSync(path.join(os.tmpdir(), "cc-disk-"));
+    try {
+      const link = `http://127.0.0.1:${(server.address() as AddressInfo).port}/signed?token=x`;
+      const file = await originalOnDisk({ link }, "IMG_0001.MOV", dir);
+      expect(file.startsWith(dir)).toBe(true);
+      expect(path.extname(file)).toBe(".MOV");
+      expect(readFileSync(file).equals(hevcClip!)).toBe(true);
+      expect((await probeVideo(file)).videoCodec).toBe("hevc");
+    } finally {
+      server.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  it("says so when the original can't be downloaded", async () => {
+    const server = createServer((_request, response) => {
+      response.writeHead(404);
+      response.end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const dir = mkdtempSync(path.join(os.tmpdir(), "cc-disk-"));
+    try {
+      const link = `http://127.0.0.1:${(server.address() as AddressInfo).port}/gone`;
+      await expect(originalOnDisk({ link }, "a.mov", dir)).rejects.toThrow("404");
+    } finally {
+      server.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

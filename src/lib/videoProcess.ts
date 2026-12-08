@@ -1,7 +1,7 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { probeVideo, runFfmpeg } from "./ffmpeg";
+import { originalOnDisk, probeVideo, runFfmpeg } from "./ffmpeg";
 import { getProject, readOriginal, updateProject, updateVideoMedia } from "./store";
 import { transcribeAudio } from "./voice";
 import type { Project } from "./types";
@@ -15,14 +15,8 @@ export async function processUploadedVideo(projectId: string, photoId: string): 
   const original = await readOriginal(projectId, photoId);
   const tmpDir = await mkdtemp(path.join(os.tmpdir(), "cc-video-"));
   try {
-    let sourceInput: string;
-    if ("bytes" in original) {
-      const ext = path.extname(original.name) || ".mp4";
-      sourceInput = path.join(tmpDir, `input${ext}`);
-      await writeFile(sourceInput, original.bytes);
-    } else {
-      sourceInput = original.link;
-    }
+    const name = (await getProject(projectId)).photos.find((p) => p.id === photoId)?.original?.name ?? "video.mov";
+    const sourceInput = await originalOnDisk(original, name, tmpDir);
 
     let durationSeconds: number | undefined;
     let hdr = false;

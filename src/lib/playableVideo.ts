@@ -1,10 +1,10 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { AppError, badRequest, notFound } from "./errors";
-import { FfmpegError, ffmpegBinary, probeVideo, runFfmpeg, type VideoFacts } from "./ffmpeg";
+import { FfmpegError, ffmpegBinary, originalOnDisk, probeVideo, runFfmpeg, type VideoFacts } from "./ffmpeg";
 import { getProject, readOriginal, savePlayable } from "./store";
-import type { Project } from "./types";
+import { playableFailure, type Project } from "./types";
 
 /**
  * A copy of an uploaded video that plays in every browser.
@@ -79,7 +79,8 @@ export function canMakePlayable(): boolean {
 
 /**
  * Makes (or returns the already made) playable copy of a video. A copy that
- * failed before is only tried again with `retry`. Throws when the server
+ * failed before is only tried again with `retry` (or when an older
+ * converter recorded the failure). Throws when the server
  * can't convert videos at all (no ffmpeg).
  */
 export async function makePlayable(projectId: string, photoId: string, options: { retry?: boolean } = {}): Promise<Project> {
@@ -87,7 +88,8 @@ export async function makePlayable(projectId: string, photoId: string, options: 
   const photo = project.photos.find((p) => p.id === photoId);
   if (!photo) throw notFound("Video");
   if (!photo.original || photo.mediaKind !== "video") throw badRequest("That isn't an uploaded video.");
-  if (photo.playable && ("bytes" in photo.playable || !options.retry)) return project;
+  if (photo.playable && "bytes" in photo.playable) return project;
+  if (playableFailure(photo.playable) && !options.retry) return project;
   if (!canMakePlayable()) {
     throw new AppError(503, "NO_CONVERTER", "This server can't convert videos right now.");
   }
@@ -96,13 +98,7 @@ export async function makePlayable(projectId: string, photoId: string, options: 
   const original = await readOriginal(projectId, photoId);
   const dir = await mkdtemp(path.join(os.tmpdir(), "cc-playable-"));
   try {
-    let input: string;
-    if ("bytes" in original) {
-      input = path.join(dir, `input${path.extname(original.name).replace(/[^.a-z0-9]/gi, "") || ".mov"}`);
-      await writeFile(input, original.bytes);
-    } else {
-      input = original.link;
-    }
+    const input = await originalOnDisk(original, photo.original.name, dir);
     const facts = await probeVideo(input);
     if (!facts.videoCodec) return savePlayable(projectId, photoId, madeFrom, { failed: "unreadable" });
     const output = path.join(dir, "playable.mp4");

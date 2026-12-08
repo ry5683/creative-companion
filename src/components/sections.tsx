@@ -6,7 +6,7 @@ import { verdicts } from "@/lib/components";
 import { keyContextFromEvent, verdictKey } from "@/lib/verdictKeys";
 import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, checkTextOf, hasMaterial, isStale, postsToWrite, reelToText } from "@/lib/drafts";
 import { minutesBetween } from "@/lib/recording";
-import { BEAT_ROLES, CAMERA_MOVES, POST_FRAMES, type PhotoFocus, type DraftKind, type OutputKind, type NoteTranscription, type Project, type ReelContent, type ReelShot } from "@/lib/types";
+import { BEAT_ROLES, CAMERA_MOVES, POST_FRAMES, playableFailure, type PhotoFocus, type DraftKind, type OutputKind, type NoteTranscription, type Project, type ReelContent, type ReelShot } from "@/lib/types";
 import { contextOf, findUnconfirmedInProject, type Flag } from "@/lib/verify";
 import { PLATFORM_RULES, cleanPlatforms, mediaProblems, type MediaItem, type Platform } from "@/lib/platforms";
 import { FRAME_CSS, FRAME_NAMES, FRAME_RATIO, captionFor, fitCaption, focusOf, frameOf, needsOwnCaption } from "@/lib/postFrame";
@@ -77,7 +77,7 @@ function requestPlayable(project: Project, photoId: string, retry = false): Prom
     .then(({ project: saved }): PlayableResult => {
       const playable = saved.photos.find((p) => p.id === photoId)?.playable;
       if (playable && "bytes" in playable) return { src: playableUrl(project, photoId, playable.madeAt) };
-      return { failed: playable && "failed" in playable ? playable.failed : "unavailable" };
+      return { failed: playableFailure(playable) ?? "unavailable" };
     })
     .catch((error: unknown): PlayableResult => ({ failed: "unavailable", message: error instanceof ApiError ? error.message : undefined }))
     .finally(() => making.delete(key));
@@ -99,7 +99,7 @@ const mediaInfoFor =
         kind: "video",
         videoSrc: item.original ? `${photoUrl(project, photoId)}/original?inline=1` : undefined,
         playableSrc: playable && "bytes" in playable ? playableUrl(project, photoId, playable.madeAt) : undefined,
-        playableFailed: playable && "failed" in playable ? playable.failed : undefined,
+        playableFailed: playableFailure(playable),
         makePlayable: item.original ? (retry) => requestPlayable(project, photoId, retry) : undefined,
         downloadSrc: item.original ? `${photoUrl(project, photoId)}/original` : undefined,
         durationSeconds: item.durationSeconds,
