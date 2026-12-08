@@ -947,6 +947,22 @@ h2 {
     animation: none !important;
   }
 }
+/* The same with Less motion on (Settings > Accessibility), whatever the device says. */
+html[data-motion="less"]::view-transition-group(*) {
+  animation: none !important;
+}
+html[data-motion="less"]::view-transition-old(*) {
+  animation: 100ms linear both cc-vt-out !important;
+}
+html[data-motion="less"]::view-transition-new(*) {
+  animation: 140ms linear 100ms both cc-vt-fade !important;
+}
+html[data-motion="less"]::view-transition-old(site-header) {
+  display: none;
+}
+html[data-motion="less"]::view-transition-new(site-header) {
+  animation: none !important;
+}
 
 /*
  * Every control responds smoothly: colors, borders and shadows ease
@@ -4626,4 +4642,33 @@ html[data-cc-reset] body::after {
   outline: 2px solid var(--peri);
   outline-offset: 3px;
   border-radius: 6px;
+}
+
+/*
+ * Full page loads (an update to the app, signing out, the tour clearing its
+ * sample) keep the old screen on show until the new page is ready, instead of
+ * a blank or white window, then follow the one-screen-at-a-time rule above:
+ * the old screen fades out in --vt-out, then the new one fades in. Browsers
+ * without cross-document view transitions just load as before.
+ */
+@view-transition {
+  navigation: auto;
+  types: cc-load;
+}
+html:active-view-transition-type(cc-load)::view-transition-group(*) {
+  animation: none;
+}
+html:active-view-transition-type(cc-load)::view-transition-old(*) {
+  display: block;
+  animation: var(--vt-out) var(--ease-leave) both cc-vt-out;
+}
+html:active-view-transition-type(cc-load)::view-transition-new(*) {
+  animation: var(--vt-in) var(--ease-arrive) var(--vt-out) both cc-vt-fade;
+}
+/* The top bar stays put through it, as it does between screens. */
+html:active-view-transition-type(cc-load)::view-transition-old(site-header) {
+  display: none;
+}
+html:active-view-transition-type(cc-load)::view-transition-new(site-header) {
+  animation: none;
 }

@@ -12,8 +12,9 @@ import { Walkthrough } from "@/components/Walkthrough";
 import { UpgradeSheet } from "@/components/UpgradeSheet";
 import { VoiceProvider } from "@/components/VoiceContext";
 import { isHosted } from "@/lib/storage";
-import { THEME_SCRIPT } from "@/lib/theme";
+import { FIRST_PAINT_CSS, THEME_SCRIPT } from "@/lib/theme";
 import { HostedProvider } from "@/lib/useHosted";
+import { launchImages } from "@/lib/launchScreens";
 import "./globals.css";
 
 // Self-hosted at build time: visitors' browsers never contact Google.
@@ -26,7 +27,8 @@ export const metadata: Metadata = {
   title: "Creative Companion",
   description: "Turn a shoot into reviewed marketing drafts.",
   // Opens in its own window when added to the Dock or home screen.
-  appleWebApp: { capable: true, title: "Companion", statusBarStyle: "default" },
+  // startupImage: iOS shows the app's own ground while it starts, never plain white (lib/launchScreens).
+  appleWebApp: { capable: true, title: "Companion", statusBarStyle: "default", startupImage: launchImages() },
 };
 
 export const viewport: Viewport = {
@@ -50,6 +52,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${bricolage.variable} ${instrument.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/* Paints the app's ground from the very first frame, before the stylesheet arrives (see FIRST_PAINT_CSS). */}
+        <style dangerouslySetInnerHTML={{ __html: FIRST_PAINT_CSS }} />
       </head>
       <body className="min-h-dvh text-stone-900 antialiased">
         <DockIconLinks />
