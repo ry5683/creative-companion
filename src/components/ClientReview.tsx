@@ -377,7 +377,7 @@ function KindWordsCard({
       <section key="thanks" className="cc-card cc-rise" aria-labelledby="kind-words-thanks">
         <h2 id="kind-words-thanks">Thank you for the kind words</h2>
         <p className="m-0 text-sm text-stone-700">
-          {words.share ? `${from} may share them with their posts.` : `They're just for ${from}.`}{" "}
+          {words.share ? `${capital(from)} may share them with their posts.` : `They're just for ${from}.`}{" "}
           <button type="button" className="text-stone-600 underline underline-offset-2" onClick={() => setAgain(true)}>
             Change them
           </button>
@@ -433,3 +433,6 @@ function KindWordsCard({
     </section>
   );
 }
+
+/** The first letter as a capital, for a name that starts a sentence ("your photographer"). */
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
