@@ -10,6 +10,7 @@ import { FeedbackSection } from "./FeedbackSection";
 import { InvitesSection } from "./InvitesSection";
 import { PeopleSection } from "./PeopleSection";
 import { RevenueSection } from "./RevenueSection";
+import { SecuritySection } from "./SecuritySection";
 import { UsageSection } from "./UsageSection";
 
 /**
@@ -29,6 +30,8 @@ export function AdminBoard() {
   const onOpenCount = useCallback((open: number) => setFeedbackOpen(Math.max(0, open)), []);
   const [waiting, setWaiting] = useState<number | null>(null);
   const onWaiting = useCallback((count: number) => setWaiting(count), []);
+  const [unseen, setUnseen] = useState<number | null>(null);
+  const onUnseen = useCallback((count: number) => setUnseen(count), []);
   // Bumped after a change on the board (such as Make tester), to read the people again.
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
@@ -49,7 +52,8 @@ export function AdminBoard() {
   }, [days, version]);
 
   return (
-    <div className="grid gap-4">
+    // One column that may shrink: a plain grid grows to its widest child (the side-scrolling tabs), wider than a phone.
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <header className="grid gap-2">
         <h1 className="cc-h">Admin</h1>
         <p className="cc-sub">
@@ -88,6 +92,7 @@ export function AdminBoard() {
               { id: "revenue", title: "Revenue", content: <RevenueSection days={board.days} aiCost={board.overview.aiCost} /> },
               { id: "usage", title: "Usage", content: <UsageSection board={board} /> },
               { id: "invites", title: waiting ? `Invites (${waiting})` : "Invites", content: <InvitesSection onWaiting={onWaiting} /> },
+              { id: "security", title: unseen ? `Security (${unseen})` : "Security", content: <SecuritySection onUnseen={onUnseen} /> },
               {
                 id: "feedback",
                 title: feedbackOpen ? `Feedback (${feedbackOpen})` : "Feedback",

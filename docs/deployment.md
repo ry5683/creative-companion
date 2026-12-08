@@ -98,6 +98,11 @@ added to the shoot; only its original is skipped, and the app says so.
   One-tap Approve also needs `SUPABASE_SECRET_KEY` in Vercel. See
   [admin-board.md](admin-board.md), "Invites".
 
+- `20261217000000_audit.sql` (**to apply**, after the invites one):
+  security alerts. Triggers on plans, admins, allowances and Supabase's
+  `auth.users` and `auth.identities` (Supabase still allows triggers
+  there). See [admin-board.md](admin-board.md), "Security".
+
 To change a plan's AI allowance later, run this in the SQL editor:
 `update public.plan_limits set ai_calls_per_day = 60 where plan = 'creator';`
 The site-wide ceiling is `update public.ai_limits set calls_per_day_total = 2000;`.

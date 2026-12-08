@@ -933,3 +933,79 @@ describe("invites and testers", () => {
     expect((await as<{ p: { source: string } }>(bob, `select public.my_plan() as p`)).rows[0].p.source).not.toBe("tester");
   });
 });
+
+describe("security alerts", () => {
+  const KEY = "test-demo-key";
+  const CAROL = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+
+  beforeEach(async () => {
+    await db.query(`update public.public_limits set key_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex')`, [KEY]);
+    await db.exec(`delete from public.admins; delete from public.tester_requests;`);
+    await db.query(`select public.make_admin('alice@example.com')`);
+    await db.exec(`delete from public.audit_log;`);
+  });
+
+  const log = async () =>
+    (await db.query<{ what: string; actor: string; alert: boolean; subject_email: string | null; detail: Record<string, unknown> }>(
+      `select what, actor, alert, subject_email, detail from public.audit_log order by id`,
+    )).rows;
+
+  it("writes down a change the founder made on the board, without an alert", async () => {
+    await as(alice, `select public.admin_set_tester($1, $2, true)`, [KEY, BOB]);
+    const rows = await log();
+    expect(rows).toContainEqual(expect.objectContaining({ what: "granted_plan", actor: "founder", alert: false, subject_email: "bob@example.com" }));
+    await as(alice, `select public.admin_set_tester($1, $2, false)`, [KEY, BOB]);
+  });
+
+  it("alerts on changes made straight in the database, to plans, accounts, sign-in methods and allowances", async () => {
+    await db.query(`insert into public.subscriptions (user_id) values ($1) on conflict do nothing`, [BOB]);
+    await db.exec(`delete from public.audit_log`);
+    await db.query(`update public.subscriptions set granted_plan = 'studio' where user_id = $1`, [BOB]);
+    await db.query(`update public.subscriptions set trial_ends_at = now() + interval '90 days' where user_id = $1`, [BOB]);
+    await db.query(`update auth.users set email = 'bob2@example.com' where id = $1`, [BOB]);
+    await db.query(`update auth.users set email = 'bob@example.com', last_sign_in_at = now() where id = $1`, [BOB]);
+    await db.query(`insert into auth.identities (user_id, provider) values ($1, 'google')`, [BOB]);
+    await db.query(`update public.plan_limits set ai_calls_per_day = ai_calls_per_day + 1 where plan = 'free'`);
+    await db.query(`update public.subscriptions set granted_plan = null where user_id = $1`, [BOB]);
+    const rows = await log();
+    expect(rows.map((r) => r.what)).toEqual(["granted_plan", "trial_end", "email", "email", "sign_in_added", "allowance", "granted_plan"]);
+    expect(rows.every((r) => r.alert && r.actor === "dashboard")).toBe(true);
+    expect(rows[2].detail).toEqual({ from: "bob@example.com", to: "bob2@example.com" });
+    await db.query(`update public.plan_limits set ai_calls_per_day = ai_calls_per_day - 1 where plan = 'free'`);
+    await db.exec(`delete from auth.identities`);
+  });
+
+  it("says who a removed account was, once", async () => {
+    await db.query(`insert into auth.users (id, email) values ($1, 'carol@example.com')`, [CAROL]);
+    await db.query(`insert into public.subscriptions (user_id, granted_plan) values ($1, 'creator')`, [CAROL]);
+    await db.exec(`delete from public.audit_log`);
+    await db.query(`delete from auth.users where id = $1`, [CAROL]);
+    expect(await log()).toEqual([expect.objectContaining({ what: "account_removed", subject_email: "carol@example.com", alert: true })]);
+  });
+
+  it("skips what people do to their own account", async () => {
+    await as(bob, `select public.request_tester('hi')`);
+    await as(bob, `select public.my_plan()`);
+    expect(await log()).toEqual([]);
+  });
+
+  it("hands each alert to the server once, with the admins' devices, and only admins read the log", async () => {
+    await db.query(`insert into public.push_subscriptions (endpoint, user_id, p256dh, auth) values ('https://push.example/a', $1, 'k', 'a') on conflict do nothing`, [ALICE]);
+    await db.query(`update auth.users set email = 'bob@example.com' where id = $1`, [BOB]);
+    await db.query(`insert into auth.identities (user_id, provider) values ($1, 'apple')`, [BOB]);
+    await expect(as(anon, `select public.claim_audit_alerts('wrong')`)).rejects.toThrow(/cc_public_key/);
+    await expect(as(anon, `select * from public.audit_log`)).rejects.toThrow(/permission denied/);
+    const first = await as<{ c: { alerts: { what: string }[]; devices: { endpoint: string }[] } }>(anon, `select public.claim_audit_alerts($1) as c`, [KEY]);
+    expect(first.rows[0].c.alerts.map((a) => a.what)).toEqual(["sign_in_added"]);
+    expect(first.rows[0].c.devices).toEqual([expect.objectContaining({ endpoint: "https://push.example/a" })]);
+    const again = await as<{ c: { alerts: unknown[] } }>(anon, `select public.claim_audit_alerts($1) as c`, [KEY]);
+    expect(again.rows[0].c.alerts).toEqual([]);
+
+    await expect(as(bob, `select public.admin_audit($1)`, [KEY])).rejects.toThrow(/cc_not_admin/);
+    const read = await as<{ a: { unseen: number; items: { what: string }[] } }>(alice, `select public.admin_audit($1) as a`, [KEY]);
+    expect(read.rows[0].a.unseen).toBe(1);
+    await as(alice, `select public.admin_audit_seen($1)`, [KEY]);
+    expect((await as<{ a: { unseen: number } }>(alice, `select public.admin_audit($1) as a`, [KEY])).rows[0].a.unseen).toBe(0);
+    await db.exec(`delete from auth.identities; delete from public.push_subscriptions;`);
+  });
+});

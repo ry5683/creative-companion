@@ -18,6 +18,7 @@ to you on purpose.
 | Revenue | From Stripe: monthly recurring revenue (and a year at that rate), paying subscribers, Stripe trials, failed payments, churn, average per subscriber; for the period, what customers paid, Stripe's card fees, Stripe Billing and Tax, refunds, disputes, what you keep, AI cost and what's left after AI; subscribers per plan; six months of what you kept. Says "test mode" while Stripe is in test mode |
 | Usage | Features used most, the way in (invited, signed in, made a shoot, approved a post, came back), landing-page click-throughs, the quick-start and approval measures (the old Insights page), and a day-by-day table |
 | Invites | People waiting to get in (they tried to sign in without an account, asked for access on the sign-in page, or joined the early-access list) with **Approve and invite** and **Decline**; invite anyone directly; tester requests with **Make tester** and **Not now**; invite codes (make, copy, turn off); recently decided |
+| Security | Every change to someone's account that they didn't make themselves (plans, testers, admins, trial ends, emails, sign-in methods, bans, allowances), who made it, and when. "Needs a look" shows the alerts; "Everything" adds your own board changes and Stripe's billing updates |
 | Feedback | Every note from the Feedback button, with who sent it and from which page. Mark done, move back, reply by email. Notes are still emailed too |
 
 `/insights` now opens the Usage section.
@@ -56,6 +57,45 @@ says so.
    add `SUPABASE_SECRET_KEY` to Vercel (Supabase, Project Settings, API
    Keys, a **secret** key; it may already be there for plugin connect
    codes). Redeploy. Keep "Allow new users to sign up" **off** in Supabase.
+6. For Security: run `supabase/migrations/20261217000000_audit.sql`. Alerts
+   go out by email (Resend, already set if feedback emails reach you) and as
+   a notification on any device where you turned notifications on for the
+   app. They're sent by the every-minute job from publishing setup
+   (docs/publishing.md). For alerts within seconds instead, also run (with
+   your own `CC_CRON_SECRET`):
+
+   ```sql
+   insert into public.audit_settings (id, alert_url, alert_secret)
+   values (true, 'https://creative-companion.app/api/admin/alerts', '<CC_CRON_SECRET>')
+   on conflict (id) do update set alert_url = excluded.alert_url, alert_secret = excluded.alert_secret;
+   ```
+
+## Security
+
+The database watches accounts itself, with triggers, so nothing gets past
+it: not the app's server, not the Supabase dashboard or SQL editor, not
+Supabase's sign-in service, not anyone holding a server key. Each change
+to someone's account that they didn't make themselves is written to
+`public.audit_log` with who made it. Only an admin can read it (the board's
+Security section); nobody can write to it except the triggers.
+
+Watched: free plans given or taken (tester, gifts), a trial's end date, the
+paid plan and its status, the Stripe customer, admins added or removed,
+plan and site-wide allowances, accounts made or removed, email or phone
+changes, bans, a password being set (the app has no passwords), account
+roles, and sign-in methods added or removed.
+
+Alerts (email and notification): every change except the ones you made on
+this board, Stripe's billing updates (the person paid, canceled or a
+payment failed), new accounts (you approved them), and a sign-in method
+Supabase adds when someone signs in a new way. Those are still listed
+under "Everything". A change you make yourself in the SQL editor does alert:
+the database can't tell you from anyone else with the dashboard.
+
+If an alert wasn't you: change your Supabase and Vercel passwords (and turn
+on two-step sign-in), rotate the Supabase secret key, `CC_DEMO_KEY` (and its
+hash) and `CC_CRON_SECRET`, then check the Security section for what else
+changed.
 
 ## Invites
 
@@ -117,6 +157,12 @@ prices change, change them there. Voice notes are counted but not priced
   `invite_codes`, `tester_requests`, the signed-out `request_access()` and
   `redeem_invite_code()` (server key, per-visitor limits), `request_tester()`
   and `my_tester_request()` (signed in), and the admin functions.
+- `supabase/migrations/20261217000000_audit.sql`: `audit_log`, the
+  triggers, `audit_actor()` (who is connected), `claim_audit_alerts()`
+  (server key), `admin_audit()` and `admin_audit_seen()`.
+  `src/lib/admin/audit.ts` (plain words, the email and notification),
+  `alertsServer.ts`, `src/app/api/admin/alerts` (called by the database),
+  `src/app/api/admin/security`, `src/components/admin/SecuritySection.tsx`.
 - `src/lib/letIn.ts` (makes the account, the invitation email),
   `src/lib/joining.ts` (asking, codes, tester requests, the founder's
   emails), `src/lib/admin/invites.ts` and `invitesServer.ts`;
