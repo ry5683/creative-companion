@@ -215,6 +215,8 @@ describe("no route can skip the check", () => {
       // Asking for access and joining with an invite code (lib/joining.ts), each with its own per-visitor limits.
       "app/api/access/code/route.ts",
       "app/api/access/request/route.ts",
+      // The database's call when a security alert is written, checked by CC_CRON_SECRET (lib/cronSecret.ts).
+      "app/api/admin/alerts/route.ts",
       "app/api/auth/me/route.ts",
       // Sign in with a passkey: a challenge for the device, then its signed answer (lib/passkeyServer.ts).
       "app/api/auth/passkey/options/route.ts",
