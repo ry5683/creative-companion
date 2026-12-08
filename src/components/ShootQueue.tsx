@@ -6,7 +6,7 @@ import type { DraftState, ProjectSummary } from "@/lib/types";
 import { FORWARD } from "./PageMotion";
 
 /**
- * "Waiting for you" on Home: every shoot that needs you, one row each, in
+ * "Waiting for your review" on Home: every shoot that needs you, one row each, in
  * the order to do them. A row is one big link to the shoot: its photos, its
  * name and where it came from, which drafts are waiting (to check, or still
  * to write), and a Review button. Shoots without posts yet follow, asking
@@ -102,8 +102,16 @@ export function ShootQueue({ projects }: { projects: ProjectSummary[] | null }) 
   return (
     <section id="waiting" aria-labelledby="waiting-title" className="scroll-mt-24">
       <h2 id="waiting-title" className="cc-q-title">
-        Waiting for you
+        Waiting for your review
       </h2>
+      {/* Ties the number beside Home (top bar, or the phone's Home tab) to this list. */}
+      {ready.length > 0 && (
+        <p className="cc-hint cc-q-why">
+          The{" "}
+          <span className="cc-count">{ready.length}</span> on Home counts the shoots waiting here for your review. It goes away once you approve{" "}
+          {ready.length === 1 ? "its posts" : "their posts"}.
+        </p>
+      )}
       <div className="cc-q-list">
         {ready.map((p) => (
           <Row key={p.id} project={p} action="Review">
