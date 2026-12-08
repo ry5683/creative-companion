@@ -201,6 +201,13 @@ caption in their voice, fix what's off, and say whether it sounds like them.
    elsewhere, a "Vendors" list in the blog post) and up to three can be
    invited as Instagram collaborators. `src/lib/vendors.ts` remembers each
    vendor for the next shoot (`vendors.json`, `GET /api/vendors`).
+   **OK to post?** (`OkToPostSection.tsx`, every plan) says what the client
+   agreed to: yes, yes with limits (no children's faces, no names, don't say
+   where, a note), or don't post. `src/lib/okToPost.ts` lists every place
+   that respects it: the writer gets the limits, and a "Don't post" shoot
+   gets no posts written. It is also never scheduled, put in a posting kit
+   or a week plan, or used as a writing example, and setting it takes its
+   waiting posts off the calendar.
 4. **Drafts are written.** `generateDraft()` in `src/lib/service.ts` builds
    the request with `src/lib/prompts.ts`, adds the photographer's brand
    voice (`src/lib/brandVoice.ts`), a few examples of their own writing

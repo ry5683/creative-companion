@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { requireFeature } from "../billing/plan";
 import { MAX_COLLABS, cleanHandle, collaboratorsOf } from "../credits";
 import { AppError, badRequest } from "../errors";
+import { NOT_OK_MESSAGE, mayPost } from "../okToPost";
 import { DEFAULT_CREATOR_ID } from "../creators";
 import { getStorage, isHosted } from "../storage";
 import { getProject, outgoingPhotoKey } from "../store";
@@ -380,6 +381,7 @@ function placeExtras(platform: Platform, project: Project): Pick<PostFeatures, "
 export async function schedule(request: ScheduleRequest) {
   await requireFeature("autoPublish");
   const project: Project = await getProject(request.projectId);
+  if (!mayPost(project)) throw new AppError(409, "NOT_OK_TO_POST", NOT_OK_MESSAGE);
   if (request.platforms.length === 0) throw badRequest("Pick at least one place to post.");
   const hand = request.mode === "hand";
   if (hand && request.at === "now") throw badRequest("To post it now, tap Post under the preview.");
@@ -489,6 +491,9 @@ export async function approvePost(id: unknown, text?: unknown) {
   if (post.mode === "hand" || !isPlatform(post.platform)) throw badRequest(`${CHANNEL_LABELS[post.platform]} can't be posted to by the app. Post it yourself, then press I posted it.`);
   if (post.status === "published" || post.status === "publishing") return calendar();
   if (post.status === "canceled") throw badRequest("This post was taken off the calendar. Schedule it again from the shoot.");
+  // The shoot may have been set to Don't post since (its posts are canceled then; this catches a race).
+  const shoot = post.projectId ? await getProject(post.projectId).catch(() => null) : null;
+  if (shoot && !mayPost(shoot)) throw new AppError(409, "NOT_OK_TO_POST", NOT_OK_MESSAGE);
   const body = typeof text === "string" ? checkedText(post, text) : undefined;
   const now = new Date().toISOString();
   await store.approve(post.id, body, await renewLinks(post.media, now));

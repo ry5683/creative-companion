@@ -8,6 +8,7 @@ import { BACKGROUND_HEADER, reportActivity } from "@/lib/idle";
 import { blogToMarkdown, carouselToText, checkTextOf, hasMaterial, isEdited, postsToWrite, reelToText } from "@/lib/drafts";
 import type { BlogSeo, Creator, DraftKind, NoteTranscription, Preference, Project, ReelShot } from "@/lib/types";
 import type { Credit } from "@/lib/credits";
+import { mayPost, type OkToPost, type PostLimit } from "@/lib/okToPost";
 import { DeleteIcon, FollowIcon, PhotoStackIcon, TimelineIcon } from "./icons";
 import { SourceBadge } from "./ShootQueue";
 import { stageOf } from "@/lib/stage";
@@ -72,6 +73,10 @@ export type Patch = {
   exported?: true;
   /** The whole list of vendor credits (lib/credits.ts). */
   credits?: Credit[];
+  /** "OK to post?" and its limits (lib/okToPost.ts). */
+  okToPost?: OkToPost;
+  postLimits?: PostLimit[];
+  postLimitNote?: string;
   narrative?: { text?: string; approved?: boolean };
   reel?: {
     hook?: string;
@@ -1061,7 +1066,7 @@ export function Workspace() {
             <SuggestionsLog open={logOpen} onClose={() => setLogOpen(false)} project={project} edit={edit} latest={latest} onShow={setTab} busy={busy !== null} />
             <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} onDone={() => router.push("/#waiting", { transitionTypes: BACK })} />
             <StoryCard project={project} actions={actions} />
-            <WeekPlanner project={project} actions={actions} />
+            {mayPost(project) && <WeekPlanner project={project} actions={actions} />}
             <ReviewLinkPanel project={project} actions={actions} />
           </TipMarksContext>
         ) : (

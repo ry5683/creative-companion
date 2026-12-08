@@ -1,5 +1,6 @@
 import type { Credit } from "./credits";
 import type { GalleryLink } from "./gallery";
+import type { OkToPost, PostLimit } from "./okToPost";
 import type { GoogleButton, Platform } from "./platforms";
 
 /**
@@ -364,6 +365,12 @@ export interface Project {
    * kept only to open it again. Never sent to the AI: client galleries are private.
    */
   gallery?: GalleryLink;
+  /** What the client agreed to: "yes", "limits" or "no" (lib/okToPost.ts). Missing means not said. */
+  okToPost?: OkToPost;
+  /** With "limits": which ones. */
+  postLimits?: PostLimit[];
+  /** With "limits": anything else the client asked, in the photographer's words. */
+  postLimitNote?: string;
   /** The vendors credited on its posts (planner, florist, venue...). See lib/credits.ts. */
   credits?: Credit[];
   /** Instructions that apply only inside this project. */

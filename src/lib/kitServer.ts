@@ -1,4 +1,5 @@
-import { badRequest } from "./errors";
+import { AppError, badRequest } from "./errors";
+import { NOT_OK_MESSAGE, mayPost } from "./okToPost";
 import { KIT_HOURS, kitExtras, kitFraming, kitPagePath, type PostKit } from "./kit";
 import { getSettings } from "./settings";
 import { getStorage } from "./storage";
@@ -14,6 +15,7 @@ import { SupabaseStorage } from "./supabaseStorage";
  */
 export async function makeKit(projectId: string): Promise<{ path: string; expiresAt: string | null }> {
   const project = await getProject(projectId);
+  if (!mayPost(project)) throw new AppError(409, "NOT_OK_TO_POST", NOT_OK_MESSAGE);
   const post = project.carousel;
   if (!post && !project.reel) throw badRequest("Write the social post or the TikTok first.", "NO_POST");
   const storage = getStorage();

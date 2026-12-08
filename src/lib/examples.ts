@@ -47,7 +47,7 @@ export function sampleKindOf(kind: DraftKind): SampleKind | null {
  * style example, since only the words' rhythm is used.
  */
 export function isPrivateShoot(project: Project): boolean {
-  return (project as Project & { okToPost?: string }).okToPost === "no";
+  return project.okToPost === "no";
 }
 
 export interface Example {
