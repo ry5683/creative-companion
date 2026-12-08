@@ -142,8 +142,9 @@ ref each, `/api/voice/act` asks Claude what was meant given that page
 it taps it, following it to other pages, and asking for a spoken yes before
 anything that deletes, signs out, publishes, sends or pays. The mic stops by
 itself when you stop talking (`src/lib/voiceActivity.ts` learns the room's
-noise first), and Hands-free in Settings (`src/lib/handsFree.ts`) reopens it
-after each command until you say "stop listening".
+noise first). Hands-free (`src/lib/handsFree.ts`, reopens the mic after each
+command) and Always on ("Hey Companion", `src/lib/wakeWord.ts`) are hidden
+for now: they only show in a build with `NEXT_PUBLIC_CC_ALWAYS_ON=on`.
 
 ## What happens when a photographer makes a post
 

@@ -2,7 +2,7 @@
 
 import { saveAccess, type Access } from "@/lib/access";
 import { readMode, setCompanionMode } from "@/lib/companion/store";
-import { setHandsFree, useHandsFree } from "@/lib/handsFree";
+import { HANDS_FREE_ENABLED, setHandsFree, useHandsFree } from "@/lib/handsFree";
 import { setTalkBack, useTalkBack } from "@/lib/talkBack";
 import { useAccess } from "@/lib/useAccess";
 import { Group, hint, Row } from "./SettingsParts";
@@ -95,12 +95,15 @@ export function AccessibilitySection() {
             <Seg label="Answer out loud" value={talkBack ? "on" : "off"} onChange={(v) => setTalkBack(v === "on")} options={ON_OFF} />
             <p className={hint}>He says his replies when you talk to him.</p>
           </Row>
-          <Row label="Hands-free" top>
-            <Seg label="Hands-free" value={handsFree ? "on" : "off"} onChange={(v) => setHandsFree(v === "on")} options={ON_OFF} />
-            <p className={hint}>
-              After you tap your square once, the mic opens again after each thing you say, so you can use the whole app by voice. Say “stop listening”, or just go quiet, to end.
-            </p>
-          </Row>
+          {/* Hidden for now, with Always on (lib/handsFree.ts). */}
+          {HANDS_FREE_ENABLED && (
+            <Row label="Hands-free" top>
+              <Seg label="Hands-free" value={handsFree ? "on" : "off"} onChange={(v) => setHandsFree(v === "on")} options={ON_OFF} />
+              <p className={hint}>
+                After you tap your square once, the mic opens again after each thing you say, so you can use the whole app by voice. Say “stop listening”, or just go quiet, to end.
+              </p>
+            </Row>
+          )}
         </Group>
 
         <Group title="Moving and pressing">

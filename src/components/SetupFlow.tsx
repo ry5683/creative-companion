@@ -8,7 +8,7 @@ import { avatarFrom } from "@/lib/avatar";
 import { companionReact, companionSay, readMode, readProfile, saveProfile, setCompanionMode, useCompanionMode, type CompanionMode, type Profile } from "@/lib/companion/store";
 import { FS_EVENT, readFreeSpirit, setFreeSpirit, type FreeSpirit } from "@/lib/companion/mood";
 import { PRESET_MIXES } from "@/lib/companion/themes";
-import { setHandsFree, useHandsFree } from "@/lib/handsFree";
+import { HANDS_FREE_ENABLED, setHandsFree, useHandsFree } from "@/lib/handsFree";
 import { readLook, saveLook, useLook, type Look, type Personality } from "@/lib/look";
 import { markSetupDone } from "@/lib/setup";
 import { setTalkBack, useTalkBack } from "@/lib/talkBack";
@@ -332,9 +332,12 @@ function Setup() {
             <Field label="Answer out loud" note="I say my replies when you talk to me.">
               <Seg label="Answer out loud" value={talkBack ? "on" : "off"} onChange={(v) => setTalkBack(v === "on")} options={[["off", "Off"], ["on", "On"]]} />
             </Field>
-            <Field label="Hands-free" note="After you tap your square once, the mic opens again after each thing you say, so you can use the whole app by voice.">
-              <Seg label="Hands-free" value={handsFree ? "on" : "off"} onChange={(v) => setHandsFree(v === "on")} options={[["off", "Off"], ["on", "On"]]} />
-            </Field>
+            {/* Hidden for now, with Always on (lib/handsFree.ts). */}
+            {HANDS_FREE_ENABLED && (
+              <Field label="Hands-free" note="After you tap your square once, the mic opens again after each thing you say, so you can use the whole app by voice.">
+                <Seg label="Hands-free" value={handsFree ? "on" : "off"} onChange={(v) => setHandsFree(v === "on")} options={[["off", "Off"], ["on", "On"]]} />
+              </Field>
+            )}
             <Field label="Motion" note={access.motion === "less" ? "Pages change without sliding, nothing loops or bounces, and I stay in the bar." : "Follows your computer or phone."}>
               <Seg
                 label="Motion"
