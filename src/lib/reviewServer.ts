@@ -5,6 +5,7 @@ import { DEFAULT_CREATOR_ID, getCreator } from "./creators";
 import { AppError, badRequest } from "./errors";
 import { frameOf } from "./postFrame";
 import { publicKey } from "./publicLimits";
+import { featureOn } from "./readinessServer";
 import {
   MAX_COMMENT,
   MAX_NAME,
@@ -47,6 +48,9 @@ const MAX_ANSWERS = 60;
 
 const MIGRATION = "20261208000000_review_links.sql";
 const TESTIMONIALS_MIGRATION = "20261219000000_testimonials.sql";
+
+/** Kind words asked for before they can be kept (lib/readiness.ts). The page doesn't offer them until then. */
+const WORDS_OFF = new AppError(503, "WORDS_SETUP", "Kind words can't be saved just yet. Your approvals are saved.");
 
 /** Shown when sharing is tried before the review links migration has been run. */
 const NOT_SET_UP = new AppError(503, "REVIEW_SETUP", "Client review links aren't switched on yet. Please try again later.");
@@ -189,6 +193,7 @@ function hostedOwner(): SupabaseStorage {
  * The caller checks the plan first; hosted, the database checks it again.
  */
 export async function makeReviewLink(projectId: string): Promise<{ path: string; expiresAt: string }> {
+  if (!(await featureOn("reviewLinks"))) throw NOT_SET_UP;
   const project = await getProject(projectId);
   if (!project.carousel && !project.blog && !project.reel) {
     throw badRequest("Write at least one post before sharing it for review.", "NO_POST");
@@ -392,7 +397,13 @@ export async function openReview(token: string): Promise<OpenedReview | null> {
   if (!raw || typeof raw.expiresAt !== "string") return null;
   const snapshot = parseSnapshot(raw.snapshot, photoOk);
   if (!snapshot) return null;
-  return { snapshot, expiresAt: raw.expiresAt, answers: latestAnswers(raw.answers), words: latestWords(raw.answers) };
+  return {
+    snapshot,
+    expiresAt: raw.expiresAt,
+    answers: latestAnswers(raw.answers),
+    words: latestWords(raw.answers),
+    askWords: await featureOn("kindWords"),
+  };
 }
 
 /** Records a client's answer to one post of a working link, and returns what the page shows next. */
@@ -440,6 +451,7 @@ export async function leaveKindWords(token: string, words: { text: string; name:
   const text = words.text.trim().slice(0, MAX_WORDS);
   const name = words.name.trim().slice(0, MAX_NAME);
   if (!text) throw badRequest("Write a few words first.");
+  if (!(await featureOn("kindWords"))) throw WORDS_OFF;
   const opened = await openReview(token);
   if (!opened) throw GONE;
   if (!allApproved(opened)) throw badRequest("Approve each post first.");

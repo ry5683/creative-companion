@@ -20,6 +20,7 @@ to you on purpose.
 | Invites | People waiting to get in (they tried to sign in without an account, asked for access on the sign-in page, or joined the early-access list) with **Approve and invite** and **Decline**; invite anyone directly; tester requests with **Make tester** and **Not now**; invite codes (make, copy, turn off); recently decided |
 | Security | Every change to someone's account that they didn't make themselves (plans, testers, admins, trial ends, emails, sign-in methods, bans, allowances), who made it, and when. "Needs a look" shows the alerts; "Everything" adds your own board changes and Stripe's billing updates |
 | Feedback | Every note from the Feedback button, with who sent it and from which page. Mark done, move back, reply by email. Notes are still emailed too |
+| Setup | Every feature that waits on a setup step: which are hidden from people and the steps still to do for each, and which are working. **Check again** re-runs the checks. Works even before this board's own migration is run ([feature-readiness.md](feature-readiness.md)) |
 
 `/insights` now opens the Usage section.
 

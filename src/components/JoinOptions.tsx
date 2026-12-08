@@ -14,31 +14,42 @@ type Open = "ask" | "code" | null;
  */
 export function JoinOptions({
   email,
+  ask: canAsk,
+  code: canUseCode,
   startOpen = null,
   onSignInSent,
 }: {
   /** What's typed in the sign-in email box, so nobody types it twice. */
   email: string;
+  /** Whether asking for access, and joining with a code, work end to end (lib/readiness.ts). Each is left out until it does. */
+  ask: boolean;
+  code: boolean;
   /** Open "Ask for access" from the start (Sign in with Apple or Google found no account). */
   startOpen?: Open;
   /** A code worked: the page carries on as after "Email me a sign-in link". */
   onSignInSent: (message: string, email: string) => void;
 }) {
-  const [open, setOpen] = useState<Open>(startOpen);
+  const [open, setOpen] = useState<Open>(startOpen === "ask" && !canAsk ? null : startOpen);
   const ask = usePresence(open === "ask", 280);
   const code = usePresence(open === "code", 280);
   const toggle = (which: Exclude<Open, null>) => setOpen((now) => (now === which ? null : which));
+
+  if (!canAsk && !canUseCode) return null;
 
   return (
     <div className="cc-sgjoin">
       <p className="cc-sgjoin-title">No account yet?</p>
       <div className="cc-sgjoin-links">
-        <button type="button" className="cc-sglink" aria-expanded={open === "ask"} aria-controls="join-ask" onClick={() => toggle("ask")}>
-          Ask for access
-        </button>
-        <button type="button" className="cc-sglink" aria-expanded={open === "code"} aria-controls="join-code" onClick={() => toggle("code")}>
-          I have an invite code
-        </button>
+        {canAsk && (
+          <button type="button" className="cc-sglink" aria-expanded={open === "ask"} aria-controls="join-ask" onClick={() => toggle("ask")}>
+            Ask for access
+          </button>
+        )}
+        {canUseCode && (
+          <button type="button" className="cc-sglink" aria-expanded={open === "code"} aria-controls="join-code" onClick={() => toggle("code")}>
+            I have an invite code
+          </button>
+        )}
       </div>
       {ask.mounted && (
         <div id="join-ask" className={ask.leaving ? "cc-sink" : "cc-rise"}>

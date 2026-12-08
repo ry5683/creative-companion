@@ -3,16 +3,19 @@
 import { useEffect, useRef, useState } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import type { GalleryPreview } from "@/lib/gallery";
-import { MAX_PHOTOS } from "./sections";
+import { MAX_PHOTOS, PHOTO_ACCEPT } from "./sections";
 import { Button, inputClass } from "./ui";
 
 /**
  * "Start from a client gallery", on New shoot. Paste the Pixieset, Pic-Time
  * or ShootProof link: the app reads the gallery's public title (it names the
  * shoot) and says how to download the photos from that service. Then the
- * photographer drops the ZIP in, and New shoot opens it in the browser
- * (lib/zip.ts). The app never signs in to the gallery or copies photos from
- * it on its own (lib/gallery.ts says why).
+ * photographer adds what they downloaded: a ZIP (New shoot opens it in the
+ * browser, lib/zip.ts) or the photos themselves, which is how phones save
+ * them. The app never signs in to the gallery or copies photos from it on
+ * its own (lib/gallery.ts says why), so there is nothing to connect, and
+ * the words here say so: people read a list of service names as "connect
+ * your account" otherwise.
  */
 export function GalleryStart({
   disabled,
@@ -24,7 +27,7 @@ export function GalleryStart({
   /** The link read, kept by New shoot so it's saved with the shoot. */
   gallery: GalleryPreview | null;
   onGallery: (gallery: GalleryPreview | null) => void;
-  /** A ZIP the photographer chose, for New shoot to open. */
+  /** What the photographer downloaded (a ZIP, or the photos), for New shoot to add. */
   onZip: (files: File[]) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -66,7 +69,9 @@ export function GalleryStart({
     <input
       ref={zipPicker}
       type="file"
-      accept=".zip,application/zip"
+      // The photos too, not only a ZIP: phones save a gallery's photos to the camera roll, and can't easily make a ZIP.
+      accept={`.zip,application/zip,${PHOTO_ACCEPT}`}
+      multiple
       className="sr-only"
       tabIndex={-1}
       aria-hidden
@@ -115,13 +120,14 @@ export function GalleryStart({
           </li>
           <li>{gallery.download}</li>
           <li>
-            Drop the ZIP here, or choose it. I&apos;ll take up to {MAX_PHOTOS}{" "}
-            photos, spread from first to last.
+            Add what you downloaded: the ZIP, or the photos themselves (on a
+            phone they&apos;re in your camera roll). I&apos;ll take up to{" "}
+            {MAX_PHOTOS}, and from a ZIP I spread them from first to last.
           </li>
         </ol>
         <p className="m-0 text-xs text-stone-600">
-          I never sign in to your gallery or copy photos from it myself. You
-          choose what comes in.
+          There&apos;s no account to connect. I never sign in to your gallery
+          or copy photos from it myself. You choose what comes in.
         </p>
         <div className="cc-actions">
           <Button variant="quiet" disabled={disabled} onClick={forget}>
@@ -132,7 +138,7 @@ export function GalleryStart({
             disabled={disabled}
             onClick={() => zipPicker.current?.click()}
           >
-            Choose the ZIP
+            Choose the photos or ZIP
           </Button>
         </div>
       </div>
@@ -150,7 +156,8 @@ export function GalleryStart({
       >
         <b className="font-semibold">Start from a client gallery</b>
         <span className="block text-xs text-stone-600">
-          Pixieset, Pic-Time, ShootProof and others
+          Paste a Pixieset, Pic-Time or ShootProof link, then add the photos
+          you download. Nothing to connect.
         </span>
       </button>
     );
@@ -172,6 +179,10 @@ export function GalleryStart({
       >
         Gallery link
       </label>
+      <p className="m-0 text-xs text-stone-600">
+        Copy the gallery&apos;s address from your browser or the share button.
+        No sign-in or account connection needed.
+      </p>
       <input
         ref={field}
         id="gallery-link"

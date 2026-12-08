@@ -26,6 +26,7 @@ import { ShootMaterial } from "./ShootMaterial";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { AllDone } from "./AllDone";
 import { ReviewLinkPanel } from "./ReviewLinkPanel";
+import { useFeature } from "@/lib/useFeatures";
 import { WeekPlanner } from "./WeekPlanner";
 import { ShootNameField } from "./ShootNameField";
 import { SHOOTS_CHANGED } from "./AccountBar";
@@ -328,6 +329,8 @@ export function Workspace() {
     return () => clearTimeout(timer);
   }, [loaded]);
   const router = useRouter();
+  // The week planner and client review wait until they work end to end (lib/readiness.ts).
+  const planningOn = useFeature("planReminders");
 
   const pending = useRef<Patch | null>(null);
   /** The project as last saved or edited, for actions that run several steps in a row. */
@@ -1066,7 +1069,7 @@ export function Workspace() {
             <SuggestionsLog open={logOpen} onClose={() => setLogOpen(false)} project={project} edit={edit} latest={latest} onShow={setTab} busy={busy !== null} />
             <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} onDone={() => router.push("/#waiting", { transitionTypes: BACK })} />
             <StoryCard project={project} actions={actions} />
-            {mayPost(project) && <WeekPlanner project={project} actions={actions} />}
+            {mayPost(project) && planningOn && <WeekPlanner project={project} actions={actions} />}
             <ReviewLinkPanel project={project} actions={actions} />
           </TipMarksContext>
         ) : (

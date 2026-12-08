@@ -132,7 +132,7 @@ export function ClientReview({
         <PostCard key={post.id} post={post} answer={answered(post.id)} onAnswer={(verdict, comment) => send(post.id, verdict, comment)} />
       ))}
 
-      {allApproved(review) && (
+      {allApproved(review) && review.askWords && (
         <KindWordsCard
           from={snapshot.from}
           words={review.words}

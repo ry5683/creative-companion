@@ -1,4 +1,5 @@
 import { AppError, badRequest } from "./errors";
+import { featureOn } from "./readinessServer";
 import { reviewStatus } from "./reviewServer";
 import { getStorage } from "./storage";
 import { copyPhotos, createProject, getProject, updateProject } from "./store";
@@ -21,6 +22,7 @@ const QUOTE_PHOTOS = 4;
  * Asking twice for the same words opens the one already made.
  */
 export async function makeQuotePost(projectId: string): Promise<Project> {
+  if (!(await featureOn("kindWords"))) throw new AppError(503, "WORDS_SETUP", "Quote posts aren't available yet.");
   const from = await getProject(projectId);
   const { words } = await reviewStatus(projectId);
   if (!words) throw badRequest("Your client hasn't left kind words on this shoot yet.", "NO_WORDS");

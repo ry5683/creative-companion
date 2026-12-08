@@ -1,4 +1,5 @@
-import { connectCodeState, connectConfigured, startConnectCode, CONNECT_OFF } from "@/lib/connectServer";
+import { connectCodeState, startConnectCode, CONNECT_OFF } from "@/lib/connectServer";
+import { featureOn } from "@/lib/readinessServer";
 import { AppError } from "@/lib/errors";
 import { handle } from "@/lib/http";
 import { perPersonLimit } from "@/lib/limits";
@@ -24,6 +25,7 @@ function signedIn(): SupabaseStorage {
 
 export const POST = handle(async () => {
   if (!isHosted()) throw new AppError(404, "NOT_FOUND", "On this computer the plugin needs no sign-in.");
+  if (!(await featureOn("connectCodes"))) throw CONNECT_OFF;
   checkLimit();
   return Response.json(await startConnectCode(signedIn()));
 });
@@ -31,7 +33,7 @@ export const POST = handle(async () => {
 export const GET = handle(async (request: Request) => {
   if (!isHosted()) throw new AppError(404, "NOT_FOUND", "On this computer the plugin needs no sign-in.");
   const code = new URL(request.url).searchParams.get("code");
-  // No code: whether connecting from here is switched on, so Settings only offers what works.
-  if (code === null) return Response.json({ available: connectConfigured() });
+  // No code: whether connecting from here works end to end (lib/readiness.ts), so Settings only offers what works.
+  if (code === null) return Response.json({ available: await featureOn("connectCodes") });
   return Response.json(await connectCodeState(signedIn(), code));
 });

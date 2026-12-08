@@ -148,7 +148,7 @@ export function WeekPlanner({ project, actions }: { project: Project; actions: W
 
   if (!week) {
     return (
-      <section className="cc-card" aria-labelledby="week-planner-title" data-guide="week-planner">
+      <section className="cc-card cc-rise" aria-labelledby="week-planner-title" data-guide="week-planner">
         <h2 id="week-planner-title">
           Week planner
           {locked && <span className="cc-mono !ml-auto">Studio</span>}
@@ -215,7 +215,7 @@ export function WeekPlanner({ project, actions }: { project: Project; actions: W
   };
 
   return (
-    <section className="cc-card" aria-labelledby="week-planner-title" data-guide="week-planner">
+    <section className="cc-card cc-rise" aria-labelledby="week-planner-title" data-guide="week-planner">
       <h2 id="week-planner-title">
         Your week
         <span className="cc-mono !ml-auto">

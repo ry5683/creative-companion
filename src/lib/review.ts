@@ -90,6 +90,8 @@ export interface OpenedReview {
   answers: ReviewAnswer[];
   /** The kind words they left, if any. */
   words: KindWords | null;
+  /** Whether the page may ask for kind words: only once they can be kept (lib/readiness.ts). */
+  askWords: boolean;
 }
 
 /** What the photographer sees on the shoot: the current link, if any, and what came back. */

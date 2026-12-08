@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { PLAN_REFUSED_EVENT } from "@/lib/client";
 import { companionReact, companionSay } from "@/lib/companion/store";
 import { goToCheckout, loadPlan, onUpgradeAsk, upgradeAskFor, type UpgradeAsk } from "@/lib/planClient";
-import { PLANS, monthsFreeYearly, priceLabel, type BillingInterval } from "@/lib/plans";
+import { PLANS, monthsFreeYearly, priceLabel, shownHighlights, type BillingInterval } from "@/lib/plans";
+import { useFeatureSet } from "@/lib/useFeatures";
 import { CompanionMark } from "./icons";
 import { Button, Seg } from "./ui";
 import { useDialogFocus } from "./useDialogFocus";
@@ -84,6 +85,7 @@ export function UpgradeSheet() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
+  const on = useFeatureSet();
 
   if (!presence.mounted || !shown) return null;
   const plan = PLANS[shown.plan];
@@ -127,7 +129,7 @@ export function UpgradeSheet() {
         </div>
         {shown.message && <p className="mt-3 fs-14.5 leading-snug text-stone-800">{shown.message}</p>}
         <ul className="mt-3 space-y-1.5">
-          {plan.highlights.slice(0, 4).map((line) => (
+          {shownHighlights(plan, on).slice(0, 4).map((line) => (
             <li key={line} className="flex gap-2 fs-14 leading-snug text-stone-700">
               <i aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-[2px] bg-[var(--you)]" />
               {line}

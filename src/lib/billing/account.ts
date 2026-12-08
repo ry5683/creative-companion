@@ -3,6 +3,7 @@ import { publicKey } from "../publicLimits";
 import { getStorage, isHosted } from "../storage";
 import { SupabaseStorage } from "../supabaseStorage";
 import { currentPlan } from "./plan";
+import { featureOn } from "../readinessServer";
 import { BILLING_OFF, billingConfigured, readCustomer, startCheckout, startPortal, type SubscriptionState } from "./stripe";
 import type { BillingInterval, PlanId } from "../plans";
 
@@ -49,6 +50,8 @@ export async function checkoutFor(
   interval: BillingInterval,
   email: string | null,
 ): Promise<string> {
+  // Checkout only once every step works, Stripe's prices included (lib/readiness.ts).
+  if (!(await featureOn("payments"))) throw BILLING_OFF;
   const storage = signedIn();
   const customerId = await linkedCustomer(storage);
   if (customerId) {

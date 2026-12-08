@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { badRequest } from "@/lib/errors";
 import { handle, readJson } from "@/lib/http";
 import { passkeyError, passkeySupabase, readCeremony } from "@/lib/passkeyServer";
-import { passkeysOn } from "@/lib/signInOptions";
+import { featureOn } from "@/lib/readinessServer";
 import { isHosted } from "@/lib/storage";
 
 /**
@@ -12,7 +12,7 @@ import { isHosted } from "@/lib/storage";
  */
 export const GET = handle(async () => {
   await connection();
-  if (!isHosted() || !passkeysOn()) return Response.json({ available: false, passkeys: [] });
+  if (!isHosted() || !(await featureOn("passkeys"))) return Response.json({ available: false, passkeys: [] });
   const supabase = await passkeySupabase();
   const { data, error } = await supabase.auth.passkey.list();
   if (error) throw passkeyError(error, "add");

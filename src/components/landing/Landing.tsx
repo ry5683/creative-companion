@@ -1,7 +1,10 @@
 import Link from "next/link";
-import { Fragment, type CSSProperties, type ReactNode } from "react";
+import { Fragment, Suspense, type CSSProperties, type ReactNode } from "react";
 import { CompanionMark } from "@/components/icons";
-import { PLANS, type PlanId } from "@/lib/plans";
+import { PLANS, shownHighlights, type Plan, type PlanId } from "@/lib/plans";
+import type { ReadyFeature } from "@/lib/readiness";
+import { connection } from "next/server";
+import { featuresOn } from "@/lib/readinessServer";
 import { Alive } from "./Alive";
 import { CountVisit } from "./CountVisit";
 import { DrawMark } from "./DrawMark";
@@ -467,9 +470,9 @@ export function Landing() {
                     )}
                   </p>
                   <ul>
-                    {plan.highlights.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
+                    <Suspense fallback={<PlanLines plan={plan} on={NONE} />}>
+                      <ReadyPlanLines plan={plan} />
+                    </Suspense>
                   </ul>
                 </li>
               );
@@ -484,10 +487,11 @@ export function Landing() {
             Be one of the first in
           </h2>
           <p className="cc-lp-p">
-            Creative Companion is in a small, invite-only trial. Leave your email and you&apos;ll get an invitation as
-            places open.
+            Creative Companion is in a small, invite-only trial.
           </p>
-          <EarlyAccess />
+          <Suspense fallback={null}>
+            <ReadyEarlyAccess />
+          </Suspense>
           <p className="cc-lp-small">
             Already invited?{" "}
             <Link href="/sign-in" className="cc-lp-link">
@@ -508,5 +512,35 @@ export function Landing() {
       <LandingCompanion />
       <Alive />
     </div>
+  );
+}
+
+/*
+ * The page itself is made once, ahead of time. The few parts that depend on
+ * a feature being set up (lib/readiness.ts) are asked for when someone
+ * visits, and stream in with the page: a plan's lines about review links,
+ * and the early-access box.
+ */
+const NONE: ReadonlySet<ReadyFeature> = new Set();
+
+function PlanLines({ plan, on }: { plan: Plan; on: ReadonlySet<ReadyFeature> }) {
+  return shownHighlights(plan, on).map((line) => <li key={line}>{line}</li>);
+}
+
+async function ReadyPlanLines({ plan }: { plan: Plan }) {
+  // At the visit, never while the page is built: the answer depends on the live setup.
+  await connection();
+  return <PlanLines plan={plan} on={new Set(await featuresOn())} />;
+}
+
+/** The early-access box, only while the list can take emails. */
+async function ReadyEarlyAccess() {
+  await connection();
+  if (!(await featuresOn()).includes("earlyAccessList")) return null;
+  return (
+    <>
+      <p className="cc-lp-p cc-appear">Leave your email and you&apos;ll get an invitation as places open.</p>
+      <EarlyAccess />
+    </>
   );
 }

@@ -1,4 +1,5 @@
 import type { Platform } from "./platforms";
+import type { ReadyFeature } from "./readiness";
 import type { OutputKind } from "./types";
 import { DIRECT_POSTING } from "./social/directPosting";
 import { SHOW_ANALYTICS } from "./showAnalytics";
@@ -70,6 +71,9 @@ export interface Plan {
 
 const CREATOR_FEATURES: Feature[] = ["allOutputs", "allPlatforms", "editorPlugins", "siteMatch", "credits"];
 
+/** Studio's line about client review links; hidden until they work (HIGHLIGHT_NEEDS). */
+const REVIEW_LINKS_LINE = "Client review links: they approve posts, no account needed";
+
 export const PLANS: Record<PlanId, Plan> = {
   free: {
     id: "free",
@@ -129,7 +133,7 @@ export const PLANS: Record<PlanId, Plan> = {
           ]
         : []),
       "A separate voice for each client, up to 25",
-      "Client review links: they approve posts, no account needed",
+      REVIEW_LINKS_LINE,
       "Week planner: one shoot becomes a week of posts",
       // Hidden with the rest of the analytics for now (showAnalytics.ts).
       ...(SHOW_ANALYTICS ? ["A monthly report on what's working"] : []),
@@ -137,6 +141,20 @@ export const PLANS: Record<PlanId, Plan> = {
     ],
   },
 };
+
+/**
+ * Plan lines about a feature that waits on setup (lib/readiness.ts): shown
+ * only once it works, like the feature itself.
+ */
+const HIGHLIGHT_NEEDS: ReadonlyMap<string, ReadyFeature> = new Map([[REVIEW_LINKS_LINE, "reviewLinks"]]);
+
+/** A plan's lines, without the ones whose feature isn't on yet (`on`: lib/useFeatures.ts, or featuresOn() on the server). */
+export function shownHighlights(plan: Plan, on: ReadonlySet<ReadyFeature>): string[] {
+  return plan.highlights.filter((line) => {
+    const needs = HIGHLIGHT_NEEDS.get(line);
+    return !needs || on.has(needs);
+  });
+}
 
 /**
  * Places a post can go that come with Creator: Free previews the social

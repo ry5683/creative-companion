@@ -1,11 +1,12 @@
 import { handle, readJson } from "@/lib/http";
+import { featureOn } from "@/lib/readinessServer";
 import { pushKeys } from "@/lib/social/notify";
 import { removeDevice, saveDevice } from "@/lib/social/publishServer";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
 
-/** The key browsers need to turn notifications on, or null when this app can't send them yet. */
-export const GET = handle(async () => Response.json({ publicKey: pushKeys()?.publicKey ?? null }, noStore));
+/** The key browsers need to turn notifications on, or null until they work end to end (lib/readiness.ts). */
+export const GET = handle(async () => Response.json({ publicKey: (await featureOn("push")) ? (pushKeys()?.publicKey ?? null) : null }, noStore));
 
 /** This device gets a notification when a planned post is ready: `{ endpoint, keys: { p256dh, auth } }`, as the browser gives it. */
 export const POST = handle(async (request: Request) => {

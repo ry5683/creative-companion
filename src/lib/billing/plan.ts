@@ -4,7 +4,7 @@ import { PLANS, isPlanId, planFor, planForOutput, atLeast, type Feature, type My
 import { getStorage, isHosted } from "../storage";
 import { SupabaseStorage } from "../supabaseStorage";
 import type { OutputKind } from "../types";
-import { billingConfigured } from "./stripe";
+import { featureOn } from "../readinessServer";
 
 /**
  * The signed-in person's plan, on the server, and the checks that keep each
@@ -108,7 +108,8 @@ export async function currentPlan(): Promise<MyPlan> {
     console.error(`[plans] my_plan failed: ${error?.code ?? ""} ${error?.message?.slice(0, 200) ?? "no data"}`);
     throw new AppError(503, "PLAN_UNAVAILABLE", "Your plan couldn't be checked right now. Please try again in a moment.");
   }
-  return readMyPlan(data as Record<string, unknown>, billingConfigured());
+  // Buying shows only once it works end to end: keys, database and Stripe's prices (lib/readiness.ts).
+  return readMyPlan(data as Record<string, unknown>, await featureOn("payments"));
 }
 
 /** The signed-in person's plan id only. */

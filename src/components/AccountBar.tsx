@@ -8,6 +8,7 @@ import type { ProjectSummary } from "@/lib/types";
 import { AccountIcon, AdminIcon, CalendarIcon, FeedbackIcon, HelpIcon, LearnIcon, PlanIcon, RepliesIcon, ResultsIcon, SettingsIcon, SignOutIcon, TimelineIcon, TourIcon } from "./icons";
 import { HomeMark, MainNav, SHOOTS_CHANGED } from "./NavTabs";
 import { FeedbackDialog } from "./FeedbackDialog";
+import { useFeature } from "@/lib/useFeatures";
 import { OnPage } from "./OnPage";
 import { HelpDialog } from "./HelpDialog";
 import { Walkthrough, WALKTHROUGH_EVENT } from "./Walkthrough";
@@ -152,12 +153,7 @@ export function AccountBar() {
           <OnPage>
             <HelpDialog open={help} onClose={closeHelp} />
           </OnPage>
-          {email && (
-            <button type="button" onClick={() => setFeedback(true)} aria-label="Send feedback" className="cc-tfb" data-guide="feedback">
-              <FeedbackIcon />
-              <span>Feedback</span>
-            </button>
-          )}
+          {email && <FeedbackButton onClick={() => setFeedback(true)} />}
           {known && (email || !hosted) && (
             <span data-guide="account" className="contents">
               <AccountMenu
@@ -185,6 +181,18 @@ const DOT: Record<NonNullable<ConnectionState>, string> = {
 };
 
 /** A small status dot, ringed in the page color so it stands clear of the photo behind it. */
+/** Feedback in the top bar, once notes can reach the founder (lib/readiness.ts: email, or the admin board's inbox). */
+function FeedbackButton({ onClick }: { onClick: () => void }) {
+  const on = useFeature("feedback");
+  if (!on) return null;
+  return (
+    <button type="button" onClick={onClick} aria-label="Send feedback" className="cc-tfb cc-appear" data-guide="feedback">
+      <FeedbackIcon />
+      <span>Feedback</span>
+    </button>
+  );
+}
+
 function StatusDot({ state, className = "" }: { state: NonNullable<ConnectionState>; className?: string }) {
   return <i aria-hidden className={`block h-2.5 w-2.5 rounded-full ring-2 ring-[var(--ground)] ${DOT[state]} ${className}`} />;
 }
@@ -217,6 +225,7 @@ function AccountMenu({
   const { accounts, state, summary } = useConnections();
   // Plans exist only online, for someone signed in.
   const plan = usePlan(Boolean(email));
+  const planningOn = useFeature("planReminders");
   const face = profile.photo ? (
     // eslint-disable-next-line @next/next/no-img-element -- a small data URL from this browser
     <img src={profile.photo} alt="" className="h-[34px] w-[34px] rounded-[10px] object-cover" />
@@ -301,7 +310,8 @@ function AccountMenu({
         { label: "Settings", icon: <SettingsIcon />, href: "/settings", separated: true },
         ...(email ? [{ label: "Plan", icon: <PlanIcon />, href: "/plan", ...(plan ? { hint: planHint(plan) } : {}) }] : []),
         { label: "Teach me", icon: <LearnIcon />, href: "/learning" },
-        { label: "Calendar", icon: <CalendarIcon />, href: "/calendar" },
+        // Waits until planning posts works end to end (lib/readiness.ts).
+        ...(planningOn ? [{ label: "Calendar", icon: <CalendarIcon />, href: "/calendar" }] : []),
         // Replies and Results read the connected accounts, so they wait for direct posting.
         ...(DIRECT_POSTING
           ? [

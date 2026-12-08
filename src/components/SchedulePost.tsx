@@ -7,6 +7,7 @@ import { companionReact, companionSay } from "@/lib/companion/store";
 import { askUpgrade, usePlan } from "@/lib/planClient";
 import { PLANS } from "@/lib/plans";
 import { mediaProblems } from "@/lib/platforms";
+import { useFeature } from "@/lib/useFeatures";
 import { preparePhotos } from "@/lib/postPhotos";
 import { DIRECT_POSTING } from "@/lib/social/directPosting";
 import { API_MAX_PHOTOS, PLATFORM_NAMES, STATUS_WORDS, textProblem, type AccountView, type Platform, type ScheduledPost } from "@/lib/social/accounts";
@@ -47,6 +48,9 @@ export function SchedulePost({
   platforms?: Platform[];
 }) {
   const plan = usePlan();
+  // Shown only once planning works end to end, and Pinterest and Google only once their own step is done (lib/readiness.ts).
+  const planning = useFeature("planReminders");
+  const pinterestGoogle = useFeature("pinterestGoogle");
   const remind = !DIRECT_POSTING;
   const title = remind ? "Remind me to post it" : "Post it for me";
   const locked = !!plan && !PLANS[plan.plan].features.has("autoPublish");
@@ -64,7 +68,7 @@ export function SchedulePost({
   const [done, setDone] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!plan || locked) return;
+    if (!plan || locked || !planning) return;
     let alive = true;
     api<{ posts: ScheduledPost[]; accounts: AccountView[]; bestHours?: Partial<Record<Platform | "all", number[]>> }>("/api/schedule")
       .then((r) => {
@@ -77,11 +81,14 @@ export function SchedulePost({
     return () => {
       alive = false;
     };
-  }, [plan, locked, projectId]);
+  }, [plan, locked, planning, projectId]);
 
   const connected = useMemo(
-    () => (remind ? platforms : (accounts ?? []).filter((a) => a.connected && a.status === "ok").map((a) => a.platform)),
-    [remind, platforms, accounts],
+    () =>
+      (remind ? platforms : (accounts ?? []).filter((a) => a.connected && a.status === "ok").map((a) => a.platform)).filter(
+        (p) => pinterestGoogle || (p !== "pinterest" && p !== "google"),
+      ),
+    [remind, platforms, accounts, pinterestGoogle],
   );
   const chosen = picked ?? connected;
   // With one platform picked, its own best hours; with several, the best hours across all of them.
@@ -176,8 +183,10 @@ export function SchedulePost({
     }
   }
 
+  if (!planning) return null;
+
   return (
-    <div data-guide="schedule-post" className="grid gap-3 rounded-[14px] border border-[var(--line)] p-3">
+    <div data-guide="schedule-post" className="cc-rise grid gap-3 rounded-[14px] border border-[var(--line)] p-3">
       <p className="m-0 flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
         <CalendarIcon /> {title}
         <Link href="/calendar" className="ml-auto fs-13 font-medium text-[var(--ink-muted)] underline-offset-2 hover:underline">
