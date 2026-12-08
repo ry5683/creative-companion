@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "@/lib/client";
 import { avatarFrom } from "@/lib/avatar";
 import { companionReact, companionSay, readMode, readProfile, saveProfile, setCompanionMode, type CompanionMode, type Profile } from "@/lib/companion/store";
@@ -22,10 +22,6 @@ import {
 } from "@/lib/look";
 import { readThemeChoice, saveThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { deleteTheme, MAX_THEME_NAME, MAX_THEMES, PRESET_MIXES, saveTheme, useMyThemes, type ColorMix, type CompanionTheme } from "@/lib/companion/themes";
-import { setTalkBack, useTalkBack } from "@/lib/talkBack";
-import { setHandsFree, useHandsFree } from "@/lib/handsFree";
-import { saveAccess } from "@/lib/access";
-import { useAccess } from "@/lib/useAccess";
 import { SETUP_PATH } from "@/lib/setup";
 import type { ProjectSummary } from "@/lib/types";
 import { useHosted } from "@/lib/useHosted";
@@ -35,7 +31,9 @@ import { ConnectEditingApp } from "./ConnectEditingApp";
 import { ConnectedAccounts } from "./ConnectedAccounts";
 import { PlanSummary } from "./PlanSection";
 import { WebsiteRow } from "./site/WebsiteRow";
-import { TextSize } from "./TextSize";
+import { AccessibilitySection } from "./AccessibilitySettings";
+import { field, Group, hint, Row, smallBtn, well } from "./SettingsParts";
+import { SideSections } from "./SideSections";
 import { Seg } from "./ui";
 
 /** Everything Settings changes: shown straight away, kept only on Save. */
@@ -128,32 +126,6 @@ function Check({ on }: { on: string }) {
 }
 
 
-function Row({ label, children, top = false, guide }: { label: string; children: ReactNode; top?: boolean; guide?: string }) {
-  return (
-    <div data-guide={guide} data-row="" className={`grid gap-2 border-t border-[var(--line)] py-3 first:border-t-0 sm:grid-cols-[104px_minmax(0,1fr)] sm:gap-3.5 ${top ? "sm:items-start" : "sm:items-center"}`}>
-      <span data-row-label="" className={`fs-14.5 font-semibold text-[var(--ink)] ${top ? "sm:pt-[9px]" : ""}`}>{label}</span>
-      <div className="min-w-0">{children}</div>
-    </div>
-  );
-}
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="glass scroll-mt-36 rounded-[20px] px-[18px] pb-1.5 pt-1">
-      <h2 className="font-display mb-0.5 mt-3.5 fs-19 font-bold leading-[1.1] text-[var(--ink)]">{title}</h2>
-      <div>{children}</div>
-    </section>
-  );
-}
-
-const hint = "mt-1.5 fs-13.5 leading-snug text-stone-600";
-const field = "w-full max-w-[280px] rounded-[11px] border-[1.5px] border-[var(--field-edge)] bg-[var(--ground)] px-3 py-[9px] text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--ink)] focus:outline-none sm:fs-15";
-const smallBtn = "inline-flex min-h-10 items-center rounded-[10px] border border-stone-200 px-3 text-sm font-medium text-stone-800 hover:bg-stone-100 sm:min-h-8";
-/** A color you can change: the square, whose it is, and the color's code. The browser's own picker opens on click. */
-const well =
-  "relative inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--ground)] py-1.5 pl-1.5 pr-3 text-sm font-medium text-[var(--ink)] hover:border-[var(--ink-muted)] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--peri)]";
-
-
 interface ShootPalette {
   id: string;
   name: string;
@@ -196,9 +168,6 @@ export function SettingsView() {
 
 function SettingsForm({ initial }: { initial: Snap }) {
   const router = useRouter();
-  const talkBack = useTalkBack();
-  const handsFree = useHandsFree();
-  const access = useAccess();
   const hosted = useHosted();
   const [saved, setSavedState] = useState<Snap>(initial);
   const [draft, setDraftState] = useState<Snap>(initial);
@@ -375,501 +344,506 @@ function SettingsForm({ initial }: { initial: Snap }) {
         <p className="cc-sub">Changes show straight away on the page and on him. Save to keep them.</p>
       </header>
 
-      <div className="mt-[18px]">
-        <div className="flex min-w-0 flex-col gap-3">
-          <Group title="You">
-            <Row label="Your name">
-              <input
-                className={field}
-                value={profile.name}
-                maxLength={24}
-                placeholder="What should he call you?"
-                aria-label="Your name"
-                onChange={(e) => change((s) => ({ ...s, profile: { ...s.profile, name: e.target.value } }))}
-              />
-            </Row>
-            <Row label="Photo">
-              <div className="flex flex-wrap items-center gap-2.5">
-                {profile.photo ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- a small data URL made here
-                  <img src={profile.photo} alt="" className="h-11 w-11 rounded-[12px] object-cover" />
-                ) : (
-                  <span className="grid h-11 w-11 place-items-center rounded-[12px] bg-[var(--you)] font-display text-lg font-bold text-[var(--on-you)]">
-                    {(profile.name || "Y").slice(0, 1).toUpperCase()}
-                  </span>
-                )}
-                <label className={`${smallBtn} cursor-pointer focus-within:outline-2`}>
-                  {profile.photo ? "Change photo" : "Upload a photo"}
-                  <input
-                    type="file"
-                    accept="image/*,.heic,.heif"
-                    className="sr-only"
-                    aria-label="Upload a profile photo"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = "";
-                      if (!file) return;
-                      try {
-                        const photo = await avatarFrom(file);
-                        if (!alive.current) return;
-                        if (!change((s) => ({ ...s, profile: { ...s.profile, photo } }))) {
-                          setPhotoError("This browser couldn't keep that photo. Try a smaller one.");
-                          return;
-                        }
-                        setPhotoError("");
-                        companionReact("joy");
-                        companionSay("Nice photo.", 1500);
-                      } catch (err) {
-                        if (alive.current) setPhotoError(err instanceof Error ? err.message : "That photo couldn't be read.");
-                      }
-                    }}
-                  />
-                </label>
-                {profile.photo && (
-                  <button type="button" className={smallBtn} onClick={() => change((s) => ({ ...s, profile: { ...s.profile, photo: "" } }))}>
-                    Remove
-                  </button>
-                )}
-              </div>
-              <p className={hint}>{photoError || "Shown on your post previews and in the top bar."}</p>
-            </Row>
-          </Group>
 
-          <Group title="Companion">
-            <Row label="Name">
-              <input className={field} value={look.name} maxLength={16} placeholder="Give him a name" aria-label="Companion name" onChange={(e) => setLook({ name: e.target.value })} />
-            </Row>
-            <Row label="Mode" top guide="settings-mode">
-              <Seg label="Mode" value={draft.mode} onChange={(mode) => change((s) => ({ ...s, mode }))} options={[["lively", "Lively"], ["calm", "Calm"], ["quiet", "Quiet"]]} />
-              <p className={hint}>
-                {MODE_HINT[draft.mode]} When he spots something, {WHERE[draft.mode]} He&apos;s just as helpful in every mode.
-              </p>
-            </Row>
-            <Row label="Personality" top>
-              <Seg label="Personality" value={look.personality} onChange={(personality) => setLook({ personality })} options={[["curious", "Curious"], ["easy", "Easygoing"], ["playful", "Playful"]]} />
-              <p className={hint}>{PERSONALITY_HINT[look.personality]} Only how he moves changes.</p>
-            </Row>
-            <Row label="Free spirit" top>
-              <Seg label="Free spirit" value={draft.fs} onChange={(fs) => change((s) => ({ ...s, fs }))} options={[["off", "Off"], ["him", "Just him"], ["both", "Both of you"]]} />
-              <p className={hint}>
-                {FREE_HINT[draft.fs]} His help never changes.{shapes ? ` He knows ${shapes} shapes.` : ""} Type “show me your shapes” to see some.
-              </p>
-            </Row>
-            {(draft.fs === "off" || making) && (
-            <Row label="Color mix" top guide="settings-themes">
-              {draft.fs === "off" && (
-              <>
-              <p className={`${hint} !mt-0 mb-2.5`}>Tap a mix to try its colors on. Your own mixes also keep his personality and how he behaves.</p>
-              <ul aria-label="Preset color mixes" className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-2 p-0">
-                {PRESET_MIXES.map((t) => {
-                  const on = !making && wearingColors(t, draft);
-                  return (
-                    <li key={t.id}>
-                      <button
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => wearPreset(t)}
-                        className={`flex w-full items-center gap-2 rounded-[12px] border px-2.5 py-2 text-left transition-colors ${
-                          on ? "border-[var(--ink)] bg-[var(--ground)] shadow-[inset_0_0_0_1px_var(--ink)]" : "border-[var(--line)] hover:border-[var(--ink-muted)]"
-                        }`}
-                      >
-                        <ThemeSwatch you={t.you} comp={t.comp} />
-                        <b className="min-w-0 fs-13.5 font-semibold leading-tight text-[var(--ink)]">{t.name}</b>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              </>
-              )}
-              {myThemes.length > 0 && (
-                <>
-                  <h3 className="mb-2 mt-3.5 fs-13 font-semibold text-[var(--ink)]">Your mixes</h3>
-                  <ul aria-label="Your mixes" className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2 p-0">
-                    {myThemes.map((t) => {
-                      const on = !making && wearing(t, draft);
-                      return (
-                        <li key={t.id} className="relative">
-                          <button
-                            type="button"
-                            aria-pressed={on}
-                            onClick={() => wearTheme(t)}
-                            className={`flex w-full flex-col gap-1.5 rounded-[14px] border p-2.5 pr-[4.5rem] text-left transition-colors ${
-                              on ? "border-[var(--ink)] bg-[var(--ground)] shadow-[inset_0_0_0_1px_var(--ink)]" : "border-[var(--line)] hover:border-[var(--ink-muted)]"
-                            }`}
-                          >
-                            <b className="truncate fs-14 font-semibold text-[var(--ink)]">{t.name}</b>
-                            <span className="flex items-center gap-2">
-                              <ThemeSwatch you={t.you} comp={t.comp} />
-                              <span className="fs-12.5 leading-tight text-[var(--ink-muted)]">
-                                {MODE_NAME[t.mode]}, {PERSONALITY_NAME[t.personality].toLowerCase()}
-                                {FREE_NAME[t.fs] && (
-                                  <>
-                                    <br />
-                                    {FREE_NAME[t.fs]}
-                                  </>
-                                )}
-                              </span>
-                            </span>
-                          </button>
-                          <span className="absolute right-1 top-1 flex">
-                            <button
-                              type="button"
-                              aria-label={`Change the ${t.name} mix`}
-                              onClick={() => {
-                                wearTheme(t);
-                                setMaking({ id: t.id, name: t.name });
-                                setThemeNote(null);
-                              }}
-                              className="grid h-8 w-8 place-items-center rounded-[9px] text-[var(--ink-muted)] hover:bg-stone-100 hover:text-[var(--ink)]"
-                            >
-                              <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
-                                <path d="M4 20h4L19 9l-4-4L4 16v4Z" />
-                              </svg>
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Delete the ${t.name} mix`}
-                              onClick={() => {
-                                deleteTheme(t.id);
-                                if (making?.id === t.id) setMaking(null);
-                                setThemeNote({ text: `Deleted “${t.name}”.`, undo: t });
-                              }}
-                              className="grid h-8 w-8 place-items-center rounded-[9px] text-lg leading-none text-[var(--ink-muted)] hover:bg-stone-100 hover:text-[var(--ink)]"
-                            >
-                              ×
-                            </button>
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </>
-              )}
-              {making ? (
-                <form
-                  aria-label={making.id ? "Change your mix" : "Make your own mix"}
-                  className="mt-3 grid gap-3 rounded-[16px] border border-[var(--line)] bg-[var(--ground)] p-3"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    keepTheme();
-                  }}
-                >
-                  <b className="fs-14 font-semibold text-[var(--ink)]">{making.id ? "Change your mix" : "Make your own mix"}</b>
-                  <input
-                    className={field}
-                    value={making.name}
-                    maxLength={MAX_THEME_NAME}
-                    placeholder="Name it, like Client days"
-                    aria-label="Mix name"
-                    onChange={(e) => setMaking({ ...making, name: e.target.value })}
-                  />
-                  {draft.fs !== "both" && (
-                  <div className="flex flex-wrap gap-2.5">
-                    {squares.map((k) => (
-                      <label key={k} className={well}>
-                        <span aria-hidden className="h-8 w-8 rounded-[8px] ring-1 ring-black/10" style={{ background: look[k] }} />
-                        <span className="flex flex-col leading-tight">
-                          {k === "you" ? "Yours" : his}
-                          <span className="font-mono fs-11.5 font-normal uppercase text-[var(--ink-muted)]">{look[k]}</span>
+      <div className="mt-3">
+        <SideSections
+          label="Settings sections"
+          sections={[
+            {
+              id: "you",
+              title: "You",
+              content: (
+                <Group>
+                  <Row label="Your name">
+                    <input
+                      className={field}
+                      value={profile.name}
+                      maxLength={24}
+                      placeholder="What should he call you?"
+                      aria-label="Your name"
+                      onChange={(e) => change((s) => ({ ...s, profile: { ...s.profile, name: e.target.value } }))}
+                    />
+                  </Row>
+                  <Row label="Photo">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {profile.photo ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- a small data URL made here
+                        <img src={profile.photo} alt="" className="h-11 w-11 rounded-[12px] object-cover" />
+                      ) : (
+                        <span className="grid h-11 w-11 place-items-center rounded-[12px] bg-[var(--you)] font-display text-lg font-bold text-[var(--on-you)]">
+                          {(profile.name || "Y").slice(0, 1).toUpperCase()}
                         </span>
+                      )}
+                      <label className={`${smallBtn} cursor-pointer focus-within:outline-2`}>
+                        {profile.photo ? "Change photo" : "Upload a photo"}
                         <input
-                          type="color"
-                          value={look[k]}
-                          aria-label={k === "you" ? "Your color in this mix" : `${his} color in this mix`}
-                          onChange={(e) => setLook({ [k]: e.target.value, from: "pick" })}
-                          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                          type="file"
+                          accept="image/*,.heic,.heif"
+                          className="sr-only"
+                          aria-label="Upload a profile photo"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = "";
+                            if (!file) return;
+                            try {
+                              const photo = await avatarFrom(file);
+                              if (!alive.current) return;
+                              if (!change((s) => ({ ...s, profile: { ...s.profile, photo } }))) {
+                                setPhotoError("This browser couldn't keep that photo. Try a smaller one.");
+                                return;
+                              }
+                              setPhotoError("");
+                              companionReact("joy");
+                              companionSay("Nice photo.", 1500);
+                            } catch (err) {
+                              if (alive.current) setPhotoError(err instanceof Error ? err.message : "That photo couldn't be read.");
+                            }
+                          }}
                         />
                       </label>
-                    ))}
-                  </div>
-                  )}
-                  <div className="grid gap-1.5">
-                    <span className="fs-13 font-semibold text-[var(--ink)]">Personality</span>
-                    <Seg label="Personality in this mix" value={look.personality} onChange={(personality) => setLook({ personality })} options={[["curious", "Curious"], ["easy", "Easygoing"], ["playful", "Playful"]]} />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <span className="fs-13 font-semibold text-[var(--ink)]">How he behaves</span>
-                    <Seg label="Mode in this mix" value={draft.mode} onChange={(mode) => change((st) => ({ ...st, mode }))} options={[["lively", "Lively"], ["calm", "Calm"], ["quiet", "Quiet"]]} />
-                    <p className={`${hint} !mt-0`}>{MODE_HINT[draft.mode]}</p>
-                  </div>
-                  <div className="grid gap-1.5">
-                    <span className="fs-13 font-semibold text-[var(--ink)]">Free spirit</span>
-                    <Seg label="Free spirit in this mix" value={draft.fs} onChange={(fs) => change((st) => ({ ...st, fs }))} options={[["off", "Off"], ["him", "Just him"], ["both", "Both of you"]]} />
-                    <p className={`${hint} !mt-0`}>{FREE_HINT[draft.fs]}</p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" className="text-sm font-medium text-[var(--ink-muted)] underline underline-offset-2 hover:text-[var(--ink)]" onClick={() => setMaking(null)}>
-                      Cancel
-                    </button>
-                    <span className="flex-1" />
-                    <button type="submit" disabled={!making.name.trim()} className={`${smallBtn} disabled:cursor-not-allowed disabled:opacity-50`}>
-                      {making.id ? "Save changes" : "Save mix"}
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <button
-                  type="button"
-                  className={`${smallBtn} mt-3`}
-                  disabled={myThemes.length >= MAX_THEMES}
-                  onClick={() => {
-                    setMaking({ name: "" });
-                    setThemeNote(null);
-                  }}
-                >
-                  + Make your own mix
-                </button>
-              )}
-              <p role="status" className={hint}>
-                {themeNote ? (
-                  <>
-                    {themeNote.text}{" "}
-                    {themeNote.undo && (
-                      <button
-                        type="button"
-                        className="font-medium text-[var(--ink)] underline underline-offset-2"
-                        onClick={() => {
-                          const t = themeNote.undo!;
-                          saveTheme(t);
-                          setThemeNote({ text: `“${t.name}” is back.` });
-                        }}
-                      >
-                        Undo
-                      </button>
-                    )}
-                  </>
-                ) : myThemes.length >= MAX_THEMES && !making ? (
-                  `You can keep up to ${MAX_THEMES} mixes. Delete one to make room.`
-                ) : making ? (
-                  "Everything you change here shows on the page right away."
-                ) : null}
-              </p>
-            </Row>
-            )}
-            {draft.fs === "both" ? (
-              <Row label="Colors">
-                <p className={`${hint} !mt-0`}>While Free spirit is on for both of you, he picks the colors for both squares himself, so there are no colors to choose. Turn Free spirit off, or to Just him, to choose again.</p>
-              </Row>
-            ) : (
-              <>
-            <Row label="Colors from" top guide="settings-colors">
-              <Seg
-                label="Colors taken from"
-                value={from}
-                onChange={(next) => setLook({ from: next })}
-                options={onlyYou ? [["work", "My recent work"], ["pick", "I'll pick"]] : [["work", "My recent work"], ["shoot", "Each shoot"], ["pick", "I'll pick"]]}
-                disabled={noWork ? ["work"] : []}
-              />
-              <p className={hint}>
-                {onlyYou
-                  ? `Free spirit is on for him, so he picks his own colors. ${noWork && from === "pick" ? "Choose your square's color. My recent work opens up once a shoot has photos." : from === "work" ? "Pick a color from your shoots for your square." : "Choose your square's color."}`
-                  : noWork && from === "pick"
-                    ? "My recent work opens up once a shoot has photos. Until then, choose any two colors."
-                    : COLOR_HINT[from]}
-              </p>
-            </Row>
-            {from === "work" && !onlyYou && (
-              <Row label="Square">
-                <div role="group" aria-label="Which square to color" className="cc-seg">
-                  {(["you", "comp"] as const).map((k) => (
-                    <button key={k} type="button" aria-pressed={slot === k} onClick={() => setSlot(k)} className="inline-flex items-center gap-2">
-                      <i aria-hidden className="h-4 w-4 rounded-[5px] ring-1 ring-black/15" style={{ background: k === "you" ? look.you : look.comp }} />
-                      {k === "you" ? "Yours" : his}
-                    </button>
-                  ))}
-                </div>
-              </Row>
-            )}
-            {from === "pick" ? (
-              <Row label={onlyYou ? "Your color" : "Colors"}>
-                <div className="flex flex-wrap gap-2.5">
-                  {squares.map((k) => (
-                    <label key={k} className={well}>
-                      <span aria-hidden className="h-8 w-8 rounded-[8px] ring-1 ring-black/10" style={{ background: look[k] }} />
-                      <span className="flex flex-col leading-tight">
-                        {k === "you" ? "Yours" : his}
-                        <span className="font-mono fs-11.5 font-normal uppercase text-[var(--ink-muted)]">{look[k]}</span>
-                      </span>
-                      <input
-                        type="color"
-                        value={look[k]}
-                        aria-label={k === "you" ? "Your color" : `${his} color`}
-                        onChange={(e) => setLook({ [k]: e.target.value, from: "pick" })}
-                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                      />
-                    </label>
-                  ))}
-                </div>
-              </Row>
-            ) : (
-              <Row label="Shoots" top>
-                {palettes === null ? (
-                  <p className={hint}>Looking at your shoots…</p>
-                ) : (
-                  <ul className="flex flex-col gap-2">
-                    {palettes.map((p) => (
-                      <li key={p.id} className="flex items-center gap-3">
-                        {/* eslint-disable-next-line @next/next/no-img-element -- the shoot's own thumbnail */}
-                        <img src={p.thumb} alt="" className="h-9 w-9 shrink-0 rounded-[8px] object-cover" />
-                        <span className="min-w-0 flex-1 truncate text-sm text-stone-700">{p.name}</span>
-                        <span className="flex gap-1.5">
-                          {p.colors.map((c) => {
-                            const on = from === "work" && (slotNow === "you" ? look.you : look.comp) === c;
-                            return (
+                      {profile.photo && (
+                        <button type="button" className={smallBtn} onClick={() => change((s) => ({ ...s, profile: { ...s.profile, photo: "" } }))}>
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    <p className={hint}>{photoError || "Shown on your post previews and in the top bar."}</p>
+                  </Row>
+                </Group>
+              ),
+            },
+            {
+              id: "companion",
+              title: "Companion",
+              guide: "settings-tab-companion",
+              content: (
+                <Group>
+                  <Row label="Name">
+                    <input className={field} value={look.name} maxLength={16} placeholder="Give him a name" aria-label="Companion name" onChange={(e) => setLook({ name: e.target.value })} />
+                  </Row>
+                  <Row label="Mode" top guide="settings-mode">
+                    <Seg label="Mode" value={draft.mode} onChange={(mode) => change((s) => ({ ...s, mode }))} options={[["lively", "Lively"], ["calm", "Calm"], ["quiet", "Quiet"]]} />
+                    <p className={hint}>
+                      {MODE_HINT[draft.mode]} When he spots something, {WHERE[draft.mode]} He&apos;s just as helpful in every mode.
+                    </p>
+                  </Row>
+                  <Row label="Personality" top>
+                    <Seg label="Personality" value={look.personality} onChange={(personality) => setLook({ personality })} options={[["curious", "Curious"], ["easy", "Easygoing"], ["playful", "Playful"]]} />
+                    <p className={hint}>{PERSONALITY_HINT[look.personality]} Only how he moves changes.</p>
+                  </Row>
+                  <Row label="Free spirit" top>
+                    <Seg label="Free spirit" value={draft.fs} onChange={(fs) => change((s) => ({ ...s, fs }))} options={[["off", "Off"], ["him", "Just him"], ["both", "Both of you"]]} />
+                    <p className={hint}>
+                      {FREE_HINT[draft.fs]} His help never changes.{shapes ? ` He knows ${shapes} shapes.` : ""} Type “show me your shapes” to see some.
+                    </p>
+                  </Row>
+                </Group>
+              ),
+            },
+            {
+              id: "look",
+              title: "Look",
+              content: (
+                <div className="flex flex-col gap-3">
+                  <Group title="His colors and yours">
+                    {(draft.fs === "off" || making) && (
+                    <Row label="Color mix" top guide="settings-themes">
+                      {draft.fs === "off" && (
+                      <>
+                      <p className={`${hint} !mt-0 mb-2.5`}>Tap a mix to try its colors on. Your own mixes also keep his personality and how he behaves.</p>
+                      <ul aria-label="Preset color mixes" className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-2 p-0">
+                        {PRESET_MIXES.map((t) => {
+                          const on = !making && wearingColors(t, draft);
+                          return (
+                            <li key={t.id}>
                               <button
-                                key={c}
                                 type="button"
-                                disabled={from === "shoot"}
-                                aria-label={`${c} from ${p.name}, for ${slotNow === "you" ? "your square" : `${his.toLowerCase()} square`}`}
                                 aria-pressed={on}
-                                onClick={() => pickColor(c)}
-                                className={`grid h-8 w-8 place-items-center rounded-[9px] ring-1 ring-black/10 transition-transform enabled:hover:scale-110 disabled:cursor-default ${
-                                  on ? "outline outline-2 outline-offset-2 outline-[var(--ink)]" : ""
+                                onClick={() => wearPreset(t)}
+                                className={`flex w-full items-center gap-2 rounded-[12px] border px-2.5 py-2 text-left transition-colors ${
+                                  on ? "border-[var(--ink)] bg-[var(--ground)] shadow-[inset_0_0_0_1px_var(--ink)]" : "border-[var(--line)] hover:border-[var(--ink-muted)]"
                                 }`}
-                                style={{ background: c }}
                               >
-                                {on && <Check on={c} />}
+                                <ThemeSwatch you={t.you} comp={t.comp} />
+                                <b className="min-w-0 fs-13.5 font-semibold leading-tight text-[var(--ink)]">{t.name}</b>
                               </button>
-                            );
-                          })}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Row>
-            )}
-              </>
-            )}
-          </Group>
-
-          <Group title="Accessibility">
-            <Row label="Text size" top guide="settings-access">
-              <TextSize />
-              <p className={hint}>Changes right away, on every page and every device you sign in on.</p>
-            </Row>
-            <Row label="Read aloud" top>
-              <Seg label="Read aloud" value={access.readAloud ? "on" : "off"} onChange={(v) => saveAccess({ readAloud: v === "on" })} options={[["off", "Off"], ["on", "On"]]} />
-              <p className={hint}>He says everything he tells you out loud: his bubbles, his tips, and the tour. Changes right away.</p>
-            </Row>
-            <Row label="Answer out loud" top>
-              <Seg label="Answer out loud" value={talkBack ? "on" : "off"} onChange={(v) => setTalkBack(v === "on")} options={[["off", "Off"], ["on", "On"]]} />
-              <p className={hint}>He says his replies when you talk to him. Changes right away.</p>
-            </Row>
-            <Row label="Hands-free" top>
-              <Seg label="Hands-free" value={handsFree ? "on" : "off"} onChange={(v) => setHandsFree(v === "on")} options={[["off", "Off"], ["on", "On"]]} />
-              <p className={hint}>
-                After you tap your square once, the mic opens again after each thing you say, so you can use the whole app by voice. Say “stop listening”, or just go quiet, to end. Changes right away.
-              </p>
-            </Row>
-            <Row label="Motion" top>
-              <Seg
-                label="Motion"
-                value={access.motion}
-                onChange={(motion) => {
-                  saveAccess({ motion });
-                  // Lively shows as Calm with less motion: tell him to look again.
-                  setCompanionMode(readMode());
-                }}
-                options={[["auto", "Match device"], ["less", "Less motion"]]}
-              />
-              <p className={hint}>
-                {access.motion === "less"
-                  ? "Pages change without sliding, nothing loops or bounces, and he stays in the bar (Lively shows as Calm). Changes right away."
-                  : "Follows your computer or phone. Turn on Less motion to keep the app still whatever the device says."}
-              </p>
-            </Row>
-            <Row label="Bubbles" top>
-              <Seg label="How long his bubbles stay" value={access.bubbles} onChange={(bubbles) => saveAccess({ bubbles })} options={[["normal", "Usual"], ["longer", "Longer"], ["longest", "Longest"]]} />
-              <p className={hint}>
-                {access.bubbles === "normal" ? "His tips stay up for 10 seconds." : access.bubbles === "longer" ? "His tips stay up for 20 seconds, and his short lines twice as long." : "His tips stay up for 30 seconds, and his short lines three times as long."} Hovering a tip always holds it.
-              </p>
-            </Row>
-          </Group>
-
-
-          <Group title="App">
-            <Row label="Setup" guide="settings-setup">
-              <div className="flex flex-wrap items-center gap-2">
-                <Link href={SETUP_PATH} className={smallBtn}>
-                  Set up again
-                </Link>
-                <span className="fs-13 text-[var(--ink-muted)]">Every choice, one page at a time.</span>
-              </div>
-            </Row>
-            <Row label="Appearance" top>
-              <Seg
-                label="Appearance"
-                value={draft.theme}
-                onChange={(theme) => change((s) => ({ ...s, theme }))}
-                options={[["auto", "Match device"], ["light", "Light"], ["dark", "Dark"], ["tool", "Match my editing app"]]}
-              />
-              <p className={hint}>
-                {draft.theme === "tool"
-                  ? "The app takes the look of the editor each shoot came from. Other pages follow the editor you used last."
-                  : draft.theme === "auto"
-                    ? "Follows your computer or phone."
-                    : `Always ${draft.theme}.`}
-              </p>
-              {draft.theme === "tool" && (
-                <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                  <span className="text-sm text-stone-600">
-                    Now matching <b className="font-medium text-stone-900">{EDITORS[editorNow(look)].name}</b>.
-                  </span>
-                  <select
-                    aria-label="Editing app"
-                    value={look.editor}
-                    onChange={(e) => setLook({ editor: e.target.value as Look["editor"] })}
-                    className="recessed min-h-10 rounded-md border border-[var(--field-edge)] px-2 text-sm text-stone-900 sm:min-h-8"
-                  >
-                    <option value="auto">The shoot&apos;s app</option>
-                    {EDITOR_KEYS.map((k) => (
-                      <option key={k} value={k}>
-                        {EDITORS[k].name}
-                      </option>
-                    ))}
-                  </select>
-                  <Seg<EditorMode> label="Editor's look" value={look.editorMode} onChange={(editorMode) => setLook({ editorMode })} options={[["dark", "Editor in dark"], ["light", "Editor in light"]]} />
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      </>
+                      )}
+                      {myThemes.length > 0 && (
+                        <>
+                          <h3 className="mb-2 mt-3.5 fs-13 font-semibold text-[var(--ink)]">Your mixes</h3>
+                          <ul aria-label="Your mixes" className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2 p-0">
+                            {myThemes.map((t) => {
+                              const on = !making && wearing(t, draft);
+                              return (
+                                <li key={t.id} className="relative">
+                                  <button
+                                    type="button"
+                                    aria-pressed={on}
+                                    onClick={() => wearTheme(t)}
+                                    className={`flex w-full flex-col gap-1.5 rounded-[14px] border p-2.5 pr-[4.5rem] text-left transition-colors ${
+                                      on ? "border-[var(--ink)] bg-[var(--ground)] shadow-[inset_0_0_0_1px_var(--ink)]" : "border-[var(--line)] hover:border-[var(--ink-muted)]"
+                                    }`}
+                                  >
+                                    <b className="truncate fs-14 font-semibold text-[var(--ink)]">{t.name}</b>
+                                    <span className="flex items-center gap-2">
+                                      <ThemeSwatch you={t.you} comp={t.comp} />
+                                      <span className="fs-12.5 leading-tight text-[var(--ink-muted)]">
+                                        {MODE_NAME[t.mode]}, {PERSONALITY_NAME[t.personality].toLowerCase()}
+                                        {FREE_NAME[t.fs] && (
+                                          <>
+                                            <br />
+                                            {FREE_NAME[t.fs]}
+                                          </>
+                                        )}
+                                      </span>
+                                    </span>
+                                  </button>
+                                  <span className="absolute right-1 top-1 flex">
+                                    <button
+                                      type="button"
+                                      aria-label={`Change the ${t.name} mix`}
+                                      onClick={() => {
+                                        wearTheme(t);
+                                        setMaking({ id: t.id, name: t.name });
+                                        setThemeNote(null);
+                                      }}
+                                      className="grid h-8 w-8 place-items-center rounded-[9px] text-[var(--ink-muted)] hover:bg-stone-100 hover:text-[var(--ink)]"
+                                    >
+                                      <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+                                        <path d="M4 20h4L19 9l-4-4L4 16v4Z" />
+                                      </svg>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      aria-label={`Delete the ${t.name} mix`}
+                                      onClick={() => {
+                                        deleteTheme(t.id);
+                                        if (making?.id === t.id) setMaking(null);
+                                        setThemeNote({ text: `Deleted “${t.name}”.`, undo: t });
+                                      }}
+                                      className="grid h-8 w-8 place-items-center rounded-[9px] text-lg leading-none text-[var(--ink-muted)] hover:bg-stone-100 hover:text-[var(--ink)]"
+                                    >
+                                      ×
+                                    </button>
+                                  </span>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </>
+                      )}
+                      {making ? (
+                        <form
+                          aria-label={making.id ? "Change your mix" : "Make your own mix"}
+                          className="mt-3 grid gap-3 rounded-[16px] border border-[var(--line)] bg-[var(--ground)] p-3"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            keepTheme();
+                          }}
+                        >
+                          <b className="fs-14 font-semibold text-[var(--ink)]">{making.id ? "Change your mix" : "Make your own mix"}</b>
+                          <input
+                            className={field}
+                            value={making.name}
+                            maxLength={MAX_THEME_NAME}
+                            placeholder="Name it, like Client days"
+                            aria-label="Mix name"
+                            onChange={(e) => setMaking({ ...making, name: e.target.value })}
+                          />
+                          {draft.fs !== "both" && (
+                          <div className="flex flex-wrap gap-2.5">
+                            {squares.map((k) => (
+                              <label key={k} className={well}>
+                                <span aria-hidden className="h-8 w-8 rounded-[8px] ring-1 ring-black/10" style={{ background: look[k] }} />
+                                <span className="flex flex-col leading-tight">
+                                  {k === "you" ? "Yours" : his}
+                                  <span className="font-mono fs-11.5 font-normal uppercase text-[var(--ink-muted)]">{look[k]}</span>
+                                </span>
+                                <input
+                                  type="color"
+                                  value={look[k]}
+                                  aria-label={k === "you" ? "Your color in this mix" : `${his} color in this mix`}
+                                  onChange={(e) => setLook({ [k]: e.target.value, from: "pick" })}
+                                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                                />
+                              </label>
+                            ))}
+                          </div>
+                          )}
+                          <div className="grid gap-1.5">
+                            <span className="fs-13 font-semibold text-[var(--ink)]">Personality</span>
+                            <Seg label="Personality in this mix" value={look.personality} onChange={(personality) => setLook({ personality })} options={[["curious", "Curious"], ["easy", "Easygoing"], ["playful", "Playful"]]} />
+                          </div>
+                          <div className="grid gap-1.5">
+                            <span className="fs-13 font-semibold text-[var(--ink)]">How he behaves</span>
+                            <Seg label="Mode in this mix" value={draft.mode} onChange={(mode) => change((st) => ({ ...st, mode }))} options={[["lively", "Lively"], ["calm", "Calm"], ["quiet", "Quiet"]]} />
+                            <p className={`${hint} !mt-0`}>{MODE_HINT[draft.mode]}</p>
+                          </div>
+                          <div className="grid gap-1.5">
+                            <span className="fs-13 font-semibold text-[var(--ink)]">Free spirit</span>
+                            <Seg label="Free spirit in this mix" value={draft.fs} onChange={(fs) => change((st) => ({ ...st, fs }))} options={[["off", "Off"], ["him", "Just him"], ["both", "Both of you"]]} />
+                            <p className={`${hint} !mt-0`}>{FREE_HINT[draft.fs]}</p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button type="button" className="text-sm font-medium text-[var(--ink-muted)] underline underline-offset-2 hover:text-[var(--ink)]" onClick={() => setMaking(null)}>
+                              Cancel
+                            </button>
+                            <span className="flex-1" />
+                            <button type="submit" disabled={!making.name.trim()} className={`${smallBtn} disabled:cursor-not-allowed disabled:opacity-50`}>
+                              {making.id ? "Save changes" : "Save mix"}
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <button
+                          type="button"
+                          className={`${smallBtn} mt-3`}
+                          disabled={myThemes.length >= MAX_THEMES}
+                          onClick={() => {
+                            setMaking({ name: "" });
+                            setThemeNote(null);
+                          }}
+                        >
+                          + Make your own mix
+                        </button>
+                      )}
+                      <p role="status" className={hint}>
+                        {themeNote ? (
+                          <>
+                            {themeNote.text}{" "}
+                            {themeNote.undo && (
+                              <button
+                                type="button"
+                                className="font-medium text-[var(--ink)] underline underline-offset-2"
+                                onClick={() => {
+                                  const t = themeNote.undo!;
+                                  saveTheme(t);
+                                  setThemeNote({ text: `“${t.name}” is back.` });
+                                }}
+                              >
+                                Undo
+                              </button>
+                            )}
+                          </>
+                        ) : myThemes.length >= MAX_THEMES && !making ? (
+                          `You can keep up to ${MAX_THEMES} mixes. Delete one to make room.`
+                        ) : making ? (
+                          "Everything you change here shows on the page right away."
+                        ) : null}
+                      </p>
+                    </Row>
+                    )}
+                    {draft.fs === "both" ? (
+                      <Row label="Colors">
+                        <p className={`${hint} !mt-0`}>While Free spirit is on for both of you, he picks the colors for both squares himself, so there are no colors to choose. Turn Free spirit off, or to Just him, to choose again.</p>
+                      </Row>
+                    ) : (
+                      <>
+                    <Row label="Colors from" top guide="settings-colors">
+                      <Seg
+                        label="Colors taken from"
+                        value={from}
+                        onChange={(next) => setLook({ from: next })}
+                        options={onlyYou ? [["work", "My recent work"], ["pick", "I'll pick"]] : [["work", "My recent work"], ["shoot", "Each shoot"], ["pick", "I'll pick"]]}
+                        disabled={noWork ? ["work"] : []}
+                      />
+                      <p className={hint}>
+                        {onlyYou
+                          ? `Free spirit is on for him, so he picks his own colors. ${noWork && from === "pick" ? "Choose your square's color. My recent work opens up once a shoot has photos." : from === "work" ? "Pick a color from your shoots for your square." : "Choose your square's color."}`
+                          : noWork && from === "pick"
+                            ? "My recent work opens up once a shoot has photos. Until then, choose any two colors."
+                            : COLOR_HINT[from]}
+                      </p>
+                    </Row>
+                    {from === "work" && !onlyYou && (
+                      <Row label="Square">
+                        <div role="group" aria-label="Which square to color" className="cc-seg">
+                          {(["you", "comp"] as const).map((k) => (
+                            <button key={k} type="button" aria-pressed={slot === k} onClick={() => setSlot(k)} className="inline-flex items-center gap-2">
+                              <i aria-hidden className="h-4 w-4 rounded-[5px] ring-1 ring-black/15" style={{ background: k === "you" ? look.you : look.comp }} />
+                              {k === "you" ? "Yours" : his}
+                            </button>
+                          ))}
+                        </div>
+                      </Row>
+                    )}
+                    {from === "pick" ? (
+                      <Row label={onlyYou ? "Your color" : "Colors"}>
+                        <div className="flex flex-wrap gap-2.5">
+                          {squares.map((k) => (
+                            <label key={k} className={well}>
+                              <span aria-hidden className="h-8 w-8 rounded-[8px] ring-1 ring-black/10" style={{ background: look[k] }} />
+                              <span className="flex flex-col leading-tight">
+                                {k === "you" ? "Yours" : his}
+                                <span className="font-mono fs-11.5 font-normal uppercase text-[var(--ink-muted)]">{look[k]}</span>
+                              </span>
+                              <input
+                                type="color"
+                                value={look[k]}
+                                aria-label={k === "you" ? "Your color" : `${his} color`}
+                                onChange={(e) => setLook({ [k]: e.target.value, from: "pick" })}
+                                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                              />
+                            </label>
+                          ))}
+                        </div>
+                      </Row>
+                    ) : (
+                      <Row label="Shoots" top>
+                        {palettes === null ? (
+                          <p className={hint}>Looking at your shoots…</p>
+                        ) : (
+                          <ul className="flex flex-col gap-2">
+                            {palettes.map((p) => (
+                              <li key={p.id} className="flex items-center gap-3">
+                                {/* eslint-disable-next-line @next/next/no-img-element -- the shoot's own thumbnail */}
+                                <img src={p.thumb} alt="" className="h-9 w-9 shrink-0 rounded-[8px] object-cover" />
+                                <span className="min-w-0 flex-1 truncate text-sm text-stone-700">{p.name}</span>
+                                <span className="flex gap-1.5">
+                                  {p.colors.map((c) => {
+                                    const on = from === "work" && (slotNow === "you" ? look.you : look.comp) === c;
+                                    return (
+                                      <button
+                                        key={c}
+                                        type="button"
+                                        disabled={from === "shoot"}
+                                        aria-label={`${c} from ${p.name}, for ${slotNow === "you" ? "your square" : `${his.toLowerCase()} square`}`}
+                                        aria-pressed={on}
+                                        onClick={() => pickColor(c)}
+                                        className={`grid h-8 w-8 place-items-center rounded-[9px] ring-1 ring-black/10 transition-transform enabled:hover:scale-110 disabled:cursor-default ${
+                                          on ? "outline outline-2 outline-offset-2 outline-[var(--ink)]" : ""
+                                        }`}
+                                        style={{ background: c }}
+                                      >
+                                        {on && <Check on={c} />}
+                                      </button>
+                                    );
+                                  })}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </Row>
+                    )}
+                      </>
+                    )}
+                  </Group>
+                  <Group title="The app">
+                    <Row label="Appearance" top>
+                      <Seg
+                        label="Appearance"
+                        value={draft.theme}
+                        onChange={(theme) => change((s) => ({ ...s, theme }))}
+                        options={[["auto", "Match device"], ["light", "Light"], ["dark", "Dark"], ["tool", "Match my editing app"]]}
+                      />
+                      <p className={hint}>
+                        {draft.theme === "tool"
+                          ? "The app takes the look of the editor each shoot came from. Other pages follow the editor you used last."
+                          : draft.theme === "auto"
+                            ? "Follows your computer or phone."
+                            : `Always ${draft.theme}.`}
+                      </p>
+                      {draft.theme === "tool" && (
+                        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                          <span className="text-sm text-stone-600">
+                            Now matching <b className="font-medium text-stone-900">{EDITORS[editorNow(look)].name}</b>.
+                          </span>
+                          <select
+                            aria-label="Editing app"
+                            value={look.editor}
+                            onChange={(e) => setLook({ editor: e.target.value as Look["editor"] })}
+                            className="recessed min-h-10 rounded-md border border-[var(--field-edge)] px-2 text-sm text-stone-900 sm:min-h-8"
+                          >
+                            <option value="auto">The shoot&apos;s app</option>
+                            {EDITOR_KEYS.map((k) => (
+                              <option key={k} value={k}>
+                                {EDITORS[k].name}
+                              </option>
+                            ))}
+                          </select>
+                          <Seg<EditorMode> label="Editor's look" value={look.editorMode} onChange={(editorMode) => setLook({ editorMode })} options={[["dark", "Editor in dark"], ["light", "Editor in light"]]} />
+                        </div>
+                      )}
+                    </Row>
+                  </Group>
                 </div>
-              )}
-            </Row>
-            <Row label="Export from" top>
-              <div className="flex flex-wrap gap-1.5">
-                {["Lightroom Classic", "DaVinci Resolve", "Browser upload"].map((t) => (
-                  <span key={t} className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 px-2.5 py-1 fs-13 text-stone-700">
-                    <i className="h-1.5 w-1.5 rounded-full bg-[var(--signal-ok)]" />
-                    {t}
-                  </span>
-                ))}
-              </div>
-              <div className="mt-2.5">
-                <ConnectEditingApp />
-              </div>
-            </Row>
-            <Row label="Website" top>
-              <WebsiteRow />
-            </Row>
-            <Row label="Your voice">
-              <div className="flex flex-wrap items-center gap-2">
-                <Link href="/learning" className={smallBtn}>
-                  Teach me
-                </Link>
-                <span className="fs-13 text-[var(--ink-muted)]">Samples of your work, habits, and how you sound.</span>
-              </div>
-            </Row>
-            <Row label="My words" top>
-              <MyWords field={field} hint={hint} smallBtn={smallBtn} />
-            </Row>
-          </Group>
-
-          {/* Not part of Save: each account connects or disconnects at once. Hidden while direct posting is off. */}
-          {DIRECT_POSTING && <ConnectedAccounts />}
-
-          {/* Plans exist only online. Not part of Save: the plans and billing are on their own page (/plan). */}
-          {hosted && <PlanSummary />}
-        </div>
+              ),
+            },
+            {
+              id: "accessibility",
+              title: "Accessibility",
+              guide: "settings-tab-access",
+              content: <AccessibilitySection />,
+            },
+            {
+              id: "accounts",
+              title: "Connections",
+              content: (
+                <div className="flex flex-col gap-3">
+                  <Group>
+                    <Row label="Export from" top>
+                      <div className="flex flex-wrap gap-1.5">
+                        {["Lightroom Classic", "DaVinci Resolve", "Browser upload"].map((t) => (
+                          <span key={t} className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 px-2.5 py-1 fs-13 text-stone-700">
+                            <i className="h-1.5 w-1.5 rounded-full bg-[var(--signal-ok)]" />
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                      <div className="mt-2.5">
+                        <ConnectEditingApp />
+                      </div>
+                    </Row>
+                    <Row label="Website" top>
+                      <WebsiteRow />
+                    </Row>
+                  </Group>
+                  {/* Not part of Save: each account connects or disconnects at once. Hidden while direct posting is off. */}
+                  {DIRECT_POSTING && <ConnectedAccounts />}
+                </div>
+              ),
+            },
+            {
+              id: "app",
+              title: "App",
+              content: (
+                <div className="flex flex-col gap-3">
+                  <Group>
+                    <Row label="Setup" guide="settings-setup">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link href={SETUP_PATH} className={smallBtn}>
+                          Set up again
+                        </Link>
+                        <span className="fs-13 text-[var(--ink-muted)]">Every choice, one page at a time.</span>
+                      </div>
+                    </Row>
+                    <Row label="Your voice">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link href="/learning" className={smallBtn}>
+                          Teach me
+                        </Link>
+                        <span className="fs-13 text-[var(--ink-muted)]">Samples of your work, habits, and how you sound.</span>
+                      </div>
+                    </Row>
+                    <Row label="My words" top>
+                      <MyWords field={field} hint={hint} smallBtn={smallBtn} />
+                    </Row>
+                  </Group>
+                  {/* Plans exist only online. Not part of Save: the plans and billing are on their own page (/plan). */}
+                  {hosted && <PlanSummary />}
+                </div>
+              ),
+            },
+          ]}
+        />
       </div>
+
 
       {/*
         The save bar. With changes waiting it floats as a pill, narrower than the

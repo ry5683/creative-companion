@@ -536,7 +536,9 @@ export const TOUR: TourStop[] = [
       {
         at: guide("settings-mode"),
         title: "Personalize me",
-        text: "Pick how much I move around: “Lively” flies around with you, “Calm” stays put down in the bar, and “Quiet” is just a small icon. You can also give me a name and pick my colors here. I help just as much either way.",
+        text: "Pick how much I move around: “Lively” flies around with you, “Calm” stays put down in the bar, and “Quiet” is just a small icon. You can give me a name here too, and pick our colors in “Look”. I help just as much either way.",
+        phoneText:
+          "Pick how much I move around: “Lively” flies around with you, “Calm” stays put down in the bar, and “Quiet” is just a small icon. “Settings” comes in short parts: swipe sideways, or tap a name up top, to move between them.",
       },
     ],
   },
@@ -547,7 +549,7 @@ export const TOUR: TourStop[] = [
       {
         at: guide("settings-access"),
         title: "Make the app easy on you",
-        text: "Here you can make all the words bigger, have me read everything I say out loud, keep the app still, and give yourself more time to read my bubbles.",
+        text: "Make the app work for you: bigger words, a font that's easier to read, more contrast, color-blind safe colors, bigger buttons, a stiller screen, more time to read my bubbles, or me reading everything out loud.",
       },
     ],
   },
@@ -614,6 +616,15 @@ export function goLine(path: string, tap?: string): string {
   const lead = `Now I'll take you ${path === "/" ? "back " : ""}to ${place}.`;
   if (!tap) return lead;
   return tap.toLowerCase() === placeName(path, false).toLowerCase() ? `${lead} I'll tap ${quoted(tap)} right here.` : `${lead} I'll tap ${quoted(tap)} to get there.`;
+}
+
+/**
+ * What he says before he taps one of a page's side-by-side sections open
+ * (Settings' tabs, components/SideSections), so the spot he wants to show
+ * comes into view.
+ */
+export function sectionLine(section: string): string {
+  return `${quoted(section)} is its own part of this page. I'll tap ${quoted(section)}, up here, to open that part.`;
 }
 
 /** What he says when the page he's taking you to is in the account menu, before he opens the menu. */

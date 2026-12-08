@@ -317,6 +317,15 @@ function Setup() {
             <Field label="Text size">
               <TextSize id="setup-text-size" />
             </Field>
+            <Field label="Font" note={access.font === "easy" ? "A font made so letters that look alike are easy to tell apart. Helps with low vision and dyslexia." : "Try “Easier to read” for a font made for low vision and dyslexia."}>
+              <Seg label="Font" value={access.font} onChange={(font) => saveAccess({ font })} options={[["usual", "Usual"], ["easy", "Easier to read"]]} />
+            </Field>
+            <Field label="Contrast" note={access.contrast === "more" ? "Gray words and edges turn darker, and nothing is see-through." : "Turns to more contrast by itself when your device asks for it."}>
+              <Seg label="Contrast" value={access.contrast} onChange={(contrast) => saveAccess({ contrast })} options={[["auto", "Match device"], ["more", "More contrast"]]} />
+            </Field>
+            <Field label="Buttons" note="Bigger makes every button and box easier to hit.">
+              <Seg label="Button size" value={access.targets} onChange={(targets) => saveAccess({ targets })} options={[["usual", "Usual"], ["big", "Bigger"]]} />
+            </Field>
             <Field label="Read aloud" note="I say everything I tell you out loud: my bubbles, my tips, and the tour.">
               <Seg label="Read aloud" value={access.readAloud ? "on" : "off"} onChange={(v) => saveAccess({ readAloud: v === "on" })} options={[["off", "Off"], ["on", "On"]]} />
             </Field>
@@ -340,6 +349,7 @@ function Setup() {
             <Field label="Time to read my bubbles" note={access.bubbles === "normal" ? "My tips stay up for 10 seconds." : access.bubbles === "longer" ? "My tips stay up for 20 seconds." : "My tips stay up for 30 seconds."}>
               <Seg label="How long my bubbles stay" value={access.bubbles} onChange={(bubbles) => saveAccess({ bubbles })} options={[["normal", "Usual"], ["longer", "Longer"], ["longest", "Longest"]]} />
             </Field>
+            <p className="m-0 pt-3 fs-13.5 leading-snug text-[var(--ink-muted)]">More choices, like color-blind safe colors, roomier text and a bold keyboard ring, are in “Settings”, under “Accessibility”.</p>
           </>
         )}
 

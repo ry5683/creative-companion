@@ -4,6 +4,8 @@ import { ViewTransition, startTransition, useEffect, useMemo, useRef, useState, 
 import { ApiError, api, copyText, downloadText, jsonRequest, resizeImage, sendDirect, snapshotFiles } from "@/lib/client";
 import { verdicts } from "@/lib/components";
 import { keyContextFromEvent, verdictKey } from "@/lib/verdictKeys";
+import { singleKeys } from "@/lib/access";
+import { useAccess } from "@/lib/useAccess";
 import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, checkTextOf, hasMaterial, isStale, postsToWrite, reelToText } from "@/lib/drafts";
 import { minutesBetween } from "@/lib/recording";
 import { BEAT_ROLES, CAMERA_MOVES, POST_FRAMES, playableFailure, type PhotoFocus, type DraftKind, type OutputKind, type NoteTranscription, type Project, type ReelContent, type ReelShot } from "@/lib/types";
@@ -712,8 +714,10 @@ function nextStep(
   return waiting ? { label: `Next: the ${waiting.noun}`, go: () => onChoose(waiting.kind) } : null;
 }
 
-/** The A, C or S hint on a review button. Desktop only: phones have no keys. */
+/** The A, C or S hint on a review button. Desktop only: phones have no keys. Gone when the keys are turned off. */
 function KeyChip({ children }: { children: ReactNode }) {
+  const { keys } = useAccess();
+  if (!keys) return null;
   return (
     <kbd aria-hidden className="hidden sm:inline">
       {children}
@@ -776,7 +780,8 @@ function ReviewCard({
 
   // A, C and S (and the older P and X), re-attached on every render so they always act on what is on screen.
   useEffect(() => {
-    if (!reviewActive) return;
+    // Settings > Accessibility can turn the one-letter keys off.
+    if (!reviewActive || !singleKeys()) return;
     const onKey = (event: KeyboardEvent) => {
       const intent = verdictKey(keyContextFromEvent(event, true));
       if (!intent || (changing && intent !== "no")) return;

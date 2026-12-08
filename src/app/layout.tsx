@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Geist_Mono, Instrument_Sans } from "next/font/google";
+import { Atkinson_Hyperlegible_Next, Bricolage_Grotesque, Geist_Mono, Instrument_Sans } from "next/font/google";
 import { Suspense, type ReactNode } from "react";
 import { AccountBar } from "@/components/AccountBar";
 import { DockIconLinks } from "@/components/DockIcon";
@@ -22,6 +22,8 @@ import "./globals.css";
 const bricolage = Bricolage_Grotesque({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-bricolage", display: "swap" });
 const instrument = Instrument_Sans({ subsets: ["latin"], variable: "--font-instrument", display: "swap" });
 const geistMono = Geist_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-geist-mono", display: "swap" });
+// The "Easier to read" font (Settings > Accessibility): only downloaded by people who turn it on.
+const atkinson = Atkinson_Hyperlegible_Next({ subsets: ["latin"], variable: "--font-atkinson", display: "swap", preload: false });
 
 export const metadata: Metadata = {
   title: "Creative Companion",
@@ -49,7 +51,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   const hosted = isHosted();
   return (
     // The theme script sets class="dark" before React loads, so the class may differ from the server's.
-    <html lang="en" className={`${bricolage.variable} ${instrument.variable} ${geistMono.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${bricolage.variable} ${instrument.variable} ${geistMono.variable} ${atkinson.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* Paints the app's ground from the very first frame, before the stylesheet arrives (see FIRST_PAINT_CSS). */}

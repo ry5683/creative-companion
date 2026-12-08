@@ -1,0 +1,263 @@
+"use client";
+
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { reduceMotion } from "@/lib/access";
+import { pageScrollY, scrollPageTo } from "@/lib/pageScroll";
+
+/**
+ * A page split into sections that sit side by side, so you move sideways
+ * between short sections instead of scrolling one long page (Settings uses
+ * it). Three ways to move, all doing the same thing:
+ *
+ * - the tabs along the top (they stay in view as you scroll down), with
+ *   arrow buttons for the section before and after;
+ * - the keyboard, the standard tabs way: on a tab, Left and Right move
+ *   between sections, Home and End go to the first and last;
+ * - a sideways swipe on a phone or a trackpad: the sections are a native
+ *   scroll-snap strip, so the section follows your finger.
+ *
+ * Only the section showing can be reached with Tab or a screen reader: the
+ * others are `inert` until you move to them. The strip is as tall as the
+ * section showing (while you swipe, its height blends between the two), so
+ * a short section never leaves an empty page below it.
+ *
+ * The section showing is kept in the address (#accessibility), so a link
+ * or a reload opens the right one. The guided tour finds a spot in a hidden
+ * section through [data-section-panel] and taps its tab, like you would.
+ */
+
+export interface SideSection {
+  /** Used in the address (#id) and the element ids. Lowercase, no spaces. */
+  id: string;
+  title: string;
+  content: ReactNode;
+  /** Set to name the tab for the tour (data-guide). */
+  guide?: string;
+}
+
+const tabId = (id: string) => `section-tab-${id}`;
+const panelId = (id: string) => `section-${id}`;
+
+/** The section the address asks for (#accessibility, or the id of something inside a section), or the first. */
+function fromHash(sections: SideSection[]): number {
+  if (typeof location === "undefined") return 0;
+  const want = decodeURIComponent(location.hash.slice(1));
+  if (!want) return 0;
+  let at = sections.findIndex((s) => s.id === want);
+  if (at < 0) {
+    const inside = document.getElementById(want)?.closest("[data-section-panel]")?.getAttribute("data-section-panel");
+    at = sections.findIndex((s) => s.id === inside);
+  }
+  return at < 0 ? 0 : at;
+}
+
+export function SideSections({ label, sections }: { label: string; sections: SideSection[] }) {
+  const [active, setActive] = useState(() => fromHash(sections));
+  const track = useRef<HTMLDivElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  const tabsBar = useRef<HTMLDivElement>(null);
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const activeRef = useRef(active);
+  /** Where a tab press or key is taking the strip; swipes don't set it. */
+  const heading = useRef<number | null>(null);
+  const [stickTop, setStickTop] = useState(64);
+  const count = sections.length;
+
+  /** Makes the strip as tall as what's showing, blending between two sections mid-swipe. */
+  const fitHeight = useCallback(() => {
+    const el = track.current;
+    if (!el || !el.clientWidth) return;
+    const panels = [...el.children] as HTMLElement[];
+    const pos = Math.min(Math.max(el.scrollLeft / el.clientWidth, 0), panels.length - 1);
+    const left = Math.floor(pos);
+    const right = Math.min(left + 1, panels.length - 1);
+    const share = pos - left;
+    const h = (panels[left]?.offsetHeight ?? 0) * (1 - share) + (panels[right]?.offsetHeight ?? 0) * share;
+    el.style.height = `${Math.ceil(h)}px`;
+  }, []);
+
+  /** Shows section `i`: the tab, the address, and the strip (slid there, or jumped with less motion). */
+  const show = useCallback(
+    (i: number, how: "slide" | "jump" = "slide") => {
+      const el = track.current;
+      const next = Math.min(Math.max(i, 0), count - 1);
+      activeRef.current = next;
+      setActive(next);
+      if (!el) return;
+      heading.current = next;
+      el.scrollTo({ left: next * el.clientWidth, behavior: how === "jump" || reduceMotion() ? "auto" : "smooth" });
+      // Scrolled down the page? Come back up to the top of the section.
+      const bar = tabsBar.current;
+      if (bar) {
+        const top = el.getBoundingClientRect().top - bar.offsetHeight - stickTop;
+        if (top < 0) scrollPageTo({ top: pageScrollY() + top, behavior: reduceMotion() ? "auto" : "smooth" });
+      }
+    },
+    [count, stickTop],
+  );
+
+  // The address keeps the section showing, without adding to the back button's history.
+  useEffect(() => {
+    const id = sections[active]?.id;
+    if (!id || location.hash === `#${id}` || fromHash(sections) === active) return;
+    history.replaceState(history.state, "", `#${id}`);
+  }, [active, sections]);
+
+  // Opens the section in the address on arrival, and when a link changes the address while here.
+  useLayoutEffect(() => {
+    // The first section is already chosen (useState above): just put the strip there.
+    const el = track.current;
+    if (el) el.scrollLeft = activeRef.current * el.clientWidth;
+    fitHeight();
+    const onHash = () => show(fromHash(sections));
+    addEventListener("hashchange", onHash);
+    return () => removeEventListener("hashchange", onHash);
+    // Once: the sections are the same for the page's life.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Swiping: the height follows along, and once the strip comes to rest that section is the one showing.
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    let rest: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      const at = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
+      // A tab press slides past the sections in between: they don't count.
+      if (heading.current !== null && heading.current !== at) return;
+      heading.current = null;
+      if (at !== activeRef.current) {
+        activeRef.current = at;
+        setActive(at);
+      }
+    };
+    const onScroll = () => {
+      fitHeight();
+      clearTimeout(rest);
+      rest = setTimeout(settle, 140);
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    el.addEventListener("scrollend", settle);
+    return () => {
+      clearTimeout(rest);
+      el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("scrollend", settle);
+    };
+  }, [fitHeight]);
+
+  // Anything in a section growing or shrinking (a row opening, the window resizing) refits the strip.
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    let width = el.clientWidth;
+    const fit = new ResizeObserver(() => {
+      // A new width (not the height changing mid-swipe) moves the snap points: stay on the section showing.
+      if (el.clientWidth !== width) {
+        width = el.clientWidth;
+        el.scrollLeft = activeRef.current * width;
+      }
+      fitHeight();
+    });
+    fit.observe(el);
+    for (const panel of el.children) fit.observe(panel);
+    return () => fit.disconnect();
+  }, [fitHeight, count]);
+
+  // The tabs stick just under the top bar, whatever its height.
+  useEffect(() => {
+    const bar = document.querySelector<HTMLElement>("[data-top-bar]");
+    if (!bar) return;
+    const measure = () => setStickTop(bar.offsetHeight);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(bar);
+    return () => watch.disconnect();
+  }, []);
+
+  // The tab showing stays in view in the row of tabs (phones can't fit them all).
+  useEffect(() => {
+    const row = strip.current;
+    const tab = tabs.current[active];
+    if (!row || !tab) return;
+    const left = tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
+    row.scrollTo({ left: Math.max(0, left), behavior: reduceMotion() ? "auto" : "smooth" });
+  }, [active]);
+
+  const onTabKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const to =
+      e.key === "ArrowRight" ? active + 1 : e.key === "ArrowLeft" ? active - 1 : e.key === "Home" ? 0 : e.key === "End" ? count - 1 : null;
+    if (to === null || e.altKey || e.metaKey || e.ctrlKey) return;
+    e.preventDefault();
+    const next = (to + count) % count;
+    show(next);
+    tabs.current[next]?.focus();
+  };
+
+  const prev = sections[active - 1];
+  const next = sections[active + 1];
+  const arrow =
+    "grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface-color)] text-[var(--ink)] transition-opacity hover:border-[var(--ink-muted)] disabled:pointer-events-none disabled:opacity-35";
+
+  return (
+    <div className="cc-sections">
+      <div
+        ref={tabsBar}
+        data-companion-avoid=""
+        className="sticky z-[4] -mx-2 flex items-center gap-1.5 bg-[color-mix(in_srgb,var(--ground)_94%,transparent)] px-2 py-2"
+        style={{ top: stickTop }}
+      >
+        <button type="button" className={arrow} disabled={!prev} aria-label={prev ? `Back to ${prev.title}` : "No section before this one"} onClick={() => show(active - 1)}>
+          <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]">
+            <path d="m14.5 6-6 6 6 6" />
+          </svg>
+        </button>
+        <div ref={strip} role="tablist" aria-label={label} className="cc-sections-tabs flex min-w-0 flex-1 gap-1 overflow-x-auto">
+          {sections.map((s, i) => (
+            <button
+              key={s.id}
+              ref={(b) => {
+                tabs.current[i] = b;
+              }}
+              id={tabId(s.id)}
+              type="button"
+              role="tab"
+              data-guide={s.guide}
+              aria-selected={i === active}
+              aria-controls={panelId(s.id)}
+              tabIndex={i === active ? 0 : -1}
+              onClick={() => show(i)}
+              onKeyDown={onTabKey}
+              className="cc-section-tab"
+            >
+              {s.title}
+            </button>
+          ))}
+        </div>
+        <button type="button" className={arrow} disabled={!next} aria-label={next ? `On to ${next.title}` : "No section after this one"} onClick={() => show(active + 1)}>
+          <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]">
+            <path d="m9.5 6 6 6-6 6" />
+          </svg>
+        </button>
+      </div>
+      <p className="sr-only" aria-live="polite">
+        {`${sections[active]?.title}, section ${active + 1} of ${count}`}
+      </p>
+
+      <div ref={track} className="cc-sections-track">
+        {sections.map((s, i) => (
+          <div
+            key={s.id}
+            id={panelId(s.id)}
+            role="tabpanel"
+            aria-labelledby={tabId(s.id)}
+            data-section-panel={s.id}
+            inert={i !== active}
+            className="cc-section-panel"
+          >
+            {s.content}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
