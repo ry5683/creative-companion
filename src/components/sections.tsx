@@ -20,6 +20,7 @@ import { FeedbackPanel } from "./FeedbackPanel";
 import { BlogIcon, CheckIcon, CopyIcon, EditIcon, LearnIcon, PartsIcon, PhotoStackIcon, ReelIcon, RetryIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
 import { Collapsible, CompanionLine, Disclosure, Menu } from "./brand";
 import { CopyForWebsite } from "./DraftPreviews";
+import { SeoPack } from "./SeoPack";
 import { SitePreview } from "./site/SitePreview";
 import { TikTokPreview, type TikTokJump } from "./TikTokPreview";
 import { beatStarts, CAMERA_NAMES, coverPhotoOf, isCamera, splitOldCover, isRole, ROLE_NAMES } from "@/lib/beats";
@@ -1815,7 +1816,7 @@ function BlogFields({ project, actions, part }: SectionProps & { part: DeskPart 
   if (part === "preview") {
     const photos = (draft.photoIds ?? [])
       .filter((id) => project.photos.some((p) => p.id === id))
-      .map((id, i) => ({ src: displayUrl(project, id), alt: `Photo ${i + 1}`, media: mediaInfoFor(project)(id) }));
+      .map((id, i) => ({ src: displayUrl(project, id), alt: draft.seo?.alt[id] || `Photo ${i + 1}`, media: mediaInfoFor(project)(id) }));
     return (
       <div data-tip-spot="blog">
         <SitePreview title={draft.title} body={draft.body} photos={photos} author={actions.creatorName ?? "You"} />
@@ -1859,6 +1860,7 @@ function BlogFields({ project, actions, part }: SectionProps & { part: DeskPart 
       <div>
         <CopyForWebsite title={draft.title} body={draft.body} />
       </div>
+      <SeoPack project={project} actions={actions} photoSrc={(id) => displayUrl(project, id)} />
     </div>
   );
 }

@@ -32,7 +32,7 @@ export interface AIRequest {
    * (see ../voiceAgent/agent). "talk" turns how someone talks, from
    * questions answered out loud, into notes on how they'd write (see ../talkVoice).
    */
-  kind: DraftKind | "voice" | "question" | "lesson" | "people" | "suggest" | "shape" | "names" | "seen" | "match" | "sample" | "week" | "replies" | "act" | "talk";
+  kind: DraftKind | "voice" | "question" | "lesson" | "people" | "suggest" | "shape" | "names" | "seen" | "match" | "sample" | "week" | "replies" | "act" | "talk" | "seo";
   system: string;
   user: string;
   images: AIImage[];

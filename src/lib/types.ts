@@ -253,9 +253,25 @@ export interface BlogContent {
   photoIds?: string[];
 }
 
+/** What search engines read about a blog post (lib/seo.ts). */
+export interface BlogSeo {
+  /** The blue link in Google's results. */
+  seoTitle: string;
+  /** The lines under it. */
+  description: string;
+  /** The end of the post's web address. */
+  slug: string;
+  /** What someone would search to find the post. */
+  keyword: string;
+  /** A description of each photo, by photo id, read aloud to blind visitors and by search engines. */
+  alt: Record<string, string>;
+}
+
 export interface BlogDraft extends DraftMeta, BlogContent {
   generated: BlogContent;
   narrativeSnapshot: string;
+  /** The SEO pack, once written. Editing it never withdraws the post's approval. */
+  seo?: BlogSeo;
 }
 
 /** One photo in a short vertical video, held for a few seconds. */

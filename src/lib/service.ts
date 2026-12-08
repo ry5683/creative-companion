@@ -27,6 +27,7 @@ import {
 } from "./prompts";
 import { cleanSeen } from "./seen";
 import { readCredits } from "./credits";
+import { readSeo } from "./seo";
 import { rememberVendors } from "./vendors";
 import { getProject, readPhoto, updateProject } from "./store";
 import type {
@@ -648,6 +649,12 @@ async function applyPatchOnly(projectId: string, patch: ProjectPatch): Promise<P
       if (change.title !== undefined) draft.title = text(change.title, 300);
       if (change.body !== undefined) draft.body = text(change.body, 20000);
       if (before !== draft.title + "\u0000" + draft.body) draft.approved = false;
+      // The SEO pack is edited apart from the post, so it leaves the approval alone.
+      if (change.seo !== undefined) {
+        const seo = readSeo(change.seo, project);
+        if (seo) draft.seo = seo;
+        else delete draft.seo;
+      }
       if (change.approved !== undefined) {
         if (change.approved === true && !draft.body.trim()) {
           throw badRequest("An empty blog draft cannot be approved.");

@@ -47,6 +47,17 @@ export class MockProvider implements AIProvider {
       const shorter = after.length > 0 && after.length < before.length - 40;
       return JSON.stringify({ lesson: shorter ? "Keep it shorter than a first draft usually is." : null });
     }
+    if (request.kind === "seo") {
+      // Offline stand-in: the post's title, cut to fit, and a plain line for each photo.
+      const title = /THE BLOG POST\n# (.*)/.exec(request.user)?.[1]?.trim() ?? "A shoot";
+      return JSON.stringify({
+        keyword: title.split(/\s+/).slice(0, 4).join(" "),
+        seoTitle: title.slice(0, 60),
+        description: `Placeholder description for ${title}. Add an AI key for a real one.`.slice(0, 155),
+        slug: title,
+        alt: Object.fromEntries(request.images.map((image) => [image.label, `Placeholder description of ${image.label}.`])),
+      });
+    }
     if (request.kind === "suggest") {
       // Offline stand-in: "at Rosewood Barn" becomes a venue.
       const venue = /\bat ((?:[A-Z][a-z]+ ?){1,4})/.exec(request.user.split("THE PHOTOGRAPHER'S NOTES")[1] ?? "")?.[1]?.trim();
