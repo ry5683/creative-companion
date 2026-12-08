@@ -128,6 +128,8 @@ export async function askQuestion(project: Project, provider: AIProvider): Promi
   if (project.photos.length === 0) throw new Error("This project has no photos to ask about.");
   const raw = await provider.complete({
     kind: "question",
+    // Planning, not writing in their voice: medium thinking is plenty and costs less.
+    effort: "medium",
     system: QUESTION_SYSTEM,
     user: buildQuestionPrompt(project, await knownFromEarlierShoots(project)),
     images: await loadImages(project),

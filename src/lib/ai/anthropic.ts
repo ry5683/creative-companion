@@ -41,7 +41,7 @@ export class AnthropicProvider implements AIProvider {
     const client = new Anthropic({ apiKey, timeout: 90_000, maxRetries: 1 });
 
     const content: Anthropic.ContentBlockParam[] = [];
-    for (const image of request.images) {
+    request.images.forEach((image, index) => {
       content.push({ type: "text", text: `Photo ${image.label}:` });
       content.push({
         type: "image",
@@ -50,8 +50,12 @@ export class AnthropicProvider implements AIProvider {
           media_type: image.mimeType as "image/jpeg" | "image/png" | "image/webp",
           data: image.base64,
         },
+        // Cache the photos: the same shoot's photos go out with each draft,
+        // revision and week plan, usually minutes apart. A cached read costs
+        // a tenth of sending them again (billedInputTokens below counts it).
+        ...(index === request.images.length - 1 ? { cache_control: { type: "ephemeral" as const } } : {}),
       });
-    }
+    });
     content.push({ type: "text", text: request.user });
 
     const small = request.size === "small";
@@ -61,14 +65,15 @@ export class AnthropicProvider implements AIProvider {
       const message = await client.messages.create({
         model,
         max_tokens: small ? SMALL_MAX_TOKENS : MAX_TOKENS,
-        system: request.system,
+        // The instructions are cached too, so calls of the same kind share them.
+        system: [{ type: "text", text: request.system, cache_control: { type: "ephemeral" } }],
         messages: [{ role: "user", content }],
         ...(request.effort ? { output_config: { effort: request.effort } } : {}),
       });
       request.onUsage?.({
         provider: this.name,
         model,
-        inputTokens: message.usage?.input_tokens ?? 0,
+        inputTokens: billedInputTokens(message.usage),
         outputTokens: message.usage?.output_tokens ?? 0,
         seconds: Math.round((performance.now() - started) / 10) / 100,
       });
@@ -103,4 +108,17 @@ export class AnthropicProvider implements AIProvider {
       throw error;
     }
   }
+}
+
+/**
+ * Input tokens as they are billed, in plain input-token terms, so the admin
+ * board's cost stays right without tracking cache use separately. Writing to
+ * the cache costs 1.25 times a plain input token (5-minute cache) and reading
+ * from it a tenth, on both models.
+ */
+export function billedInputTokens(
+  usage: { input_tokens?: number | null; cache_creation_input_tokens?: number | null; cache_read_input_tokens?: number | null } | null | undefined,
+): number {
+  if (!usage) return 0;
+  return Math.round((usage.input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0) * 1.25 + (usage.cache_read_input_tokens ?? 0) * 0.1);
 }

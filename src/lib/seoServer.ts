@@ -26,6 +26,8 @@ export async function writeSeo(projectId: string, options: { provider?: AIProvid
   const provider = options.provider ?? (await getProvider());
   const reply = await provider.complete({
     kind: "seo",
+    // A short judgment: the small model does it as well, for a fraction of the cost.
+    size: "small",
     system: SEO_SYSTEM,
     user: [
       `CONFIRMED DETAILS\n${details || "(none)"}`,
