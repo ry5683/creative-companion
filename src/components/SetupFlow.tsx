@@ -15,6 +15,7 @@ import { setTalkBack, useTalkBack } from "@/lib/talkBack";
 import { readThemeChoice, saveThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { ConnectEditingApp } from "./ConnectEditingApp";
 import { TextSize } from "./TextSize";
+import { CompanionVoicePicker } from "./CompanionVoicePicker";
 import { Button, Seg } from "./ui";
 import { seen as tourSeen, WALKTHROUGH_EVENT } from "./Walkthrough";
 
@@ -331,6 +332,9 @@ function Setup() {
             </Field>
             <Field label="Answer out loud" note="I say my replies when you talk to me.">
               <Seg label="Answer out loud" value={talkBack ? "on" : "off"} onChange={(v) => setTalkBack(v === "on")} options={[["off", "Off"], ["on", "On"]]} />
+            </Field>
+            <Field label="My voice" note="How I sound when I talk to you. Pick one to hear it.">
+              <CompanionVoicePicker />
             </Field>
             <Field label="Hands-free" note="After you tap your square once, the mic opens again after each thing you say, so you can use the whole app by voice.">
               <Seg label="Hands-free" value={handsFree ? "on" : "off"} onChange={(v) => setHandsFree(v === "on")} options={[["off", "Off"], ["on", "On"]]} />

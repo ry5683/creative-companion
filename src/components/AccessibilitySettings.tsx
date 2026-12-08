@@ -8,6 +8,7 @@ import { useAccess } from "@/lib/useAccess";
 import { Group, hint, Row } from "./SettingsParts";
 import { TextSize } from "./TextSize";
 import { Seg } from "./ui";
+import { CompanionVoicePicker } from "./CompanionVoicePicker";
 
 /**
  * Settings > Accessibility: everything that makes the app easier to see,
@@ -94,6 +95,10 @@ export function AccessibilitySection() {
           <Row label="Answer out loud" top>
             <Seg label="Answer out loud" value={talkBack ? "on" : "off"} onChange={(v) => setTalkBack(v === "on")} options={ON_OFF} />
             <p className={hint}>He says his replies when you talk to him.</p>
+          </Row>
+          <Row label="His voice" top>
+            <CompanionVoicePicker />
+            <p className={hint}>How he sounds when he reads aloud or answers you. Pick one to hear it.</p>
           </Row>
           <Row label="Hands-free" top>
             <Seg label="Hands-free" value={handsFree ? "on" : "off"} onChange={(v) => setHandsFree(v === "on")} options={ON_OFF} />
