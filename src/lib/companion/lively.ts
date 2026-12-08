@@ -977,6 +977,45 @@ export class LivelyEngine {
     }
   }
 
+  /**
+   * He never sinks deeper into your square than he sits when they're joined.
+   * Where they overlap, both are cut away, so the further in he went the
+   * more of him vanished into the cut-out, until he was all hole (flying
+   * home into the box, dozing beside it). Pushed back to the joined
+   * distance, he always shows as much of himself as the mark does.
+   * Returns his corrected x; y and speeds are corrected in place.
+   */
+  private keepOut(cx: number): number {
+    const S = this.S;
+    const d = ((S * 2 * PAIR_D) / 52) * ((this.cs + this.ys) / 2);
+    const dx = cx - this.yx;
+    const dy = this.cy - this.yy;
+    const reach = (S * (this.cs + this.ys)) / 2;
+    if (Math.abs(dx) >= reach || Math.abs(dy) >= reach) return cx;
+    if (!this.merge) {
+      // On his own (passing by, dozing): out to a corner, overlapping only as much as the mark does.
+      if (Math.abs(dx) >= d && Math.abs(dy) >= d) return cx;
+      // Near the middle he goes up and to the right, the mark's own corner (clear of the bar below).
+      const sx = Math.abs(dx) > d * 0.3 ? Math.sign(dx) : 1;
+      const sy = Math.abs(dy) > d * 0.3 ? Math.sign(dy) : -1;
+      if (this.cvx * sx < 0) this.cvx = 0;
+      if (this.cvy * sy < 0) this.cvy = 0;
+      if (Math.abs(dy) < d) this.cy = this.yy + sy * d;
+      return Math.abs(dx) < d ? this.yx + sx * d : cx;
+    }
+    // Coming to join: they may meet side by side too (any pairing), so only the deeper side is held back.
+    if (Math.max(Math.abs(dx), Math.abs(dy)) >= d) return cx;
+    if (Math.abs(dx) >= Math.abs(dy) && Math.abs(dx) > 0.01) {
+      const sx = Math.sign(dx);
+      if (this.cvx * sx < 0) this.cvx = 0;
+      return this.yx + sx * d;
+    }
+    const sy = Math.abs(dy) > 0.01 ? Math.sign(dy) : -1;
+    if (this.cvy * sy < 0) this.cvy = 0;
+    this.cy = this.yy + sy * d;
+    return cx;
+  }
+
   private offset(th: number, r = 1): [number, number] {
     const d = ((this.S * 2 * PAIR_D) / 52) * ((this.cs + this.ys) / 2) * r;
     return [d * cl(1.5 * Math.cos(th), -1, 1), d * cl(1.5 * Math.sin(th), -1, 1)];
@@ -1492,6 +1531,7 @@ export class LivelyEngine {
       cx = nx;
       this.cy = ny;
     } else if (cg) [cx, this.cy, this.cvx, this.cvy] = spring(cx, this.cy, this.cvx, this.cvy, cg[0], cg[1], ...ck, dt);
+    if (!this.drag) cx = this.keepOut(cx);
     this.cx = cx;
 
     if (this.merge && !this.drag) {
@@ -1665,7 +1705,9 @@ export class LivelyEngine {
       this.mood = pick > 1 && this.hitsC(cx, this.cy, pick, this.shields(), 4) ? 1 : pick;
     }
     let cT = this.mood;
-    let yT = H.alone
+    // He's right by your square's box (passing, dozing near it): it shrinks to make room for him.
+    const near = H.alone && Math.hypot(cx + S / 2 - H.nx, this.cy + S / 2 - H.ny) < S * 1.25;
+    let yT = H.alone && !near
       ? H.fill * (1 + 0.035 * Math.sin(t * 1.1) + (t - this.leftAt < 0.5 ? 0.12 * Math.sin((Math.PI * (t - this.leftAt)) / 0.5) : 0))
       : H.hs * (1 + 0.03 * Math.sin(t * 0.55));
     if (this.merge) {

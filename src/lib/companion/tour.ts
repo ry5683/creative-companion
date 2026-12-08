@@ -210,6 +210,17 @@ export const TOUR: TourStop[] = [
     ],
   },
   {
+    id: "home-shoots",
+    page: "/",
+    spots: [
+      {
+        at: guide("home-shoots"),
+        title: "All your shoots, your way",
+        text: "Every shoot you make is kept in Your shoots. Make your own groups there, like Weddings, Portraits or one for each client, so your work stays organized instead of one long list.",
+      },
+    ],
+  },
+  {
     id: "phone-bar",
     page: "/",
     only: "phone",
@@ -226,10 +237,11 @@ export const TOUR: TourStop[] = [
     page: "/",
     spots: [
       {
-        at: guide("logo"),
+        at: guide("logo-home"),
         title: "Home is always one tap away",
         text: "Wherever you end up, click this logo at the top left and you're back Home. Home, right next to the logo, does the same.",
-        phoneText: "Wherever you end up, tap this logo at the top left and you're back Home. Home, in your bottom bar, does the same.",
+        phoneText:
+          "Wherever you end up, tap this logo at the top left and you're back Home. Home, in your bottom bar, does the same, and every other page has a Home button up at the top too.",
       },
     ],
   },
@@ -442,9 +454,9 @@ export const TOUR: TourStop[] = [
     page: "/learning",
     spots: [
       {
-        at: `${guide("add-sample")} button`,
+        at: guide("add-sample"),
         title: "Add your samples here",
-        text: "Tap Add a post and paste in something you wrote and loved, like an old Instagram caption or a blog post. Three to five is perfect. I learn how you sound from them: your words, your humor, your little habits.",
+        text: "Pick caption or blog post, paste in one post you wrote and loved, then tap Save this post. The box empties so you can add the next one. Three to five is perfect. I learn how you sound from them: your words, your humor, your little habits.",
       },
     ],
   },

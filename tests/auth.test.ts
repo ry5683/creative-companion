@@ -219,7 +219,8 @@ describe("no route can skip the check", () => {
       "app/api/auth/verify-code/route.ts",
       // Stripe's messages about subscriptions, checked by their signature (lib/billing/stripe.ts).
       "app/api/billing/webhook/route.ts",
-      // The Lightroom plugin's sign-in: checking the emailed code, renewing and ending its login.
+      // The Lightroom plugin's sign-in: checking the emailed code or a connect code from Settings, renewing and ending its login.
+      "app/api/plugin/redeem/route.ts",
       "app/api/plugin/refresh/route.ts",
       "app/api/plugin/sign-out/route.ts",
       "app/api/plugin/verify/route.ts",
@@ -230,10 +231,11 @@ describe("no route can skip the check", () => {
     ]);
   });
 
-  it("never uses the secret key in the app, and keeps server modules out of the browser", () => {
+  it("uses the secret key only to turn a used-up connect code into a login, and keeps server modules out of the browser", () => {
     for (const file of files(root)) {
       const source = readFileSync(file, "utf8");
-      expect(source.includes("SUPABASE_SECRET_KEY"), file).toBe(false);
+      // lib/connectServer.ts: the one place, for the plugin's sign-in without an email.
+      expect(source.includes("SUPABASE_SECRET_KEY"), file).toBe(path.relative(root, file) === "lib/connectServer.ts");
       if (source.startsWith('"use client"')) {
         expect(/@\/lib\/(auth|storage|supabaseStorage|http|store)["/]/.test(source), file).toBe(false);
       }

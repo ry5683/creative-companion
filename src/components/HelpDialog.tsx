@@ -72,7 +72,10 @@ const TOPICS: Topic[] = [
       <>
         <p>Once the Creative Companion plug-in is added to Lightroom Classic:</p>
         <ol className="list-decimal space-y-1 pl-5">
-          <li>In Lightroom, choose File &gt; Plug-in Extras &gt; Creative Companion &gt; Sign in, the first time only.</li>
+          <li>
+            In Lightroom, choose File &gt; Plug-in Extras &gt; Creative Companion &gt; Sign in, the first time only. Type the code from Settings &gt; Export
+            from &gt; Connect (no email to wait for), or your email to get a code by email.
+          </li>
           <li>Choose Start session, and pick the shoot you’re editing.</li>
           <li>
             Edit as usual. When you like a photo, press <kbd>P</kbd> to flag it, or give it 4 or 5 stars. A copy appears in the

@@ -45,7 +45,9 @@ The opt-in live tests pass 8/8, and the hosted e2e passes 25/25.
 - **Server-side session check on every API route.** A test fails if any
   route skips it. Only sign-in, sign-out and "who am I" run signed out.
 - **Row-level security** on all user data, so the database itself refuses
-  cross-account access. The hosted app never holds the secret key.
+  cross-account access. The hosted app holds the secret key only if
+  connect codes for the plugin are switched on (docs/deployment.md), and
+  then uses it in one place: `src/lib/connectServer.ts`.
 - **Invite-only accounts.** The sign-in form doesn't reveal who has an
   account.
 - **Same-site-only redirects** after sign-in, and requests from other

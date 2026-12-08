@@ -148,9 +148,9 @@ Environment variables (Production only):
 | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `THREADS_APP_ID`, `THREADS_APP_SECRET`, `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`, `X_CLIENT_ID`, `X_CLIENT_SECRET` | optional, one pair per platform people can connect ([publishing.md](publishing.md)). A platform without its pair shows "Not available yet" |
 | `ELEVENLABS_TTS_API_KEY` | optional: an ElevenLabs key with **Text to Speech** access only, for the companion's spoken replies. Without it the browser's own voice is used |
 
+| `SUPABASE_SECRET_KEY` | optional: the secret key (`sb_secret_…`), only so Settings > Export from > Connect can sign the Lightroom plugin or Resolve script in without an email. Read in `src/lib/connectServer.ts` alone, only after a one-time code is used up. Without it, people sign the plugin in with an emailed code. Needs `supabase/migrations/20261214000000_connect_codes.sql` and `CC_DEMO_KEY` |
+
 Do **not** set these on Vercel:
-- `SUPABASE_SECRET_KEY`: the hosted app never uses it. Keep it on your own
-  computer, for `npm run accounts` and the checks.
 - `CC_TESTING_TOOLS`, `AI_PROVIDER`, `TRANSCRIPTION_PROVIDER`,
   `CC_DATA_DIR`, `CC_SOCIAL`.
 

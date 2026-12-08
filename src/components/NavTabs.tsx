@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import type { ProjectSummary } from "@/lib/types";
-import { ApprovedIcon, CalendarIcon, HomeIcon } from "./icons";
+import { ApprovedIcon, CalendarIcon, ChevronLeftIcon, HomeIcon } from "./icons";
 import { BACK, FORWARD } from "./PageMotion";
 import { isPublicPage } from "@/lib/publicPages";
 
@@ -68,6 +68,8 @@ function Count({ n }: { n: number }) {
 export function MainNav() {
   const path = usePathname();
   const waiting = useWaiting();
+  // Off Home, the Home button turns into a clear way back: outlined, with an arrow.
+  const away = path !== null && path !== "/";
   const item = (href: string, label: string, icon: React.ReactNode, here: boolean, guide: string, extra?: React.ReactNode) => (
     <Link
       key={href}
@@ -75,8 +77,9 @@ export function MainNav() {
       transitionTypes={href === "/" ? BACK : FORWARD}
       aria-current={here ? "page" : undefined}
       data-guide={guide}
-      className="cc-nav"
+      className={href === "/" && away ? "cc-nav cc-nav-back" : "cc-nav"}
     >
+      {href === "/" && away && <ChevronLeftIcon className="-mr-1 h-4 w-4" />}
       {icon}
       {label}
       {extra}
@@ -87,6 +90,23 @@ export function MainNav() {
       {item("/", "Home", <HomeIcon className="h-[18px] w-[18px]" />, path !== null && isHome(path), "nav-home", <Count n={waiting} />)}
       {item("/approved", "Approved", <ApprovedIcon className="h-[18px] w-[18px]" />, path !== null && isApproved(path), "nav-approved")}
     </nav>
+  );
+}
+
+/**
+ * On a phone, every page but Home shows "‹ Home" in the top bar, beside the
+ * logo. The top bar never scrolls away or hides while you type (the bottom
+ * bar does), so the way home is always on screen. Computers have Home in
+ * the top bar already (MainNav), so this is phones only.
+ */
+export function BackHome() {
+  const path = usePathname();
+  if (!path || path === "/" || isPublicPage(path)) return null;
+  return (
+    <Link href="/" transitionTypes={BACK} data-guide="back-home" className="cc-tback min-[761px]:hidden">
+      <ChevronLeftIcon className="h-4 w-4" />
+      Home
+    </Link>
   );
 }
 

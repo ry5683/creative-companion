@@ -8,9 +8,12 @@ No secrets in this file.
 Run from **Workspace > Scripts > Creative Companion** in DaVinci Resolve
 Studio (scripting is not available in the free version). A small window:
 
-- **Sign in:** "Email me a code", then enter the code and "Sign in". Same
-  emailed code and login as the Lightroom plugin (`/api/plugin/verify`); kept
-  in the macOS keychain.
+- **Sign in:** already signed in to the app? Settings > Export from >
+  Connect makes a code (like KMTR-QWHX): put it in Code and press "Sign in",
+  no email (`/api/plugin/redeem`, see docs/lightroom-plugin.md). Otherwise
+  "Email me a code", then enter the code and "Sign in"
+  (`/api/plugin/verify`). Same login as the Lightroom plugin; kept in the
+  macOS keychain.
 - **Wedding:** an existing one, or a new one named after the timeline.
 - **Send this timeline:** nothing is sent before this. It sends
   - the clips on the video tracks in order, with length, marker names and

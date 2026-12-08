@@ -46,7 +46,8 @@ export function BarCompanion({ className = "h-9 w-9", hold = null }: { className
       <span
         aria-hidden
         data-companion-nest={shown === "lively" ? "" : undefined}
-        className={`block rounded-[11px] border-[1.5px] border-dashed transition-colors duration-500 ${shown === "lively" && chosen === "lively" ? "border-stone-300" : "border-transparent"} ${className}`}
+        // The box is still there (it's the microphone, and where he docks), but with no outline: Ryan wants it invisible.
+        className={`block rounded-[11px] ${className}`}
       />
     );
   }

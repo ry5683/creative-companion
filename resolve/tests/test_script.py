@@ -218,5 +218,21 @@ class LoginTests(unittest.TestCase):
         self.assertFalse(cc.login_matches_site({}, "https://elsewhere.example"))
         self.assertFalse(cc.login_matches_site({"site": here}, "http://localhost:3000"))
 
+    def test_a_connect_code_signs_in_without_an_email_and_digits_still_use_the_email(self):
+        sent = []
+        saved = []
+        original_send, original_save = cc._send, cc.save_login
+        cc._send = lambda method, path, body=None, *a, **k: sent.append((path, body)) or {"login": {"accessToken": "t"}}
+        cc.save_login = saved.append
+        try:
+            cc.sign_in("", " kmtr-qwhx ")
+            cc.sign_in("me@studio.com", "123 456")
+        finally:
+            cc._send, cc.save_login = original_send, original_save
+        self.assertEqual(sent[0], ("/api/plugin/redeem", {"code": "kmtr-qwhx", "app": "resolve"}))
+        self.assertEqual(sent[1], ("/api/plugin/verify", {"email": "me@studio.com", "code": "123456"}))
+        self.assertEqual(len(saved), 2)
+        self.assertFalse(cc.is_connect_code("12345678"))
+
 if __name__ == "__main__":
     unittest.main()

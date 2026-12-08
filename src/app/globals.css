@@ -2358,21 +2358,40 @@ html[data-touring="semi"] .cc-spot {
   margin-top: 6px;
 }
 /* A number you can open (Home's samples and habits): a tile that lifts a little on hover. */
+/* A number you can open (Home's This week and Learning your voice): an outlined tile with an arrow, so it reads as a button. */
 .cc-stats > .cc-stat-link {
+  position: relative;
   display: block;
   background: var(--ground);
   border-radius: 12px;
-  padding: 12px;
-  border: 1px solid transparent;
+  padding: 12px 28px 12px 12px;
+  border: 1.5px solid var(--line);
   text-decoration: none;
-  transition: border-color 0.15s ease, transform 0.15s ease;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
+}
+.cc-stats > .cc-stat-link::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  right: 10px;
+  width: 16px;
+  height: 16px;
+  background: var(--ink-muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3l5 5-5 5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3l5 5-5 5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .cc-stats > .cc-stat-link:hover {
-  border-color: var(--line);
+  border-color: var(--ink-muted);
+  background: var(--surface-color);
   transform: translateY(-1px);
 }
-.cc-stats > .cc-stat-link span::after {
-  content: " →";
+.cc-stats > .cc-stat-link:hover::after {
+  background: var(--ink);
+}
+.cc-stats > .cc-stat-link:focus-visible {
+  outline: 2px solid var(--peri);
+  outline-offset: 2px;
 }
 /* Teach me: the card a Home link pointed at glows once when the page scrolls to it. */
 .cc-card[data-flash] {
@@ -2389,7 +2408,8 @@ html[data-touring="semi"] .cc-spot {
 }
 @media (prefers-reduced-motion: reduce) {
   .cc-stats > .cc-stat-link,
-  .cc-card[data-flash] {
+  .cc-card[data-flash],
+  .cc-group[data-flash] {
     transition: none;
     animation: none;
   }
@@ -2935,29 +2955,109 @@ html[data-touring="semi"] .cc-spot {
   }
 }
 
-.cc-past summary {
+/* Teach me: the box for the next sample post, set apart so it reads as "add one here". */
+.cc-sample-new {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1.5px dashed var(--field-edge);
+  background: var(--ground);
+}
+
+/* Your shoots: one folding section per group (ProjectList's GroupedShoots). */
+.cc-group {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.cc-group summary {
   cursor: pointer;
   list-style: none;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 10px;
-  font-weight: 600;
+  min-height: 44px;
+  font: 600 17px/1.2 var(--font-display);
   color: var(--ink);
 }
-.cc-past summary::-webkit-details-marker {
+.cc-group summary::-webkit-details-marker {
   display: none;
 }
-.cc-past summary::before {
+.cc-group summary::before {
   content: "";
+  flex: none;
   width: 10px;
   height: 10px;
   border-radius: 3px;
   border: 2px solid var(--ink);
   transition: transform 0.2s;
 }
-.cc-past[open] summary::before {
+.cc-group[open] summary::before {
   transform: rotate(45deg);
   background: var(--ink);
+}
+.cc-group[data-flash] {
+  animation: cc-flash 1.6s ease-out;
+  border-radius: 12px;
+}
+/* A shoot's Group menu. */
+.cc-group-pick {
+  min-height: 40px;
+  max-width: 11rem;
+  border-radius: 10px;
+  border: 1.5px solid var(--field-edge);
+  background: var(--surface-color);
+  color: var(--ink);
+  padding: 0 8px;
+  font-size: 14px;
+}
+/* A group on Home's Your shoots card, opening Your shoots at that group. */
+.cc-chip-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--ground);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+.cc-chip-link:hover {
+  border-color: var(--ink-muted);
+}
+/* Off Home, the top bar's Home is a clear way back: outlined, with an arrow. */
+.cc-nav.cc-nav-back {
+  border: 1.5px solid var(--line);
+  color: var(--ink);
+}
+.cc-nav.cc-nav-back:hover {
+  border-color: var(--ink-muted);
+}
+/* Phones: "‹ Home" beside the logo on every page but Home (BackHome in NavTabs). */
+.cc-tback {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 12px 0 8px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-color);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
+  flex: none;
+}
+.cc-tback:hover {
+  border-color: var(--ink-muted);
+}
+.cc-tback:focus-visible,
+.cc-chip-link:focus-visible {
+  outline: 2px solid var(--peri);
+  outline-offset: 2px;
 }
 @media (max-width: 560px) {
   .cc-row {

@@ -7,7 +7,7 @@ import { api } from "@/lib/client";
 import { useHosted } from "@/lib/useHosted";
 import type { ProjectSummary } from "@/lib/types";
 import { AccountIcon, CalendarIcon, CompanionMark, FeedbackIcon, HelpIcon, LearnIcon, RepliesIcon, ResultsIcon, SettingsIcon, SignOutIcon, TimelineIcon, TourIcon } from "./icons";
-import { MainNav, SHOOTS_CHANGED } from "./NavTabs";
+import { BackHome, MainNav, SHOOTS_CHANGED } from "./NavTabs";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { OnPage } from "./OnPage";
 import { HelpDialog } from "./HelpDialog";
@@ -112,11 +112,19 @@ export function AccountBar() {
     >
       {/* On wide screens the bar's contents stay near the page instead of drifting to the far edges. */}
       <div className="mx-auto flex h-16 max-w-[1280px] items-center gap-1.5 px-[max(clamp(14px,3vw,28px),env(safe-area-inset-left,0px))] text-sm">
-        <Link href="/" transitionTypes={BACK} aria-label="Creative Companion, home" data-guide="logo" className="mr-1.5 grid shrink-0 rounded-[10px]">
+        {/* The logo always goes Home, on every page (the tour says so). */}
+        <Link href="/" transitionTypes={BACK} aria-label="Creative Companion, go to Home" title="Go to Home" data-guide="logo-home" className="mr-1.5 grid shrink-0 rounded-[10px]">
           <CompanionMark className="h-[30px] w-[30px]" />
         </Link>
-        <div className={hosted && !email ? "invisible" : ""}>
-          <Suspense fallback={null}>{known && (!hosted || !!email) && <MainNav />}</Suspense>
+        <div className={`flex min-w-0 items-center ${hosted && !email ? "invisible" : ""}`}>
+          <Suspense fallback={null}>
+            {known && (!hosted || !!email) && (
+              <>
+                <MainNav />
+                <BackHome />
+              </>
+            )}
+          </Suspense>
         </div>
         <div className="flex-1" />
         {/* The buttons never shrink: on a narrow phone the links give way, not your account menu. */}

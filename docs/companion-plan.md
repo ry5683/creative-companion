@@ -7,7 +7,10 @@ script, #44 voice commands and privacy page), checked on the live site and
 by the 25 live checks. **Phase 2 is built and deployed** (PR #45, live
 checks 35/35 including 10 for the plugin), with sign-in by emailed code
 instead of a pairing code, so the website still never holds the secret key
-(founder's choice, 2026-11-25; see `docs/lightroom-plugin.md`). The plugin
+(founder's choice, 2026-11-25; see `docs/lightroom-plugin.md`). 2026-12-08:
+an optional connect code from Settings was added for people already
+signed in to the app; it needs the secret key on the server and is off
+without it. The plugin
 has not yet run inside Lightroom Classic. The Supabase Magic Link template
 now includes the code (checked with a real email, 2026-11-25). **Phase 3 is built and
 deployed** (PR #46): a DaVinci Resolve Studio script that sends a timeline
