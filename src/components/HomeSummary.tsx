@@ -15,6 +15,7 @@ import { ShootQueue, photoUrl, reviewMinutes } from "./ShootQueue";
 import { TeachVoice } from "./TeachVoice";
 import type { VoiceConfidence } from "@/lib/voiceConfidence";
 import { HomeAnalytics } from "./HomeAnalytics";
+import { ThrowbackCard } from "./ThrowbackCard";
 import { ShootCommands } from "./ProjectList";
 import type { ShootGroups } from "@/lib/shootGroups";
 import { buttonClass } from "./ui";
@@ -217,6 +218,8 @@ export function HomeSummary() {
       <ShootCommands projects={projects} />
 
       <div className="grid gap-4 min-[761px]:grid-cols-2">
+        {/* Only on a slow week: a past shoot to share again (lib/throwback.ts). */}
+        <ThrowbackCard />
         <section className="cc-card" aria-labelledby="home-week">
           <h2 id="home-week">This week</h2>
           {/* Each number opens its own place: what you approved, the shoots waiting (or the one waiting), every shoot. */}

@@ -139,14 +139,20 @@ export function NewShoot() {
   const [unzipping, setUnzipping] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const videoPicker = useRef<HTMLInputElement>(null);
+  /** A past shoot shared as a throwback (lib/throwback.ts): open, and the month it happened ("YYYY-MM"). */
+  const [past, setPast] = useState(false);
+  const [pastWhen, setPastWhen] = useState("");
   /** Filled in by the tour: Write makes the sample shoot (no upload, no AI, not counted). */
   const [sample, setSample] = useState(false);
 
   // "New shoot, Maya and Jordan" said on Home arrives as ?name=.
   useEffect(() => {
-    const said = new URLSearchParams(window.location.search).get("name")?.trim();
+    const query = new URLSearchParams(window.location.search);
+    const said = query.get("name")?.trim();
     // Read once on arrival: the address isn't known while rendering ahead of time.
     if (said) setName(said.slice(0, 120));
+    // Home's throwback card, "From an old gallery".
+    if (query.get("throwback") === "1") setPast(true);
   }, []);
 
   useEffect(() => {
@@ -488,7 +494,9 @@ export function NewShoot() {
               ? "Who's the client?"
               : !text && mine
                 ? "Tell him a little about what happened at the shoot, so he has something to write from."
-                : null;
+                : past && !pastWhen
+                  ? "Say when the shoot was, so the post looks back to then."
+                  : null;
     if (problem && !made.current) {
       setError(problem);
       return;
@@ -511,6 +519,7 @@ export function NewShoot() {
             ...(!mine && theirVoice ? { clientVoice: true } : {}),
             make: make.filter(canMake),
             ...(gallery ? { gallery: { url: gallery.url, title: gallery.title } } : {}),
+            ...(past && pastWhen ? { throwbackWhen: pastWhen } : {}),
             note: text
               ? spoken && spoken.text === text
                 ? { text, source: "voice", transcription: spoken.transcription }
@@ -785,6 +794,34 @@ export function NewShoot() {
             }}
             onZip={(chosen) => void add(chosen)}
           />
+          {/* A shoot from a while ago, shared again: the post looks back to when it was (lib/throwback.ts). */}
+          <div className="rounded-xl border border-stone-200 px-4 py-3">
+            <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm font-semibold text-stone-900">
+              <input type="checkbox" checked={past} disabled={locked} onChange={(e) => setPast(e.target.checked)} className="h-4 w-4 accent-[var(--ink)]" />
+              It&apos;s a past shoot, shared as a throwback
+            </label>
+            {past && (
+              <div className="cc-rise mt-1 flex flex-wrap items-center gap-2.5 pb-1">
+                <label htmlFor="ns-past-when" className="text-sm text-stone-700">
+                  When was it?
+                </label>
+                <input
+                  id="ns-past-when"
+                  type="month"
+                  value={pastWhen}
+                  disabled={locked}
+                  max={new Date().toISOString().slice(0, 7)}
+                  min="1990-01"
+                  placeholder="YYYY-MM"
+                  pattern="[0-9]{4}-[0-9]{2}"
+                  aria-describedby="ns-past-hint"
+                  onChange={(e) => setPastWhen(e.target.value)}
+                  className={`${inputClass} !w-auto`}
+                />
+                <span id="ns-past-hint" className="w-full text-sm text-stone-600">The post will look back to then, never read as if it happened this week.</span>
+              </div>
+            )}
+          </div>
           {zipNotes.length > 0 && (
             <div role="status" className="cc-rise space-y-1 rounded-md bg-stone-100 px-3 py-2 text-sm text-stone-800">
               {zipNotes.map((n, i) => (

@@ -35,6 +35,7 @@ export const POST = handle(async (request: Request) => {
     make: body.make,
     note,
     gallery: body.gallery,
+    throwbackWhen: body.throwbackWhen,
     plan,
   });
   return Response.json({ project }, { status: 201 });
