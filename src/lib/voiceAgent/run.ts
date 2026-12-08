@@ -1,6 +1,8 @@
 import { api, jsonRequest } from "../client";
 import { spotlight } from "../companion/tips";
-import { RISKY, isNo, isYes, type Plan, type Step } from "./plan";
+import { addTask, askTask, boardNow, dropQuestions, endJob, setTask, startJob } from "../companion/jobs";
+import { APP_PAGES, RISKY, isNo, isYes, shootStep, type Plan, type Step } from "./plan";
+import type { OutputKind, Project } from "../types";
 import { byRef, snapshot } from "./snapshot";
 import { reduceMotion } from "@/lib/access";
 
@@ -10,6 +12,12 @@ import { reduceMotion } from "@/lib/access";
  * types into it. Anything that deletes, signs out, publishes, sends or pays
  * waits for a spoken (or typed) yes. Going to another page plans the rest
  * there, up to a few pages deep. Browser only.
+ *
+ * Each request is a job on his jobs board (lib/companion/jobs.ts): every
+ * step he takes is listed as he takes it, ticked off when done, and can be
+ * undone from the board where that makes sense (text he typed, a switch he
+ * flipped, a choice he picked). A step waiting for your yes shows Yes and
+ * No on the board too.
  */
 
 export interface Hands {
@@ -26,26 +34,175 @@ export interface Hands {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const still = () => typeof matchMedia !== "undefined" && reduceMotion();
 
-/** A plan waiting on your yes, with what's left of it. */
-let pending: { text: string; steps: Step[]; plan: Plan; label: string; after: string[]; hops: number } | null = null;
+/** A plan waiting on your yes, with what's left of it, and its step on the board. */
+let pending: { text: string; steps: Step[]; plan: Plan; label: string; after: string[]; hops: number; job: string; task: string } | null = null;
+/** The job on the board that what he's doing belongs to. */
+let job = "";
+
+/** Your yes or no, said in the bar or tapped on the board. */
+async function settle(yes: boolean, hands: Hands, fromBoard: boolean): Promise<void> {
+  const was = pending;
+  if (!was) return;
+  pending = null;
+  // A tap on the board has already marked the step itself.
+  if (!fromBoard) setTask(was.job, was.task, yes ? { state: "done", note: undefined } : { state: "failed", note: "You said no, so I left it." });
+  else if (yes) setTask(was.job, was.task, { state: "done" });
+  if (yes) {
+    job = was.job;
+    await carryOut(was.text, { ...was.plan, steps: was.steps }, hands, was.after, was.hops, true);
+    return;
+  }
+  hands.say("Okay, I left it.");
+  hands.signal("Left it.", "ok");
+  endJob(was.job, "Left it.");
+}
 
 /** A yes or no to the question he just asked. True when it was one (and was handled). */
 export async function answerPending(text: string, hands: Hands): Promise<boolean> {
   if (!pending) return false;
-  const was = pending;
   if (isYes(text)) {
-    pending = null;
-    await carryOut(was.text, { ...was.plan, steps: was.steps }, hands, was.after, was.hops, true);
+    await settle(true, hands, false);
     return true;
   }
-  pending = null;
   if (isNo(text)) {
-    hands.say("Okay, I left it.");
-    hands.signal("Left it.", "ok");
+    await settle(false, hands, false);
     return true;
   }
   // Something else entirely: the question lapses and this is a new request.
+  endJob(pending.job, "Left the question.", true);
+  setTask(pending.job, pending.task, { state: "failed", note: "Left when you asked for something else." });
+  pending = null;
   return false;
+}
+
+/** Where a path goes, in words ("Settings", "a shoot"). */
+function pageName(path: string): string {
+  const bare = path.split(/[?#]/)[0];
+  return APP_PAGES.find((p) => p.path === bare)?.name ?? (bare.startsWith("/projects/") ? "the shoot" : bare);
+}
+
+/** What each post is called on the board. */
+const POST_NAME: Record<OutputKind, string> = { carousel: "social post", blog: "blog post", reel: "TikTok" };
+
+const COULDNT = { Writing: "write", Approving: "approve", Planning: "plan" } as const;
+
+/** You asked for a fresh version of something already written. */
+const SAID_AGAIN = /\b(re-?write|redo|again|fresh|new (one|version)|start over)\b/i;
+
+/** You said to approve (he never approves on his own). */
+const SAID_APPROVE = /\bapprov/i;
+
+/**
+ * Works on a shoot directly, through the app's own API, so the same checks,
+ * limits and plans apply as when you press the buttons yourself. Each post
+ * is its own step on the board, with a moving bar while it's written.
+ * Returns what was done, for the next plan.
+ */
+async function onShoot(step: Extract<Step, { write: string } | { approve: string } | { week: string }>, said: string): Promise<string> {
+  const id = "write" in step ? step.write : "approve" in step ? step.approve : step.week;
+  const load = async () => (await api<{ project: Project }>(`/api/projects/${id}`)).project;
+  let project: Project;
+  try {
+    project = await load();
+  } catch (cause) {
+    addTask(job, "Finding the shoot", { state: "failed" });
+    return `couldn't open the shoot: ${(cause as Error).message}`;
+  }
+  const name = project.name;
+  // "Writing X" becomes "Couldn't write X", with the app's own reason ("Add at least one photo first.").
+  const failed = (task: string, cause: unknown) => {
+    const label = boardNow().jobs.find((j) => j.id === job)?.tasks.find((t) => t.id === task)?.label ?? "";
+    const verb = /^(Writing|Approving|Planning) /.exec(label)?.[1] as keyof typeof COULDNT | undefined;
+    const couldnt = verb ? `Couldn't ${COULDNT[verb]} ${label.slice(verb.length + 1)}` : label;
+    setTask(job, task, { state: "failed", label: couldnt, note: (cause as Error).message });
+  };
+
+  if ("write" in step) {
+    const wrote: string[] = [];
+    // Posts are written from the shoot's story, so it comes first.
+    if (!project.narrative?.text.trim()) {
+      const task = addTask(job, `Writing the story of ${name}`);
+      try {
+        project = (await api<{ project: Project }>(`/api/projects/${id}/generate`, jsonRequest("POST", { kind: "narrative" }))).project;
+        setTask(job, task, { state: "done", label: `Wrote the story of ${name}` });
+      } catch (cause) {
+        failed(task, cause);
+        return `couldn't write ${name}'s story`;
+      }
+    }
+    for (const kind of step.kinds) {
+      const existing = project[kind];
+      // A post that's already written stays as it is unless you asked for a fresh one,
+      // so nothing is written twice by accident (and your credits aren't spent on it).
+      if (existing?.approved || (existing && !SAID_AGAIN.test(said))) {
+        addTask(job, `${name}'s ${POST_NAME[kind]} was already written`, { state: "done" });
+        continue;
+      }
+      const task = addTask(job, `Writing ${name}'s ${POST_NAME[kind]}`);
+      try {
+        project = (await api<{ project: Project }>(`/api/projects/${id}/generate`, jsonRequest("POST", { kind }))).project;
+        setTask(job, task, { state: "done", label: `Wrote ${name}'s ${POST_NAME[kind]}` });
+        wrote.push(POST_NAME[kind]);
+      } catch (cause) {
+        // Your own edits are never written over.
+        if ((cause as { code?: string }).code === "DRAFT_HAS_EDITS") setTask(job, task, { state: "done", label: `Kept your edits on ${name}'s ${POST_NAME[kind]}` });
+        else failed(task, cause);
+      }
+    }
+    return `wrote ${wrote.join(", ") || "nothing new"} for ${name}`;
+  }
+
+  if ("approve" in step) {
+    // Approving is yours to ask for: never on a guess.
+    if (!SAID_APPROVE.test(said)) return `didn't approve ${name}'s posts (you didn't say approve)`;
+    const approved: string[] = [];
+    for (const kind of step.kinds) {
+      if (!project[kind]) {
+        addTask(job, `${name}'s ${POST_NAME[kind]} isn't written yet`, { state: "failed" });
+        continue;
+      }
+      if (project[kind]?.approved) continue;
+      const task = addTask(job, `Approving ${name}'s ${POST_NAME[kind]}`, {
+        undo: async () => {
+          await api(`/api/projects/${id}`, jsonRequest("PATCH", { [kind]: { approved: false } }));
+          return true;
+        },
+      });
+      try {
+        await api(`/api/projects/${id}`, jsonRequest("PATCH", { [kind]: { approved: true } }));
+        setTask(job, task, { state: "done", label: `Approved ${name}'s ${POST_NAME[kind]}` });
+        approved.push(POST_NAME[kind]);
+      } catch (cause) {
+        failed(task, cause);
+      }
+    }
+    return `approved ${approved.join(", ") || "nothing"} for ${name}`;
+  }
+
+  // A week of posts. Undo takes the plan away again, if there wasn't one before.
+  const hadPlan = Boolean(project.weekPlan);
+  const task = addTask(job, `Planning a week of posts from ${name}`, {
+    undo: hadPlan
+      ? undefined
+      : async () => {
+          await api(`/api/projects/${id}/week`, { method: "DELETE" });
+          return true;
+        },
+  });
+  try {
+    await api(`/api/projects/${id}/week`, jsonRequest("POST", { startsOn: step.startsOn }));
+    setTask(job, task, { state: "done", label: `Planned a week of posts from ${name}` });
+    return `planned a week from ${step.startsOn} for ${name}`;
+  } catch (cause) {
+    failed(task, cause);
+    return `couldn't plan ${name}'s week`;
+  }
+}
+
+/** A control that flips on and off: pressing it again undoes it. */
+function flips(el: HTMLElement): boolean {
+  if (el instanceof HTMLInputElement && el.type === "checkbox") return true;
+  return el.getAttribute("role") === "switch" || el.hasAttribute("aria-pressed") || el.getAttribute("role") === "checkbox";
 }
 
 /** Sets a box's text the way typing would, so the page's own handlers see it. */
@@ -102,12 +259,18 @@ async function carryOut(text: string, plan: Plan, hands: Hands, after: string[],
     const step = plan.steps[i];
     if ("go" in step || "back" in step) {
       const from = location.pathname + location.search;
+      const task = addTask(job, "go" in step ? `Opening ${pageName(step.go)}` : "Going back");
       if ("go" in step) hands.go(step.go);
       else hands.back();
       done.push("go" in step ? `opened ${step.go}` : "went back");
+      setTask(job, task, { state: "done", label: "go" in step ? `Opened ${pageName(step.go)}` : "Went back" });
       await arrived(from);
       if (!plan.done && hops < 3) return ask(text, hands, done, hops + 1);
       break;
+    }
+    if (shootStep(step)) {
+      done.push(await onShoot(step, text));
+      continue;
     }
     if ("scroll" in step) {
       hands.scroll(step.scroll);
@@ -120,23 +283,51 @@ async function carryOut(text: string, plan: Plan, hands: Hands, after: string[],
     if (!el) continue;
     const label = labelOf(el);
     if ("click" in step && !confirmed && RISKY.test(label)) {
-      pending = { text, steps: plan.steps.slice(i), plan, label, after: done, hops };
+      const question = `Should I ${label.toLowerCase()}?`;
+      const jobId = job;
+      const task = askTask(jobId, `Press ${label}`, question, (yes) => void settle(yes, hands, true));
+      pending = { text, steps: plan.steps.slice(i), plan, label, after: done, hops, job: jobId, task };
       hands.signal(`Say yes to ${label.toLowerCase()}.`, "miss");
-      hands.say(`Should I ${label.toLowerCase()}? Say yes, or no.`);
+      hands.say(`${question} Say yes, or no.`);
       return;
     }
+    // Already said yes to this one (its step is on the board): carry on.
+    if ("click" in step && confirmed && RISKY.test(label)) confirmed = false;
     await point(el, ref);
     if ("click" in step) {
+      const undo = flips(el) ? () => (el.isConnected ? (el.click(), true) : false) : undefined;
+      const task = addTask(job, `Pressed ${label}`, { undo });
       el.click();
       done.push(`pressed ${label}`);
+      setTask(job, task, { state: "done" });
     } else if ("fill" in step) {
-      if (setText(el, step.text)) done.push(`typed into ${label}`);
-    } else if (choose(el, step.option)) done.push(`chose ${step.option} in ${label}`);
+      const before = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value : (el.textContent ?? "");
+      const task = addTask(job, `Typing into ${label || "a box"}`, { undo: () => el.isConnected && setText(el, before) });
+      if (setText(el, step.text)) {
+        done.push(`typed into ${label}`);
+        setTask(job, task, { state: "done", label: `Typed into ${label || "a box"}` });
+      } else setTask(job, task, { state: "failed", note: "That box wouldn't take text." });
+    } else {
+      const before = el instanceof HTMLSelectElement ? el.value : "";
+      const task = addTask(job, `Choosing ${step.option}`, {
+        undo: () => {
+          if (!el.isConnected || !(el instanceof HTMLSelectElement)) return false;
+          Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(el, before);
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+          return true;
+        },
+      });
+      if (choose(el, step.option)) {
+        done.push(`chose ${step.option} in ${label}`);
+        setTask(job, task, { state: "done", label: `Chose ${step.option}${label ? ` in ${label}` : ""}` });
+      } else setTask(job, task, { state: "failed", note: `There's no ${step.option} to pick.` });
+    }
     // The page reacts (a menu opens, a section unfolds) before the next tap.
     await wait(260);
   }
   if (plan.say) hands.say(plan.say);
   hands.signal(plan.say || (plan.steps.length ? "Done." : "I couldn't do that here."), plan.steps.length ? "ok" : "miss");
+  endJob(job, plan.say || (plan.steps.length ? "Done." : "I couldn't do that here."), !plan.steps.length);
 }
 
 /** Asks Claude what to do on this page, then does it. */
@@ -144,20 +335,26 @@ async function ask(text: string, hands: Hands, after: string[] = [], hops = 0): 
   const page = snapshot();
   let plan: Plan;
   try {
-    plan = await api<Plan>("/api/voice/act", jsonRequest("POST", { text, page, after }));
+    // Today as you see it, so "this week" starts on your calendar's day.
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    plan = await api<Plan>("/api/voice/act", jsonRequest("POST", { text, page, after, today }));
   } catch (cause) {
     hands.signal((cause as Error).message, "miss");
+    endJob(job, (cause as Error).message, true);
     return;
   }
   if (!plan.steps.length && hops > 0) {
     // Arrived where you wanted to be, with nothing more to do here.
     hands.say(plan.say || "Here we are.");
     hands.signal(plan.say || "Here we are.", "ok");
+    endJob(job, plan.say || "Here we are.");
     return;
   }
   if (!plan.steps.length) {
     hands.say(plan.say || "I'm not sure how to do that here. Try saying it another way.");
     hands.signal(plan.say || "I'm not sure how to do that here.", "miss");
+    endJob(job, plan.say || "I'm not sure how to do that here.", true);
     return;
   }
   await carryOut(text, plan, hands, after, hops);
@@ -165,7 +362,13 @@ async function ask(text: string, hands: Hands, after: string[] = [], hops = 0): 
 
 /** What you said, understood in the context of the page and carried out. */
 export async function act(text: string, hands: Hands): Promise<void> {
+  if (pending) {
+    setTask(pending.job, pending.task, { state: "failed", note: "Left when you asked for something else." });
+    endJob(pending.job, "Left the question.", true);
+  }
   pending = null;
+  dropQuestions();
+  job = startJob(text);
   hands.signal("On it…", "working");
   await ask(text, hands);
 }

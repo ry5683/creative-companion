@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanAccess, DEFAULT_ACCESS } from "@/lib/access";
 import { elevenLabsVoice, speechVoice, synthesize } from "@/lib/speech";
-import { browserPitch, browserRate, DEFAULT_VOICE, pickBrowserVoice, sampleLine, switchGroup, VOICES, voicesOf, type VoiceInfo } from "@/lib/voices";
+import { browserPitch, browserRate, DEFAULT_VOICE, pickBrowserVoice, sampleLine, switchGroup, voiceColor, voiceForPronoun, VOICES, voicesOf, type VoiceInfo } from "@/lib/voices";
 
 /** The voices the companion can speak in (lib/voices, Settings > Accessibility). */
 
@@ -45,9 +45,9 @@ describe("companion voices", () => {
     expect(switchGroup("him-warm", "him")).toBe("him-warm");
     // Playful has fewer voices: past its end you land on its first.
     expect(switchGroup("him-aussie", "fun")).toBe(voicesOf("fun")[0]);
-    expect(sampleLine("fun-giant", "Pip")).toMatch(/Pip.*gentle giant/);
-    expect(sampleLine("him-warm", "Pip")).toContain("Pip");
-    expect(sampleLine("her-warm", "  ")).toContain("your companion");
+    // One fixed line per kind, the same for everyone, so the server can keep each sample.
+    expect(sampleLine("fun-pixel")).toMatch(/little helper/);
+    expect(sampleLine("him-warm")).toBe(sampleLine("her-crisp"));
   });
 
   it("find a fitting built-in voice on Apple, Windows and Chrome", () => {
@@ -62,8 +62,8 @@ describe("companion voices", () => {
     expect(pickBrowserVoice(chrome, "him-british").voice?.name).toBe("Google UK English Male");
     expect(pickBrowserVoice(chrome, "her-british").voice?.name).toBe("Google UK English Female");
     // Playful voices fall back on the kind of voice they're built on.
-    expect(pickBrowserVoice(apple, "fun-giant").voice?.name).toBe("Aaron");
-    expect(pickBrowserVoice(apple, "fun-sprite").voice?.name).toBe("Samantha");
+    expect(pickBrowserVoice(apple, "fun-chip").voice?.name).toBe("Aaron");
+    expect(pickBrowserVoice(apple, "fun-pixel").voice?.name).toBe("Samantha");
     // Australian voices look for an Australian browser voice first.
     expect(pickBrowserVoice([...apple, { name: "Karen", lang: "en-AU" }], "her-aussie").voice?.name).toBe("Karen");
   });
@@ -89,11 +89,12 @@ describe("companion voices", () => {
     expect(browserPitch("her-warm", false)).toBeGreaterThan(1);
     expect(browserPitch("him-warm", true)).toBe(1);
     // Playful voices go higher or lower in the browser too, within what browsers take.
-    expect(browserPitch("fun-sprite", true)).toBeGreaterThan(1.5);
-    expect(browserPitch("fun-giant", true)).toBeLessThan(0.6);
-    expect(browserPitch("fun-sprite", false)).toBeLessThanOrEqual(2);
-    expect(browserRate("fun-sprite")).toBeGreaterThan(browserRate("her-warm"));
-    expect(browserRate("fun-giant")).toBeLessThan(browserRate("her-warm"));
+    // The little robot helpers are small and quick in the browser too, within what browsers take.
+    for (const k of voicesOf("fun")) {
+      expect(browserPitch(k, true)).toBeGreaterThan(1.5);
+      expect(browserPitch(k, false)).toBeLessThanOrEqual(2);
+      expect(browserRate(k)).toBeGreaterThan(browserRate("her-warm"));
+    }
     expect(pickBrowserVoice([], "her-warm").voice).toBeNull();
   });
 
@@ -104,9 +105,9 @@ describe("companion voices", () => {
     expect(elevenLabsVoice("her-warm")).toBe("customVoiceId123");
     expect(elevenLabsVoice("him-deep")).toBe(VOICES["him-deep"].elevenLabs);
     // Any one voice can be swapped on its own; something that isn't a voice id is ignored.
-    vi.stubEnv("ELEVENLABS_VOICE_FUN_GIANT", "giantVoiceId4567890");
+    vi.stubEnv("ELEVENLABS_VOICE_FUN_PIXEL", "giantVoiceId4567890");
     vi.stubEnv("ELEVENLABS_VOICE_HIM_DEEP", "../../v1/user");
-    expect(elevenLabsVoice("fun-giant")).toBe("giantVoiceId4567890");
+    expect(elevenLabsVoice("fun-pixel")).toBe("giantVoiceId4567890");
     expect(elevenLabsVoice("him-deep")).toBe(VOICES["him-deep"].elevenLabs);
 
     vi.stubEnv("CC_CLOUD_TRANSCRIPTION", "on");
@@ -123,8 +124,12 @@ describe("companion voices", () => {
       expect(info.elevenLabs).toMatch(/^[A-Za-z0-9]{20}$/);
       expect(info.label.length).toBeGreaterThan(0);
       expect(info.note.length).toBeGreaterThan(0);
-      expect(info.tone).toBeGreaterThanOrEqual(0.75);
-      expect(info.tone).toBeLessThanOrEqual(1.35);
+      expect(info.tone).toBeGreaterThanOrEqual(1);
+      expect(info.tone).toBeLessThanOrEqual(1.4);
+      expect(info.robot).toBeGreaterThanOrEqual(0);
+      expect(info.robot).toBeLessThanOrEqual(1);
+      // Only the little robots are played smaller or shimmer.
+      if (info.group !== "fun") expect([info.tone, info.robot]).toEqual([1, 0]);
       labels.add(`${info.group} ${info.label}`);
     }
     // No two cards in a group share a name.
@@ -132,5 +137,18 @@ describe("companion voices", () => {
     // Female and male voices are each a different voice.
     const plain = [...voicesOf("her"), ...voicesOf("him")].map((k) => VOICES[k].elevenLabs);
     expect(new Set(plain).size).toBe(plain.length);
+  });
+
+  it("give neighbors their own color, and follow he or she with a matching voice", () => {
+    for (const group of ["her", "him", "fun"] as const) {
+      const list = voicesOf(group);
+      list.forEach((k, i) => i && expect(voiceColor(k)).not.toBe(voiceColor(list[i - 1])));
+    }
+    expect(voiceForPronoun("her-british", "he")).toBe("him-british");
+    expect(voiceForPronoun("him-deep", "she")).toBe("her-bright");
+    expect(voiceForPronoun("him-deep", "they")).toBe("him-deep");
+    expect(voiceForPronoun("fun-bolt", "she")).toBe("fun-bolt");
+    // Whoever had one of the old playful voices gets a little robot helper.
+    expect(cleanAccess({ voice: "fun-giant" }).voice).toBe("fun-pixel");
   });
 });

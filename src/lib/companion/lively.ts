@@ -42,6 +42,7 @@
 
 import { IDEA_K, PAIR_D, micGlyph } from "../mark";
 import { clamp as cl, lerp, markDefs, type CompanionState } from "./face";
+import { companionHasLashes } from "../look";
 import { browsSvg, eyesSvg, lookFor } from "./eyes";
 import { burstAt, expressionNow, feelFor, moodNow, MoodColors, readFreeSpirit, setCompanionExpression } from "./mood";
 import { feelingsNow, noteFeeling, type Feelings } from "./feelings";
@@ -2131,7 +2132,7 @@ export class LivelyEngine {
     });
     const closing = !!L.closeT;
     const ek = qp?.eyes ?? (closing ? "open" : look.eyes);
-    s += `<g transform="${rot}">${ek === "spiral" ? spiralEyes(ex, ey, esp, Sc, eyeColor, t) : eyesSvg(ek, ex, ey, esp, Sc, eyeColor, open, t)}`;
+    s += `<g transform="${rot}">${ek === "spiral" ? spiralEyes(ex, ey, esp, Sc, eyeColor, t) : eyesSvg(ek, ex, ey, esp, Sc, eyeColor, open, t, companionHasLashes())}`;
     if (!L.doze && !closing && !qp?.eyes) s += browsSvg(look, ex, ey, esp, Sc, eyeColor);
     s += "</g>";
     if (barrelArc > 0.05) {

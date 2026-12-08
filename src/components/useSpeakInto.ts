@@ -64,6 +64,7 @@ export function useSpeakInto({
   projectId,
   provider,
   onWords,
+  perch,
 }: {
   /** Where your square lands to listen: the button's pad. */
   spot: RefObject<HTMLElement | null>;
@@ -73,6 +74,12 @@ export function useSpeakInto({
   provider: string | null;
   /** The words, as soon as they're written down. */
   onWords: (transcript: Transcript) => void | Promise<void>;
+  /**
+   * Your square already sitting on this spot (a text box's perch, see
+   * FieldMic): it listens there instead of flying up from the bar, and goes
+   * back to sitting when done instead of flying home.
+   */
+  perch?: RefObject<Visit | null>;
 }) {
   const [stage, setStage] = useState<SpeakStage>("idle");
   const [seconds, setSeconds] = useState(0);
@@ -95,6 +102,10 @@ export function useSpeakInto({
   useEffect(() => {
     words.current = onWords;
   }, [onWords]);
+  const perchAt = useRef(perch);
+  useEffect(() => {
+    perchAt.current = perch;
+  }, [perch]);
 
   const flyHome = useCallback(() => {
     visit.current?.home();
@@ -190,7 +201,17 @@ export function useSpeakInto({
     }
     setStage("starting");
     // Up it jumps straight away, so the tap feels answered while the browser asks for the mic.
-    if (spot.current) visit.current = visitSpot(spot.current);
+    const sitting = perchAt.current?.current;
+    if (sitting) {
+      sitting.listen(true);
+      visit.current = {
+        setLevel: (level) => sitting.setLevel(level),
+        think: (on) => sitting.think(on),
+        listen: () => undefined,
+        hop: () => undefined,
+        home: () => sitting.listen(false),
+      };
+    } else if (spot.current) visit.current = visitSpot(spot.current);
     try {
       const media = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.current = media;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanPlan, describePage, isNo, isYes, readSnapshot, RISKY, type PageSnapshot } from "../src/lib/voiceAgent/plan";
+import { cleanPlan, describePage, describeShoots, isNo, isYes, readSnapshot, RISKY, type PageSnapshot } from "../src/lib/voiceAgent/plan";
 import { mockPlan, planVoice } from "../src/lib/voiceAgent/agent";
 import type { AIProvider, AIRequest } from "../src/lib/ai/provider";
 
@@ -85,5 +85,39 @@ describe("asking what was meant", () => {
     expect(JSON.parse(mockPlan(user)).steps).toEqual([{ go: "/calendar" }]);
     const press = JSON.parse(mockPlan(`THEY SAID: "calm"\n\n${describePage(page)}`));
     expect(press.steps).toEqual([{ click: "e2" }]);
+  });
+});
+
+describe("whole jobs across your shoots", () => {
+  const shoots = new Set(["s1", "s2"]);
+
+  it("keeps shoot steps only for shoots you have", () => {
+    const plan = cleanPlan(
+      {
+        steps: [
+          { write: "s1", kinds: ["carousel", "blog", "poem"] },
+          { approve: "s2", kinds: ["reel"] },
+          { write: "nope", kinds: ["blog"] },
+          { week: "s1", startsOn: "2026-12-14" },
+          { week: "s2", startsOn: "next monday" },
+        ],
+      },
+      refs,
+      shoots,
+    );
+    expect(plan.steps).toEqual([
+      { write: "s1", kinds: ["carousel", "blog"] },
+      { approve: "s2", kinds: ["reel"] },
+      { week: "s1", startsOn: "2026-12-14" },
+    ]);
+  });
+
+  it("drops a write or approve with nothing to do", () => {
+    expect(cleanPlan({ steps: [{ write: "s1", kinds: [] }, { approve: "s1", kinds: ["poem"] }] }, refs, shoots).steps).toEqual([]);
+  });
+
+  it("lists your shoots for the plan", () => {
+    expect(describeShoots([])).toBe("YOUR SHOOTS: none yet");
+    expect(describeShoots([{ id: "s1", name: "Maya", updated: "2026-12-08", drafts: ["blog: approved"] }])).toContain("s1 | Maya | 2026-12-08 | blog: approved");
   });
 });

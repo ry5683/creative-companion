@@ -161,9 +161,48 @@ function tear(x: number, y: number, sc: number, t: number, offset: number): stri
 /**
  * His eyes, drawn at (ex, ey) with the two eyes `spread` apart from the
  * middle. `sc` is the size of his square, `openness` closes them for a
- * blink, and `t` (seconds) runs the tears.
+ * blink, and `t` (seconds) runs the tears. `lashes` is for "she"
+ * (Settings > Companion): a little sparkle in each eye and two lashes at
+ * each outer corner, on every kind of eye but the hearts.
  */
-export function eyesSvg(kind: EyeKind, ex: number, ey: number, spread: number, sc: number, color: string, openness = 1, t = 0): string {
+export function eyesSvg(kind: EyeKind, ex: number, ey: number, spread: number, sc: number, color: string, openness = 1, t = 0, lashes = false): string {
+  const eyes = plainEyes(kind, ex, ey, spread, sc, color, openness, t);
+  if (!lashes || kind === "love") return eyes;
+  return eyes + lashesSvg(kind, ex, ey, spread, sc, color, openness);
+}
+
+/**
+ * Her lashes: two short curved strokes at each eye's outer corner, lifted
+ * for open eyes and tipped down for shut ones, plus a sparkle in open
+ * eyes so they look a little rounder and cuter.
+ */
+function lashesSvg(kind: EyeKind, ex: number, ey: number, spread: number, sc: number, color: string, openness: number): string {
+  const sw = f(sc * 0.024);
+  const shut = kind === "closed" || kind === "sleepy";
+  const arc = kind === "happy" || kind === "content";
+  const stroke = (x1: number, y1: number, dx: number, dy: number) =>
+    `<path d="M${f(x1)} ${f(y1)}q${f(dx * 0.35)} ${f(dy * 0.85)} ${f(dx)} ${f(dy)}" stroke="${color}" stroke-width="${sw}" fill="none" stroke-linecap="round"/>`;
+  return [-1, 1]
+    .map((q) => {
+      const cx = ex + q * spread;
+      if (shut) {
+        // Shut eyes: lashes hang down from the outer end of the lid.
+        const x = cx + q * sc * 0.07;
+        const y = ey + sc * 0.012;
+        return stroke(x, y, q * sc * 0.04, sc * 0.035) + stroke(x - q * sc * 0.03, y + sc * 0.02, q * sc * 0.02, sc * 0.04);
+      }
+      // Open (or smiling) eyes: lashes flick up and out from the top outer corner.
+      const top = arc ? ey - sc * 0.03 : ey - sc * 0.075 * Math.max(0.35, openness);
+      const x = cx + q * sc * (arc ? 0.07 : 0.045);
+      const lift = stroke(x, top + sc * 0.012, q * sc * 0.045, -sc * 0.035) + stroke(x + q * sc * 0.012, top + sc * 0.035, q * sc * 0.05, -sc * 0.012);
+      const open = !arc && kind !== "squint" && openness > 0.5;
+      const sparkle = open ? `<circle cx="${f(cx - q * sc * 0.012 + sc * 0.014)}" cy="${f(ey - sc * 0.03 * openness)}" r="${f(sc * 0.019)}" fill="${shine(color)}" opacity=".9"/>` : "";
+      return lift + sparkle;
+    })
+    .join("");
+}
+
+function plainEyes(kind: EyeKind, ex: number, ey: number, spread: number, sc: number, color: string, openness: number, t: number): string {
   const w = sc * 0.075;
   const sw = f(sc * 0.05);
   const rx = sc * 0.06;

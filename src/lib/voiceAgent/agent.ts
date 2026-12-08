@@ -1,5 +1,6 @@
 import { getProvider, type AIProvider } from "../ai/provider";
-import { APP_PAGES, cleanPlan, describePage, type PageSnapshot, type Plan } from "./plan";
+import { featureOn } from "../readinessServer";
+import { APP_PAGES, cleanPlan, describePage, describeShoots, type PageSnapshot, type Plan, type ShootInfo } from "./plan";
 
 /**
  * Server side of voice control: asks Claude what you meant, given the page
@@ -18,6 +19,11 @@ Steps, in order:
 {"go":"<path>"}  open another app page, only one from APP PAGES or /projects/<id>
 {"scroll":"up|down|top|bottom"}
 {"back":true}
+Work on a shoot directly, wherever they are (ids from YOUR SHOOTS):
+{"write":"<shoot id>","kinds":["carousel","blog","reel"]}  write these posts for that shoot (carousel is the social post, reel is the TikTok)
+{"approve":"<shoot id>","kinds":["carousel"]}  approve those posts, ONLY when they said approve; approving never posts anything
+{"week":"<shoot id>","startsOn":"YYYY-MM-DD"}  plan a week of posts from that shoot, starting that day (TODAY is given)
+Use these for whole jobs ("make this week's posts from the Smith wedding and schedule them" = write, then week), matching the shoot by name; if two shoots could be meant, give no steps and ask which. After shoot steps, add {"go":"/projects/<id>"} so they can see the result.
 Rules:
 - Only use refs from the list. Prefer the fewest steps. When a control is already in the wanted state, don't press it.
 - If what they want is on another page, end with {"go":...} and set "done": false; you'll be called again on that page with the same request.
@@ -25,23 +31,38 @@ Rules:
 - "say" is one short, warm line in first person (at most 12 words) about what you did or need, e.g. "Switched to Calm." If you can't do it here, give no steps and say what they could say instead.
 - Never make up facts, names or post text beyond what they asked for.`;
 
-export async function planVoice(text: string, page: PageSnapshot, options: { provider?: AIProvider; after?: string[] } = {}): Promise<Plan> {
+export async function planVoice(
+  text: string,
+  page: PageSnapshot,
+  options: { provider?: AIProvider; after?: string[]; shoots?: ShootInfo[]; today?: string } = {},
+): Promise<Plan> {
   const provider = options.provider ?? (await getProvider());
   const refs = new Set(page.controls.map((c) => c.ref));
+  const shoots = options.shoots ?? [];
   const already = options.after?.length ? `\nALREADY DONE FOR THIS REQUEST: ${options.after.join("; ")}` : "";
   const reply = await provider.complete({
     kind: "act",
     system: ACT_SYSTEM,
-    user: `THEY SAID: "${text}"${already}\n\n${describePage(page)}`,
+    // The page changes every time; the shoots and today come first so they read the same.
+    user: `TODAY: ${options.today ?? new Date().toISOString().slice(0, 10)}\n${describeShoots(shoots)}\n\nTHEY SAID: "${text}"${already}\n\n${describePage(page)}`,
     images: [],
     effort: "low",
   });
   try {
     const json = reply.replace(/^```(json)?|```$/gm, "");
-    return cleanPlan(JSON.parse(json.slice(json.indexOf("{"), json.lastIndexOf("}") + 1)), refs);
+    return withoutHidden(cleanPlan(JSON.parse(json.slice(json.indexOf("{"), json.lastIndexOf("}") + 1)), refs, new Set(shoots.map((s) => s.id))));
   } catch {
     return { steps: [], say: "", done: true };
   }
+}
+
+/**
+ * Leaves out what people can't see yet (lib/readiness.ts): while planning
+ * posts isn't set up, no week plans and no trip to the Calendar.
+ */
+async function withoutHidden(plan: Plan): Promise<Plan> {
+  if (await featureOn("planReminders")) return plan;
+  return { ...plan, steps: plan.steps.filter((step) => !("week" in step) && !("go" in step && step.go === "/calendar")) };
 }
 
 const WORDS = (s: string) =>
@@ -58,6 +79,16 @@ const WORDS = (s: string) =>
 export function mockPlan(user: string): string {
   const said = /THEY SAID: "(.*)"/.exec(user)?.[1] ?? "";
   const want = WORDS(said);
+  // "Write the posts for Maya" / "approve Maya's posts": a whole job on a named shoot.
+  const job = /\b(write|approve)\b/i.exec(said)?.[1].toLowerCase();
+  if (job) {
+    for (const [, id, name] of user.matchAll(/^(\S+) \| ([^|]+) \| [^|]+ \| /gm)) {
+      if (id === "YOUR" || !WORDS(name).some((w) => want.includes(w))) continue;
+      const kinds = ["carousel", "blog", "reel"];
+      const step = job === "write" ? { write: id, kinds } : { approve: id, kinds };
+      return JSON.stringify({ steps: [step, { go: `/projects/${id}` }], say: `On ${name.trim()}.`, done: true });
+    }
+  }
   const page = APP_PAGES.find((p) => WORDS(p.name).every((w) => want.includes(w)));
   const here = /^PATH: (.*)$/m.exec(user)?.[1];
   if (page && page.path !== here) return JSON.stringify({ steps: [{ go: page.path }], say: `Opening ${page.name}.`, done: false });

@@ -158,6 +158,33 @@ stops at a pause, and the words go straight into the field (or, with
 `review`, wait to be checked first). With Less motion nothing flies: the pad
 itself turns into your square.
 
+Any other text box you'd fill with words gets the bar too (`FieldMic.tsx`,
+mounted beside the bar in `VoiceContext.tsx`). Focus a caption, note, name or
+search box and your square perches on its corner (`visitSpot(spot, { perch:
+true })`), hopping box to box and flying home when you leave. Tap it or press
+Alt+M to speak; the words go in at the cursor (`src/lib/fieldWords.ts`).
+Which boxes count is `speakableField`: never emails, passwords, codes or
+numbers, and never anything inside `[data-cc-plain]` (add that to opt a box out).
+
+Everything he does for you is a job on his jobs board (`src/lib/companion/jobs.ts`,
+shown by `components/companion/JobsBoard.tsx`). The voice agent's `run.ts`
+starts a job per request and adds a task for each step: opening a page,
+pressing, typing, choosing, and a step waiting for your yes (Yes and No on the
+board work like saying them). While a job runs he becomes a small board above
+the bar; tap it, say "what did you do", or pick "What I did" in the account
+menu to open the full board, with "Done today" and Undo. Undo is a function
+kept in memory, so it lasts until the page reloads; give `addTask` an `undo`
+for any new step that can be reversed.
+
+He also does whole jobs across your shoots, not just the page you're on. The
+act route lists your shoots and which posts each has (`describeShoots` in
+`plan.ts`), so a plan can hold `write`, `approve` and `week` steps on a shoot
+by id. `run.ts` (`onShoot`) carries them out through the app's own API, so the
+same plan limits and checks apply: it writes the story first if there isn't
+one, never rewrites a post that's already written unless you said "rewrite"
+or "again" (that spends credits), never writes over your edits, approves only
+when you said "approve" (with Undo), and a new week plan can be undone too.
+
 ## What happens when a photographer makes a post
 
 Following one shoot through the code is the quickest way to learn it.
