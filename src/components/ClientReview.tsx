@@ -6,7 +6,9 @@ import { FRAME_CSS } from "@/lib/postFrame";
 import {
   MAX_COMMENT,
   MAX_NAME,
+  MAX_WORDS,
   REVIEW_POST_NAMES,
+  allApproved,
   type OpenedReview,
   type ReviewAnswer,
   type ReviewPost,
@@ -14,7 +16,7 @@ import {
 } from "@/lib/review";
 import { BlogFlow } from "./DraftPreviews";
 import { BlogIcon, CheckIcon, ReelIcon, SocialIcon } from "./icons";
-import { Button, inputClass } from "./ui";
+import { Button, buttonClass, inputClass } from "./ui";
 
 /**
  * The client's side of a review link (/approve): who shared it, each post
@@ -22,6 +24,11 @@ import { Button, inputClass } from "./ui";
  * client needs no account. Their name is optional and remembered on this
  * device, so they type it once. A post they already answered shows that
  * answer, and they can change their mind while the link works.
+ *
+ * Once every post is approved, they're asked for a few kind words about
+ * working with the photographer, and whether they may be quoted
+ * (lib/testimonials.ts). After that, a nudge toward the photographer's
+ * Google review page, when they set one.
  */
 
 /** Where this device remembers the client's name. */
@@ -124,6 +131,21 @@ export function ClientReview({
       {snapshot.posts.map((post) => (
         <PostCard key={post.id} post={post} answer={answered(post.id)} onAnswer={(verdict, comment) => send(post.id, verdict, comment)} />
       ))}
+
+      {allApproved(review) && (
+        <KindWordsCard
+          from={snapshot.from}
+          words={review.words}
+          googleReview={snapshot.googleReview}
+          onSend={async (text, share) => {
+            const next = await api<OpenedReview>(
+              "/api/review",
+              jsonRequest("POST", { token, post: "words", text, share, name: nameInput.current?.value ?? "" }),
+            );
+            setReview(next);
+          }}
+        />
+      )}
 
       <p className="cc-mono text-center" aria-live="polite">
         {done === snapshot.posts.length ? "All answered. Thank you!" : `${done} of ${snapshot.posts.length} answered`} · This link works until {until}.
@@ -312,3 +334,105 @@ function AnswerBar({ answer, onAnswer }: { answer: ReviewAnswer | null; onAnswer
     </div>
   );
 }
+
+/**
+ * After every post is approved: a few kind words about working with the
+ * photographer, sent either to be quoted or just for them. Then thanks,
+ * and the Google review nudge when the photographer set their review page.
+ */
+function KindWordsCard({
+  from,
+  words,
+  googleReview,
+  onSend,
+}: {
+  from: string;
+  words: OpenedReview["words"];
+  googleReview?: string;
+  onSend: (text: string, share: boolean) => Promise<void>;
+}) {
+  // "Your photographer" (no name set) reads naturally mid-sentence in lowercase.
+  if (from === "Your photographer") from = "your photographer";
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState<"share" | "private" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [again, setAgain] = useState(false);
+
+  const send = async (share: boolean) => {
+    setBusy(share ? "share" : "private");
+    setError(null);
+    try {
+      await onSend(text, share);
+      setAgain(false);
+      setText("");
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (words && !again) {
+    return (
+      <section key="thanks" className="cc-card cc-rise" aria-labelledby="kind-words-thanks">
+        <h2 id="kind-words-thanks">Thank you for the kind words</h2>
+        <p className="m-0 text-sm text-stone-700">
+          {words.share ? `${capital(from)} may share them with their posts.` : `They're just for ${from}.`}{" "}
+          <button type="button" className="text-stone-600 underline underline-offset-2" onClick={() => setAgain(true)}>
+            Change them
+          </button>
+        </p>
+        {googleReview && (
+          <div className="grid gap-2 border-t border-[var(--line)] pt-3">
+            <p className="m-0 text-sm text-stone-700">
+              One more thing, if you have a minute: a Google review helps {from} more than anything. It&apos;s how new clients find them. Your words above are ready to paste.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <a href={googleReview} target="_blank" rel="noopener noreferrer" className={buttonClass("primary")}>
+                Leave a Google review<span className="sr-only"> (opens Google in a new tab)</span>
+              </a>
+            </div>
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <section key="ask" className="cc-card cc-rise" aria-labelledby="kind-words-title">
+      <h2 id="kind-words-title">Would you say a few words about working with {from}?</h2>
+      <label className="grid gap-1 text-sm text-stone-700">
+        A sentence or two is plenty.
+        <textarea
+          className={`${inputClass} min-h-24`}
+          value={text}
+          maxLength={MAX_WORDS}
+          placeholder="What it was like, and what you loved about the photos."
+          onChange={(event) => setText(event.target.value)}
+        />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        {again && (
+          <Button variant="quiet" disabled={!!busy} onClick={() => setAgain(false)}>
+            Keep what I said
+          </Button>
+        )}
+        <Button disabled={!!busy || !text.trim()} onClick={() => void send(false)}>
+          {busy === "private" ? "Sending…" : `Send, just for ${from}`}
+        </Button>
+        <Button variant="primary" disabled={!!busy || !text.trim()} onClick={() => void send(true)}>
+          {busy === "share" ? "Sending…" : "Send, and OK to quote me"}
+        </Button>
+      </div>
+      <p className="m-0 text-xs text-stone-500">&quot;OK to quote me&quot; lets {from} share your words, with your name if you gave it, in their posts and on their website.</p>
+      {error && (
+        <p className="cc-rise m-0 text-sm text-red-700" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** The first letter as a capital, for a name that starts a sentence ("your photographer"). */
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

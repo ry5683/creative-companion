@@ -65,6 +65,8 @@ export async function suggestDetails(projectId: string, options: { provider?: AI
   const details = project.details.filter((d) => d.value.trim()).map((d) => `${d.label}: ${d.value}`).join("\n");
   const reply = await provider.complete({
     kind: "suggest",
+    // A short judgment: the small model does it as well, for a fraction of the cost.
+    size: "small",
     system: SUGGEST_SYSTEM,
     user: `CONFIRMED DETAILS\n${details || "(none)"}\n\nTHE PHOTOGRAPHER'S NOTES\n${notes}`,
     images: [],

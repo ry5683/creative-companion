@@ -8,7 +8,7 @@ import { creatorOf } from "./creators";
 import { applicablePreferences, buildLearningSection, buildSaidSection, getLearning, localInstructions, logEvent } from "./learning";
 import { SYSTEM_PROMPT, buildContext, buildLabels } from "./prompts";
 import { reelContent } from "./drafts";
-import { loadImages, parseJson, readCover, readPhotoLabels, readShots } from "./service";
+import { loadImages, parseJson, readCover, readPhotoLabels, readShots, writingRulesFor } from "./service";
 import { getProject, updateProject } from "./store";
 import type { CarouselSlide, DraftKind, Project } from "./types";
 import { recordAppEvent } from "./analytics";
@@ -281,7 +281,7 @@ export async function reviseDraft(
   const learning = await getLearning(creatorId);
   const preferences = applicablePreferences(learning, project, kind);
   const examples = buildExamplesSection(await examplesFor(project, kind));
-  const style = [await whoseAccountSection(creatorId), voice ? buildVoiceSection(voice, kind) : "", examples, buildSaidSection(learning), buildLearningSection(preferences, localInstructions(project, kind))]
+  const style = [await whoseAccountSection(creatorId), voice ? buildVoiceSection(voice, kind) : "", examples, buildSaidSection(learning), buildLearningSection(preferences, localInstructions(project, kind)), await writingRulesFor(project, kind)]
     .filter(Boolean)
     .join("\n\n");
   const provider = options.provider ?? (await getProvider());

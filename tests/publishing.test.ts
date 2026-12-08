@@ -125,7 +125,9 @@ describe("sealed sign-ins", () => {
     expect(sealed).toMatch(/^v1\./);
     expect(sealed).not.toContain("secret-token");
     expect(await unseal(sealed)).toEqual({ access: "secret-token" });
-    const flipped = sealed.slice(0, -2) + (sealed.endsWith("A") ? "B" : "A") + sealed.slice(-1);
+    // Change one character in the middle (the last ones can be spare base64 bits), always to a different one.
+    const at = Math.floor(sealed.length * 0.6);
+    const flipped = sealed.slice(0, at) + (sealed[at] === "A" ? "B" : "A") + sealed.slice(at + 1);
     await expect(unseal(flipped)).rejects.toThrow();
   });
 });

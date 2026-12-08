@@ -196,6 +196,14 @@ caption in their voice, fix what's off, and say whether it sounds like them.
    `src/lib/zip.ts` opens it in the browser. `src/lib/gallery.ts` says why
    it works this way (none of these services offers an open API). The link
    is kept on the shoot (`gallery`) and never sent to the AI.
+   A shoot can also be a **throwback** (`throwbackOf`, `src/lib/throwback.ts`):
+   on a slow week Home offers past shoots to share again (`ThrowbackCard.tsx`,
+   `/api/throwbacks`), and `src/lib/throwbackServer.ts` makes a new shoot
+   from one, with its details, notes, credits, gallery link and "OK to
+   post?" answer, and its never-posted photos first (`copyPhotos()` in
+   `store.ts`). New shoot can mark a shoot from before the app as a
+   throwback with the month it happened. The writer is told when it really
+   was, so the post looks back. Shoots marked "Don't post" are never offered.
 2. **Photos are added.** The browser shrinks each photo
    (`resizeImage()` in `src/lib/client.ts`) and uploads it to
    `src/app/api/projects/[id]/photos/route.ts`. When hosted, the untouched
@@ -236,6 +244,14 @@ caption in their voice, fix what's off, and say whether it sounds like them.
    through an AI provider in
    `src/lib/ai/`. The "story" (`narrative`) is written first, then the posts
    from it.
+   **Writing rules** (Settings > Writing, `WritingRulesSettings.tsx`, every
+   plan) go last in the request so they win: how many emoji and hashtags,
+   a call to action, a sign-off, and where you post. `src/lib/writingRules.ts`
+   turns them into the request's WRITING RULES section (`writingRulesFor()`
+   in `service.ts`, also used by `revise.ts` and the week planner) and the
+   companion holds posted captions to them. They are saved with the app's
+   settings (`settings.json`, `src/lib/settings.ts`) and apply only to your
+   own voice, never a client voice's posts.
    A blog post also gets an **SEO pack** on a tap ("Found on Google",
    `SeoPack.tsx`): search title, description, web address ending, search
    phrase and a description (alt text) for each photo, written by
@@ -261,6 +277,14 @@ caption in their voice, fix what's off, and say whether it sounds like them.
    is decided by `src/lib/meaning.ts`. How well the companion knows
    someone's voice (`src/lib/voiceConfidence.ts`) decides how much it still
    asks: once it knows them, Home and Teach me stop inviting them to teach.
+   A client can approve too, on a review link (Studio; `src/lib/review.ts`,
+   `src/lib/reviewServer.ts`, the signed-out page `ClientReview.tsx`).
+   Once they approve every post they're asked for **kind words**, and
+   whether they may be quoted, then nudged to the photographer's Google
+   review page (`googleReview` in settings, set in `ReviewLinkPanel.tsx`).
+   Words they may be quoted in become a **quote post**, a new shoot with
+   `testimonial` set, written around the quote word for word
+   (`src/lib/testimonials.ts`, `src/lib/testimonialServer.ts`).
 8. **Posting.** Approved posts are listed by `src/lib/approved.ts`. On a
    phone, `src/lib/shareToApp.ts` copies the caption and opens the share
    sheet with the photos cropped as previewed. On a computer, the
