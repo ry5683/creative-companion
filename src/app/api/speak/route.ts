@@ -1,6 +1,6 @@
 import { handle, readJson } from "@/lib/http";
 import { perPersonLimit } from "@/lib/limits";
-import { speechText, synthesize } from "@/lib/speech";
+import { speechText, speechVoice, synthesize } from "@/lib/speech";
 
 /**
  * Spoken replies are paid per character (ElevenLabs) but are not AI calls,
@@ -11,9 +11,11 @@ const checkLimit = perPersonLimit(120, 60 * 60 * 1000, "The companion has talked
 
 /** A short spoken reply from the companion, as MP3. Signed in only (handle checks). */
 export const POST = handle(async (request: Request) => {
-  const text = speechText((await readJson(request)).text);
+  const body = await readJson(request);
+  const text = speechText(body.text);
   checkLimit();
-  const audio = await synthesize(text);
+  // Only a name from the list in lib/voices.ts; anything else gets the usual voice.
+  const audio = await synthesize(text, speechVoice(body.voice));
   return new Response(audio, {
     headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=86400" },
   });

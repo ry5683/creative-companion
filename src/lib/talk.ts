@@ -1,27 +1,47 @@
+import { readAccess } from "./access";
+import { browserPitch, pickBrowserVoice, type CompanionVoice } from "./voices";
+
 /**
  * The companion's voice, in the browser. Asks the server for a natural
  * ElevenLabs voice; where that isn't set up or fails, uses the browser's own
  * built-in voice instead (nothing leaves the computer then). Resolves when
- * it has finished speaking.
+ * it has finished speaking. He speaks in the voice picked in Settings >
+ * Accessibility (lib/voices.ts has the list).
  */
 
 let serverVoice: "unknown" | "yes" | "no" = "unknown";
 let current: HTMLAudioElement | null = null;
+/** Ends the wait for the line now playing, when it's stopped part way. */
+let finishCurrent: (() => void) | null = null;
+/** Goes up each time he stops, so a line still loading when he was stopped (or a newer line began) stays quiet. */
+let turn = 0;
 
-/** A natural-sounding English voice the browser has, if any. */
-function browserVoice(): SpeechSynthesisVoice | null {
-  const voices = window.speechSynthesis?.getVoices() ?? [];
-  const english = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
-  const preferred = ["Samantha", "Google US English", "Ava", "Allison", "Serena", "Karen", "Moira"];
-  return english.find((v) => preferred.some((name) => v.name.includes(name))) ?? english[0] ?? null;
+/**
+ * The browser's built-in voices. Chrome loads them a moment after the page,
+ * so the very first time this waits briefly (up to a second) for them.
+ */
+function browserVoices(): Promise<SpeechSynthesisVoice[]> {
+  const now = window.speechSynthesis.getVoices();
+  if (now.length) return Promise.resolve(now);
+  return new Promise((resolve) => {
+    const done = () => {
+      window.speechSynthesis.removeEventListener("voiceschanged", done);
+      resolve(window.speechSynthesis.getVoices());
+    };
+    window.speechSynthesis.addEventListener("voiceschanged", done);
+    setTimeout(done, 1000);
+  });
 }
 
-function speakInBrowser(text: string): Promise<void> {
+async function speakInBrowser(text: string, choice: CompanionVoice, mine: number): Promise<void> {
+  if (!("speechSynthesis" in window) || mine !== turn) return;
+  const { voice, matched } = pickBrowserVoice(await browserVoices(), choice);
+  if (mine !== turn) return;
   return new Promise((resolve) => {
-    if (!("speechSynthesis" in window)) return resolve();
     const line = new SpeechSynthesisUtterance(text);
-    const voice = browserVoice();
     if (voice) line.voice = voice;
+    // No voice of the kind picked on this device (some phones have one only): shift the pitch instead.
+    line.pitch = browserPitch(choice, matched);
     line.rate = 1.04;
     line.onend = () => resolve();
     line.onerror = () => resolve();
@@ -31,27 +51,34 @@ function speakInBrowser(text: string): Promise<void> {
 }
 
 export function stopTalking(): void {
+  turn += 1;
   current?.pause();
   current = null;
+  finishCurrent?.();
+  finishCurrent = null;
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
 }
 
-export async function talk(text: string): Promise<void> {
+/** Says a line out loud. `voice` is for trying one out; otherwise he uses the one picked in Settings. */
+export async function talk(text: string, voice: CompanionVoice = readAccess().voice): Promise<void> {
   stopTalking();
+  const mine = turn;
   if (serverVoice !== "no") {
     try {
       const response = await fetch("/api/speak", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, voice }),
       });
       if (!response.ok) {
         // Not set up here (or refused): the browser's voice from now on this visit.
         serverVoice = "no";
-        return speakInBrowser(text);
+        return speakInBrowser(text, voice, mine);
       }
       serverVoice = "yes";
-      const url = URL.createObjectURL(await response.blob());
+      const blob = await response.blob();
+      if (mine !== turn) return;
+      const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       current = audio;
       await new Promise<void>((resolve) => {
@@ -59,6 +86,7 @@ export async function talk(text: string): Promise<void> {
           URL.revokeObjectURL(url);
           resolve();
         };
+        finishCurrent = done;
         audio.onended = done;
         audio.onerror = done;
         audio.play().catch(done);
@@ -68,7 +96,7 @@ export async function talk(text: string): Promise<void> {
       serverVoice = "no";
     }
   }
-  return speakInBrowser(text);
+  return speakInBrowser(text, voice, mine);
 }
 
 /**
