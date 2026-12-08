@@ -1,3 +1,4 @@
+import { seoToText } from "./seo";
 import { CAMERA_NAMES, ROLE_NAMES, coverPhotoOf, coverWords } from "./beats";
 import { collaboratorsOf, creditsMarkdown, withCredits } from "./credits";
 import type { BlogContent, CarouselContent, DraftKind, OutputKind, Project, ReelContent } from "./types";
@@ -149,7 +150,10 @@ export function blogToMarkdown(project: Project): string {
 /** One Markdown file containing every approved draft. */
 export function buildExportMarkdown(project: Project): string {
   const parts: string[] = [`<!-- ${project.name}: approved drafts exported from Creative Companion -->`];
-  if (project.blog?.approved) parts.push(blogToMarkdown(project));
+  if (project.blog?.approved) {
+    parts.push(blogToMarkdown(project));
+    if (project.blog.seo) parts.push(`## Found on Google (SEO)\n\n${seoToText(project)}`);
+  }
   if (project.carousel?.approved) parts.push(`## Instagram carousel\n\n${carouselToText(project)}`);
   if (project.reel?.approved) parts.push(`## TikTok Reel script\n\n${reelToText(project)}`);
   if (project.narrative?.approved) parts.push(`## Story\n\n${project.narrative.text}`);

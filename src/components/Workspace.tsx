@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, jsonRequest } from "@/lib/client";
 import { BACKGROUND_HEADER, reportActivity } from "@/lib/idle";
 import { blogToMarkdown, carouselToText, checkTextOf, hasMaterial, isEdited, postsToWrite, reelToText } from "@/lib/drafts";
-import type { Creator, DraftKind, NoteTranscription, Preference, Project, ReelShot } from "@/lib/types";
+import type { BlogSeo, Creator, DraftKind, NoteTranscription, Preference, Project, ReelShot } from "@/lib/types";
 import type { Credit } from "@/lib/credits";
 import { DeleteIcon, FollowIcon, PhotoStackIcon, TimelineIcon } from "./icons";
 import { SourceBadge } from "./ShootQueue";
@@ -89,7 +89,7 @@ export type Patch = {
     postCaption?: string;
     approved?: boolean;
   };
-  blog?: { title?: string; body?: string; approved?: boolean };
+  blog?: { title?: string; body?: string; approved?: boolean; seo?: BlogSeo };
 };
 
 /** Every post the shoot should have is written and approved: the moment the companion celebrates. */
