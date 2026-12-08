@@ -98,7 +98,7 @@ function PostBody({ post, lines, query }: { post: MeasuredPost; lines: PostLine[
         </section>
       )}
 
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex flex-wrap gap-2">
         <Link href={`/projects/${encodeURIComponent(post.projectId)}`} transitionTypes={FORWARD} className="cc-b cc-b-sm">
           Open the shoot
         </Link>

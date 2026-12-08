@@ -625,10 +625,7 @@ export function NewShoot() {
         placeholder='Say: "add photos", "name it Beach Sunset", "write"'
         onCommand={onVoiceCommand}
       />
-      <Link href="/" transitionTypes={BACK} className="text-sm font-medium text-stone-600 hover:text-stone-900">
-        ← Home
-      </Link>
-      <h1 className="mt-2 text-4xl font-bold leading-[0.95] text-stone-900 sm:text-5xl">New shoot</h1>
+      <h1 className="text-4xl font-bold leading-[0.95] text-stone-900 sm:text-5xl">New shoot</h1>
       <p className="mt-3 text-stone-600">
         Add photos or videos and tell him what to make. He writes the drafts in your voice, and nothing posts until you
         approve it.
@@ -1078,8 +1075,8 @@ export function NewShoot() {
               Open the shoot
             </Button>
           ) : (
-            // The main action sits on the right, with Cancel just before it.
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            // Card buttons sit on the left: Cancel, then the main action.
+            <div className="flex flex-wrap items-center gap-2">
               {!isMade && (
                 <Link href="/" transitionTypes={BACK} className="inline-flex min-h-10 items-center px-2 text-sm font-medium text-stone-600 hover:text-stone-900">
                   Cancel

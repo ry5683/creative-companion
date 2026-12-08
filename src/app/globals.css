@@ -2077,18 +2077,18 @@ html[data-touring="semi"] .cc-spot {
 }
 
 /*
- * A row of actions. The way forward (Save, Send, Approve, Write) is always
- * the last button, on the right, as on Apple's platforms: it is where the
- * eye ends after reading top-left to bottom-right, and where people expect
- * to confirm. Cancel, Not now and other ways out come first, on the left.
- * Keep the DOM in that order too, so Tab and screen readers meet them the
- * same way they're seen.
+ * A row of actions on a card or page. Ryan's rule (Dec 8): buttons that
+ * don't span the card sit on the LEFT, on every card. Within the row the way
+ * forward (Save, Send, Approve, Write) is still the last button, after
+ * Cancel, Not now and other ways out. Dialogs and pop-up sheets keep their
+ * buttons at the bottom right (ConfirmDialog, Feedback, Help, Upgrade). Keep
+ * the DOM in the order seen, so Tab and screen readers meet them the same way.
  */
 .cc-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 8px;
 }
 
@@ -3015,6 +3015,59 @@ html[data-touring="semi"] .cc-spot {
   animation: cc-flash 1.6s ease-out;
   border-radius: 12px;
 }
+/* A shoot's posts, listed under it on Your shoots (ProjectList's ShootPosts). */
+.cc-shoot-posts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  margin: 2px 0 2px;
+  padding: 0 0 0 68px;
+  list-style: none;
+}
+.cc-shoot-posts a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--ground);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.cc-shoot-posts a:hover {
+  border-color: var(--ink-muted);
+}
+.cc-shoot-posts a:focus-visible {
+  outline: 2px solid var(--peri);
+  outline-offset: 2px;
+}
+.cc-shoot-posts a span {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+.cc-shoot-posts i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink-muted);
+}
+.cc-shoot-posts a[data-state="approved"] i {
+  background: var(--signal-ok);
+  border-color: var(--signal-ok);
+}
+.cc-shoot-posts a[data-state="check"] i {
+  background: var(--you);
+  border-color: var(--you);
+}
+@media (max-width: 560px) {
+  .cc-shoot-posts {
+    padding-left: 4px;
+  }
+}
 /* A shoot's Group menu. */
 .cc-group-pick {
   min-height: 40px;
@@ -3273,6 +3326,33 @@ html[data-touring="semi"] .cc-spot {
 .cc-agrp {
   display: grid;
   gap: 8px;
+}
+/* Approved, by shoot: the shoot's name, then its posts, a little indented. */
+.cc-ashoot {
+  display: grid;
+  gap: 8px;
+}
+.cc-ashoot + .cc-ashoot {
+  margin-top: 6px;
+}
+.cc-ashoot-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font: 600 16px/1.3 var(--font-display);
+  color: var(--ink);
+}
+.cc-ashoot-name small {
+  font: 400 13px var(--font-body, inherit);
+  color: var(--ink-muted);
+}
+.cc-ashoot-name:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.cc-ashoot > .cc-arow {
+  margin-left: 14px;
+  width: calc(100% - 14px);
 }
 .cc-agrp > span {
   font: 500 12px var(--font-mono);

@@ -166,7 +166,7 @@ export function ReviewLinkPanel({ project, actions }: { project: Project; action
         </div>
       )}
 
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex flex-wrap gap-2">
         {link && (
           <Button variant="quiet" disabled={busy} onClick={() => void stop()}>
             Stop sharing

@@ -461,3 +461,12 @@ export function DownloadIcon({ className = "h-4 w-4" }: IconProps) {
     </svg>
   );
 }
+
+/** A folder: your shoot groups (Organize shoots). */
+export function FolderIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.38a1.5 1.5 0 0 1 1.06.44L11.5 8h8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" />
+    </svg>
+  );
+}
