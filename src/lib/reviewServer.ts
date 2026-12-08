@@ -31,8 +31,8 @@ import type { Project } from "./types";
  * Hosted, links and answers live in the database
  * (supabase/migrations/*_review_links.sql). The photographer's side runs
  * with their own sign-in; the client's side is signed out, so the server
- * opens links and records answers with its key, like the landing page's
- * demo. Photos are expiring links made with the photographer's own token.
+ * opens links and records answers with its key (lib/publicLimits.ts).
+ * Photos are expiring links made with the photographer's own token.
  *
  * Locally there are no accounts: links and answers are kept in one file in
  * the data folder, and the page is only reachable from this computer.

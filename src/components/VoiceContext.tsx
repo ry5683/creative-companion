@@ -140,7 +140,7 @@ function SharedVoiceBar({ store }: { store: Store }) {
     setShownPath(path);
     setOwn(null);
   }
-  // Signing in, the phone post kit and the landing page have no bar.
+  // Signing in, the phone post kit and a client's review link have no bar.
   const noBar = isPublicPage(path);
   const dockRef = useDockHeight(!noBar);
   if (noBar) return null;

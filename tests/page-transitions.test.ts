@@ -53,7 +53,7 @@ describe("page transitions", () => {
     expect(vt).toMatch(/className="cc-voice-dock /);
   });
 
-  it("every screen is wrapped in PageMotion (except redirects and the landing page)", () => {
+  it("every screen is wrapped in PageMotion (except redirects)", () => {
     const app = join(__dirname, "../src/app");
     const pages: string[] = [];
     const walk = (dir: string) => {
@@ -67,8 +67,7 @@ describe("page transitions", () => {
     const missing = pages
       .filter((p) => !/PageMotion/.test(readFileSync(p, "utf8")))
       .filter((p) => !/redirect\(/.test(readFileSync(p, "utf8")))
-      .map((p) => p.slice(app.length))
-      .filter((p) => p !== "/welcome/page.tsx");
+      .map((p) => p.slice(app.length));
     expect(missing).toEqual([]);
   });
 });

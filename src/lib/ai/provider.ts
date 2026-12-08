@@ -92,21 +92,6 @@ export async function getProvider(): Promise<AIProvider> {
   return new MockProvider();
 }
 
-/**
- * The provider for the public demo, where visitors have no account and so
- * no usage ledger. Its calls are counted by lib/publicLimits.ts instead,
- * before they are made. Never use this for a signed-in person's work.
- */
-export async function getDemoProvider(): Promise<AIProvider> {
-  if (providerName() === "anthropic") {
-    const { AnthropicProvider } = await import("./anthropic");
-    return new AnthropicProvider();
-  }
-  if (isHosted()) throw new AppError(503, "AI_UNAVAILABLE", "The AI is not available right now.");
-  const { MockProvider } = await import("./mock");
-  return new MockProvider();
-}
-
 /** Every call is started in the usage ledger first (hosted only; see ../usage). */
 function metered(inner: AIProvider): AIProvider {
   return {

@@ -299,7 +299,7 @@ function AccountMenu({
   );
 }
 
-/** The welcome, on the app's own pages (not sign-in, the phone post kit or the landing page). */
+/** The welcome, on the app's own pages (not sign-in, the phone post kit or a client's review link). */
 function WelcomeOnAppPages() {
   return (
     <Suspense fallback={null}>
