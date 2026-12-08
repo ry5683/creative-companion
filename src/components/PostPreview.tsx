@@ -13,6 +13,7 @@ import { Marked } from "./companion/TipMarks";
 import { useProfile } from "@/lib/companion/store";
 import {
   BrandMark,
+  brandMarkFits,
   BookmarkGlyph,
   FacebookCommentGlyph,
   FacebookShareGlyph,
@@ -30,6 +31,9 @@ import {
   XShareGlyph,
   XViewsGlyph,
 } from "./platformIcons";
+
+/** Whether the platform chips can carry logos at 16px (each platform's smallest-size rule); if one can't, none do. */
+const LOGOS_IN_CHIPS = PLATFORMS.every((p) => brandMarkFits(p, 16));
 
 /**
  * The social post as it would look once posted, on each platform the
@@ -289,7 +293,7 @@ function PostPreviewBody({
               onClick={() => go(i)}
               className="cc-chip"
             >
-              <BrandMark brand={platform} className="h-4 w-4" />
+              <BrandMark brand={platform} size={16} tooSmall="hide" row={PLATFORMS} />
               {PLATFORM_RULES[platform].name}
             </button>
           ))}
@@ -304,9 +308,9 @@ function PostPreviewBody({
               className="cc-chip border-dashed text-stone-500 max-sm:gap-1 max-sm:px-2.5"
             >
               <PlusIcon className="h-3.5 w-3.5" />
-              <BrandMark brand={platform} className="h-4 w-4 opacity-70" />
-              {/* On a phone the logo alone keeps the row short; the button's label still names it. */}
-              <span className="max-sm:hidden">{PLATFORM_RULES[platform].name}</span>
+              <BrandMark brand={platform} size={16} tooSmall="hide" row={PLATFORMS} />
+              {/* On a phone the logo alone keeps the row short (the button's label still names it), when the logos can show. */}
+              <span className={LOGOS_IN_CHIPS ? "max-sm:hidden" : undefined}>{PLATFORM_RULES[platform].name}</span>
             </button>
           ))}
           {!loadFailed && (platforms.length > 1 || choosing) && (
@@ -337,7 +341,7 @@ function PostPreviewBody({
                     onClick={() => toggle(platform)}
                     className={`cc-chip ${on ? "" : "text-stone-500"} ${last ? "cursor-default" : ""}`}
                   >
-                    <BrandMark brand={platform} className="h-3.5 w-3.5" />
+                    <BrandMark brand={platform} size={16} tooSmall="hide" row={PLATFORMS} />
                     {PLATFORM_RULES[platform].name}
                     {on && <span className="sr-only"> (on)</span>}
                   </button>

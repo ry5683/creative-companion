@@ -35,6 +35,7 @@ import { AccessibilitySection } from "./AccessibilitySettings";
 import { field, Group, hint, Row, smallBtn, well } from "./SettingsParts";
 import { SideSections } from "./SideSections";
 import { Seg } from "./ui";
+import { EditIcon } from "./icons";
 
 /** Everything Settings changes: shown straight away, kept only on Save. */
 interface Snap {
@@ -119,7 +120,7 @@ function ThemeSwatch({ you, comp }: { you: string; comp: string }) {
 /** A check mark on a chosen color, in black or white, whichever reads on it. */
 function Check({ on }: { on: string }) {
   return (
-    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke={onColor(on)} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke={onColor(on)} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="cc-icon h-4 w-4">
       <path d="m5 12.5 4.5 4.5L19 7.5" />
     </svg>
   );
@@ -514,9 +515,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
                                       }}
                                       className="grid h-8 w-8 place-items-center rounded-[9px] text-[var(--ink-muted)] hover:bg-stone-100 hover:text-[var(--ink)]"
                                     >
-                                      <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
-                                        <path d="M4 20h4L19 9l-4-4L4 16v4Z" />
-                                      </svg>
+                                      <EditIcon className="h-4 w-4" />
                                     </button>
                                     <button
                                       type="button"

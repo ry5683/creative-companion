@@ -187,7 +187,7 @@ export function CalendarView() {
   const row = (p: ScheduledPost, when: string) => (
     <li key={p.id} className="grid gap-1.5 border-t border-[var(--line)] py-3 first:border-t-0">
       <div className="flex flex-wrap items-center gap-2 fs-13.5">
-        <ChannelMark channel={p.platform} className="h-4 w-4" />
+        <ChannelMark channel={p.platform} size={16} tooSmall="hide" />
         <span className="font-semibold text-[var(--ink)]">
           {new Date(when).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} · {CHANNEL_LABELS[p.platform]}
         </span>
@@ -258,7 +258,7 @@ export function CalendarView() {
               Posting to
               {connected.map((a) => (
                 <span key={a.platform} className="inline-flex items-center gap-1">
-                  <BrandMark brand={a.platform} className="h-3.5 w-3.5" />
+                  <BrandMark brand={a.platform} size={16} tooSmall="hide" row={connected.map((x) => x.platform)} />
                   {PLATFORM_NAMES[a.platform]}
                 </span>
               ))}

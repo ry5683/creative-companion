@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { reduceMotion } from "@/lib/access";
 import { pageScrollY, scrollPageTo } from "@/lib/pageScroll";
+import { ChevronLeftIcon, ChevronRightIcon } from "./icons";
 
 /**
  * A page split into sections that sit side by side, so you move sideways
@@ -207,9 +208,7 @@ export function SideSections({ label, sections }: { label: string; sections: Sid
         style={{ top: stickTop }}
       >
         <button type="button" className={arrow} disabled={!prev} aria-label={prev ? `Back to ${prev.title}` : "No section before this one"} onClick={() => show(active - 1)}>
-          <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]">
-            <path d="m14.5 6-6 6 6 6" />
-          </svg>
+          <ChevronLeftIcon className="h-[18px] w-[18px]" />
         </button>
         <div ref={strip} role="tablist" aria-label={label} className="cc-sections-tabs flex min-w-0 flex-1 gap-1 overflow-x-auto">
           {sections.map((s, i) => (
@@ -234,9 +233,7 @@ export function SideSections({ label, sections }: { label: string; sections: Sid
           ))}
         </div>
         <button type="button" className={arrow} disabled={!next} aria-label={next ? `On to ${next.title}` : "No section after this one"} onClick={() => show(active + 1)}>
-          <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]">
-            <path d="m9.5 6 6 6-6 6" />
-          </svg>
+          <ChevronRightIcon className="h-[18px] w-[18px]" />
         </button>
       </div>
       <p className="sr-only" aria-live="polite">

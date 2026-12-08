@@ -441,7 +441,7 @@ const DOT = { none: 0, review: 1, approved: 2 } as const;
 export function StatusDot({ status }: { status: keyof typeof DOT }) {
   const n = DOT[status];
   return (
-    <svg viewBox="0 0 12 12" fill="none" strokeWidth={1.6} strokeLinecap="round" aria-hidden className="h-3 w-3 shrink-0">
+    <svg viewBox="0 0 12 12" fill="none" strokeWidth={1.6} strokeLinecap="round" aria-hidden className="cc-icon h-3 w-3 shrink-0">
       <path d="M1.5 6V2.5a1 1 0 0 1 1-1H6" stroke={n >= 1 ? "var(--peri)" : "var(--line-strong)"} />
       <path d="M10.5 6v3.5a1 1 0 0 1-1 1H6" stroke={n >= 2 ? "var(--peri)" : "var(--line-strong)"} />
     </svg>

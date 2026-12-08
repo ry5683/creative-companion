@@ -105,7 +105,6 @@ export async function playPostDemo(
     SAMPLE_PHOTOS.forEach((_, i) => el("i", i === 0 ? "cc-ip-on" : "", dots));
     el("p", "cc-ip-kit-caption", page).textContent = short;
     const button = el("div", "cc-ip-kit-button", page);
-    igMark(button, "cc-ip-ig cc-ip-ig-small");
     el("span", "", button).textContent = "Post to Instagram";
     const bar = el("div", "cc-ip-safari", page);
     el("span", "", bar).textContent = location.host || "creative-companion.app";
@@ -160,7 +159,6 @@ export async function playPostDemo(
     const where = device.overlay("cc-ip-sheet cc-ip-where");
     el("b", "cc-ip-where-title", where).textContent = "Share to";
     const feed = el("div", "cc-ip-where-row", where);
-    igMark(feed, "cc-ip-ig cc-ip-ig-small");
     el("span", "", feed).textContent = "Feed";
     for (const other of ["Story", "Message"]) el("div", "cc-ip-where-row cc-ip-where-plain", where).textContent = other;
     where.animate([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: 340, easing: EASE, fill: "both" });
@@ -228,7 +226,6 @@ export async function playPostDemo(
     say("Done! Your post is going up on Instagram.");
     const feed = device.view("cc-ip-feed");
     const top = el("div", "cc-ip-feed-top", feed);
-    igMark(top, "cc-ip-ig cc-ip-ig-small");
     el("b", "", top).textContent = "Home";
     const posting = el("div", "cc-ip-posting", feed);
     img(posting, SAMPLE_PHOTOS[0].thumb, "");
@@ -284,10 +281,15 @@ function img(parent: HTMLElement, src: string, className: string): HTMLImageElem
   return node;
 }
 
-/** Instagram's mark, white on its gradient tile. */
+/**
+ * Instagram's glyph in the share sheet, in plain black on a white tile.
+ * Instagram's rules allow the glyph in any one solid color, never a homemade
+ * gradient, and never smaller than 29px, so the demo shows it only here (where
+ * it's 30px) and lets words name Instagram everywhere else.
+ */
 function igMark(parent: HTMLElement, className: string): HTMLElement {
   const tile = el("span", className, parent);
-  tile.innerHTML = `<svg viewBox="0 0 24 24" width="58%" height="58%"><path d="${BRAND_PATHS.instagram}" fill="#fff"/></svg>`;
+  tile.innerHTML = `<svg viewBox="0 0 24 24" width="58%" height="58%"><path d="${BRAND_PATHS.instagram}" fill="#000"/></svg>`;
   return tile;
 }
 

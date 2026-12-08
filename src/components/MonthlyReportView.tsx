@@ -394,7 +394,7 @@ function Results({ results, month }: { results: ResultsMonth; month: string }) {
             )}
             <div className="grid content-start gap-1.5">
               <p className="m-0 flex items-center gap-2 fs-13 text-[var(--ink-muted)]">
-                <BrandMark brand={best.platform} className="h-4 w-4" /> {PLATFORM_NAMES[best.platform]} · {postDay(best.publishedAt)} · {best.projectName}
+                <BrandMark brand={best.platform} size={16} tooSmall="hide" /> {PLATFORM_NAMES[best.platform]} · {postDay(best.publishedAt)} · {best.projectName}
               </p>
               <p className="m-0 fs-15 leading-snug text-[var(--ink)]">
                 <Link href={postHref(best.id)} transitionTypes={FORWARD} className="underline-offset-2 hover:underline">
@@ -428,7 +428,7 @@ function Results({ results, month }: { results: ResultsMonth; month: string }) {
             {posts.map((p) => (
               <li key={p.id} className="grid gap-1" title={`${PLATFORM_NAMES[p.platform]}, ${postDay(p.publishedAt)}: ${resultsWords(p.results)}`}>
                 <div className="flex min-w-0 items-center gap-2 fs-13">
-                  <BrandMark brand={p.platform} className="h-3.5 w-3.5 shrink-0" />
+                  <BrandMark brand={p.platform} size={16} tooSmall="word" />
                   <Link href={postHref(p.id)} transitionTypes={FORWARD} className="min-w-0 truncate text-[var(--ink)] underline-offset-2 hover:underline">
                     {p.title || p.projectName}
                   </Link>
