@@ -105,6 +105,8 @@ export async function makeWeekPlan(projectId: string, startsOn: string, options:
   const base = buildWeekPrompt(project, slots, startsOn);
   const raw = await provider.complete({
     kind: "week",
+    // Planning, not writing in their voice: medium thinking is plenty and costs less.
+    effort: "medium",
     system: SYSTEM_PROMPT,
     user: style ? `${base}\n\n${style}` : base,
     images: await loadImages(project),

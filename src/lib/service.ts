@@ -3,6 +3,7 @@ import { readCaptions, readFocus, readFrame, readLocal, readPin } from "./postFr
 import { readBeatExtras, splitOldCover } from "./beats";
 import { AppError, badRequest } from "./errors";
 import { getProvider, type AIImage, type AIProvider } from "./ai/provider";
+import { shrinkForAI } from "./ai/shrink";
 import { activeProfile, buildVoiceSection } from "./brandVoice";
 import { whoseAccountSection } from "./clientVoices";
 import { buildExamplesSection, examplesFor } from "./examples";
@@ -224,8 +225,10 @@ export function parseBlog(project: Project, raw: string): BlogContent {
 export async function loadImages(project: Project): Promise<AIImage[]> {
   const images: AIImage[] = [];
   for (const [index, photo] of project.photos.slice(0, MAX_AI_PHOTOS).entries()) {
-    const { bytes } = await readPhoto(project.id, photo.id);
-    images.push({ label: `P${index + 1}`, mimeType: photo.mimeType, base64: bytes.toString("base64") });
+    const stored = await readPhoto(project.id, photo.id);
+    // A smaller copy halves what each photo costs (see ai/shrink.ts).
+    const { bytes, mimeType } = await shrinkForAI(stored.bytes, photo.mimeType);
+    images.push({ label: `P${index + 1}`, mimeType, base64: bytes.toString("base64") });
   }
   return images;
 }

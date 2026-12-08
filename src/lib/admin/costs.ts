@@ -3,8 +3,7 @@
  * Pure: safe in the browser and on the server, and easy to test.
  *
  * The database keeps each request's kind and token counts (ai_calls), not
- * which model ran it, so the model comes from the kind: a few small helpers
- * run on the small model (lib/meaning.ts "match", replies), everything else
+ * which model ran it, so the model comes from the kind: short judgments run on the small model (SMALL_MODEL_KINDS), the writing
  * on the main one (lib/ai/anthropic.ts).
  *
  * Prices are per million tokens, from Anthropic's price list (checked
@@ -27,7 +26,7 @@ export const MODEL_PRICES = {
 } as const satisfies Record<string, ModelPrice>;
 
 /** Kinds that run on the small model. Keep in step with `size: "small"` in the code. */
-export const SMALL_MODEL_KINDS: ReadonlySet<string> = new Set(["match", "replies"]);
+export const SMALL_MODEL_KINDS: ReadonlySet<string> = new Set(["match", "replies", "seen", "names", "people", "suggest", "seo"]);
 
 /** Kinds that aren't priced by token (see above). */
 export const UNPRICED_KINDS: ReadonlySet<string> = new Set(["transcribe"]);

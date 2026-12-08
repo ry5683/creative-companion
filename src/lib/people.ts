@@ -124,6 +124,8 @@ export async function fillPeople(projectId: string, options: { provider?: AIProv
   const provider = options.provider ?? (await getProvider());
   const reply = await provider.complete({
     kind: "people",
+    // A short judgment: the small model does it as well, for a fraction of the cost.
+    size: "small",
     system: PEOPLE_SYSTEM,
     user: peoplePrompt(project, candidates),
     images: [],
