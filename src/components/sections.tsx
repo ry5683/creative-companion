@@ -20,11 +20,10 @@ import { CopyForWebsite } from "./DraftPreviews";
 import { SitePreview } from "./site/SitePreview";
 import { TikTokPreview, type TikTokJump } from "./TikTokPreview";
 import { beatStarts, CAMERA_NAMES, coverPhotoOf, isCamera, splitOldCover, isRole, ROLE_NAMES } from "@/lib/beats";
-import { PhoneHandoff } from "./PhoneHandoff";
 import { PLATFORMS_EVENT, PostPreview } from "./PostPreview";
 import type { PlayableResult, PreviewMediaMeta } from "./PlayableVideo";
 import { SchedulePost } from "./SchedulePost";
-import { CopyCaption, PostToApp, usePhoneShare } from "./PostToApp";
+import { CopyCaption, PostToApp } from "./PostToApp";
 import { RESUME_VOICE_EVENT, openFilePicker } from "./VoiceBar";
 import { isVideoFile, prepareVideoPoster } from "@/lib/videoClient";
 import { useLeavingList, usePresence } from "./usePresence";
@@ -1435,6 +1434,7 @@ function CarouselFields({
                 targets={[{ target: platform, caption: captionFor(draft, platform), as: STORY_APPS.includes(platform) ? format : "post" }]}
                 photos={photoIds.map((id) => ({ url: shareMediaUrl(project, id), focus: focusOf(draft, id) }))}
                 ratio={STORY_APPS.includes(platform) && format === "story" ? STORY_RATIO : FRAME_RATIO[frame]}
+                qr={{ projectId: project.id, sample: project.sample }}
               />
             </div>
           ) : (
@@ -2089,6 +2089,7 @@ function ReelFields({ project, actions, part }: SectionProps & { part: DeskPart 
               targets={[{ target: "tiktok", caption: draft.caption }]}
               photos={draft.shots.filter((s) => s.photoId && project.photos.some((p) => p.id === s.photoId)).map((s) => ({ url: shareMediaUrl(project, s.photoId!) }))}
               ratio={null}
+              qr={{ projectId: project.id, sample: project.sample }}
             />
           ) : (
             <Hint>Approve the TikTok, and a button here opens TikTok with its media.</Hint>
@@ -2326,7 +2327,6 @@ function DraftBody({
   const draft = project[kind];
   const [suggesting, setSuggesting] = useState(false);
   const [platform, setPlatform] = useState<Platform>("instagram");
-  const phone = usePhoneShare();
   const tab = DRAFT_TABS.find((t) => t.kind === kind)!;
   const checkText = useMemo(() => checkTextOf(project, kind), [project, kind]);
   const flags = useMemo(() => (checkText ? findUnconfirmedInProject(project, checkText) : []), [project, checkText]);
@@ -2394,15 +2394,6 @@ function DraftBody({
           skip={onSkip}
           toCheck={flags.length}
         />
-        {/* The post kit is the reward for approving: it comes after, not before. */}
-        {/* On a phone the post goes to the app from under the preview, so the QR code is for computers. */}
-        <Collapsible open={kind !== "blog" && !!draft.approved && !phone}>
-          {kind !== "blog" && draft.approved && !phone && (
-            <div data-guide="post-kit">
-              <PhoneHandoff project={project} />
-            </div>
-          )}
-        </Collapsible>
         <Collapsible open={suggesting}>
           <FeedbackPanel project={project} actions={actions} kind={kind} open onOpenChange={setSuggesting} />
         </Collapsible>

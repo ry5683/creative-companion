@@ -19,6 +19,35 @@ export const SHOW_QR_EVENT = "cc-show-qr";
 /** A kit's link, made once and reused for every app picked while it lasts. */
 type Kit = { url: string; expiresAt: string | null };
 
+/** The kit's address, opening on one app (`to`). */
+export const kitLinkFor = (base: string, to: Destination) => `${base}&to=${encodeURIComponent(destinationId(to))}`;
+
+/** A QR code drawn as SVG: dark squares on white whatever the theme, since phone cameras read that best. */
+export function qrSvg(text: string): Promise<string> {
+  return QRCode.toString(text, { type: "svg", margin: 2, errorCorrectionLevel: "M", color: { dark: "#141414", light: "#ffffff" } });
+}
+
+/**
+ * Makes the QR code that hands a shoot's approved posts to the phone,
+ * opening on one app. The kit (its link) is made once and reused for every
+ * app picked while it lasts; a fresh one only once the old one runs out.
+ */
+export function usePostKitQr(projectId: string) {
+  const kit = useRef<Kit | null>(null);
+  return {
+    make: async (to: Destination): Promise<{ svg: string; link: string }> => {
+      let current = kit.current;
+      if (!current || (current.expiresAt && Date.parse(current.expiresAt) < Date.now() + 60_000)) {
+        const result = await api<{ path: string; expiresAt: string | null }>(`/api/projects/${projectId}/kit`, jsonRequest("POST", {}));
+        current = { url: new URL(result.path, window.location.origin).href, expiresAt: result.expiresAt };
+        kit.current = current;
+      }
+      const link = kitLinkFor(current.url, to);
+      return { svg: await qrSvg(link), link };
+    },
+  };
+}
+
 /**
  * Hands the shoot's approved posts to the photographer's phone. First they
  * pick where it's going (Instagram post, Instagram story, TikTok and so on);
@@ -50,8 +79,9 @@ export function PhoneHandoff({ project }: { project: Project }) {
   }, []);
 
   const destinations = destinationsFor(platforms, { post: !!project.carousel?.approved, tiktok: !!project.reel?.approved });
-  const linkFor = (base: string, to: Destination) => `${base}&to=${encodeURIComponent(destinationId(to))}`;
-  const localLink = (to: Destination) => linkFor(`/kit?project=${encodeURIComponent(project.id)}`, to);
+  const localLink = (to: Destination) => kitLinkFor(`/kit?project=${encodeURIComponent(project.id)}`, to);
+
+  const qr = usePostKitQr(project.id);
 
   const pick = async (to: Destination) => {
     // Locally, a phone can't reach this computer's private server: open the kit here instead.
@@ -65,22 +95,9 @@ export function PhoneHandoff({ project }: { project: Project }) {
     setError(null);
     setMaking(true);
     try {
-      let current = kit;
-      // One kit serves every app; a fresh one is made only once the old link has run out.
-      if (!current || (current.expiresAt && Date.parse(current.expiresAt) < Date.now() + 60_000)) {
-        const result = await api<{ path: string; expiresAt: string | null }>(`/api/projects/${project.id}/kit`, jsonRequest("POST", {}));
-        current = { url: new URL(result.path, window.location.origin).href, expiresAt: result.expiresAt };
-        setKit(current);
-      }
-      // Dark squares on white whatever the theme: phone cameras read that best.
-      setSvg(
-        await QRCode.toString(linkFor(current.url, to), {
-          type: "svg",
-          margin: 2,
-          errorCorrectionLevel: "M",
-          color: { dark: "#141414", light: "#ffffff" },
-        }),
-      );
+      const made = await qr.make(to);
+      setKit({ url: made.link, expiresAt: null });
+      setSvg(made.svg);
     } catch (cause) {
       setError((cause as Error).message);
       setChosen(null);
@@ -160,7 +177,7 @@ export function PhoneHandoff({ project }: { project: Project }) {
                 <Button
                   variant="quiet"
                   onClick={() =>
-                    void copyText(linkFor(kit.url, chosen))
+                    void copyText(kit.url)
                       .then(() => setCopied(true))
                       .catch(() => undefined)
                   }

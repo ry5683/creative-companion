@@ -141,7 +141,7 @@ export function AccountBar() {
             <HelpDialog open={help} onClose={closeHelp} />
           </OnPage>
           {email && (
-            <button type="button" onClick={() => setFeedback(true)} aria-label="Send feedback" className="cc-tfb">
+            <button type="button" onClick={() => setFeedback(true)} aria-label="Send feedback" className="cc-tfb" data-guide="feedback">
               <FeedbackIcon />
               <span>Feedback</span>
             </button>

@@ -25,14 +25,18 @@ export type TourSpot = {
   at?: string;
   title: string;
   text: string;
+  /** What he says instead on a phone, when that's different (posting works differently there). */
+  phoneText?: string;
 };
 
 /**
- * Something he does on New shoot while a stop shows, to fill in the sample
+ * Something he does while a stop shows. On New shoot he fills in the sample
  * shoot (lib/companion/tourSample.ts): "upload" plays how adding photos
- * looks and the sample photos land; the others fill in a field.
+ * looks and the sample photos land; "name", "make" and "note" fill in a
+ * field. On the shoot, "post" plays how posting to Instagram from your
+ * phone looks (components/companion/postDemo.ts).
  */
-export type TourAct = "upload" | "name" | "make" | "note";
+export type TourAct = "upload" | "name" | "make" | "note" | "post";
 
 export type TourStop = {
   id: string;
@@ -256,7 +260,10 @@ export const TOUR: TourStop[] = [
   {
     id: "new-write",
     page: "/new",
-    tap: { at: guide("new-write"), line: "Here I go: tapping Write." },
+    tap: {
+      at: guide("new-write"),
+      line: "I'll tap Write now. Then I'll take you to the sample shoot's page, where the posts I wrote show up.",
+    },
     spots: [
       {
         at: guide("new-write"),
@@ -279,7 +286,7 @@ export const TOUR: TourStop[] = [
   {
     id: "shoot-review",
     page: "shoot",
-    tap: { at: `${guide("review")} [data-approve]`, line: "Tapping Approve on the sample post." },
+    tap: { at: `${guide("review")} [data-approve]`, line: "I'll tap Approve on the sample post now. We'll stay right here on this page." },
     spots: [
       {
         at: guide("review"),
@@ -291,11 +298,14 @@ export const TOUR: TourStop[] = [
   {
     id: "shoot-post",
     page: "shoot",
+    act: "post",
     spots: [
       {
         at: guide("post-kit"),
-        title: "Ready to post",
-        text: "Approved! Now a Post button shows up here. On your phone, tap the button, pick Instagram (or any app), paste the words I copied for you, and post. On a computer, the photos download and the words are copied, ready to paste.",
+        title: "Post from your phone",
+        text: "Approved! Now the post is ready to go up. On a computer, tap Post to Instagram and I'll show you a code. Point your phone's camera at the code and the post opens on your phone. Tap Post to Instagram there, pick Instagram, paste the caption I copied for you, and share. Watch me show you with the sample. Nothing really gets posted.",
+        phoneText:
+          "Approved! Now the post is ready to go up. Tap Post to Instagram and your phone's share menu opens. Pick Instagram, paste the caption I copied for you, and share. Watch me show you with the sample. Nothing really gets posted.",
       },
     ],
   },
@@ -318,6 +328,17 @@ export const TOUR: TourStop[] = [
         at: guide("approved"),
         title: "Everything you've approved",
         text: "See? The sample post you just approved is already here. Every post you approve ends up on this page, so you can come back any time to read a post again or copy the words.",
+      },
+    ],
+  },
+  {
+    id: "feedback",
+    page: "here",
+    spots: [
+      {
+        at: guide("feedback"),
+        title: "Tell us what you think",
+        text: "See the Feedback button, the little speech bubble up at the top? Tap Feedback any time to tell us what's confusing, what's broken, or what you wish I could do. Every note goes straight to the person who builds this app and gets read, and your notes are how the app gets better for you. Even one line helps!",
       },
     ],
   },
@@ -379,7 +400,7 @@ export const TOUR: TourStop[] = [
     spots: [
       {
         at: guide("settings-mode"),
-        title: "Make me yours",
+        title: "Personalize me",
         text: "Pick how much I move around: Lively flies around with you, Calm stays put down in the bar, and Quiet is just a small icon. You can also give me a name and pick my colors here. I help just as much either way.",
       },
     ],
@@ -395,6 +416,46 @@ export const TOUR: TourStop[] = [
     ],
   },
 ];
+
+/** What each page is called, for the line he says before he takes you there. */
+const PLACE_NAMES: Record<string, string> = {
+  "/": "Home",
+  "/new": "New shoot",
+  "/approved": "Approved",
+  "/learning": "Teach me",
+  "/calendar": "Calendar",
+  "/settings": "Settings",
+  "/replies": "Replies",
+  "/results": "Results",
+  "/report": "Monthly report",
+};
+
+/** A page's name the way he says it: "Teach me", "the sample shoot's page". */
+export function placeName(path: string): string {
+  return PLACE_NAMES[path] ?? (path.startsWith("/projects/") ? "the sample shoot's page" : "the next page");
+}
+
+/**
+ * What he says before he takes you to another page: exactly where you're
+ * going, then what he'll tap to get there (`tap`, as the button reads).
+ */
+export function goLine(path: string, tap?: string): string {
+  const place = placeName(path);
+  const lead = `Now I'll take you ${path === "/" ? "back " : ""}to ${place}.`;
+  if (!tap) return lead;
+  return tap.toLowerCase() === place.toLowerCase() ? `${lead} I'll tap ${tap} right here.` : `${lead} I'll tap ${tap} to get there.`;
+}
+
+/** What he says when the page he's taking you to is in the account menu, before he opens the menu. */
+export function menuFirstLine(path: string): string {
+  const place = placeName(path);
+  return `Now I'll take you to ${place}. ${place} is in your account menu, so I'll open the menu first.`;
+}
+
+/** What he says once the menu is open, before he taps the page's line in the menu. */
+export function inMenuLine(path: string, tap: string): string {
+  return `There's ${placeName(path)}. I'll tap ${tap} to go there.`;
+}
 
 /** Fired to open (detail true) or close (false) the account menu while the tour shows what's in the menu. */
 export const TOUR_MENU_EVENT = "cc-tour-menu";

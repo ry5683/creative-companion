@@ -240,8 +240,20 @@ the name and note (`lib/companion/tourSample.ts` carries those steps to
 app (`public/sample-shoot`) with its posts already written: no AI, not
 counted against the plan, and approving or editing it teaches nothing (the
 AI routes refuse it or quietly do nothing). The tour deletes the sample when
-it ends; one left behind by a closed tab goes on the next visit. Before he
-taps anything, his words stay up long enough to read (`readingMs()`).
+it ends; one left behind by a closed tab goes on the next visit. After he
+approves the sample, he shows how posting to Instagram goes
+(`components/companion/postDemo.ts`): on a computer he taps Post to
+Instagram so the real QR code shows, and a drawn phone scans the code, opens
+the post, picks Instagram in the share sheet, pastes the caption and shares;
+on a phone the same steps start from the Post button. Before he taps
+anything or changes page, he says exactly what he'll tap and where he's
+taking you (`goLine()` in `tour.ts`), and his words stay up long enough to
+read (`readingMs()`).
+
+Posting from a computer: the Post to Instagram button (`PostToApp.tsx`,
+given the shoot) shows a QR code for that app. The phone's camera opens the
+shoot's post kit (`/kit`), where the same button opens the share sheet.
+"Post from this computer instead" saves the files and opens the site.
 
 Whenever he talks about a spot (a tour stop, or something he noticed), where
 he hovers and where his bubble goes come from `placeGuide()` in
