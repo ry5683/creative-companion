@@ -28,9 +28,9 @@ import { seen as tourSeen, WALKTHROUGH_EVENT } from "./Walkthrough";
  * can all be changed later). Skip setup leaves the defaults. Finishing, or
  * skipping, goes Home and starts the tour the first time.
  *
- * Nothing here changes in a blink. Next slides the step out to the left and
- * the next one in from the right (Back the other way), the old step fully
- * gone before the new one shows, like moving between pages. A choice that
+ * Nothing here changes in a blink. Next slides the steps along like a strip,
+ * the old step out to the left as the next comes in from the right (Back the
+ * other way), in time with the progress bar. A choice that
  * adds or removes a question lets it fade in or out while the rest glides
  * to its new place, and a line that explains a choice fades to its new
  * words. With Less motion (or the device's reduced motion) it all just
@@ -103,8 +103,12 @@ function animated(kind: "setup-next" | "setup-back" | "setup-choice", change: ()
   });
 }
 
-/** What a step does as it leaves and arrives: slides with the direction you went, nothing otherwise. */
-const STEP_MOTION = { "setup-next": "cc-swipe-next", "setup-back": "cc-swipe-back", default: "none" };
+/**
+ * What a step does as it leaves and arrives: the steps sit side by side like
+ * a strip, and Next slides the whole strip left by one step (Back slides it
+ * right), in time with the progress bar filling or emptying above.
+ */
+const STEP_MOTION = { "setup-next": "cc-step-next", "setup-back": "cc-step-back", default: "none" };
 /** A question a choice adds or removes: the old one fades out, then the new one rises in (as drafts switch). */
 const CHOICE_MOTION = { "setup-choice": "cc-pane", default: "none" };
 /** What stays while a choice adds or removes a question: it glides to its new size and place. */
@@ -217,7 +221,7 @@ function Setup() {
           {STEPS.map((s, i) => (
             <li key={s} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--line)]">
               <span
-                className="absolute inset-0 origin-left bg-[var(--comp-strong)] transition-transform duration-500 ease-[var(--ease-move)]"
+                className="absolute inset-0 origin-left bg-[var(--comp-strong)] transition-transform duration-[var(--step-slide)] ease-[var(--ease-move)]"
                 style={{ transform: i <= at ? "none" : "scaleX(0)" }}
               />
             </li>

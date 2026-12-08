@@ -971,6 +971,55 @@ h2 {
   animation-timing-function: var(--ease-move);
 }
 /*
+ * The setup's steps: they sit side by side like a strip, so Next slides the
+ * old step out to the left while the next one comes in right behind it from
+ * the right (Back the other way), in the same time and easing as the
+ * progress bar above, so you see yourself moving along. They never overlap:
+ * each moves its own full width plus a gap. A short fade at the far end
+ * keeps the edges of the screen soft.
+ */
+:root {
+  --step-slide: 520ms;
+}
+::view-transition-old(.cc-step-next),
+::view-transition-old(.cc-step-back) {
+  animation: var(--step-slide) var(--ease-move) both cc-step-out;
+}
+::view-transition-new(.cc-step-next),
+::view-transition-new(.cc-step-back) {
+  animation: var(--step-slide) var(--ease-move) both cc-step-in;
+}
+::view-transition-old(.cc-step-next),
+::view-transition-new(.cc-step-back) {
+  --cc-step: calc(-100% - 48px);
+}
+::view-transition-new(.cc-step-next),
+::view-transition-old(.cc-step-back) {
+  --cc-step: calc(100% + 48px);
+}
+@keyframes cc-step-out {
+  70% {
+    opacity: 1;
+  }
+  to {
+    translate: var(--cc-step);
+    opacity: 0;
+  }
+}
+@keyframes cc-step-in {
+  from {
+    translate: var(--cc-step);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    translate: 0;
+  }
+}
+
+/*
  * Something that stays but has to move across new content (the setup's
  * buttons when the step changes): it fades out where it was, then fades in
  * at its new place, so it never slides over anything.
