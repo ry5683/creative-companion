@@ -133,6 +133,10 @@ next step for this phase.
 
 ## Phase 3 (Dec 6, 2026)
 
+**Removed Dec 7, 2026** to be rebuilt: the landing page, its demo and the
+early-access form are gone, and signed-out visitors go to sign-in. What
+follows describes the removed version (git history has the code).
+
 Landing page at `/welcome` (`src/components/landing/`), where hosted
 signed-out visitors to `/` are sent (`src/proxy.ts`). Sections: hero
 ("Your work. Your voice. More time to create." and "Right beside you, every

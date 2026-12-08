@@ -140,19 +140,9 @@ export default function Privacy() {
         <p>Your email address is used only to send you sign-in links.</p>
       </Section>
 
-      <Section title="The website and its demo">
+      <Section title="The early-access list">
         <p>
-          The demo on the home page needs no account. What you paste into it is sent once to Anthropic&apos;s Claude
-          API to write the example caption, under the same terms as above, and is then dropped: the app does not store
-          or log it. To keep the demo from being overused, the server counts tries with a code made from your
-          connection and the date. The code changes every day, cannot be turned back into your IP address, and is
-          deleted after two days. The same daily code is used to count how many different people saw the page, tried
-          the demo and asked for early access each day; only those daily totals are kept. The site sets no cookies
-          for visitors, uses no outside trackers, and counts nothing when your browser sends Do Not Track or Global
-          Privacy Control.
-        </p>
-        <p>
-          If you ask for early access, your email address is kept on the early-access list so you can be invited, and
+          If you asked for early access, your email address is kept on the early-access list so you can be invited, and
           for nothing else. To be taken off it, reply to your invitation, or ask the person running the trial.
         </p>
       </Section>

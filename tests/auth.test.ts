@@ -219,8 +219,6 @@ describe("no route can skip the check", () => {
       "app/api/auth/verify-code/route.ts",
       // Stripe's messages about subscriptions, checked by their signature (lib/billing/stripe.ts).
       "app/api/billing/webhook/route.ts",
-      // The landing page's demo and early-access list, with their own limits (lib/publicLimits.ts).
-      "app/api/demo/route.ts",
       // The Lightroom plugin's sign-in: checking the emailed code, renewing and ending its login.
       "app/api/plugin/refresh/route.ts",
       "app/api/plugin/sign-out/route.ts",
@@ -229,9 +227,6 @@ describe("no route can skip the check", () => {
       "app/api/publish/run/route.ts",
       // A client's answer on a review link, which needs the link's token (lib/reviewServer.ts).
       "app/api/review/route.ts",
-      // Counts a landing page view (lib/analytics.ts).
-      "app/api/site-visit/route.ts",
-      "app/api/waitlist/route.ts",
     ]);
   });
 

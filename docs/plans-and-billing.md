@@ -174,7 +174,7 @@ Do all of this in a **sandbox** first (Stripe dashboard, account menu,
    `invoice.paid`, `invoice.payment_failed`. Copy its signing secret into
    Vercel as `STRIPE_WEBHOOK_SECRET` (`whsec_...`).
 5. **The database.** Apply `20261207000000_plans.sql` in the SQL editor.
-   It uses the same `CC_DEMO_KEY` as the landing page, so that must be set
+   It uses the same `CC_DEMO_KEY` as client review links, so that must be set
    too (docs/deployment.md, section 2).
 6. **Early-access discount (optional).** Product catalog, Coupons: 30% off,
    duration "repeating", 12 months. Add a promotion code, e.g. `EARLY30`,
