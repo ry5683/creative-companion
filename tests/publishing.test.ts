@@ -37,6 +37,7 @@ import type { DuePost, PostRecord } from "@/lib/social/store";
 import { deleteProjectCompletely } from "@/lib/deletion";
 import { getStorage } from "@/lib/storage";
 import { createProject, updateProject } from "@/lib/store";
+import { applyPatch } from "@/lib/service";
 import { removeWeekPlan } from "@/lib/weekPlanServer";
 import { readyEmail, readyMessage, notifyReady } from "@/lib/social/notify";
 import webpush from "web-push";
@@ -217,6 +218,16 @@ describe("publish for you, end to end (stand-in platforms)", () => {
     await schedule(base);
     await deleteProjectCompletely(project.id);
     expect((await calendar()).posts.map((p) => p.status)).toEqual(["canceled", "canceled"]);
+  });
+
+  it("takes a shoot set to Don't post off the calendar, and won't schedule it again", async () => {
+    await connected();
+    const project = await createProject("Private family session");
+    const base = { projectId: project.id, ref: "social", platforms: ["bluesky" as const], at: inAnHour(), texts: { bluesky: "Hi" }, photos: [], tz: 0 };
+    await schedule(base);
+    await applyPatch(project.id, { okToPost: "no" });
+    expect((await calendar()).posts.map((p) => p.status)).toEqual(["canceled"]);
+    await expect(schedule(base)).rejects.toMatchObject({ code: "NOT_OK_TO_POST" });
   });
 
   /** A shoot with a week plan: Instagram (connected), TikTok and Threads (not connected), at the times given. */

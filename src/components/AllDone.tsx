@@ -8,6 +8,7 @@ import type { Project, ProjectSummary } from "@/lib/types";
 import { CompanionMark } from "./icons";
 import { BACK, FORWARD } from "./PageMotion";
 import { PhoneHandoff } from "./PhoneHandoff";
+import { mayPost } from "@/lib/okToPost";
 import { scrollPageTo } from "@/lib/pageScroll";
 
 /** Reduced motion is read once; nothing to subscribe to. */
@@ -94,12 +95,14 @@ export function AllDone({
         {tookMs !== null && <span>{took(tookMs)}</span>}
       </div>
       <p className="cc-sub">
-        {project.carousel
+        {!mayPost(project)
+          ? "Everything here is approved. This shoot is set to Don't post, so it stays here."
+          : project.carousel
           ? "Send them to your phone and post when you're ready. The link works for 48 hours."
           : "Everything here is approved. Copy it from Approved whenever you're ready to post."}
       </p>
       <div className="flex flex-wrap justify-center gap-2.5">
-        {(project.carousel?.approved || project.reel?.approved) && (
+        {mayPost(project) && (project.carousel?.approved || project.reel?.approved) && (
           <button type="button" className="cc-b cc-b-go" aria-expanded={phone} onClick={() => setPhone((v) => !v)}>
             Send to phone
           </button>

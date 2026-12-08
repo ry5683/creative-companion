@@ -4,6 +4,8 @@ import { useEffect, useRef } from "react";
 import type { Project } from "@/lib/types";
 import { PhotoStackIcon } from "./icons";
 import { CreditsSection } from "./CreditsSection";
+import { OkToPostSection } from "./OkToPostSection";
+import { OK_TO_POST_LABELS } from "@/lib/okToPost";
 import { QuestionPanel } from "./QuestionPanel";
 import { ContextSection, PhotosSection } from "./sections";
 import { Button } from "./ui";
@@ -25,6 +27,7 @@ export function materialSummary(project: Project): string {
   if (details) parts.push(plural(details, "detail"));
   const credits = project.credits?.length ?? 0;
   if (credits) parts.push(plural(credits, "vendor"));
+  if (project.okToPost) parts.push(OK_TO_POST_LABELS[project.okToPost]);
   return parts.join(" · ");
 }
 
@@ -121,6 +124,7 @@ export function ShootMaterial({
           )}
           <PhotosSection project={project} actions={actions} onError={onError} />
           <ContextSection project={project} actions={actions} />
+          <OkToPostSection project={project} actions={actions} />
           <CreditsSection project={project} actions={actions} />
           <QuestionPanel project={project} actions={actions} />
         </div>
