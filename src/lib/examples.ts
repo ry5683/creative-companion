@@ -68,7 +68,7 @@ const SOURCE_NAMES: Record<PastSource, string> = {
   linkedin: "LinkedIn",
   bluesky: "Bluesky",
   pinterest: "Pinterest",
-  google: "Google Business Profile",
+  google: "Google Business",
   blog: "their blog",
 };
 
