@@ -11,6 +11,8 @@ describe("security headers", () => {
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain(`connect-src 'self' ${supabase}`);
     expect(csp).toContain(`img-src 'self' data: blob: ${supabase}`);
+    // Hosted videos redirect to signed Supabase links; without this every <video> is blocked.
+    expect(csp).toContain(`media-src 'self' blob: ${supabase}`);
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("form-action 'self'");

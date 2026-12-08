@@ -32,7 +32,8 @@ export function contentSecurityPolicy(supabase: string | null): string {
     `img-src 'self' data: blob:${extra}`,
     `connect-src 'self'${extra}`,
     "font-src 'self' https://fonts.gstatic.com",
-    "media-src 'self' blob:",
+    // Videos (originals and playable copies) redirect to short-lived Supabase links.
+    `media-src 'self' blob:${extra}`,
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",

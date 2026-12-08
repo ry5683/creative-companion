@@ -425,6 +425,28 @@ export async function readOriginal(
   return { bytes, mimeType: photo.original.mimeType, name: photo.original.name };
 }
 
+/** Photo types every browser shows as they are. */
+const SHOWABLE_IMAGES = new Set(["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"]);
+/** Bigger originals stay off the preview screens (a phone would load them all). */
+const MAX_DISPLAY_ORIGINAL_BYTES = 20 * 1024 * 1024;
+
+/**
+ * The sharpest version of a photo for the post previews: the untouched
+ * original when the browser can show it as it is (JPEG, PNG, WebP, AVIF,
+ * GIF, up to 20 MB), else null (HEIC, RAW, TIFF, videos), and the 1568 px
+ * working copy is used instead.
+ */
+export async function readDisplayOriginal(
+  projectId: string,
+  photoId: string,
+): Promise<{ link: string } | { bytes: Buffer; mimeType: string; name: string } | null> {
+  const photo = await photoOf(projectId, photoId);
+  const original = photo.original;
+  if (!original || photo.mediaKind === "video") return null;
+  if (!SHOWABLE_IMAGES.has(original.mimeType) || original.bytes > MAX_DISPLAY_ORIGINAL_BYTES) return null;
+  return readOriginal(projectId, photoId, { inline: true }).catch(() => null);
+}
+
 /* -------------------------------------------------------- playable copies */
 
 /** Where a video's browser-playable copy is kept (always MP4). */
