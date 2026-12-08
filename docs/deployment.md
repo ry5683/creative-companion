@@ -57,14 +57,15 @@ added to the shoot; only its original is skipped, and the app says so.
 
 - `20261206000000_public_site.sql` (**to apply**): the server key
   check that client review links, plans, publishing and Insights rely on,
-  plus the old landing page's demo limits and early-access list (the page
-  itself was removed in December 2026 to be rebuilt). Then set the key: choose one with `openssl rand -hex 32`, put
+  plus the landing page's early-access list (and the limits of a demo that
+  has since been removed). Then set the key: choose one with `openssl rand -hex 32`, put
   it in Vercel as `CC_DEMO_KEY`, and run
   `update public.public_limits set key_hash = encode(sha256(convert_to('<the key>', 'UTF8')), 'hex');`.
   Then redeploy in Vercel (Deployments, the latest one, Redeploy): a new
   variable only reaches the site after a deploy. Until all of this is done client
-  review links can't be made. When sharing for review fails, the founder
-  (CC_FOUNDER_EMAIL) is told which part is missing. To see who asked for early access before the landing page was removed:
+  review links can't be made and "Get early access" on the landing page
+  says sign-ups aren't open. When sharing for review fails, the founder
+  (CC_FOUNDER_EMAIL) is told which part is missing. To see who asked for early access:
   `select email, joined_at from public.waitlist where invited_at is null order by joined_at;`
   and after inviting someone with `npm run accounts -- add <email>`:
   `update public.waitlist set invited_at = now() where email = '<email>';`
@@ -140,7 +141,7 @@ Environment variables (Production only):
 | `CC_EMAIL_FROM` | the sender on the domain verified in Resend, e.g. `Creative Companion <app@your-domain>` |
 | `CC_PUSH_PUBLIC_KEY`, `CC_PUSH_PRIVATE_KEY` | from `npx web-push generate-vapid-keys`, for notifications when a planned post is ready (optional: without them, only the email goes out; see docs/publishing.md) |
 | `CC_FOUNDER_EMAIL` | where testers' feedback and server error alerts go |
-| `CC_DEMO_KEY` | a long random string (`openssl rand -hex 32`) whose hash is set in the database (section 2). Client review links, plans, publishing and Insights use it to prove they are the server |
+| `CC_DEMO_KEY` | a long random string (`openssl rand -hex 32`) whose hash is set in the database (section 2). Client review links, plans, publishing, Insights and the landing page's early access use it to prove they are the server |
 | `STRIPE_SECRET_KEY` | a Stripe restricted key (`rk_...`) for plans and billing ([plans-and-billing.md](plans-and-billing.md)). Optional: without it plans still apply but can't be bought |
 | `STRIPE_WEBHOOK_SECRET` | the signing secret of the Stripe webhook (`whsec_...`) |
 | `CC_SOCIAL_KEY` | a long random string (`openssl rand -hex 32`) that seals connected social accounts' sign-ins. Never change it once people have connected ([publishing.md](publishing.md)) |

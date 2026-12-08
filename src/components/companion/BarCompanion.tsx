@@ -37,7 +37,16 @@ import { pendingCount, subscribeTips } from "@/lib/companion/tips";
  *
  * With reduced motion he is drawn once per change, still.
  */
-export function BarCompanion({ className = "h-9 w-9", hold = null }: { className?: string; hold?: "listen" | "think" | null }) {
+export function BarCompanion({
+  className = "h-9 w-9",
+  hold = null,
+  noMic = false,
+}: {
+  className?: string;
+  hold?: "listen" | "think" | null;
+  /** No microphone on your square: it isn't one here (the landing page's dock). */
+  noMic?: boolean;
+}) {
   const shown = useShownMode();
   const chosen = useCompanionMode();
   // Lively: your square waits in the nest while he flies (drawn by LivelyCompanion).
@@ -46,15 +55,28 @@ export function BarCompanion({ className = "h-9 w-9", hold = null }: { className
       <span
         aria-hidden
         data-companion-nest={shown === "lively" ? "" : undefined}
+        data-no-mic={noMic ? "" : undefined}
         // The box is still there (it's the microphone, and where he docks), but with no outline: Ryan wants it invisible.
         className={`block rounded-[11px] ${className}`}
       />
     );
   }
-  return <BarFace className={className} hold={hold} mode={shown} chosen={chosen} />;
+  return <BarFace className={className} hold={hold} mode={shown} chosen={chosen} noMic={noMic} />;
 }
 
-function BarFace({ className, hold, mode, chosen }: { className: string; hold: "listen" | "think" | null; mode: CompanionMode; chosen: CompanionMode }) {
+function BarFace({
+  className,
+  hold,
+  mode,
+  chosen,
+  noMic,
+}: {
+  className: string;
+  hold: "listen" | "think" | null;
+  mode: CompanionMode;
+  chosen: CompanionMode;
+  noMic: boolean;
+}) {
   const svg = useRef<SVGSVGElement>(null);
   const id = `cc${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const life = useRef({
@@ -121,7 +143,7 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
       }
       // Resting in its box (not acting, listening, thinking, closing or opening): the mic shows on your square.
       const resting = L.state === "rest" && L.closing == null && L.opening == null;
-      const svg = resting ? frame.svg + micGlyph(MIC_ON_MARK.x, MIC_ON_MARK.y, MIC_ON_MARK.size) : frame.svg;
+      const svg = resting && !noMic ? frame.svg + micGlyph(MIC_ON_MARK.x, MIC_ON_MARK.y, MIC_ON_MARK.size) : frame.svg;
       if (svg !== drawn) {
         drawn = svg;
         el.innerHTML = svg;
@@ -244,7 +266,7 @@ function BarFace({ className, hold, mode, chosen }: { className: string; hold: "
       document.removeEventListener("visibilitychange", onVisible);
       L.wake = () => {};
     };
-  }, [id]);
+  }, [id, noMic]);
 
   // The voice bar's own listening and thinking.
   useEffect(() => {

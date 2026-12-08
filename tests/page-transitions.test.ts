@@ -67,7 +67,7 @@ describe("page transitions", () => {
     }
   });
 
-  it("every screen is wrapped in PageMotion (except redirects)", () => {
+  it("every screen is wrapped in PageMotion (except redirects and the landing page)", () => {
     const app = join(__dirname, "../src/app");
     const pages: string[] = [];
     const walk = (dir: string) => {
@@ -81,7 +81,9 @@ describe("page transitions", () => {
     const missing = pages
       .filter((p) => !/PageMotion/.test(readFileSync(p, "utf8")))
       .filter((p) => !/redirect\(/.test(readFileSync(p, "utf8")))
-      .map((p) => p.slice(app.length));
+      .map((p) => p.slice(app.length))
+      // The landing page is a page of its own for visitors, not a screen of the app.
+      .filter((p) => p !== "/welcome/page.tsx");
     expect(missing).toEqual([]);
   });
 });

@@ -140,9 +140,15 @@ export default function Privacy() {
         <p>Your email address is used only to send you sign-in links.</p>
       </Section>
 
-      <Section title="The early-access list">
+      <Section title="The website and its early-access list">
         <p>
-          If you asked for early access, your email address is kept on the early-access list so you can be invited, and
+          The home page for visitors sets no cookies and uses no outside trackers. To see how many different people
+          visit and ask for early access each day, the server makes a code from your connection and the date. The code
+          changes every day and cannot be turned back into your IP address; only the daily totals are kept. Nothing is
+          counted when your browser sends Do Not Track or Global Privacy Control.
+        </p>
+        <p>
+          If you ask for early access, your email address is kept on the early-access list so you can be invited, and
           for nothing else. To be taken off it, reply to your invitation, or ask the person running the trial.
         </p>
       </Section>
