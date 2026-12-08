@@ -179,7 +179,8 @@ Do all of this in a **sandbox** first (Stripe dashboard, account menu,
    `https://<your domain>/privacy`.
 3. **A key for the app.** Developers, API keys, Create restricted key, with
    **Write** on: Customers, Checkout Sessions, Customer portal,
-   Subscriptions; **Read** on: Prices, Products. Nothing else. Put it in
+   Subscriptions; **Read** on: Prices, Products, Balance (Balance is for
+   the admin board's Revenue section). Nothing else. Put it in
    Vercel as `STRIPE_SECRET_KEY` (it starts `rk_test_`).
 4. **The webhook.** Developers, Webhooks, Add destination: endpoint
    `https://<your domain>/api/billing/webhook`, events
