@@ -372,6 +372,20 @@ the code differ from what the screen says. This table maps them.
   easy to test.
 - **"Server only"** means the file must never be imported by a browser
   component, usually because it reads a secret key.
+- **Nothing on screen changes in a blink.** Anything that appears, leaves,
+  or switches (a step, a panel, a question that a choice adds, a line of
+  text that a choice rewrites) gets a short, calm transition, and the old
+  content is fully gone before the new one shows. Reuse what is there: the
+  view-transition classes in `globals.css` (`cc-swipe-next`/`cc-swipe-back`
+  for steps and slides, `cc-pane` for a part that swaps, `cc-glide` for
+  what moves to make room, `cc-hop` for what would
+  otherwise slide across new content) with React's `<ViewTransition>`, or the small
+  classes `cc-rise`/`cc-sink`, `cc-appear`, `cc-pop-in`. Animate only
+  `transform` and `opacity` so it stays smooth on phones. Less motion and
+  the device's reduced motion turn it off: CSS does this by itself, and
+  script-driven motion checks `reduceMotion()` (`src/lib/access.ts`) and
+  then just makes the change. `src/components/SetupFlow.tsx` is a short
+  example of all of this.
 - `@/` in an import means `src/`.
 - Errors that are safe to show the person are thrown as `AppError`
   (`src/lib/errors.ts`). Anything else is logged and shown as a generic

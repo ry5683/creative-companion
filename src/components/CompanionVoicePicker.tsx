@@ -54,7 +54,8 @@ export function CompanionVoicePicker() {
         ]}
       />
       <div className="flex flex-wrap items-center gap-2">
-        <Seg label="Kind of voice" value={voice} onChange={pick} options={voicesOf(who).map((k) => [k, VOICES[k].label])} />
+        {/* Its voices change with Female or Male, so they fade in instead of swapping in a blink. */}
+        <Seg key={who} className="cc-appear-now" label="Kind of voice" value={voice} onChange={pick} options={voicesOf(who).map((k) => [k, VOICES[k].label])} />
         <button
           type="button"
           className={smallBtn}

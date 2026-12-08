@@ -117,7 +117,7 @@ export function ConnectEditingApp() {
   return (
     <div className="space-y-2.5" data-testid="connect-editing-app">
       {step === "code" && shown.step === "code" ? (
-        <div className="max-w-md space-y-2.5 rounded-[14px] border border-[var(--line)] bg-[var(--ground)] p-3.5">
+        <div className="cc-rise max-w-md space-y-2.5 rounded-[14px] border border-[var(--line)] bg-[var(--ground)] p-3.5">
           <div className="flex flex-wrap items-center gap-3">
             <span
               aria-label={`Your code: ${shown.code.split("").join(" ")}`}
@@ -143,7 +143,7 @@ export function ConnectEditingApp() {
           </p>
         </div>
       ) : shown.step === "connected" ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="cc-rise flex flex-wrap items-center gap-2">
           <p className="inline-flex items-center gap-2 text-sm font-medium text-stone-900" role="status">
             <i className="h-2 w-2 rounded-full bg-[var(--signal-ok)]" />
             {shown.app ? `${APP_NAMES[shown.app]} is connected.` : "Connected."} You can send shoots from it now.
@@ -163,7 +163,7 @@ export function ConnectEditingApp() {
         </div>
       )}
       {shown.step === "error" && (
-        <p role="alert" className="fs-13 text-red-700">
+        <p role="alert" className="cc-rise fs-13 text-red-700">
           {shown.message}
         </p>
       )}
