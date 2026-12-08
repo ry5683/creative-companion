@@ -13,6 +13,8 @@ import { SAMPLE_KEY, SAMPLE_MADE_EVENT, readingMs, sampleStep } from "@/lib/comp
 import { CompanionMark } from "./icons";
 import { playUploadDemo } from "./companion/uploadDemo";
 import { playPostDemo } from "./companion/postDemo";
+import { TipLegend } from "./companion/TipBody";
+import { RESET_KEY, playResetReveal, playSampleReset } from "./companion/resetDemo";
 import { canShareFiles, isTouchDevice } from "@/lib/shareToApp";
 import { dimPath } from "@/lib/companion/dim";
 import { isPublicPage } from "@/lib/publicPages";
@@ -254,29 +256,52 @@ function Tour() {
   }, [path, shown]);
 
   /** Deletes the sample shoot (leaving its page first, so the page doesn't break under you). */
-  const tidySample = useCallback(() => {
-    let left: string | null = null;
-    try {
-      left = localStorage.getItem(SAMPLE_KEY);
-    } catch {
-      // Private windows: the tour still knows its own sample.
-    }
-    const id = shoot.current ?? left;
-    shoot.current = null;
-    if (!id) return;
-    if (pathRef.current === `/projects/${id}`) router.push("/");
-    void api(`/api/projects/sample?id=${encodeURIComponent(id)}`, { method: "DELETE" })
-      .then(() => {
+  const tidySample = useCallback(
+    (done = false) => {
+      let left: string | null = null;
+      try {
+        left = localStorage.getItem(SAMPLE_KEY);
+      } catch {
+        // Private windows: the tour still knows its own sample.
+      }
+      const id = shoot.current ?? left;
+      shoot.current = null;
+      if (!id) return;
+      const forget = () => {
         try {
           if (localStorage.getItem(SAMPLE_KEY) === id) localStorage.removeItem(SAMPLE_KEY);
         } catch {
           // Nothing to tidy then.
         }
-      })
-      .catch(() => undefined);
-  }, [router]);
+      };
+      const remove = api(`/api/projects/sample?id=${encodeURIComponent(id)}`, { method: "DELETE" }).then(forget);
+      // On the sample's own page there's nothing to show going: back Home, and it goes quietly.
+      if (pathRef.current === `/projects/${id}`) {
+        router.push("/");
+        void remove.catch(() => undefined);
+        return;
+      }
+      // Anything on screen still showing the sample (Home's review button, Approved's rows)
+      // visibly breaks apart, and the page reloads fresh, so the sample is really gone from view.
+      const showing = [...document.querySelectorAll(`a[href="/projects/${id}"]`)].some(onScreen);
+      if (!done && !showing) {
+        void remove.catch(() => undefined);
+        return;
+      }
+      if (done) companionSay("Poof! Clearing the sample away…", 2200);
+      void Promise.all([remove.catch(() => undefined), playSampleReset(id, prefersReducedMotion())]).then(() => {
+        try {
+          sessionStorage.setItem(RESET_KEY, done ? "done" : "end");
+        } catch {
+          // The page still reloads fresh; he just won't say so.
+        }
+        location.replace(pathRef.current);
+      });
+    },
+    [router],
+  );
 
-  const finish = useCallback((said?: string) => {
+  const finish = useCallback((said?: string, done = false) => {
     run.current++;
     moving.current = false;
     expected.current = null;
@@ -284,7 +309,7 @@ function Tour() {
     markSeen();
     // New shoot puts back what the tour filled in, and the sample shoot goes.
     sampleStep({ step: "clear" });
-    tidySample();
+    tidySample(done);
     document.documentElement.removeAttribute("data-touring");
     dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: false }));
     setShowing(null);
@@ -412,7 +437,7 @@ function Tour() {
       const caption = button.dataset.caption ?? "";
       const reduced = prefersReducedMotion();
       if (postsFromPhone()) {
-        if (!reduced) await playPostDemo(button, { alive: () => run.current === mine, phone: true, caption });
+        if (!reduced) await playPostDemo(null, { alive: () => run.current === mine, phone: true, caption });
         return;
       }
       let qr = spot.querySelector<HTMLElement>("[data-post-qr] [data-qr]");
@@ -587,6 +612,26 @@ function Tour() {
 
   // First visit: start (after the welcome), but never on the public pages. Help starts it again any time.
   useEffect(() => {
+    // Back from the reset that cleared the sample: the cover shrinks away from the fresh page.
+    let reset: string | null = null;
+    try {
+      reset = sessionStorage.getItem(RESET_KEY);
+      sessionStorage.removeItem(RESET_KEY);
+    } catch {
+      // Nothing to reveal.
+    }
+    if (reset) {
+      const reveal = playResetReveal(prefersReducedMotion());
+      document.documentElement.removeAttribute("data-cc-reset");
+      void reveal.then(() =>
+        companionSay(
+          reset === "done"
+            ? "All clean! The sample's gone. Ready for a real one? Tap New shoot."
+            : "The sample's gone. Take the tour, in your account menu, plays the tour again any time.",
+          4200,
+        ),
+      );
+    }
     const replay = () => void start();
     window.addEventListener(WALKTHROUGH_EVENT, replay);
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -632,7 +677,7 @@ function Tour() {
             ...(showing.afterTap ? [] : [{ label: "Back", run: say("back") }]),
             { label: last ? "Done" : "Next", primary: true, run: say(last ? "done" : "next") },
           ];
-    const tip: Tip = { id: showing.id, title: spot.title, text: showing.text, at: spot.at, actions, only: true, stay: true };
+    const tip: Tip = { id: showing.id, title: spot.title, text: showing.text, legend: spot.legend, at: spot.at, actions, only: true, stay: true };
     return { tip, lead: index === 0 ? undefined : `Tour · ${index} of ${of}` };
   }, [showing]);
 
@@ -647,7 +692,7 @@ function Tour() {
       else if (move === "later") finish("Any time. Take the tour is in your account menu.");
       else {
         if (move === "done") companionReact("joy");
-        finish();
+        finish(undefined, move === "done");
       }
     };
     addEventListener(ANSWER_EVENT, onAnswer);
@@ -866,6 +911,7 @@ function SpotGuide({ who, tip, lead, quiet }: { who: string; tip: Tip; lead?: st
           {lead && <span className="cc-bubble-lead">{lead}</span>}
           <b className="cc-bubble-title">{tip.title}</b>
           {tip.text && <p className="cc-bubble-text">{tip.text}</p>}
+          <TipLegend legend={tip.legend} />
           {tip.actions.length > 0 && (
           <div className="cc-bubble-acts" data-tour="">
             {tip.actions.map((action) => (

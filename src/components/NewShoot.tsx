@@ -895,7 +895,7 @@ export function NewShoot() {
             </div>
           </div>
 
-          <div className="grid gap-1.5">
+          <div className="grid gap-1.5" data-guide="new-whose">
             <span id="ns-for" className="text-sm font-medium text-stone-800">
               Who&apos;s it for?
             </span>

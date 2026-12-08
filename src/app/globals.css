@@ -3768,283 +3768,720 @@ html[data-touring="semi"] .cc-spot {
   font-weight: 700;
 }
 
-/* The tour's posting demo (components/companion/postDemo.ts): a phone that scans the code and posts to Instagram. */
-.cc-post-demo {
+/* The tour's posting demo (components/companion/postDemo.ts): an iPhone in the middle of a darkened screen. */
+.cc-ip-stage {
   position: fixed;
   inset: 0;
-  z-index: 60;
-  pointer-events: none;
-}
-.cc-pd-ripple {
-  z-index: 62;
-  width: 38px;
-  height: 38px;
-  margin: -19px 0 0 -19px;
-}
-.cc-pd-device {
-  position: fixed;
-}
-.cc-pd-label {
-  margin: 0 0 8px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: var(--surface-color);
-  border: 1px solid var(--line);
-  box-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.35);
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.3;
-}
-.cc-pd-label-top {
-  position: fixed;
-  z-index: 61;
-  left: 12px;
-  right: 12px;
-  top: calc(12px + env(safe-area-inset-top));
-  text-align: center;
-}
-.cc-pd-phone {
-  padding: 7px;
-  border-radius: 32px;
-  background: #121212;
-  box-shadow: 0 24px 50px -16px rgb(0 0 0 / 0.5);
-}
-.cc-pd-screen {
-  position: relative;
-  height: 100%;
-  overflow: hidden;
-  border-radius: 25px;
-  background: #fff;
-  color: #191816;
-}
-.cc-pd-full {
-  position: fixed;
-  inset: 0;
-  height: auto;
-  border-radius: 0;
-  background: transparent;
-}
-.cc-pd-view {
-  position: absolute;
-  inset: 0;
+  z-index: 65;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 14px 12px;
-  background: #fff;
-  font-size: 12px;
-}
-.cc-pd-camera {
   align-items: center;
   justify-content: center;
-  background: #2b2b2b;
+  gap: 14px;
+  padding: 16px;
+  background: rgb(8 8 8 / 0.86);
+  backdrop-filter: blur(3px);
 }
-.cc-pd-finder {
-  position: relative;
-  width: 70%;
-  aspect-ratio: 1;
+.cc-ip-label {
+  max-width: 34rem;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--surface-color);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.6);
+}
+.cc-ip-skip {
+  position: absolute;
+  right: 16px;
+  top: calc(16px + env(safe-area-inset-top));
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.35);
+  background: transparent;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cc-ip-row {
+  display: flex;
+  align-items: center;
+  gap: 40px;
+}
+.cc-ip-desk {
   display: grid;
-  place-items: center;
+  justify-items: center;
+  gap: 8px;
+  width: 220px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--surface-color);
+  color: var(--ink);
+  text-align: center;
 }
-.cc-pd-code {
-  width: 80%;
+.cc-ip-desk-title {
+  margin: 0;
+  font-weight: 700;
+}
+.cc-ip-desk-text {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.cc-ip-code {
+  width: 160px;
+  padding: 4px;
+  border-radius: 10px;
   background: #fff;
-  border-radius: 6px;
 }
-.cc-pd-code svg {
+.cc-ip-code svg,
+.cc-ip-shot svg {
   display: block;
   width: 100%;
   height: auto;
 }
-.cc-pd-corner {
+.cc-ip-holder {
+  position: relative;
+  flex: none;
+}
+.cc-ip {
   position: absolute;
-  width: 22px;
-  height: 22px;
+  left: 0;
+  top: 0;
+  width: 290px;
+  height: 600px;
+  padding: 11px;
+  border-radius: 50px;
+  background: linear-gradient(145deg, #3a3a3c, #1c1c1e 40%, #2c2c2e);
+  box-shadow: inset 0 0 0 2px #4a4a4c, 0 30px 60px -20px rgb(0 0 0 / 0.8);
+  transform-origin: 0 0;
+}
+.cc-ip-btn {
+  position: absolute;
+  width: 3px;
+  border-radius: 2px;
+  background: #2c2c2e;
+}
+.cc-ip-btn-a { left: -3px; top: 110px; height: 30px; }
+.cc-ip-btn-b { left: -3px; top: 155px; height: 52px; }
+.cc-ip-btn-c { right: -3px; top: 170px; height: 76px; }
+.cc-ip-screen {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 40px;
+  background: #fff;
+  color: #111;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+}
+.cc-ip-status {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 6;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 46px;
+  padding: 4px 26px 0 34px;
+  font-weight: 600;
+  font-size: 14px;
+  color: #111;
+}
+.cc-ip-screen[data-dark] .cc-ip-status {
+  color: #fff;
+}
+.cc-ip-status-icons {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.cc-ip-island {
+  position: absolute;
+  z-index: 7;
+  left: 50%;
+  top: 11px;
+  width: 92px;
+  height: 27px;
+  margin-left: -46px;
+  border-radius: 20px;
+  background: #000;
+}
+.cc-ip-home {
+  position: absolute;
+  z-index: 7;
+  left: 50%;
+  bottom: 7px;
+  width: 110px;
+  height: 4px;
+  margin-left: -55px;
+  border-radius: 3px;
+  background: #111;
+}
+.cc-ip-screen[data-dark] .cc-ip-home {
+  background: #fff;
+}
+.cc-ip-finger {
+  position: absolute;
+  z-index: 9;
+  left: 0;
+  top: 0;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.55);
+  border: 2px solid rgb(0 0 0 / 0.25);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
+  opacity: 0;
+}
+.cc-ip-ripple {
+  position: absolute;
+  z-index: 8;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  border: 2px solid var(--comp);
+  animation: cc-tap-ripple 0.6s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+.cc-ip-view {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 50px 14px 20px;
+  background: #fff;
+}
+.cc-ip-blue {
+  color: #0095f6;
+}
+.cc-ip-on {
+  font-weight: 700;
+}
+/* Camera */
+.cc-ip-camera {
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: #000;
+  color: #fff;
+}
+.cc-ip-finder {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 200px;
+  height: 250px;
+  border-radius: 6px;
+  background: radial-gradient(circle at 50% 45%, #5a5a5a, #2a2a2a 70%);
+}
+.cc-ip-shot {
+  width: 120px;
+  padding: 3px;
+  border-radius: 6px;
+  background: #fff;
+}
+.cc-ip-corner {
+  position: absolute;
+  width: 26px;
+  height: 26px;
   border: 3px solid #ffd60a;
 }
-.cc-pd-tl { left: 0; top: 0; border-right: 0; border-bottom: 0; border-radius: 6px 0 0 0; }
-.cc-pd-tr { right: 0; top: 0; border-left: 0; border-bottom: 0; border-radius: 0 6px 0 0; }
-.cc-pd-bl { left: 0; bottom: 0; border-right: 0; border-top: 0; border-radius: 0 0 0 6px; }
-.cc-pd-br { right: 0; bottom: 0; border-left: 0; border-top: 0; border-radius: 0 0 6px 0; }
-.cc-pd-pill {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 22px;
-  display: grid;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: rgb(255 255 255 / 0.94);
-  color: #191816;
+.cc-ip-tl { left: 30px; top: 55px; border-right: 0; border-bottom: 0; border-radius: 6px 0 0 0; }
+.cc-ip-tr { right: 30px; top: 55px; border-left: 0; border-bottom: 0; border-radius: 0 6px 0 0; }
+.cc-ip-bl { left: 30px; bottom: 55px; border-right: 0; border-top: 0; border-radius: 0 0 0 6px; }
+.cc-ip-br { right: 30px; bottom: 55px; border-left: 0; border-top: 0; border-radius: 0 0 6px 0; }
+.cc-ip-modes {
+  display: flex;
+  gap: 16px;
   font-size: 11px;
+  letter-spacing: 0.06em;
+  color: rgb(255 255 255 / 0.7);
 }
-.cc-pd-pill span {
-  color: #6b6b6b;
+.cc-ip-modes .cc-ip-on {
+  color: #ffd60a;
 }
-.cc-pd-small {
-  margin: 0;
-  color: #6b6b6b;
+.cc-ip-shutter {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 4px #000, 0 0 0 7px #fff;
+}
+.cc-ip-pill {
+  position: absolute;
+  top: 300px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: #ffd60a;
+  color: #111;
   font-weight: 600;
+  font-size: 12px;
+  translate: -50% 0;
+  white-space: nowrap;
 }
-.cc-pd-photo {
+.cc-ip-pill i {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, #111 0 2px, transparent 2px 4px);
+}
+/* The post, on the phone */
+.cc-ip-kit {
+  gap: 8px;
+}
+.cc-ip-kit-title {
+  margin: 0;
+  font-weight: 700;
+  font-size: 17px;
+}
+.cc-ip-kit-photo {
   width: 100%;
   aspect-ratio: 4 / 5;
   object-fit: cover;
-  border-radius: 8px;
+  border-radius: 10px;
 }
-.cc-pd-photo-wide {
-  border-radius: 0;
-  margin: 0 -12px;
-  width: calc(100% + 24px);
+.cc-ip-dots {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
 }
-.cc-pd-caption {
+.cc-ip-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #c7c7c7;
+}
+.cc-ip-dots i.cc-ip-on {
+  background: #0095f6;
+}
+.cc-ip-kit-caption {
   margin: 0;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  color: #3a3a3a;
+  color: #444;
 }
-.cc-pd-button {
-  margin-top: auto;
+.cc-ip-kit-button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 36px;
-  border-radius: 10px;
-  background: #191816;
+  gap: 7px;
+  min-height: 42px;
+  border-radius: 12px;
+  background: #17a398;
   color: #fff;
-  font-weight: 600;
+  font-weight: 700;
 }
-.cc-pd-ig {
+.cc-ip-safari {
+  margin-top: auto;
+  display: grid;
+  place-items: center;
+  height: 34px;
+  border-radius: 12px;
+  background: #f0f0f2;
+  color: #333;
+  font-size: 12px;
+}
+.cc-ip-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 70px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: #111;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cc-ip-ig {
   display: inline-grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
   background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285aeb 90%);
 }
-.cc-pd-ig-small {
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
+.cc-ip-ig-small {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
 }
-.cc-pd-shade {
+/* Share sheet */
+.cc-ip-shade {
   position: absolute;
   inset: 0;
   background: rgb(0 0 0 / 0.35);
 }
-.cc-pd-sheet {
+.cc-ip-sheet {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 12px 10px calc(16px + env(safe-area-inset-bottom));
-  border-radius: 16px 16px 0 0;
-  background: #f2f2f4;
-  color: #191816;
+  padding: 16px 12px 26px;
+  border-radius: 20px 20px 0 0;
+  background: #f2f2f6;
 }
-.cc-pd-sheet-top {
+.cc-ip-sheet-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding-bottom: 10px;
+  gap: 12px;
+  padding-bottom: 12px;
   border-bottom: 1px solid #dcdce0;
-  font-size: 12px;
-  font-weight: 600;
 }
-.cc-pd-mini {
-  width: 34px;
-  height: 34px;
+.cc-ip-stack {
+  position: relative;
+  width: 40px;
+  height: 40px;
+}
+.cc-ip-stack-img {
+  position: absolute;
+  inset: 0;
+  width: 40px;
+  height: 40px;
   object-fit: cover;
-  border-radius: 6px;
+  border-radius: 7px;
+  border: 1.5px solid #fff;
 }
-.cc-pd-apps {
+.cc-ip-sheet-words {
+  display: grid;
+  font-size: 13px;
+}
+.cc-ip-sheet-words span {
+  color: #0a7aff;
+  font-size: 12px;
+}
+.cc-ip-apps {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-  padding-top: 12px;
+  gap: 4px;
+  padding: 14px 0;
 }
-.cc-pd-app {
+.cc-ip-app {
   display: grid;
   justify-items: center;
-  gap: 4px;
-  font-size: 10px;
+  gap: 5px;
+  font-size: 10.5px;
 }
-.cc-pd-tile {
-  width: 44px;
-  height: 44px;
+.cc-ip-tile {
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+}
+.cc-ip-actions {
+  display: grid;
   border-radius: 12px;
+  background: #fff;
 }
-.cc-pd-insta {
-  padding-top: 10px;
+.cc-ip-actions span {
+  padding: 10px 12px;
+  border-bottom: 1px solid #ececf0;
 }
-.cc-pd-full .cc-pd-view {
-  padding-top: calc(60px + env(safe-area-inset-top));
-  font-size: 14px;
+.cc-ip-actions span:last-child {
+  border-bottom: 0;
 }
-.cc-pd-insta-bar {
+.cc-ip-where {
+  background: #fff;
+}
+.cc-ip-where-title {
+  display: block;
+  margin-bottom: 10px;
+  text-align: center;
+}
+.cc-ip-where-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 6px;
+  border-top: 1px solid #efefef;
+  font-weight: 600;
+}
+.cc-ip-where-plain {
+  font-weight: 400;
+  color: #555;
+}
+/* Instagram */
+.cc-ip-edit {
+  gap: 12px;
+  background: #000;
+  color: #fff;
+}
+.cc-ip-edit-top,
+.cc-ip-new-top,
+.cc-ip-feed-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
+  min-height: 30px;
+  font-size: 15px;
 }
-.cc-pd-share {
-  color: #0095f6;
-  font-weight: 700;
+.cc-ip-edit-photo {
+  width: calc(100% + 28px);
+  margin: 0 -14px;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
 }
-.cc-pd-dots {
+.cc-ip-strip {
   display: flex;
-  justify-content: center;
   gap: 4px;
 }
-.cc-pd-dots i {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #c8c8c8;
+.cc-ip-strip img {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 4px;
+  opacity: 0.55;
 }
-.cc-pd-dots i.cc-pd-on {
-  background: #0095f6;
+.cc-ip-strip img.cc-ip-on {
+  opacity: 1;
+  outline: 2px solid #fff;
 }
-.cc-pd-write {
-  min-height: 46px;
-  padding: 8px;
-  border: 1px solid #e3e3e3;
-  border-radius: 8px;
-  color: #9a9a9a;
+.cc-ip-edit-tabs {
+  margin-top: auto;
+  display: flex;
+  justify-content: center;
+  gap: 40px;
+  color: rgb(255 255 255 / 0.6);
+}
+.cc-ip-edit-tabs .cc-ip-on {
+  color: #fff;
+}
+.cc-ip-new {
+  gap: 10px;
+}
+.cc-ip-new-thumbs {
+  display: flex;
+  gap: 5px;
+  overflow: hidden;
+}
+.cc-ip-new-thumbs img {
+  width: 84px;
+  height: 105px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.cc-ip-field {
+  min-height: 64px;
+  padding: 4px 0;
+  color: #8e8e8e;
   display: -webkit-box;
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.cc-pd-write[data-filled] {
-  color: #191816;
+.cc-ip-field[data-filled] {
+  color: #111;
 }
-.cc-pd-paste {
-  position: absolute;
-  padding: 5px 10px;
-  border-radius: 8px;
-  background: #191816;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 600;
+.cc-ip-row-item {
+  padding: 10px 0;
+  border-top: 1px solid #efefef;
 }
-.cc-pd-done {
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  font-weight: 600;
-}
-.cc-pd-check {
+.cc-ip-share {
+  margin-top: auto;
   display: grid;
   place-items: center;
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
-  background: #22a06b;
+  min-height: 42px;
+  border-radius: 10px;
+  background: #0095f6;
   color: #fff;
-  font-size: 26px;
+  font-weight: 700;
+}
+.cc-ip-paste {
+  position: absolute;
+  left: 22px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #1c1c1e;
+  color: #fff;
+  font-weight: 600;
+  font-size: 12px;
+}
+.cc-ip-feed {
+  gap: 8px;
+  padding-left: 0;
+  padding-right: 0;
+}
+.cc-ip-feed-top {
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 14px;
+}
+.cc-ip-posting {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 9px;
+  border-bottom: 1px solid #efefef;
+  font-weight: 600;
+}
+.cc-ip-posting img {
+  width: 30px;
+  height: 30px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.cc-ip-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: #0095f6;
+  transform-origin: 0 50%;
+}
+.cc-ip-post-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+}
+.cc-ip-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--you), var(--comp));
+}
+.cc-ip-post-photo {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+.cc-ip-icons {
+  display: flex;
+  gap: 12px;
+  padding: 0 14px;
+}
+.cc-ip-icons .cc-ip-save {
+  margin-left: auto;
+}
+.cc-ip-post-caption {
+  margin: 0;
+  padding: 0 14px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+@media (max-width: 760px) {
+  .cc-ip-row {
+    flex-direction: column;
+  }
+}
+
+/* The tour's goodbye to the sample shoot (components/companion/resetDemo.ts). */
+.cc-reset {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+}
+.cc-reset-bit {
+  position: fixed;
+  border-radius: 3px;
+}
+.cc-reset-cover {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--ground);
+}
+/* Before the fresh page's script runs, the cover is already up: no flash of the page under it. */
+html[data-cc-reset] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 69;
+  background: var(--ground);
+}
+.cc-reset-mark {
+  position: relative;
+  width: 64px;
+  height: 64px;
+}
+.cc-reset-mark i {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  animation: cc-reset-spin 1.2s cubic-bezier(0.3, 0.7, 0.2, 1) infinite alternate;
+}
+.cc-reset-mark i:nth-child(1) {
+  left: 0;
+  top: 0;
+  background: var(--you);
+}
+.cc-reset-mark i:nth-child(2) {
+  right: 0;
+  bottom: 0;
+  background: var(--comp);
+  animation-delay: 0.15s;
+}
+.cc-reset-mark i:nth-child(3) {
+  left: 18px;
+  top: 18px;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--ink);
+  animation-delay: 0.3s;
+}
+@keyframes cc-reset-spin {
+  from {
+    transform: rotate(0deg) scale(0.9);
+  }
+  to {
+    transform: rotate(90deg) scale(1.05);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-reset-mark i {
+    animation: none;
+  }
+}
+
+/* Buttons explained in his bubble (TipLegend): the button as it looks, then what it does. */
+.cc-bubble-legend {
+  display: grid;
+  gap: 7px;
+  margin: 8px 0 2px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.cc-bubble-legend li {
+  display: grid;
+  grid-template-columns: 5.6rem 1fr;
+  align-items: start;
+  gap: 8px;
+}
+.cc-bubble-legend .cc-bubble-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding-top: 3px;
+  padding-bottom: 3px;
+  pointer-events: none;
+  text-align: center;
+}
+/* Drawn like the main button, without being one (the tour's way forward is the only [data-primary] in his bubble). */
+.cc-bubble-legend .cc-bubble-btn[data-look="primary"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface-color);
 }

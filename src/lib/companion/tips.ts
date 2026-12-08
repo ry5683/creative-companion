@@ -31,6 +31,11 @@ export type Tip = {
   /** One more line, if it helps. */
   text?: string;
   /**
+   * Buttons explained (the tour, on what his suggestion buttons do): each
+   * drawn the way the button looks, with what it does beside it.
+   */
+  legend?: { label: string; means: string; primary?: boolean }[];
+  /**
    * The spot it's about: the spotlight sits on it and he hovers beside it.
    * CSS selectors, best first, joined with " || " (the exact words, then
    * the draft they're in); the first one on the page wins.
