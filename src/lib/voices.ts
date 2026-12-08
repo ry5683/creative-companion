@@ -1,6 +1,6 @@
 /**
- * The voices the companion can speak in (Settings > Accessibility, and the
- * setup's accessibility step). Shared by the server and the browser, so it
+ * The voices the companion can speak in (Settings > Companion, and the
+ * setup's "Now me" step). Shared by the server and the browser, so it
  * holds no browser or server code.
  *
  * Three groups: 10 female, 10 male, and 8 playful character voices for
@@ -75,24 +75,24 @@ function v(group: VoiceGroup, label: string, note: string, elevenLabs: string, b
 export const VOICES = {
   // The voice he has always had (Janet is what ElevenLabs moved the old one, Rachel, to).
   "her-warm": v("her", "Warm", "Calm and reassuring", "eLDc7xhWxG2FElT3kUTj", HER),
-  "her-bright": v("her", "Bright", "Upbeat and natural", "g7LVvkPWALzPxOQbF6OE", ["Allison", "Zoe", "Ava", ...HER]),
+  "her-bright": v("her", "Bright", "Upbeat and natural", "g7LVvkPWALzPxOQbF6OE", HER),
   "her-british": v("her", "British", "Storyteller", "22N9cF8z0o7y23njdyaY", HER_UK, { accent: "gb" }),
-  "her-soft": v("her", "Soft", "Gentle and warm", "OZ0L6eISlOejga3XjDFt", ["Samantha", "Susan", ...HER]),
-  "her-friendly": v("her", "Friendly", "Casual, like a neighbor", "QtY3JBOUKEB5xzrRfOKc", ["Allison", "Ava", ...HER]),
-  "her-crisp": v("her", "Crisp", "Clear narrator", "WQP7cQUF5aAS6Axh5yaa", ["Ava", "Jenny", ...HER]),
-  "her-lively": v("her", "Lively", "Modern and upbeat", "dvbL7qkNGZY1IqPGZAjM", ["Zoe", "Aria", ...HER]),
-  "her-polished": v("her", "Polished", "Newsreader", "BFd5oBc2DDna33pSi4Gf", ["Susan", "Michelle", ...HER]),
-  "her-elegant": v("her", "Elegant", "Refined British", "KKqCgJEpQqvlGXepFfmn", ["Kate", "Serena", ...HER_UK], { accent: "gb" }),
+  "her-soft": v("her", "Soft", "Gentle and warm", "OZ0L6eISlOejga3XjDFt", HER),
+  "her-friendly": v("her", "Friendly", "Casual, like a neighbor", "QtY3JBOUKEB5xzrRfOKc", HER),
+  "her-crisp": v("her", "Crisp", "Clear narrator", "WQP7cQUF5aAS6Axh5yaa", HER),
+  "her-lively": v("her", "Lively", "Modern and upbeat", "dvbL7qkNGZY1IqPGZAjM", HER),
+  "her-polished": v("her", "Polished", "Newsreader", "BFd5oBc2DDna33pSi4Gf", HER),
+  "her-elegant": v("her", "Elegant", "Refined British", "KKqCgJEpQqvlGXepFfmn", HER_UK, { accent: "gb" }),
   "her-aussie": v("her", "Australian", "Relaxed and kind", "L4bD71zGAYHMT7a6MLwc", HER_AU, { accent: "au" }),
 
   "him-warm": v("him", "Warm", "Grounded storyteller", "gOupLcAkjEnguROwi4oS", HIM),
   "him-deep": v("him", "Deep", "Late-night storyteller", "8dEUmyPMdDdK91vboYih", HIM_DEEP),
   "him-british": v("him", "British", "Crisp baritone", "6WwXjDDEMyNmFG95zycZ", HIM_UK, { accent: "gb" }),
-  "him-friendly": v("him", "Friendly", "Natural and helpful", "l7kNoIfnJKPg7779LI2t", ["Evan", "Nathan", ...HIM]),
-  "him-steady": v("him", "Steady", "Trusted guide", "AaOhDHYJ1XLZk74lXhdE", ["Alex", "Andrew", ...HIM]),
-  "him-bright": v("him", "Bright", "Clear and upbeat", "ktkP7Nsj67dw2zcplQYt", ["Andrew", "Christopher", ...HIM]),
-  "him-cool": v("him", "Cool", "Effortless and easy", "7QN34D2r3hCNwbOYIeK0", ["Guy", "Davis", ...HIM]),
-  "him-anchor": v("him", "Anchor", "Articulate newsreader", "fnYMz3F5gMEDGMWcH1ex", ["Christopher", "Mark", ...HIM]),
+  "him-friendly": v("him", "Friendly", "Natural and helpful", "l7kNoIfnJKPg7779LI2t", HIM),
+  "him-steady": v("him", "Steady", "Trusted guide", "AaOhDHYJ1XLZk74lXhdE", HIM),
+  "him-bright": v("him", "Bright", "Clear and upbeat", "ktkP7Nsj67dw2zcplQYt", HIM),
+  "him-cool": v("him", "Cool", "Effortless and easy", "7QN34D2r3hCNwbOYIeK0", HIM),
+  "him-anchor": v("him", "Anchor", "Articulate newsreader", "fnYMz3F5gMEDGMWcH1ex", HIM),
   "him-seasoned": v("him", "Seasoned", "Older, a mentor", "FrS6cKLB1wg4WYgPa9GW", HIM_DEEP),
   "him-aussie": v("him", "Australian", "Dry and calm", "jSuBIjxMKhqIfb0wCK1F", HIM_AU, { accent: "au" }),
 
@@ -152,10 +152,20 @@ export interface BrowserVoice {
   lang: string;
 }
 
+/** Where a voice sits in its group: 0 for the first. */
+function placeOf(choice: CompanionVoice): number {
+  return voicesOf(VOICES[choice].group).indexOf(choice);
+}
+
 /**
  * The best built-in browser voice for a choice, and whether it really is
  * the right kind. When it isn't (the browser has no male voice, say), the
  * caller shifts the pitch so the choice still makes a difference.
+ *
+ * A device has only a few voices of each kind, so ten choices share them:
+ * each choice takes a different one of the fitting voices in turn (by its
+ * place in the group), and browserPitch nudges each a little, so every
+ * card sounds different from the one next to it even without ElevenLabs.
  */
 export function pickBrowserVoice<V extends BrowserVoice>(voices: V[], choice: CompanionVoice): { voice: V | null; matched: boolean } {
   const info: VoiceInfo = VOICES[choice];
@@ -164,10 +174,11 @@ export function pickBrowserVoice<V extends BrowserVoice>(voices: V[], choice: Co
   const pools = [english.filter((v) => accent.test(v.lang)), english];
   const other = info.sounds === "her" ? [...HIM, ...HIM_UK, ...HIM_AU] : [...HER, ...HER_UK, ...HER_AU];
   for (const pool of pools) {
+    const fits: V[] = [];
     for (const name of info.browserNames) {
-      const hit = pool.find((v) => named(v, name));
-      if (hit) return { voice: hit, matched: true };
+      for (const hit of pool.filter((v) => named(v, name))) if (!fits.includes(hit)) fits.push(hit);
     }
+    if (fits.length) return { voice: fits[placeOf(choice) % fits.length], matched: true };
   }
   // Nothing known: any English voice that isn't a known voice of the other kind.
   const unknown = english.find((v) => !other.some((n) => named(v, n)));
@@ -180,6 +191,9 @@ function named(voice: BrowserVoice, word: string): boolean {
   return new RegExp(`(^|[^a-z])${escaped}([^a-z]|$)`, "i").test(voice.name);
 }
 
+/** Pitch nudges for the first, second, third... voice of a group. The first stays as it is. */
+const NUDGES = [0, 0.08, -0.08, 0.16, -0.14, 0.04, -0.04, 0.12, -0.11, 0.2];
+
 /**
  * The pitch to use with a browser voice (browsers take 0 to 2, 1 as usual):
  * lower or higher when no voice of the right kind was found, and pushed
@@ -189,7 +203,9 @@ export function browserPitch(choice: CompanionVoice, matched: boolean): number {
   const info: VoiceInfo = VOICES[choice];
   const base = matched ? 1 : info.sounds === "him" ? 0.75 : 1.15;
   // Browser pitch changes sound much milder than playing audio faster, so the tone counts for more here.
-  const pitch = base * (1 + (info.tone - 1) * 2.5);
+  // A small nudge by place in the group, so voices that share a browser voice still differ.
+  const nudge = NUDGES[placeOf(choice) % NUDGES.length];
+  const pitch = base * (1 + (info.tone - 1) * 2.5) + nudge;
   return Math.round(Math.min(2, Math.max(0.1, pitch)) * 100) / 100;
 }
 
