@@ -3,7 +3,7 @@ import { creatorOf } from "./creators";
 import { badRequest } from "./errors";
 import { getLearning, updateLearning } from "./learning";
 import { getProject, updateProject } from "./store";
-import type { CreatorLearning, DraftKind, Preference, Project, SaidSample, ToneId, ToneState } from "./types";
+import type { CreatorLearning, DraftKind, Preference, Project, SaidSample, TalkNotes, ToneId, ToneState } from "./types";
 
 /**
  * Tones the companion offers, and how he learns which ones are you.
@@ -380,13 +380,20 @@ export function rulesIn(text: string): string[] {
 }
 
 /** "Teach me": what you said or typed is kept as a sample of how you sound, and any rule in it settles at once. */
-export async function teachVoice(creatorId: string, textIn: unknown, howIn: unknown): Promise<{ said: SaidSample; rules: Preference[] }> {
+export async function teachVoice(
+  creatorId: string,
+  textIn: unknown,
+  howIn: unknown,
+  questionIn?: unknown,
+): Promise<{ said: SaidSample; rules: Preference[] }> {
   const text = typeof textIn === "string" ? textIn.trim().slice(0, MAX_SAID_CHARS) : "";
   if (!text) throw badRequest("Say or type something first.");
   const how = howIn === "said" ? "said" : "typed";
+  // The question it answers (Talk to me's questions), so the AI knows what was asked.
+  const question = typeof questionIn === "string" ? questionIn.trim().slice(0, 200) : "";
   return updateLearning(creatorId, (learning) => {
     const at = new Date().toISOString();
-    const said: SaidSample = { id: randomUUID(), text, at, how };
+    const said: SaidSample = { id: randomUUID(), text, at, how, ...(question ? { question } : {}) };
     learning.said = [...(learning.said ?? []), said].slice(-MAX_SAID);
     const rules: Preference[] = [];
     for (const rule of rulesIn(text)) {
@@ -427,7 +434,7 @@ export async function forgetSaid(creatorId: string, id: string): Promise<void> {
   });
 }
 
-export async function voiceState(creatorId: string): Promise<{ tones: ToneView[]; said: SaidSample[] }> {
+export async function voiceState(creatorId: string): Promise<{ tones: ToneView[]; said: SaidSample[]; talk: TalkNotes | null }> {
   const learning = await getLearning(creatorId);
-  return { tones: toneViews(learning), said: [...(learning.said ?? [])].reverse() };
+  return { tones: toneViews(learning), said: [...(learning.said ?? [])].reverse(), talk: learning.talk ?? null };
 }
