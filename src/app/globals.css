@@ -765,6 +765,21 @@ h2 {
 ::view-transition-new(.nav-back) {
   --cc-slide: -24px;
 }
+/*
+ * A new screen waits, invisible, until it has its data (PageMotion), then
+ * fades and rises into place. translate ends at none, never 0, so the page
+ * doesn't become the frame for things pinned to the window inside it.
+ */
+.cc-page {
+  transition:
+    opacity var(--vt-in) var(--ease-arrive),
+    translate var(--vt-in) var(--ease-arrive);
+}
+.cc-page[data-waiting] {
+  opacity: 0;
+  translate: 0 10px;
+  transition: none;
+}
 ::view-transition-old(.page-fade) {
   animation: var(--vt-out) var(--ease-leave) both cc-vt-out;
 }

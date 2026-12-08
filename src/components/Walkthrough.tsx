@@ -93,7 +93,8 @@ function findSpot(spots: TourSpot[]): { spot: TourSpot; el: Element | null } | n
   for (const spot of spots) {
     if (!spot.at) return { spot, el: null };
     // The first one that's showing: the same control can be in the top bar on a computer and the bottom bar on a phone.
-    const el = [...document.querySelectorAll(spot.at)].find((e) => e.getBoundingClientRect().height > 0);
+    // A screen that's still arriving (invisible until its data is in, see PageMotion) doesn't count yet.
+    const el = [...document.querySelectorAll(spot.at)].find((e) => e.getBoundingClientRect().height > 0 && !e.closest(".cc-page[data-waiting]"));
     if (el) return { spot, el };
   }
   return null;

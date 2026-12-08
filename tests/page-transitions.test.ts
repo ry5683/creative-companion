@@ -53,6 +53,20 @@ describe("page transitions", () => {
     expect(vt).toMatch(/className="cc-voice-dock /);
   });
 
+  it("a new screen waits, invisible, until it settles, then fades in", () => {
+    expect(rule(".cc-page[data-waiting]")).toMatch(/opacity:\s*0/);
+    const motion = readFileSync(join(__dirname, "../src/components/PageMotion.tsx"), "utf8");
+    expect(motion).toMatch(/whenPageSettles/);
+    // The first screen of a visit (painted by the server) is never hidden.
+    expect(motion).toMatch(/typeof window !== "undefined" && shownOnce/);
+  });
+
+  it("screens with an id in the address count going to another of the same kind as a new screen", () => {
+    for (const page of ["projects/[id]", "results/[metric]", "results/post/[id]"]) {
+      expect(readFileSync(join(__dirname, `../src/app/${page}/page.tsx`), "utf8")).toMatch(/<SameKindPageMotion>/);
+    }
+  });
+
   it("every screen is wrapped in PageMotion (except redirects)", () => {
     const app = join(__dirname, "../src/app");
     const pages: string[] = [];

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { MetricView } from "@/components/MetricView";
-import { PageMotion } from "@/components/PageMotion";
+import { PageMotion, SameKindPageMotion } from "@/components/PageMotion";
 
 /** One number's own page: what it means, how it's going, where it's strongest and what helps. */
 export default function MetricPage() {
@@ -8,7 +8,9 @@ export default function MetricPage() {
     <PageMotion>
       <main className="cc-main">
         <Suspense fallback={<p className="cc-sub">Loading…</p>}>
-          <MetricView />
+          <SameKindPageMotion>
+            <MetricView />
+          </SameKindPageMotion>
         </Suspense>
       </main>
     </PageMotion>
