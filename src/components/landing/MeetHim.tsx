@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { companionPet, companionReact, companionSay } from "@/lib/companion/store";
 import { closeTips } from "@/lib/companion/tips";
 import { setCompanionExpression } from "@/lib/companion/mood";
@@ -19,10 +19,26 @@ const MIXES = ["cinema", "golden-hour", "blue-hour", "polaroid", "matcha", "lila
 /** What a mix changes: the two personal colors and what reads on them (as look.ts paints them). */
 const PROPS = ["--you", "--on-you", "--comp", "--comp-strong", "--on-peri"];
 
+const subscribeNothing = () => () => {};
+let ownAtArrival: boolean | null = null;
+/** Whether the page arrived in colors other than Cinema's (read once, before any mix is tried). */
+function hasOwnColors(): boolean {
+  if (ownAtArrival === null) {
+    const comp = getComputedStyle(document.documentElement).getPropertyValue("--comp").trim().toLowerCase();
+    const cinema = PRESET_MIXES.find((t) => t.id === "cinema")?.comp;
+    ownAtArrival = !!comp && !!cinema && comp !== cinema;
+  }
+  return ownAtArrival;
+}
+
 export function MeetHim() {
   const mixes = MIXES.map((id) => PRESET_MIXES.find((t) => t.id === id)).filter((t): t is ColorMix => !!t);
-  const [mix, setMix] = useState("cinema");
-  /** The page's own values before any mix, put back when you pick Cinema or leave. */
+  /** The mix picked here; null until one is. */
+  const [picked, setMix] = useState<string | null>(null);
+  // Cinema is everyone's colors to begin with, unless this browser has its own (someone who signed in here): then none is picked yet.
+  const ownColors = useSyncExternalStore(subscribeNothing, hasOwnColors, () => false);
+  const mix = picked ?? (ownColors ? null : "cinema");
+  /** The page's own values before any mix (maybe the visitor's own colors), put back when you leave. */
   const before = useRef<Record<string, string> | null>(null);
 
   const restore = () => {
@@ -42,20 +58,18 @@ export function MeetHim() {
     if (!theme) return;
     closeTips();
     setMix(id);
+    // Every mix, Cinema too, paints its own pair (never the visitor's saved colors). Leaving the page puts those back.
     const st = document.documentElement.style;
-    if (id === "cinema") restore();
-    else {
-      before.current ??= Object.fromEntries(PROPS.map((p) => [p, st.getPropertyValue(p)]));
-      const dark = document.documentElement.classList.contains("dark");
-      const strong = dark ? strongOn(theme.comp, "#121210", "#ffffff") : strongOn(theme.comp, "#ffffff", "#000000");
-      st.setProperty("--you", theme.you);
-      st.setProperty("--on-you", onColor(theme.you));
-      st.setProperty("--comp", theme.comp);
-      st.setProperty("--comp-strong", strong);
-      st.setProperty("--on-peri", onColor(strong));
-    }
+    before.current ??= Object.fromEntries(PROPS.map((p) => [p, st.getPropertyValue(p)]));
+    const dark = document.documentElement.classList.contains("dark");
+    const strong = dark ? strongOn(theme.comp, "#121210", "#ffffff") : strongOn(theme.comp, "#ffffff", "#000000");
+    st.setProperty("--you", theme.you);
+    st.setProperty("--on-you", onColor(theme.you));
+    st.setProperty("--comp", theme.comp);
+    st.setProperty("--comp-strong", strong);
+    st.setProperty("--on-peri", onColor(strong));
     companionReact("joy");
-    companionSay(id === "cinema" ? "Back to my usual colors." : `${theme.name}. I like it.`, 2200);
+    companionSay(id === "cinema" ? "Cinema. My usual colors." : `${theme.name}. I like it.`, 2200);
   };
 
   const plays: { label: string; run: () => void }[] = [
