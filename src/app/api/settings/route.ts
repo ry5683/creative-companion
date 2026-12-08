@@ -3,7 +3,7 @@ import { cloudTranscriptionAllowed, testingToolsEnabled } from "@/lib/features";
 import { AppError } from "@/lib/errors";
 import { handle, readJson } from "@/lib/http";
 import { currentPlanId, needsPlan } from "@/lib/billing/plan";
-import { PLANS } from "@/lib/plans";
+import { PAID_PLATFORMS, PLANS } from "@/lib/plans";
 import { getSettings, updateSettings } from "@/lib/settings";
 import { isHosted } from "@/lib/storage";
 import { cloudReady, transcriptionProviderName, whisperReady } from "@/lib/transcription/provider";
@@ -28,7 +28,10 @@ async function reply(): Promise<Response> {
   const settings = await getSettings();
   // Someone back on Free after the trial keeps their first platforms.
   const cap = await platformCap();
-  if (cap !== null) settings.platforms = settings.platforms.slice(0, cap);
+  if (cap !== null) {
+    const free = settings.platforms.filter((p) => !PAID_PLATFORMS.includes(p));
+    settings.platforms = (free.length ? free : ["instagram" as const]).slice(0, cap);
+  }
   return Response.json({
     settings,
     platformLimit: cap,
@@ -55,6 +58,9 @@ export const PATCH = handle(async (request: Request) => {
   const cap = await platformCap();
   if (cap !== null && Array.isArray(patch.platforms) && patch.platforms.length > cap) {
     throw needsPlan("creator", `Free previews ${cap} platforms at a time. Every platform comes with Creator.`);
+  }
+  if (cap !== null && Array.isArray(patch.platforms) && patch.platforms.some((p) => PAID_PLATFORMS.includes(p))) {
+    throw needsPlan("creator", "Pinterest and Google Business Profile come with Creator.");
   }
   await updateSettings(patch);
   return reply();

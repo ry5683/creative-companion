@@ -1,3 +1,4 @@
+import { PIN_TITLE_LIMIT, type Platform } from "./platforms";
 import type { LightroomPhoto, LightroomSession, Project } from "./types";
 
 /**
@@ -191,8 +192,32 @@ FORMAT
 "basis" lists the labels of the details, notes and photos each paragraph draws on.`;
 }
 
-/** The request for the social post, written from the story. */
-export function buildCarouselPrompt(project: Project, narrative: string): string {
+/**
+ * Words for the places a social post also goes that need their own shape:
+ * a Pinterest pin (found by searching) and a Google Business Profile update
+ * (seen by people nearby looking for a photographer).
+ */
+function extraPlacesTask(places: readonly Platform[]): { task: string; format: string } {
+  const task: string[] = [];
+  const format: string[] = [];
+  if (places.includes("pinterest")) {
+    task.push(
+      `- "pinterest": a Pinterest pin, which people find by searching. "title": at most ${PIN_TITLE_LIMIT} characters, the kind of shoot and the place (when given) in plain search words. "description": 150 to 450 characters, plain and specific, for someone planning their own; no hashtags.`,
+    );
+    format.push(`"pinterest":{"title":"...","description":"..."}`);
+  }
+  if (places.includes("google")) {
+    task.push(
+      `- "google": an update for the photographer's Google Business Profile, seen on Google Search and Maps by people nearby looking for a photographer: 2 to 4 plain sentences, at most 1000 characters, saying what the shoot was and where (when given). No hashtags, no emoji, no prices or phone numbers.`,
+    );
+    format.push(`"google":"..."`);
+  }
+  return { task: task.length ? `\n${task.join("\n")}` : "", format: format.length ? `,${format.join(",")}` : "" };
+}
+
+/** The request for the social post, written from the story. `places` adds Pinterest and Google words when they are among the places it goes. */
+export function buildCarouselPrompt(project: Project, narrative: string, places: readonly Platform[] = []): string {
+  const extra = extraPlacesTask(places);
   return `${buildContext(project)}
 
 APPROVED NARRATIVE (approved by the photographer)
@@ -202,10 +227,10 @@ TASK
 Propose an Instagram carousel for this shoot.
 - "concept": one or two sentences on the idea that ties the slides together.
 - "slides": one entry per chosen photo, in posting order, using between ${Math.min(5, project.photos.length)} and ${Math.min(8, project.photos.length)} of the photos listed above so the carousel covers the whole shoot. "photo" is the photo's label. "caption" is at most 20 words about that slide.
-- "postCaption": the caption for the whole post, 40 to 120 words. Do not walk through the slides one by one; the slides already do that.
+- "postCaption": the caption for the whole post, 40 to 120 words. Do not walk through the slides one by one; the slides already do that.${extra.task}
 
 FORMAT
-{"concept":"...","slides":[{"photo":"P1","caption":"..."}],"postCaption":"..."}`;
+{"concept":"...","slides":[{"photo":"P1","caption":"..."}],"postCaption":"..."${extra.format}}`;
 }
 
 /** The request for the TikTok script, written from the story. */

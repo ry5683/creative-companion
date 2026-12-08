@@ -26,6 +26,9 @@ describe("platform marks", () => {
       linkedin: ["#0A66C2", "currentColor"],
       tiktok: ["currentColor"],
       bluesky: ["#1185FE"],
+      pinterest: ["#E60023", "currentColor"],
+      // Our own shopfront drawing, not Google's mark.
+      google: ["currentColor"],
     };
     for (const b of brands) expect(allowed[b], b).toContain(BRAND_RULES[b].color);
   });

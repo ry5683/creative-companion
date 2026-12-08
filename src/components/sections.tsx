@@ -21,6 +21,7 @@ import { BlogIcon, CheckIcon, CopyIcon, EditIcon, LearnIcon, PartsIcon, PhotoSta
 import { Collapsible, CompanionLine, Disclosure, Menu } from "./brand";
 import { CopyForWebsite } from "./DraftPreviews";
 import { SeoPack } from "./SeoPack";
+import { PlaceExtras } from "./PlaceExtras";
 import { SitePreview } from "./site/SitePreview";
 import { TikTokPreview, type TikTokJump } from "./TikTokPreview";
 import { beatStarts, CAMERA_NAMES, coverPhotoOf, isCamera, splitOldCover, isRole, ROLE_NAMES } from "@/lib/beats";
@@ -1402,6 +1403,7 @@ function CarouselFields({
             author={actions.creatorName ?? "You"}
             onPlatform={onPlatform}
             look={{ aspect: FRAME_CSS[frame], focus: (id) => focusOf(draft, id) }}
+            extras={{ pinTitle: draft.pin?.title, pinLink: draft.pin?.link, button: draft.local?.button, buttonLink: draft.local?.link }}
           />
         </div>
         <CopyCaption text={postWords(platform)} label={`Copy the ${PLATFORM_RULES[platform].name} caption`} />
@@ -1484,6 +1486,20 @@ function CarouselFields({
           Your vendor credits go at the end{platform === "x" || platform === "bluesky" ? ` when they fit ${PLATFORM_RULES[platform].name}` : ""}: {credited}
         </Hint>
       )}
+      <PlaceExtras
+        platform={platform}
+        draft={draft}
+        onPin={(pin) =>
+          change({ pin }, (c) => {
+            c.pin = pin;
+          })
+        }
+        onLocal={(local) =>
+          change({ local }, (c) => {
+            c.local = local;
+          })
+        }
+      />
       {own !== undefined ? (
         <div className="grid gap-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">

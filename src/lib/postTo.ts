@@ -80,6 +80,10 @@ export function inAppSteps({ app, as }: Destination): string {
       return "Pick Instagram, then Feed. Tap Next, hold the caption box and Paste, then Share.";
     case "tiktok":
       return "Pick TikTok. Add your sound, tap Next, hold the description and Paste, then Post.";
+    case "pinterest":
+      return "Pick Pinterest. Choose the board, hold the description and Paste, add the title and link, then Publish.";
+    case "google":
+      return "The photo is saved to your phone. On your Business Profile, tap Add update, add the photo, hold the text box and Paste, then Post.";
     default:
       return `Pick ${name}. Hold the text box and Paste, then Post.`;
   }
@@ -94,6 +98,9 @@ const STORES: Record<ShareTarget, { appStore: string; play: string }> = {
   linkedin: { appStore: "id288429040", play: "com.linkedin.android" },
   bluesky: { appStore: "id6444370199", play: "xyz.blueskyweb.app" },
   tiktok: { appStore: "id835599320", play: "com.zhiliaoapp.musically" },
+  pinterest: { appStore: "id429047995", play: "com.pinterest" },
+  // Google Business Profile has no app of its own any more: updates are posted from Google Maps.
+  google: { appStore: "id585027354", play: "com.google.android.apps.maps" },
 };
 
 export type PhoneKind = "iphone" | "android" | "other";

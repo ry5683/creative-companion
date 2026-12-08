@@ -26,6 +26,8 @@ export const CONNECT_KIND: Record<Platform, ConnectKind> = {
   threads: "oauth",
   linkedin: "oauth",
   bluesky: "app-password",
+  pinterest: "oauth",
+  google: "oauth",
 };
 
 /** What the app can do with a connected account on each platform. */
@@ -65,6 +67,14 @@ export const CAN: Record<Platform, PlatformAbilities> = {
     messages: false,
     results: false,
     note: "LinkedIn lets apps post for you, but keeps comments and results for its approved partners.",
+  },
+  pinterest: { publish: true, comments: false, messages: false, results: false, note: "Pins go to a board you pick. Needs a Pinterest business account (free)." },
+  google: {
+    publish: true,
+    comments: false,
+    messages: false,
+    results: false,
+    note: "Posts an update to your Google Business Profile, shown on Google Search and Maps.",
   },
 };
 
@@ -152,6 +162,8 @@ export const API_MAX_PHOTOS: Record<Platform, number> = {
   linkedin: 9,
   x: 4,
   bluesky: 4,
+  pinterest: 5,
+  google: 1,
 };
 
 /** Keeps known platforms, in order, without repeats. */
@@ -176,6 +188,8 @@ export const UPLOAD_LINKS: Record<Channel, string | null> = {
   threads: "https://www.threads.com/",
   linkedin: "https://www.linkedin.com/feed/",
   bluesky: "https://bsky.app/",
+  pinterest: "https://www.pinterest.com/pin-creation-tool/",
+  google: "https://business.google.com/",
   tiktok: "https://www.tiktok.com/upload",
   blog: null,
 };
@@ -207,7 +221,7 @@ export function textProblem(platform: Platform, text: string, photos: number): s
   const length = [...text.trim()].length;
   const rules = PLATFORM_RULES[platform];
   if (length === 0 && photos === 0) return "There's nothing to post yet.";
-  if (platform === "instagram" && photos === 0) return "Instagram needs at least one photo.";
+  if ((platform === "instagram" || platform === "pinterest") && photos === 0) return `${rules.name} needs at least one photo.`;
   if (length > rules.limit) return `${rules.name} takes ${rules.limit.toLocaleString("en-US")} characters; this has ${length.toLocaleString("en-US")}.`;
   return null;
 }

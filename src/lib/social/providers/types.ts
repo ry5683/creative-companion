@@ -38,6 +38,12 @@ export interface OutgoingPost {
   photos: { url: string; alt?: string }[];
   /** Instagram usernames invited as collaborators (at most three). Other platforms ignore it. */
   collaborators?: string[];
+  /** Pinterest: the pin's title. */
+  title?: string;
+  /** Pinterest: where a tap on the pin goes. Google: where its button goes. */
+  link?: string;
+  /** Google Business Profile: the update's button (lib/platforms.ts GOOGLE_BUTTONS). */
+  button?: string;
 }
 
 export interface Published {

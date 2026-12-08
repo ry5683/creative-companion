@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readCaptions, readFocus, readFrame } from "./postFrame";
+import { readCaptions, readFocus, readFrame, readLocal, readPin } from "./postFrame";
 import { readBeatExtras, splitOldCover } from "./beats";
 import { AppError, badRequest } from "./errors";
 import { getProvider, type AIImage, type AIProvider } from "./ai/provider";
@@ -29,6 +29,10 @@ import { cleanSeen } from "./seen";
 import { readCredits } from "./credits";
 import { readSeo } from "./seo";
 import { rememberVendors } from "./vendors";
+import { getSettings } from "./settings";
+import { PAID_PLATFORMS, PLANS } from "./plans";
+import { PIN_TITLE_LIMIT, PLATFORM_RULES, type Platform } from "./platforms";
+import { currentPlanId } from "./billing/plan";
 import { getProject, readPhoto, updateProject } from "./store";
 import type {
   BlogContent,
@@ -264,13 +268,14 @@ export async function requestDraft(
   kind: DraftKind,
   provider: AIProvider,
   style = "",
+  places: readonly Platform[] = [],
 ): Promise<string> {
   const narrative = project.narrative?.text ?? "";
   const base =
     kind === "narrative"
       ? buildNarrativePrompt(project)
       : kind === "carousel"
-        ? buildCarouselPrompt(project, narrative)
+        ? buildCarouselPrompt(project, narrative, places)
         : kind === "reel"
           ? buildReelPrompt(project, narrative)
           : buildBlogPrompt(project, narrative);
@@ -333,7 +338,8 @@ export async function generateDraft(
   const provider = options.provider ?? (await getProvider());
   const narrative = project.narrative?.text ?? "";
   const { style, voiceSection, preferences } = await writingStyle(project, kind, options.voice);
-  const raw = await requestDraft(project, kind, provider, await withResults(style, project, kind));
+  const places = kind === "carousel" ? await extraPlaces() : [];
+  const raw = await requestDraft(project, kind, provider, await withResults(style, project, kind), places);
 
   const meta = {
     approved: false,
@@ -356,6 +362,8 @@ export async function generateDraft(
       const content = parseCarousel(project, raw);
       // A rewrite keeps how the photos are framed: that is the photographer's choice, not the words.
       const kept = current.carousel;
+      const extra = parseExtraPlaces(raw);
+      const captions = { ...(extra.pinterest ? { pinterest: extra.pinterest.description } : {}), ...(extra.google ? { google: extra.google } : {}) };
       current.carousel = {
         ...meta,
         ...structuredClone(content),
@@ -363,6 +371,10 @@ export async function generateDraft(
         narrativeSnapshot: narrative,
         ...(kept?.frame ? { frame: kept.frame } : {}),
         ...(kept?.focus ? { focus: kept.focus } : {}),
+        ...(Object.keys(captions).length ? { captions } : {}),
+        // Where a pin and the Google button lead is the photographer's choice: a rewrite keeps it.
+        ...(extra.pinterest || kept?.pin ? { pin: { title: extra.pinterest?.title ?? kept?.pin?.title ?? "", link: kept?.pin?.link ?? "" } } : {}),
+        ...(kept?.local ? { local: kept.local } : {}),
       };
     } else if (kind === "reel") {
       const content = parseReel(project, raw);
@@ -372,6 +384,35 @@ export async function generateDraft(
       current.blog = { ...meta, ...content, generated: { ...content }, narrativeSnapshot: narrative };
     }
   });
+}
+
+/** Pinterest and Google, when they're among the places the person posts and their plan has them. */
+async function extraPlaces(): Promise<Platform[]> {
+  const chosen = (await getSettings()).platforms.filter((p) => PAID_PLATFORMS.includes(p));
+  if (chosen.length === 0) return [];
+  try {
+    return PLANS[await currentPlanId()].platforms === null ? chosen : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The pin and Google update the AI wrote alongside the social post, when asked for them. */
+export function parseExtraPlaces(raw: string): { pinterest?: { title: string; description: string }; google?: string } {
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseJson(raw);
+  } catch {
+    return {};
+  }
+  const pin = (parsed.pinterest ?? {}) as Record<string, unknown>;
+  const title = text(pin.title, PIN_TITLE_LIMIT).replace(/\s+/g, " ").trim();
+  const description = text(pin.description, PLATFORM_RULES.pinterest.limit).trim();
+  const google = text(parsed.google, PLATFORM_RULES.google.limit).trim();
+  return {
+    ...(title || description ? { pinterest: { title, description } } : {}),
+    ...(google ? { google } : {}),
+  };
 }
 
 export interface ProjectPatch {
@@ -570,7 +611,7 @@ async function applyPatchOnly(projectId: string, patch: ProjectPatch): Promise<P
       const draft = project.carousel;
       if (!draft) throw badRequest("Generate the carousel first.");
       const change = asRecord(patch.carousel);
-      const shape = () => JSON.stringify([draft.concept, draft.slides, draft.postCaption, draft.frame, draft.focus, draft.captions]);
+      const shape = () => JSON.stringify([draft.concept, draft.slides, draft.postCaption, draft.frame, draft.focus, draft.captions, draft.pin, draft.local]);
       const before = shape();
       if (change.frame !== undefined) {
         // An unknown frame is ignored; portrait is the default, so it isn't stored.
@@ -587,6 +628,16 @@ async function applyPatchOnly(projectId: string, patch: ProjectPatch): Promise<P
         const captions = readCaptions(change.captions);
         if (Object.keys(captions).length) draft.captions = captions;
         else delete draft.captions;
+      }
+      if (change.pin !== undefined) {
+        const pin = readPin(change.pin);
+        if (pin) draft.pin = pin;
+        else delete draft.pin;
+      }
+      if (change.local !== undefined) {
+        const local = readLocal(change.local);
+        if (local) draft.local = local;
+        else delete draft.local;
       }
       if (change.concept !== undefined) draft.concept = text(change.concept, 1000);
       if (change.postCaption !== undefined) draft.postCaption = text(change.postCaption, 4000);

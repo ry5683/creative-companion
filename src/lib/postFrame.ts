@@ -4,7 +4,8 @@
  * desk (which edits and previews it) and the phone (which crops the photos
  * before handing them to the app), so all three agree.
  */
-import { PLATFORMS, PLATFORM_RULES, type Platform } from "./platforms";
+import { GOOGLE_BUTTONS, PIN_TITLE_LIMIT, PLATFORMS, PLATFORM_RULES, type GoogleButton, type Platform } from "./platforms";
+import { cleanWebsite } from "./credits";
 import { POST_FRAMES, type CarouselDraft, type PhotoFocus, type PostFrame } from "./types";
 
 /** Width over height for each frame. */
@@ -57,6 +58,24 @@ export function readCaptions(value: unknown): Partial<Record<Platform, string>> 
     if (typeof text === "string" && text.trim()) out[platform] = text.slice(0, 4000);
   }
   return out;
+}
+
+/** Reads a pin's title and link; null when neither is there. The link must be a web address. */
+export function readPin(value: unknown): { title: string; link: string } | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const v = value as Record<string, unknown>;
+  const title = typeof v.title === "string" ? v.title.replace(/\s+/g, " ").trim().slice(0, PIN_TITLE_LIMIT) : "";
+  const link = cleanWebsite(v.link);
+  return title || link ? { title, link } : null;
+}
+
+/** Reads a Google update's button and where it goes; null when there's no known button. */
+export function readLocal(value: unknown): { button: GoogleButton; link: string } | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const v = value as Record<string, unknown>;
+  const button = GOOGLE_BUTTONS.find((b) => b === v.button);
+  if (!button) return null;
+  return { button, link: button === "CALL" ? "" : cleanWebsite(v.link) };
 }
 
 /** The words that go to a platform: its own caption when written, otherwise the main one. */
