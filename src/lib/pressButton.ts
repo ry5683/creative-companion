@@ -40,10 +40,10 @@ export function pressButton(spoken: string, root: ParentNode = document, match: 
     if (!label) continue;
     const have = words(label);
     if (have.length === 0) continue;
-    const joined = have.join(" ");
-    const said = want.join(" ");
+    // Whole words only: "approve Jordan's posts" must not press "App".
+    const starts = (long: string[], short: string[]) => short.every((w, i) => long[i] === w);
     const overlap = want.filter((w) => have.includes(w)).length;
-    const score = joined === said ? 3 : joined.startsWith(said) || said.startsWith(joined) ? 2 : overlap / Math.max(want.length, have.length);
+    const score = have.join(" ") === want.join(" ") ? 3 : starts(have, want) || starts(want, have) ? 2 : overlap / Math.max(want.length, have.length);
     if (!best || score > best.score) best = { el, label, score };
   }
   // "whole": the button's name as said, or the start of it ("Photos and notes" for "Photos and notes · 12 photos").

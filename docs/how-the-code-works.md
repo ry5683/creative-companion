@@ -176,6 +176,15 @@ menu to open the full board, with "Done today" and Undo. Undo is a function
 kept in memory, so it lasts until the page reloads; give `addTask` an `undo`
 for any new step that can be reversed.
 
+He also does whole jobs across your shoots, not just the page you're on. The
+act route lists your shoots and which posts each has (`describeShoots` in
+`plan.ts`), so a plan can hold `write`, `approve` and `week` steps on a shoot
+by id. `run.ts` (`onShoot`) carries them out through the app's own API, so the
+same plan limits and checks apply: it writes the story first if there isn't
+one, never rewrites a post that's already written unless you said "rewrite"
+or "again" (that spends credits), never writes over your edits, approves only
+when you said "approve" (with Undo), and a new week plan can be undone too.
+
 ## What happens when a photographer makes a post
 
 Following one shoot through the code is the quickest way to learn it.

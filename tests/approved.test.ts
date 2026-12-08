@@ -35,6 +35,8 @@ describe("approved posts", () => {
     await updateProject(older.id, (p) => {
       p.blog = blog(true);
     });
+    // Newest first goes by time: make sure the second post lands on a later millisecond.
+    await new Promise((r) => setTimeout(r, 5));
     const newer = await createProject("Newer");
     await updateProject(newer.id, (p) => {
       p.carousel = carousel(true);
