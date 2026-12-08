@@ -7,7 +7,7 @@ import { setCompanionExpression } from "@/lib/companion/mood";
 import { describeMicrophoneError, pickRecordingType } from "@/lib/recording";
 import { ALWAYS_ON_ENABLED, parseWakeWord } from "@/lib/wakeWord";
 import { CloseIcon, KeyboardIcon, SendIcon, UndoIcon } from "./icons";
-import { CalendarTab } from "./NavTabs";
+import { SettingsTab } from "./NavTabs";
 import { BarCompanion } from "./companion/BarCompanion";
 import { spokenLine, stopTalking, talk } from "@/lib/talk";
 import { useTalkBack } from "@/lib/talkBack";
@@ -943,7 +943,7 @@ export function VoiceBar({
           </button>
         )}
         {/*
-          The phone's right side mirrors its left: Type and Calendar, each one
+          The phone's right side mirrors its left: Type and Settings, each one
           slot as wide as Home and Approved, so your square sits dead center.
           (Always on used to sit here; it's hidden until it's ready.)
         */}
@@ -953,7 +953,7 @@ export function VoiceBar({
             <span className="cc-tab-name">Type</span>
           </button>
         )}
-        {!open && !talking && <CalendarTab />}
+        {!open && !talking && <SettingsTab />}
         {open && !wide && typing && !listening && !busy && (
           <button type="button" onClick={stopTyping} aria-label="Close typing" title="Close" className="cc-bar-btn">
             <CloseIcon className="h-5 w-5" />

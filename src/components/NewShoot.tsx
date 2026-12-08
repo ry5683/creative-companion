@@ -167,6 +167,7 @@ export function NewShoot() {
   const addRef = useRef<(files: File[]) => Promise<void>>(async () => undefined);
   const photosRef = useRef(photos);
   const addingSample = useRef(false);
+  const writingSample = useRef(false);
   useEffect(() => {
     photosRef.current = photos;
   });
@@ -180,6 +181,13 @@ export function NewShoot() {
         setSample(false);
         addingSample.current = false;
         setOver(false);
+        // Back from the sample's page: the page may come back as it was left, mid "Opening your sample shoot".
+        if (writingSample.current) {
+          writingSample.current = false;
+          setBusy(false);
+          setProgress(null);
+          setError(null);
+        }
         if (!made.current) {
           photosRef.current.forEach((p) => URL.revokeObjectURL(p.url));
           setPhotos([]);
@@ -231,6 +239,7 @@ export function NewShoot() {
 
   /** The tour's sample: made on the server with its posts already written, then opened. */
   async function writeSample() {
+    writingSample.current = true;
     setBusy(true);
     setError(null);
     companionHold("new-shoot:write", "think");
