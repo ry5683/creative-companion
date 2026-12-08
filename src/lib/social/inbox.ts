@@ -76,7 +76,7 @@ export const CHECK_EVERY_MS = 2 * 60_000;
 /** Only things written in the last two weeks are fetched. */
 export const LOOK_BACK_DAYS = 14;
 /** Longest reply that can be sent. Every platform takes at least this many characters (Bluesky's 300). */
-export const MAX_REPLY_CHARS: Record<Platform, number> = { instagram: 2200, facebook: 8000, threads: 500, bluesky: 300, x: 280, linkedin: 1250 };
+export const MAX_REPLY_CHARS: Record<Platform, number> = { instagram: 2200, facebook: 8000, threads: 500, bluesky: 300, x: 280, linkedin: 1250, pinterest: 500, google: 1500 };
 
 export function isCategory(value: unknown): value is ReplyCategory {
   return typeof value === "string" && (CATEGORY_ORDER as string[]).includes(value);

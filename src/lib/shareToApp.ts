@@ -65,7 +65,8 @@ export function handOffPost({
   text: string;
 }): { copied: Promise<boolean>; done: Promise<HandOff> } {
   const copied = text.trim() ? copyNow(text) : Promise.resolve(true);
-  const sheet = files.length > 0 && isTouchDevice() && typeof navigator.canShare === "function" && navigator.canShare({ files });
+  // Google Business Profile updates are posted on Google's own page, never from a shared photo.
+  const sheet = target !== "google" && files.length > 0 && isTouchDevice() && typeof navigator.canShare === "function" && navigator.canShare({ files });
   if (sheet) {
     const done = navigator.share({ files }).then(
       (): HandOff => "shared",

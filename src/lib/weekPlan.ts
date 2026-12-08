@@ -14,7 +14,7 @@
 import { PLATFORM_RULES, type Platform } from "./platforms";
 import type { Project, WeekChannel, WeekPlan, WeekPost } from "./types";
 
-export const WEEK_CHANNELS: WeekChannel[] = ["instagram", "tiktok", "blog", "facebook", "linkedin", "threads", "x", "bluesky"];
+export const WEEK_CHANNELS: WeekChannel[] = ["instagram", "tiktok", "blog", "facebook", "linkedin", "threads", "x", "bluesky", "pinterest", "google"];
 
 export const CHANNEL_NAMES: Record<WeekChannel, string> = {
   ...Object.fromEntries(Object.entries(PLATFORM_RULES).map(([id, rules]) => [id, rules.name])),
@@ -23,7 +23,7 @@ export const CHANNEL_NAMES: Record<WeekChannel, string> = {
 } as Record<WeekChannel, string>;
 
 /** How many posts each channel gets in a week, before the cap. */
-const PER_WEEK: Record<WeekChannel, number> = { instagram: 3, tiktok: 2, blog: 1, facebook: 2, linkedin: 1, threads: 2, x: 2, bluesky: 2 };
+const PER_WEEK: Record<WeekChannel, number> = { instagram: 3, tiktok: 2, blog: 1, facebook: 2, linkedin: 1, threads: 2, x: 2, bluesky: 2, pinterest: 2, google: 1 };
 
 /** A week holds at most this many posts, and a day at most three. */
 export const MAX_WEEK_POSTS = 12;
@@ -44,6 +44,8 @@ const TIMES: Record<WeekChannel, string[]> = {
   threads: ["10:00", "20:00"],
   x: ["09:00", "12:00"],
   bluesky: ["10:00", "17:00"],
+  pinterest: ["20:00", "14:00"],
+  google: ["09:00"],
 };
 
 /** Which days of the week each channel prefers for its posts, by how many it has. */

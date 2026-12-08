@@ -1,3 +1,4 @@
+import type { Platform } from "./platforms";
 import type { OutputKind } from "./types";
 import { DIRECT_POSTING } from "./social/directPosting";
 import { SHOW_ANALYTICS } from "./showAnalytics";
@@ -100,7 +101,7 @@ export const PLANS: Record<PlanId, Plan> = {
     features: new Set(CREATOR_FEATURES),
     highlights: [
       "30 shoots a month",
-      "All six platforms, plus blog posts and TikTok scripts",
+      "Every platform, Pinterest and Google Business Profile included, plus blog posts and TikTok scripts",
       "Teach me in full, with memory that keeps everything",
       "Send shoots straight from Lightroom and Resolve",
       "Blog previews matched to your own site and fonts",
@@ -136,6 +137,12 @@ export const PLANS: Record<PlanId, Plan> = {
     ],
   },
 };
+
+/**
+ * Places a post can go that come with Creator: Free previews the social
+ * platforms (two at a time), and these only on a paid plan.
+ */
+export const PAID_PLATFORMS: readonly Platform[] = ["pinterest", "google"];
 
 /** New accounts try Studio for this many days, with no card. */
 export const TRIAL_DAYS = 14;

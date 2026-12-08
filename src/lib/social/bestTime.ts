@@ -14,6 +14,8 @@ export const USUAL_HOURS: Record<Platform, number[]> = {
   linkedin: [8, 12],
   x: [9, 12, 17],
   bluesky: [10, 17],
+  pinterest: [20, 14],
+  google: [9, 12],
 };
 
 /** Never suggest a time sooner than this, so there's a moment to change your mind. */

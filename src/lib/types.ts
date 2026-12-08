@@ -1,4 +1,5 @@
 import type { Credit } from "./credits";
+import type { GoogleButton, Platform } from "./platforms";
 
 /**
  * Where a piece of context came from: typed by hand, or spoken and
@@ -241,7 +242,11 @@ export interface CarouselDraft extends DraftMeta, CarouselContent {
   /** Where each photo is cropped, by photo id (so reordering and rewrites keep it). Missing means centered. */
   focus?: Record<string, PhotoFocus>;
   /** The photographer's own caption for a platform, where the main one doesn't fit or suit it. */
-  captions?: Partial<Record<"instagram" | "facebook" | "x" | "threads" | "linkedin" | "bluesky", string>>;
+  captions?: Partial<Record<Platform, string>>;
+  /** Pinterest: the pin's title, and where a tap on it goes (lib/platforms.ts). */
+  pin?: { title: string; link: string };
+  /** Google Business Profile: the update's button, and where it goes. */
+  local?: { button: GoogleButton; link: string };
   /** The narrative text this was generated from, to detect staleness. */
   narrativeSnapshot: string;
 }
@@ -375,7 +380,7 @@ export interface Project {
 }
 
 /** Where a week-plan post goes: a social platform, TikTok, or the photographer's blog. */
-export type WeekChannel = "instagram" | "facebook" | "x" | "threads" | "linkedin" | "bluesky" | "tiktok" | "blog";
+export type WeekChannel = Platform | "tiktok" | "blog";
 
 /** One post in a week plan. */
 export interface WeekPost {

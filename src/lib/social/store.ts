@@ -58,6 +58,11 @@ export interface PostFeatures {
    * measure like the rest; kept here so the calendar needs no new column.
    */
   collaborators?: string[];
+  /** Pinterest: the pin's title and where it leads. Google: where the button leads. Kept here for the same reason. */
+  title?: string;
+  link?: string;
+  /** Google Business Profile: the update's button (lib/platforms.ts GOOGLE_BUTTONS). */
+  button?: string;
 }
 
 export interface PostRecord {

@@ -2,7 +2,7 @@
 
 Studio's "Publish for you" connects a person's social accounts once, then
 posts approved posts at the time they pick (the **Calendar**, `/calendar`).
-The code for all six platforms is in `src/lib/social/`. What's left is
+The code for every platform (the six social ones, Pinterest and Google Business Profile) is in `src/lib/social/`. What's left is
 **registering the app with each platform**, which only the founder can do,
 because each platform wants a company behind the app, a privacy policy and,
 for some, a review of how the app uses their API.
@@ -81,7 +81,9 @@ In the Supabase SQL editor, run
 testers and public site migrations), then
 `supabase/migrations/20261211000000_post_results.sql` (learning from
 results), then `supabase/migrations/20261213000000_approve_to_post.sql`
-(posts that ask first, posts by hand, notifications).
+(posts that ask first, posts by hand, notifications), then
+`supabase/migrations/20261218000000_pinterest_google.sql` (Pinterest and
+Google Business Profile).
 
 ## 3. The every-minute job
 
@@ -247,6 +249,55 @@ credits run out, X refuses posts and the Calendar shows why.
 Nothing to set up. Each person makes an app password in Bluesky (Settings,
 Privacy and security, App passwords) and pastes it in Settings, Connected
 accounts. The password is used once to start a session and never stored.
+
+### Pinterest
+
+Pins are written with the social post once the person adds Pinterest to the
+places they post (Creator and up). To post them for people:
+
+1. [developers.pinterest.com](https://developers.pinterest.com), sign in
+   with a **Pinterest business account** (free; convert yours in its
+   settings), **My apps**, **Connect app**. Fill in the app's name, the
+   website `https://creative-companion.app` and the privacy policy.
+2. Pinterest reviews the request (usually a few days) and grants **Trial
+   access**. In the app, **Redirect URIs**: add the redirect URI above
+   (`.../api/social/callback/pinterest`).
+3. Copy the **App id** and **App secret key**. Vercel: `PINTEREST_APP_ID`
+   and `PINTEREST_APP_SECRET`.
+4. With Trial access, pins the app makes are only visible to the person who
+   made them. For everyone to see them, ask for **Standard access** (**My
+   apps**, **Upgrade**) with a short screen recording of connecting
+   Pinterest and pinning from the app.
+
+Pins go to the person's first board, or a new "My work" board when they
+have none.
+
+### Google Business Profile
+
+Google updates (shown on Search and Maps) are written with the social post
+once the person adds Google Business to the places they post (Creator and
+up). To post them for people:
+
+1. [console.cloud.google.com](https://console.cloud.google.com): make a
+   project, then **APIs and services**, **Library**, and enable **My
+   Business Account Management API**, **My Business Business Information
+   API** and **Google My Business API**.
+2. **OAuth consent screen**: External, the app's name, support email,
+   `https://creative-companion.app` and the privacy policy; add the scope
+   `https://www.googleapis.com/auth/business.manage`. Publishing the
+   consent screen with this scope needs Google's verification.
+3. **Credentials**, **Create credentials**, **OAuth client ID**, Web
+   application, with the redirect URI above
+   (`.../api/social/callback/google`). Vercel: `GOOGLE_BUSINESS_CLIENT_ID`
+   and `GOOGLE_BUSINESS_CLIENT_SECRET`.
+4. **Ask Google for API access**: the Business Profile APIs start with a
+   quota of zero. Fill in Google's
+   [access request form](https://developers.google.com/my-business/content/prereqs#request-access)
+   from a Google account that has managed a verified Business Profile for
+   60 days or more, with the project number. Until it's approved, Google
+   refuses every call.
+
+The update goes to the first business location the Google account manages.
 
 ## After setting names in Vercel
 

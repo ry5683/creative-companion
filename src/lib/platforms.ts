@@ -6,7 +6,7 @@
  * screen size.
  */
 
-export const PLATFORMS = ["instagram", "facebook", "x", "threads", "linkedin", "bluesky"] as const;
+export const PLATFORMS = ["instagram", "facebook", "x", "threads", "linkedin", "bluesky", "pinterest", "google"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
 export interface PlatformRules {
@@ -29,6 +29,26 @@ export const PLATFORM_RULES: Record<Platform, PlatformRules> = {
   threads: { name: "Threads", limit: 500, fold: null, more: "", maxPhotos: 20 },
   linkedin: { name: "LinkedIn", limit: 3000, fold: { chars: 210, lines: 3 }, more: "more", maxPhotos: 20 },
   bluesky: { name: "Bluesky", limit: 300, fold: null, more: "", maxPhotos: 4 },
+  // A pin: one photo (or up to 5 as a carousel pin), a title, a description of up to 500 characters and a link.
+  pinterest: { name: "Pinterest", limit: 500, fold: { chars: 60, lines: 2 }, more: "more", maxPhotos: 5 },
+  // A Google Business Profile update: one photo, up to 1,500 characters and a button. Shows on Google Search and Maps.
+  google: { name: "Google Business", limit: 1500, fold: { chars: 180, lines: 4 }, more: "More", maxPhotos: 1 },
+};
+
+/**
+ * Pinterest and Google Business Profile posts carry more than words and
+ * photos: a pin has a title and a link (where a tap on it goes), and a
+ * Google update has a button ("Book", "Learn more") and where it goes.
+ */
+export const PIN_TITLE_LIMIT = 100;
+
+export const GOOGLE_BUTTONS = ["BOOK", "LEARN_MORE", "SIGN_UP", "CALL"] as const;
+export type GoogleButton = (typeof GOOGLE_BUTTONS)[number];
+export const GOOGLE_BUTTON_WORDS: Record<GoogleButton, string> = {
+  BOOK: "Book",
+  LEARN_MORE: "Learn more",
+  SIGN_UP: "Sign up",
+  CALL: "Call now",
 };
 
 export const DEFAULT_PLATFORMS: Platform[] = ["instagram"];
@@ -88,7 +108,9 @@ export function platformWarnings(platform: Platform, caption: string, photoCount
  * - LinkedIn: up to 20 photos, or one video (15 minutes), never both.
  * - Bluesky: up to 4 photos, or one video (10 minutes since August 2026), never both.
  * - TikTok: one video (10 minutes when uploaded), or a photo post of up to
- *   35 photos, never both. (A TikTok video can still be edited together
+ *   35 photos, never both.
+ * - Pinterest: one video pin (15 minutes), or a pin of up to 5 photos.
+ * - Google Business Profile: one photo, or one video of up to 30 seconds. (A TikTok video can still be edited together
  *   from photos and clips: that's one video.)
  */
 export interface MediaRules {
@@ -108,6 +130,8 @@ export const MEDIA_RULES: Record<Platform | "tiktok", MediaRules> = {
   linkedin: { mixes: false, maxVideos: 1, videoSeconds: { alone: 15 * 60, together: 15 * 60 } },
   bluesky: { mixes: false, maxVideos: 1, videoSeconds: { alone: 10 * 60, together: 10 * 60 } },
   tiktok: { mixes: false, maxVideos: 1, videoSeconds: { alone: 10 * 60, together: 10 * 60 } },
+  pinterest: { mixes: false, maxVideos: 1, videoSeconds: { alone: 15 * 60, together: 15 * 60 } },
+  google: { mixes: false, maxVideos: 1, videoSeconds: { alone: 30, together: 30 } },
 };
 
 /** One photo or video in a post, as far as the platforms care. */

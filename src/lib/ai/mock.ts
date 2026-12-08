@@ -172,6 +172,9 @@ export class MockProvider implements AIProvider {
           caption: photo.description.trim() || "A frame I chose from this day.",
         })),
         postCaption: narrative.split(/\n+/)[0] ?? "",
+        // Asked for only when the person posts to Pinterest or Google Business Profile.
+        ...(request.user.includes('"pinterest":{') ? { pinterest: { title: `Placeholder pin: ${project.name}`, description: narrative.split(/\n+/)[0] ?? "" } } : {}),
+        ...(request.user.includes('"google":"') ? { google: `Placeholder update: ${narrative.split(/\n+/)[0] ?? project.name}` } : {}),
       });
     }
 

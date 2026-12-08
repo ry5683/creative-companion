@@ -77,7 +77,7 @@ in [plans-and-billing.md](plans-and-billing.md).
 
 ## Publish for you
 
-Studio can connect Instagram, Facebook, Threads, LinkedIn, X and Bluesky
+Studio can connect Instagram, Facebook, Threads, LinkedIn, X, Bluesky, Pinterest and Google Business Profile
 (Settings, Connected accounts) and post approved posts at a picked time.
 Everything is in `src/lib/social/`: `accounts.ts` says what each platform
 allows, `providers/` holds one file per platform's API, `seal.ts` encrypts
@@ -182,6 +182,12 @@ caption in their voice, fix what's off, and say whether it sounds like them.
    are transcribed by `src/lib/voice.ts` through a provider in
    `src/lib/transcription/`. `src/lib/suggestDetails.ts` offers facts found
    in the notes ("Venue: Rosewood Barn") as one-tap confirmed details.
+   When the person posts to **Pinterest** or **Google Business Profile**
+   (Creator; `PAID_PLATFORMS` in `lib/plans.ts`), the social post's request
+   also asks for a pin (title and description) and a Google update; their
+   words go in the post's per-platform captions, and the pin's title and
+   link and the Google button in `pin` and `local` (`PlaceExtras.tsx`).
+
    **Vendor credits** (Creator) sit under the details (`CreditsSection.tsx`):
    who planned, did the flowers, hosted. `src/lib/credits.ts` adds them to
    the end of every post (@usernames on Instagram and Threads, names

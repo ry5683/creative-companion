@@ -24,6 +24,8 @@ const CHANNEL_HINTS: Record<WeekSlot["channel"], string> = {
   threads: "Threads post: casual, a sentence or three.",
   linkedin: "LinkedIn post: the working side of the shoot, for planners, venues and businesses. No slang.",
   bluesky: "Bluesky post: one or two short sentences.",
+  pinterest: "Pinterest pin description: what the photo shows and who it's for, with the kind of shoot and place as plain search words. People find pins by searching, so no hashtags and no chatty opener.",
+  google: "Google Business Profile update: two or three plain sentences for someone searching for a photographer nearby: what the shoot was and where. No hashtags.",
   tiktok: "TikTok caption for the written TikTok, or a second cut of it. Short; the video does the work.",
   blog: "A short line to share the blog post (its title is given above), to go with the link.",
 };

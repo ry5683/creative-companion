@@ -2,8 +2,10 @@ import type { Platform } from "../accounts";
 import { CAN, PLATFORM_NAMES } from "../accounts";
 import { bluesky } from "./bluesky";
 import { facebook } from "./facebook";
+import { google } from "./google";
 import { instagram } from "./instagram";
 import { linkedin } from "./linkedin";
+import { pinterest } from "./pinterest";
 import { threads } from "./threads";
 import type { Incoming } from "../inbox";
 import type { SocialProvider } from "./types";
@@ -16,7 +18,7 @@ import { x } from "./x";
  * any platform accounts.
  */
 
-const REAL: Record<Platform, SocialProvider> = { instagram, facebook, threads, linkedin, x, bluesky };
+const REAL: Record<Platform, SocialProvider> = { instagram, facebook, threads, linkedin, x, bluesky, pinterest, google };
 
 export const isMockSocial = () => process.env.CC_SOCIAL === "mock";
 

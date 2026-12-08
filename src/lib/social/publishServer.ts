@@ -37,6 +37,7 @@ import {
   type MediaRecord,
   type NewPost,
   type Outcome,
+  type PostFeatures,
   type PostRecord,
   type PublishStore,
 } from "./store";
@@ -362,6 +363,14 @@ async function mediaFor(photo: { key: string; alt?: string }, publishAt: string)
 /** How long a photo link must last: until the post's time, plus a week of retries and late runs. */
 const linkSeconds = (publishAt: string) => Math.ceil((Date.parse(publishAt) - Date.now()) / 1000) + 7 * 86_400;
 
+/** A pin's title and link, or a Google update's button, from the shoot's social post. */
+function placeExtras(platform: Platform, project: Project): Pick<PostFeatures, "title" | "link" | "button"> {
+  const c = project.carousel;
+  if (platform === "pinterest" && c?.pin) return { ...(c.pin.title ? { title: c.pin.title } : {}), ...(c.pin.link ? { link: c.pin.link } : {}) };
+  if (platform === "google" && c?.local) return { button: c.local.button, ...(c.local.link ? { link: c.local.link } : {}) };
+  return {};
+}
+
 /** Puts a post on the calendar for each platform picked. Returns the calendar. */
 export async function schedule(request: ScheduleRequest) {
   await requireFeature("autoPublish");
@@ -401,6 +410,7 @@ export async function schedule(request: ScheduleRequest) {
       features: {
         ...featuresOf(text, media.length, when.at, request.tz),
         ...(platform === "instagram" && collaboratorsOf(project.credits).length ? { collaborators: collaboratorsOf(project.credits) } : {}),
+        ...placeExtras(platform, project),
       },
     });
   }
@@ -589,6 +599,9 @@ export async function sendOne(due: DuePost, saveTokens: (sealed: string | null, 
       ...(platform === "instagram" && Array.isArray(post.features?.collaborators)
         ? { collaborators: post.features.collaborators.map(cleanHandle).filter(Boolean).slice(0, MAX_COLLABS) }
         : {}),
+      ...(post.features?.title ? { title: post.features.title } : {}),
+      ...(post.features?.link ? { link: post.features.link } : {}),
+      ...(post.features?.button ? { button: post.features.button } : {}),
     });
     return { outcome: "published", externalId: published.id, url: published.url };
   } catch (error) {

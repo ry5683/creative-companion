@@ -3,8 +3,9 @@
 import { ViewTransition, addTransitionType, createContext, startTransition, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, api, jsonRequest } from "@/lib/client";
 import { askUpgrade } from "@/lib/planClient";
+import { PAID_PLATFORMS } from "@/lib/plans";
 import { notePlatforms } from "@/lib/companion/readContext";
-import { PLATFORMS, PLATFORM_RULES, foldCaption, mediaProblems, platformWarnings, type Platform } from "@/lib/platforms";
+import { GOOGLE_BUTTON_WORDS, PLATFORMS, PLATFORM_RULES, foldCaption, mediaProblems, platformWarnings, type GoogleButton, type Platform } from "@/lib/platforms";
 import type { PhotoFocus } from "@/lib/types";
 import { Collapsible } from "./brand";
 import { VideoTile, type PreviewMediaMeta } from "./PlayableVideo";
@@ -54,6 +55,18 @@ export interface PhotoLook {
 }
 
 const Look = createContext<PhotoLook | null>(null);
+/** What a pin and a Google update carry besides words and photos. */
+export interface PostExtras {
+  /** The pin's title. */
+  pinTitle?: string;
+  /** Where a tap on the pin goes. */
+  pinLink?: string;
+  /** Where the Google update's button goes. */
+  buttonLink?: string;
+  /** The Google update's button. */
+  button?: GoogleButton;
+}
+const Extras = createContext<PostExtras>({});
 const MediaLookup = createContext<((photoId: string) => PreviewMediaMeta | null) | null>(null);
 
 export function PostPreview({
@@ -65,7 +78,10 @@ export function PostPreview({
   look = null,
   mediaFor,
   allMediaIds,
+  extras = {},
 }: {
+  /** A pin's title and link, and a Google update's button. */
+  extras?: PostExtras;
   /** The words, or the words for each platform when some have their own. */
   caption: string | ((platform: Platform) => string);
   /** How the photos are framed. Without it: portrait, centered. */
@@ -129,6 +145,7 @@ export function PostPreview({
   const current = platforms ? platforms[index] : active;
   return (
     <Look.Provider value={look}>
+      <Extras.Provider value={extras}>
       <MediaLookup.Provider value={mediaFor ?? null}>
         <PostPreviewBody
           {...{
@@ -157,6 +174,7 @@ export function PostPreview({
           }}
         />
       </MediaLookup.Provider>
+      </Extras.Provider>
     </Look.Provider>
   );
 }
@@ -231,6 +249,10 @@ function PostPreviewBody({
     if (loadFailed) return;
     const on = platforms.includes(platform);
     if (on && platforms.length === 1) return;
+    if (!on && limit !== null && PAID_PLATFORMS.includes(platform)) {
+      askUpgrade({ plan: "creator", message: `${PLATFORM_RULES[platform].name} comes with Creator.` });
+      return;
+    }
     if (!on && limit !== null && platforms.length >= limit) {
       askUpgrade({ plan: "creator", message: `Free previews ${limit} platforms at a time. Every platform comes with Creator.` });
       return;
@@ -454,6 +476,10 @@ function PlatformPost({ platform, ...props }: PostProps & { platform: Platform }
       return <ThreadsPost {...props} />;
     case "bluesky":
       return <BlueskyPost {...props} />;
+    case "pinterest":
+      return <PinterestPin {...props} />;
+    case "google":
+      return <GooglePost {...props} />;
   }
 }
 
@@ -956,6 +982,74 @@ function BlueskyPost({ caption, photoIds, photoSrc, author }: PostProps) {
           <MoreGlyph className="h-[18px] w-[18px]" />
         </div>
       </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------- Pinterest */
+
+/** "rosewoodphoto.com", for where a pin or button goes. */
+function hostOf(link: string | undefined): string {
+  if (!link) return "";
+  try {
+    return new URL(link).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+/** A pin as it opens: the photo (2:3, Pinterest's shape), the title, the words and where it leads. */
+function PinterestPin({ caption, photoIds, photoSrc, author }: PostProps) {
+  const { pinTitle, pinLink } = useContext(Extras);
+  const host = hostOf(pinLink);
+  return (
+    <div className="space-y-3 p-3">
+      <div className="aspect-[2/3] overflow-hidden rounded-[18px] bg-stone-100">
+        {photoIds[0] ? <Photo src={photoSrc(photoIds[0])} id={photoIds[0]} /> : <NoPhotos />}
+      </div>
+      {photoIds.length > 1 && <p className="text-xs text-stone-500">+{photoIds.length - 1} more in this pin</p>}
+      <div className="flex items-center justify-between gap-2">
+        {host ? <span className="truncate text-sm font-semibold underline">{host}</span> : <span className="text-sm text-stone-500">No link yet</span>}
+        <span className="shrink-0 rounded-full bg-[#E60023] px-4 py-2 text-sm font-semibold text-white">Save</span>
+      </div>
+      <p className="text-xl font-semibold leading-tight">{pinTitle?.trim() || <span className="text-stone-500">No title yet</span>}</p>
+      <div className="fs-15">
+        <Caption platform="pinterest" text={caption} />
+      </div>
+      <div className="flex items-center gap-2 text-sm">
+        <Avatar name={author} size="h-8 w-8" />
+        <span className="font-semibold">{author}</span>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------- Google Business */
+
+/** An update on the Business Profile, as Search and Maps show it: the photo, the words and the button. */
+function GooglePost({ caption, photoIds, photoSrc, author }: PostProps) {
+  const { button, buttonLink } = useContext(Extras);
+  return (
+    <div className="space-y-3 p-3">
+      <div className="flex items-center gap-2.5">
+        <Avatar name={author} />
+        <div className="min-w-0">
+          <p className="truncate font-semibold">{author}</p>
+          <p className="text-sm text-stone-500">Just now</p>
+        </div>
+      </div>
+      <div className="aspect-[4/3] overflow-hidden rounded-xl bg-stone-100">
+        {photoIds[0] ? <Photo src={photoSrc(photoIds[0])} id={photoIds[0]} /> : <NoPhotos />}
+      </div>
+      <div className="fs-15">
+        <Caption platform="google" text={caption} />
+      </div>
+      {button && (
+        <span className="inline-flex rounded-full border border-stone-300 px-4 py-1.5 text-sm font-semibold text-[var(--ink)]">
+          {GOOGLE_BUTTON_WORDS[button]}
+          {button !== "CALL" && hostOf(buttonLink) && <span className="sr-only"> (goes to {hostOf(buttonLink)})</span>}
+        </span>
+      )}
     </div>
   );
 }
