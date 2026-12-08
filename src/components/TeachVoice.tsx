@@ -8,14 +8,15 @@ import { Button, GrowingTextarea, buttonClass, inputClass } from "./ui";
 import { useDialogFocus } from "./useDialogFocus";
 import { usePresence } from "./usePresence";
 import { useVisibleArea } from "./useVisibleArea";
+import { OnPage } from "./OnPage";
 import { VoiceNote } from "./VoiceNote";
 
 /**
  * Teach me your voice: say or type how you'd tell someone about a shoot, or
  * a rule ("never use the word stunning"). What you say is kept as a sample
  * of how you sound (style only, never facts); any rule settles at once.
- * Speaking uses the same recorder as voice notes: tap to start, tap to stop
- * (it also stops by itself after a pause), then check the words before they're kept.
+ * Speaking uses VoiceNote: one tap and your square jumps up from the bar to
+ * listen, stops by itself when you pause, and the words land in the box.
  */
 export function TeachVoice({
   creatorId = "studio",
@@ -100,7 +101,10 @@ function TeachDialog({ open, onClose, creatorId, onTaught }: { open: boolean; on
 
   if (!presence.mounted) return null;
   const leaving = presence.leaving;
+  // On the page itself (end of <body>), so the dialog always fills the screen
+  // whatever box the Talk to me button sits in.
   return (
+    <OnPage>
     <div
       className={`fixed inset-0 z-40 flex items-end justify-center p-4 sm:items-center ${leaving ? "pointer-events-none" : ""}`}
       style={visible}
@@ -161,7 +165,7 @@ function TeachDialog({ open, onClose, creatorId, onTaught }: { open: boolean; on
                 provider={provider}
                 disabled={saving}
                 cues={[]}
-                intro="Talk like you would about a shoot. Tap to stop when you're done."
+                intro="Talk like you would about a shoot."
                 onSave={async (words) => {
                   setText((t) => (t.trim() ? `${t.trim()} ${words}` : words));
                   setHow("said");
@@ -183,5 +187,6 @@ function TeachDialog({ open, onClose, creatorId, onTaught }: { open: boolean; on
         )}
       </div>
     </div>
+    </OnPage>
   );
 }

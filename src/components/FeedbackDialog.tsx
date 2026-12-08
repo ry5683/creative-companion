@@ -7,6 +7,7 @@ import { Button, GrowingTextarea, inputClass } from "./ui";
 import { useDialogFocus } from "./useDialogFocus";
 import { usePresence } from "./usePresence";
 import { useVisibleArea } from "./useVisibleArea";
+import { VoiceNote } from "./VoiceNote";
 
 /**
  * A short note to the founder from wherever the tester is: what broke, what
@@ -17,6 +18,8 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
   const [message, setMessage] = useState("");
   const [state, setState] = useState<"writing" | "sending" | "sent">("writing");
   const [error, setError] = useState<string | null>(null);
+  /** Who writes down what's said (for "Say it"), or null while unknown. */
+  const [provider, setProvider] = useState<string | null>(null);
   const presence = usePresence(open, 280);
   const box = useRef<HTMLFormElement>(null);
   useDialogFocus(open && presence.mounted, box);
@@ -36,6 +39,9 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
 
   useEffect(() => {
     if (!open) return;
+    api<{ transcription: string }>("/api/status")
+      .then((s) => setProvider(s.transcription))
+      .catch(() => setProvider(null));
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
@@ -110,6 +116,13 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
               rows={4}
               placeholder="What happened, and what did you expect?"
               className={`${inputClass} mt-3 min-h-28`}
+            />
+            <VoiceNote
+              provider={provider}
+              disabled={state === "sending"}
+              cues={[]}
+              intro="Tell it like you would a friend."
+              onSave={async (words) => setMessage((m) => (m.trim() ? `${m.trim()} ${words}` : words).slice(0, MAX_FEEDBACK_CHARS))}
             />
             {error && (
               <p className="cc-rise mt-2 text-sm text-red-700" role="alert">
