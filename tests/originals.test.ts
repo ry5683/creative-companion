@@ -2,6 +2,7 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { GET as getOriginal, PATCH as finishRoute, POST as startRoute } from "@/app/api/projects/[id]/photos/[photoId]/original/route";
+import { GET as getPhoto } from "@/app/api/projects/[id]/photos/[photoId]/route";
 import { PUT as localUpload } from "@/app/api/uploads/local/route";
 import { orientationMatrix } from "@/lib/client";
 import { findRawPreview, isRaw } from "@/lib/rawPreview";
@@ -36,6 +37,26 @@ async function keep(id: string, photoId: string, name: string, type: string, byt
 
 describe("originals", () => {
   useTempDataDir();
+
+  const display = async (id: string, photoId: string) =>
+    Buffer.from(await (await getPhoto(new Request(`${BASE}/api/x?size=display`, { headers }), ctx(id, photoId))).arrayBuffer());
+
+  it("shows the previews the original when the browser can show it, else the working copy", async () => {
+    // A JPEG original: full quality in the previews.
+    const jpeg = await shootWithPhoto();
+    const camera = Buffer.from("full size camera jpeg");
+    await keep(jpeg.id, jpeg.photoId, "DSC_0001.jpg", "image/jpeg", camera);
+    expect(await display(jpeg.id, jpeg.photoId)).toEqual(camera);
+
+    // HEIC and RAW can't be shown by most browsers: the working copy instead.
+    const heic = await shootWithPhoto();
+    await keep(heic.id, heic.photoId, "IMG_0001.HEIC", "image/heic", Buffer.from("heic bytes"));
+    expect(await display(heic.id, heic.photoId)).toEqual(PHOTO_BYTES);
+
+    // No original at all: the working copy.
+    const plain = await shootWithPhoto();
+    expect(await display(plain.id, plain.photoId)).toEqual(PHOTO_BYTES);
+  });
 
   it("keeps a DNG untouched beside the working copy, and downloads it under its own name", async () => {
     const { id, photoId } = await shootWithPhoto();

@@ -11,7 +11,7 @@ import { PLANS, planForOutput } from "@/lib/plans";
 import { dayName, namesFromNote } from "@/lib/shootNames";
 import { OUTPUT_KINDS, type NoteTranscription, type OutputKind, type Project } from "@/lib/types";
 import { BACK, FORWARD } from "./PageMotion";
-import { MAX_PHOTOS, PHOTO_ACCEPT, VIDEO_ACCEPT, isPhotoFile, keepOriginal, originalProblem } from "./sections";
+import { MAX_PHOTOS, PHOTO_ACCEPT, VIDEO_ACCEPT, isPhotoFile, keepOriginal, originalProblem, requestPlayable } from "./sections";
 import { Button, GrowingTextarea, Hint, Seg, inputClass } from "./ui";
 import { RESUME_VOICE_EVENT, openFilePicker } from "./VoiceBar";
 import { VoiceCommands } from "./VoiceContext";
@@ -511,6 +511,9 @@ export function NewShoot() {
             )
               .then((r) => r.project)
               .catch(() => shoot.project);
+            // Starts the copy every browser can play now, so it's ready by the
+            // time the previews open (the server keeps going if this page moves on).
+            void requestPlayable(shoot.project, added.id);
           }
         } catch (cause) {
           // The photo/poster is in; only its untouched original is missing.

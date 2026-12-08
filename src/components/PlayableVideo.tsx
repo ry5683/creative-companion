@@ -6,10 +6,10 @@ import { useEffect, useRef, useState, type CSSProperties, type SyntheticEvent } 
  * Playing uploaded videos in the previews, whatever phone or camera made them.
  *
  * Each video has its untouched original, and, once the server has made it,
- * a copy every browser can play (lib/playableVideo.ts). The copy is used
- * when there is one. Until then the original is tried, and if this browser
- * can't show it (iPhone HEVC in Chrome or Firefox, ProRes, MKV, AVI...),
- * the copy is made there and then and playback carries on with it.
+ * a copy every browser can play (lib/playableVideo.ts). The original is
+ * tried first, so nothing is lost in quality. If this browser can't show it
+ * (iPhone HEVC in Chrome or Firefox, ProRes, MKV, AVI...), the copy is used,
+ * made there and then if it isn't ready yet.
  */
 
 export type PlayableResult = { src: string } | { failed: "too-long" | "unreadable" | "unavailable"; message?: string };
@@ -48,7 +48,9 @@ export function usePlayableVideo(media: PreviewMediaMeta | null | undefined) {
   const [originalBroken, setOriginalBroken] = useState(false);
   const [phase, setPhase] = useState<VideoPhase>("ready");
   const [why, setWhy] = useState<string | null>(null);
-  const copy = media?.playableSrc ?? made;
+  // The original first, at full quality; the copy (at most 1080p) only once
+  // this browser has shown it can't play the original.
+  const copy = originalBroken || !media?.videoSrc ? (made ?? media?.playableSrc ?? null) : null;
   const src = copy ?? (originalBroken ? null : (media?.videoSrc ?? null));
   // Stale answers (the shoot changed, or a newer try) are dropped.
   const attempt = useRef(0);
@@ -82,6 +84,8 @@ export function usePlayableVideo(media: PreviewMediaMeta | null | undefined) {
       return;
     }
     setOriginalBroken(true);
+    // The copy is ready: the <video> switches to it.
+    if (media?.playableSrc) return;
     if (media?.playableFailed) {
       setPhase("failed");
       setWhy(FAILED_WORDS[media.playableFailed]);

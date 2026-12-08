@@ -21,7 +21,7 @@ import { SitePreview } from "./site/SitePreview";
 import { TikTokPreview, type TikTokJump } from "./TikTokPreview";
 import { beatStarts, CAMERA_NAMES, coverPhotoOf, isCamera, splitOldCover, isRole, ROLE_NAMES } from "@/lib/beats";
 import { PLATFORMS_EVENT, PostPreview } from "./PostPreview";
-import type { PlayableResult, PreviewMediaMeta } from "./PlayableVideo";
+import { VideoTile, type PlayableResult, type PreviewMediaMeta } from "./PlayableVideo";
 import { SchedulePost } from "./SchedulePost";
 import { CopyCaption, PostToApp } from "./PostToApp";
 import { RESUME_VOICE_EVENT, openFilePicker } from "./VoiceBar";
@@ -69,7 +69,7 @@ const shareMediaUrl = (project: Project, photoId: string) => {
  * request per video at a time, however many previews ask.
  */
 const making = new Map<string, Promise<PlayableResult>>();
-function requestPlayable(project: Project, photoId: string, retry = false): Promise<PlayableResult> {
+export function requestPlayable(project: Project, photoId: string, retry = false): Promise<PlayableResult> {
   const key = `${project.id}/${photoId}`;
   const running = making.get(key);
   if (running) return running;
@@ -110,6 +110,8 @@ const mediaInfoFor =
   };
 /** The small on-screen version; the server falls back to the full photo for older uploads. */
 const thumbUrl = (project: Project, photoId: string) => `${photoUrl(project, photoId)}?size=thumb`;
+/** The sharpest version for the post previews (the original when the browser can show it). */
+const displayUrl = (project: Project, photoId: string) => `${photoUrl(project, photoId)}?size=display`;
 
 /** Must stay under MAX_THUMB_BYTES in lib/store. */
 const THUMB_EDGE = 640;
@@ -124,7 +126,6 @@ export function PhotosSection({
 }: SectionProps & { onError: (message: string) => void }) {
   // Photos you remove fade out instead of vanishing.
   const photoRows = useLeavingList(project.photos, (photo) => photo.id);
-  const [playingVideos, setPlayingVideos] = useState<Record<string, boolean>>({});
   const input = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
   const remaining = MAX_PHOTOS - project.photos.length;
@@ -150,17 +151,10 @@ export function PhotosSection({
               style={{ animationDelay: leaving ? undefined : `${Math.min(index % 8, 7) * 140}ms` }}
             >
               <div className="relative overflow-hidden rounded-xs bg-stone-900">
-                {isVideoItem(photo) && photo.original && playingVideos[photo.id] ? (
-                  <video
-                    src={`${photoUrl(project, photo.id)}/original?inline=1`}
-                    poster={thumbUrl(project, photo.id)}
-                    controls
-                    autoPlay
-                    playsInline
-                    preload="metadata"
-                    onError={() => setPlayingVideos((prev) => ({ ...prev, [photo.id]: false }))}
-                    className="aspect-[4/3] w-full bg-black object-cover"
-                  />
+                {isVideoItem(photo) && photo.original && mediaInfoFor(project)(photo.id) ? (
+                  <div className="aspect-[4/3] w-full">
+                    <VideoTile media={mediaInfoFor(project)(photo.id)!} poster={thumbUrl(project, photo.id)} />
+                  </div>
                 ) : (
                   <>
                     {/* Local, user-uploaded images served by this app's own API. */}
@@ -173,25 +167,9 @@ export function PhotosSection({
                       className="aspect-[4/3] w-full rounded-xs object-cover"
                     />
                     {isVideoItem(photo) && (
-                      <>
-                        <span className="pointer-events-none absolute left-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
-                          Video{photo.durationSeconds ? ` · ${photo.durationSeconds}s` : ""}
-                        </span>
-                        {photo.original && (
-                          <button
-                            type="button"
-                            aria-label={`Play video ${index + 1}: ${photo.originalName}`}
-                            onClick={() => setPlayingVideos((prev) => ({ ...prev, [photo.id]: true }))}
-                            className="absolute inset-0 flex items-center justify-center bg-black/15 transition-colors hover:bg-black/25"
-                          >
-                            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/65 text-white shadow ring-2 ring-white/80">
-                              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden>
-                                <path d="M8 5v14l11-7z" />
-                              </svg>
-                            </span>
-                          </button>
-                        )}
-                      </>
+                      <span className="pointer-events-none absolute left-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
+                        Video{photo.durationSeconds ? ` · ${photo.durationSeconds}s` : ""}
+                      </span>
                     )}
                   </>
                 )}
@@ -1407,7 +1385,7 @@ function CarouselFields({
             caption={(p) => captionFor(draft, p)}
             photoIds={photoIds}
             allMediaIds={project.photos.map((p) => p.id)}
-            photoSrc={(id) => thumbUrl(project, id)}
+            photoSrc={(id) => displayUrl(project, id)}
             mediaFor={mediaInfoFor(project)}
             author={actions.creatorName ?? "You"}
             onPlatform={onPlatform}
@@ -1816,7 +1794,7 @@ function BlogFields({ project, actions, part }: SectionProps & { part: DeskPart 
   if (part === "preview") {
     const photos = (draft.photoIds ?? [])
       .filter((id) => project.photos.some((p) => p.id === id))
-      .map((id, i) => ({ src: `/api/projects/${project.id}/photos/${id}`, alt: `Photo ${i + 1}`, media: mediaInfoFor(project)(id) }));
+      .map((id, i) => ({ src: displayUrl(project, id), alt: `Photo ${i + 1}`, media: mediaInfoFor(project)(id) }));
     return (
       <div data-tip-spot="blog">
         <SitePreview title={draft.title} body={draft.body} photos={photos} author={actions.creatorName ?? "You"} />
@@ -1901,7 +1879,7 @@ function TikTokBeats({
           music={draft.music}
           captions={!!draft.captions}
           author={author}
-          photoSrc={(id) => thumbUrl(project, id)}
+          photoSrc={(id) => displayUrl(project, id)}
           mediaFor={mediaInfoFor(project)}
           onBeat={setLit}
           jump={jump}
