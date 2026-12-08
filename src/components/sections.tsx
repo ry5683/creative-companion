@@ -31,6 +31,8 @@ import { SchedulePost } from "./SchedulePost";
 import { CopyCaption, PostToApp } from "./PostToApp";
 import { RESUME_VOICE_EVENT, openFilePicker } from "./VoiceBar";
 import { isVideoFile, prepareVideoPoster } from "@/lib/videoClient";
+import { isZipFile, photosFromZip, zipNote } from "@/lib/zip";
+import { mayPost } from "@/lib/okToPost";
 import { useLeavingList, usePresence } from "./usePresence";
 import { Badge, Button, Card, GrowingTextarea, Hint, Seg, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
@@ -121,6 +123,11 @@ const displayUrl = (project: Project, photoId: string) => `${photoUrl(project, p
 /** Must stay under MAX_THUMB_BYTES in lib/store. */
 const THUMB_EDGE = 640;
 const THUMB_LIMIT = 300 * 1024;
+
+/** Where the post buttons would be, on a shoot the client said not to post. */
+function NotOkToPost() {
+  return <Hint>This shoot is set to Don&apos;t post, so there&apos;s no posting from it. Change OK to post? under Photos and notes if the client agrees.</Hint>;
+}
 
 /* ---------------------------------------------------------------- photos */
 
@@ -1011,9 +1018,21 @@ export async function uploadPhotos(
   files: FileList | File[] | null,
   onError: (message: string) => void,
 ): Promise<void> {
-  const list = [...(files ?? [])].filter((f) => isPhotoFile(f) || isVideoFile(f));
-  if (list.length === 0) return;
+  const all = [...(files ?? [])];
+  const list = all.filter((f) => isPhotoFile(f) || isVideoFile(f));
   const remaining = MAX_PHOTOS - project.photos.length;
+  // A client gallery download (lib/zip.ts): its photos join the rest, spread from first to last when there are many.
+  for (const zip of all.filter(isZipFile)) {
+    if (list.length >= remaining) break;
+    try {
+      const { files: photos, total } = await photosFromZip(zip, remaining - list.length);
+      list.push(...photos);
+      if (total > photos.length) onError(zipNote(total, photos.length));
+    } catch (error) {
+      onError((error as Error).message);
+    }
+  }
+  if (list.length === 0) return;
   if (remaining <= 0) return onError(`A shoot holds up to ${MAX_PHOTOS} items.`);
   if (list.length > remaining) {
     onError(`Only ${remaining} more ${remaining === 1 ? "item fits" : "items fit"}; the rest were skipped.`);
@@ -1413,7 +1432,9 @@ function CarouselFields({
           </Hint>
         )}
         {/* Post to the app through the share sheet: the caption is copied and the photos go to the app picked. */}
-        {draft.approved ? (
+        {!mayPost(project) ? (
+          <NotOkToPost />
+        ) : draft.approved ? (
             <div data-guide="post-kit" className="space-y-3">
               {STORY_APPS.includes(platform) && (
                 <Seg
@@ -1438,7 +1459,7 @@ function CarouselFields({
             <Hint>Approve the post, and a button here opens {PLATFORM_RULES[platform].name} with it.</Hint>
           )}
         {/* Studio: once approved, it can go out on its own (or, while direct posting is off, come back as a reminder) at a time picked here. */}
-        {draft.approved && (
+        {draft.approved && mayPost(project) && (
           <SchedulePost
             projectId={project.id}
             captionFor={postWords}
@@ -2100,7 +2121,9 @@ function ReelFields({ project, actions, part }: SectionProps & { part: DeskPart 
           <TikTokBeats project={project} draft={draft} setShots={setShots} author={actions.creatorName ?? ""} />
         </div>
         <CopyCaption text={draft.caption} label="Copy the TikTok caption" />
-        {draft.approved ? (
+        {!mayPost(project) ? (
+          <NotOkToPost />
+        ) : draft.approved ? (
             // TikTok takes the media in shot order; the sound and text are added in the app.
             <PostToApp
               targets={[{ target: "tiktok", caption: draft.caption }]}

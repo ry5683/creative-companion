@@ -170,6 +170,13 @@ caption in their voice, fix what's off, and say whether it sounds like them.
    `src/lib/newShoot.ts`. From Lightroom or Resolve, the plugin sends its
    editing session to `src/app/api/projects/[id]/lightroom/route.ts`. Either
    way the shoot is saved by `src/lib/store.ts`.
+   A shoot can also **start from a client gallery link** (Pixieset,
+   Pic-Time, ShootProof...; `GalleryStart.tsx`). `src/lib/galleryServer.ts`
+   reads only the gallery's public title, like a link preview, and the
+   photographer downloads the photos as a ZIP and drops it in;
+   `src/lib/zip.ts` opens it in the browser. `src/lib/gallery.ts` says why
+   it works this way (none of these services offers an open API). The link
+   is kept on the shoot (`gallery`) and never sent to the AI.
 2. **Photos are added.** The browser shrinks each photo
    (`resizeImage()` in `src/lib/client.ts`) and uploads it to
    `src/app/api/projects/[id]/photos/route.ts`. When hosted, the untouched
@@ -194,6 +201,13 @@ caption in their voice, fix what's off, and say whether it sounds like them.
    elsewhere, a "Vendors" list in the blog post) and up to three can be
    invited as Instagram collaborators. `src/lib/vendors.ts` remembers each
    vendor for the next shoot (`vendors.json`, `GET /api/vendors`).
+   **OK to post?** (`OkToPostSection.tsx`, every plan) says what the client
+   agreed to: yes, yes with limits (no children's faces, no names, don't say
+   where, a note), or don't post. `src/lib/okToPost.ts` lists every place
+   that respects it: the writer gets the limits, and a "Don't post" shoot
+   gets no posts written. It is also never scheduled, put in a posting kit
+   or a week plan, or used as a writing example, and setting it takes its
+   waiting posts off the calendar.
 4. **Drafts are written.** `generateDraft()` in `src/lib/service.ts` builds
    the request with `src/lib/prompts.ts`, adds the photographer's brand
    voice (`src/lib/brandVoice.ts`), a few examples of their own writing

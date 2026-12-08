@@ -4,11 +4,14 @@ import { useEffect, useRef } from "react";
 import type { Project } from "@/lib/types";
 import { PhotoStackIcon } from "./icons";
 import { CreditsSection } from "./CreditsSection";
+import { OkToPostSection } from "./OkToPostSection";
+import { OK_TO_POST_LABELS } from "@/lib/okToPost";
 import { QuestionPanel } from "./QuestionPanel";
 import { ContextSection, PhotosSection } from "./sections";
 import { Button } from "./ui";
 import type { WorkspaceActions } from "./Workspace";
 import { reduceMotion } from "@/lib/access";
+import { GALLERY_SERVICES } from "@/lib/gallery";
 
 /** The id the page scrolls to when someone asks for Photos and notes. */
 export const MATERIAL_ID = "photos-and-notes";
@@ -24,6 +27,7 @@ export function materialSummary(project: Project): string {
   if (details) parts.push(plural(details, "detail"));
   const credits = project.credits?.length ?? 0;
   if (credits) parts.push(plural(credits, "vendor"));
+  if (project.okToPost) parts.push(OK_TO_POST_LABELS[project.okToPost]);
   return parts.join(" · ");
 }
 
@@ -108,8 +112,19 @@ export function ShootMaterial({
             if (event.target.matches("input, textarea")) onTypingChange?.(false);
           }}
         >
+          {project.gallery && (
+            <p className="cc-card m-0 text-sm text-stone-700">
+              From the client gallery
+              {project.gallery.service !== "other" && GALLERY_SERVICES[project.gallery.service] ? ` on ${GALLERY_SERVICES[project.gallery.service].name}` : ""}
+              {project.gallery.title ? `, “${project.gallery.title}”` : ""}.{" "}
+              <a href={project.gallery.url} target="_blank" rel="noopener noreferrer" className="font-medium text-stone-900 underline underline-offset-2">
+                Open the gallery<span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </p>
+          )}
           <PhotosSection project={project} actions={actions} onError={onError} />
           <ContextSection project={project} actions={actions} />
+          <OkToPostSection project={project} actions={actions} />
           <CreditsSection project={project} actions={actions} />
           <QuestionPanel project={project} actions={actions} />
         </div>

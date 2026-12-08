@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { getProvider, type AIProvider } from "./ai/provider";
-import { badRequest, notFound } from "./errors";
+import { AppError, badRequest, notFound } from "./errors";
+import { NOT_OK_MESSAGE, mayPost } from "./okToPost";
 import { buildContext, buildLabels, SYSTEM_PROMPT } from "./prompts";
 import { loadImages, parseJson, readPhotoLabels, withResults, writingStyle } from "./service";
 import { getSettings } from "./settings";
@@ -95,6 +96,7 @@ export function parseWeekReply(project: Project, raw: string, slots: WeekSlot[])
  */
 export async function makeWeekPlan(projectId: string, startsOn: string, options: { provider?: AIProvider } = {}): Promise<Project> {
   const project = await getProject(projectId);
+  if (!mayPost(project)) throw new AppError(409, "NOT_OK_TO_POST", NOT_OK_MESSAGE);
   if (!project.narrative?.text.trim() || !(project.carousel || project.blog || project.reel)) {
     throw badRequest("Write the shoot's posts first. The week is planned from them.", "NO_POST");
   }

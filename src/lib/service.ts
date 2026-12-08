@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { readCaptions, readFocus, readFrame, readLocal, readPin } from "./postFrame";
 import { readBeatExtras, splitOldCover } from "./beats";
 import { AppError, badRequest } from "./errors";
+import { NOT_OK_MESSAGE, mayPost, readLimitNote, readOkToPost, readPostLimits } from "./okToPost";
+import { cancelProjectPosts } from "./social/publishServer";
 import { getProvider, type AIImage, type AIProvider } from "./ai/provider";
 import { shrinkForAI } from "./ai/shrink";
 import { activeProfile, buildVoiceSection } from "./brandVoice";
@@ -243,6 +245,8 @@ function checkPreconditions(project: Project, kind: DraftKind, force: boolean): 
     throw badRequest("Add a line about the shoot first: who it was for, where, or a moment you loved.", "NO_CONTEXT");
   }
   if (kind !== "narrative") {
+    // The client said not to post: no posts to write (the story stays, as private notes).
+    if (!mayPost(project)) throw new AppError(409, "NOT_OK_TO_POST", NOT_OK_MESSAGE);
     // Drafts are written straight from the story; the photographer checks the
     // finished drafts rather than approving the story first.
     if (!project.narrative?.text.trim()) {
@@ -437,6 +441,10 @@ export interface ProjectPatch {
   reel?: unknown;
   /** The shoot's vendor credits, as a whole list (lib/credits.ts). */
   credits?: unknown;
+  /** "OK to post?" (lib/okToPost.ts): "yes", "limits", "no", or null to clear it, with its limits. */
+  okToPost?: unknown;
+  postLimits?: unknown;
+  postLimitNote?: unknown;
 }
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -483,6 +491,8 @@ export async function applyPatch(projectId: string, patch: ProjectPatch): Promis
   const after = await applyPatchOnly(projectId, patch);
   // Vendors credited here come back as suggestions on the next shoot.
   if (patch.credits !== undefined && !after.sample) await rememberVendors(after.credits ?? [], before.credits ?? []);
+  // Set to Don't post: what's waiting on the calendar from it comes off.
+  if (!mayPost(after) && mayPost(before)) await cancelProjectPosts(projectId);
   // The tour's sample shoot (lib/sampleShoot.ts) teaches nothing and isn't counted anywhere.
   if (after.sample) return after;
   for (const kind of KINDS) {
@@ -592,6 +602,15 @@ async function applyPatchOnly(projectId: string, patch: ProjectPatch): Promise<P
       if (!Array.isArray(patch.credits)) throw badRequest("Credits must be a list.");
       project.credits = readCredits(patch.credits, randomUUID);
     }
+
+    if (patch.okToPost !== undefined) {
+      const said = readOkToPost(patch.okToPost);
+      if (patch.okToPost !== null && !said) throw badRequest("OK to post? must be yes, limits or no.");
+      if (said) project.okToPost = said;
+      else delete project.okToPost;
+    }
+    if (patch.postLimits !== undefined) project.postLimits = readPostLimits(patch.postLimits);
+    if (patch.postLimitNote !== undefined) project.postLimitNote = readLimitNote(patch.postLimitNote);
 
     if (patch.exported === true && !project.firstExportedAt) {
       project.firstExportedAt = new Date().toISOString();

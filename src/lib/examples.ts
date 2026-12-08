@@ -47,7 +47,7 @@ export function sampleKindOf(kind: DraftKind): SampleKind | null {
  * style example, since only the words' rhythm is used.
  */
 export function isPrivateShoot(project: Project): boolean {
-  return (project as Project & { okToPost?: string }).okToPost === "no";
+  return project.okToPost === "no";
 }
 
 export interface Example {
@@ -67,6 +67,8 @@ const SOURCE_NAMES: Record<PastSource, string> = {
   x: "X",
   linkedin: "LinkedIn",
   bluesky: "Bluesky",
+  pinterest: "Pinterest",
+  google: "Google Business",
   blog: "their blog",
 };
 

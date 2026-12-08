@@ -34,6 +34,7 @@ export const POST = handle(async (request: Request) => {
     client: body.client,
     make: body.make,
     note,
+    gallery: body.gallery,
     plan,
   });
   return Response.json({ project }, { status: 201 });
