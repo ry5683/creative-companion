@@ -1,13 +1,6 @@
-import { InsightsView } from "@/components/InsightsView";
-import { PageMotion } from "@/components/PageMotion";
+import { redirect } from "next/navigation";
 
-/** Insights (founder only): the website-to-returning funnel, counted without cookies or trackers. */
+/** Insights is now the Usage section of the admin board. Old links still work. */
 export default function InsightsPage() {
-  return (
-    <PageMotion>
-      <main className="cc-main">
-        <InsightsView />
-      </main>
-    </PageMotion>
-  );
+  redirect("/admin#usage");
 }

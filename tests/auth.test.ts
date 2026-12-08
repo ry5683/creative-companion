@@ -165,7 +165,7 @@ describe("local version", () => {
   it("has no sign-in", async () => {
     delete process.env.CC_STORAGE;
     const me = await (await import("@/app/api/auth/me/route")).GET(json("GET"));
-    expect(await me.json()).toEqual({ hosted: false });
+    expect(await me.json()).toEqual({ hosted: false, founder: true });
     expect((await (await import("@/app/api/auth/sign-in/route")).POST(json("POST", { email: "a@b.co" }))).status).toBe(404);
     const verify = (await import("@/app/api/auth/verify-code/route")).POST;
     expect((await verify(json("POST", { email: "a@b.co", code: "123456" }))).status).toBe(404);

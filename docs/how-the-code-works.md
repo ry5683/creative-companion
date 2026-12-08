@@ -48,8 +48,10 @@ and less motion or "Keep still" turns it off. Pages that show none of the app
 around them (sign-in, the post kit, a client's review link, the landing
 page) are listed in `src/lib/publicPages.ts`.
 
-The founder's `/insights` page (`src/components/InsightsView.tsx`,
-`GET /api/insights`) shows six numbers, from landing page to early access
+The founder's admin board (`/admin`, [admin-board.md](admin-board.md))
+shows people, plans, usage, AI cost and the feedback inbox. Its Usage
+section includes the old Insights page (`src/components/InsightsView.tsx`,
+`GET /api/insights`), which shows six numbers, from landing page to early access
 through people coming back each week. They are counted by
 `src/lib/analytics.ts` without cookies or trackers: website visitors by a
 daily visitor code (the landing page's `CountVisit` beacon to

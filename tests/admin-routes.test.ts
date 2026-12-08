@@ -1,0 +1,66 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Who can open the admin board's routes. Hosted, only the founder's
+ * account gets past the app's own check (the database checks again, see
+ * supabase-rls.test.ts). Locally the board is a labeled sample.
+ */
+
+const signedIn = vi.hoisted(() => ({ user: { id: "u1", email: "tester@example.com" } as { id: string; email: string } | null }));
+
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  connection: async () => {},
+}));
+
+vi.mock("@/lib/auth", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/auth")>();
+  return {
+    ...real,
+    currentUser: vi.fn(async () => signedIn.user),
+    signedInStorage: vi.fn(async () => {
+      if (!signedIn.user) throw real.signInRequired();
+      return {} as never;
+    }),
+  };
+});
+
+const board = await import("@/app/api/admin/board/route");
+const feedback = await import("@/app/api/admin/feedback/route");
+
+const get = (path: string) => new Request(`http://localhost${path}`);
+const post = (path: string, body: unknown) =>
+  new Request(`http://localhost${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe("admin routes", () => {
+  it("refuse a signed-in account that isn't the founder", async () => {
+    vi.stubEnv("CC_STORAGE", "supabase");
+    vi.stubEnv("CC_FOUNDER_EMAIL", "founder@example.com");
+    signedIn.user = { id: "u1", email: "tester@example.com" };
+    for (const response of [await board.GET(get("/api/admin/board")), await feedback.GET(get("/api/admin/feedback")), await feedback.POST(post("/api/admin/feedback", { id: 1 }))]) {
+      expect(response.status).toBe(403);
+      expect((await response.json()).error.code).toBe("FOUNDER_ONLY");
+    }
+  });
+
+  it("refuse everyone when no founder email is set", async () => {
+    vi.stubEnv("CC_STORAGE", "supabase");
+    signedIn.user = { id: "u1", email: "founder@example.com" };
+    expect((await board.GET(get("/api/admin/board"))).status).toBe(403);
+  });
+
+  it("show a labeled sample on a computer with no accounts, where marking a note done works", async () => {
+    const response = await board.GET(get("/api/admin/board?days=7"));
+    const { board: b } = await response.json();
+    expect(b.sample).toBe(true);
+    expect(b.days).toBe(7);
+    const before = await (await feedback.GET(get("/api/admin/feedback"))).json();
+    expect(before.sample).toBe(true);
+    await feedback.POST(post("/api/admin/feedback", { id: before.items[0].id, done: true }));
+    const after = await (await feedback.GET(get("/api/admin/feedback"))).json();
+    expect(after.open).toBe(before.open - 1);
+    expect((await feedback.POST(post("/api/admin/feedback", { id: "x" }))).status).toBe(400);
+  });
+});

@@ -24,7 +24,12 @@ const SUPABASE_STAND_IN = `
   grant usage on schema public to anon, authenticated, service_role;
 
   create schema auth;
-  create table auth.users (id uuid primary key);
+  create table auth.users (
+    id uuid primary key, email text, created_at timestamptz not null default now(), last_sign_in_at timestamptz
+  );
+  create table auth.identities (
+    id uuid primary key default gen_random_uuid(), user_id uuid references auth.users (id) on delete cascade, provider text not null
+  );
   create function auth.uid() returns uuid language sql stable as $$
     select nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', '')::uuid
   $$;
@@ -80,7 +85,7 @@ beforeAll(async () => {
     await db.exec(readFileSync(path.join(dir, file), "utf8"));
   }
   await db.exec(`grant all on all tables in schema public to service_role`);
-  await db.query(`insert into auth.users (id) values ($1), ($2)`, [ALICE, BOB]);
+  await db.query(`insert into auth.users (id, email) values ($1, 'alice@example.com'), ($2, 'bob@example.com')`, [ALICE, BOB]);
 }, 30_000);
 
 afterAll(async () => {
@@ -805,5 +810,56 @@ describe("publishing: connected accounts and scheduled posts", () => {
     await db.query(`delete from auth.users where id = $1`, [CAROL]);
     const left = await db.query(`select 1 from public.social_accounts where user_id = $1 union all select 1 from public.scheduled_posts where user_id = $1`, [CAROL]);
     expect(left.rows).toEqual([]);
+  });
+});
+
+describe("the admin board", () => {
+  const KEY = "test-demo-key";
+
+  beforeEach(async () => {
+    await db.query(`update public.public_limits set key_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex')`, [KEY]);
+    await db.exec(`delete from public.admins; delete from public.feedback;`);
+    await db.query(`select public.make_admin('alice@example.com')`);
+  });
+
+  it("opens only for an admin's own session with the server's key", async () => {
+    const people = await as<{ p: { email: string; source: string }[] }>(alice, `select public.admin_people($1) as p`, [KEY]);
+    expect(people.rows[0].p.map((x) => x.email).sort()).toEqual(expect.arrayContaining(["alice@example.com", "bob@example.com"]));
+    await expect(as(bob, `select public.admin_people($1)`, [KEY])).rejects.toThrow(/cc_not_admin/);
+    await expect(as(alice, `select public.admin_people('wrong')`)).rejects.toThrow(/cc_public_key/);
+    await expect(as(anon, `select public.admin_people($1)`, [KEY])).rejects.toThrow(/permission denied/);
+    await expect(as(alice, `select public.make_admin('bob@example.com')`)).rejects.toThrow(/permission denied/);
+    await expect(as(alice, `select * from public.admins`)).rejects.toThrow(/permission denied/);
+  });
+
+  it("returns counts and plan details, never anything anyone made", async () => {
+    await as(bob, `select public.my_plan()`);
+    const people = await as<{ p: Record<string, unknown>[] }>(alice, `select public.admin_people($1) as p`, [KEY]);
+    const b = people.rows[0].p.find((x) => x.email === "bob@example.com")!;
+    expect(b.source).toBe("trial");
+    expect(Object.keys(b).sort()).toEqual(
+      [
+        "admin", "ai30", "aiToday", "aiTotal", "approvals30", "cancelAtPeriodEnd", "createdAt", "email", "feedback", "grantedPlan", "id",
+        "interval", "lastActiveDay", "lastSignInAt", "paidPlan", "periodEnd", "plan", "shoots30", "shootsTotal", "signInMethods", "source",
+        "status", "stripeCustomerId", "trialEndsAt",
+      ].sort(),
+    );
+    const usage = await as<{ u: { funnel: { accounts: number } } }>(alice, `select public.admin_usage($1, 28) as u`, [KEY]);
+    expect(usage.rows[0].u.funnel.accounts).toBeGreaterThanOrEqual(2);
+  });
+
+  it("keeps feedback in the inbox, which only an admin reads and marks done", async () => {
+    await as(bob, `select public.send_feedback('/home', 'The rewrite button is hard to find')`);
+    await expect(as(anon, `select public.send_feedback('/home', 'x')`)).rejects.toThrow(/permission denied/);
+    await expect(as(bob, `select * from public.feedback`)).rejects.toThrow(/permission denied/);
+    await expect(as(bob, `select public.admin_feedback($1)`, [KEY])).rejects.toThrow(/cc_not_admin/);
+    const inbox = await as<{ f: { open: number; items: { id: number; email: string; message: string }[] } }>(alice, `select public.admin_feedback($1) as f`, [KEY]);
+    expect(inbox.rows[0].f.open).toBe(1);
+    expect(inbox.rows[0].f.items[0]).toMatchObject({ email: "bob@example.com", message: "The rewrite button is hard to find" });
+    await as(alice, `select public.admin_feedback_done($1, $2)`, [KEY, inbox.rows[0].f.items[0].id]);
+    const after = await as<{ f: { open: number; done: number } }>(alice, `select public.admin_feedback($1, true) as f`, [KEY]);
+    expect(after.rows[0].f).toMatchObject({ open: 0, done: 1 });
+    for (let i = 0; i < 9; i++) await as(bob, `select public.send_feedback('/home', 'again')`);
+    await expect(as(bob, `select public.send_feedback('/home', 'one too many')`)).rejects.toThrow(/cc_feedback_limit/);
   });
 });

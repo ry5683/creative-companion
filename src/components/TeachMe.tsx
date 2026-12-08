@@ -593,8 +593,8 @@ function FeedbackStats({ metrics }: { metrics: CreatorMetrics }) {
       <Hint>
         Whether later shoots need fewer of the same corrections. For everyone together, from the website to returning
         each week, see{" "}
-        <Link href="/insights" className="underline underline-offset-2">
-          Insights
+        <Link href="/admin#usage" className="underline underline-offset-2">
+          Usage on the admin board
         </Link>
         .
       </Hint>
