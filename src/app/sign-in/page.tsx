@@ -5,12 +5,14 @@ import { SignInForm } from "@/components/SignInForm";
 import { PageMotion } from "@/components/PageMotion";
 import { passkeysOn, signInProviders } from "@/lib/signInOptions";
 
-type Props = { searchParams: Promise<{ error?: string; reason?: string }> };
+type Props = { searchParams: Promise<{ error?: string; reason?: string; email?: string }> };
 
 /**
  * Sign-in (hosted only): enter your email and get a sign-in link.
  * `?error=link` means a sign-in link did not work (expired or already used); `?reason=idle` means you were signed out after a while away.
  * `?error=no-account`, `cancelled` or `provider` come back from Sign in with Apple or Google (app/auth/callback).
+ * `?email=` comes from the invitation email's button, so the address is already typed.
+ * People without an account can ask for access or use an invite code under the form (components/JoinOptions).
  */
 export default function SignIn({ searchParams }: Props) {
   return (
@@ -44,7 +46,7 @@ export default function SignIn({ searchParams }: Props) {
 }
 
 async function Form({ searchParams }: Props) {
-  const { error, reason } = await searchParams;
+  const { error, reason, email } = await searchParams;
   return (
     <SignInForm
       linkError={error === "link"}
@@ -52,6 +54,8 @@ async function Form({ searchParams }: Props) {
       problem={PROBLEMS[error ?? ""] ?? null}
       providers={signInProviders()}
       passkeys={passkeysOn()}
+      initialEmail={typeof email === "string" ? email.trim().slice(0, 254) : ""}
+      noAccount={error === "no-account"}
     />
   );
 }
@@ -59,7 +63,7 @@ async function Form({ searchParams }: Props) {
 /** What went wrong with Sign in with Apple or Google, by the ?error= that app/auth/callback sends. */
 const PROBLEMS: Record<string, string> = {
   "no-account":
-    "There's no Creative Companion account with that email yet. It's invite-only for now, so use the email your invitation went to. With Apple, choose Share My Email rather than Hide My Email.",
+    "There's no Creative Companion account with that email yet. It's invite-only for now, so use the email your invitation went to, or ask for access below. With Apple, choose Share My Email rather than Hide My Email.",
   cancelled: "Sign-in was cancelled. Pick a way to sign in below whenever you're ready.",
   provider: "That didn't work this time. Try again, or get a sign-in link by email below.",
 };

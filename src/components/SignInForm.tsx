@@ -5,6 +5,7 @@ import { api, ApiError, jsonRequest } from "@/lib/client";
 import { BACKGROUND_HEADER } from "@/lib/idle";
 import { codeFromText, RESEND_WAIT_S } from "@/lib/signInCode";
 import type { Provider } from "@/lib/signInOptions";
+import { JoinOptions } from "./JoinOptions";
 import { SignInChoices } from "./SignInChoices";
 
 /** How often the page asks whether the link signed this browser in, while the email is on its way. */
@@ -27,6 +28,8 @@ export function SignInForm({
   problem = null,
   providers = [],
   passkeys = false,
+  initialEmail = "",
+  noAccount = false,
 }: {
   linkError?: boolean;
   idle?: boolean;
@@ -35,8 +38,12 @@ export function SignInForm({
   /** The one-tap ways switched on (lib/signInOptions), shown above the email form. */
   providers?: Provider[];
   passkeys?: boolean;
+  /** From the invitation email's link (?email=), so it's already typed. */
+  initialEmail?: string;
+  /** Sign in with Apple or Google found no account: "Ask for access" starts open. */
+  noAccount?: boolean;
 }) {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(
@@ -112,6 +119,14 @@ export function SignInForm({
           {busy ? "Sending…" : "Email me a sign-in link"}
         </button>
       </form>
+      <JoinOptions
+        email={email}
+        startOpen={noAccount ? "ask" : null}
+        onSignInSent={(message, joined) => {
+          setEmail(joined);
+          setSent(message);
+        }}
+      />
     </>
   );
 }

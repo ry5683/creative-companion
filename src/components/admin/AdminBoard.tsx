@@ -7,6 +7,7 @@ import type { Board } from "@/lib/admin/board";
 import { SideSections } from "../SideSections";
 import { SetupNote, Stat, StatGrid } from "./AdminParts";
 import { FeedbackSection } from "./FeedbackSection";
+import { InvitesSection } from "./InvitesSection";
 import { PeopleSection } from "./PeopleSection";
 import { RevenueSection } from "./RevenueSection";
 import { UsageSection } from "./UsageSection";
@@ -26,6 +27,11 @@ export function AdminBoard() {
   const [error, setError] = useState<string | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState<number | null>(null);
   const onOpenCount = useCallback((open: number) => setFeedbackOpen(Math.max(0, open)), []);
+  const [waiting, setWaiting] = useState<number | null>(null);
+  const onWaiting = useCallback((count: number) => setWaiting(count), []);
+  // Bumped after a change on the board (such as Make tester), to read the people again.
+  const [version, setVersion] = useState(0);
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
     let live = true;
@@ -40,7 +46,7 @@ export function AdminBoard() {
     return () => {
       live = false;
     };
-  }, [days]);
+  }, [days, version]);
 
   return (
     <div className="grid gap-4">
@@ -78,9 +84,10 @@ export function AdminBoard() {
             label="Admin sections"
             sections={[
               { id: "overview", title: "Overview", content: <Overview board={board} feedbackOpen={feedbackOpen ?? board.feedbackOpen} /> },
-              { id: "people", title: "People", content: <PeopleSection people={board.people} /> },
+              { id: "people", title: "People", content: <PeopleSection people={board.people} onChanged={reload} /> },
               { id: "revenue", title: "Revenue", content: <RevenueSection days={board.days} aiCost={board.overview.aiCost} /> },
               { id: "usage", title: "Usage", content: <UsageSection board={board} /> },
+              { id: "invites", title: waiting ? `Invites (${waiting})` : "Invites", content: <InvitesSection onWaiting={onWaiting} /> },
               {
                 id: "feedback",
                 title: feedbackOpen ? `Feedback (${feedbackOpen})` : "Feedback",

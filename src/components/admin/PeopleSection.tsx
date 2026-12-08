@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { api, jsonRequest } from "@/lib/client";
 import { dollars } from "@/lib/admin/costs";
 import { ago, shortDay, type PersonRow } from "@/lib/admin/board";
 import type { PlanKind } from "@/lib/admin/types";
@@ -24,7 +25,7 @@ const FILTERS: { id: PlanKind | "all"; label: string }[] = [
 
 const METHOD_NAMES: Record<string, string> = { email: "Email", apple: "Apple", google: "Google" };
 
-export function PeopleSection({ people }: { people: PersonRow[] }) {
+export function PeopleSection({ people, onChanged }: { people: PersonRow[]; onChanged: () => void }) {
   const [filter, setFilter] = useState<PlanKind | "all">("all");
   const [search, setSearch] = useState("");
   const shown = useMemo(() => {
@@ -78,6 +79,9 @@ export function PeopleSection({ people }: { people: PersonRow[] }) {
               <Fact term="Signs in with" value={p.signInMethods.map((m) => METHOD_NAMES[m] ?? m).join(", ") || "–"} />
             </dl>
             {p.topKinds.length > 0 && <p className="m-0 fs-13 text-[var(--ink-muted)]">Uses most: {p.topKinds.map((k) => `${k.name} (${k.calls})`).join(", ")}</p>}
+            <div className="cc-actions">
+              <TesterSwitch person={p} onChanged={onChanged} />
+            </div>
           </li>
         ))}
       </ul>
@@ -95,7 +99,8 @@ export function PeopleSection({ people }: { people: PersonRow[] }) {
               <th scope="col" className="py-2 pr-4 text-right font-medium">AI requests</th>
               <th scope="col" className="py-2 pr-4 text-right font-medium">AI cost</th>
               <th scope="col" className="py-2 pr-4 text-right font-medium">Pays / mo</th>
-              <th scope="col" className="py-2 font-medium">Uses most</th>
+              <th scope="col" className="py-2 pr-4 font-medium">Uses most</th>
+              <th scope="col" className="py-2 font-medium"><span className="sr-only">Tester</span></th>
             </tr>
           </thead>
           <tbody className="tabular-nums">
@@ -115,7 +120,10 @@ export function PeopleSection({ people }: { people: PersonRow[] }) {
                 <td className="py-2.5 pr-4 text-right">{p.ai30}<span className="block fs-12 text-[var(--ink-muted)]">{p.aiToday} today</span></td>
                 <td className="py-2.5 pr-4 text-right">{dollars(p.aiCost30)}</td>
                 <td className="py-2.5 pr-4 text-right">{p.revenueMonthly ? dollars(p.revenueMonthly) : "–"}</td>
-                <td className="py-2.5 fs-12.5 text-[var(--ink-muted)]">{p.topKinds.map((k) => k.name).join(", ") || "–"}</td>
+                <td className="py-2.5 pr-4 fs-12.5 text-[var(--ink-muted)]">{p.topKinds.map((k) => k.name).join(", ") || "–"}</td>
+                <td className="py-2 text-right">
+                  <TesterSwitch person={p} onChanged={onChanged} />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -123,6 +131,47 @@ export function PeopleSection({ people }: { people: PersonRow[] }) {
       </div>
       {shown.length === 0 && <p className="m-0 cc-rise fs-14 text-[var(--ink-muted)]">Nobody matches.</p>}
     </div>
+  );
+}
+
+/**
+ * Make tester, or Stop testing: only the founder can (the database checks
+ * too). A tester gets Studio with a bigger allowance, free; stopping puts
+ * them back on whatever else they have (their paid plan, or Free).
+ */
+function TesterSwitch({ person, onChanged }: { person: PersonRow; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const on = person.plan.kind === "tester";
+  async function flip() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api("/api/admin/invites", jsonRequest("POST", { action: "tester", userId: person.id, on: !on }));
+      onChanged();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <span className="inline-grid justify-items-end gap-1">
+      <button
+        type="button"
+        className={`cc-b cc-b-sm whitespace-nowrap ${on ? "cc-b-ghost" : ""}`}
+        disabled={busy}
+        onClick={() => void flip()}
+        aria-label={`${on ? "Stop testing for" : "Make tester:"} ${person.email}`}
+      >
+        {busy ? "Saving…" : on ? "Stop testing" : "Make tester"}
+      </button>
+      {error && (
+        <span role="alert" className="cc-rise max-w-[220px] fs-12 text-[var(--danger)]">
+          {error}
+        </span>
+      )}
+    </span>
   );
 }
 

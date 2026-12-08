@@ -1,8 +1,8 @@
 # The admin board
 
 `/admin` is the founder's view of Creative Companion: who signed up, which
-plan each person is on, what they use and what it costs, and the feedback
-inbox. It's in the account menu as **Admin**, shown only to the founder's
+plan each person is on, what they use and what it costs, revenue, letting
+people in, and the feedback inbox. It's in the account menu as **Admin**, shown only to the founder's
 account.
 
 It never shows anyone's shoots, photos, drafts or post text: only counts,
@@ -17,6 +17,7 @@ to you on purpose.
 | People | Everyone with an account: plan in plain words (a free trial always says it's a trial and when it ends), joined, last seen, sign-in methods, shoots, AI requests, AI cost, what they pay a month, what they use most. Filter by plan, find by email |
 | Revenue | From Stripe: monthly recurring revenue (and a year at that rate), paying subscribers, Stripe trials, failed payments, churn, average per subscriber; for the period, what customers paid, Stripe's card fees, Stripe Billing and Tax, refunds, disputes, what you keep, AI cost and what's left after AI; subscribers per plan; six months of what you kept. Says "test mode" while Stripe is in test mode |
 | Usage | Features used most, the way in (invited, signed in, made a shoot, approved a post, came back), landing-page click-throughs, the quick-start and approval measures (the old Insights page), and a day-by-day table |
+| Invites | People waiting to get in (they tried to sign in without an account, asked for access on the sign-in page, or joined the early-access list) with **Approve and invite** and **Decline**; invite anyone directly; tester requests with **Make tester** and **Not now**; invite codes (make, copy, turn off); recently decided |
 | Feedback | Every note from the Feedback button, with who sent it and from which page. Mark done, move back, reply by email. Notes are still emailed too |
 
 `/insights` now opens the Usage section.
@@ -51,6 +52,38 @@ says so.
    either.
 4. For Revenue: give the Stripe restricted key **Balance: Read** (see
    "Revenue from Stripe" below).
+5. For Invites: run `supabase/migrations/20261216000000_invites.sql`, and
+   add `SUPABASE_SECRET_KEY` to Vercel (Supabase, Project Settings, API
+   Keys, a **secret** key; it may already be there for plugin connect
+   codes). Redeploy. Keep "Allow new users to sign up" **off** in Supabase.
+
+## Invites
+
+Sign-up stays invite-only: Supabase's "Allow new users to sign up" stays
+off, so nobody can make an account by themselves. The app's server makes
+it, with the secret key, only when you say so:
+
+- **Requests.** Someone without an account who tries to sign in (the reply
+  they see doesn't change, so it can't be used to find out who's a
+  member), fills in **Ask for access** on the sign-in page, or joins the
+  early-access list lands in **Waiting to get in**. You get one email the
+  first time each address asks. **Approve and invite** makes their account
+  and emails the invitation ("You're in", with a Sign in button that fills
+  in their email). Everyone already on the early-access list was added
+  when the migration ran.
+- **Invite someone directly:** type an email, the same thing happens.
+- **Invite codes.** Make a code for a group (how many people, how long it
+  works). On the sign-in page they choose **I have an invite code**; a
+  working code makes their account and sends their sign-in link, and you
+  get an email. Each visitor gets 10 code tries a day and 5 requests a day.
+- **Testers.** People ask from their Plan page (**Ask to be a tester**,
+  with an optional note); you get an email. Only you can say yes, here or
+  with **Make tester** on anyone in People (**Stop testing** undoes it,
+  leaving their paid plan or Free). The database refuses anyone else.
+
+Locally the section is a made-up sample that remembers what you do until
+the server stops. The code to try on the local sign-in page is
+`CC-SPRG-26QX`.
 
 ## Revenue from Stripe
 
@@ -80,6 +113,16 @@ prices change, change them there. Voice notes are counted but not priced
   (pure: plan labels, costs per person, features, the way in, the daily
   table), `costs.ts` (prices), `sample.ts` (the local sample), `server.ts`
   (server only: the two locks and the database calls).
+- `supabase/migrations/20261216000000_invites.sql`: `access_requests`,
+  `invite_codes`, `tester_requests`, the signed-out `request_access()` and
+  `redeem_invite_code()` (server key, per-visitor limits), `request_tester()`
+  and `my_tester_request()` (signed in), and the admin functions.
+- `src/lib/letIn.ts` (makes the account, the invitation email),
+  `src/lib/joining.ts` (asking, codes, tester requests, the founder's
+  emails), `src/lib/admin/invites.ts` and `invitesServer.ts`;
+  `src/app/api/admin/invites`, `src/app/api/access/*`,
+  `src/app/api/tester-request`; `src/components/JoinOptions.tsx` (sign-in
+  page), `TesterAsk.tsx` (Plan page), `admin/InvitesSection.tsx`.
 - `src/app/api/admin/board`, `src/app/api/admin/feedback` and
   `src/app/api/admin/revenue` (`src/lib/admin/revenue.ts` and
   `revenueServer.ts`).

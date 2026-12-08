@@ -8,6 +8,22 @@ import type { MoneyRow, SubscriptionRow } from "./revenue";
 import type { FeedbackInbox, RawPerson, RawUsage } from "./types";
 
 const DAY = 86_400_000;
+
+/**
+ * Locally, who you made a tester (true) or stopped (false) on the board,
+ * until the server stops, so the sample answers like the real board.
+ */
+export const sampleTesters = new Map<string, boolean>();
+
+/** The sample people with your tester changes applied. */
+export function withSampleTesters(people: RawPerson[]): RawPerson[] {
+  return people.map((p) => {
+    const on = sampleTesters.get(p.id);
+    if (on === undefined) return p;
+    if (on) return { ...p, source: "tester", plan: "studio", grantedPlan: "tester" };
+    return p.source === "tester" ? { ...p, source: "free", plan: "free", grantedPlan: null } : p;
+  });
+}
 const iso = (now: number, daysAgo: number) => new Date(now - daysAgo * DAY).toISOString();
 const day = (now: number, daysAgo: number) => iso(now, daysAgo).slice(0, 10);
 
