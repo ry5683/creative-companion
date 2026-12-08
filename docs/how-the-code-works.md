@@ -55,7 +55,9 @@ server checks them in `src/lib/billing/plan.ts` (`requireFeature()`,
 (`plan_limits`). Payments go through Stripe (`src/lib/billing/stripe.ts`
 and `account.ts`, routes under `src/app/api/billing/`). The companion is
 never behind a plan. In the browser, `src/lib/planClient.ts` reads the
-plan (`usePlan()`); Settings shows it in `PlanSection.tsx`, and whenever
+plan (`usePlan()`); the Plan page (`/plan`, `PlanSection.tsx`) shows it
+with the plans side by side and is where people subscribe (from the
+account menu, Settings, Home's plan line in `PlanNudge.tsx`), and whenever
 the server refuses something for the plan, `UpgradeSheet.tsx` opens by
 itself with one button to the next plan. Details and the Stripe setup are
 in [plans-and-billing.md](plans-and-billing.md).

@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { AppError } from "../errors";
+import { publicKey } from "../publicLimits";
 import { atLeast, planFromLookupKey, priceLookupKey, type BillingInterval, type PlanId } from "../plans";
 
 /**
@@ -16,9 +17,13 @@ import { atLeast, planFromLookupKey, priceLookupKey, type BillingInterval, type 
  * studio_monthly, studio_yearly), so no price ids need copying.
  */
 
-/** True when this installation can take payments. */
+/**
+ * True when this installation can take payments: both Stripe keys are set,
+ * and so is the server's key (CC_DEMO_KEY), without which a payment couldn't
+ * be recorded on the account. Until then the app says plans open soon.
+ */
 export function billingConfigured(): boolean {
-  return Boolean(process.env.STRIPE_SECRET_KEY?.trim() && process.env.STRIPE_WEBHOOK_SECRET?.trim());
+  return Boolean(process.env.STRIPE_SECRET_KEY?.trim() && process.env.STRIPE_WEBHOOK_SECRET?.trim() && publicKey());
 }
 
 export const BILLING_OFF = new AppError(503, "BILLING_OFF", "Plans can't be bought here yet. Please try again later.");
@@ -59,6 +64,18 @@ export interface CheckoutInput {
   interval: BillingInterval;
   /** The site's address, for the pages Stripe returns to. */
   site: string;
+  /** When the free trial ends (ISO), if it's still running: the first payment waits until then. */
+  trialEndsAt?: string | null;
+}
+
+/** Stripe only takes a trial end at least two days away; closer than that, paying starts now. */
+const MIN_TRIAL_LEFT_MS = 49 * 60 * 60 * 1000;
+
+/** The trial's end as Stripe wants it (seconds), or undefined when there's too little left to carry over. */
+export function trialEndFor(trialEndsAt: string | null | undefined, now = Date.now()): number | undefined {
+  const end = trialEndsAt ? Date.parse(trialEndsAt) : NaN;
+  if (!Number.isFinite(end) || end - now < MIN_TRIAL_LEFT_MS) return undefined;
+  return Math.floor(end / 1000);
 }
 
 /**
@@ -77,16 +94,19 @@ export async function startCheckout(input: CheckoutInput): Promise<string> {
     customerId = customer.id;
     await input.linkCustomer(customerId);
   }
+  const trialEnd = trialEndFor(input.trialEndsAt);
   const session = await stripe().checkout.sessions.create({
     mode: "subscription",
     customer: customerId,
     client_reference_id: input.userId,
     line_items: [{ price: await priceFor(input.plan, input.interval), quantity: 1 }],
-    subscription_data: { metadata: { user_id: input.userId } },
+    // Picked during the free trial: the trial days aren't lost, the first payment comes when it ends.
+    subscription_data: { metadata: { user_id: input.userId }, ...(trialEnd ? { trial_end: trialEnd } : {}) },
     // Codes made in Stripe, such as the early-access discount.
     allow_promotion_codes: true,
-    success_url: `${input.site}/settings?plan=welcome#plan`,
-    cancel_url: `${input.site}/settings#plan`,
+    // Back on the Plan page, which reads the plan fresh from Stripe (it doesn't wait for the webhook).
+    success_url: `${input.site}/plan?plan=welcome`,
+    cancel_url: `${input.site}/plan?plan=not-now`,
     integration_identifier: INTEGRATION_ID,
   });
   if (!session.url) throw BILLING_OFF;
@@ -95,7 +115,7 @@ export async function startCheckout(input: CheckoutInput): Promise<string> {
 
 /** Opens Stripe's billing page, where people change plan, update their card, see invoices or cancel. */
 export async function startPortal(customerId: string, site: string): Promise<string> {
-  const session = await stripe().billingPortal.sessions.create({ customer: customerId, return_url: `${site}/settings#plan` });
+  const session = await stripe().billingPortal.sessions.create({ customer: customerId, return_url: `${site}/plan?plan=back` });
   return session.url;
 }
 
