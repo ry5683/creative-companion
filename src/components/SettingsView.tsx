@@ -29,6 +29,7 @@ import { DIRECT_POSTING } from "@/lib/social/directPosting";
 import { MyWords } from "./companion/MyWords";
 import { ConnectEditingApp } from "./ConnectEditingApp";
 import { ConnectedAccounts } from "./ConnectedAccounts";
+import { PasskeySettings } from "./PasskeySettings";
 import { PlanSummary } from "./PlanSection";
 import { WebsiteRow } from "./site/WebsiteRow";
 import { AccessibilitySection } from "./AccessibilitySettings";
@@ -410,6 +411,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
                     </div>
                     <p className={hint}>{photoError || "Shown on your post previews and in the top bar."}</p>
                   </Row>
+                  <PasskeySettings />
                 </Group>
               ),
             },

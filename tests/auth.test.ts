@@ -213,6 +213,9 @@ describe("no route can skip the check", () => {
     }
     expect(signedOut.sort()).toEqual([
       "app/api/auth/me/route.ts",
+      // Sign in with a passkey: a challenge for the device, then its signed answer (lib/passkeyServer.ts).
+      "app/api/auth/passkey/options/route.ts",
+      "app/api/auth/passkey/verify/route.ts",
       "app/api/auth/sign-in/route.ts",
       "app/api/auth/sign-out/route.ts",
       // The code from the sign-in email, for the installed app, which may not share the browser's cookies.
