@@ -6,7 +6,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { useHosted } from "@/lib/useHosted";
 import type { ProjectSummary } from "@/lib/types";
-import { AccountIcon, CalendarIcon, CompanionMark, FeedbackIcon, HelpIcon, LearnIcon, RepliesIcon, ResultsIcon, SettingsIcon, SignOutIcon, TimelineIcon, TourIcon } from "./icons";
+import { AccountIcon, CalendarIcon, CompanionMark, FeedbackIcon, HelpIcon, LearnIcon, PlanIcon, RepliesIcon, ResultsIcon, SettingsIcon, SignOutIcon, TimelineIcon, TourIcon } from "./icons";
 import { BackHome, MainNav, SHOOTS_CHANGED } from "./NavTabs";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { OnPage } from "./OnPage";
@@ -18,6 +18,7 @@ import { IdleSignOut } from "./IdleSignOut";
 import { BACK, FORWARD } from "./PageMotion";
 import { Welcome } from "./companion/Welcome";
 import { useProfile } from "@/lib/companion/store";
+import { planHint, usePlan } from "@/lib/planClient";
 import { isPublicPage } from "@/lib/publicPages";
 import { PLATFORM_NAMES } from "@/lib/social/accounts";
 import { DIRECT_POSTING } from "@/lib/social/directPosting";
@@ -208,6 +209,8 @@ function AccountMenu({
 }) {
   const profile = useProfile();
   const { accounts, state, summary } = useConnections();
+  // Plans exist only online, for someone signed in.
+  const plan = usePlan(Boolean(email));
   const face = profile.photo ? (
     // eslint-disable-next-line @next/next/no-img-element -- a small data URL from this browser
     <img src={profile.photo} alt="" className="h-[34px] w-[34px] rounded-[10px] object-cover" />
@@ -290,6 +293,7 @@ function AccountMenu({
       items={[
         ...connections,
         { label: "Settings", icon: <SettingsIcon />, href: "/settings", separated: true },
+        ...(email ? [{ label: "Plan", icon: <PlanIcon />, href: "/plan", ...(plan ? { hint: planHint(plan) } : {}) }] : []),
         { label: "Teach me", icon: <LearnIcon />, href: "/learning" },
         { label: "Calendar", icon: <CalendarIcon />, href: "/calendar" },
         // Replies and Results read the connected accounts, so they wait for direct posting.

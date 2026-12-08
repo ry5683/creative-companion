@@ -33,7 +33,7 @@ import { DIRECT_POSTING } from "@/lib/social/directPosting";
 import { MyWords } from "./companion/MyWords";
 import { ConnectEditingApp } from "./ConnectEditingApp";
 import { ConnectedAccounts } from "./ConnectedAccounts";
-import { PlanSection } from "./PlanSection";
+import { PlanSummary } from "./PlanSection";
 import { WebsiteRow } from "./site/WebsiteRow";
 import { TextSize } from "./TextSize";
 import { Seg } from "./ui";
@@ -866,8 +866,8 @@ function SettingsForm({ initial }: { initial: Snap }) {
           {/* Not part of Save: each account connects or disconnects at once. Hidden while direct posting is off. */}
           {DIRECT_POSTING && <ConnectedAccounts />}
 
-          {/* Plans exist only online. Not part of Save: plan changes happen at Stripe. */}
-          {hosted && <PlanSection />}
+          {/* Plans exist only online. Not part of Save: the plans and billing are on their own page (/plan). */}
+          {hosted && <PlanSummary />}
         </div>
       </div>
 

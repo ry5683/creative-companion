@@ -37,10 +37,25 @@ is on Free unless it pays, and keeps everything it made.
   `src/lib/billing/plan.ts`, called by the routes. A refusal has status
   402 and code `NEEDS_CREATOR` or `NEEDS_STUDIO`; a used-up month has
   code `SHOOT_LIMIT`.
+- **Where people subscribe:** the Plan page (`/plan`, `PlanView` in
+  `src/components/PlanSection.tsx`). It's reached from the account menu
+  ("Plan", with the current plan beside it), Settings (a short Plan
+  summary), the upgrade sheet ("Compare plans", which opens by itself on
+  any plan refusal), and Home's plan line (`PlanNudge`: one shoot left this
+  month, none left, the trial's last 3 days, or a failed payment; never for
+  testers, gifts, Studio, while billing is off, or during the tour). The
+  guided tour has a stop on the menu item and one on the page.
 - **Paying:** `POST /api/billing/checkout` opens Stripe Checkout;
   `POST /api/billing/portal` opens Stripe's billing page, where people
   switch plans, change cards, see invoices and cancel. The app never sees
-  a card.
+  a card. Picking a plan during the free trial carries the trial's days
+  over (`trial_end`), so the first payment comes when the trial ends
+  (only with more than 2 days left, Stripe's minimum).
+- **Coming back:** Stripe returns to `/plan?plan=welcome` (paid),
+  `/plan?plan=not-now` (left checkout) or `/plan?plan=back` (billing page).
+  The page calls `POST /api/billing/sync`, which reads the person's
+  subscription from Stripe and records it at once, so the new plan shows
+  without waiting for the webhook.
 - **Stripe tells the app:** `POST /api/billing/webhook`. The message is
   checked against the signing secret, then the customer's subscriptions
   are read fresh from Stripe and saved with `billing_apply()`.
@@ -179,14 +194,26 @@ Do all of this in a **sandbox** first (Stripe dashboard, account menu,
 6. **Early-access discount (optional).** Product catalog, Coupons: 30% off,
    duration "repeating", 12 months. Add a promotion code, e.g. `EARLY30`,
    and send it with invitations. Checkout has a box for codes.
-7. **Try it.** Sign in, Settings, Plan, pick Creator. Pay with the test
-   card `4242 4242 4242 4242`, any future date, any CVC. Back in Settings
-   the plan says Creator. Open "Manage billing" and switch to Studio, then
-   cancel, and watch the plan follow.
+7. **Try it.** Sign in, open the account menu, Plan, pick Creator. Pay
+   with the test card `4242 4242 4242 4242`, any future date, any CVC.
+   Back on the Plan page the plan says Creator. Open "Manage billing" and
+   switch to Studio, then cancel, and watch the plan follow. The card
+   `4000 0000 0000 0341` attaches but fails on the next payment, to see a
+   failed payment.
 
-Without `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` the app still
-works: plans and limits apply, and the buttons to pay say plans can't be
-bought yet.
+Vercel settings, all together:
+
+| Name | What | Needed |
+| --- | --- | --- |
+| `STRIPE_SECRET_KEY` | the restricted key from step 3 (`rk_test_...`, later `rk_live_...`) | yes |
+| `STRIPE_WEBHOOK_SECRET` | the webhook's signing secret from step 4 (`whsec_...`) | yes |
+| `CC_DEMO_KEY` | the server's key, already used by review links (docs/deployment.md) | yes |
+| `CC_SITE_URL` | `https://creative-companion.app`, where Stripe sends people back | recommended |
+
+Redeploy after setting them. Until all three needed ones are set (and the
+plans migration is applied), the app still works: plans and limits apply,
+and the Plan page and upgrade sheet say paid plans open soon instead of
+offering to pay.
 
 **Sales tax** is not switched on. Decide before going live whether to use
 Stripe Tax: it needs a registration in each place you collect, or it

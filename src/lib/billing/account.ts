@@ -2,6 +2,7 @@ import { AppError } from "../errors";
 import { publicKey } from "../publicLimits";
 import { getStorage, isHosted } from "../storage";
 import { SupabaseStorage } from "../supabaseStorage";
+import { currentPlan } from "./plan";
 import { BILLING_OFF, billingConfigured, readCustomer, startCheckout, startPortal, type SubscriptionState } from "./stripe";
 import type { BillingInterval, PlanId } from "../plans";
 
@@ -55,8 +56,10 @@ export async function checkoutFor(
     const now = await readCustomer(customerId);
     if (now.plan !== "free") return startPortal(customerId, siteAddress(request));
   }
+  const mine = await currentPlan().catch(() => null);
   return startCheckout({
     userId: storage.userId,
+    trialEndsAt: mine?.source === "trial" ? mine.trialEndsAt : null,
     email,
     customerId,
     linkCustomer: async (id) => {
@@ -103,4 +106,19 @@ export async function applyToAccount(customerId: string, state: SubscriptionStat
     throw new AppError(503, "BILLING_UNAVAILABLE", "Couldn't record the change.");
   }
   return data === true;
+}
+
+/**
+ * Reads the signed-in person's subscription from Stripe now and records
+ * it, for when they come back from checkout or the billing page. The
+ * webhook does the same a moment later; doing it here too means the page
+ * shows the new plan at once, even if the webhook is slow or not set up
+ * yet. Returns false when there's nothing to read (never been to checkout).
+ */
+export async function syncMine(): Promise<boolean> {
+  const storage = signedIn();
+  const customerId = await linkedCustomer(storage);
+  if (!customerId) return false;
+  await applyToAccount(customerId, await readCustomer(customerId));
+  return true;
 }

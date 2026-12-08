@@ -1,34 +1,162 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { companionReact, companionSay } from "@/lib/companion/store";
-import { goToBilling, goToCheckout, planChanged, planStatusLine, shortDate, usePlan } from "@/lib/planClient";
-import { PLAN_IDS, PLANS, atLeast, monthsFreeYearly, type BillingInterval, type MyPlan, type PlanId } from "@/lib/plans";
-import { Button, Seg } from "./ui";
+import { goToBilling, goToCheckout, planStatusLine, shortDate, syncPlan, usePlan } from "@/lib/planClient";
+import { PLAN_IDS, PLANS, TRIAL_DAYS, atLeast, monthsFreeYearly, type BillingInterval, type MyPlan, type PlanId } from "@/lib/plans";
+import { useHosted } from "@/lib/useHosted";
+import { FORWARD } from "./PageMotion";
+import { Button, buttonClass, Seg } from "./ui";
+
+/** Where Stripe sent the person back to, from the address (?plan=): paid, came back from billing, or left checkout. */
+type Return = "welcome" | "back" | "not-now" | null;
+
+function readReturn(): Return {
+  const value = new URLSearchParams(window.location.search).get("plan");
+  return value === "welcome" || value === "back" || value === "not-now" ? value : null;
+}
 
 /**
- * Settings, Plan: which plan you're on, how much of it you've used, and the
- * three plans side by side with one button to change. Paying and managing
- * billing happen on Stripe's own pages. Shown only online: the local app
- * has no plans.
+ * The Plan page (/plan): which plan you're on, how much of it you've used,
+ * and the three plans side by side with one button to change. Paying and
+ * managing billing happen on Stripe's own pages, which send you back here.
+ * Opened from the account menu, Settings, Home's plan line and the upgrade
+ * sheet. The local app has no plans, so it says so instead.
  */
-export function PlanSection() {
+export function PlanView() {
+  const hosted = useHosted();
+  return (
+    <div className="cc-rise grid gap-4">
+      <header className="grid gap-1">
+        <p className="cc-mono m-0">Plans and billing</p>
+        <h1 className="cc-h !m-0">Your plan</h1>
+      </header>
+      {hosted ? (
+        <>
+          <PlanSection />
+          <GoodToKnow />
+        </>
+      ) : (
+        <section className="cc-card">
+          <p className="fs-15 text-[var(--ink)]">
+            The app on your own computer has everything in Studio, with nothing to pay and nothing counted.
+          </p>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** Plain answers to what people wonder before they pay. */
+function GoodToKnow() {
+  const lines = [
+    "Cancel any time, right here. You keep your plan until the end of what you paid for, then you're on Free.",
+    "Everything you made stays yours on every plan, even after you cancel.",
+    "The companion is the same on every plan: every mode, mood, shape and color. His mood never changes how well he helps.",
+    "The sample shoot from the tour never counts toward your shoots.",
+    `Picking a plan during your ${TRIAL_DAYS}-day free trial keeps the free days. Your first payment comes when they run out.`,
+    "Payments go through Stripe. Your card goes straight to Stripe and never touches this app.",
+  ];
+  return (
+    <section className="cc-card" aria-labelledby="plan-good-to-know">
+      <h2 id="plan-good-to-know">Good to know</h2>
+      <ul className="mt-1 space-y-1.5">
+        {lines.map((line) => (
+          <li key={line} className="flex gap-2 fs-14 leading-snug text-stone-700">
+            <i aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-[2px] bg-[var(--you)]" />
+            {line}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * Settings, Plan: a short line on your plan and the way to the Plan page,
+ * where the plans and billing live.
+ */
+export function PlanSummary() {
+  const plan = usePlan();
+  const router = useRouter();
+  // Checkouts started before the Plan page existed still come back to Settings: send them on.
+  useEffect(() => {
+    const came = readReturn();
+    if (came) router.replace(`/plan?plan=${came}`);
+  }, [router]);
+  const paying = plan?.source === "paid";
+  return (
+    <section id="plan" aria-labelledby="plan-title" className="glass scroll-mt-36 rounded-[20px] px-[18px] pb-4 pt-1">
+      <h2 id="plan-title" className="font-display mb-0.5 mt-3.5 fs-19 font-bold leading-[1.1] text-[var(--ink)]">
+        Plan
+      </h2>
+      {plan ? <Current plan={plan} /> : <p className="py-2 fs-14 text-stone-600">Reading your plan…</p>}
+      <div className="cc-actions mt-3">
+        <Link href="/plan" transitionTypes={FORWARD} className={buttonClass(paying || !plan?.billingOn ? "secondary" : "primary")}>
+          {paying ? "Change or cancel" : plan?.billingOn ? "See plans" : "About plans"}
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+/** Your plan, your usage, and the plans side by side. */
+function PlanSection() {
   const plan = usePlan();
   const [interval, setBilling] = useState<BillingInterval>("year");
   const [busy, setBusy] = useState<PlanId | "billing" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Settings renders only in the browser (SettingsView waits to mount), so the address can be read here.
-  const [welcome] = useState(() => new URLSearchParams(window.location.search).get("plan") === "welcome");
+  const [back, setBack] = useState<Return>(null);
+  // Paid, but the plan hasn't caught up yet (the payment is still being confirmed).
+  const [waiting, setWaiting] = useState(false);
 
-  // Back from checkout: Stripe's webhook may land a moment after the page, so read the plan again shortly.
+  // Back from Stripe: read the plan fresh from Stripe (not waiting on the webhook), then tidy the address.
   useEffect(() => {
-    if (!welcome) return;
-    companionReact("joy", "stage");
-    companionSay("Thank you. Let's make something good.", 2600);
-    const again = setTimeout(planChanged, 2500);
-    window.history.replaceState(null, "", `${window.location.pathname}#plan`);
-    return () => clearTimeout(again);
-  }, [welcome]);
+    const came = readReturn();
+    if (!came) return;
+    // Read once after the page mounts: the address is only known in the browser, and is tidied right after.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setBack(came);
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+    if (came === "not-now") {
+      companionSay("No problem. Nothing was charged.", 2400);
+      return;
+    }
+    let alive = true;
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const check = (tries: number) =>
+      syncPlan()
+        .then((now) => {
+          if (!alive || came !== "welcome") return;
+          if (now.source === "paid") {
+            setWaiting(false);
+            companionReact("joy", "stage");
+            companionSay("Thank you. Let's make something good.", 2600);
+          } else if (tries > 0) {
+            setWaiting(true);
+            again = setTimeout(() => void check(tries - 1), 2500);
+          }
+        })
+        .catch(() => {
+          if (alive && came === "welcome" && tries > 0) again = setTimeout(() => void check(tries - 1), 2500);
+        });
+    void check(came === "welcome" ? 4 : 0);
+    return () => {
+      alive = false;
+      clearTimeout(again);
+    };
+  }, []);
+
+  // Back from Stripe with the browser's Back button: the page comes back as it was left, so free the buttons.
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setBusy(null);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   async function run(what: PlanId | "billing", action: () => Promise<void>) {
     setBusy(what);
@@ -42,26 +170,33 @@ export function PlanSection() {
   }
 
   return (
-    <section id="plan" aria-labelledby="plan-title" className="glass scroll-mt-36 rounded-[20px] px-[18px] pb-4 pt-1">
-      <h2 id="plan-title" className="font-display mb-0.5 mt-3.5 fs-19 font-bold leading-[1.1] text-[var(--ink)]">
-        Plan
-      </h2>
+    <section aria-label="Your plan and the plans you can pick" className="cc-card !gap-0">
       {!plan ? (
         <p className="py-3 fs-14 text-stone-600" aria-busy="true">
           Reading your plan…
         </p>
       ) : (
         <>
-          {welcome && plan.source === "paid" && (
-            <p className="cc-rise mt-2 rounded-[12px] bg-[var(--peri-tint)] px-3 py-2 fs-14 text-[var(--ink)]" role="status">
-              Welcome to {PLANS[plan.paidPlan].name}. Thank you for backing Creative Companion.
-            </p>
-          )}
+          <div role="status">
+            {back === "welcome" && plan.source === "paid" && (
+              <p className="cc-rise mb-2 rounded-[12px] bg-[var(--peri-tint)] px-3 py-2 fs-14 text-[var(--ink)]">
+                Welcome to {PLANS[plan.paidPlan].name}. Thank you for backing Creative Companion.
+              </p>
+            )}
+            {back === "welcome" && plan.source !== "paid" && waiting && (
+              <p className="cc-rise mb-2 rounded-[12px] bg-[var(--peri-tint)] px-3 py-2 fs-14 text-[var(--ink)]">
+                Thanks! Stripe is still confirming your payment. Your plan updates here in a moment.
+              </p>
+            )}
+            {back === "not-now" && (
+              <p className="cc-rise mb-2 fs-14 text-stone-600">You left checkout, so nothing was charged. Pick a plan whenever you like.</p>
+            )}
+          </div>
           <Current plan={plan} />
           <Usage plan={plan} />
           {plan.billingOn ? (
             <>
-              <div className="mt-4 flex flex-wrap items-center gap-2">
+              <div className="cc-actions mt-4">
                 <Seg<BillingInterval>
                   label="Billing"
                   small
@@ -69,11 +204,11 @@ export function PlanSection() {
                   onChange={setBilling}
                   options={[
                     ["month", "Monthly"],
-                    ["year", "Yearly, 2 months free"],
+                    ["year", `Yearly, ${monthsFreeYearly("creator")} months free`],
                   ]}
                 />
                 {plan.hasBilling && (
-                  <Button className="ml-auto" disabled={busy !== null} onClick={() => void run("billing", goToBilling)}>
+                  <Button disabled={busy !== null} onClick={() => void run("billing", goToBilling)}>
                     {busy === "billing" ? "Opening…" : "Manage billing"}
                   </Button>
                 )}
@@ -83,7 +218,7 @@ export function PlanSection() {
                   {error}
                 </p>
               )}
-              <div className="mt-3 grid gap-2.5 min-[720px]:grid-cols-3">
+              <div className="mt-3 grid gap-2.5 min-[720px]:grid-cols-3" data-guide="plan-cards">
                 {PLAN_IDS.map((id) => (
                   <PlanCard
                     key={id}
@@ -98,11 +233,10 @@ export function PlanSection() {
               </div>
             </>
           ) : (
-            <p className="mt-3 fs-13.5 text-stone-600">Paid plans open soon. Everything you make now stays yours.</p>
+            <p className="mt-3 fs-13.5 text-stone-600" data-guide="plan-cards">
+              Paid plans open soon. Everything you make now stays yours.
+            </p>
           )}
-          <p className="mt-3 fs-13 leading-snug text-[var(--ink-muted)]">
-            The companion is the same on every plan: every mode, mood, shape and color. His mood never changes how well he helps.
-          </p>
         </>
       )}
     </section>

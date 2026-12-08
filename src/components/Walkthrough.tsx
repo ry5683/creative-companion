@@ -10,6 +10,7 @@ import { companionReact, companionSay, prefersReducedMotion, useShownMode } from
 import { findSpot as spotOf, setTips, showTip, type Tip, type TipAction } from "@/lib/companion/tips";
 import { TAP_PRESS_S, TAP_S, companionTap, onCompanionTap, tapReach, tapSquash, tapVector } from "@/lib/companion/tap";
 import { TOUR_MENU_EVENT, tourFor, type TourDevice, type TourStop, goLine, inMenuLine, menuFirstLine, pathOf, placeName, placeGuide, scrollFor, type TourAct, type TourSpot } from "@/lib/companion/tour";
+import { useHosted } from "@/lib/useHosted";
 import { SAMPLE_KEY, SAMPLE_MADE_EVENT, readingMs, sampleStep } from "@/lib/companion/tourSample";
 import { CompanionMark } from "./icons";
 import { playUploadDemo } from "./companion/uploadDemo";
@@ -241,6 +242,8 @@ function Tour() {
   const shoot = useRef<string | null>(null);
   /** The tour being given: the phone\'s or the computer\'s, picked when the tour starts. */
   const device = useRef<TourDevice>("computer");
+  // Online stops (your plan) are left out of the tour on your own computer.
+  const hosted = useHosted();
   const tourRef = useRef<TourStop[]>(tourFor("computer"));
   const pathRef = useRef(path);
   const shownRef = useRef(shown);
@@ -602,11 +605,11 @@ function Tour() {
     // The first time is fully guided; a replay is semi-guided.
     guidedRef.current = !seen();
     device.current = deviceNow();
-    tourRef.current = tourFor(device.current);
+    tourRef.current = tourFor(device.current, hosted);
     // A fresh sample each run: New shoot makes the sample, replacing any left over.
     shoot.current = null;
     void goTo(0);
-  }, [goTo]);
+  }, [goTo, hosted]);
 
   // New shoot made the sample shoot: its page is where the shoot stops happen.
   useEffect(() => {

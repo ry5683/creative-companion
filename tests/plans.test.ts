@@ -187,6 +187,53 @@ describe("the plan in the browser", () => {
     expect(planStatusLine({ ...base, plan: "creator", source: "paid", paidPlan: "creator", status: "past_due" }, now)).toMatch(/didn't go through/);
     expect(planStatusLine({ ...base, plan: "studio", source: "tester" }, now)).toMatch(/^Tester account: everything in Studio/);
     expect(planStatusLine(base, now)).toMatch(/^Free forever/);
+    expect(planStatusLine({ ...base, plan: "creator", source: "paid", paidPlan: "creator", status: "trialing", periodEnd: "2026-12-15T12:00:00Z" }, now)).toMatch(
+      /^Your first payment is Dec 15/,
+    );
+  });
+
+  it("names the plan in the account menu", async () => {
+    const { planHint } = await import("@/lib/planClient");
+    expect(planHint(base, now)).toBe("Free");
+    expect(planHint({ ...base, plan: "studio", source: "trial", trialEndsAt: "2026-12-15T12:00:00Z" }, now)).toBe("Trial, 9 days left");
+    expect(planHint({ ...base, plan: "studio", source: "trial", trialEndsAt: "2026-12-07T00:00:00Z" }, now)).toBe("Trial, 1 day left");
+    expect(planHint({ ...base, plan: "creator", source: "paid", paidPlan: "creator", status: "past_due" }, now)).toBe("Payment failed");
+    expect(planHint({ ...base, plan: "studio", source: "tester" }, now)).toBe("Studio");
+  });
+
+  it("nudges on Home only when there's something worth knowing", async () => {
+    const { planNudge } = await import("@/lib/planClient");
+    // Plenty left, or billing not set up: nothing.
+    expect(planNudge(base, now)).toBeNull();
+    expect(planNudge({ ...base, shootsUsed: 3, billingOn: false }, now)).toBeNull();
+    // The last shoot, then none.
+    expect(planNudge({ ...base, shootsUsed: 2 }, now)?.text).toMatch(/^One shoot left this month on Free\. Creator gives you 30/);
+    expect(planNudge({ ...base, shootsUsed: 3, nextShootFreesAt: "2026-12-20T12:00:00Z" }, now)?.text).toMatch(/frees up Dec 20/);
+    expect(planNudge({ ...base, plan: "creator", source: "paid", paidPlan: "creator", status: "active", shootsUsed: 29, shootsLimit: 30 }, now)?.text).toMatch(
+      /Studio has no monthly limit/,
+    );
+    // Studio, testers and gifts are never nudged about shoots.
+    expect(planNudge({ ...base, plan: "studio", source: "tester", shootsUsed: 999, shootsLimit: 1000 }, now)).toBeNull();
+    expect(planNudge({ ...base, plan: "creator", source: "gift", shootsUsed: 30, shootsLimit: 30 }, now)).toBeNull();
+    // The trial: only in its last 3 days, and not once they've picked a plan.
+    const trial = { ...base, plan: "studio", source: "trial", shootsLimit: 300 } as const;
+    expect(planNudge({ ...trial, trialEndsAt: "2026-12-15T12:00:00Z" }, now)).toBeNull();
+    expect(planNudge({ ...trial, trialEndsAt: "2026-12-08T12:00:00Z" }, now)?.text).toMatch(/ends in 2 days/);
+    expect(planNudge({ ...trial, trialEndsAt: "2026-12-07T00:00:00Z" }, now)?.text).toMatch(/ends tomorrow/);
+    expect(planNudge({ ...trial, paidPlan: "creator", trialEndsAt: "2026-12-07T00:00:00Z" }, now)).toBeNull();
+    // A failed payment comes first.
+    expect(planNudge({ ...base, plan: "creator", source: "paid", paidPlan: "creator", status: "past_due", hasBilling: true }, now)).toMatchObject({
+      urgent: true,
+      action: "Fix billing",
+    });
+  });
+
+  it("carries the trial's free days into checkout when there are enough left", async () => {
+    const { trialEndFor } = await import("@/lib/billing/stripe");
+    expect(trialEndFor("2026-12-15T12:00:00Z", now)).toBe(Date.parse("2026-12-15T12:00:00Z") / 1000);
+    expect(trialEndFor("2026-12-07T12:00:00Z", now)).toBeUndefined();
+    expect(trialEndFor(null, now)).toBeUndefined();
+    expect(trialEndFor("not a date", now)).toBeUndefined();
   });
 });
 

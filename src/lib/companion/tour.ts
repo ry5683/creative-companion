@@ -17,7 +17,7 @@ import { SHOW_ANALYTICS } from "../showAnalytics";
  * Where a stop happens. "shoot" is the sample shoot the tour makes on New
  * shoot; "here" stays on whatever page the last stop was on.
  */
-export type TourPage = "/" | "/new" | "shoot" | "/approved" | "/learning" | "/calendar" | "/replies" | "/results" | "/report" | "/settings" | "here";
+export type TourPage = "/" | "/new" | "shoot" | "/approved" | "/learning" | "/calendar" | "/replies" | "/results" | "/report" | "/plan" | "/settings" | "here";
 
 /** One thing he can point at on a stop, with what he says about it. */
 export type TourSpot = {
@@ -48,6 +48,8 @@ export type TourStop = {
   page: TourPage;
   /** Only in one tour (left out: in both). */
   only?: TourDevice;
+  /** Only online, signed in (plans): the app on your own computer skips the stop. */
+  hostedOnly?: boolean;
   /**
    * What to point at, best first: the first one on the page wins. When none
    * of them shows up (a menu item that's switched off, say), the stop is skipped.
@@ -101,7 +103,20 @@ const MENU_STOPS: TourStop[] = [
       {
         at: menuItem("Settings"),
         title: "Settings",
-        text: "Change your name and picture, how I look and act, light or dark mode, your website, and your plan.",
+        text: "Change your name and picture, how I look and act, light or dark mode, and your website.",
+      },
+    ],
+  },
+  {
+    id: "menu-plan",
+    page: "here",
+    menu: true,
+    hostedOnly: true,
+    spots: [
+      {
+        at: menuItem("Plan"),
+        title: "Your plan",
+        text: "Which plan you're on and how many shoots you have left this month. Upgrade or cancel from here any time.",
       },
     ],
   },
@@ -501,6 +516,18 @@ export const TOUR: TourStop[] = [
     ],
   },
   {
+    id: "plan",
+    page: "/plan",
+    hostedOnly: true,
+    spots: [
+      {
+        at: guide("plan-cards"),
+        title: "Plans, side by side",
+        text: "Here's every plan side by side. Pick one with a single tap, and cancel any time right here. The sample shoot we made together doesn't count toward your shoots.",
+      },
+    ],
+  },
+  {
     id: "settings",
     page: "/settings",
     spots: [
@@ -545,9 +572,9 @@ export const TOUR: TourStop[] = [
   },
 ];
 
-/** The tour for phones or for computers: the stops for that one, in order. */
-export function tourFor(device: TourDevice): TourStop[] {
-  return TOUR.filter((stop) => !stop.only || stop.only === device);
+/** The tour for phones or for computers, online or on your own computer: the stops for that one, in order. */
+export function tourFor(device: TourDevice, hosted = true): TourStop[] {
+  return TOUR.filter((stop) => (!stop.only || stop.only === device) && (hosted || !stop.hostedOnly));
 }
 
 /** What each page is called, for the line he says before he takes you there. */
@@ -561,6 +588,7 @@ const PLACE_NAMES: Record<string, string> = {
   "/replies": "Replies",
   "/results": "Results",
   "/report": "Monthly report",
+  "/plan": "Plan",
 };
 
 /** A page's name the way he says it: "Teach me", "the sample shoot's page". */
