@@ -1,0 +1,55 @@
+# Checks every pull request before it is merged: types, lint, tests and the
+# same production build Vercel runs. Vercel only deploys `main` now (see
+# vercel.json and docs/deployment.md, "What deploys"), so this is the check
+# that catches a change that would break the live site's build.
+#
+# It does not run on `main` itself: Vercel builds every merge there.
+name: Checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    # A change to writing alone can't break the build, so it skips the run
+    # and saves GitHub Actions minutes.
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+
+# A new push to the same pull request stops the run still going for the old one.
+concurrency:
+  group: checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Typecheck, lint, test, build
+    # Drafts are still being worked on; the run starts when one is marked ready.
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # Next keeps compiled pieces between builds here, which makes the
+      # build step much faster after the first run.
+      - uses: actions/cache@v6
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      # The hosted build is the one Vercel makes for the live site.
+      - run: npm run build:hosted

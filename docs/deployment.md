@@ -9,7 +9,7 @@ in this file.
 
 | Service | What for | Plan |
 | --- | --- | --- |
-| Vercel | Runs the app | Pro, about $20/month (approval). The free Hobby plan is for non-commercial use only. Currently on Hobby for a single free tester, by the founder's decision (see release-progress.md); move to Pro before any commercial use. |
+| Vercel | Runs the app | Pro, about $20/month, since 2026-12-08. (The free Hobby plan is for non-commercial use only.) |
 | Supabase | Accounts, database, photos | Free tier to start. |
 | Anthropic | Drafting | A **separate "Hosted" workspace** with its own monthly spend limit and its own key (approval). |
 | ElevenLabs | Voice-note transcription | An account with enough speech-to-text quota (approval). |
@@ -173,6 +173,43 @@ Do **not** set these on Vercel:
   `CC_DATA_DIR`, `CC_SOCIAL`.
 
 Keep Vercel's Deployment Protection on for preview deployments.
+
+Turn on **Skew Protection** (Pro): Settings, Advanced, Skew Protection,
+then redeploy the latest production deployment. A page that was open
+during a deploy then keeps loading its own version's scripts instead of
+breaking on the new ones.
+
+### What deploys
+
+Only `main` deploys on its own. Every merge to `main` builds and goes live as
+production. Pull requests get **no** preview site by default. On the free
+Hobby plan a preview for every pull request, on top of every merge, used up
+the day's deploys on 2026-12-08; on Pro it would still spend build minutes
+and the included usage on sites nobody opens. The
+rule is in `vercel.json` (`git.deploymentEnabled`): `"**": false` turns
+automatic deploys off for every branch, then `main` and any branch whose
+name starts with `preview/` turn them back on. When a branch matches more
+than one rule, Vercel deploys if any of them says `true`.
+
+**To get a preview site for a pull request** (for example a big redesign
+you want to try before it goes live), name its branch `preview/<something>`,
+such as `preview/new-home`. Every push to that branch then gets its own
+temporary site, linked from the pull request. An open pull request can be
+switched over by renaming its branch on GitHub (the branch list, the pencil
+next to the branch); the pull request follows the new name. Then push once
+more, since Vercel deploys on a push, not on a rename.
+
+A branch that was made before `vercel.json` reached `main` does not have
+the rule yet, so it still makes previews until it is updated from `main`.
+
+With no preview, Vercel's build check no longer runs on pull requests. The
+**Checks** workflow (`.github/workflows/checks.yml`) runs instead on every
+pull request that is not a draft: typecheck, lint, tests and the hosted
+build (`npm run build:hosted`, the build Vercel makes for the live site).
+A pull request that only changes Markdown or `docs/` skips it. On a private
+repository it uses GitHub Actions minutes (2,000 a month on GitHub Free);
+if they run out the workflow stops starting, so run `npm run check` on your
+own computer before merging.
 
 Limits the app already respects:
 - Vercel's 4.5 MB request cap: photos up to 5 MB are resized well below it

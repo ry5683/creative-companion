@@ -44,7 +44,7 @@ type Step = (typeof STEPS)[number];
 
 const TITLES: Record<Step, { title: string; sub: string }> = {
   you: { title: "Hi! Let's set things up", sub: "A few quick choices so the app feels like yours. You can change any of them later in Settings." },
-  him: { title: "Now me", sub: "Give me a name and pick how I move around. I help just as much either way." },
+  him: { title: "Now me", sub: "Give me a name, pick how I move around, and how I sound. I help just as much either way." },
   colors: { title: "Our colors", sub: "Your square and mine. The app's buttons and highlights follow them." },
   look: { title: "How the app looks", sub: "Light, dark, or the look of the editor you work in." },
   easy: { title: "Make it easy on you", sub: "Bigger words, reading aloud, less motion, more time to read." },
@@ -328,6 +328,9 @@ function Setup() {
             <Field label="My personality" note={`${PERSONALITY_HINT[look.personality]} Only how I move changes.`}>
               <Seg label="Personality" value={look.personality} onChange={(personality) => setLook({ personality })} options={[["curious", "Curious"], ["easy", "Easygoing"], ["playful", "Playful"]]} />
             </Field>
+            <Field label="My voice" note="How I sound when I talk to you. Pick one to hear it.">
+              <CompanionVoicePicker />
+            </Field>
           </>
         )}
 
@@ -436,9 +439,6 @@ function Setup() {
             </Field>
             <Field label="Answer out loud" note="I say my replies when you talk to me.">
               <Seg label="Answer out loud" value={talkBack ? "on" : "off"} onChange={(v) => setTalkBack(v === "on")} options={[["off", "Off"], ["on", "On"]]} />
-            </Field>
-            <Field label="My voice" note="How I sound when I talk to you. Pick one to hear it.">
-              <CompanionVoicePicker />
             </Field>
             {/* Hidden for now, with Always on (lib/handsFree.ts). */}
             {HANDS_FREE_ENABLED && (

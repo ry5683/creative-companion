@@ -68,13 +68,26 @@ describe("companion voices", () => {
     expect(pickBrowserVoice([...apple, { name: "Karen", lang: "en-AU" }], "her-aussie").voice?.name).toBe("Karen");
   });
 
+  it("give every card its own sound in the browser too, even on a device with few voices", () => {
+    const mac = [...apple, { name: "Ava (Premium)", lang: "en-US" }, { name: "Allison", lang: "en-US" }, { name: "Tom", lang: "en-US" }];
+    for (const group of ["her", "him", "fun"] as const) {
+      const sounds = voicesOf(group).map((k) => {
+        const { voice, matched } = pickBrowserVoice(mac, k);
+        return `${voice?.name} ${browserPitch(k, matched)} ${browserRate(k)}`;
+      });
+      expect(new Set(sounds).size).toBe(sounds.length);
+    }
+    // Neighbors take different voices when the device has more than one that fits.
+    expect(pickBrowserVoice(mac, "her-warm").voice?.name).not.toBe(pickBrowserVoice(mac, "her-bright").voice?.name);
+  });
+
   it("shift the pitch when the device has no voice of the kind picked", () => {
     const onlyOne = [{ name: "English United States", lang: "en_US" }];
     const pick = pickBrowserVoice(onlyOne, "him-deep");
     expect(pick).toEqual({ voice: onlyOne[0], matched: false });
     expect(browserPitch("him-deep", pick.matched)).toBeLessThan(1);
     expect(browserPitch("her-warm", false)).toBeGreaterThan(1);
-    expect(browserPitch("him-deep", true)).toBe(1);
+    expect(browserPitch("him-warm", true)).toBe(1);
     // Playful voices go higher or lower in the browser too, within what browsers take.
     expect(browserPitch("fun-sprite", true)).toBeGreaterThan(1.5);
     expect(browserPitch("fun-giant", true)).toBeLessThan(0.6);
