@@ -3,6 +3,7 @@ import { cleanPlatforms, DEFAULT_PLATFORMS, PLATFORMS, type Platform } from "./p
 import { getStorage } from "./storage";
 import type { TranscriptionSetting } from "./transcription/provider";
 import { cleanWritingRules, DEFAULT_WRITING_RULES, type WritingRules } from "./writingRules";
+import { readGoogleReviewLink } from "./testimonials";
 
 /** Settings for this installation of the app, shared by every creator. */
 export interface AppSettings {
@@ -11,9 +12,11 @@ export interface AppSettings {
   platforms: Platform[];
   /** Emoji, hashtags, call to action and sign-off for every post (lib/writingRules.ts). */
   writing: WritingRules;
+  /** Your Google review page, offered to clients after they leave kind words (lib/testimonials.ts). Empty when not set. */
+  googleReview: string;
 }
 
-const DEFAULTS: AppSettings = { transcription: "auto", platforms: DEFAULT_PLATFORMS, writing: DEFAULT_WRITING_RULES };
+const DEFAULTS: AppSettings = { transcription: "auto", platforms: DEFAULT_PLATFORMS, writing: DEFAULT_WRITING_RULES, googleReview: "" };
 const SETTINGS: TranscriptionSetting[] = ["auto", "local", "cloud"];
 const KEY = "settings.json";
 
@@ -26,6 +29,7 @@ export async function getSettings(): Promise<AppSettings> {
       : DEFAULTS.transcription,
     platforms: cleanPlatforms(saved.platforms),
     writing: cleanWritingRules(saved.writing),
+    googleReview: readGoogleReviewLink(saved.googleReview) ?? "",
   };
 }
 
@@ -50,6 +54,11 @@ export function updateSettings(patch: Record<string, unknown>): Promise<AppSetti
       if (!patch.writing || typeof patch.writing !== "object") throw badRequest("Send the writing rules as an object.");
       // A partial change keeps the rules it doesn't name.
       settings.writing = cleanWritingRules({ ...settings.writing, ...(patch.writing as object) });
+    }
+    if (patch.googleReview !== undefined) {
+      const link = patch.googleReview === "" ? "" : readGoogleReviewLink(patch.googleReview);
+      if (link === null) throw badRequest("Paste your review link from Google (it starts with https://g.page or https://search.google.com).");
+      settings.googleReview = link;
     }
     await getStorage().writeJson(KEY, settings);
     return settings;

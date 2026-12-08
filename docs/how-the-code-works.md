@@ -259,6 +259,14 @@ caption in their voice, fix what's off, and say whether it sounds like them.
    is decided by `src/lib/meaning.ts`. How well the companion knows
    someone's voice (`src/lib/voiceConfidence.ts`) decides how much it still
    asks: once it knows them, Home and Teach me stop inviting them to teach.
+   A client can approve too, on a review link (Studio; `src/lib/review.ts`,
+   `src/lib/reviewServer.ts`, the signed-out page `ClientReview.tsx`).
+   Once they approve every post they're asked for **kind words**, and
+   whether they may be quoted, then nudged to the photographer's Google
+   review page (`googleReview` in settings, set in `ReviewLinkPanel.tsx`).
+   Words they may be quoted in become a **quote post**, a new shoot with
+   `testimonial` set, written around the quote word for word
+   (`src/lib/testimonials.ts`, `src/lib/testimonialServer.ts`).
 8. **Posting.** Approved posts are listed by `src/lib/approved.ts`. On a
    phone, `src/lib/shareToApp.ts` copies the caption and opens the share
    sheet with the photos cropped as previewed. On a computer, the

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, copyText, jsonRequest } from "@/lib/client";
 import { askUpgrade, usePlan } from "@/lib/planClient";
@@ -8,7 +9,8 @@ import { answerLine, type ReviewAnswer, type ReviewPostId, type ReviewStatus } f
 import type { DraftKind, Project } from "@/lib/types";
 import { useHosted } from "@/lib/useHosted";
 import { CheckIcon, CopyIcon } from "./icons";
-import { Button } from "./ui";
+import { FORWARD } from "./PageMotion";
+import { Button, inputClass } from "./ui";
 import type { WorkspaceActions } from "./Workspace";
 
 /**
@@ -16,7 +18,10 @@ import type { WorkspaceActions } from "./Workspace";
  * link the photographer sends to their client; the client approves each
  * post or says what to change, with no account (components/ClientReview).
  * Their answers show up here, and a request for changes can be handed
- * straight to a rewrite.
+ * straight to a rewrite. Once they approve everything they may leave kind
+ * words: shown here, and, when they said they may be quoted, one tap from a
+ * quote post (lib/testimonials.ts). Your Google review page, asked for
+ * here, is offered to them after their kind words.
  *
  * The server keeps only a fingerprint of the link, so the address itself
  * is remembered on this device, to copy again later.
@@ -47,6 +52,8 @@ export function ReviewLinkPanel({ project, actions }: { project: Project; action
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+  const [quoting, setQuoting] = useState(false);
   const locked = !!plan && !PLANS[plan.plan].features.has("reviewLinks");
 
   const refresh = useCallback(() => {
@@ -83,7 +90,7 @@ export function ReviewLinkPanel({ project, actions }: { project: Project; action
         // Shown now; not remembered for later.
       }
       setUrl(full);
-      setStatus({ link: { createdAt: new Date().toISOString(), expiresAt: made.expiresAt }, answers: [] });
+      setStatus({ link: { createdAt: new Date().toISOString(), expiresAt: made.expiresAt }, answers: [], words: null });
       await copyText(full)
         .then(() => setCopied(true))
         .catch(() => undefined);
@@ -126,8 +133,22 @@ export function ReviewLinkPanel({ project, actions }: { project: Project; action
     if (ok) await actions.run(`revise:${kind}`, () => api<{ project: Project }>(`/api/projects/${project.id}/revise`, jsonRequest("POST", { kind })));
   };
 
+  /** Turns the client's kind words into a quote post, then opens it. */
+  const quotePost = async () => {
+    setQuoting(true);
+    setError(null);
+    try {
+      const { project: made } = await api<{ project: Project }>(`/api/projects/${project.id}/quote-post`, jsonRequest("POST", {}));
+      router.push(`/projects/${made.id}`, { transitionTypes: FORWARD });
+    } catch (cause) {
+      setError((cause as Error).message);
+      setQuoting(false);
+    }
+  };
+
   const link = status?.link ?? null;
   const answers = status?.answers ?? [];
+  const words = status?.words ?? null;
 
   return (
     <section className="cc-card" aria-labelledby="client-review-title" data-guide="client-review">
@@ -212,6 +233,85 @@ export function ReviewLinkPanel({ project, actions }: { project: Project; action
           ))}
         </ul>
       )}
+
+      {words && (
+        <figure className="cc-rise m-0 grid gap-2 border-t border-[var(--line)] pt-3 text-sm" aria-label="Your client's kind words">
+          <blockquote className="m-0 whitespace-pre-wrap border-l-2 border-[var(--you)] pl-3 fs-15 text-stone-900">“{words.text}”</blockquote>
+          <figcaption className="text-stone-600">
+            {words.name || "Your client"}, {shortDate(words.at)} · {words.share ? "OK to quote" : "Just for you, not to be posted"}
+          </figcaption>
+          {words.share && (
+            <span>
+              <Button variant="primary" disabled={quoting || actions.busy !== null} onClick={() => void quotePost()}>
+                {quoting ? "Making it…" : "Make a quote post"}
+              </Button>
+            </span>
+          )}
+        </figure>
+      )}
+
+      {!locked && <GoogleReviewLink />}
     </section>
+  );
+}
+
+/**
+ * Your Google review page, offered to clients after they leave kind words.
+ * Saved to settings (lib/settings.ts) when you leave the box; only Google's
+ * own addresses are accepted (lib/testimonials.ts).
+ */
+function GoogleReviewLink() {
+  const [value, setValue] = useState<string | null>(null);
+  const [saved, setSaved] = useState("");
+  const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
+
+  useEffect(() => {
+    api<{ settings: { googleReview?: string } }>("/api/settings")
+      .then((r) => {
+        setValue(r.settings.googleReview ?? "");
+        setSaved(r.settings.googleReview ?? "");
+      })
+      .catch(() => setValue(""));
+  }, []);
+
+  const save = async () => {
+    const next = (value ?? "").trim();
+    if (next === saved) return;
+    try {
+      const r = await api<{ settings: { googleReview: string } }>("/api/settings", jsonRequest("PATCH", { googleReview: next }));
+      setSaved(r.settings.googleReview);
+      setValue(r.settings.googleReview);
+      setNote({ text: next ? "Saved. New review links will offer it." : "Removed." });
+    } catch (cause) {
+      setNote({ text: (cause as Error).message, error: true });
+    }
+  };
+
+  if (value === null) return null;
+  return (
+    <div className="grid gap-1 border-t border-[var(--line)] pt-3 text-sm text-stone-700">
+      <label htmlFor="google-review-link" className="font-medium text-stone-900">
+        Your Google review link
+      </label>
+      <input
+        id="google-review-link"
+        type="url"
+        inputMode="url"
+        className={`${inputClass} max-w-md`}
+        value={value}
+        placeholder="https://g.page/r/…/review"
+        aria-describedby="google-review-hint"
+        onChange={(event) => setValue(event.target.value)}
+        onBlur={() => void save()}
+      />
+      <p id="google-review-hint" className="m-0 text-xs text-stone-500">
+        Clients who leave kind words are asked to review you on Google too. Find the link in your Google Business Profile under &quot;Ask for reviews&quot;.
+      </p>
+      {note && (
+        <p key={note.text} role={note.error ? "alert" : "status"} className={`cc-rise m-0 text-xs ${note.error ? "text-red-700" : "text-stone-600"}`}>
+          {note.text}
+        </p>
+      )}
+    </div>
   );
 }
