@@ -3,8 +3,8 @@
  * setup's "Now me" step). Shared by the server and the browser, so it
  * holds no browser or server code.
  *
- * Three groups: 10 female, 10 male, and 8 playful character voices for
- * people who'd like him to sound more like a cartoon sidekick.
+ * Three groups: 10 female, 10 male, and 8 playful ones: chibi little robot
+ * helpers, for people who'd like him to sound small and cute.
  *
  * Each voice has two sides:
  * - an ElevenLabs voice, used where spoken replies are set up (the hosted
@@ -26,9 +26,10 @@
  * swapped without a code change: ELEVENLABS_VOICE_HER_BRIGHT=<voice id>,
  * and so on (lib/speech.ts).
  *
- * The playful voices are ordinary voices played higher and faster (a tiny
- * sprite) or lower and slower (a gentle giant), or voices ElevenLabs made
- * as characters. `tone` is how much: 1 plays the voice as it is.
+ * The playful voices are bright, friendly voices played smaller and quicker
+ * (`tone`, 1 plays a voice as it is) with a little robot shimmer (`robot`).
+ * For voices that are entirely our own, make them with ElevenLabs Voice
+ * Design and set ELEVENLABS_VOICE_FUN_PIXEL and so on.
  */
 
 export type VoiceGroup = "her" | "him" | "fun";
@@ -49,6 +50,8 @@ export interface VoiceInfo {
   accent: "us" | "gb" | "au";
   /** Higher and faster (above 1) or lower and slower (below 1). 1 for most voices. */
   tone: number;
+  /** How much of a robot it sounds, 0 (none) to 1: a metallic shimmer added as it plays (lib/talk.ts). */
+  robot: number;
 }
 
 /** Well-known female voices on Apple, Windows, Chrome and Android, best first. */
@@ -64,7 +67,7 @@ const HIM_DEEP = ["Aaron", "Tom", "Guy", "David", ...HIM];
 /** A shorthand for the table below. */
 function v(group: VoiceGroup, label: string, note: string, elevenLabs: string, browserNames: string[], more: Partial<VoiceInfo> = {}): VoiceInfo {
   const sounds = group === "fun" ? (more.sounds ?? "her") : group;
-  return { group, sounds, label, note, elevenLabs, browserNames, accent: "us", tone: 1, ...more };
+  return { group, sounds, label, note, elevenLabs, browserNames, accent: "us", tone: 1, robot: 0, ...more };
 }
 
 /**
@@ -96,14 +99,15 @@ export const VOICES = {
   "him-seasoned": v("him", "Seasoned", "Older, a mentor", "FrS6cKLB1wg4WYgPa9GW", HIM_DEEP),
   "him-aussie": v("him", "Australian", "Dry and calm", "jSuBIjxMKhqIfb0wCK1F", HIM_AU, { accent: "au" }),
 
-  "fun-sprite": v("fun", "Sprite", "Tiny and chirpy", "g7LVvkPWALzPxOQbF6OE", HER, { tone: 1.3 }),
-  "fun-sidekick": v("fun", "Sidekick", "Bouncy cartoon pal", "QtY3JBOUKEB5xzrRfOKc", HER, { tone: 1.15 }),
-  "fun-trickster": v("fun", "Trickster", "Husky and sly", "fs2OqxduwXgp9foh2xjK", HIM, { sounds: "him" }),
-  "fun-hero": v("fun", "Hero", "Brave, a bit nervous", "10NkTYmU7tSz3Kkl3Lex", HIM, { sounds: "him" }),
-  "fun-rascal": v("fun", "Rascal", "Raspy and dramatic", "5PEXwsADjqmz7GO58o3B", HIM, { sounds: "him", tone: 1.06 }),
-  "fun-dreamy": v("fun", "Dreamy", "Slow and sleepy", "OZ0L6eISlOejga3XjDFt", HER, { tone: 0.88 }),
-  "fun-owl": v("fun", "Wise owl", "Old and kindly", "FrS6cKLB1wg4WYgPa9GW", HIM_DEEP, { sounds: "him", tone: 0.9 }),
-  "fun-giant": v("fun", "Gentle giant", "Big, low and slow", "8dEUmyPMdDdK91vboYih", HIM_DEEP, { sounds: "him", tone: 0.78 }),
+  // Little robot helpers: bright, friendly voices played smaller and quicker, with a touch of robot (`robot`).
+  "fun-pixel": v("fun", "Pixel", "Bright and bubbly", "dvbL7qkNGZY1IqPGZAjM", HER, { tone: 1.3, robot: 0.25 }),
+  "fun-button": v("fun", "Button", "Tiny and sweet", "QtY3JBOUKEB5xzrRfOKc", HER, { tone: 1.36, robot: 0.15 }),
+  "fun-bolt": v("fun", "Bolt", "Zippy and quick", "g7LVvkPWALzPxOQbF6OE", HER, { tone: 1.3, robot: 0.4 }),
+  "fun-chip": v("fun", "Chip", "Cheerful sidekick", "l7kNoIfnJKPg7779LI2t", HIM, { sounds: "him", tone: 1.3, robot: 0.3 }),
+  "fun-gizmo": v("fun", "Gizmo", "Busy little helper", "ktkP7Nsj67dw2zcplQYt", HIM, { sounds: "him", tone: 1.32, robot: 0.5 }),
+  "fun-sprocket": v("fun", "Sprocket", "Brave tin buddy", "10NkTYmU7tSz3Kkl3Lex", HIM, { sounds: "him", tone: 1.26, robot: 0.55 }),
+  "fun-nibble": v("fun", "Nibble", "Soft and sleepy", "OZ0L6eISlOejga3XjDFt", HER, { tone: 1.28, robot: 0.12 }),
+  "fun-widget": v("fun", "Widget", "Classic beep-boop", "7QN34D2r3hCNwbOYIeK0", HIM, { sounds: "him", tone: 1.24, robot: 0.75 }),
 } satisfies Record<string, VoiceInfo>;
 
 export type CompanionVoice = keyof typeof VOICES;
@@ -136,14 +140,33 @@ export function switchGroup(voice: CompanionVoice, group: VoiceGroup): Companion
   return voicesOf(group)[at] ?? voicesOf(group)[0];
 }
 
-/** A short line for the "Hear it" button. */
-export function sampleLine(voice: CompanionVoice, name: string): string {
-  const who = name.trim() || "your companion";
+/**
+ * When the companion becomes "he" or "she" (Settings > Companion, setup),
+ * the voice follows to a male or female one in the same spot, unless a
+ * playful voice is picked. "They" keeps whatever voice there is. Any voice
+ * can still be picked afterwards: it's a suggestion, not a lock.
+ */
+export function voiceForPronoun(voice: CompanionVoice, pronoun: "he" | "she" | "they"): CompanionVoice {
+  if (pronoun === "they" || VOICES[voice].group === "fun") return voice;
+  return switchGroup(voice, pronoun === "she" ? "her" : "him");
+}
+
+/**
+ * What each voice says when you try it. The same for everyone (no name in
+ * it), so the server can make each sample once and keep it
+ * (/api/speak/sample), and a tap plays it straight away.
+ */
+export function sampleLine(voice: CompanionVoice): string {
   const info: VoiceInfo = VOICES[voice];
-  if (info.group === "fun") return `Hiya, I'm ${who}! This is my ${info.label.toLowerCase()} voice. Fun, right?`;
-  return info.group === "her"
-    ? `Hi, I'm ${who}. This is how I'll sound when I talk to you.`
-    : `Hey, I'm ${who}. This is how I'll sound when I talk to you.`;
+  if (info.group === "fun") return "Beep boop! Hi there! I'm your little helper. Let's make something great!";
+  return "Hi! This is how I'll sound when I talk to you. Let's make something great.";
+}
+
+/** Each voice's own color, for its wave while it plays. Neighbors never share one. */
+const COLORS = ["#f28c38", "#17a398", "#7c6cf0", "#e4577a", "#3d8bf2", "#d9a514", "#3fae5a", "#c45bd6", "#e0663b", "#2fb3c9"];
+export function voiceColor(voice: CompanionVoice): string {
+  const offset = { her: 0, him: 3, fun: 6 }[VOICES[voice].group];
+  return COLORS[(placeOf(voice) + offset) % COLORS.length];
 }
 
 /** The minimal shape of a browser voice, so this can be tested without a browser. */

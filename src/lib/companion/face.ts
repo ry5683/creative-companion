@@ -12,6 +12,7 @@
 import { IDEA_K, PAIR_D, SQUARE, SQUARE_R, MOAT } from "../mark";
 import type { Feelings } from "./feelings";
 import type { ExpressionMood } from "./mood";
+import { companionHasLashes } from "../look";
 import { browsSvg, eyesSvg, lookFor } from "./eyes";
 
 /** What he's doing. Every state but rest, listen and think ends by itself. */
@@ -308,7 +309,7 @@ export function faceFrame(input: FaceInput): FaceFrame {
     const settling = input.closing != null || input.opening != null;
     const eyes = settling ? (happy ? "happy" : "open") : look.eyes;
     const marks = alive && !settling ? browsSvg(look, ex, ey, 7.5, 52, input.eyeColor) : "";
-    s += `<g${tiltTf}>${eyesSvg(eyes, ex, ey, 7.5, 52, input.eyeColor, open, t)}${marks}</g>`;
+    s += `<g${tiltTf}>${eyesSvg(eyes, ex, ey, 7.5, 52, input.eyeColor, open, t, companionHasLashes())}${marks}</g>`;
   }
   if (barrelArc > 0.05 && alive) {
     const r = S * 0.82;

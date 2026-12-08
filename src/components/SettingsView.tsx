@@ -11,6 +11,7 @@ import {
   EDITOR_KEYS,
   EDITORS,
   editorNow,
+  forThem,
   onColor,
   photoSwatches,
   readLook,
@@ -19,7 +20,10 @@ import {
   type EditorMode,
   type Look,
   type Personality,
+  type Pronoun,
 } from "@/lib/look";
+import { readAccess, saveAccess } from "@/lib/access";
+import { voiceForPronoun } from "@/lib/voices";
 import { readThemeChoice, saveThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { deleteTheme, MAX_THEME_NAME, MAX_THEMES, PRESET_MIXES, saveTheme, useMyThemes, type ColorMix, type CompanionTheme } from "@/lib/companion/themes";
 import { SETUP_PATH } from "@/lib/setup";
@@ -76,9 +80,14 @@ const MODE_HINT: Record<CompanionMode, string> = {
   quiet: "Just the icon, eyes closed.",
 };
 const WHERE: Record<CompanionMode, string> = {
-  lively: "he flies over and tells you himself, in a bubble that stays up for 10 seconds.",
+  lively: "he flies over to tell you himself, in a bubble that stays up for 10 seconds.",
   calm: "a card appears under your draft, and he points it out from the bar.",
   quiet: "a card appears under your draft, and a small dot shows on his icon.",
+};
+const PRONOUN_HINT: Record<Pronoun, string> = {
+  he: "Round, simple eyes, and the app calls him “he”. His voice switches to a male one; you can pick any voice below.",
+  she: "Lashes and sparkly eyes, and the app calls her “she”. Her voice switches to a female one; you can pick any voice below.",
+  they: "The app calls them “they”: whatever you'd like them to be. Pick either eyes, and any voice below.",
 };
 const PERSONALITY_HINT: Record<Personality, string> = {
   curious: "Watches what you're doing and points things out early.",
@@ -307,7 +316,9 @@ function SettingsForm({ initial }: { initial: Snap }) {
 
   const { look, profile } = draft;
   const pickColor = (c: string) => setLook(slotNow === "you" ? { you: c } : { comp: c });
-  const his = look.name ? `${look.name}’s` : "His";
+  /** Sentences about the companion follow He or She (Settings > Companion). */
+  const say = (text: string) => forThem(text, look.pronoun);
+  const his = look.name ? `${look.name}’s` : say("His");
   // With no shoots yet, "My recent work" has nothing to offer: it's grayed out, and the colors he wears show as your own pick.
   const noWork = palettes !== null && palettes.length === 0;
   // Free spirit "Just him": he picks his own colors, so only your square's color is yours to choose.
@@ -345,7 +356,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
     <div>
       <header>
         <h1 className="cc-h">Settings</h1>
-        <p className="cc-sub">Changes show straight away on the page and on him. Save to keep them.</p>
+        <p className="cc-sub">{say("Changes show straight away on the page and on him. Save to keep them.")}</p>
       </header>
 
 
@@ -425,39 +436,57 @@ function SettingsForm({ initial }: { initial: Snap }) {
                 <div className="flex flex-col gap-3">
                 <Group>
                   <Row label="Name">
-                    <input className={field} value={look.name} maxLength={16} placeholder="Give him a name" aria-label="Companion name" onChange={(e) => setLook({ name: e.target.value })} />
+                    <input className={field} value={look.name} maxLength={16} placeholder={say("Give him a name")} aria-label="Companion name" onChange={(e) => setLook({ name: e.target.value })} />
                   </Row>
+                  <Row label="He, she or they" top>
+                    <Seg
+                      label="He, she or they"
+                      value={look.pronoun}
+                      onChange={(pronoun) => {
+                        setLook({ pronoun });
+                        saveAccess({ voice: voiceForPronoun(readAccess().voice, pronoun) });
+                      }}
+                      options={[["he", "He"], ["she", "She"], ["they", "They"]]}
+                    />
+                    <p className={hint}>{PRONOUN_HINT[look.pronoun]}</p>
+                  </Row>
+                  {look.pronoun === "they" && (
+                    <Row label="Eyes" top>
+                      <Seg key="eyes" className="cc-appear-now" label="Their eyes" value={look.eyeStyle} onChange={(eyeStyle) => setLook({ eyeStyle })} options={[["simple", "Simple"], ["lashes", "With lashes"]]} />
+                      <p className={hint}>Simple round eyes, or lashes and a sparkle.</p>
+                    </Row>
+                  )}
                   <Row label="Mode" top guide="settings-mode">
                     <Seg label="Mode" value={draft.mode} onChange={(mode) => change((s) => ({ ...s, mode }))} options={[["lively", "Lively"], ["calm", "Calm"], ["quiet", "Quiet"]]} />
                     <p className={hint}>
-                      {MODE_HINT[draft.mode]} When he spots something, {WHERE[draft.mode]} He&apos;s just as helpful in every mode.
+                      {say(`${MODE_HINT[draft.mode]} When he spots something, ${WHERE[draft.mode]} He's just as helpful in every mode.`)}
                     </p>
                   </Row>
                   <Row label="Personality" top>
                     <Seg label="Personality" value={look.personality} onChange={(personality) => setLook({ personality })} options={[["curious", "Curious"], ["easy", "Easygoing"], ["playful", "Playful"]]} />
-                    <p className={hint}>{PERSONALITY_HINT[look.personality]} Only how he moves changes.</p>
+                    <p className={hint}>{say(`${PERSONALITY_HINT[look.personality]} Only how he moves changes.`)}</p>
                   </Row>
                   <Row label="Free spirit" top>
-                    <Seg label="Free spirit" value={draft.fs} onChange={(fs) => change((s) => ({ ...s, fs }))} options={[["off", "Off"], ["him", "Just him"], ["both", "Both of you"]]} />
+                    <Seg label="Free spirit" value={draft.fs} onChange={(fs) => change((s) => ({ ...s, fs }))} options={[["off", "Off"], ["him", say("Just him")], ["both", "Both of you"]]} />
                     <p className={hint}>
-                      {FREE_HINT[draft.fs]} His help never changes.{shapes ? ` He knows ${shapes} shapes.` : ""} Type “show me your shapes” to see some.
+                      {say(`${FREE_HINT[draft.fs]} His help never changes.${shapes ? ` He knows ${shapes} shapes.` : ""}`)} Type “show me your shapes” to see some.
                     </p>
                   </Row>
                 </Group>
-                <Group title="His voice">
+                <Group title={say("His voice")}>
                   <Row label="Voice" top>
                     <div id="companion-voice" className="grid w-full gap-1.5">
                       <CompanionVoicePicker />
-                      <p className={hint}>How he sounds when he reads aloud or answers you. Tap one to hear it. Turn on Read aloud in Accessibility.</p>
+                      <p className={hint}>{say("How he sounds when he reads aloud or answers you. Tap one to hear it. Turn on Read aloud in Accessibility.")}</p>
                     </div>
                   </Row>
                 </Group>
-                  <Group title="His colors and yours">
+                  <Group title={say("His colors and yours")}>
                     {(draft.fs === "off" || making) && (
                     <Row label="Color mix" top guide="settings-themes">
                       {draft.fs === "off" && (
                       <>
-                      <p className={`${hint} !mt-0 mb-2.5`}>Tap a mix to try its colors on. Your own mixes also keep his personality and how he behaves.</p>
+                      <p className={`${hint} !mt-0 mb-2.5`}>{say("Tap a mix to try its colors on. Your own mixes also keep his personality and how he behaves.")}</p>
                       <ul aria-label="Preset color mixes" className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-2 p-0">
                         {PRESET_MIXES.map((t) => {
                           const on = !making && wearingColors(t, draft);
@@ -585,13 +614,13 @@ function SettingsForm({ initial }: { initial: Snap }) {
                             <Seg label="Personality in this mix" value={look.personality} onChange={(personality) => setLook({ personality })} options={[["curious", "Curious"], ["easy", "Easygoing"], ["playful", "Playful"]]} />
                           </div>
                           <div className="grid gap-1.5">
-                            <span className="fs-13 font-semibold text-[var(--ink)]">How he behaves</span>
+                            <span className="fs-13 font-semibold text-[var(--ink)]">{say("How he behaves")}</span>
                             <Seg label="Mode in this mix" value={draft.mode} onChange={(mode) => change((st) => ({ ...st, mode }))} options={[["lively", "Lively"], ["calm", "Calm"], ["quiet", "Quiet"]]} />
-                            <p className={`${hint} !mt-0`}>{MODE_HINT[draft.mode]}</p>
+                            <p className={`${hint} !mt-0`}>{say(MODE_HINT[draft.mode])}</p>
                           </div>
                           <div className="grid gap-1.5">
                             <span className="fs-13 font-semibold text-[var(--ink)]">Free spirit</span>
-                            <Seg label="Free spirit in this mix" value={draft.fs} onChange={(fs) => change((st) => ({ ...st, fs }))} options={[["off", "Off"], ["him", "Just him"], ["both", "Both of you"]]} />
+                            <Seg label="Free spirit in this mix" value={draft.fs} onChange={(fs) => change((st) => ({ ...st, fs }))} options={[["off", "Off"], ["him", say("Just him")], ["both", "Both of you"]]} />
                             <p className={`${hint} !mt-0`}>{FREE_HINT[draft.fs]}</p>
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
@@ -645,7 +674,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
                     )}
                     {draft.fs === "both" ? (
                       <Row label="Colors">
-                        <p className={`${hint} !mt-0`}>While Free spirit is on for both of you, he picks the colors for both squares himself, so there are no colors to choose. Turn Free spirit off, or to Just him, to choose again.</p>
+                        <p className={`${hint} !mt-0`}>{say("While Free spirit is on for both of you, he picks the colors for both squares himself, so there are no colors to choose. Turn Free spirit off, or to Just him, to choose again.")}</p>
                       </Row>
                     ) : (
                       <>
@@ -659,10 +688,10 @@ function SettingsForm({ initial }: { initial: Snap }) {
                       />
                       <p className={hint}>
                         {onlyYou
-                          ? `Free spirit is on for him, so he picks his own colors. ${noWork && from === "pick" ? "Choose your square's color. My recent work opens up once a shoot has photos." : from === "work" ? "Pick a color from your shoots for your square." : "Choose your square's color."}`
+                          ? `${say("Free spirit is on for him, so he picks his own colors.")} ${noWork && from === "pick" ? "Choose your square's color. My recent work opens up once a shoot has photos." : from === "work" ? "Pick a color from your shoots for your square." : "Choose your square's color."}`
                           : noWork && from === "pick"
                             ? "My recent work opens up once a shoot has photos. Until then, choose any two colors."
-                            : COLOR_HINT[from]}
+                            : say(COLOR_HINT[from])}
                       </p>
                     </Row>
                     {from === "work" && !onlyYou && (

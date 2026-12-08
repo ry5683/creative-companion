@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { ViewTransition, addTransitionType, startTransition, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { reduceMotion, saveAccess } from "@/lib/access";
+import { readAccess, reduceMotion, saveAccess } from "@/lib/access";
+import { voiceForPronoun } from "@/lib/voices";
 import { useAccess } from "@/lib/useAccess";
 import { useHosted } from "@/lib/useHosted";
 import { settleWithin } from "@/lib/warmUp";
@@ -322,6 +323,22 @@ function Setup() {
             <Field label="My name">
               <input className={field} value={look.name} maxLength={16} placeholder="Give me a name" aria-label="Companion name" onChange={(e) => setLook({ name: e.target.value })} />
             </Field>
+            <Field label="He, she or they" note={look.pronoun === "she" ? "I get lashes and sparkly eyes, and the app calls me “she”." : look.pronoun === "they" ? "The app calls me “they”. I can be whatever you'd like me to be: pick my eyes below." : "The app calls me “he”."}>
+              <Seg
+                label="He, she or they"
+                value={look.pronoun}
+                onChange={(pronoun) => {
+                  setLook({ pronoun });
+                  saveAccess({ voice: voiceForPronoun(readAccess().voice, pronoun) });
+                }}
+                options={[["he", "He"], ["she", "She"], ["they", "They"]]}
+              />
+            </Field>
+            {look.pronoun === "they" && (
+              <Field label="My eyes" note="Simple round eyes, or lashes and a sparkle.">
+                <Seg key="eyes" className="cc-appear-now" label="Their eyes" value={look.eyeStyle} onChange={(eyeStyle) => setLook({ eyeStyle })} options={[["simple", "Simple"], ["lashes", "With lashes"]]} />
+              </Field>
+            )}
             <Field label="How I move around" note={access.motion === "less" && mode === "lively" ? `${MODE_HINT.lively} With Less motion on, I stay in the bar.` : MODE_HINT[mode]}>
               <Seg label="Mode" value={mode} onChange={(m) => setCompanionMode(m)} options={[["lively", "Lively"], ["calm", "Calm"], ["quiet", "Quiet"]]} />
             </Field>

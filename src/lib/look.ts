@@ -25,6 +25,47 @@ export type { Personality };
 export type EditorKey = "lrc" | "lr" | "ps" | "dr" | "pr" | "fcp" | "cc";
 export type EditorMode = "dark" | "light";
 
+export type Pronoun = "he" | "she" | "they";
+
+const SWAPS: Record<Exclude<Pronoun, "he">, Record<string, string>> = {
+  she: { he: "she", him: "her", his: "her", himself: "herself", "he's": "she's", "he'd": "she'd", "he'll": "she'll" },
+  they: { he: "they", him: "them", his: "their", himself: "themselves", "he's": "they're", "he'd": "they'd", "he'll": "they'll" },
+};
+/** Verbs that don't just drop their "s" after "they". */
+const PLURAL: Record<string, string> = { has: "have", is: "are", does: "do", goes: "go", was: "were" };
+
+/** "flies" -> "fly", "watches" -> "watch", "picks" -> "pick": the verb as it goes after "they". */
+function plural(verb: string): string {
+  const low = verb.toLowerCase();
+  if (PLURAL[low]) return PLURAL[low];
+  if (/[^aeiou]ies$/.test(low)) return verb.slice(0, -3) + "y";
+  if (/(ch|sh|ss|x|z)es$/.test(low)) return verb.slice(0, -2);
+  if (/[^s]s$/.test(low)) return verb.slice(0, -1);
+  return verb;
+}
+
+/**
+ * The app's sentences about the companion are written with "he". When
+ * Settings > Companion says "she" or "they", this turns them round: "Tap him
+ * any time for his tips" becomes "Tap her any time for her tips", and "he
+ * flies over" becomes "they fly over". Capitals are kept.
+ */
+export function forThem(text: string, pronoun: Pronoun): string {
+  if (pronoun === "he") return text;
+  const swaps = SWAPS[pronoun];
+  let out = text;
+  if (pronoun === "they") {
+    // "he flies" -> "they fly", "he always comes" -> "they always come".
+    out = out.replace(/\b([Hh]e) ((?:always|also|still|just|only|never|often|then|really) )?([a-z]+s)\b/g, (_, he: string, adverb: string | undefined, verb: string) => `${he} ${adverb ?? ""}${plural(verb)}`);
+  }
+  return out.replace(/\b(he|him|his|himself)(['’](s|d|ll))?\b/gi, (word) => {
+    const swap = swaps[word.replace("’", "'").toLowerCase()];
+    if (!swap) return word;
+    const kept = word.includes("’") ? swap.replace("'", "’") : swap;
+    return word[0] === word[0].toUpperCase() ? kept[0].toUpperCase() + kept.slice(1) : kept;
+  });
+}
+
 export interface Look {
   from: ColorFrom;
   you: string;
@@ -32,6 +73,10 @@ export interface Look {
   /** The companion's name; empty means "Your companion". */
   name: string;
   personality: Personality;
+  /** He, she or they: the words the app uses for the companion. "She" has lashes; "they" picks either eyes (eyeStyle). */
+  pronoun: Pronoun;
+  /** For "they": which eyes, the simple ones ("he") or with lashes ("she"). He and she always have their own. */
+  eyeStyle: "simple" | "lashes";
   /** The editor to match, or "auto" for the one each shoot came from. */
   editor: EditorKey | "auto";
   editorMode: EditorMode;
@@ -43,6 +88,8 @@ export const DEFAULT_LOOK: Look = {
   comp: CINEMA.companion,
   name: "",
   personality: "curious",
+  pronoun: "he",
+  eyeStyle: "simple",
   editor: "auto",
   editorMode: "dark",
 };
@@ -76,6 +123,8 @@ export function cleanLook(raw: unknown): Look {
     comp: typeof o.comp === "string" && HEX.test(o.comp) ? o.comp.toLowerCase() : DEFAULT_LOOK.comp,
     name: typeof o.name === "string" ? o.name.trim().slice(0, 16) : "",
     personality: pick(o.personality, ["curious", "easy", "playful"] as const, DEFAULT_LOOK.personality),
+    pronoun: pick(o.pronoun, ["he", "she", "they"] as const, DEFAULT_LOOK.pronoun),
+    eyeStyle: pick(o.eyeStyle, ["simple", "lashes"] as const, DEFAULT_LOOK.eyeStyle),
     editor: pick(o.editor, ["auto", ...EDITOR_KEYS] as const, "auto"),
     editorMode: pick(o.editorMode, ["dark", "light"] as const, "dark"),
   };
@@ -120,6 +169,32 @@ export function useLook(): Look {
     };
   }, []);
   return look;
+}
+
+/**
+ * Whether the companion has lashes (she, or they with lashes picked). The companion is
+ * drawn every frame, so this keeps the answer instead of reading storage
+ * each time; saving a look or another tab changing it refreshes it.
+ */
+/** She has lashes; he doesn't; they have whichever eyes were picked. */
+export function hasLashes(look: Pick<Look, "pronoun" | "eyeStyle">): boolean {
+  return look.pronoun === "she" || (look.pronoun === "they" && look.eyeStyle === "lashes");
+}
+
+let lashes: boolean | null = null;
+let listening = false;
+export function companionHasLashes(): boolean {
+  if (typeof window === "undefined") return false;
+  if (!listening) {
+    listening = true;
+    const forget = () => {
+      lashes = null;
+    };
+    window.addEventListener(LOOK_EVENT, forget);
+    window.addEventListener("storage", forget);
+  }
+  if (lashes === null) lashes = hasLashes(readLook());
+  return lashes;
 }
 
 /** "Your companion", or the name you gave him. */
