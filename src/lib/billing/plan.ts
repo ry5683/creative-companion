@@ -121,6 +121,7 @@ const FEATURE_MESSAGES: Record<Feature, string> = {
   allPlatforms: "Previews for every platform come with Creator.",
   editorPlugins: "Sending shoots from Lightroom and Resolve comes with Creator.",
   siteMatch: "Matching your own website comes with Creator.",
+  credits: "Vendor credits come with Creator.",
   clientVoices: "A separate voice for each client comes with Studio.",
   reviewLinks: "Client review links come with Studio.",
   weekPlanner: "The week planner comes with Studio.",

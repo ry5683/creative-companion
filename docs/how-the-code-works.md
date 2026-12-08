@@ -182,6 +182,12 @@ caption in their voice, fix what's off, and say whether it sounds like them.
    are transcribed by `src/lib/voice.ts` through a provider in
    `src/lib/transcription/`. `src/lib/suggestDetails.ts` offers facts found
    in the notes ("Venue: Rosewood Barn") as one-tap confirmed details.
+   **Vendor credits** (Creator) sit under the details (`CreditsSection.tsx`):
+   who planned, did the flowers, hosted. `src/lib/credits.ts` adds them to
+   the end of every post (@usernames on Instagram and Threads, names
+   elsewhere, a "Vendors" list in the blog post) and up to three can be
+   invited as Instagram collaborators. `src/lib/vendors.ts` remembers each
+   vendor for the next shoot (`vendors.json`, `GET /api/vendors`).
 4. **Drafts are written.** `generateDraft()` in `src/lib/service.ts` builds
    the request with `src/lib/prompts.ts`, adds the photographer's brand
    voice (`src/lib/brandVoice.ts`) and what was learned about them

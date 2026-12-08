@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/client";
 import { kitExtras, kitFraming, parseKit, readKitParams, type PostKit } from "@/lib/kit";
+import { withCredits } from "@/lib/credits";
 import { CAMERA_NAMES, ROLE_NAMES } from "@/lib/beats";
 import { blogPlain } from "@/lib/blogFormat";
 import { PLATFORM_RULES, cleanPlatforms, type Platform } from "@/lib/platforms";
@@ -72,8 +73,8 @@ async function loadKit(k: string | null, t: string | null, project: string | nul
 /** Whether a kit holds the social post (photos or a caption), as opposed to only the TikTok or blog. */
 const hasPost = (kit: PostKit) => kit.photos.length > 0 || kit.caption.trim() !== "";
 
-/** The words for one platform: its own, when it has them, or the main caption. */
-const captionOf = (kit: PostKit, platform: Platform) => kit.captions?.[platform] || kit.caption;
+/** The words for one platform: its own, when it has them, or the main caption, with the vendor credits at the end. */
+const captionOf = (kit: PostKit, platform: Platform) => withCredits(kit.captions?.[platform] || kit.caption, kit.credits, platform);
 
 /** The app picked on the computer, when this kit has what it needs. */
 function pickedIn(kit: PostKit, to: string | null): Destination | null {
@@ -288,9 +289,9 @@ function Captions({ kit }: { kit: PostKit }) {
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-[var(--ink)]">Caption</h3>
           <p className="select-all whitespace-pre-line rounded-xl border border-stone-200 bg-surface p-3 fs-15 leading-relaxed text-stone-900">
-            {kit.caption}
+            {withCredits(kit.caption, kit.credits, "instagram")}
           </p>
-          <CopyLine label="Copy the caption" text={kit.caption} quiet />
+          <CopyLine label="Copy the caption" text={withCredits(kit.caption, kit.credits, "instagram")} quiet />
         </div>
       )}
       {own.map((platform) => (

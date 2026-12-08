@@ -382,4 +382,31 @@ describe("publish for you, end to end (stand-in platforms)", () => {
     expect(await sendOne(due({}), save)).toMatchObject({ outcome: "failed", error: expect.stringMatching(/banned hashtag/) });
     spy.mockRestore();
   });
+
+  it("invites the shoot's vendors as Instagram collaborators, cleaned and at most three", async () => {
+    const account = { platform: "instagram", accountId: "1", name: "A", handle: null, extra: {}, sealed: await seal({ access: "t" }), expiresAt: null, status: "ok", connectedAt: "" } as const;
+    const post = {
+      id: "p",
+      platform: "instagram",
+      body: "Hi",
+      media: [{ url: "https://x/a.jpg" }],
+      attempts: 1,
+      features: { collaborators: ["wildstem", "Bad Name", "rosewood", "three", "four"] },
+    } as unknown as PostRecord;
+    vi.stubEnv("CC_SOCIAL", "mock");
+    const providers = await import("@/lib/social/providers");
+    const sent: unknown[] = [];
+    const spy = vi.spyOn(providers, "providerFor").mockReturnValue({
+      platform: "instagram",
+      configured: () => true,
+      refresh: async () => null,
+      publish: async (_c, outgoing) => {
+        sent.push(outgoing.collaborators);
+        return { id: "1", url: null };
+      },
+    });
+    expect(await sendOne({ post, account, userId: null, studio: true }, async () => undefined)).toMatchObject({ outcome: "published" });
+    expect(sent).toEqual([["wildstem", "rosewood", "three"]]);
+    spy.mockRestore();
+  });
 });

@@ -7,6 +7,7 @@ import { ApiError, api, jsonRequest } from "@/lib/client";
 import { BACKGROUND_HEADER, reportActivity } from "@/lib/idle";
 import { blogToMarkdown, carouselToText, checkTextOf, hasMaterial, isEdited, postsToWrite, reelToText } from "@/lib/drafts";
 import type { Creator, DraftKind, NoteTranscription, Preference, Project, ReelShot } from "@/lib/types";
+import type { Credit } from "@/lib/credits";
 import { DeleteIcon, FollowIcon, PhotoStackIcon, TimelineIcon } from "./icons";
 import { SourceBadge } from "./ShootQueue";
 import { stageOf } from "@/lib/stage";
@@ -69,6 +70,8 @@ export type Patch = {
   suggestedDetails?: { id: string; label: string; value: string }[];
   dismissedSuggestions?: string[];
   exported?: true;
+  /** The whole list of vendor credits (lib/credits.ts). */
+  credits?: Credit[];
   narrative?: { text?: string; approved?: boolean };
   reel?: {
     hook?: string;

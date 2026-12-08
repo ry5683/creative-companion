@@ -85,17 +85,19 @@ export const instagram: SocialProvider = {
     const ready = (id: string) =>
       waitUntilReady(NAME, (c) => graph(c, { fields: "status_code", access_token: token }), id, "status_code");
 
+    // Vendors invited as collaborators: Instagram sends each an invite, and the post shows on their profile once accepted.
+    const collab: Record<string, string> = post.collaborators?.length ? { collaborators: JSON.stringify(post.collaborators.slice(0, 3)) } : {};
     let container: string;
     if (post.photos.length === 1) {
       const [photo] = post.photos;
-      container = await make({ image_url: photo.url, caption: post.text, ...(photo.alt ? { alt_text: photo.alt } : {}) });
+      container = await make({ image_url: photo.url, caption: post.text, ...collab, ...(photo.alt ? { alt_text: photo.alt } : {}) });
     } else {
       const children: string[] = [];
       for (const photo of post.photos.slice(0, 10)) {
         children.push(await make({ image_url: photo.url, is_carousel_item: "true", ...(photo.alt ? { alt_text: photo.alt } : {}) }));
       }
       for (const child of children) await ready(child);
-      container = await make({ media_type: "CAROUSEL", children: children.join(","), caption: post.text });
+      container = await make({ media_type: "CAROUSEL", children: children.join(","), caption: post.text, ...collab });
     }
     await ready(container);
     const published = await call(NAME, graph(`${account.id}/media_publish`, {}), form({ creation_id: container, access_token: token }));

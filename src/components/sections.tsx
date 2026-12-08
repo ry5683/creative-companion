@@ -12,6 +12,7 @@ import { BEAT_ROLES, CAMERA_MOVES, POST_FRAMES, playableFailure, type PhotoFocus
 import { contextOf, findUnconfirmedInProject, type Flag } from "@/lib/verify";
 import { PLATFORM_RULES, cleanPlatforms, mediaProblems, type MediaItem, type Platform } from "@/lib/platforms";
 import { FRAME_CSS, FRAME_NAMES, FRAME_RATIO, captionFor, fitCaption, focusOf, frameOf, needsOwnCaption } from "@/lib/postFrame";
+import { collaboratorsOf, creditsLine, withCredits } from "@/lib/credits";
 import { STORY_APPS, STORY_RATIO, type PostFormat } from "@/lib/postTo";
 import { learnedFromEdits } from "@/lib/lessonView";
 import type { WorkspaceActions } from "./Workspace";
@@ -1350,6 +1351,10 @@ function CarouselFields({
       c.slides = slides;
     });
   const frame = frameOf(draft);
+  /** The words that go to a platform: its caption with the vendor credits added (lib/credits.ts). */
+  const postWords = (p: Platform) => withCredits(captionFor(draft, p), project.credits, p);
+  const credited = creditsLine(project.credits, platform);
+  const collabs = collaboratorsOf(project.credits);
   const photoIds = draft.slides.map((s) => s.photoId).filter((id): id is string => !!id);
 
   /**
@@ -1388,7 +1393,7 @@ function CarouselFields({
       <div className="space-y-4">
         <div data-guide="post-preview" data-tip-spot="carousel">
           <PostPreview
-            caption={(p) => captionFor(draft, p)}
+            caption={postWords}
             photoIds={photoIds}
             allMediaIds={project.photos.map((p) => p.id)}
             photoSrc={(id) => displayUrl(project, id)}
@@ -1398,7 +1403,12 @@ function CarouselFields({
             look={{ aspect: FRAME_CSS[frame], focus: (id) => focusOf(draft, id) }}
           />
         </div>
-        <CopyCaption text={captionFor(draft, platform)} label={`Copy the ${PLATFORM_RULES[platform].name} caption`} />
+        <CopyCaption text={postWords(platform)} label={`Copy the ${PLATFORM_RULES[platform].name} caption`} />
+        {platform === "instagram" && collabs.length > 0 && (
+          <Hint>
+            To invite {collabs.map((h) => `@${h}`).join(", ")} as {collabs.length === 1 ? "a collaborator" : "collaborators"}: in Instagram, tap Tag people, then Invite collaborator.
+          </Hint>
+        )}
         {/* Post to the app through the share sheet: the caption is copied and the photos go to the app picked. */}
         {draft.approved ? (
             <div data-guide="post-kit" className="space-y-3">
@@ -1415,7 +1425,7 @@ function CarouselFields({
                 />
               )}
               <PostToApp
-                targets={[{ target: platform, caption: captionFor(draft, platform), as: STORY_APPS.includes(platform) ? format : "post" }]}
+                targets={[{ target: platform, caption: postWords(platform), as: STORY_APPS.includes(platform) ? format : "post" }]}
                 photos={photoIds.map((id) => ({ url: shareMediaUrl(project, id), focus: focusOf(draft, id) }))}
                 ratio={STORY_APPS.includes(platform) && format === "story" ? STORY_RATIO : FRAME_RATIO[frame]}
                 qr={{ projectId: project.id, sample: project.sample }}
@@ -1428,7 +1438,7 @@ function CarouselFields({
         {draft.approved && (
           <SchedulePost
             projectId={project.id}
-            captionFor={(p) => captionFor(draft, p)}
+            captionFor={postWords}
             photos={photoIds.map((id) => ({ url: photoUrl(project, id), focus: focusOf(draft, id), ...mediaItem(project, id) }))}
             ratio={FRAME_RATIO[frame]}
             platforms={postsTo}
@@ -1468,6 +1478,11 @@ function CarouselFields({
           })
         }
       />
+      {credited && (
+        <Hint>
+          Your vendor credits go at the end{platform === "x" || platform === "bluesky" ? ` when they fit ${PLATFORM_RULES[platform].name}` : ""}: {credited}
+        </Hint>
+      )}
       {own !== undefined ? (
         <div className="grid gap-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">

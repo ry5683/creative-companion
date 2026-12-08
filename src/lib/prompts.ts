@@ -51,6 +51,14 @@ export function buildContext(project: Project): string {
     );
   }
 
+  const credits = (project.credits ?? []).filter((c) => c.name.trim());
+  if (credits.length > 0) {
+    sections.push(
+      "VENDOR CREDITS (confirmed by the photographer; the app adds the credits and @usernames to each post itself, so never write @usernames or a list of vendors; you may name one in the text where it fits the story)\n" +
+        credits.map((c) => `${c.role || "Vendor"}: ${c.name}`).join("\n"),
+    );
+  }
+
   const notes = project.notes.filter((n) => n.text.trim());
   if (notes.length > 0) {
     sections.push(

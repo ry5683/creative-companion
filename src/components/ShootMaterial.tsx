@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { Project } from "@/lib/types";
 import { PhotoStackIcon } from "./icons";
+import { CreditsSection } from "./CreditsSection";
 import { QuestionPanel } from "./QuestionPanel";
 import { ContextSection, PhotosSection } from "./sections";
 import { Button } from "./ui";
@@ -14,13 +15,15 @@ export const MATERIAL_ID = "photos-and-notes";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** "8 photos · 2 notes · 3 details", for the folded section. */
+/** "8 photos · 2 notes · 3 details · 4 vendors", for the folded section. */
 export function materialSummary(project: Project): string {
   const notes = project.notes.filter((n) => n.text.trim()).length;
   const details = project.details.filter((d) => d.value.trim()).length;
   const parts = [plural(project.photos.length, "photo")];
   parts.push(notes ? plural(notes, "note") : "no notes yet");
   if (details) parts.push(plural(details, "detail"));
+  const credits = project.credits?.length ?? 0;
+  if (credits) parts.push(plural(credits, "vendor"));
   return parts.join(" · ");
 }
 
@@ -107,6 +110,7 @@ export function ShootMaterial({
         >
           <PhotosSection project={project} actions={actions} onError={onError} />
           <ContextSection project={project} actions={actions} />
+          <CreditsSection project={project} actions={actions} />
           <QuestionPanel project={project} actions={actions} />
         </div>
       )}

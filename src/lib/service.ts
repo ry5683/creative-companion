@@ -26,6 +26,8 @@ import {
   buildNarrativePrompt,
 } from "./prompts";
 import { cleanSeen } from "./seen";
+import { readCredits } from "./credits";
+import { rememberVendors } from "./vendors";
 import { getProject, readPhoto, updateProject } from "./store";
 import type {
   BlogContent,
@@ -384,6 +386,8 @@ export interface ProjectPatch {
   carousel?: unknown;
   blog?: unknown;
   reel?: unknown;
+  /** The shoot's vendor credits, as a whole list (lib/credits.ts). */
+  credits?: unknown;
 }
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -428,6 +432,8 @@ const KINDS: DraftKind[] = ["narrative", "carousel", "blog", "reel"];
 export async function applyPatch(projectId: string, patch: ProjectPatch): Promise<Project> {
   const before = await getProject(projectId);
   const after = await applyPatchOnly(projectId, patch);
+  // Vendors credited here come back as suggestions on the next shoot.
+  if (patch.credits !== undefined && !after.sample) await rememberVendors(after.credits ?? [], before.credits ?? []);
   // The tour's sample shoot (lib/sampleShoot.ts) teaches nothing and isn't counted anywhere.
   if (after.sample) return after;
   for (const kind of KINDS) {
@@ -531,6 +537,11 @@ async function applyPatchOnly(projectId: string, patch: ProjectPatch): Promise<P
       project.ignoredFlags = [
         ...new Set(patch.ignoredFlags.map((item) => text(item, 200).trim()).filter(Boolean)),
       ].slice(0, 200);
+    }
+
+    if (patch.credits !== undefined) {
+      if (!Array.isArray(patch.credits)) throw badRequest("Credits must be a list.");
+      project.credits = readCredits(patch.credits, randomUUID);
     }
 
     if (patch.exported === true && !project.firstExportedAt) {
