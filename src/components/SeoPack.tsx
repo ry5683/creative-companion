@@ -99,15 +99,11 @@ export function SeoPack({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 text-sm text-stone-700">
-              <span className="flex justify-between gap-2">
-                Search phrase <span className="text-stone-500">what people type</span>
-              </span>
-              <input className={inputClass} value={seo.keyword} maxLength={100} onChange={(e) => change({ keyword: e.target.value })} />
+              Search phrase
+              <input className={inputClass} placeholder="What a client would type" value={seo.keyword} maxLength={100} onChange={(e) => change({ keyword: e.target.value })} />
             </label>
             <label className="grid gap-1 text-sm text-stone-700">
-              <span className="flex justify-between gap-2">
-                Web address ending <span className="text-stone-500">letters and dashes</span>
-              </span>
+              Web address ending
               <input
                 className={inputClass}
                 value={seo.slug}
