@@ -106,7 +106,7 @@ export function AccessibilitySection() {
         <Group title="Moving and pressing">
           <Row label="Buttons" top>
             <Choice<"targets"> name="Button size" value={access.targets} set={set("targets")} options={[["usual", "Usual"], ["big", "Bigger"]]} />
-            <p className={hint}>Bigger makes every button, tab and box at least 44 pixels each way, easier to hit with a shaky hand or a big finger.</p>
+            <p className={hint}>Bigger makes every button, tab and box at least 52 pixels each way, with bigger icons to match, easier to hit with a shaky hand or a big finger.</p>
           </Row>
           <Row label="Motion" top>
             <Seg

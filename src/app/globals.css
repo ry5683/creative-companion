@@ -143,17 +143,47 @@ html[data-spacing="roomy"] :where(p, li, label, dd, blockquote, textarea) {
   line-height: 1.6;
 }
 
-/* Bigger buttons: everything you press or type in is at least 44px each way (WCAG 2.5.5). */
-html[data-targets="big"] :where(button, select, summary, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], a.cc-tab, a.cc-nav):not(.cc-lively-hit, [data-small-ok]) {
-  min-height: 44px;
-  min-width: 44px;
+/*
+ * Bigger buttons: everything you press or type in is at least 52px each
+ * way (well past WCAG 2.5.5's 44px), with roomier padding and a bigger
+ * gap, and the icons inside them grow by the same share (30%) so they
+ * still fit the button. Icons are grown with `zoom` on the usual icon
+ * sizes only, so pictures, the companion and the post previews (which
+ * copy other apps exactly) keep their size.
+ */
+html[data-targets="big"] {
+  --big-target: 52px;
+  /* How much icons grow with bigger buttons. Kept in one place so the icon set can size from it too. */
+  --cc-icon-scale: 1.3;
+}
+html[data-targets="big"] :where(button, select, summary, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], a.cc-tab, a.cc-nav, a.cc-b, a.cc-chip-link, a.cc-tback):not(.cc-lively-hit, [data-small-ok]) {
+  min-height: var(--big-target);
+  min-width: var(--big-target);
+}
+html[data-targets="big"] :where(.cc-seg > button, .cc-seg > a, .cc-b, .cc-section-tab) {
+  padding-inline: 18px;
+}
+html[data-targets="big"] .cc-seg {
+  gap: 6px;
+  padding: 4px;
+}
+html[data-targets="big"] :where(.cc-actions, .cc-seg) {
+  gap: 10px;
 }
 html[data-targets="big"] :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea) {
-  min-height: 44px;
+  min-height: var(--big-target);
 }
 html[data-targets="big"] :where(input[type="checkbox"], input[type="radio"]) {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
+}
+html[data-targets="big"] input[type="range"] {
+  height: 36px;
+}
+html[data-targets="big"]
+  :where(button, a, summary, label, [role="button"], [role="tab"], [role="menuitem"])
+  svg:is([class~="h-3"], [class~="h-3.5"], [class~="h-4"], [class~="h-[18px]"], [class~="h-5"], [class~="h-[22px]"]):not([data-guide="post-preview"] *, .cc-ip-screen *, .cc-voice-mark *, [data-no-grow]) {
+  zoom: var(--cc-icon-scale);
 }
 
 /* Bold focus: a thick ring in the text color with a gap of the page color, easy to follow on any background. */

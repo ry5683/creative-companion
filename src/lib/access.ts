@@ -22,7 +22,8 @@ import { prefsTouched } from "./prefsSync";
  * - font: "easy" sets all text in Atkinson Hyperlegible, a font made to keep
  *   look-alike letters (I l 1, O 0, b d) apart, for low vision and dyslexia.
  * - spacing: "roomy" spreads letters, words and lines out a little.
- * - targets: "big" makes every button, tab and field at least 44px each way,
+ * - targets: "big" makes every button, tab and field at least 52px each way
+ *   (icons inside grow to match),
  *   for shaky hands, big fingers or a hard-to-aim pointer.
  * - focus: "bold" draws a thick, high-contrast ring around whatever the
  *   keyboard is on, so it's easy to follow.
