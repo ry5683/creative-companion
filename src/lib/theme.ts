@@ -1,5 +1,6 @@
 import { prefsTouched } from "@/lib/prefsSync";
 import { ACCESS_SCRIPT } from "@/lib/access";
+import { LANDING_PATH } from "@/lib/publicPages";
 
 /**
  * Light, dark, "auto" (follow the device), or "tool" (match the editing app
@@ -8,14 +9,15 @@ import { ACCESS_SCRIPT } from "@/lib/access";
  * flashes white first, and your own colors (or your editor's greys) are
  * there from the first frame: it replays what lib/look's paint() left in
  * localStorage under "cc-paint". It also puts the text size and Less motion
- * on <html> (lib/access.ts).
+ * on <html> (lib/access.ts). The landing page (LANDING_PATH) skips the
+ * saved look and theme: everyone starts on Cinema, following the device.
  */
 
 export type ThemeChoice = "auto" | "light" | "dark" | "tool";
 
 export const THEME_KEY = "cc-theme";
 
-export const THEME_SCRIPT = `(function(){try{var r=document.documentElement,t=localStorage.getItem("${THEME_KEY}"),m=window.matchMedia("(prefers-color-scheme: dark)").matches,p=null;try{p=JSON.parse(localStorage.getItem("cc-paint")||"null")}catch(e){}var d=t==="dark"||(t!=="light"&&t!=="tool"&&m);if(p&&t==="tool"&&p.editor)d=p.mode==="dark";r.classList.toggle("dark",d);if(p){var v=Object.assign({},t==="tool"&&p.editor?p.editor:{},d?p.dark:p.light);for(var k in v)r.style.setProperty(k,v[k])}try{if(sessionStorage.getItem("cc-sample-reset")){r.setAttribute("data-cc-reset","");setTimeout(function(){r.removeAttribute("data-cc-reset")},4000)}}catch(e){}${ACCESS_SCRIPT}}catch(e){}})();`;
+export const THEME_SCRIPT = `(function(){try{var r=document.documentElement,t=localStorage.getItem("${THEME_KEY}"),m=window.matchMedia("(prefers-color-scheme: dark)").matches,p=null,l=location.pathname==="${LANDING_PATH}";if(l)t=null;else try{p=JSON.parse(localStorage.getItem("cc-paint")||"null")}catch(e){}var d=t==="dark"||(t!=="light"&&t!=="tool"&&m);if(p&&t==="tool"&&p.editor)d=p.mode==="dark";r.classList.toggle("dark",d);if(p){var v=Object.assign({},t==="tool"&&p.editor?p.editor:{},d?p.dark:p.light);for(var k in v)r.style.setProperty(k,v[k])}try{if(sessionStorage.getItem("cc-sample-reset")){r.setAttribute("data-cc-reset","");setTimeout(function(){r.removeAttribute("data-cc-reset")},4000)}}catch(e){}${ACCESS_SCRIPT}}catch(e){}})();`;
 
 /**
  * The page's ground color, inline in <head>, so a page that is loading
