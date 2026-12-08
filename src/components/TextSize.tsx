@@ -42,7 +42,7 @@ export function TextSize({ id = "text-size" }: { id?: string }) {
           <button
             type="button"
             onClick={() => saveAccess({ textSize: 1 })}
-            className="inline-flex min-h-10 items-center rounded-[10px] border border-stone-200 px-3 text-sm font-medium text-stone-800 hover:bg-stone-100 sm:min-h-8"
+            className="cc-pop-in inline-flex min-h-10 items-center rounded-[10px] border border-stone-200 px-3 text-sm font-medium text-stone-800 hover:bg-stone-100 sm:min-h-8"
           >
             Back to 100%
           </button>

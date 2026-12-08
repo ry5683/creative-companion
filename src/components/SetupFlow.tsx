@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { saveAccess } from "@/lib/access";
+import { ViewTransition, addTransitionType, startTransition, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { reduceMotion, saveAccess } from "@/lib/access";
 import { useAccess } from "@/lib/useAccess";
 import { avatarFrom } from "@/lib/avatar";
 import { companionReact, companionSay, readMode, readProfile, saveProfile, setCompanionMode, useCompanionMode, type CompanionMode, type Profile } from "@/lib/companion/store";
@@ -26,6 +26,14 @@ import { seen as tourSeen, WALKTHROUGH_EVENT } from "./Walkthrough";
  * once and is kept as it's made (the same settings as Settings, where they
  * can all be changed later). Skip setup leaves the defaults. Finishing, or
  * skipping, goes Home and starts the tour the first time.
+ *
+ * Nothing here changes in a blink. Next slides the step out to the left and
+ * the next one in from the right (Back the other way), the old step fully
+ * gone before the new one shows, like moving between pages. A choice that
+ * adds or removes a question lets it fade in or out while the rest glides
+ * to its new place, and a line that explains a choice fades to its new
+ * words. With Less motion (or the device's reduced motion) it all just
+ * changes.
  */
 
 const STEPS = ["you", "him", "colors", "look", "easy", "voice"] as const;
@@ -63,16 +71,49 @@ const smallBtn = "inline-flex min-h-10 items-center rounded-[10px] border border
 const well =
   "relative inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--ground)] py-1.5 pl-1.5 pr-3 text-sm font-medium text-[var(--ink)] hover:border-[var(--ink-muted)] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--peri)]";
 
-/** One question: its label above, the control, then a line about it. */
+/**
+ * One question: its label above, the control, then a line about it. When a
+ * choice changes the line, the new words fade in (once the page has settled,
+ * so a step doesn't fade its lines in as it arrives).
+ */
 function Field({ label, children, note }: { label: string; children: ReactNode; note?: ReactNode }) {
   return (
     <div className="grid gap-2 border-t border-[var(--line)] py-4 first:border-t-0 first:pt-1">
       <span className="fs-15 font-semibold text-[var(--ink)]">{label}</span>
       <div className="min-w-0">{children}</div>
-      {note && <p className={`${hint} !mt-0`}>{note}</p>}
+      {note && (
+        <p key={typeof note === "string" ? note : undefined} className={`${hint} cc-appear !mt-0`}>
+          {note}
+        </p>
+      )}
     </div>
   );
 }
+
+/**
+ * Makes a change as a view transition of the given kind (the CSS for each is
+ * in globals.css), or just makes it when motion should be kept down.
+ */
+function animated(kind: "setup-next" | "setup-back" | "setup-choice", change: () => void) {
+  if (reduceMotion()) return change();
+  startTransition(() => {
+    addTransitionType(kind);
+    change();
+  });
+}
+
+/** What a step does as it leaves and arrives: slides with the direction you went, nothing otherwise. */
+const STEP_MOTION = { "setup-next": "cc-swipe-next", "setup-back": "cc-swipe-back", default: "none" };
+/** A question a choice adds or removes: the old one fades out, then the new one rises in (as drafts switch). */
+const CHOICE_MOTION = { "setup-choice": "cc-pane", default: "none" };
+/** What stays while a choice adds or removes a question: it glides to its new size and place. */
+const CHOICE_GLIDE = { "setup-choice": "cc-glide", default: "none" };
+/**
+ * The buttons under the step: on a new step they fade out with the old step
+ * and fade back in under the new one (gliding there would cross the new
+ * step's questions); when a choice resizes the step, they glide with its edge.
+ */
+const BUTTONS_MOTION = { "setup-next": "cc-hop", "setup-back": "cc-hop", "setup-choice": "cc-glide", default: "none" };
 
 const subscribeNothing = () => () => {};
 
@@ -109,9 +150,17 @@ function Setup() {
   const handsFree = useHandsFree();
   const his = look.name ? `${look.name}’s` : "His";
 
-  // Each new step: the heading takes focus, so a screen reader starts at the top and the page starts there too.
-  const first = useRef(true);
+  // Lines that explain a choice fade to their new words only after the first moment (see Field).
+  const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    const timer = setTimeout(() => root.current?.setAttribute("data-settled", ""), 800);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Each new step: the heading takes focus, so a screen reader starts at the top and the page starts there too.
+  // A layout effect, so the scroll happens before the browser pictures the new step for its slide-in.
+  const first = useRef(true);
+  useLayoutEffect(() => {
     if (first.current) {
       first.current = false;
       return;
@@ -135,9 +184,12 @@ function Setup() {
     else companionSay(how === "done" ? "All set. Settings has all of this any time." : "No problem. Settings has all of this any time.", 2600);
   };
 
+  /** Moves to another step, sliding the way you're going. */
+  const go = (to: number) => animated(to > at ? "setup-next" : "setup-back", () => setAt(to));
+
   const next = () => {
     if (at < STEPS.length - 1) {
-      setAt(at + 1);
+      go(at + 1);
       companionReact("nod");
     } else {
       companionReact("joy");
@@ -146,22 +198,33 @@ function Setup() {
   };
 
   return (
-    <div className="mx-auto max-w-[680px]">
+    <div ref={root} className="mx-auto max-w-[680px]">
       <header>
         <p className="cc-mono" aria-live="polite">
           Step {at + 1} of {STEPS.length}
         </p>
-        <h1 ref={heading} tabIndex={-1} className="cc-h focus:outline-none">
-          {TITLES[step].title}
-        </h1>
-        <p className="cc-sub">{TITLES[step].sub}</p>
+        <ViewTransition key={step} enter={STEP_MOTION} exit={STEP_MOTION} default="none">
+          <div>
+            <h1 ref={heading} tabIndex={-1} className="cc-h focus:outline-none">
+              {TITLES[step].title}
+            </h1>
+            <p className="cc-sub">{TITLES[step].sub}</p>
+          </div>
+        </ViewTransition>
+        {/* The bar fills (and empties, going back) with a slide instead of switching color. */}
         <ol aria-hidden className="mt-4 flex gap-1.5">
           {STEPS.map((s, i) => (
-            <li key={s} className={`h-1.5 flex-1 rounded-full ${i <= at ? "bg-[var(--comp-strong)]" : "bg-[var(--line)]"}`} />
+            <li key={s} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--line)]">
+              <span
+                className="absolute inset-0 origin-left bg-[var(--comp-strong)] transition-transform duration-500 ease-[var(--ease-move)]"
+                style={{ transform: i <= at ? "none" : "scaleX(0)" }}
+              />
+            </li>
           ))}
         </ol>
       </header>
 
+      <ViewTransition key={step} enter={STEP_MOTION} exit={STEP_MOTION} update={CHOICE_GLIDE} default="none">
       <section data-guide="setup-step" aria-label={TITLES[step].title} className="glass mt-5 rounded-[20px] px-[18px] py-3">
         {step === "you" && (
           <>
@@ -180,9 +243,9 @@ function Setup() {
               <div className="flex flex-wrap items-center gap-2.5">
                 {profile.photo ? (
                   // eslint-disable-next-line @next/next/no-img-element -- a small data URL made here
-                  <img src={profile.photo} alt="" className="h-12 w-12 rounded-[12px] object-cover" />
+                  <img key={profile.photo.length} src={profile.photo} alt="" className="cc-appear h-12 w-12 rounded-[12px] object-cover" />
                 ) : (
-                  <span className="grid h-12 w-12 place-items-center rounded-[12px] bg-[var(--you)] font-display text-lg font-bold text-[var(--on-you)]">
+                  <span className="cc-appear grid h-12 w-12 place-items-center rounded-[12px] bg-[var(--you)] font-display text-lg font-bold text-[var(--on-you)]">
                     {(profile.name || "Y").slice(0, 1).toUpperCase()}
                   </span>
                 )}
@@ -208,7 +271,7 @@ function Setup() {
                   />
                 </label>
                 {profile.photo && (
-                  <button type="button" className={smallBtn} onClick={() => setProfile({ ...profile, photo: "" })}>
+                  <button type="button" className={`${smallBtn} cc-appear`} onClick={() => setProfile({ ...profile, photo: "" })}>
                     Remove
                   </button>
                 )}
@@ -234,9 +297,10 @@ function Setup() {
         {step === "colors" && (
           <>
             <Field label="Free spirit" note={FREE_HINT[fs]}>
-              <Seg label="Free spirit" value={fs} onChange={(v) => setFreeSpirit(v)} options={[["off", "Off"], ["him", "Just him"], ["both", "Both of you"]]} />
+              <Seg label="Free spirit" value={fs} onChange={(v) => animated("setup-choice", () => setFreeSpirit(v))} options={[["off", "Off"], ["him", "Just him"], ["both", "Both of you"]]} />
             </Field>
             {fs === "off" && (
+              <ViewTransition key="mixes" enter={CHOICE_MOTION} exit={CHOICE_MOTION} update={CHOICE_GLIDE} default="none">
               <Field label="Pick a mix">
                 <ul aria-label="Color mixes" className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-2 p-0">
                   {PRESET_MIXES.map((t) => {
@@ -250,7 +314,7 @@ function Setup() {
                             setLook({ you: t.you, comp: t.comp, from: "pick" });
                             companionReact("joy");
                           }}
-                          className={`flex w-full items-center gap-2 rounded-[12px] border px-2.5 py-2 text-left transition-colors ${
+                          className={`flex w-full items-center gap-2 rounded-[12px] border px-2.5 py-2 text-left transition-[color,background-color,border-color,box-shadow] duration-300 ${
                             on ? "border-[var(--ink)] bg-[var(--ground)] shadow-[inset_0_0_0_1px_var(--ink)]" : "border-[var(--line)] hover:border-[var(--ink-muted)]"
                           }`}
                         >
@@ -265,13 +329,15 @@ function Setup() {
                   })}
                 </ul>
               </Field>
+              </ViewTransition>
             )}
             {fs !== "both" && (
+              <ViewTransition key={fs === "him" ? "yours" : "both-colors"} enter={CHOICE_MOTION} exit={CHOICE_MOTION} update={CHOICE_GLIDE} default="none">
               <Field label={fs === "him" ? "Your color" : "Or choose your own"} note="Buttons use a deeper shade if a color is too light to read on.">
                 <div className="flex flex-wrap gap-2.5">
                   {(fs === "him" ? (["you"] as const) : (["you", "comp"] as const)).map((k) => (
                     <label key={k} className={well}>
-                      <span aria-hidden className="h-8 w-8 rounded-[8px] ring-1 ring-black/10" style={{ background: look[k] }} />
+                      <span aria-hidden className="h-8 w-8 rounded-[8px] ring-1 ring-black/10 transition-[background-color] duration-300" style={{ backgroundColor: look[k] }} />
                       <span className="flex flex-col leading-tight">
                         {k === "you" ? "Yours" : his}
                         <span className="font-mono fs-11.5 font-normal uppercase text-[var(--ink-muted)]">{look[k]}</span>
@@ -287,6 +353,7 @@ function Setup() {
                   ))}
                 </div>
               </Field>
+              </ViewTransition>
             )}
           </>
         )}
@@ -377,16 +444,19 @@ function Setup() {
           </div>
         )}
       </section>
+      </ViewTransition>
 
+      <ViewTransition update={BUTTONS_MOTION} default="none">
       <div className="cc-actions mt-5">
         <button type="button" className="mr-auto text-sm font-medium text-[var(--ink-muted)] underline underline-offset-2 hover:text-[var(--ink)]" onClick={() => leave("skipped")}>
           Skip setup
         </button>
-        {at > 0 && <Button onClick={() => setAt(at - 1)}>Back</Button>}
+        {at > 0 && <Button onClick={() => go(at - 1)}>Back</Button>}
         <Button variant="primary" onClick={next}>
           {at === STEPS.length - 1 ? "Finish" : "Next"}
         </Button>
       </div>
+      </ViewTransition>
     </div>
   );
 }
