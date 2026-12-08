@@ -415,6 +415,16 @@ export function CalendarIcon({ className = "h-4 w-4" }: IconProps) {
   );
 }
 
+/** Plan: a card, for your plan and billing. */
+export function PlanIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <rect x="3.25" y="5.5" width="17.5" height="13" rx="2" />
+      <path d="M3.25 9.75h17.5M7 15h3.5" />
+    </svg>
+  );
+}
+
 /** Replies: two speech bubbles. */
 export function RepliesIcon({ className = "h-4 w-4" }: IconProps) {
   return (

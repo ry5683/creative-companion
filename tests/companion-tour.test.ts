@@ -241,3 +241,11 @@ describe("his three promises beside any spot, on any screen", () => {
     expect(gap(m, menu)).toBeLessThanOrEqual(24);
   });
 });
+
+describe("the plan stops", () => {
+  it("show online only: the app on your own computer has no plans", () => {
+    expect(tourFor("computer").map((s) => s.id)).toEqual(expect.arrayContaining(["menu-plan", "plan"]));
+    expect(tourFor("phone", false).map((s) => s.id)).not.toContain("plan");
+    expect(tourFor("computer", false).map((s) => s.id)).not.toContain("menu-plan");
+  });
+});

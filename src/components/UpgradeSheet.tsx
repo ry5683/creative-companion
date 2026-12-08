@@ -35,6 +35,8 @@ export function UpgradeSheet() {
 
   useEffect(() => {
     const show = (next: UpgradeAsk) => {
+      // Never during the guided tour: the sample shoot is free and nothing on it asks for a plan.
+      if (document.documentElement.hasAttribute("data-touring")) return;
       setAsk(next);
       setError(null);
       setBusy(false);
@@ -60,6 +62,15 @@ export function UpgradeSheet() {
       stopAsks();
       window.removeEventListener(PLAN_REFUSED_EVENT, onRefused);
     };
+  }, []);
+
+  // Back from Stripe with the browser's Back button: the page comes back as it was left, so free the button.
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setBusy(false);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
   }, []);
 
   useEffect(() => {
@@ -144,7 +155,7 @@ export function UpgradeSheet() {
               </p>
             )}
             <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
-              <Link href="/settings#plan" onClick={close} className="mr-auto fs-13.5 text-stone-600 underline underline-offset-2">
+              <Link href="/plan" onClick={close} className="mr-auto fs-13.5 text-stone-600 underline underline-offset-2">
                 Compare plans
               </Link>
               <Button variant="quiet" onClick={close}>

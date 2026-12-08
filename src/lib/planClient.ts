@@ -59,10 +59,26 @@ export function planChanged(): void {
   window.dispatchEvent(new Event(CHANGED_EVENT));
 }
 
-/** The person's plan, or null while it loads (or if it couldn't be read). */
-export function usePlan(): MyPlan | null {
+/**
+ * Back from Stripe: asks the server to read the subscription from Stripe
+ * now, then tells every usePlan() about the plan it got back.
+ */
+export async function syncPlan(): Promise<MyPlan> {
+  const next = api<{ plan: MyPlan }>("/api/billing/sync", { method: "POST" }).then((r) => r.plan);
+  cached = next;
+  next.catch(() => {
+    cached = null;
+  });
+  const plan = await next;
+  window.dispatchEvent(new Event(CHANGED_EVENT));
+  return plan;
+}
+
+/** The person's plan, or null while it loads (or if it couldn't be read). `enabled` false: never asks (signed out, say). */
+export function usePlan(enabled = true): MyPlan | null {
   const [plan, setPlan] = useState<MyPlan | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     const read = () =>
       loadPlan()
@@ -74,8 +90,8 @@ export function usePlan(): MyPlan | null {
       alive = false;
       window.removeEventListener(CHANGED_EVENT, read);
     };
-  }, []);
-  return plan;
+  }, [enabled]);
+  return enabled ? plan : null;
 }
 
 /** Goes to Stripe's checkout for a plan (or its billing page, for someone already paying). */
@@ -114,7 +130,71 @@ export function planStatusLine(p: MyPlan, now = Date.now()): string {
     if (p.status === "past_due") return "Your last payment didn't go through. Update your card in Manage billing to keep your plan.";
     const how = p.interval === "year" ? "yearly" : "monthly";
     if (p.cancelAtPeriodEnd) return `Ends ${shortDate(p.periodEnd)}, then you're on Free and keep everything you made.`;
+    if (p.status === "trialing") return p.periodEnd ? `Your first payment is ${shortDate(p.periodEnd)}, when your free days run out.` : "Free for now. Your first payment comes when your free days run out.";
     return p.periodEnd ? `Billed ${how}. Renews ${shortDate(p.periodEnd)}.` : `Billed ${how}.`;
   }
   return "Free forever. Upgrade any time, and cancel any time.";
+}
+
+/** The plan's name as the account menu shows it beside "Plan": "Free", "Studio trial, 9 days", "Creator". */
+export function planHint(p: MyPlan, now = Date.now()): string {
+  const name = p.plan === "free" ? "Free" : p.plan === "creator" ? "Creator" : "Studio";
+  if (p.source === "trial") {
+    const days = daysUntil(p.trialEndsAt, now);
+    return `Trial, ${days === 1 ? "1 day" : `${days} days`} left`;
+  }
+  if (p.source === "paid" && p.status === "past_due") return "Payment failed";
+  return name;
+}
+
+/** Something about the plan worth a quiet line on Home, or null. */
+export interface PlanNudge {
+  /** Remembered when dismissed, so the same nudge doesn't come back. */
+  key: string;
+  text: string;
+  /** The button: to the Plan page. */
+  action: string;
+  /** Payment trouble reads as a warning; the rest as a tip. */
+  urgent: boolean;
+}
+
+/**
+ * The one plan line Home shows, most pressing first: a failed payment, the
+ * trial's last 3 days, then the last shoot (or none left) of a Free or
+ * Creator month. Nothing for testers, gifts, Studio or while billing is off,
+ * so nobody is asked to pay where they can't.
+ */
+export function planNudge(p: MyPlan, now = Date.now()): PlanNudge | null {
+  if (!p.billingOn) return null;
+  if (p.source === "paid" && p.status === "past_due") {
+    return { key: "past-due", text: "Your last payment didn't go through. Update your card to keep your plan.", action: "Fix billing", urgent: true };
+  }
+  if (p.source === "trial" && p.paidPlan === "free") {
+    const days = daysUntil(p.trialEndsAt, now);
+    if (days <= 3) {
+      const when = days <= 1 ? "ends tomorrow" : `ends in ${days} days`;
+      return {
+        key: `trial-${p.trialEndsAt ?? ""}`,
+        text: `Your free Studio trial ${when}. Pick a plan to keep everything going, or stay on Free. You keep all your work either way.`,
+        action: "See plans",
+        urgent: false,
+      };
+    }
+    return null;
+  }
+  if (p.source !== "free" && p.source !== "paid") return null;
+  if (p.plan === "studio" || p.shootsLimit <= 0) return null;
+  const left = Math.max(0, p.shootsLimit - p.shootsUsed);
+  if (left > 1) return null;
+  const month = new Date(now).toISOString().slice(0, 7);
+  const name = p.plan === "free" ? "Free" : "Creator";
+  const next = p.plan === "free" ? "Creator gives you 30 a month" : "Studio has no monthly limit";
+  return left === 1
+    ? { key: `last-shoot-${p.plan}-${month}`, text: `One shoot left this month on ${name}. ${next}.`, action: "See plans", urgent: false }
+    : {
+        key: `no-shoots-${p.plan}-${month}`,
+        text: `That's all your shoots for this month on ${name}.${p.nextShootFreesAt ? ` The next one frees up ${shortDate(p.nextShootFreesAt)}.` : ""} ${next}.`,
+        action: "See plans",
+        urgent: false,
+      };
 }
