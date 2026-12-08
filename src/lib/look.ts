@@ -3,6 +3,7 @@ import type { Personality } from "./companion/lively";
 import { CINEMA } from "./mark";
 import { readThemeChoice, type ThemeChoice } from "./theme";
 import { prefsTouched } from "@/lib/prefsSync";
+import { isLandingPage } from "@/lib/publicPages";
 
 /**
  * Make it yours: the pair's colors, the companion's name and personality,
@@ -293,7 +294,10 @@ function prefersDark(): boolean {
 /** Puts the look on the page: dark or light, the editor's greys, the personal colors. */
 export function paint(state: PaintState = { theme: readThemeChoice(), look: readLook() }): void {
   if (typeof document === "undefined") return;
-  const { theme, look } = state;
+  // The public landing page starts everyone the same: Cinema, light or dark as the device is (Ryan).
+  // Whatever this browser saved (someone who signed in here) waits for the app, and its replay copy is left alone.
+  const visitor = isLandingPage(location.pathname);
+  const { theme, look } = visitor ? { theme: "auto" as const, look: { ...DEFAULT_LOOK, from: "pick" as const } } : state;
   const comp = look.from === "shoot" && shoot?.color ? shoot.color : look.comp;
   const editor = theme === "tool" ? editorNow(look) : null;
   const dark = editor ? look.editorMode === "dark" : theme === "dark" || (theme === "auto" && prefersDark());
@@ -307,6 +311,7 @@ export function paint(state: PaintState = { theme: readThemeChoice(), look: read
     else root.style.removeProperty(k);
   }
   // For the next page load: both versions of the personal colors (Auto can change before then), and the editor's.
+  if (visitor) return;
   try {
     const saved = {
       mode: theme === "tool" ? look.editorMode : theme,

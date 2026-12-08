@@ -1,66 +1,42 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { companionPet, companionReact, companionSay } from "@/lib/companion/store";
 import { closeTips } from "@/lib/companion/tips";
 import { setCompanionExpression } from "@/lib/companion/mood";
-import { onColor, strongOn } from "@/lib/look";
+import { onColor, paint, strongOn } from "@/lib/look";
 import { PRESET_MIXES, type ColorMix } from "@/lib/companion/themes";
 
 /**
  * "Say hi": a few buttons that make the live companion do what he does in
  * the app, and color mixes to try on. The mixes only last while this page
- * is open: nothing is saved, and leaving puts the colors back.
+ * is open: nothing is saved, and leaving puts your own colors back.
  */
 
 /** The mixes to try, by their names in Settings (lib/companion/themes.ts). */
 const MIXES = ["cinema", "golden-hour", "blue-hour", "polaroid", "matcha", "lilac"];
 
-/** What a mix changes: the two personal colors and what reads on them (as look.ts paints them). */
-const PROPS = ["--you", "--on-you", "--comp", "--comp-strong", "--on-peri"];
-
-const subscribeNothing = () => () => {};
-let ownAtArrival: boolean | null = null;
-/** Whether the page arrived in colors other than Cinema's (read once, before any mix is tried). */
-function hasOwnColors(): boolean {
-  if (ownAtArrival === null) {
-    const comp = getComputedStyle(document.documentElement).getPropertyValue("--comp").trim().toLowerCase();
-    const cinema = PRESET_MIXES.find((t) => t.id === "cinema")?.comp;
-    ownAtArrival = !!comp && !!cinema && comp !== cinema;
-  }
-  return ownAtArrival;
-}
-
 export function MeetHim() {
   const mixes = MIXES.map((id) => PRESET_MIXES.find((t) => t.id === id)).filter((t): t is ColorMix => !!t);
-  /** The mix picked here; null until one is. */
-  const [picked, setMix] = useState<string | null>(null);
-  // Cinema is everyone's colors to begin with, unless this browser has its own (someone who signed in here): then none is picked yet.
-  const ownColors = useSyncExternalStore(subscribeNothing, hasOwnColors, () => false);
-  const mix = picked ?? (ownColors ? null : "cinema");
-  /** The page's own values before any mix (maybe the visitor's own colors), put back when you leave. */
-  const before = useRef<Record<string, string> | null>(null);
-
-  const restore = () => {
-    const saved = before.current;
-    if (!saved) return;
-    const st = document.documentElement.style;
-    for (const p of PROPS) {
-      if (saved[p]) st.setProperty(p, saved[p]);
-      else st.removeProperty(p);
-    }
-    before.current = null;
-  };
-  useEffect(() => restore, []);
+  // Everyone starts on Cinema here (lib/look paint() ignores this browser's saved colors on the landing page).
+  const [mix, setMix] = useState("cinema");
+  // Leaving: the page's own paint comes back (LookPainter repaints for the next page too). The
+  // router keeps this page hidden for a quick way back, so coming back starts on Cinema again.
+  useEffect(
+    () => () => {
+      paint();
+      setMix("cinema");
+    },
+    [],
+  );
 
   const tryMix = (id: string) => {
     const theme = mixes.find((t) => t.id === id);
     if (!theme) return;
     closeTips();
     setMix(id);
-    // Every mix, Cinema too, paints its own pair (never the visitor's saved colors). Leaving the page puts those back.
+    // Every mix, Cinema too, paints its own pair, the way look.ts paints yours.
     const st = document.documentElement.style;
-    before.current ??= Object.fromEntries(PROPS.map((p) => [p, st.getPropertyValue(p)]));
     const dark = document.documentElement.classList.contains("dark");
     const strong = dark ? strongOn(theme.comp, "#121210", "#ffffff") : strongOn(theme.comp, "#ffffff", "#000000");
     st.setProperty("--you", theme.you);

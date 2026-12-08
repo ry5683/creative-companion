@@ -46,4 +46,33 @@ describe("look", () => {
     expect(THEME_SCRIPT).toContain("cc-paint");
     expect(() => new Function(THEME_SCRIPT)).not.toThrow();
   });
+
+  it("starts everyone on the landing page in Cinema, never this browser's saved look", () => {
+    const html = { style: new Map<string, string>(), dark: false };
+    const storage: Record<string, string> = {
+      "cc-theme": "dark",
+      "cc-paint": JSON.stringify({ mode: "dark", light: { "--comp": "#0000ff" }, dark: { "--comp": "#0000ff" }, editor: null }),
+    };
+    const run = (pathname: string) => {
+      html.style.clear();
+      const document = {
+        documentElement: {
+          classList: { toggle: (_: string, on: boolean) => (html.dark = on) },
+          style: { setProperty: (k: string, v: string) => html.style.set(k, v) },
+          setAttribute: () => {},
+          removeAttribute: () => {},
+        },
+      };
+      const window = { matchMedia: () => ({ matches: false }) };
+      const localStorage = { getItem: (k: string) => storage[k] ?? null };
+      const sessionStorage = { getItem: () => null };
+      new Function("document", "window", "localStorage", "sessionStorage", "location", THEME_SCRIPT)(document, window, localStorage, sessionStorage, { pathname });
+    };
+    run("/welcome");
+    expect(html.style.get("--comp")).toBeUndefined();
+    expect(html.dark).toBe(false);
+    run("/");
+    expect(html.style.get("--comp")).toBe("#0000ff");
+    expect(html.dark).toBe(true);
+  });
 });

@@ -59,7 +59,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="min-h-dvh text-stone-900 antialiased">
         <DockIconLinks />
-        <LookPainter />
+        {/* It follows the page address too, which isn't known while prerendering. */}
+        <Suspense fallback={null}>
+          <LookPainter />
+        </Suspense>
         <SpiritColors />
         <ReadAloud />
         {/* It follows the page address, which isn't known while prerendering. */}

@@ -7,8 +7,12 @@
  * (calc(Npx * var(--ts, 1)), the app's fs-N rule).
  */
 
-/* The app's top bar doesn't belong here: the page has its own header. */
-body:has([data-landing]) [data-top-bar]:not(.cc-lp-top) {
+/*
+ * The app's top bar doesn't belong here: the page has its own header. Only
+ * while the page shows: after you leave, the router keeps it hidden
+ * (display: none) for a quick way back, and the app's bar must show.
+ */
+body:has([data-landing]:not([style*="none"])) [data-top-bar]:not(.cc-lp-top) {
   display: none;
 }
 
@@ -19,8 +23,8 @@ body:has([data-landing]) [data-top-bar]:not(.cc-lp-top) {
  * setting, html[data-motion=less]).
  */
 @media (prefers-reduced-motion: no-preference) {
-  html:has([data-landing]):not([data-motion="less"]),
-  html:has([data-landing]):not([data-motion="less"]) body {
+  html:has([data-landing]:not([style*="none"])):not([data-motion="less"]),
+  html:has([data-landing]:not([style*="none"])):not([data-motion="less"]) body {
     scroll-behavior: smooth;
   }
 }
