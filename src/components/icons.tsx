@@ -517,6 +517,19 @@ export function PlanIcon({ className = "h-4 w-4" }: IconProps) {
   );
 }
 
+/** Admin board: a dashboard of tiles, one of them the idea. */
+export function AdminIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <Icon className={className}>
+      <rect x="3.5" y="3.5" width="7.5" height="9" rx="2" />
+      <rect x="13" y="3.5" width="7.5" height="5" rx="2" />
+      <rect x="3.5" y="14.5" width="7.5" height="6" rx="2" />
+      <rect x="13" y="10.5" width="7.5" height="10" rx="2" />
+      <Idea x={15.25} y={13.75} size={3} />
+    </Icon>
+  );
+}
+
 /** Replies: two speech bubbles. */
 export function RepliesIcon({ className = "h-4 w-4" }: IconProps) {
   return (

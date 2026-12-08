@@ -186,7 +186,9 @@ describe("the plan in the browser", () => {
     );
     expect(planStatusLine({ ...base, plan: "creator", source: "paid", paidPlan: "creator", status: "past_due" }, now)).toMatch(/didn't go through/);
     expect(planStatusLine({ ...base, plan: "studio", source: "tester" }, now)).toMatch(/^Tester account: everything in Studio/);
-    expect(planStatusLine(base, now)).toMatch(/^Free forever/);
+    expect(planStatusLine({ ...base, trialEndsAt: null }, now)).toMatch(/^The Free plan, free forever\./);
+    // After the trial, the Free plan says so, so it's never mistaken for the trial.
+    expect(planStatusLine({ ...base, trialEndsAt: "2026-12-01T12:00:00Z" }, now)).toMatch(/^The Free plan, free forever\. Your Studio trial ended Dec 1\./);
     expect(planStatusLine({ ...base, plan: "creator", source: "paid", paidPlan: "creator", status: "trialing", periodEnd: "2026-12-15T12:00:00Z" }, now)).toMatch(
       /^Your first payment is Dec 15/,
     );

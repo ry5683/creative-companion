@@ -71,7 +71,7 @@ added to the shoot; only its original is skipped, and the app says so.
   `update public.waitlist set invited_at = now() where email = '<email>';`
 
 - `20261206120000_funnel.sql` (**to apply**, after the one above): the
-  founder's Insights page (`/insights`). Uses the same `CC_DEMO_KEY`.
+  founder's Insights numbers (now the Usage section of `/admin`). Uses the same `CC_DEMO_KEY`.
   Only counts are kept: daily website visitors per step, and signed-in
   events with at most one number, deleted with the account.
 
@@ -89,6 +89,11 @@ added to the shoot; only its original is skipped, and the app says so.
   Calendar of posts that go out on their own. Also needs `CC_SOCIAL_KEY`,
   `CC_CRON_SECRET` and the every-minute job: see
   [publishing.md](publishing.md).
+
+- `20261215000000_admin_board.sql` (**to apply**, after the testers one):
+  the founder's admin board (`/admin`) and its feedback inbox. Afterward,
+  sign in once and run `select public.make_admin('you@example.com');`.
+  See [admin-board.md](admin-board.md).
 
 To change a plan's AI allowance later, run this in the SQL editor:
 `update public.plan_limits set ai_calls_per_day = 60 where plan = 'creator';`

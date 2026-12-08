@@ -133,7 +133,11 @@ export function planStatusLine(p: MyPlan, now = Date.now()): string {
     if (p.status === "trialing") return p.periodEnd ? `Your first payment is ${shortDate(p.periodEnd)}, when your free days run out.` : "Free for now. Your first payment comes when your free days run out.";
     return p.periodEnd ? `Billed ${how}. Renews ${shortDate(p.periodEnd)}.` : `Billed ${how}.`;
   }
-  return "Free forever. Upgrade any time, and cancel any time.";
+  // The Free plan, told apart from the free trial: say when the trial ended, so nobody wonders where Studio went.
+  if (p.trialEndsAt && Date.parse(p.trialEndsAt) <= now) {
+    return `The Free plan, free forever. Your Studio trial ended ${shortDate(p.trialEndsAt)}. Upgrade any time, and cancel any time.`;
+  }
+  return "The Free plan, free forever. Upgrade any time, and cancel any time.";
 }
 
 /** The plan's name as the account menu shows it beside "Plan": "Free", "Studio trial, 9 days", "Creator". */

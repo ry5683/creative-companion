@@ -6,7 +6,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { useHosted } from "@/lib/useHosted";
 import type { ProjectSummary } from "@/lib/types";
-import { AccountIcon, CalendarIcon, CompanionMark, FeedbackIcon, HelpIcon, LearnIcon, PlanIcon, RepliesIcon, ResultsIcon, SettingsIcon, SignOutIcon, TimelineIcon, TourIcon } from "./icons";
+import { AccountIcon, AdminIcon, CalendarIcon, CompanionMark, FeedbackIcon, HelpIcon, LearnIcon, PlanIcon, RepliesIcon, ResultsIcon, SettingsIcon, SignOutIcon, TimelineIcon, TourIcon } from "./icons";
 import { BackHome, MainNav, SHOOTS_CHANGED } from "./NavTabs";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { OnPage } from "./OnPage";
@@ -39,6 +39,8 @@ export { SHOOTS_CHANGED } from "./NavTabs";
 export function AccountBar() {
   const hosted = useHosted();
   const [email, setEmail] = useState<string | null>(null);
+  /** Whether the menu shows Admin. The board itself checks on the server. */
+  const [founder, setFounder] = useState(false);
   const [known, setKnown] = useState(false);
   const router = useRouter();
   const [feedback, setFeedback] = useState(false);
@@ -55,8 +57,11 @@ export function AccountBar() {
   const [sessions, setSessions] = useState<{ lightroom: boolean; resolve: boolean }>({ lightroom: false, resolve: false });
 
   useEffect(() => {
-    api<{ hosted: boolean; email?: string | null }>("/api/auth/me")
-      .then((me) => setEmail(me.email ?? null))
+    api<{ hosted: boolean; email?: string | null; founder?: boolean }>("/api/auth/me")
+      .then((me) => {
+        setEmail(me.email ?? null);
+        setFounder(me.founder === true);
+      })
       .catch(() => setEmail(null))
       .finally(() => setKnown(true));
   }, []);
@@ -99,6 +104,7 @@ export function AccountBar() {
       await api("/api/auth/sign-out", { method: "POST" });
     } finally {
       setEmail(null);
+      setFounder(false);
       router.replace("/sign-in");
       router.refresh();
     }
@@ -159,6 +165,7 @@ export function AccountBar() {
             <span data-guide="account" className="contents">
               <AccountMenu
                 email={email}
+                founder={founder}
                 showOpen={tourMenu}
                 sessions={sessions}
                 anyConnected={anyConnected}
@@ -192,6 +199,7 @@ function StatusDot({ state, className = "" }: { state: NonNullable<ConnectionSta
  */
 function AccountMenu({
   email,
+  founder,
   showOpen,
   sessions,
   anyConnected,
@@ -200,6 +208,7 @@ function AccountMenu({
   onSignOut,
 }: {
   email: string | null;
+  founder: boolean;
   showOpen: boolean;
   sessions: { lightroom: boolean; resolve: boolean };
   anyConnected: boolean;
@@ -305,6 +314,8 @@ function AccountMenu({
           : []),
         // Analytics are hidden for now (lib/showAnalytics.ts).
         ...(SHOW_ANALYTICS ? [{ label: "Monthly report", icon: <TimelineIcon />, href: "/report" }] : []),
+        // Only for the person running Creative Companion (lib/admin).
+        ...(founder ? [{ label: "Admin", icon: <AdminIcon />, href: "/admin", separated: true }] : []),
         { label: "Take the tour", icon: <TourIcon />, accent: true, separated: true, onSelect: () => dispatchEvent(new Event(WALKTHROUGH_EVENT)) },
         { label: "Help", icon: <HelpIcon />, onSelect: onHelp },
         ...(email ? [{ label: "Sign out", icon: <SignOutIcon />, separated: true, onSelect: onSignOut }] : []),

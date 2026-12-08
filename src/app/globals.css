@@ -571,6 +571,16 @@ h2 {
   animation: cc-rise-in 450ms var(--ease-arrive) backwards;
 }
 
+/* A bar in a "how much" list grows out from its start when it loads (admin board). */
+.cc-bar-grow {
+  animation: cc-bar-grow 700ms var(--ease-arrive) both;
+}
+@keyframes cc-bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
 /* Something appears in place (a reply box, a banner, your answer)… */
 .cc-rise {
   animation: cc-rise-in 450ms var(--ease-arrive) backwards;
