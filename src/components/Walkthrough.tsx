@@ -14,6 +14,7 @@ import { CompanionMark } from "./icons";
 import { playUploadDemo } from "./companion/uploadDemo";
 import { dimPath } from "@/lib/companion/dim";
 import { isPublicPage } from "@/lib/publicPages";
+import { pageMaxScroll, pageScrollY, scrollPageTo } from "@/lib/pageScroll";
 
 /**
  * The guided tour, told by the companion. It walks you through the app by
@@ -107,8 +108,9 @@ async function settled(ms: number): Promise<void> {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     await wait(90);
-    if (Math.abs(scrollY - last) < 1) return;
-    last = scrollY;
+    const y = pageScrollY();
+    if (Math.abs(y - last) < 1) return;
+    last = y;
   }
 }
 
@@ -417,11 +419,11 @@ function Tour() {
             const room = shownRef.current === "lively" ? 96 : 230;
             const top = scrollFor(
               { top: r.top, height: r.height },
-              { scrollY, top: area.top, bottom: area.bottom, maxScroll: document.documentElement.scrollHeight - innerHeight },
+              { scrollY: pageScrollY(), top: area.top, bottom: area.bottom, maxScroll: pageMaxScroll() },
               room,
             );
-            if (Math.abs(top - scrollY) <= 24) break;
-            window.scrollTo({ top, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+            if (Math.abs(top - pageScrollY()) <= 24) break;
+            scrollPageTo({ top, behavior: prefersReducedMotion() ? "auto" : "smooth" });
             await settled(1400);
             await wait(250);
           }

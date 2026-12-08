@@ -5,6 +5,8 @@
  * Browser only.
  */
 
+import { pageScroller } from "./pageScroll";
+
 const DANGER = /\b(delete|remove|sign out|forget|clear|discard)\b/i;
 
 const words = (s: string) =>
@@ -61,7 +63,7 @@ export function scrollPage(to: "up" | "down" | "top" | "bottom"): void {
   // Inside an open sheet or dialog, scroll that instead of the page behind it.
   const sheet = [...document.querySelectorAll<HTMLElement>("[role=dialog] .overflow-y-auto")].find((el) => el.getClientRects().length > 0);
   const target: { scrollBy: Element["scrollBy"]; scrollTo: Element["scrollTo"]; clientHeight: number; scrollHeight: number } =
-    sheet ?? { scrollBy: window.scrollBy.bind(window), scrollTo: window.scrollTo.bind(window), clientHeight: window.innerHeight, scrollHeight: document.body.scrollHeight };
+    sheet ?? pageScroller();
   const step = Math.round(target.clientHeight * 0.75);
   if (to === "up") target.scrollBy({ top: -step, behavior });
   else if (to === "down") target.scrollBy({ top: step, behavior });

@@ -944,6 +944,35 @@ html {
 }
 
 /*
+ * Phones: the page scrolls inside the app, not the browser window.
+ * When the window itself scrolled, iPhone Safari shrank and grew its toolbar
+ * as you went, and the bottom bar (and your square in it) slid up and down
+ * with it; after the keyboard closed, iOS could also leave it a few pixels
+ * off. Now <body> is the scroller: the window never scrolls, the toolbar
+ * stays put, and the bar is pinned for good. position: relative keeps things
+ * placed in page coordinates (the tip spotlight) scrolling with the page.
+ * Anything that reads or sets the page's scroll uses src/lib/pageScroll.ts.
+ */
+@media (max-width: 760px) {
+  html {
+    height: 100%;
+    overflow: hidden;
+  }
+  body {
+    position: relative;
+    height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scroll-padding-top: 72px;
+    scroll-padding-bottom: calc(var(--cc-dock-h, 0px) + 12px);
+  }
+}
+/* Typing into the page on a phone: the bar steps aside for the keyboard (see useTypingOnPage). */
+.cc-voice-dock[data-page-typing] [data-voice-bar] {
+  visibility: hidden;
+}
+
+/*
  * Listening: a line in your color and one in the companion's, half the
  * edge each, circle the field clockwise, one lap every 2s. The SVG sits on
  * the field's edge; overflow shows the half of the stroke outside it.

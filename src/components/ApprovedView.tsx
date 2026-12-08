@@ -7,6 +7,7 @@ import { api, copyText } from "@/lib/client";
 import { BlogIcon, ReelIcon, SocialIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
 import { BrandMark } from "./platformIcons";
+import { scrollPageTo } from "@/lib/pageScroll";
 
 /**
  * The Approved page: every post you approved, grouped Today / This week /
@@ -83,7 +84,7 @@ function ApprovedDetail({ post, onBack }: { post: ApprovedPost; onBack: () => vo
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     back.current?.focus();
-    window.scrollTo({ top: 0 });
+    scrollPageTo({ top: 0 });
   }, []);
   const src = thumb(post, "full");
   const when = approvedWhen(post.at);

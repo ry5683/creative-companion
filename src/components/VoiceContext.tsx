@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { Suspense, createContext, useContext, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Suspense, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { parseAction } from "@/lib/commands";
 import { expressionNow, feel, justKind, setCompanionExpression, wordsFeel } from "@/lib/companion/mood";
 import { describe as describeFeelings, feelingsNow, noteFeeling } from "@/lib/companion/feelings";
@@ -144,6 +144,7 @@ function SharedVoiceBar({ store }: { store: Store }) {
   // Signing in, the phone post kit and a client's review link have no bar.
   const noBar = isPublicPage(path);
   const dockRef = useDockHeight(!noBar);
+  const typingOnPage = useTypingOnPage();
   if (noBar) return null;
 
   const signal = (label: string, tone: VoiceSignal["tone"]) => {
@@ -256,7 +257,7 @@ function SharedVoiceBar({ store }: { store: Store }) {
     <>
     <div aria-hidden className="h-[var(--cc-dock-h)]" />
     {/* A named region, so screen readers list the bar with the page's other landmarks. */}
-    <section aria-label="Companion bar" ref={dockRef} className="cc-voice-dock pointer-events-none fixed inset-x-0 bottom-0 z-10">
+    <section aria-label="Companion bar" ref={dockRef} data-page-typing={typingOnPage ? "" : undefined} className="cc-voice-dock pointer-events-none fixed inset-x-0 bottom-0 z-10">
       <div className="relative px-4 pb-[max(16px,env(safe-area-inset-bottom,0px))] pt-1 max-[760px]:pt-7">
       <div data-voice-dock="" className="pointer-events-none relative mx-auto max-w-[620px] [&>*]:pointer-events-auto">
         <CompanionSay />
@@ -299,4 +300,39 @@ function useDockHeight(shown: boolean) {
     return () => watch.disconnect();
   }, [shown]);
   return ref;
+}
+
+/** Text boxes that bring up a phone's keyboard (not checkboxes, buttons or sliders). */
+const NO_KEYBOARD = new Set(["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"]);
+
+/**
+ * True while you type into the page (not the bar itself) on a touch screen.
+ * The bar then steps out of the way, as a phone app's tab bar does, instead
+ * of floating over the keyboard or being nudged around by iOS as it pans to
+ * the field. It comes back, in the same place, when the keyboard closes.
+ */
+function useTypingOnPage(): boolean {
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const touch = window.matchMedia("(pointer: coarse)");
+    const check = () => {
+      const el = document.activeElement as HTMLElement | null;
+      const editable =
+        !!el &&
+        (el.isContentEditable ||
+          el.tagName === "TEXTAREA" ||
+          el.tagName === "SELECT" ||
+          (el.tagName === "INPUT" && !NO_KEYBOARD.has((el as HTMLInputElement).type)));
+      setTyping(touch.matches && editable && !el!.closest(".cc-voice-dock"));
+    };
+    // focusout fires before the next field gets focus: look once things have settled.
+    const later = () => requestAnimationFrame(check);
+    document.addEventListener("focusin", check);
+    document.addEventListener("focusout", later);
+    return () => {
+      document.removeEventListener("focusin", check);
+      document.removeEventListener("focusout", later);
+    };
+  }, []);
+  return typing;
 }
