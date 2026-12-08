@@ -731,7 +731,7 @@ export interface CreatorMetrics {
  */
 export async function creatorMetrics(creatorId: string): Promise<CreatorMetrics> {
   const learning = await getLearning(creatorId);
-  const projects = (await listProjects()).filter((p) => p.creatorId === creatorId);
+  const projects = (await listProjects()).filter((p) => p.creatorId === creatorId && !p.sample);
   const created = new Map<string, string>();
   for (const summary of projects) {
     try {

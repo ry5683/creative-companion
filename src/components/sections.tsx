@@ -881,7 +881,7 @@ function ReviewCard({
           Change
           {reviewActive && <KeyChip>C</KeyChip>}
         </Button>
-        <Button variant="yes" size="lg" disabled={busy} aria-keyshortcuts={reviewActive ? "A" : undefined} onClick={() => void looksGood()}>
+        <Button variant="yes" size="lg" data-approve="" disabled={busy} aria-keyshortcuts={reviewActive ? "A" : undefined} onClick={() => void looksGood()}>
           Approve
           {reviewActive && <KeyChip>A</KeyChip>}
         </Button>

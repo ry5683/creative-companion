@@ -9,6 +9,7 @@ import { CHANNEL_LABELS, PLATFORM_NAMES, STATUS_WORDS, type AccountView, type Sc
 import { toLocalInput } from "@/lib/social/bestTime";
 import { DIRECT_POSTING } from "@/lib/social/directPosting";
 import { RESULT_NAMES, type PostResults } from "@/lib/social/results";
+import { SHOW_ANALYTICS } from "@/lib/showAnalytics";
 import { ChannelMark } from "./ChannelMark";
 import { CalendarIcon, OpenIcon } from "./icons";
 import { NotifyToggle } from "./NotifyToggle";
@@ -201,7 +202,7 @@ export function CalendarView() {
         {p.photos > 0 && <span className="text-[var(--ink-muted)]"> · {p.photos === 1 ? "1 photo" : `${p.photos} photos`}</span>}
       </p>
       {p.status === "failed" && p.error && <p className="m-0 text-[13px] text-red-700">{p.error}</p>}
-      {p.status === "published" && p.results && <p className="m-0 text-[13px] text-[var(--ink-muted)]">{resultsLine(p.results)}</p>}
+      {SHOW_ANALYTICS && p.status === "published" && p.results && <p className="m-0 text-[13px] text-[var(--ink-muted)]">{resultsLine(p.results)}</p>}
       {p.status !== "published" && p.status !== "publishing" && p.status !== "canceled" && (
         <div className="flex flex-wrap items-center gap-1.5">
           {moving?.id === p.id ? (

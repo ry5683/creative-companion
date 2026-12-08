@@ -199,3 +199,11 @@ describe("before the plans migration is run", () => {
     expect(plan.billingOn).toBe(false);
   });
 });
+
+describe("what the plans promise while features are switched off", () => {
+  it("doesn't list the monthly report, publishing for you or replies until they're switched on", () => {
+    const studio = PLANS.studio.highlights.join(" ");
+    expect(studio).not.toMatch(/monthly report/i);
+    expect(studio).not.toMatch(/Publish for you|Replies in your voice/);
+  });
+});

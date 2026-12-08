@@ -1,6 +1,7 @@
 import { badRequest } from "@/lib/errors";
 import { handle, readForm } from "@/lib/http";
 import { MAX_PHOTO_BYTES, MAX_THUMB_BYTES, addPhoto } from "@/lib/store";
+import { refuseOnSample } from "@/lib/sampleShoot";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -16,6 +17,7 @@ export const POST = handle(async (request: Request, { params }: Context) => {
     MAX_PHOTO_BYTES + MAX_THUMB_BYTES + 64 * 1024,
     "That photo is too large. Photos can be up to 5 MB.",
   );
+  await refuseOnSample(id);
   const file = form.get("photo");
   if (!(file instanceof File)) throw badRequest("No photo was attached.");
   const thumb = form.get("thumb");

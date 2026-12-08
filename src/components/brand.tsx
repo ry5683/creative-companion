@@ -163,7 +163,8 @@ export function Menu({
         >
           {header}
           {items.map((item, index) => (
-            <div key={item.label}>
+            // data-menu-item lets the guided tour point at one item.
+            <div key={item.label} data-menu-item={item.label}>
               {/* A separator only ever goes between items, never above the first. */}
               {item.separated && index > 0 && <div className="mx-1.5 my-1 h-px bg-stone-200" role="separator" />}
               {item.href ? (

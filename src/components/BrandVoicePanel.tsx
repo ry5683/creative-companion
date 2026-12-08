@@ -224,7 +224,7 @@ export function PostSamples({ brand }: { brand: BrandVoiceState }) {
           ))}
         </div>
       )}
-      <div>
+      <div data-guide="add-sample">
         <Button disabled={samples.length >= MAX_SAMPLES} onClick={add}>
           Add a post
         </Button>

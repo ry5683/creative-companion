@@ -8,10 +8,11 @@ import { companionName, useLook } from "@/lib/look";
 import { companionReact, companionSay, prefersReducedMotion, useShownMode } from "@/lib/companion/store";
 import { findSpot as spotOf, setTips, showTip, type Tip, type TipAction } from "@/lib/companion/tips";
 import { TAP_PRESS_S, TAP_S, companionTap, onCompanionTap, tapReach, tapSquash, tapVector } from "@/lib/companion/tap";
-import { TOUR, TOUR_MENU_EVENT, pathOf, pickShoot, placeGuide, scrollFor, type TourSpot } from "@/lib/companion/tour";
+import { TOUR, TOUR_MENU_EVENT, pathOf, placeGuide, scrollFor, type TourAct, type TourSpot } from "@/lib/companion/tour";
+import { SAMPLE_KEY, SAMPLE_MADE_EVENT, readingMs, sampleStep } from "@/lib/companion/tourSample";
 import { CompanionMark } from "./icons";
+import { playUploadDemo } from "./companion/uploadDemo";
 import { dimPath } from "@/lib/companion/dim";
-import type { ProjectSummary } from "@/lib/types";
 import { isPublicPage } from "@/lib/publicPages";
 
 /**
@@ -27,6 +28,14 @@ import { isPublicPage } from "@/lib/publicPages";
  * beats you can follow: he floats over beside the button, it lights up (he
  * says what he'll tap), he reaches over and presses it (a ripple shows the
  * press), and only then does the page or menu open.
+ *
+ * The first half is one sample shoot from start to finish (lib/sampleShoot.ts):
+ * on New shoot he shows how adding photos looks (uploadDemo.ts) while the
+ * sample photos land, fills in the name and note, taps Write, then approves
+ * the sample's post. The sample is never counted, never asks the AI, and is
+ * deleted when the tour ends (or, if the tab was closed, on the next visit).
+ * Whenever he's said something, he leaves time to read it (readingMs)
+ * before he taps anything.
  *
  * Two ways it runs:
  * - Fully guided, the first time: everything but the spot is dimmed, and
@@ -206,12 +215,38 @@ function Tour() {
     shownRef.current = shown;
   }, [path, shown]);
 
+  /** Deletes the sample shoot (leaving its page first, so the page doesn't break under you). */
+  const tidySample = useCallback(() => {
+    let left: string | null = null;
+    try {
+      left = localStorage.getItem(SAMPLE_KEY);
+    } catch {
+      // Private windows: the tour still knows its own sample.
+    }
+    const id = shoot.current ?? left;
+    shoot.current = null;
+    if (!id) return;
+    if (pathRef.current === `/projects/${id}`) router.push("/");
+    void api(`/api/projects/sample?id=${encodeURIComponent(id)}`, { method: "DELETE" })
+      .then(() => {
+        try {
+          if (localStorage.getItem(SAMPLE_KEY) === id) localStorage.removeItem(SAMPLE_KEY);
+        } catch {
+          // Nothing to tidy then.
+        }
+      })
+      .catch(() => undefined);
+  }, [router]);
+
   const finish = useCallback((said?: string) => {
     run.current++;
     moving.current = false;
     expected.current = null;
     at.current = -1;
     markSeen();
+    // New shoot puts back what the tour filled in, and the sample shoot goes.
+    sampleStep({ step: "clear" });
+    tidySample();
     document.documentElement.removeAttribute("data-touring");
     dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: false }));
     setShowing(null);
@@ -221,7 +256,7 @@ function Tour() {
     guideAt = null;
     document.querySelectorAll(TAP).forEach((e) => e.removeAttribute("data-cc-tour-tap"));
     if (said) companionSay(said, 3200);
-  }, []);
+  }, [tidySample]);
 
   /**
    * Shows what he's about to tap: the button lights up, he floats over
@@ -241,8 +276,8 @@ function Tour() {
     setTapping({ id: `tour-tap-${++taps.current}`, title: line, at: TAP, actions: [], only: true, stay: true });
     await until(() => landed(line), 3500);
     if (run.current !== mine) return false;
-    // A beat to read it before he presses.
-    await wait(prefersReducedMotion() ? 600 : 850);
+    // Time to read what he said before he presses.
+    await wait(readingMs(line));
     return run.current === mine;
   }, []);
 
@@ -272,7 +307,7 @@ function Tour() {
       if (!link) {
         const menuButton = document.querySelector<HTMLElement>('[data-guide="account"] button');
         if (!menuButton || !onScreen(menuButton)) return false;
-        if (!(await showTap(menuButton, "This one lives in your account menu. Tapping your account to open the menu.", mine))) return false;
+        if (!(await showTap(menuButton, "That page is in your account menu, so I'll open the menu first.", mine))) return false;
         if (!(await press(menuButton, mine, () => dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: true }))))) return false;
         link = await until(() => {
           const menu = document.querySelector('[data-guide="account"] [role=menu]');
@@ -283,7 +318,7 @@ function Tour() {
           return false;
         }
       }
-      if (!(await showTap(link, `Tapping ${nameOf(link)} to get there.`, mine))) return false;
+      if (!(await showTap(link, `I'll tap ${nameOf(link)} to get there.`, mine))) return false;
       const chosen = link;
       return press(chosen, mine, () => {
         chosen.click();
@@ -292,6 +327,44 @@ function Tour() {
     },
     [showTap, press],
   );
+
+  /** The account menu is open on screen. */
+  const menuOpen = () => !!document.querySelector('[data-guide="account"] [role=menu]');
+
+  /** He taps the account button, so you see where the menu lives, and the menu opens. False when he couldn't. */
+  const openMenu = useCallback(
+    async (mine: number) => {
+      const button = document.querySelector<HTMLElement>('[data-guide="account"] button');
+      if (!button || !onScreen(button)) return false;
+      if (!(await showTap(button, "I'll tap your account button, up here, to open your account menu.", mine))) return false;
+      return press(button, mine, () => dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: true })));
+    },
+    [showTap, press],
+  );
+
+  /** What he does on New shoot once a stop shows: plays the upload, or fills in a field of the sample. */
+  const act = useCallback(async (what: TourAct, el: Element | null, said: string, mine: number) => {
+    // His bubble lands first, so your eyes are on the spot when he starts filling it in.
+    await wait(prefersReducedMotion() ? 0 : 900);
+    // Moved on before the photos went in (Next pressed early): they go in all the same, while the tour runs.
+    const addAnyway = () => {
+      if (at.current >= 0 && !document.querySelector("[data-photo-key]")) sampleStep({ step: "photos" });
+    };
+    if (run.current !== mine) return what === "upload" ? addAnyway() : undefined;
+    if (what !== "upload") return sampleStep({ step: what });
+    // The upload taps and drags, over where his words are: time to read them first.
+    await wait(readingMs(said));
+    // Already there (Back to this stop): nothing to show again.
+    if (run.current !== mine || document.querySelector("[data-photo-key]") || !(el instanceof HTMLElement)) return addAnyway();
+    await playUploadDemo(el, {
+      alive: () => run.current === mine,
+      reduced: prefersReducedMotion(),
+      onOver: (on) => sampleStep({ step: "over", on }),
+      onDrop: () => sampleStep({ step: "photos" }),
+    });
+    // Cut short (Next pressed mid-way): the photos go in all the same.
+    if (run.current !== mine) addAnyway();
+  }, []);
 
   /** Opens stop `index`: its page, scrolled to its spot. `step` is the way to go when a stop has nothing to show. */
   const goTo = useCallback(
@@ -305,15 +378,24 @@ function Tour() {
       for (let i = index; i >= 0 && i < TOUR.length; i += step) {
         const stop = TOUR[i];
         at.current = i;
-        // Only the stop that shows the account menu holds it open.
-        dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: !!stop.menu }));
         const target = pathOf(stop.page, shoot.current, pathRef.current);
         if (!target) continue;
         expected.current = target;
-        // He taps through the app to get there, the way you would, so you learn the path.
+        if (stop.menu) {
+          // The menu stops hold the account menu open; he taps the menu open the first time.
+          if (!menuOpen() && !(await openMenu(mine))) {
+            if (run.current !== mine) return;
+            dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: true }));
+          }
+        } else if (pathRef.current === target) {
+          dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: false }));
+        }
+        // He taps through the app to get there, the way you would, so you learn the path
+        // (from an open menu, straight to the item in the menu).
         if (pathRef.current !== target && !(await tapThrough(target, mine))) {
           if (run.current !== mine) return;
           setTapping(null);
+          dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: false }));
           router.push(target);
         }
         if (run.current !== mine) return;
@@ -349,24 +431,57 @@ function Tour() {
         setShowing({ index: i, spot: found.spot });
         setHole(found.spot.at ?? null);
         if (guidedRef.current) setDimmed(true);
+        if (stop.act) void act(stop.act, found.el, found.spot.text, mine);
         return;
       }
       if (run.current === mine) finish();
     },
-    [finish, router, tapThrough],
+    [finish, router, tapThrough, openMenu, act],
+  );
+
+  /**
+   * Next on a stop that taps something (Write, Approve): he says what he'll
+   * tap, leaves time to read it, taps, and waits for what it opens before
+   * the next stop.
+   */
+  const tapAndGo = useCallback(
+    async (index: number) => {
+      const stop = TOUR[index];
+      const mine = ++run.current;
+      moving.current = true;
+      setShowing(null);
+      const el = stop.tap ? [...document.querySelectorAll<HTMLElement>(stop.tap.at)].find(onScreen) : undefined;
+      if (stop.tap && el) {
+        if (!(await showTap(el, stop.tap.line, mine))) return;
+        if (!(await press(el, mine, () => el.click()))) return;
+        if (stop.id === "new-write") {
+          // The sample shoot is made and opens; the next stop is on its page.
+          await until(() => (shoot.current && pathRef.current === `/projects/${shoot.current}` ? true : null), 10000);
+        } else {
+          // A moment for what the tap did (the approval, the post button) to show.
+          await wait(1200);
+        }
+        if (run.current !== mine) return;
+      }
+      void goTo(index + 1);
+    },
+    [goTo, showTap, press],
   );
 
   const start = useCallback(async () => {
     // The first time is fully guided; a replay is semi-guided.
     guidedRef.current = !seen();
-    try {
-      const { projects } = await api<{ projects: ProjectSummary[] }>("/api/projects");
-      shoot.current = pickShoot(projects);
-    } catch {
-      shoot.current = null;
-    }
+    // A fresh sample each run: New shoot makes the sample, replacing any left over.
+    shoot.current = null;
     void goTo(0);
   }, [goTo]);
+
+  // New shoot made the sample shoot: its page is where the shoot stops happen.
+  useEffect(() => {
+    const onMade = (event: Event) => void (shoot.current = (event as CustomEvent<string>).detail);
+    addEventListener(SAMPLE_MADE_EVENT, onMade);
+    return () => removeEventListener(SAMPLE_MADE_EVENT, onMade);
+  }, []);
 
   // First visit: start (after the welcome), but never on the public pages. Help starts it again any time.
   useEffect(() => {
@@ -374,6 +489,8 @@ function Tour() {
     window.addEventListener(WALKTHROUGH_EVENT, replay);
     let timer: ReturnType<typeof setTimeout> | undefined;
     if (!seen() && !isPublicPage(pathRef.current)) timer = setTimeout(replay, 1200);
+    // A sample shoot left behind (the tab closed mid-tour) is tidied away on the next visit.
+    else if (!isPublicPage(pathRef.current)) tidySample();
     return () => {
       clearTimeout(timer);
       window.removeEventListener(WALKTHROUGH_EVENT, replay);
@@ -409,7 +526,8 @@ function Tour() {
           ]
         : [
             ...(last ? [] : [{ label: "End tour", quiet: true, run: say("end") }]),
-            { label: "Back", run: say("back") },
+            // No going back past a tap (Write, Approve): what he did there stays done.
+            ...(TOUR[index - 1]?.tap ? [] : [{ label: "Back", run: say("back") }]),
             { label: last ? "Done" : "Next", primary: true, run: say(last ? "done" : "next") },
           ];
     const tip: Tip = { id: TOUR[index].id, title: spot.title, text: spot.text, at: spot.at, actions, only: true, stay: true };
@@ -422,7 +540,7 @@ function Tour() {
     const index = showing.index;
     const onAnswer = (event: Event) => {
       const move = (event as CustomEvent<Answer>).detail;
-      if (move === "next") void goTo(index + 1);
+      if (move === "next") void (TOUR[index].tap ? tapAndGo(index) : goTo(index + 1));
       else if (move === "back") void goTo(index - 1, -1);
       else if (move === "later") finish("Any time. Take the tour is in your account menu.");
       else {
@@ -432,7 +550,7 @@ function Tour() {
     };
     addEventListener(ANSWER_EVENT, onAnswer);
     return () => removeEventListener(ANSWER_EVENT, onAnswer);
-  }, [showing, goTo, finish]);
+  }, [showing, goTo, finish, tapAndGo]);
 
   // The stop is the open tip in every mode, so nothing else he noticed
   // pops up over it, and the spotlight sits on its spot. Lively says it in

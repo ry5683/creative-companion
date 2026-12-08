@@ -21,6 +21,7 @@ import { useProfile } from "@/lib/companion/store";
 import { isPublicPage } from "@/lib/publicPages";
 import { PLATFORM_NAMES } from "@/lib/social/accounts";
 import { DIRECT_POSTING } from "@/lib/social/directPosting";
+import { SHOW_ANALYTICS } from "@/lib/showAnalytics";
 import { useConnections, type ConnectionState } from "@/lib/social/useConnections";
 
 /**
@@ -251,7 +252,7 @@ function AccountMenu({
         </span>
       }
       header={
-        <div className="mb-1 rounded-lg border border-stone-200/80 bg-stone-50/80 px-2.5 py-2">
+        <div data-guide="menu-sessions" className="mb-1 rounded-lg border border-stone-200/80 bg-stone-50/80 px-2.5 py-2">
           {email && <p className="mb-1.5 truncate text-xs font-medium text-stone-500">{email}</p>}
           <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[0.07em] text-stone-400">
             Connected sessions
@@ -287,10 +288,11 @@ function AccountMenu({
         ...(DIRECT_POSTING
           ? [
               { label: "Replies", icon: <RepliesIcon />, href: "/replies" },
-              { label: "Results", icon: <ResultsIcon />, href: "/results" },
+              ...(SHOW_ANALYTICS ? [{ label: "Results", icon: <ResultsIcon />, href: "/results" }] : []),
             ]
           : []),
-        { label: "Monthly report", icon: <TimelineIcon />, href: "/report" },
+        // Analytics are hidden for now (lib/showAnalytics.ts).
+        ...(SHOW_ANALYTICS ? [{ label: "Monthly report", icon: <TimelineIcon />, href: "/report" }] : []),
         { label: "Take the tour", icon: <TourIcon />, accent: true, separated: true, onSelect: () => dispatchEvent(new Event(WALKTHROUGH_EVENT)) },
         { label: "Help", icon: <HelpIcon />, onSelect: onHelp },
         ...(email ? [{ label: "Sign out", icon: <SignOutIcon />, separated: true, onSelect: onSignOut }] : []),

@@ -1,4 +1,6 @@
 import type { OutputKind } from "./types";
+import { DIRECT_POSTING } from "./social/directPosting";
+import { SHOW_ANALYTICS } from "./showAnalytics";
 
 /**
  * The three plans: Free, Creator and Studio. This file says what each one
@@ -115,12 +117,18 @@ export const PLANS: Record<PlanId, Plan> = {
     features: new Set<Feature>([...CREATOR_FEATURES, "clientVoices", "reviewLinks", "weekPlanner", "monthlyReport", "autoPublish", "replies"]),
     highlights: [
       "Everything in Creator, with unlimited shoots",
-      "Publish for you: approved posts go out on their own, on a calendar",
-      "Replies in your voice: answers to comments and messages, leads first, one tap to send",
+      // Shown only once they can be used: they need direct posting (social/directPosting.ts).
+      ...(DIRECT_POSTING
+        ? [
+            "Publish for you: approved posts go out on their own, on a calendar",
+            "Replies in your voice: answers to comments and messages, leads first, one tap to send",
+          ]
+        : []),
       "A separate voice for each client, up to 25",
       "Client review links: they approve posts, no account needed",
       "Week planner: one shoot becomes a week of posts",
-      "A monthly report on what's working",
+      // Hidden with the rest of the analytics for now (showAnalytics.ts).
+      ...(SHOW_ANALYTICS ? ["A monthly report on what's working"] : []),
       "A faster lane: two AI requests at once",
     ],
   },

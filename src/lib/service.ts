@@ -428,6 +428,8 @@ const KINDS: DraftKind[] = ["narrative", "carousel", "blog", "reel"];
 export async function applyPatch(projectId: string, patch: ProjectPatch): Promise<Project> {
   const before = await getProject(projectId);
   const after = await applyPatchOnly(projectId, patch);
+  // The tour's sample shoot (lib/sampleShoot.ts) teaches nothing and isn't counted anywhere.
+  if (after.sample) return after;
   for (const kind of KINDS) {
     const was = before[kind]?.approved === true;
     const now = after[kind]?.approved === true;

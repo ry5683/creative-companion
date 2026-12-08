@@ -235,6 +235,18 @@ screen and shows the stop as a tip that stays until you press Next. Every
 page in the app has a stop. To point the tour at something new, give it a
 `data-guide="..."` name and add a stop; a new page also needs a stop.
 
+The first half of the tour is one sample shoot, start to finish. On New
+shoot he shows how adding photos looks (`components/companion/uploadDemo.ts`,
+drawn in the app rather than a video), the sample photos land, he fills in
+the name and note (`lib/companion/tourSample.ts` carries those steps to
+`NewShoot.tsx`) and taps Write. Write then calls `POST /api/projects/sample`
+(`lib/sampleShoot.ts`), which makes the shoot from photos that ship with the
+app (`public/sample-shoot`) with its posts already written: no AI, not
+counted against the plan, and approving or editing it teaches nothing (the
+AI routes refuse it or quietly do nothing). The tour deletes the sample when
+it ends; one left behind by a closed tab goes on the next visit. Before he
+taps anything, his words stay up long enough to read (`readingMs()`).
+
 Whenever he talks about a spot (a tour stop, or something he noticed), where
 he hovers and where his bubble goes come from `placeGuide()` in
 `src/lib/companion/beside.ts`, in every mode: he sits right next to the

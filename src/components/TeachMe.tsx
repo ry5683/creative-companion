@@ -435,7 +435,7 @@ export function TeachMe() {
               ) : (
                 <SaidList said={said} onForget={forgetSaid} />
               )}
-              <div>
+              <div data-guide="say-sample">
                 <TeachVoice creatorId={creatorId} label="Say or type something" onTaught={() => void load()} />
               </div>
             </div>

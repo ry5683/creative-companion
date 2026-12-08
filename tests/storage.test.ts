@@ -68,6 +68,7 @@ describe("one place for persistence", () => {
       }
     };
     walk(dir);
-    expect(offenders.sort()).toEqual(["storage.ts", path.join("transcription", "whisper.ts"), "videoProcess.ts", "ffmpeg.ts", "playableVideo.ts"].sort());
+    // sampleShoot.ts only reads the tour's sample photos that ship with the app (public/sample-shoot).
+    expect(offenders.sort()).toEqual(["storage.ts", path.join("transcription", "whisper.ts"), "videoProcess.ts", "ffmpeg.ts", "playableVideo.ts", "sampleShoot.ts"].sort());
   });
 });

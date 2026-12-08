@@ -3500,3 +3500,141 @@ html[data-touring="semi"] .cc-spot {
   border: 1px solid var(--line);
 }
 }
+
+/*
+ * The tour's "how adding photos looks" (components/companion/uploadDemo.ts):
+ * a folder window and a dragged stack on a computer, a photo picker sheet
+ * on a phone. It plays after his words have had time to be read, so it sits
+ * above everything for its few seconds; it never takes clicks.
+ */
+.cc-upload-demo {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+.cc-ud-window {
+  position: fixed;
+  border-radius: 12px;
+  background: var(--surface-color);
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.35);
+  overflow: hidden;
+}
+.cc-ud-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.cc-ud-bar i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
+}
+.cc-ud-bar span {
+  margin-left: 6px;
+}
+.cc-ud-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px;
+}
+.cc-ud-thumb {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 6px;
+  outline: 2.5px solid transparent;
+  outline-offset: 1px;
+  transition: outline-color 0.15s, opacity 0.2s;
+}
+.cc-ud-thumb[data-on] {
+  outline-color: var(--peri);
+}
+.cc-ud-pointer {
+  position: fixed;
+  margin: -2px 0 0 -3px;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.3));
+}
+.cc-ud-lasso {
+  position: fixed;
+  border: 1.5px solid var(--peri);
+  background: color-mix(in srgb, var(--peri) 14%, transparent);
+  border-radius: 4px;
+}
+.cc-ud-stack {
+  position: fixed;
+  width: 72px;
+  height: 72px;
+}
+.cc-ud-stack .cc-ud-card {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #fff;
+  box-shadow: 0 6px 16px -4px rgb(0 0 0 / 0.4);
+}
+.cc-ud-card {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.cc-ud-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 12px calc(16px + env(safe-area-inset-bottom));
+  border-radius: 18px 18px 0 0;
+  background: var(--surface-color);
+  box-shadow: 0 -12px 40px -8px rgb(0 0 0 / 0.35);
+}
+.cc-ud-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 4px 12px;
+  font-size: 15px;
+  color: var(--ink);
+}
+.cc-ud-sheet-head span {
+  color: var(--peri);
+}
+.cc-ud-add {
+  font-weight: 600;
+}
+.cc-ud-sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+}
+.cc-ud-cell {
+  position: relative;
+  aspect-ratio: 1;
+}
+.cc-ud-blank {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.cc-ud-cell[data-on]::after {
+  content: "✓";
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+  background: var(--peri);
+  color: var(--on-peri);
+  font-size: 12px;
+  font-weight: 700;
+}

@@ -11,10 +11,11 @@
  */
 
 import { DIRECT_POSTING } from "../social/directPosting";
+import { SHOW_ANALYTICS } from "../showAnalytics";
 
 /**
- * Where a stop happens. "shoot" is the shoot the tour picked to show (your
- * latest); "here" stays on whatever page the last stop was on.
+ * Where a stop happens. "shoot" is the sample shoot the tour makes on New
+ * shoot; "here" stays on whatever page the last stop was on.
  */
 export type TourPage = "/" | "/new" | "shoot" | "/approved" | "/learning" | "/calendar" | "/replies" | "/results" | "/report" | "/settings" | "here";
 
@@ -26,29 +27,159 @@ export type TourSpot = {
   text: string;
 };
 
+/**
+ * Something he does on New shoot while a stop shows, to fill in the sample
+ * shoot (lib/companion/tourSample.ts): "upload" plays how adding photos
+ * looks and the sample photos land; the others fill in a field.
+ */
+export type TourAct = "upload" | "name" | "make" | "note";
+
 export type TourStop = {
   id: string;
   page: TourPage;
   /**
    * What to point at, best first: the first one on the page wins. When none
-   * of them shows up (no shoots waiting, say), the stop is skipped.
+   * of them shows up (a menu item that's switched off, say), the stop is skipped.
    */
   spots: TourSpot[];
-  /** Opens the account menu while this stop shows, so its contents can be seen. */
+  /** Holds the account menu open while this stop shows (he taps it open first). */
   menu?: boolean;
+  /** What he does once the stop shows. */
+  act?: TourAct;
+  /** What he taps when you press Next, after saying `line` and leaving time to read it. */
+  tap?: { at: string; line: string };
 };
 
 const guide = (name: string) => `[data-guide="${name}"]`;
+/** One item of the open account menu. */
+const menuItem = (label: string) => `${guide("account")} [data-menu-item="${label}"] [role=menuitem]`;
 
-/** The tour, in order. Every line names what it means: never a bare "it". */
+/** The account menu, item by item. Items that are switched off aren't on the menu, so their stops are skipped. */
+const MENU_STOPS: TourStop[] = [
+  {
+    id: "menu",
+    page: "here",
+    menu: true,
+    spots: [
+      {
+        at: `${guide("account")} [role=menu]`,
+        title: "Your account menu",
+        text: "Everything else lives in this menu. To open the menu, tap your account button at the top right of any page. Let me go through each line so you know what's in here.",
+      },
+    ],
+  },
+  {
+    id: "menu-sessions",
+    page: "here",
+    menu: true,
+    spots: [
+      {
+        at: guide("menu-sessions"),
+        title: "Lightroom and Resolve",
+        text: "Edit your photos in Lightroom Classic or DaVinci Resolve? These dots light up while that app is linked to me. A lit dot means a shoot is on its way to your Home page.",
+      },
+    ],
+  },
+  {
+    id: "menu-settings",
+    page: "here",
+    menu: true,
+    spots: [
+      {
+        at: menuItem("Settings"),
+        title: "Settings",
+        text: "Change your name and picture, how I look and act, light or dark mode, your website, and your plan.",
+      },
+    ],
+  },
+  {
+    id: "menu-teach",
+    page: "here",
+    menu: true,
+    spots: [
+      {
+        at: menuItem("Teach me"),
+        title: "Teach me",
+        text: "Where you show me how you write. This page matters more than any other, so we'll go there right after this menu.",
+      },
+    ],
+  },
+  {
+    id: "menu-calendar",
+    page: "here",
+    menu: true,
+    spots: [
+      {
+        at: menuItem("Calendar"),
+        title: "Calendar",
+        text: DIRECT_POSTING
+          ? "See which posts go out on which day, and which ones already went out."
+          : "See the posts you've planned, day by day. I'll remind you when each one is due.",
+      },
+    ],
+  },
+  ...(DIRECT_POSTING
+    ? ([
+        {
+          id: "menu-replies",
+          page: "here",
+          menu: true,
+          spots: [{ at: menuItem("Replies"), title: "Replies", text: "Comments and messages from your followers, each with a reply I wrote that sounds like you." }],
+        },
+      ] satisfies TourStop[])
+    : []),
+  ...(DIRECT_POSTING && SHOW_ANALYTICS
+    ? ([
+        {
+          id: "menu-results",
+          page: "here",
+          menu: true,
+          spots: [{ at: menuItem("Results"), title: "Results", text: "See how your posts are doing: likes, comments, saves and how many people saw them." }],
+        },
+      ] satisfies TourStop[])
+    : []),
+  ...(SHOW_ANALYTICS
+    ? ([
+        {
+          id: "menu-report",
+          page: "here",
+          menu: true,
+          spots: [{ at: menuItem("Monthly report"), title: "Monthly report", text: "A short recap each month: what you posted, what worked best, and what to try next." }],
+        },
+      ] satisfies TourStop[])
+    : []),
+  {
+    id: "menu-tour",
+    page: "here",
+    menu: true,
+    spots: [{ at: menuItem("Take the tour"), title: "Take the tour", text: "Want a refresher later? Tap this and I'll give you this tour again." }],
+  },
+  {
+    id: "menu-help",
+    page: "here",
+    menu: true,
+    spots: [{ at: menuItem("Help"), title: "Help", text: "Stuck on something? Help has quick answers about adding photos, checking posts, posting and linking Lightroom." }],
+  },
+  {
+    id: "menu-sign-out",
+    page: "here",
+    menu: true,
+    spots: [{ at: menuItem("Sign out"), title: "Sign out", text: "Signs you out on this phone or computer. Your shoots and everything I've learned about you stay saved." }],
+  },
+];
+
+/**
+ * The tour, in order: one sample shoot from start to finish, then the rest
+ * of the app. Every line names what it means: never a bare "it".
+ */
 export const TOUR: TourStop[] = [
   {
     id: "hello",
     page: "/",
     spots: [
       {
-        title: "Want me to show you around?",
-        text: "I'll tap through every part of Creative Companion for you, so you see exactly how to get to each page. The tour takes about three minutes, and you can end the tour whenever you like.",
+        title: "Let's make a shoot together",
+        text: "Hi! I'll show you how everything works by making a pretend shoot with you, from photos all the way to a post. I brought sample photos from a made-up café. Nothing gets posted anywhere, the sample doesn't count toward your plan, and I'll delete the sample when we're done. Takes about five minutes, and you can stop any time.",
       },
     ],
   },
@@ -59,7 +190,7 @@ export const TOUR: TourStop[] = [
       {
         at: guide("nav-home"),
         title: "Your two main places",
-        text: "Home shows the shoots waiting for you. Approved keeps every post you've said yes to. These two tabs stay right here on every page.",
+        text: "Home shows the shoots that are waiting for you. Approved holds every post you've said yes to. These two buttons are always on screen.",
       },
     ],
   },
@@ -70,51 +201,67 @@ export const TOUR: TourStop[] = [
       {
         at: guide("new-shoot"),
         title: "Every post starts with a shoot",
-        text: "When you export from Lightroom or DaVinci Resolve, the shoot lands on Home by itself. To upload photos from your browser instead, press New shoot.",
-      },
-    ],
-  },
-  {
-    id: "home-waiting",
-    page: "/",
-    spots: [
-      {
-        at: "#waiting",
-        title: "Shoots waiting for you",
-        text: "Every shoot with posts ready for you to check is listed here, newest first. Tap a shoot to open the shoot and review its posts.",
+        text: "A shoot is just a set of photos from one day of work. If you edit in Lightroom Classic or DaVinci Resolve, your shoots show up here by themselves. Otherwise, tap New shoot and add photos from your computer or phone. Let's do that now.",
       },
     ],
   },
   {
     id: "new-photos",
     page: "/new",
+    act: "upload",
     spots: [
       {
-        at: `${guide("new-photos")} button`,
-        title: "Add your photos here",
-        text: "Drop in 5 to 10 finished photos that cover the whole day. The first photo becomes the cover, and you can pick a different cover any time.",
+        at: `${guide("new-photos")} button[data-file-picker]`,
+        title: "Step 1: add your photos",
+        text: "This box is where photos go. On a computer, drag them in from a folder. On a phone, tap the box and pick them from your photos. Watch me add four sample photos once you've read this. For your own shoots, 5 to 10 photos work best.",
+      },
+    ],
+  },
+  {
+    id: "new-name",
+    page: "/new",
+    act: "name",
+    spots: [
+      {
+        at: "#ns-name",
+        title: "Step 2: name the shoot",
+        text: "Give the shoot a name so you can find the shoot later, or tap Suggest a name and I'll come up with a few. You can skip this. I'm calling ours Sample: Saturday at Juniper Café.",
       },
     ],
   },
   {
     id: "new-make",
     page: "/new",
+    act: "make",
     spots: [
       {
         at: guide("new-make"),
-        title: "Pick what to make",
-        text: "Choose a social post, a blog post, a TikTok, or any mix of the three. I write every piece from the same shoot, so all your posts tell one story.",
+        title: "Step 3: pick what to make",
+        text: "Pick the kinds of posts you want: a social post (Instagram and friends), a blog post, a TikTok script, or a few of them. For the sample, I picked everything your plan includes.",
       },
     ],
   },
   {
     id: "new-note",
     page: "/new",
+    act: "note",
     spots: [
       {
         at: "#ns-note",
-        title: "Tell me about the day",
-        text: "Type or say a line or two: who the shoot was for, the place, a moment you loved. Then press Write, and I'll draft your posts in your voice.",
+        title: "Step 4: tell me about the day",
+        text: "Write a line or two about the day, or tap the mic and just talk: who the shoot was for, where you were, a moment you loved. Little details like that make your posts sound real. I'm typing one for the sample now.",
+      },
+    ],
+  },
+  {
+    id: "new-write",
+    page: "/new",
+    tap: { at: guide("new-write"), line: "Here I go: tapping Write." },
+    spots: [
+      {
+        at: guide("new-write"),
+        title: "Step 5: press Write",
+        text: "When everything's filled in, tap Write and I'll write your posts. Real shoots take about a minute. I wrote the sample's posts ahead of time, so the sample opens right away. Press Next and I'll tap Write for you.",
       },
     ],
   },
@@ -124,24 +271,20 @@ export const TOUR: TourStop[] = [
     spots: [
       {
         at: `${guide("post-preview")} [aria-label="Platforms"]`,
-        title: "This is how your post will look",
-        text: "The preview below matches what your followers will see. Tap a platform here to switch previews, and press Edit the caption to change any words.",
-      },
-      {
-        at: guide("write-posts"),
-        title: "Your posts start here",
-        text: "Press Write my posts, and I'll draft every post for this shoot in about a minute.",
+        title: "Your post, ready to check",
+        text: "Here's the post I wrote for the sample, shown just like your followers will see the post. Tap Instagram, Facebook, X, Threads, LinkedIn or Bluesky up here to see the post on each one.",
       },
     ],
   },
   {
     id: "shoot-review",
     page: "shoot",
+    tap: { at: `${guide("review")} [data-approve]`, line: "Tapping Approve on the sample post." },
     spots: [
       {
         at: guide("review"),
-        title: "Happy with this post?",
-        text: "Press Approve to keep the post, or press Change and tell me what to do differently. Skip for now saves the post for later.",
+        title: "Approve, change or skip",
+        text: "Read the post. Love the post? Tap Approve. Want something different? Tap Change, tell me what to fix in your own words, and I'll rewrite the post. Not sure yet? Skip for now. Press Next and I'll approve this one for you.",
       },
     ],
   },
@@ -151,8 +294,8 @@ export const TOUR: TourStop[] = [
     spots: [
       {
         at: guide("post-kit"),
-        title: "Post from your phone",
-        text: "Scan this code with your phone's camera. One tap copies the caption and opens the app with your photos already cropped and in order. Paste the caption, and post.",
+        title: "Ready to post",
+        text: "Approved! Now a Post button shows up here. On your phone, tap the button, pick Instagram (or any app), paste the words I copied for you, and post. On a computer, the photos download and the words are copied, ready to paste.",
       },
     ],
   },
@@ -163,7 +306,7 @@ export const TOUR: TourStop[] = [
       {
         at: guide("voice"),
         title: "Change anything, just by asking",
-        text: "You can do anything in the app just by asking, in your own words. Tap your square here (the mic) and say what you want, like \"approve this one\", \"make the opening shorter\" or \"take me to my calendar\". I stop listening when you stop talking. Hands-free in Settings keeps me listening, and you can always type instead.",
+        text: "Rather talk than tap? Tap the mic down here and tell me what you want, like \"approve this one\", \"make the first line shorter\" or \"take me to my calendar\". You can type here too.",
       },
     ],
   },
@@ -174,10 +317,11 @@ export const TOUR: TourStop[] = [
       {
         at: guide("approved"),
         title: "Everything you've approved",
-        text: "Every post you say yes to is saved on this page. Filter or search your posts, and open any post to read the full text again or copy the words.",
+        text: "See? The sample post you just approved is already here. Every post you approve ends up on this page, so you can come back any time to read a post again or copy the words.",
       },
     ],
   },
+  ...MENU_STOPS,
   {
     id: "teach-me",
     page: "/learning",
@@ -185,7 +329,29 @@ export const TOUR: TourStop[] = [
       {
         at: "main h1",
         title: "Teach me how you write",
-        text: "Paste a few posts you're proud of, or tap Talk to me and just talk. Every habit I've picked up from your edits is listed on this page, and you can add, change or remove any habit.",
+        text: "This is the most important page in the whole app! The more of your writing I read, the more your posts sound like you and not like a robot. A few minutes here makes every post better.",
+      },
+    ],
+  },
+  {
+    id: "teach-samples",
+    page: "/learning",
+    spots: [
+      {
+        at: `${guide("add-sample")} button`,
+        title: "Add your samples here",
+        text: "Tap Add a post and paste in something you wrote and loved, like an old Instagram caption or a blog post. Three to five is perfect. I learn how you sound from them: your words, your humor, your little habits.",
+      },
+    ],
+  },
+  {
+    id: "teach-talk",
+    page: "/learning",
+    spots: [
+      {
+        at: `${guide("say-sample")} button`,
+        title: "Rather talk?",
+        text: "No old posts handy? Tap Say or type something and tell me about a shoot like you'd tell a friend. I learn from that too, and from every change you make to a post, so your posts sound more like you over time.",
       },
     ],
   },
@@ -198,50 +364,12 @@ export const TOUR: TourStop[] = [
         ...(DIRECT_POSTING
           ? {
               title: "Posts that go out on their own",
-              text: "Approve a post, pick a time, and I can publish the post for you (that's part of Studio). The calendar shows every post waiting to go out and every post that already went out, day by day.",
+              text: "Approve a post, pick a day and time, and I'll publish the post for you (that's part of the Studio plan). This calendar shows what's going out and when.",
             }
           : {
               title: "Posts planned ahead",
-              text: "Approve a post, pick a time, and I remind you when that time comes (that's part of Studio). The post waits here, and one tap shares the post to the app. The calendar shows every planned post, day by day.",
+              text: "Want to post later? After you approve a post, pick a day and time, and I'll remind you when the time comes (that's part of the Studio plan). This calendar shows what you've planned and when.",
             }),
-      },
-    ],
-  },
-  // Replies and Results read connected accounts, so they wait for direct posting (social/directPosting.ts).
-  ...(DIRECT_POSTING
-    ? ([
-      {
-        id: "replies",
-        page: "/replies",
-        spots: [
-          {
-            at: "main h1",
-            title: "Replies, written for you",
-            text: "Comments and messages from your followers land on this page, each with a reply I wrote in your voice. Change any reply, then send the reply or skip the comment (that's part of Studio).",
-          },
-        ],
-      },
-      {
-        id: "results",
-        page: "/results",
-        spots: [
-          {
-            at: "main h1",
-            title: "How your posts are doing",
-            text: "Likes, comments, saves and reach for every post I published, and what I learned from them about when and how to post. Tap any number to see the posts behind the number (that's part of Studio).",
-          },
-        ],
-      },
-      ] satisfies TourStop[])
-    : []),
-  {
-    id: "report",
-    page: "/report",
-    spots: [
-      {
-        at: "main h1",
-        title: "Your monthly report",
-        text: "Each month gets a short report: what you posted, what worked best, and what to try next month. Use the arrows to look back at earlier months.",
       },
     ],
   },
@@ -251,53 +379,31 @@ export const TOUR: TourStop[] = [
     spots: [
       {
         at: guide("settings-mode"),
-        title: "Personalize me",
-        text: "Choose how lively I am: Lively flies around the app with you, Calm stays in the bar, and Quiet is just the icon. Right around here you can also name me, pick one of 12 color mixes, or make your own mix with my colors, personality and mode. I help you just as much in every mode.",
+        title: "Make me yours",
+        text: "Pick how much I move around: Lively flies around with you, Calm stays put down in the bar, and Quiet is just a small icon. You can also give me a name and pick my colors here. I help just as much either way.",
       },
     ],
   },
   {
     id: "done",
     page: "/",
-    // The account menu opens for this stop, so you can see what's inside.
-    menu: true,
     spots: [
       {
-        at: `${guide("account")} [role=menu]`,
-        title: "Everything else is in this menu",
-        text: DIRECT_POSTING
-          ? "Your connected accounts, Settings, Teach me, your Calendar, Replies from your followers, Results and your Monthly report all live here. Help answers questions, and Take the tour plays this tour again. Every change you ask for teaches me your style."
-          : "Settings, Teach me, your Calendar and your Monthly report all live here. Help answers questions, and Take the tour plays this tour again. Every change you ask for teaches me your style.",
-      },
-      {
-        at: `${guide("account")} button`,
-        title: "Everything else is in this menu",
-        text: DIRECT_POSTING
-          ? "Your account menu holds Settings, Teach me, your Calendar, Replies, Results and your Monthly report. Help answers questions, and Take the tour plays this tour again."
-          : "Your account menu holds Settings, Teach me, your Calendar and your Monthly report. Help answers questions, and Take the tour plays this tour again.",
-      },
-      {
-        title: "That's the tour",
-        text: "Every change you ask for teaches me your style. To play this tour again, open your account menu and choose Take the tour.",
+        title: "That's the whole tour",
+        text: "You just took a shoot from photos all the way to a post. When you press Done, I'll delete the sample. Ready for a real one? Tap New shoot on Home. And Take the tour, in your account menu, shows you all this again.",
       },
     ],
   },
 ];
 
-/** Fired to open (detail true) or close (false) the account menu for the tour's last stop. */
+/** Fired to open (detail true) or close (false) the account menu while the tour shows what's in the menu. */
 export const TOUR_MENU_EVENT = "cc-tour-menu";
 
-/** The address of a stop's page, or null when it needs a shoot and there isn't one. */
+/** The address of a stop's page, or null when the stop needs the sample shoot and there isn't one. */
 export function pathOf(page: TourPage, shootId: string | null, here: string): string | null {
   if (page === "here") return here;
   if (page !== "shoot") return page;
   return shootId ? `/projects/${shootId}` : null;
-}
-
-/** The shoot the tour shows: the latest one with drafts to check, else the latest with any drafts. */
-export function pickShoot(projects: { id: string; updatedAt: string; stage: string; draftCount: number }[]): string | null {
-  const latest = [...projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  return (latest.find((p) => p.stage === "drafts") ?? latest.find((p) => p.draftCount > 0) ?? null)?.id ?? null;
 }
 
 /**

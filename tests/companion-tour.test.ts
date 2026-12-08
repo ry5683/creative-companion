@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { TOUR, pathOf, pickShoot, placeGuide, scrollFor } from "../src/lib/companion/tour";
+import { TOUR, pathOf, placeGuide, scrollFor } from "../src/lib/companion/tour";
+import { readingMs } from "../src/lib/companion/tourSample";
 
 describe("the guided tour's script", () => {
   it("starts with a hello that only talks, and every other stop points at something", () => {
@@ -14,9 +15,29 @@ describe("the guided tour's script", () => {
     }
   });
 
-  it("opens the account menu on the last stop, and only there", () => {
-    expect(TOUR.at(-1)?.menu).toBe(true);
-    expect(TOUR.slice(0, -1).some((stop) => stop.menu)).toBe(false);
+  it("walks the account menu in one run of stops, then leaves the menu closed", () => {
+    const menu = TOUR.map((stop, i) => (stop.menu ? i : -1)).filter((i) => i >= 0);
+    expect(menu.length).toBeGreaterThan(3);
+    // One block, never split, and the tour doesn't end inside the menu.
+    expect(menu.at(-1)! - menu[0] + 1).toBe(menu.length);
+    expect(TOUR.at(-1)?.menu).toBeFalsy();
+    // Every menu stop stays on the page the menu was opened on.
+    for (const i of menu) expect(TOUR[i].page).toBe("here");
+  });
+
+  it("makes the sample shoot on New shoot before any stop on the shoot's page", () => {
+    const write = TOUR.findIndex((stop) => stop.id === "new-write");
+    expect(TOUR[write].tap?.at).toBeTruthy();
+    expect(TOUR.findIndex((stop) => stop.page === "shoot")).toBe(write + 1);
+    // The upload is shown on New shoot, before Write.
+    const upload = TOUR.findIndex((stop) => stop.act === "upload");
+    expect(TOUR[upload].page).toBe("/new");
+    expect(upload).toBeLessThan(write);
+  });
+
+  it("covers adding voice samples on Teach me", () => {
+    const teach = TOUR.filter((stop) => stop.page === "/learning").flatMap((stop) => stop.spots.map((spot) => spot.at ?? ""));
+    expect(teach.some((at) => at.includes("add-sample"))).toBe(true);
   });
 
   it("skips shoot stops when there's no shoot, and stays put for 'here'", () => {
@@ -26,11 +47,11 @@ describe("the guided tour's script", () => {
     expect(pathOf("/settings", null, "/")).toBe("/settings");
   });
 
-  it("shows the latest shoot with drafts to check, else the latest with any drafts", () => {
-    const shoot = (id: string, updatedAt: string, stage: string, draftCount: number) => ({ id, updatedAt, stage, draftCount });
-    expect(pickShoot([shoot("a", "2026-01-02", "done", 2), shoot("b", "2026-01-01", "drafts", 1)])).toBe("b");
-    expect(pickShoot([shoot("a", "2026-01-01", "done", 2), shoot("b", "2026-01-03", "done", 1), shoot("c", "2026-01-04", "start", 0)])).toBe("b");
-    expect(pickShoot([shoot("c", "2026-01-04", "start", 0)])).toBeNull();
+  it("leaves words up long enough to read before he taps, longer for more words", () => {
+    expect(readingMs("Tapping Approve.")).toBeGreaterThanOrEqual(1800);
+    const long = "word ".repeat(40);
+    expect(readingMs(long)).toBeGreaterThan(readingMs("Tapping your account, up here, to open your account menu."));
+    expect(readingMs("word ".repeat(400))).toBeLessThanOrEqual(9000);
   });
 });
 

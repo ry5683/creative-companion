@@ -25,6 +25,10 @@ Set `NEXT_PUBLIC_CC_DIRECT_POSTING=on` (locally and on Vercel, then
 redeploy) to bring it all back. Tests that cover direct posting switch it
 on themselves.
 
+Results and the Home numbers also wait for `NEXT_PUBLIC_CC_ANALYTICS=on`
+(`src/lib/showAnalytics.ts`), which also hides the Monthly report: the
+analytics are off for now while how they should work is settled.
+
 Nothing here is needed to try it: run the app with `CC_SOCIAL=mock` and
 every platform connects at once and "posts" without reaching anyone.
 

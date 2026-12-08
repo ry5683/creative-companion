@@ -2,6 +2,7 @@ import { requireFeature } from "@/lib/billing/plan";
 import { badRequest } from "@/lib/errors";
 import { handle, readJson } from "@/lib/http";
 import { startSession, stopSession, updateSession } from "@/lib/lightroom";
+import { refuseOnSample } from "@/lib/sampleShoot";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -12,6 +13,7 @@ type Context = { params: Promise<{ id: string }> };
  */
 export const POST = handle(async (request: Request, { params }: Context) => {
   const { id } = await params;
+  await refuseOnSample(id);
   const body = await readJson(request);
   const sessionId = typeof body.sessionId === "string" ? body.sessionId : "";
   if (body.action === "start") {

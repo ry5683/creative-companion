@@ -7,6 +7,7 @@ import { useProfile } from "@/lib/companion/store";
 import type { ApprovedPost } from "@/lib/approved";
 import type { ProjectSummary } from "@/lib/types";
 import { DIRECT_POSTING } from "@/lib/social/directPosting";
+import { SHOW_ANALYTICS } from "@/lib/showAnalytics";
 import { KIND_LABEL, useApproved } from "./ApprovedView";
 import { PlusIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
@@ -271,7 +272,7 @@ export function HomeSummary() {
           </div>
         </section>
 
-        {DIRECT_POSTING && <HomeAnalytics />}
+        {DIRECT_POSTING && SHOW_ANALYTICS && <HomeAnalytics />}
       </div>
     </div>
   );
