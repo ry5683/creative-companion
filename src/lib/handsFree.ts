@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ALWAYS_ON_ENABLED } from "@/lib/wakeWord";
 
 /**
  * Hands-free: after each thing you say, the mic opens again by itself, so
@@ -6,12 +7,19 @@ import { useEffect, useState } from "react";
  * when you say "stop listening", tap your square, or say nothing for a few
  * seconds. Off unless turned on (Settings), remembered in this browser.
  * The first tap is still needed: browsers only open the mic after a tap.
+ *
+ * Hidden for now, with Always on (Ryan, Dec 8: don't offer a listening mode
+ * yet). HANDS_FREE_ENABLED follows the same build flag
+ * (NEXT_PUBLIC_CC_ALWAYS_ON, lib/wakeWord.ts); off, it's never on, whatever
+ * this browser saved, and Settings and setup don't show it.
  */
+export const HANDS_FREE_ENABLED = ALWAYS_ON_ENABLED;
 
 const KEY = "cc-hands-free";
 const EVENT = "cc-hands-free-change";
 
 export function handsFreeOn(): boolean {
+  if (!HANDS_FREE_ENABLED) return false;
   try {
     return window.localStorage.getItem(KEY) === "on";
   } catch {
@@ -31,7 +39,7 @@ export function setHandsFree(on: boolean): void {
 export function useHandsFree(): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
-    const update = (event?: Event) => setOn(event instanceof CustomEvent ? event.detail === true : handsFreeOn());
+    const update = (event?: Event) => setOn(HANDS_FREE_ENABLED && (event instanceof CustomEvent ? event.detail === true : handsFreeOn()));
     update();
     window.addEventListener(EVENT, update);
     return () => window.removeEventListener(EVENT, update);

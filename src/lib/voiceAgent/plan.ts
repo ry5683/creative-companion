@@ -55,7 +55,7 @@ export const APP_PAGES: { path: string; name: string; what: string }[] = [
       ]
     : []),
   { path: "/report", name: "Monthly report", what: "the month's story in numbers" },
-  { path: "/settings", name: "Settings", what: "profile, companion name, color mix, mode, personality, colors, Free spirit, appearance, editing app, set up again, accessibility (text size, read aloud, answer out loud, hands-free, less motion, how long bubbles stay), connected accounts, plan, website" },
+  { path: "/settings", name: "Settings", what: "profile, companion name, color mix, mode, personality, colors, Free spirit, appearance, editing app, set up again, accessibility (text size, read aloud, answer out loud, less motion, how long bubbles stay), connected accounts, plan, website" },
   { path: "/setup", name: "Setup", what: "step-by-step setup of every preference: your name and photo, his name, mode, personality, colors, appearance, text size and other accessibility, your voice" },
 ];
 
