@@ -8,6 +8,7 @@ import { describe as describeFeelings, feelingsNow, noteFeeling } from "@/lib/co
 import { companionPet, companionReact, companionSay, paradeAsk, shapeAsk } from "@/lib/companion/store";
 import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
 import { DIRECT_POSTING } from "@/lib/social/directPosting";
+import { SHOW_ANALYTICS } from "@/lib/showAnalytics";
 import { act, answerPending, type Hands } from "@/lib/voiceAgent/run";
 import { BACK, FORWARD } from "./PageMotion";
 import { CompanionSay } from "./companion/CompanionSay";
@@ -107,7 +108,7 @@ const PAGES: [RegExp, string][] = [
   [/^approved(?: posts)?$/, "/approved"],
   [/^calendar|schedule$/, "/calendar"],
   ...(DIRECT_POSTING ? ([[/^replies|inbox|messages$/, "/replies"]] as [RegExp, string][]) : []),
-  [/^(?:monthly )?report|analytics$/, "/report"],
+  ...(SHOW_ANALYTICS ? ([[/^(?:monthly )?report|analytics$/, "/report"]] as [RegExp, string][]) : []),
   [/^settings|preferences|accounts$/, "/settings"],
   [/^(?:the )?(?:brand )?voice|studio|samples$/, "/learning#samples"],
   [/^(?:teach me|habits|what it(?:'s| has) learned|learning|what you(?:'ve| have) learned)$/, "/learning"],

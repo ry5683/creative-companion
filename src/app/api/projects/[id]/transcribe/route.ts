@@ -1,6 +1,7 @@
 import { badRequest } from "@/lib/errors";
 import { handle, readForm } from "@/lib/http";
 import { audioTooLarge, maxAudioBytes, transcribeAudio } from "@/lib/voice";
+import { refuseOnSample } from "@/lib/sampleShoot";
 
 /** AI calls can take a minute or more (and one retry); hosts stop functions sooner by default. */
 export const maxDuration = 300;
@@ -13,6 +14,7 @@ type Context = { params: Promise<{ id: string }> };
  */
 export const POST = handle(async (request: Request, { params }: Context) => {
   const { id } = await params;
+  await refuseOnSample(id);
   const form = await readForm(request, maxAudioBytes() + 64 * 1024, audioTooLarge());
   const file = form.get("audio");
   if (!(file instanceof File)) throw badRequest("No recording was attached.");

@@ -336,6 +336,8 @@ export interface Project {
   sessions?: LightroomSession[];
   /** A week of posts made from this shoot (Studio's week planner, lib/weekPlan.ts). */
   weekPlan?: WeekPlan | null;
+  /** The guided tour's sample shoot (lib/sampleShoot.ts): prewritten, never counted, teaches nothing, deleted after. */
+  sample?: boolean;
 }
 
 /** Where a week-plan post goes: a social platform, TikTok, or the photographer's blog. */
@@ -448,6 +450,8 @@ export interface ProjectSummary {
   draftCount: number;
   /** True while Lightroom is connected to this shoot (a session running and heard from recently). */
   connected?: boolean;
+  /** The guided tour's sample shoot: shown with a Sample badge. */
+  sample?: boolean;
 }
 
 /* --------------------------------------------------------------- learning */

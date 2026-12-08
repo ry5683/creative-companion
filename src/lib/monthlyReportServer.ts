@@ -15,7 +15,7 @@ export async function monthlyReportFor(creatorId: string, month: string, offsetM
   const projects: Project[] = [];
   for (const project of await getStorage().listJson<Project>("projects")) {
     // Skip malformed documents so one bad shoot can't hide the report.
-    if (project && typeof project.id === "string" && Array.isArray(project.details) && creatorOf(project) === creatorId) projects.push(project);
+    if (project && typeof project.id === "string" && Array.isArray(project.details) && creatorOf(project) === creatorId && !project.sample) projects.push(project);
   }
   return buildReport({
     month,

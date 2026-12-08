@@ -72,7 +72,7 @@ export async function transcribeAudio(
   const provider = options.provider ?? (await getTranscriptionProvider((await getSettings()).transcription));
   const keyterms = project
     ? buildKeyterms(project)
-    : (await listProjects()).flatMap((p) => p.name.split(/[,&]|\band\b/i).map((w) => w.trim())).filter(Boolean).slice(0, 50);
+    : (await listProjects()).filter((p) => !p.sample).flatMap((p) => p.name.split(/[,&]|\band\b/i).map((w) => w.trim())).filter(Boolean).slice(0, 50);
   const result = await provider.transcribe({
     bytes: file.bytes,
     mimeType,

@@ -1,6 +1,7 @@
 import { requireFeature } from "@/lib/billing/plan";
 import { handle } from "@/lib/http";
 import { makeReviewLink, reviewStatus, stopReviewLinks } from "@/lib/reviewServer";
+import { refuseOnSample } from "@/lib/sampleShoot";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -13,6 +14,7 @@ export const GET = handle(async (_request: Request, { params }: Context) => {
 /** Shares the shoot's posts for review (Studio). An earlier link to the same shoot stops working. */
 export const POST = handle(async (_request: Request, { params }: Context) => {
   const { id } = await params;
+  await refuseOnSample(id);
   await requireFeature("reviewLinks");
   return Response.json(await makeReviewLink(id));
 });

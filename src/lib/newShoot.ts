@@ -194,7 +194,7 @@ export async function suggestNames(request: NameRequest, options: { provider?: A
   if (images.length === 0 && !note) throw badRequest("Add a photo or a note first, so he has something to go on.");
 
   const earlier = (await listProjects())
-    .filter((p) => p.creatorId === creator.id)
+    .filter((p) => p.creatorId === creator.id && !p.sample)
     .slice(0, 12)
     .map((p) => p.name);
   const voice = await activeProfile(creator.id);

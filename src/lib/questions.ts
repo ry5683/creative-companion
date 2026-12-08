@@ -104,7 +104,7 @@ export async function knownFromEarlierShoots(project: Project): Promise<string[]
   const creatorId = creatorOf(project);
   const known: string[] = [];
   const others = (await listProjects())
-    .filter((s) => s.id !== project.id && s.creatorId === creatorId)
+    .filter((s) => s.id !== project.id && s.creatorId === creatorId && !s.sample)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   for (const summary of others) {
     let other: Project;

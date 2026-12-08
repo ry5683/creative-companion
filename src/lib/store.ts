@@ -69,6 +69,7 @@ export async function listProjects(): Promise<ProjectSummary[]> {
         drafts: draftStates(project),
         draftCount: [project.carousel, project.blog, project.reel].filter(Boolean).length,
         ...(activeSession(project) ? { connected: true } : {}),
+        ...(project.sample ? { sample: true } : {}),
       });
     } catch {
       // Skip malformed documents so one bad project cannot hide the others.
