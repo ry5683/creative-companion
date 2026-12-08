@@ -174,6 +174,37 @@ Do **not** set these on Vercel:
 
 Keep Vercel's Deployment Protection on for preview deployments.
 
+### What deploys
+
+Only `main` deploys on its own. Every merge to `main` builds and goes live as
+production. Pull requests get **no** preview site by default, because the
+free Hobby plan allows only a set number of deploys a day, and a preview for
+every pull request on top of every merge used that up on 2026-12-08. The
+rule is in `vercel.json` (`git.deploymentEnabled`): `"**": false` turns
+automatic deploys off for every branch, then `main` and any branch whose
+name starts with `preview/` turn them back on. When a branch matches more
+than one rule, Vercel deploys if any of them says `true`.
+
+**To get a preview site for a pull request** (for example a big redesign
+you want to try before it goes live), name its branch `preview/<something>`,
+such as `preview/new-home`. Every push to that branch then gets its own
+temporary site, linked from the pull request. An open pull request can be
+switched over by renaming its branch on GitHub (the branch list, the pencil
+next to the branch); the pull request follows the new name. Then push once
+more, since Vercel deploys on a push, not on a rename.
+
+A branch that was made before `vercel.json` reached `main` does not have
+the rule yet, so it still makes previews until it is updated from `main`.
+
+With no preview, Vercel's build check no longer runs on pull requests. The
+**Checks** workflow (`.github/workflows/checks.yml`) runs instead on every
+pull request that is not a draft: typecheck, lint, tests and the hosted
+build (`npm run build:hosted`, the build Vercel makes for the live site).
+A pull request that only changes Markdown or `docs/` skips it. On a private
+repository it uses GitHub Actions minutes (2,000 a month on GitHub Free);
+if they run out the workflow stops starting, so run `npm run check` on your
+own computer before merging.
+
 Limits the app already respects:
 - Vercel's 4.5 MB request cap: photos up to 5 MB are resized well below it
   in the browser, and hosted recordings are capped at 4 MB.
