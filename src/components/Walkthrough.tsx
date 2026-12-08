@@ -8,10 +8,12 @@ import { companionName, useLook } from "@/lib/look";
 import { companionReact, companionSay, prefersReducedMotion, useShownMode } from "@/lib/companion/store";
 import { findSpot as spotOf, setTips, showTip, type Tip, type TipAction } from "@/lib/companion/tips";
 import { TAP_PRESS_S, TAP_S, companionTap, onCompanionTap, tapReach, tapSquash, tapVector } from "@/lib/companion/tap";
-import { TOUR, TOUR_MENU_EVENT, pathOf, placeGuide, scrollFor, type TourAct, type TourSpot } from "@/lib/companion/tour";
+import { TOUR, TOUR_MENU_EVENT, goLine, inMenuLine, menuFirstLine, pathOf, placeName, placeGuide, scrollFor, type TourAct, type TourSpot } from "@/lib/companion/tour";
 import { SAMPLE_KEY, SAMPLE_MADE_EVENT, readingMs, sampleStep } from "@/lib/companion/tourSample";
 import { CompanionMark } from "./icons";
 import { playUploadDemo } from "./companion/uploadDemo";
+import { playPostDemo } from "./companion/postDemo";
+import { canShareFiles, isTouchDevice } from "@/lib/shareToApp";
 import { dimPath } from "@/lib/companion/dim";
 import { isPublicPage } from "@/lib/publicPages";
 
@@ -134,6 +136,23 @@ function linkTo(target: string, root: ParentNode = document): HTMLElement | null
 function nameOf(el: HTMLElement): string {
   const words = (el.getAttribute("aria-label") || el.textContent || "").replace(/\s+/g, " ").trim();
   return words.length > 40 ? `${words.slice(0, 38)}…` : words || "this";
+}
+
+/** Posting goes through the phone's share sheet here (as PostToApp decides), not a QR code. */
+function postsFromPhone(): boolean {
+  return isTouchDevice() && canShareFiles();
+}
+
+/** What he says at a spot: the phone's words on a phone that posts through the share sheet. */
+function textOf(spot: TourSpot): string {
+  return spot.phoneText && postsFromPhone() ? spot.phoneText : spot.text;
+}
+
+/** What he calls the link he taps: the page's own name when the link reads as that (a tab with a count, say "Home 2"). */
+function tapName(link: HTMLElement, target: string): string {
+  const name = nameOf(link);
+  const place = placeName(target);
+  return name.toLowerCase().includes(place.toLowerCase()) ? place : name;
 }
 
 /** Marks what the tour is about to tap, so the spotlight and the dim's hole can find it. */
@@ -281,6 +300,15 @@ function Tour() {
     return run.current === mine;
   }, []);
 
+  /** He says `line` with nothing to tap (where he's taking you), and leaves time to read it. False when the tour moved on. */
+  const announce = useCallback(async (line: string, mine: number) => {
+    setTapping({ id: `tour-say-${++taps.current}`, title: line, actions: [], only: true, stay: true });
+    await until(() => landed(line), 3500);
+    if (run.current !== mine) return false;
+    await wait(readingMs(line));
+    return run.current === mine;
+  }, []);
+
   /** He presses `el` (tap.ts): the ripple at the moment he touches it, then `then` opens what it opens. */
   const press = useCallback(async (el: HTMLElement, mine: number, then: () => void) => {
     companionTap(TAP);
@@ -304,10 +332,11 @@ function Tour() {
   const tapThrough = useCallback(
     async (target: string, mine: number): Promise<boolean> => {
       let link = linkTo(target);
+      let line = link ? goLine(target, tapName(link, target)) : "";
       if (!link) {
         const menuButton = document.querySelector<HTMLElement>('[data-guide="account"] button');
         if (!menuButton || !onScreen(menuButton)) return false;
-        if (!(await showTap(menuButton, "That page is in your account menu, so I'll open the menu first.", mine))) return false;
+        if (!(await showTap(menuButton, menuFirstLine(target), mine))) return false;
         if (!(await press(menuButton, mine, () => dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: true }))))) return false;
         link = await until(() => {
           const menu = document.querySelector('[data-guide="account"] [role=menu]');
@@ -317,8 +346,9 @@ function Tour() {
           dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: false }));
           return false;
         }
+        line = inMenuLine(target, tapName(link, target));
       }
-      if (!(await showTap(link, `I'll tap ${nameOf(link)} to get there.`, mine))) return false;
+      if (!(await showTap(link, line, mine))) return false;
       const chosen = link;
       return press(chosen, mine, () => {
         chosen.click();
@@ -342,6 +372,45 @@ function Tour() {
     [showTap, press],
   );
 
+  /**
+   * The sample's post, once approved: Instagram picked in the preview, and
+   * how posting goes. On a computer he taps Post to Instagram so the real
+   * QR code shows, then a phone scans the code and posts (postDemo.ts). On a
+   * phone the demo starts from the Post button itself, which he doesn't
+   * really press (that would open the real share sheet).
+   */
+  const showPosting = useCallback(
+    async (spot: Element | null, said: string, mine: number) => {
+      if (!(spot instanceof HTMLElement)) return;
+      const insta = [...document.querySelectorAll<HTMLElement>('[data-guide="post-preview"] [aria-label="Platforms"] button')].find(
+        (b) => b.textContent?.trim() === "Instagram",
+      );
+      if (insta && insta.getAttribute("aria-pressed") !== "true") insta.click();
+      await wait(readingMs(said));
+      if (run.current !== mine) return;
+      const button = await until(() => spot.querySelector<HTMLElement>('[data-post-button="instagram:post"]:not(:disabled)'), 6000);
+      if (!button || run.current !== mine) return;
+      const caption = button.dataset.caption ?? "";
+      const reduced = prefersReducedMotion();
+      if (postsFromPhone()) {
+        if (!reduced) await playPostDemo(button, { alive: () => run.current === mine, phone: true, caption });
+        return;
+      }
+      let qr = spot.querySelector<HTMLElement>("[data-post-qr] [data-qr]");
+      if (!qr) {
+        button.setAttribute("data-cc-tour-tap", "");
+        if (!(await press(button, mine, () => button.click()))) return;
+        qr = await until(() => spot.querySelector<HTMLElement>("[data-post-qr] [data-qr]"), 5000);
+      }
+      if (!qr || run.current !== mine) return;
+      qr.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
+      await settled(1200);
+      if (run.current !== mine || reduced) return;
+      await playPostDemo(qr, { alive: () => run.current === mine, phone: false, caption });
+    },
+    [press],
+  );
+
   /** What he does on New shoot once a stop shows: plays the upload, or fills in a field of the sample. */
   const act = useCallback(async (what: TourAct, el: Element | null, said: string, mine: number) => {
     // His bubble lands first, so your eyes are on the spot when he starts filling it in.
@@ -351,6 +420,7 @@ function Tour() {
       if (at.current >= 0 && !document.querySelector("[data-photo-key]")) sampleStep({ step: "photos" });
     };
     if (run.current !== mine) return what === "upload" ? addAnyway() : undefined;
+    if (what === "post") return void (await showPosting(el, said, mine));
     if (what !== "upload") return sampleStep({ step: what });
     // The upload taps and drags, over where his words are: time to read them first.
     await wait(readingMs(said));
@@ -364,7 +434,7 @@ function Tour() {
     });
     // Cut short (Next pressed mid-way): the photos go in all the same.
     if (run.current !== mine) addAnyway();
-  }, []);
+  }, [showPosting]);
 
   /** Opens stop `index`: its page, scrolled to its spot. `step` is the way to go when a stop has nothing to show. */
   const goTo = useCallback(
@@ -394,8 +464,10 @@ function Tour() {
         // (from an open menu, straight to the item in the menu).
         if (pathRef.current !== target && !(await tapThrough(target, mine))) {
           if (run.current !== mine) return;
-          setTapping(null);
           dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: false }));
+          // Nothing to tap there: he still says where he's taking you before you go.
+          if (!(await announce(goLine(target), mine))) return;
+          setTapping(null);
           router.push(target);
         }
         if (run.current !== mine) return;
@@ -431,12 +503,12 @@ function Tour() {
         setShowing({ index: i, spot: found.spot });
         setHole(found.spot.at ?? null);
         if (guidedRef.current) setDimmed(true);
-        if (stop.act) void act(stop.act, found.el, found.spot.text, mine);
+        if (stop.act) void act(stop.act, found.el, textOf(found.spot), mine);
         return;
       }
       if (run.current === mine) finish();
     },
-    [finish, router, tapThrough, openMenu, act],
+    [finish, router, tapThrough, openMenu, act, announce],
   );
 
   /**
@@ -530,7 +602,7 @@ function Tour() {
             ...(TOUR[index - 1]?.tap ? [] : [{ label: "Back", run: say("back") }]),
             { label: last ? "Done" : "Next", primary: true, run: say(last ? "done" : "next") },
           ];
-    const tip: Tip = { id: TOUR[index].id, title: spot.title, text: spot.text, at: spot.at, actions, only: true, stay: true };
+    const tip: Tip = { id: TOUR[index].id, title: spot.title, text: textOf(spot), at: spot.at, actions, only: true, stay: true };
     return { tip, lead: index === 0 ? undefined : `Tour · ${index} of ${TOUR.length - 1}` };
   }, [showing]);
 

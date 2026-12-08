@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TOUR, pathOf, placeGuide, scrollFor } from "../src/lib/companion/tour";
+import { TOUR, goLine, inMenuLine, menuFirstLine, pathOf, placeGuide, scrollFor } from "../src/lib/companion/tour";
 import { readingMs } from "../src/lib/companion/tourSample";
 
 describe("the guided tour's script", () => {
@@ -11,8 +11,32 @@ describe("the guided tour's script", () => {
 
   it("never says a bare \"it\": every line names what it means", () => {
     for (const stop of TOUR) {
-      for (const spot of stop.spots) expect(`${spot.title} ${spot.text}`).not.toMatch(/\bit\b/i);
+      for (const spot of stop.spots) expect(`${spot.title} ${spot.text} ${spot.phoneText ?? ""}`).not.toMatch(/\bit\b/i);
+      if (stop.tap) expect(stop.tap.line).not.toMatch(/\bit\b/i);
     }
+  });
+
+  it("says exactly where he's taking you before every page change", () => {
+    expect(goLine("/learning", "Teach me")).toBe("Now I'll take you to Teach me. I'll tap Teach me right here.");
+    expect(goLine("/", "Home")).toBe("Now I'll take you back to Home. I'll tap Home right here.");
+    expect(goLine("/new", "New shoot")).toMatch(/^Now I'll take you to New shoot\./);
+    expect(goLine("/calendar")).toBe("Now I'll take you to Calendar.");
+    expect(menuFirstLine("/learning")).toMatch(/^Now I'll take you to Teach me\. Teach me is in your account menu/);
+    expect(inMenuLine("/settings", "Settings")).toContain("Settings");
+    // Write says where it leads, too.
+    expect(TOUR.find((stop) => stop.id === "new-write")?.tap?.line).toMatch(/take you to the sample shoot's page/);
+  });
+
+  it("shows posting to Instagram from the phone after Approve, and says Personalize me", () => {
+    const approve = TOUR.findIndex((stop) => stop.id === "shoot-review");
+    const post = TOUR.findIndex((stop) => stop.act === "post");
+    expect(post).toBe(approve + 1);
+    expect(TOUR[post].page).toBe("shoot");
+    expect(TOUR[post].spots[0].text).toMatch(/code/);
+    expect(TOUR[post].spots[0].phoneText).toMatch(/share menu/);
+    const words = JSON.stringify(TOUR);
+    expect(words).not.toMatch(/make me yours/i);
+    expect(words).toContain("Personalize me");
   });
 
   it("walks the account menu in one run of stops, then leaves the menu closed", () => {
