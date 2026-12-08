@@ -42,13 +42,23 @@ export function speechVoice(input: unknown): CompanionVoice {
 }
 
 /**
- * The ElevenLabs voice id for a choice. ELEVENLABS_VOICE_ID swaps only the
- * usual voice (the one everyone has until they pick another).
+ * The ElevenLabs voice id for a choice. Any one voice can be swapped for
+ * another from the Voice Library without a code change:
+ * ELEVENLABS_VOICE_HER_BRIGHT=<voice id> swaps "her-bright", and so on.
+ * ELEVENLABS_VOICE_ID still swaps the usual voice (the one everyone has
+ * until they pick another). Anything that doesn't look like a voice id is
+ * ignored.
  */
 export function elevenLabsVoice(choice: CompanionVoice): string {
-  if (choice === DEFAULT_VOICE && process.env.ELEVENLABS_VOICE_ID) return process.env.ELEVENLABS_VOICE_ID;
+  const own = process.env[`ELEVENLABS_VOICE_${choice.toUpperCase().replace(/-/g, "_")}`];
+  if (own && VOICE_ID.test(own)) return own;
+  const usual = process.env.ELEVENLABS_VOICE_ID;
+  if (choice === DEFAULT_VOICE && usual && VOICE_ID.test(usual)) return usual;
   return VOICES[choice].elevenLabs;
 }
+
+/** What an ElevenLabs voice id looks like: letters and digits, about 20 of them. */
+const VOICE_ID = /^[A-Za-z0-9]{10,40}$/;
 
 export async function synthesize(text: string, choice: CompanionVoice = DEFAULT_VOICE, fetcher: typeof fetch = fetch): Promise<ArrayBuffer> {
   if (!speechAvailable()) throw new AppError(404, "SPEECH_UNAVAILABLE", "Spoken replies aren't set up here.");
