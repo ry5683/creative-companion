@@ -39,8 +39,12 @@ early access" (`POST /api/waitlist`, the `public.waitlist` table; limits
 in `src/lib/publicLimits.ts`). Its live companion is the app's own Lively
 companion (`LandingCompanion.tsx` mounts `LivelyCompanion` with a small
 dock); as you scroll he flies beside each part marked `data-stop` and says
-the line for it in `STOPS`. To add a part, mark its heading with
-`data-stop="<id>"` and add the line. Pages that show none of the app
+the line for it in `STOPS`. To add a part, give it a `<Perch id="<id>" />`
+(the empty band he flies into) and add the line. The rest of the page
+moves through `Alive.tsx`: mark an element `data-reveal` to rise in when
+reached, `data-live` for a looping demo that plays only on screen, or
+`data-drift` to drift with the scroll; the motion is in `landing.css`,
+and less motion or "Keep still" turns it off. Pages that show none of the app
 around them (sign-in, the post kit, a client's review link, the landing
 page) are listed in `src/lib/publicPages.ts`.
 
