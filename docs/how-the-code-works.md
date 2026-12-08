@@ -157,6 +157,14 @@ stops at a pause, and the words go straight into the field (or, with
 `review`, wait to be checked first). With Less motion nothing flies: the pad
 itself turns into your square.
 
+Any other text box you'd fill with words gets the bar too (`FieldMic.tsx`,
+mounted beside the bar in `VoiceContext.tsx`). Focus a caption, note, name or
+search box and your square perches on its corner (`visitSpot(spot, { perch:
+true })`), hopping box to box and flying home when you leave. Tap it or press
+Alt+M to speak; the words go in at the cursor (`src/lib/fieldWords.ts`).
+Which boxes count is `speakableField`: never emails, passwords, codes or
+numbers, and never anything inside `[data-cc-plain]` (add that to opt a box out).
+
 ## What happens when a photographer makes a post
 
 Following one shoot through the code is the quickest way to learn it.

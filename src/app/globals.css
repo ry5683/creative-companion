@@ -1658,6 +1658,89 @@ html[data-you-away] .cc-voice-mark .cc-voice-ring {
 }
 
 /*
+ * The bar comes to the box you're typing in (components/FieldMic.tsx).
+ * Your square perches on the box's top-right corner; the box takes on the
+ * bar's edge (his color) and breathes in both colors while it listens.
+ * The outline uses !important on purpose: many boxes turn their own
+ * outline off on focus, and this edge is what says "the bar is here".
+ */
+[data-cc-box] {
+  outline: 2px solid color-mix(in srgb, var(--comp) 70%, transparent) !important;
+  outline-offset: 3px !important;
+  transition:
+    outline-color 260ms var(--ease-arrive),
+    outline-offset 260ms var(--ease-arrive);
+}
+[data-cc-box="listening"] {
+  outline-offset: 4px !important;
+  animation: cc-box-listen 1.6s ease-in-out infinite;
+}
+@keyframes cc-box-listen {
+  0%,
+  100% {
+    outline-color: color-mix(in srgb, var(--you) 85%, transparent);
+  }
+  50% {
+    outline-color: color-mix(in srgb, var(--comp) 85%, transparent);
+  }
+}
+.cc-field-mic {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 57;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 30%;
+  color: var(--on-you, #191816);
+  /* Drawn here only when nothing flew in (Less motion, no bar): your square, still. */
+  background: linear-gradient(160deg, color-mix(in srgb, var(--you) 82%, white), var(--you));
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.16);
+  animation: cc-field-mic-in 240ms var(--ease-arrive) both;
+}
+@keyframes cc-field-mic-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+/* Flown in: your square itself sits here (visit.ts draws it); this is only where you tap. */
+.cc-field-mic[data-flown] {
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+.cc-field-mic[data-flown] .cc-field-mic-glyph {
+  visibility: hidden;
+}
+.cc-field-mic:focus-visible {
+  outline: 2px solid var(--ink, #191816);
+  outline-offset: 3px;
+}
+.cc-field-mic:not([data-flown])[data-stage="listening"] {
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--you) 45%, transparent),
+    0 0 0 6px color-mix(in srgb, var(--comp) 30%, transparent);
+}
+.cc-field-card {
+  position: fixed;
+  z-index: 59;
+  width: min(360px, calc(100vw - 24px));
+  border-radius: 16px;
+  padding: 12px 14px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-cc-box="listening"] {
+    animation: none;
+    outline-color: color-mix(in srgb, var(--you) 85%, transparent);
+  }
+}
+
+/*
  * "Say it" (VoiceNote): the mic pad is where your square lands to listen.
  * Idle it's an empty dashed nest with a mic. While your square is on it the
  * pad fades back; where nothing flies (Less motion, no voice bar) the pad

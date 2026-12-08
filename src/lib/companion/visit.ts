@@ -15,6 +15,10 @@
  *
  * With Less motion, or with no voice bar on the page, nothing flies: the
  * spot shows its own still mic (see VoiceNote).
+ *
+ * A perch (visitSpot with { perch: true }) is the same flight for a text
+ * box you're typing in (see components/FieldMic): your square sits on the
+ * box's corner, quiet, until you tap it to talk, then listens right there.
  */
 
 import { faceFrame, eyeColorFor, type CompanionState } from "./face";
@@ -35,6 +39,13 @@ export interface Visit {
   setLevel(level: number): void;
   /** Listening (false) or thinking while the words are written down (true). */
   think(on: boolean): void;
+  /**
+   * For a perch (see perchOn): starts listening there (true), or goes back
+   * to sitting quietly on the box (false). A listening visit ignores it.
+   */
+  listen(on: boolean): void;
+  /** The spot moved to another place (a perch's next box): it flies there from where it is. */
+  hop(): void;
   /** Flies back into the bar. Safe to call more than once. */
   home(): void;
 }
@@ -50,12 +61,19 @@ const LAND_MS = 260;
 let current: Visit | null = null;
 
 /** A visit that flies nothing: he still listens and thinks wherever he is. */
-function stayVisit(): Visit {
+function stayVisit(perched = false): Visit {
   let done = false;
-  companionHold(HOLD, "listen");
+  let listening = !perched;
+  if (listening) companionHold(HOLD, "listen");
   return {
     setLevel: () => undefined,
-    think: (on) => !done && companionHold(HOLD, on ? "think" : "listen"),
+    hop: () => undefined,
+    think: (on) => !done && listening && companionHold(HOLD, on ? "think" : "listen"),
+    listen: (on) => {
+      if (done || !perched) return;
+      listening = on;
+      companionHold(HOLD, on ? "listen" : null);
+    },
     home: () => {
       if (done) return;
       done = true;
@@ -73,12 +91,13 @@ const center = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height /
  * scrolls, until home() is called. Only one visit at a time: a new one sends
  * the last one home first.
  */
-export function visitSpot(spot: HTMLElement): Visit {
+export function visitSpot(spot: HTMLElement, options: { perch?: boolean } = {}): Visit {
+  const perched = options.perch === true;
   current?.home();
   const mic = document.querySelector<HTMLElement>(".cc-voice-mark");
   const homeBox = mic?.querySelector<HTMLElement | SVGElement>(".cc-voice-mark-size");
   if (!mic || !homeBox || prefersReducedMotion() || typeof requestAnimationFrame !== "function") {
-    const visit = stayVisit();
+    const visit = stayVisit(perched);
     current = visit;
     return visit;
   }
@@ -108,7 +127,8 @@ export function visitSpot(spot: HTMLElement): Visit {
   document.body.appendChild(flyer);
   document.documentElement.setAttribute(AWAY_ATTR, "");
 
-  let state: CompanionState = "listen";
+  // A perch sits quietly on its box until you start talking there.
+  let state: CompanionState = perched ? "rest" : "listen";
   let stateAt = performance.now() / 1000;
   let level = 0;
   let shown = 0;
@@ -120,12 +140,15 @@ export function visitSpot(spot: HTMLElement): Visit {
   /** Where it was last drawn, so a flight home can start from mid-air. */
   let last: { x: number; y: number; scale: number } | null = null;
   let backFrom: { x: number; y: number; scale: number } | null = null;
+  /** Where a hop starts (null: from the bar). */
+  let outFrom: { x: number; y: number; scale: number } | null = null;
   const goBack = (now: number) => {
     phase = "back";
     phaseAt = now;
     backFrom = last;
   };
-  companionHold(HOLD, "listen");
+  if (!perched) companionHold(HOLD, "listen");
+  flyer.toggleAttribute("data-perch", perched);
 
   const draw = (t: number) => {
     let svg: string;
@@ -177,12 +200,12 @@ export function visitSpot(spot: HTMLElement): Visit {
       const since = now - phaseAt;
       // Landing squash, then a slow breath while it listens.
       if (since < LAND_MS) squash = Math.sin((since / LAND_MS) * Math.PI) * 0.14;
-      scale = big * (1 + (state === "listen" ? 0.04 * Math.sin(t * 2.6) : 0));
+      scale = big * (1 + (state === "listen" ? 0.04 * Math.sin(t * 2.6) : state === "rest" ? 0.02 * Math.sin(t * 1.6) : 0));
     } else {
       const out = phase === "out";
       const p = Math.min(1, (now - phaseAt) / (out ? OUT_MS : BACK_MS));
       const k = ease(p);
-      const a = out ? from : (backFrom ?? to);
+      const a = out ? (outFrom ?? from) : (backFrom ?? to);
       const b = out ? to : from;
       // A curve: up and out to one side, like a jump, never a straight slide.
       const side = b.x >= a.x ? -1 : 1;
@@ -191,7 +214,7 @@ export function visitSpot(spot: HTMLElement): Visit {
       const cy = Math.min(a.y, b.y) - lift;
       x = (1 - k) * (1 - k) * a.x + 2 * (1 - k) * k * cx + k * k * b.x;
       y = (1 - k) * (1 - k) * a.y + 2 * (1 - k) * k * cy + k * k * b.y;
-      const s0 = out ? 1 : (backFrom?.scale ?? big);
+      const s0 = out ? (outFrom?.scale ?? 1) : (backFrom?.scale ?? big);
       const s1 = out ? big : 1;
       // A little bigger mid-air, as if it's closer to you.
       scale = s0 + (s1 - s0) * k + Math.sin(p * Math.PI) * 0.18;
@@ -221,11 +244,24 @@ export function visitSpot(spot: HTMLElement): Visit {
       level = Math.max(0, Math.min(1, n));
     },
     think: (on) => {
-      if (finished) return;
+      if (finished || state === "rest") return;
       state = on ? "think" : "listen";
       stateAt = performance.now() / 1000;
       if (on) level = 0;
       companionHold(HOLD, state === "think" ? "think" : "listen");
+    },
+    hop: () => {
+      if (finished || phase === "back" || !last) return;
+      outFrom = last;
+      phase = "out";
+      phaseAt = performance.now();
+    },
+    listen: (on) => {
+      if (finished || !perched || phase === "back") return;
+      state = on ? "listen" : "rest";
+      stateAt = performance.now() / 1000;
+      if (!on) level = 0;
+      companionHold(HOLD, on ? "listen" : null);
     },
     home: () => {
       if (finished || phase === "back") return;
