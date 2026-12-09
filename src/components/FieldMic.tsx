@@ -215,6 +215,7 @@ export function FieldMic() {
       box.style.removeProperty("--cc-voice");
       box.style.removeProperty("--cc-mic");
       box.style.removeProperty("--cc-mic-size");
+      box.style.removeProperty("--cc-mic-delay");
       box.setAttribute("data-cc-box", "leaving");
       setTimeout(() => {
         if (box.getAttribute("data-cc-box") === "leaving") box.removeAttribute("data-cc-box");
@@ -299,7 +300,13 @@ export function FieldMic() {
       const tapped = lastTap.current;
       const fresh = tapped && performance.now() - tapped.at < TAP_MS;
       const inside = fresh && tapped.x >= r.left && tapped.x <= r.right && tapped.y >= r.top && tapped.y <= r.bottom;
-      splash(field, inside ? tapped : { x: r.left + Math.min(24, r.width / 4), y: r.top + r.height / 2 });
+      // The mic arrives last, as the wash reaches it at the box's end (Ryan: it goes with the flow).
+      const spot = micSpot(r);
+      const wait = splash(field, inside ? tapped : { x: r.left + Math.min(24, r.width / 4), y: r.top + r.height / 2 }, {
+        x: spot.x + spot.size / 2,
+        y: spot.y + spot.size / 2,
+      });
+      field.style.setProperty("--cc-mic-delay", `${wait}ms`);
       return;
     }
     if (!before) return;

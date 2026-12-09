@@ -32,6 +32,8 @@ describe("your square as a status light", () => {
     // the mic itself now (a background picture), so it shows on the tap and can't drift.
     expect(mic).toMatch(/field\.style\.setProperty\("--cc-mic", micArt\(listening\)\)/);
     expect(mic).not.toMatch(/delay: 380/);
+    // ...but it arrives last, as the wash from your fingertip reaches the box's end (Ryan, Dec 9).
+    expect(mic).toMatch(/setProperty\("--cc-mic-delay"/);
     const css = read("src/app/globals.css");
     for (const name of [".cc-field-mic {", ".cc-box-mic-ghost {"]) {
       const start = css.indexOf(name);
