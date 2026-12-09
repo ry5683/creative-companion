@@ -25,33 +25,10 @@ export const SHOOTS_CHANGED = "cc-shoots-changed";
 const isHome = (path: string) => path === "/" || path.startsWith("/projects/");
 const isApproved = (path: string) => path === "/approved";
 
-/**
- * How many shoots have posts waiting. One request per page and change is
- * shared by everything that shows it (the Home count, your square's glow).
- */
-let asked: { key: string; count: Promise<number> } | null = null;
-function waitingNow(key: string): Promise<number> {
-  if (asked?.key !== key) {
-    const count = api<{ projects: ProjectSummary[] }>("/api/projects").then(
-      ({ projects }) => projects.filter((p) => p.stage === "drafts").length,
-    );
-    // A failed check is asked again next time, not remembered.
-    count.catch(() => {
-      if (asked?.count === count) asked = null;
-    });
-    asked = { key, count };
-  }
-  return asked.count;
-}
-
-/** Bumped by SHOOTS_CHANGED, so a fresh count is asked for. */
-let changes = 0;
-if (typeof window !== "undefined") window.addEventListener(SHOOTS_CHANGED, () => changes++);
-
-/** How many shoots have posts waiting, and whether that's known yet. Checked again on each page and when a shoot changes. */
-export function useWaitingState(): { n: number; loaded: boolean } {
+/** How many shoots have posts waiting, checked again on each page and when a shoot changes. */
+function useWaiting(): number {
   const path = usePathname() ?? "/";
-  const [state, setState] = useState({ n: 0, loaded: false });
+  const [waiting, setWaiting] = useState(0);
   const [changed, setChanged] = useState(0);
   useEffect(() => {
     const bump = () => setChanged((n) => n + 1);
@@ -61,20 +38,17 @@ export function useWaitingState(): { n: number; loaded: boolean } {
   useEffect(() => {
     if (isPublicPage(path)) return;
     let live = true;
-    waitingNow(`${path}|${changes}`)
-      .then((n) => live && setState({ n, loaded: true }))
+    api<{ projects: ProjectSummary[] }>("/api/projects")
+      .then(({ projects }) => {
+        if (live) setWaiting(projects.filter((p) => p.stage === "drafts").length);
+      })
       // Signed out (hosted) the list is refused: no count.
-      .catch(() => live && setState({ n: 0, loaded: false }));
+      .catch(() => live && setWaiting(0));
     return () => {
       live = false;
     };
   }, [path, changed]);
-  return state;
-}
-
-/** How many shoots have posts waiting (0 until known). */
-function useWaiting(): number {
-  return useWaitingState().n;
+  return waiting;
 }
 
 /**
