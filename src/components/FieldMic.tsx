@@ -3,48 +3,79 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "@/lib/client";
-import { prefersReducedMotion } from "@/lib/companion/store";
-import { visitSpot, youAway, type Visit } from "@/lib/companion/visit";
+import { backToBar, drain, DRAIN_TOTAL_MS, leaveBar, splash } from "@/lib/companion/boxSplash";
+import { companionHold, prefersReducedMotion } from "@/lib/companion/store";
+import type { Visit } from "@/lib/companion/visit";
 import { speakableField, spliceWords } from "@/lib/fieldWords";
 import { MicIcon } from "./icons";
 import { RecordingNotice } from "./RecordingNotice";
 import { useSpeakInto } from "./useSpeakInto";
 
 /**
- * The bar comes to the box you're typing in.
+ * Your square comes to the box you're typing in.
  *
- * Tap or tab into any box you'd fill with words (a caption, a note, a name,
- * a search) and your square leaves the voice bar and perches on that box's
- * corner (lib/companion/visit.ts, perch). The box takes on the bar's edge.
- * Tap your square there, or press Alt+M, to say it instead: it listens
- * right on the box, the box's edge breathes while it does, and the words go
- * in where your cursor was. Leave the box and your square flies home.
+ * Tap any box you'd fill with words (a caption, a note, a name, a search)
+ * and your square pops out of the voice bar and pops in right where your
+ * finger landed. Its color washes from there to the box's edges and becomes
+ * the box's border (lib/companion/boxSplash.ts draws the pops and the wash).
+ * A mic sits inside the box at its end: tap it, or press Alt+M, to say it
+ * instead. The border swells with your voice while it listens, brightens a
+ * little with each key you type, and the words go in where your cursor was.
+ * Leave the box and the border drains into the mic, the mic pops, and your
+ * square pops back into the bar.
  *
  * The box itself is never replaced: typing, pasting, autofill, spell check
  * and screen readers work exactly as before, and it's usable the moment you
- * tap it. The flight plays around it. With Less motion nothing flies: the
- * corner shows your square, still.
+ * tap it. Its own border changes color (no second outline), and the mic is
+ * kept inside the box's edges and hidden whenever something covers that
+ * spot, so it never floats over anything else. With Less motion nothing
+ * pops or washes: the border just takes your color.
  *
  * Boxes for emails, passwords, codes and numbers are left alone (see
  * speakableField), as is anything inside [data-cc-plain].
  */
 
-/** Your square on the box's corner, in px. */
+/** The mic inside the box's end, in px. */
 const SIZE = 30;
-/** How far in from the box's right edge it sits. */
-const INSET = 12;
+/** How far in from the box's edges it sits. */
+const INSET = 6;
+/** The room kept clear for it at the box's end, so typed words never run under it. */
+const ROOM = SIZE + INSET * 2;
+/** A tap counts as the one that opened the box if focus follows within this, in ms. */
+const TAP_MS = 800;
+/** The hold name used for his listening and thinking while you talk into a box. */
+const HOLD = "speak-into";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
+
+/** Where the mic goes inside `box`: at its end, centered on a one-line box, near the top of a tall one. */
+function micSpot(r: DOMRect): { x: number; y: number; size: number } {
+  const size = Math.max(20, Math.min(SIZE, r.height - INSET * 2));
+  const x = r.right - size - INSET;
+  const y = r.height <= 56 ? r.top + (r.height - size) / 2 : r.top + INSET;
+  return { x, y, size };
+}
+
+/** True if nothing (a top bar, a dialog) covers `point` above `box`. */
+function uncovered(box: Element, button: Element, x: number, y: number): boolean {
+  for (const el of document.elementsFromPoint(x, y)) {
+    if (el === button || button.contains(el)) continue;
+    return el === box || box.contains(el);
+  }
+  return false;
+}
 
 export function FieldMic() {
   const [field, setField] = useState<Field | null>(null);
   const [provider, setProvider] = useState<string | null>(null);
-  /** Your square really flew here (false: Less motion, or no bar: the button draws it). */
-  const [flown, setFlown] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const perch = useRef<Visit | null>(null);
   const fieldRef = useRef<Field | null>(null);
   const caret = useRef<{ start: number; end: number } | null>(null);
+  /** The last tap anywhere, so the wash can start where your finger landed. */
+  const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
+  /** Where the mic was last drawn, so leaving can drain into it. */
+  const micBox = useRef<DOMRect | null>(null);
 
   const speak = useSpeakInto({
     spot: button,
@@ -74,6 +105,9 @@ export function FieldMic() {
 
   // Which box you're in. Leaving it lets go, unless it's still listening there.
   useEffect(() => {
+    const onDown = (event: PointerEvent) => {
+      lastTap.current = { x: event.clientX, y: event.clientY, at: performance.now() };
+    };
     const onIn = (event: FocusEvent) => {
       const target = event.target as Element | null;
       if (target === button.current) return;
@@ -97,9 +131,11 @@ export function FieldMic() {
         fieldRef.current = null;
         setField(null);
       });
+    document.addEventListener("pointerdown", onDown, true);
     document.addEventListener("focusin", onIn);
     document.addEventListener("focusout", onOut);
     return () => {
+      document.removeEventListener("pointerdown", onDown, true);
       document.removeEventListener("focusin", onIn);
       document.removeEventListener("focusout", onOut);
     };
@@ -122,17 +158,53 @@ export function FieldMic() {
       .catch(() => setProvider("unknown"));
   }, [field, provider]);
 
-  // The box takes on the bar's edge, and breathes while it listens.
+  // The box's border takes your color, and swells with your voice while it listens.
   useEffect(() => {
     if (!field) return;
     field.setAttribute("data-cc-box", busy ? "listening" : "");
+    if (!busy) field.style.removeProperty("--cc-voice");
   }, [field, busy]);
+  // Room at the box's end for the mic; on the way out the border fades back to the box's own.
   useEffect(() => {
-    if (!field) return;
-    return () => field.removeAttribute("data-cc-box");
+    const box = fieldRef.current;
+    if (!field || !box) return;
+    const own = box.style.paddingInlineEnd;
+    if (parseFloat(getComputedStyle(box).paddingInlineEnd) < ROOM) box.style.paddingInlineEnd = `${ROOM}px`;
+    return () => {
+      box.style.paddingInlineEnd = own;
+      box.style.removeProperty("--cc-voice");
+      box.setAttribute("data-cc-box", "leaving");
+      setTimeout(() => {
+        if (box.getAttribute("data-cc-box") === "leaving") box.removeAttribute("data-cc-box");
+      }, 320);
+    };
+  }, [field]);
+  // Each key you type brightens the border a little.
+  useEffect(() => {
+    if (!field || prefersReducedMotion()) return;
+    const onInput = () =>
+      field.animate([{ "--cc-ring": "0px" }, { "--cc-ring": "3px" }, { "--cc-ring": "0px" }], { duration: 240, easing: "ease-out" });
+    field.addEventListener("input", onInput);
+    return () => field.removeEventListener("input", onInput);
   }, [field]);
 
-  // Keeps your square on the box's corner as the page scrolls or the box grows.
+  // Talking into the box: he listens and thinks wherever he is; the border carries your voice.
+  useEffect(() => {
+    perch.current = field
+      ? {
+          setLevel: (level) => field.style.setProperty("--cc-voice", Math.max(0, Math.min(1, level)).toFixed(2)),
+          think: (on) => companionHold(HOLD, on ? "think" : "listen"),
+          listen: (on) => {
+            companionHold(HOLD, on ? "listen" : null);
+            if (!on) field.style.removeProperty("--cc-voice");
+          },
+          home: () => companionHold(HOLD, null),
+        }
+      : null;
+  }, [field]);
+  useEffect(() => () => companionHold(HOLD, null), []);
+
+  // Keeps the mic inside the box's end as the page scrolls or the box grows; hidden when covered.
   const place = useCallback(() => {
     const box = fieldRef.current;
     const el = button.current;
@@ -144,10 +216,15 @@ export function FieldMic() {
       return;
     }
     const r = box.getBoundingClientRect();
-    const x = Math.round(Math.min(window.innerWidth - SIZE - 4, r.right - SIZE - INSET));
-    const y = Math.round(Math.max(4, r.top - SIZE / 2));
-    el.style.transform = `translate(${x}px, ${y}px)`;
-    el.style.visibility = r.width < 1 || r.bottom < 0 || r.top > window.innerHeight ? "hidden" : "visible";
+    const spot = micSpot(r);
+    const cx = spot.x + spot.size / 2;
+    const cy = spot.y + spot.size / 2;
+    const onScreen = r.width >= 1 && cy > 0 && cy < window.innerHeight && cx > 0 && cx < window.innerWidth;
+    const shown = onScreen && uncovered(box, el, cx, cy);
+    el.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px)`;
+    el.style.width = el.style.height = `${spot.size}px`;
+    el.style.visibility = shown ? "visible" : "hidden";
+    micBox.current = shown ? new DOMRect(spot.x, spot.y, spot.size, spot.size) : null;
   }, []);
   useEffect(() => {
     if (!field) return;
@@ -160,29 +237,54 @@ export function FieldMic() {
     return () => cancelAnimationFrame(frame);
   }, [field, place]);
 
-  // Flies out when you arrive in a box, hops box to box, and home when you leave.
+  // Pops out of the bar into the box you tapped, box to box, and home when you leave.
   const lastField = useRef<Field | null>(null);
+  /** Your square is out of the bar (it stays out while you hop from box to box). */
+  const away = useRef(false);
   useLayoutEffect(() => {
-    if (!field || !button.current) {
-      if (!field && perch.current) {
-        perch.current.home();
-        perch.current = null;
-        lastField.current = null;
-      }
+    const before = lastField.current;
+    lastField.current = field;
+    if (before === field) return;
+    place();
+    const calm = prefersReducedMotion();
+    if (field) {
+      if (!away.current) leaveBar(calm);
+      away.current = true;
+      if (calm) return;
+      // The mic pops in as the wash reaches the box's end.
+      button.current?.animate(
+        [
+          { opacity: 0, scale: "0.4" },
+          { opacity: 1, scale: "1.12", offset: 0.6 },
+          { opacity: 1, scale: "1" },
+        ],
+        { duration: 260, delay: 380, easing: "cubic-bezier(0.3, 1.4, 0.5, 1)", fill: "backwards" },
+      );
+      const r = field.getBoundingClientRect();
+      const tapped = lastTap.current;
+      const fresh = tapped && performance.now() - tapped.at < TAP_MS;
+      const inside = fresh && tapped.x >= r.left && tapped.x <= r.right && tapped.y >= r.top && tapped.y <= r.bottom;
+      splash(field, inside ? tapped : { x: r.left + Math.min(24, r.width / 4), y: r.top + r.height / 2 });
       return;
     }
-    place();
-    if (perch.current && lastField.current && lastField.current !== field) perch.current.hop();
-    else if (!perch.current) {
-      perch.current = visitSpot(button.current, { perch: true });
-      setFlown(youAway() && !prefersReducedMotion());
+    if (!before) return;
+    if (calm || !before.isConnected) {
+      backToBar(calm);
+      away.current = false;
+      return;
     }
-    lastField.current = field;
+    drain(before, micBox.current);
+    const timer = setTimeout(() => {
+      // Only if you haven't tapped into another box meanwhile.
+      if (lastField.current) return;
+      backToBar(false);
+      away.current = false;
+    }, DRAIN_TOTAL_MS);
+    return () => clearTimeout(timer);
   }, [field, place]);
   useEffect(
     () => () => {
-      perch.current?.home();
-      perch.current = null;
+      if (away.current) backToBar(true);
     },
     [],
   );
@@ -240,7 +342,6 @@ export function FieldMic() {
         ref={button}
         type="button"
         className="cc-field-mic"
-        data-flown={flown ? "" : undefined}
         data-stage={speak.stage}
         aria-label={label}
         aria-keyshortcuts="Alt+M"
@@ -249,7 +350,6 @@ export function FieldMic() {
         onPointerDown={(event) => event.preventDefault()}
         onClick={tap}
         disabled={speak.stage === "writing"}
-        style={{ width: SIZE, height: SIZE }}
       >
         <MicIcon className="cc-field-mic-glyph h-4 w-4" />
       </button>

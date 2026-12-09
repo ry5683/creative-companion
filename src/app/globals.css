@@ -1672,31 +1672,69 @@ html[data-you-away] .cc-voice-mark .cc-voice-ring {
 }
 
 /*
- * The bar comes to the box you're typing in (components/FieldMic.tsx).
- * Your square perches on the box's top-right corner; the box takes on the
- * bar's edge (his color) and breathes in both colors while it listens.
- * The outline uses !important on purpose: many boxes turn their own
- * outline off on focus, and this edge is what says "the bar is here".
+ * The box you're typing in takes your square's color (components/FieldMic.tsx,
+ * lib/companion/boxSplash.ts). Its own border changes color: no outline, so
+ * there's only ever one edge. --cc-ring brightens it a little per key typed,
+ * --cc-voice swells it with your voice while it listens. !important on
+ * purpose: many boxes draw their own focus edge, which would double it.
  */
+@property --cc-ring {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
 [data-cc-box] {
-  outline: 2px solid color-mix(in srgb, var(--comp) 70%, transparent) !important;
-  outline-offset: 3px !important;
+  outline: none !important;
+  border-color: var(--you) !important;
+  box-shadow:
+    inset 0 0 0 1px var(--you),
+    0 0 0 calc(var(--cc-ring) + var(--cc-voice, 0) * 5px) color-mix(in srgb, var(--you) 28%, transparent) !important;
+  /* The color arrives as the wash from your fingertip reaches the edges. */
   transition:
-    outline-color 260ms var(--ease-arrive),
-    outline-offset 260ms var(--ease-arrive);
+    border-color 280ms var(--ease-arrive) 200ms,
+    box-shadow 280ms var(--ease-arrive) 200ms,
+    padding 160ms var(--ease-arrive);
 }
 [data-cc-box="listening"] {
-  outline-offset: 4px !important;
-  animation: cc-box-listen 1.6s ease-in-out infinite;
+  transition: box-shadow 90ms linear;
 }
-@keyframes cc-box-listen {
-  0%,
-  100% {
-    outline-color: color-mix(in srgb, var(--you) 85%, transparent);
-  }
-  50% {
-    outline-color: color-mix(in srgb, var(--comp) 85%, transparent);
-  }
+[data-cc-box="leaving"] {
+  transition:
+    border-color 260ms var(--ease-leave),
+    box-shadow 260ms var(--ease-leave);
+}
+/* Short-lived layers for the pops and the wash: never in the way of a tap. */
+.cc-box-wash,
+.cc-box-ring,
+.cc-box-drop,
+.cc-box-dot,
+.cc-box-mic-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 56;
+  pointer-events: none;
+}
+.cc-box-wash {
+  background: color-mix(in srgb, var(--you) 26%, transparent);
+}
+.cc-box-ring {
+  box-shadow: inset 0 0 0 2px var(--you);
+}
+.cc-box-drop {
+  border-radius: 30%;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--you) 78%, white), var(--you));
+}
+.cc-box-dot {
+  border-radius: 50%;
+  background: var(--you);
+}
+/* The mic inside the box's end: a small chip edged in your color, solid while it listens. */
+.cc-field-mic,
+.cc-box-mic-ghost {
+  border-radius: 30%;
+  background: var(--raised);
+  border: 1.5px solid var(--you);
 }
 .cc-field-mic {
   position: fixed;
@@ -1706,36 +1744,114 @@ html[data-you-away] .cc-voice-mark .cc-voice-ring {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 30%;
-  color: var(--on-you, #191816);
-  /* Drawn here only when nothing flew in (Less motion, no bar): your square, still. */
-  background: linear-gradient(160deg, color-mix(in srgb, var(--you) 82%, white), var(--you));
-  box-shadow: 0 4px 10px rgb(0 0 0 / 0.16);
-  animation: cc-field-mic-in 240ms var(--ease-arrive) both;
-}
-@keyframes cc-field-mic-in {
-  from {
-    opacity: 0;
-    scale: 0.6;
-  }
-}
-/* Flown in: your square itself sits here (visit.ts draws it); this is only where you tap. */
-.cc-field-mic[data-flown] {
-  background: transparent;
-  box-shadow: none;
-  animation: none;
-}
-.cc-field-mic[data-flown] .cc-field-mic-glyph {
-  visibility: hidden;
+  color: color-mix(in srgb, var(--you), var(--ink) 30%);
+  transition:
+    background-color 200ms var(--ease-arrive),
+    color 200ms var(--ease-arrive);
 }
 .cc-field-mic:focus-visible {
   outline: 2px solid var(--ink, #191816);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
-.cc-field-mic:not([data-flown])[data-stage="listening"] {
-  box-shadow:
-    0 0 0 3px color-mix(in srgb, var(--you) 45%, transparent),
-    0 0 0 6px color-mix(in srgb, var(--comp) 30%, transparent);
+.cc-field-mic[data-stage="listening"] {
+  background: var(--you);
+  color: var(--on-you, #191816);
+}
+/*
+ * Your square as a status light (components/YourSquareStatus.tsx): a soft
+ * glow in your color while something new waits for you, a fill from the
+ * bottom while photos go in, a check when they're in or a change is saved,
+ * and dimmed while offline. All drawn over the mark; your square never moves.
+ */
+.cc-you-status {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cc-voice-mark:has(.cc-you-status[data-glow]) {
+  animation: cc-you-glow 2.4s ease-in-out infinite;
+}
+@keyframes cc-you-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--you) 30%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--you) 40%, transparent),
+      0 0 16px 2px color-mix(in srgb, var(--you) 55%, transparent);
+  }
+}
+.cc-voice-mark:has(.cc-you-status[data-offline]) {
+  opacity: 0.42;
+  filter: saturate(0.4);
+}
+.cc-you-fill-box {
+  position: absolute;
+  inset: 2px;
+  overflow: hidden;
+  border-radius: 30%;
+}
+.cc-you-fill {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--you) 48%, transparent);
+  transform-origin: bottom;
+  transition: transform 420ms var(--ease-arrive);
+}
+.cc-you-check {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  background: var(--you);
+  color: var(--on-you, #191816);
+  box-shadow: 0 0 0 2px var(--surface-color, var(--ground));
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-voice-mark:has(.cc-you-status[data-glow]) {
+    animation: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--you) 45%, transparent);
+  }
+}
+html[data-motion="less"] .cc-voice-mark:has(.cc-you-status[data-glow]) {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--you) 45%, transparent);
+}
+.cc-you-count {
+  position: absolute;
+  top: -7px;
+  right: -8px;
+  display: grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--ground, #191816);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+/* Typing into the page on a phone: the floating save bar steps aside with the voice bar, so it never stacks on the keyboard. */
+.cc-float-save {
+  transition:
+    opacity 0.22s ease,
+    translate 0.22s var(--ease-arrive),
+    visibility 0s;
+}
+html[data-page-typing] .cc-float-save {
+  opacity: 0;
+  translate: 0 10px;
+  visibility: hidden;
+  transition:
+    opacity 0.16s ease,
+    translate 0.16s ease,
+    visibility 0s 0.16s;
 }
 .cc-field-card {
   position: fixed;
@@ -1746,12 +1862,6 @@ html[data-you-away] .cc-voice-mark .cc-voice-ring {
   background: var(--raised);
   border: 1px solid var(--line);
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-cc-box="listening"] {
-    animation: none;
-    outline-color: color-mix(in srgb, var(--you) 85%, transparent);
-  }
 }
 
 /*
