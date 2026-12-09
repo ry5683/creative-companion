@@ -229,6 +229,8 @@ function PostPreviewBody({
   setView: (v: "post" | "profile") => void;
 }) {
   const mediaLookup = useContext(MediaLookup);
+  /** The platforms not previewed yet, shown only after "+ N more places". */
+  const [morePlaces, setMorePlaces] = useState(false);
   useEffect(() => {
     onPlatform?.(current);
   }, [current, onPlatform]);
@@ -298,6 +300,7 @@ function PostPreviewBody({
       : [];
   const shownPhotos = activeScope === "post" ? scopedIds.slice(0, PLATFORM_RULES[current].maxPhotos) : scopedIds;
 
+  const others = PLATFORMS.filter((p) => !platforms.includes(p));
   return (
     <div className="space-y-3">
       <div role="group" aria-label="Platforms" className="space-y-2">
@@ -314,22 +317,12 @@ function PostPreviewBody({
               {PLATFORM_RULES[platform].name}
             </button>
           ))}
-          {/* The rest are one tap away, so every platform can be seen from here. */}
-          {!loadFailed && PLATFORMS.filter((p) => !platforms.includes(p)).map((platform) => (
-            <button
-              key={platform}
-              type="button"
-              onClick={() => toggle(platform)}
-              aria-label={`Add ${PLATFORM_RULES[platform].name}`}
-              title={full ? `Free previews ${limit} platforms at a time` : `Preview on ${PLATFORM_RULES[platform].name} too`}
-              className="cc-chip border-dashed text-stone-500 max-sm:gap-1 max-sm:px-2.5"
-            >
-              <PlusIcon className="h-3.5 w-3.5" />
-              <BrandMark brand={platform} size={16} tooSmall="hide" row={PLATFORMS} />
-              {/* On a phone the logo alone keeps the row short (the button's label still names it), when the logos can show. */}
-              <span className={LOGOS_IN_CHIPS ? "max-sm:hidden" : undefined}>{PLATFORM_RULES[platform].name}</span>
+          {/* The rest wait behind one chip, so the post comes first; one tap shows them all. */}
+          {!loadFailed && others.length > 0 && (
+            <button type="button" aria-expanded={morePlaces} onClick={() => setMorePlaces(!morePlaces)} className="cc-chip border-dashed text-stone-600">
+              {morePlaces ? "Fewer places" : `+ ${others.length} more ${others.length === 1 ? "place" : "places"}`}
             </button>
-          ))}
+          )}
           {!loadFailed && (platforms.length > 1 || choosing) && (
             <button
               type="button"
@@ -341,6 +334,25 @@ function PostPreviewBody({
             </button>
           )}
         </div>
+        <Collapsible open={morePlaces && !loadFailed && others.length > 0}>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {others.map((platform) => (
+              <button
+                key={platform}
+                type="button"
+                onClick={() => toggle(platform)}
+                aria-label={`Add ${PLATFORM_RULES[platform].name}`}
+                title={full ? `Free previews ${limit} platforms at a time` : `Preview on ${PLATFORM_RULES[platform].name} too`}
+                className="cc-chip border-dashed text-stone-500 max-sm:gap-1 max-sm:px-2.5"
+              >
+                <PlusIcon className="h-3.5 w-3.5" />
+                <BrandMark brand={platform} size={16} tooSmall="hide" row={PLATFORMS} />
+                {/* On a phone the logo alone keeps the row short (the button's label still names it), when the logos can show. */}
+                <span className={LOGOS_IN_CHIPS ? "max-sm:hidden" : undefined}>{PLATFORM_RULES[platform].name}</span>
+              </button>
+            ))}
+          </div>
+        </Collapsible>
         <Collapsible open={choosing && !loadFailed}>
           <div className="space-y-1.5 rounded-[14px] border border-stone-200 bg-surface p-3">
             <p className="cc-mono">Where you post</p>

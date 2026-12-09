@@ -43,6 +43,8 @@ import { WritingRulesSection } from "./WritingRulesSettings";
 import { field, Group, hint, Row, smallBtn, well } from "./SettingsParts";
 import { SideSections } from "./SideSections";
 import { TranscriptionSetting } from "./TranscriptionSetting";
+import { useFeature } from "@/lib/useFeatures";
+import { GoogleReviewLink } from "./ReviewLinkPanel";
 import { Seg } from "./ui";
 import { EditIcon } from "./icons";
 import { squareSaved } from "@/lib/yourSquare";
@@ -185,6 +187,7 @@ export function SettingsView() {
 function SettingsForm({ initial }: { initial: Snap }) {
   const router = useRouter();
   const hosted = useHosted();
+  const kindWords = useFeature("kindWords");
   const [saved, setSavedState] = useState<Snap>(initial);
   const [draft, setDraftState] = useState<Snap>(initial);
   const [slot, setSlot] = useState<"you" | "comp">("comp");
@@ -855,6 +858,12 @@ function SettingsForm({ initial }: { initial: Snap }) {
                     <Row label="Website" top>
                       <WebsiteRow />
                     </Row>
+                    {/* Offered to clients who leave kind words on a review link: the same for every shoot. */}
+                    {kindWords && (
+                      <Row label="Google reviews" top>
+                        <GoogleReviewLink />
+                      </Row>
+                    )}
                   </Group>
                   {/* Not part of Save: each account connects or disconnects at once. Hidden while direct posting is off. */}
                   {DIRECT_POSTING && <ConnectedAccounts />}

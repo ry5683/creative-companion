@@ -256,8 +256,6 @@ export function ReviewLinkPanel({ project, actions }: { project: Project; action
           )}
         </figure>
       )}
-
-      {!locked && kindWords && <GoogleReviewLink />}
     </section>
   );
 }
@@ -265,9 +263,10 @@ export function ReviewLinkPanel({ project, actions }: { project: Project; action
 /**
  * Your Google review page, offered to clients after they leave kind words.
  * Saved to settings (lib/settings.ts) when you leave the box; only Google's
- * own addresses are accepted (lib/testimonials.ts).
+ * own addresses are accepted (lib/testimonials.ts). It's the same for every
+ * shoot, so it lives in Settings, Connections, not on each shoot's page.
  */
-function GoogleReviewLink() {
+export function GoogleReviewLink() {
   const [value, setValue] = useState<string | null>(null);
   const [saved, setSaved] = useState("");
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
@@ -296,8 +295,8 @@ function GoogleReviewLink() {
 
   if (value === null) return null;
   return (
-    <div className="grid gap-1 border-t border-[var(--line)] pt-3 text-sm text-stone-700">
-      <label htmlFor="google-review-link" className="font-medium text-stone-900">
+    <div className="grid gap-1 text-sm text-stone-700">
+      <label htmlFor="google-review-link" className="sr-only">
         Your Google review link
       </label>
       <input

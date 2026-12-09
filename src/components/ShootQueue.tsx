@@ -4,13 +4,14 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { DraftState, ProjectSummary } from "@/lib/types";
 import { FORWARD } from "./PageMotion";
+import { ChevronRightIcon } from "./icons";
 
 /**
- * "Waiting for your review" on Home: every shoot that needs you, one row each, in
- * the order to do them. A row is one big link to the shoot: its photos, its
- * name and where it came from, which drafts are waiting (to check, or still
- * to write), and a Review button. Shoots without posts yet follow, asking
- * for photos or for their posts to be written. Also exports the small source badge
+ * "Waiting for your review" on Home: every shoot that needs you, one compact
+ * row each, in the order to do them. A row is one link to the shoot: its
+ * photos, its name, and in one line what's waiting ("Social, Blog and
+ * TikTok to check"), with an arrow. Shoots without posts yet follow, saying
+ * they need photos or their posts written. Also exports the small source badge
  * (Lr, DR, Up) that the shoot page reuses.
  */
 
@@ -45,20 +46,28 @@ function Thumbs({ project }: { project: ProjectSummary }) {
   );
 }
 
-const DRAFT_NAME: Record<DraftState["kind"], string> = { carousel: "Social post", blog: "Blog post", reel: "TikTok" };
-const STATE_NAME: Record<DraftState["state"], string> = { check: "to check", write: "to write", approved: "approved" };
+const DRAFT_NAME: Record<DraftState["kind"], string> = { carousel: "Social", blog: "Blog", reel: "TikTok" };
 
-/** The shoot's drafts as small tags: "Social post · to check", "Blog post · approved". */
-function DraftTags({ drafts }: { drafts: DraftState[] }) {
+/** "A, B and C". */
+function list(names: string[]): string {
+  return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+/** What's waiting in a shoot, in one line: "Social, Blog and TikTok to check", "Blog to write". */
+export function waitingLine(drafts: DraftState[]): { text: string; state: "check" | "write" } | null {
+  const check = drafts.filter((d) => d.state === "check").map((d) => DRAFT_NAME[d.kind]);
+  const write = drafts.filter((d) => d.state === "write").map((d) => DRAFT_NAME[d.kind]);
+  const parts = [check.length ? `${list(check)} to check` : "", write.length ? `${list(write)} to write` : ""].filter(Boolean);
+  if (parts.length === 0) return null;
+  return { text: parts.join(" · "), state: check.length ? "check" : "write" };
+}
+
+/** The line under a shoot's name, with a small square in the waiting color. */
+function Summary({ text, state }: { text: string; state: "check" | "write" | "none" }) {
   return (
-    <span className="cc-q-tags">
-      {drafts.map((d) => (
-        <span key={d.kind} className="cc-q-tag" data-state={d.state}>
-          <i aria-hidden />
-          {DRAFT_NAME[d.kind]}
-          <span className="cc-q-state"> · {STATE_NAME[d.state]}</span>
-        </span>
-      ))}
+    <span className="cc-q-sum" data-state={state}>
+      {state !== "none" && <i aria-hidden />}
+      <span>{text}</span>
     </span>
   );
 }
@@ -81,9 +90,10 @@ function Row({ project, action, children }: { project: ProjectSummary; action: s
         <span className="cc-q-name">{project.name}</span>
         {children}
       </span>
-      {/* Read last, as it is seen: the row's name is the shoot, what it holds, then the action. */}
-      <span className="cc-b cc-q-go">
-        {action}
+      {/* Read last, as it is seen: the row's name is the shoot, what it holds, then where it goes. */}
+      <span className="cc-q-go">
+        <span className="sr-only">{action}</span>
+        <ChevronRightIcon className="h-5 w-5" />
       </span>
     </Link>
   );
@@ -118,19 +128,18 @@ export function ShootQueue({ projects }: { projects: ProjectSummary[] | null }) 
       <div className="cc-q-list">
         {ready.map((p) => (
           <Row key={p.id} project={p} action="Review">
-            <span className="cc-q-meta">
-              <SourceBadge source={p.source} />
-              {photosLabel(p.photoCount)} · about {reviewMinutes(p)} min
-            </span>
-            {p.drafts && p.drafts.length > 0 && <DraftTags drafts={p.drafts} />}
+            <Summary
+              text={`${waitingLine(p.drafts ?? [])?.text ?? `${photosLabel(p.photoCount)} to review`} · about ${reviewMinutes(p)} min`}
+              state={waitingLine(p.drafts ?? [])?.state ?? "check"}
+            />
           </Row>
         ))}
         {starting.map((p) => (
           <Row key={p.id} project={p} action={p.writing ? "Watch" : p.photoCount === 0 ? "Add photos" : "Write posts"}>
-            <span className="cc-q-meta">
-              <SourceBadge source={p.source} />
-              {p.photoCount === 0 ? "No photos yet" : `${photosLabel(p.photoCount)} · ${p.writing ? "I'm writing the posts now" : "posts to write"}`}
-            </span>
+            <Summary
+              state="write"
+              text={p.photoCount === 0 ? "No photos yet" : `${photosLabel(p.photoCount)} · ${p.writing ? "I'm writing the posts now" : "posts to write"}`}
+            />
           </Row>
         ))}
       </div>

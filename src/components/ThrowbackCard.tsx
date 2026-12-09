@@ -30,7 +30,8 @@ export function ThrowbackCard() {
       .catch(() => setOffer(null));
   }, []);
 
-  if (!offer?.slow) return null;
+  // Only with a shoot to bring back: an empty card just adds to Home (New shoot has "From a client gallery").
+  if (!offer?.slow || offer.ideas.length === 0) return null;
 
   async function make(idea: ThrowbackIdea) {
     if (making) return;
@@ -55,9 +56,7 @@ export function ThrowbackCard() {
         </Link>
       </h2>
       <p className="cc-hint m-0">
-        {offer.ideas.length
-          ? "A throwback keeps your feed going between shoots. I start with the photos you never posted."
-          : "Nothing here is old enough yet. A shoot from before you used the app works too: start it from its client gallery."}
+        A throwback keeps your feed going between shoots. I start with the photos you never posted.
       </p>
       {offer.ideas.map((idea) => (
         <div key={idea.projectId} className="cc-hrow">

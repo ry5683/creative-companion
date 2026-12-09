@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, api, jsonRequest } from "@/lib/client";
 import { BACKGROUND_HEADER, reportActivity } from "@/lib/idle";
 import { blogToMarkdown, carouselToText, checkTextOf, hasMaterial, isEdited, postsToWrite, reelToText } from "@/lib/drafts";
 import type { BlogSeo, Creator, DraftKind, NoteTranscription, Preference, Project, ReelShot } from "@/lib/types";
 import type { Credit } from "@/lib/credits";
 import { mayPost, type OkToPost, type PostLimit } from "@/lib/okToPost";
-import { DeleteIcon, FollowIcon, PhotoStackIcon, TimelineIcon } from "./icons";
+import { CalendarIcon, ChevronDownIcon, DeleteIcon, FollowIcon, PhotoStackIcon, SendIcon, TimelineIcon } from "./icons";
 import { SourceBadge } from "./ShootQueue";
 import { stageOf } from "@/lib/stage";
 import { companionHold, companionPet, companionReact } from "@/lib/companion/store";
@@ -24,6 +24,7 @@ import { activeSession, sessionState } from "@/lib/sessionView";
 import { VoiceCommands } from "./VoiceContext";
 import { Hint } from "./ui";
 import { ShootMaterial } from "./ShootMaterial";
+import { Collapsible, Menu } from "./brand";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { AllDone } from "./AllDone";
 import { ReviewLinkPanel } from "./ReviewLinkPanel";
@@ -974,9 +975,9 @@ export function Workspace() {
         <AllDone project={project} tookMs={finished.tookMs} onSeePosts={() => setFinished(null)} />
       ) : (
         <>
-        {/* On phones the name takes the whole width and the progress goes under it, so neither is squeezed. */}
-        <header className="flex flex-wrap items-end justify-between gap-3.5">
-          <div className="min-w-0 flex-1 basis-full sm:basis-0">
+        {/* The name, with the ··· menu beside it; the drafts' tabs go under it, the full width on a phone. */}
+        <header className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
             {/* The name below is a text box you can edit, so the page's heading is kept for screen readers. */}
             <h1 className="sr-only">{project.name}</h1>
             <label className="block">
@@ -1017,14 +1018,6 @@ export function Workspace() {
                 {saveState === "saving" && "Saving…"}
                 {saveState === "failed" && "Not saved"}
               </span>
-              <button
-                type="button"
-                className="cc-b cc-b-sm cc-b-ghost cc-b-delete !min-h-9 !px-2.5"
-                onClick={() => setConfirmDelete(true)}
-                data-guide="delete-shoot"
-              >
-                <DeleteIcon /> Delete shoot
-              </button>
               {creator && (creator.fictional || creator.id !== "studio") && (
                 <span className="cc-rise text-xs text-stone-500">
                   {creator.name}
@@ -1033,10 +1026,17 @@ export function Workspace() {
               )}
             </div>
           </div>
-          {(project.carousel || project.blog || project.reel) && (
-            <DraftProgress project={project} active={tab ?? defaultTab(project)} onChoose={setTab} />
-          )}
+          {/* Delete is rare and can't be undone: it waits in this menu instead of sitting under the name. */}
+          <span data-guide="delete-shoot" className="shrink-0 self-start">
+            <Menu
+              label={`More for ${project.name}`}
+              items={[{ label: "Delete shoot", icon: <DeleteIcon />, danger: true, onSelect: () => setConfirmDelete(true) }]}
+            />
+          </span>
         </header>
+        {(project.carousel || project.blog || project.reel) && (
+          <DraftProgress project={project} active={tab ?? defaultTab(project)} onChoose={setTab} />
+        )}
         {provider === "mock" && (
           <p className="cc-rise cc-hint m-0">
             <strong>Demo mode.</strong> No AI key is configured, so drafts come from a built-in placeholder writer that
@@ -1077,8 +1077,7 @@ export function Workspace() {
             <SuggestionsLog open={logOpen} onClose={() => setLogOpen(false)} project={project} edit={edit} latest={latest} onShow={setTab} busy={busy !== null} />
             <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} onDone={() => router.push("/#waiting", { transitionTypes: BACK })} />
             <StoryCard project={project} actions={actions} />
-            {mayPost(project) && planningOn && <WeekPlanner project={project} actions={actions} />}
-            <ReviewLinkPanel project={project} actions={actions} />
+            <MoreForShoot project={project} actions={actions} week={mayPost(project) && planningOn} />
           </TipMarksContext>
         ) : (
           <StartCard project={project} actions={actions} onOpenSheet={() => setSheet(true)} />
@@ -1183,4 +1182,58 @@ function agoLabel(iso: string): string {
   if (minutes < 60) return `${minutes} min ago`;
   if (minutes < 24 * 60) return `${Math.round(minutes / 60)} ${Math.round(minutes / 60) === 1 ? "hour" : "hours"} ago`;
   return `on ${new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" })}`;
+}
+
+/**
+ * After the post itself, the shoot's two extras as one short list, each
+ * opening in place: Plan a week of posts (WeekPlanner, once planning works
+ * end to end and the shoot may be posted) and Send to your client
+ * (ReviewLinkPanel, once review links are ready). Folded, so the post and
+ * its Approve stay the first thing on the page.
+ */
+function MoreForShoot({ project, actions, week }: { project: Project; actions: WorkspaceActions; week: boolean }) {
+  const reviewReady = useFeature("reviewLinks");
+  const [open, setOpen] = useState<"week" | "client" | null>(null);
+  if (!week && !reviewReady) return null;
+  const row = (id: "week" | "client", icon: ReactNode, title: string, hint: string) => (
+    <button type="button" className="cc-you-row" aria-expanded={open === id} aria-controls={`more-${id}`} onClick={() => setOpen(open === id ? null : id)}>
+      <span className="cc-you-ico" aria-hidden>
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block">{title}</span>
+        <span className="block fs-13 font-normal text-[var(--ink-muted)]">{hint}</span>
+      </span>
+      <ChevronDownIcon className={`h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform duration-200 ${open === id ? "rotate-180" : ""}`} />
+    </button>
+  );
+  return (
+    <section aria-labelledby="more-for-shoot" className="mt-2 grid gap-2.5">
+      <h2 id="more-for-shoot" className="cc-q-title !text-lg">
+        More for this shoot
+      </h2>
+      <ul className="cc-panel cc-you-list">
+        {week && (
+          <li>
+            {row("week", <CalendarIcon />, "Plan a week of posts", "A different photo each day, at good times")}
+            <Collapsible open={open === "week"}>
+              <div id="more-week" className="px-3 pb-3">
+                <WeekPlanner project={project} actions={actions} />
+              </div>
+            </Collapsible>
+          </li>
+        )}
+        {reviewReady && (
+          <li>
+            {row("client", <SendIcon />, "Send to your client", "They approve or ask for changes, no account needed")}
+            <Collapsible open={open === "client"}>
+              <div id="more-client" className="px-3 pb-3">
+                <ReviewLinkPanel project={project} actions={actions} />
+              </div>
+            </Collapsible>
+          </li>
+        )}
+      </ul>
+    </section>
+  );
 }
