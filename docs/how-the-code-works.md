@@ -202,6 +202,15 @@ Undo. The shared rules (which posts, the cover, when the card shows) are in
 writes over a post that's there, and is off in Settings > Connections >
 When an export arrives (`exportDrafts` in settings).
 
+**The daily run-through.** Home's "Today" card (`DailyRunThrough.tsx`)
+lists what needs you, most pressing first, each line one tap from doing it:
+people asking to book, exports ready for your yes, planned posts ready to go
+out, shoots to review, replies waiting, a day coming up with nothing planned
+(only for someone who posts on at least three days in two weeks), and posts
+he's writing now. On the first open of the day he says it in his bubble,
+out loud with Read aloud on. The rules are in `src/lib/runThrough.ts`, made
+from what Home already loads, so it costs no AI.
+
 ## What happens when a photographer makes a post
 
 Following one shoot through the code is the quickest way to learn it.
