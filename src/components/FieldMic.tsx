@@ -3,27 +3,26 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "@/lib/client";
-import { prefersReducedMotion } from "@/lib/companion/store";
-import { visitSpot, youAway, type Visit } from "@/lib/companion/visit";
+import type { Visit } from "@/lib/companion/visit";
 import { speakableField, spliceWords } from "@/lib/fieldWords";
 import { MicIcon } from "./icons";
 import { RecordingNotice } from "./RecordingNotice";
 import { useSpeakInto } from "./useSpeakInto";
 
 /**
- * The bar comes to the box you're typing in.
+ * The box you're typing in takes on your color.
  *
  * Tap or tab into any box you'd fill with words (a caption, a note, a name,
- * a search) and your square leaves the voice bar and perches on that box's
- * corner (lib/companion/visit.ts, perch). The box takes on the bar's edge.
- * Tap your square there, or press Alt+M, to say it instead: it listens
- * right on the box, the box's edge breathes while it does, and the words go
- * in where your cursor was. Leave the box and your square flies home.
+ * a search) and a ring in your square's color fades in around it, with a
+ * small mic on its top-right corner. Your square itself stays in the bar:
+ * it never flies to the box, so nothing plays before you can type (Dec 9,
+ * Ryan: your square is a quiet status light, the companion is the one who
+ * moves). Tap the mic, or press Alt+M, to say it instead: the ring swells
+ * with your voice, and the words go in where your cursor was.
  *
  * The box itself is never replaced: typing, pasting, autofill, spell check
  * and screen readers work exactly as before, and it's usable the moment you
- * tap it. The flight plays around it. With Less motion nothing flies: the
- * corner shows your square, still.
+ * tap it.
  *
  * Boxes for emails, passwords, codes and numbers are left alone (see
  * speakableField), as is anything inside [data-cc-plain].
@@ -39,8 +38,6 @@ type Field = HTMLInputElement | HTMLTextAreaElement;
 export function FieldMic() {
   const [field, setField] = useState<Field | null>(null);
   const [provider, setProvider] = useState<string | null>(null);
-  /** Your square really flew here (false: Less motion, or no bar: the button draws it). */
-  const [flown, setFlown] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const perch = useRef<Visit | null>(null);
   const fieldRef = useRef<Field | null>(null);
@@ -160,32 +157,17 @@ export function FieldMic() {
     return () => cancelAnimationFrame(frame);
   }, [field, place]);
 
-  // Flies out when you arrive in a box, hops box to box, and home when you leave.
-  const lastField = useRef<Field | null>(null);
+  // Listening happens right on the box: nothing flies (see stillOn).
   useLayoutEffect(() => {
-    if (!field || !button.current) {
-      if (!field && perch.current) {
-        perch.current.home();
-        perch.current = null;
-        lastField.current = null;
-      }
+    if (!field) {
+      perch.current = null;
       return;
     }
     place();
-    if (perch.current && lastField.current && lastField.current !== field) perch.current.hop();
-    else if (!perch.current) {
-      perch.current = visitSpot(button.current, { perch: true });
-      setFlown(youAway() && !prefersReducedMotion());
-    }
-    lastField.current = field;
+    const still = stillOn(field);
+    perch.current = still;
+    return () => still.home();
   }, [field, place]);
-  useEffect(
-    () => () => {
-      perch.current?.home();
-      perch.current = null;
-    },
-    [],
-  );
 
   const tap = () => {
     const box = fieldRef.current;
@@ -240,7 +222,6 @@ export function FieldMic() {
         ref={button}
         type="button"
         className="cc-field-mic"
-        data-flown={flown ? "" : undefined}
         data-stage={speak.stage}
         aria-label={label}
         aria-keyshortcuts="Alt+M"
@@ -269,4 +250,23 @@ export function FieldMic() {
     </>,
     document.body,
   );
+}
+
+/**
+ * Listening on a box without anything flying to it: the box's ring swells
+ * with your voice (--cc-level, read by [data-cc-box] in globals.css).
+ * useSpeakInto treats it like a perch, so it never starts a flight.
+ */
+function stillOn(box: Field): Visit {
+  const clear = () => box.style.removeProperty("--cc-level");
+  return {
+    setLevel: (level) => box.style.setProperty("--cc-level", level.toFixed(2)),
+    think: (on) => {
+      if (on) clear();
+    },
+    listen: (on) => {
+      if (!on) clear();
+    },
+    home: clear,
+  };
 }

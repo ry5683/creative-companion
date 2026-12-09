@@ -43,6 +43,7 @@ import { PLANS } from "@/lib/plans";
 import { draftSpot, draftTipSource, holdApproval, useDraftTips, warnTipSource } from "./companion/useDraftTips";
 import { toneTipSource, useToneTips } from "./companion/useToneTips";
 import { useSeenTags } from "./companion/useSeenTags";
+import { squareSaved } from "@/lib/yourSquare";
 
 /**
  * The shoot page. Workspace() loads one shoot and owns everything that changes it; the pieces it lays
@@ -415,6 +416,7 @@ export function Workspace() {
       try {
         await api(`/api/projects/${id}`, jsonRequest("PATCH", patch));
         setSaveState(pending.current ? "saving" : "saved");
+        if (!pending.current) squareSaved();
       } catch (cause) {
         setSaveState("failed");
         setError(`Your latest edit was not saved: ${(cause as Error).message}`);
