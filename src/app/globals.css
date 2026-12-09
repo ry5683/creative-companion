@@ -465,6 +465,8 @@ body::before {
  */
 :root {
   --cc-view-gap: 0px;
+  /* While you type into the voice bar on a phone: the keyboard's height, so the bar rides on top of it. */
+  --cc-kb-lift: 0px;
   --cc-seen-h: 100%;
   --cc-below-screen: max(var(--cc-view-gap), calc(100% - var(--cc-seen-h)));
 }
@@ -474,7 +476,9 @@ body::before {
   }
 }
 .cc-voice-dock {
-  bottom: var(--cc-below-screen);
+  bottom: calc(var(--cc-below-screen) + var(--cc-kb-lift));
+  /* Rides up with the keyboard rather than jumping. */
+  transition: bottom 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 main {
   min-height: calc(100dvh - 4rem - var(--cc-dock-h));

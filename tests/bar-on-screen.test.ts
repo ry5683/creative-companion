@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { hiddenBelow } from "@/lib/screenBottom";
+import { hiddenBelow, keyboardLift } from "@/lib/screenBottom";
 
 /*
  * Ryan (Dec 8): in the installed iPhone app the bottom bar sat below the
@@ -26,7 +26,7 @@ describe("the bottom bar stays on the screen", () => {
     expect(css).toMatch(/--cc-below-screen: max\(var\(--cc-view-gap\), calc\(100% - var\(--cc-seen-h\)\)\);/);
     // In the installed app, the screen's height comes from svh/dvh, never vh (which counts the status bar there).
     expect(css).toMatch(/@media \(display-mode: standalone\) \{\s*:root \{\s*--cc-seen-h: min\(100svh, 100dvh\);/);
-    expect(css).toMatch(/\.cc-voice-dock \{\s*bottom: var\(--cc-below-screen\);/);
+    expect(css).toMatch(/\.cc-voice-dock \{\s*bottom: calc\(var\(--cc-below-screen\) \+ var\(--cc-kb-lift\)\);/);
     // The page itself ends where the screen does, so its last lines aren't hidden under the bar.
     expect(css).toMatch(/html \{\s*height: min\(100%, var\(--cc-seen-h\)\);/);
   });
@@ -64,5 +64,20 @@ describe("the bottom bar stays on the screen", () => {
     // Tiny rounding gaps and half-screen readings mid-change are ignored.
     expect(hiddenBelow({ ...at, viewHeight: 811.6 })).toBe(0);
     expect(hiddenBelow({ ...at, viewHeight: 300 })).toBe(0);
+  });
+});
+
+describe("typing into the voice bar on a phone", () => {
+  const up = { layoutHeight: 844, viewTop: 0, viewHeight: 508, scale: 1, typing: true, inBar: true };
+  it("lifts the bar by the keyboard's height so its text box shows above the keys", () => {
+    expect(keyboardLift(up)).toBe(336);
+    // iOS may pan the view to the box; the lift is then only what's still covered.
+    expect(keyboardLift({ ...up, viewTop: 120 })).toBe(216);
+  });
+  it("leaves the bar alone otherwise", () => {
+    expect(keyboardLift({ ...up, inBar: false })).toBe(0);
+    expect(keyboardLift({ ...up, typing: false })).toBe(0);
+    expect(keyboardLift({ ...up, scale: 2 })).toBe(0);
+    expect(keyboardLift({ ...up, viewHeight: 844 })).toBe(0);
   });
 });
