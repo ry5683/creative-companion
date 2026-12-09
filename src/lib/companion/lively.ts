@@ -50,7 +50,7 @@ import { Pet, puffSvg, QUIRK, quirkPose, spiralEyes, waitPose, type Pose } from 
 import { findSpot } from "./tips";
 import { youAway } from "./visit";
 import { placeGuide, type GuidePlace } from "./beside";
-import { TAP_S, tapReach, tapSquash, tapVector } from "./tap";
+import { TAP_S, noteTapContact, tapPoint, tapReach, tapSquash, tapVector } from "./tap";
 import { onPageScroll, pageScrollY } from "../pageScroll";
 
 export type Personality = "curious" | "easy" | "playful";
@@ -791,6 +791,8 @@ export class LivelyEngine {
       const ov = Math.max(0, Math.min(x + w, guard.right) - Math.max(x, guard.left)) * Math.max(0, Math.min(y + h, guard.bottom) - Math.max(y, guard.top));
       if (ov > 0.35 * sa) fit = false;
     }
+    // A tour bubble never waits for room: the person can't go on without reading the stop (it keeps the least-covering spot on screen).
+    if (tip && document.documentElement.hasAttribute("data-touring")) fit = true;
     const t = now();
     if (fit || P.force) {
       P.nofit = 0;
@@ -1947,6 +1949,9 @@ export class LivelyEngine {
         const r = el?.getBoundingClientRect();
         if (r && r.width > 0) {
           const v = tapVector(cx0 + S / 2, L.cy + S / 2, (S * L.cs) / 2, r);
+          // Where his head meets the button: the press ripple shows there.
+          const hit = tapPoint(cx0 + S / 2, L.cy + S / 2, r);
+          noteTapContact(hit.x, hit.y);
           const reach = tapReach(e);
           bx += v.dx * reach;
           by += v.dy * reach;

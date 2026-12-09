@@ -8,7 +8,7 @@ import { SETUP_PATH, setupDone } from "@/lib/setup";
 import { companionName, useLook } from "@/lib/look";
 import { companionReact, companionSay, prefersReducedMotion, useShownMode } from "@/lib/companion/store";
 import { findSpot as spotOf, setTips, showTip, type Tip, type TipAction } from "@/lib/companion/tips";
-import { TAP_PRESS_S, TAP_S, companionTap, onCompanionTap, tapReach, tapSquash, tapVector } from "@/lib/companion/tap";
+import { TAP_PRESS_S, TAP_S, companionTap, noteTapContact, onCompanionTap, tapContact, tapPoint, tapReach, tapSquash, tapVector } from "@/lib/companion/tap";
 import { TOUR_FEEDBACK_EVENT, TOUR_MENU_EVENT, tourFor, type TourDevice, type TourPage, type TourStop, goLine, inMenuLine, menuFirstLine, pathOf, sectionLine, placeName, placeGuide, scrollFor, type TourAct, type TourSpot } from "@/lib/companion/tour";
 import { useHosted } from "@/lib/useHosted";
 import { SAMPLE_KEY, SAMPLE_MADE_EVENT, readingMs, sampleStep } from "@/lib/companion/tourSample";
@@ -213,14 +213,18 @@ function landed(title: string): true | null {
   return null;
 }
 
-/** A ripple where he pressed, and the button pressing in under him, so the tap reads even at a glance. */
+/**
+ * A ripple where he pressed (where his head met the button, tap.ts), and
+ * the button pressing in under him, so the tap reads even at a glance.
+ */
 function pressMark(el: HTMLElement): void {
   const r = el.getBoundingClientRect();
+  const hit = tapContact();
   const dot = document.createElement("div");
   dot.className = "cc-tap-ripple";
   dot.setAttribute("aria-hidden", "true");
-  dot.style.left = `${(r.left + r.width / 2).toFixed(1)}px`;
-  dot.style.top = `${(r.top + r.height / 2).toFixed(1)}px`;
+  dot.style.left = `${(hit?.x ?? r.left + r.width / 2).toFixed(1)}px`;
+  dot.style.top = `${(hit?.y ?? r.top + r.height / 2).toFixed(1)}px`;
   document.body.append(dot);
   setTimeout(() => dot.remove(), 900);
   el.setAttribute("data-cc-tour-pressed", "");
@@ -1044,6 +1048,9 @@ function SpotGuide({ who, tip, lead, quiet }: { who: string; tip: Tip; lead?: st
       const e = tapAt.current === null ? -1 : (t - tapAt.current) / 1000;
       if (e >= 0 && e < TAP_S && r && r.width > 0 && !still) {
         const v = tapVector(now.x + GUIDE_MARK / 2, now.y + GUIDE_MARK / 2, GUIDE_MARK / 2, r);
+        // Where his head meets the button: the press ripple shows there.
+        const hit = tapPoint(now.x + GUIDE_MARK / 2, now.y + GUIDE_MARK / 2, r);
+        noteTapContact(hit.x, hit.y);
         tx = v.dx * tapReach(e);
         ty = v.dy * tapReach(e);
         squash = tapSquash(e);
