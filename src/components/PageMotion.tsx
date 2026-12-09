@@ -1,6 +1,6 @@
 "use client";
 
-import { ViewTransition, useEffect, useRef, useState, type ReactNode } from "react";
+import { ViewTransition, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { whenPageSettles } from "@/lib/pageSettle";
 
@@ -16,12 +16,17 @@ import { whenPageSettles } from "@/lib/pageSettle";
  * pictures in view (lib/pageSettle.ts), so it arrives whole instead of
  * "Loading…" first and then piece by piece. In browsers without view
  * transitions the old screen goes at once and the new one still fades in.
+ *
+ * The screens leave and arrive as the window's own picture (the root of the
+ * view transition), never as a picture of the whole page: a long page made a
+ * picture too big for iPhone Safari, which then left the old screen sitting
+ * under the new one until the change ended (Ryan's recording, Dec 9). So the
+ * page itself is never named ("none"); the new screen marks the change on
+ * <html> (data-cc-page-change) and globals.css fades the window's picture.
  */
-const MOTION = { "nav-forward": "nav-forward", "nav-back": "nav-back", default: "page-fade" };
-
 export function PageMotion({ children }: { children: ReactNode }) {
   return (
-    <ViewTransition enter={MOTION} exit={MOTION} default="none">
+    <ViewTransition enter="none" exit="none" default="none">
       <PageReveal>{children}</PageReveal>
     </ViewTransition>
   );
@@ -43,6 +48,12 @@ let shownOnce = false;
 function PageReveal({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [waiting, setWaiting] = useState(() => typeof window !== "undefined" && shownOnce);
+  // Before the browser takes the new screen's picture, so the change animates as a page change.
+  useLayoutEffect(() => {
+    if (waiting) markPageChange();
+    // Only when the screen arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     shownOnce = true;
     if (!waiting || !ref.current) return;
@@ -55,6 +66,19 @@ function PageReveal({ children }: { children: ReactNode }) {
       {children}
     </div>
   );
+}
+
+/** Longer than any page change takes (--vt-out + --vt-in), for browsers that can't say when it ends. */
+const PAGE_CHANGE_MS = 600;
+
+/** Marks <html> while a page change plays, so globals.css animates the window's picture as one. */
+function markPageChange() {
+  const html = document.documentElement;
+  html.setAttribute("data-cc-page-change", "");
+  const clear = () => html.removeAttribute("data-cc-page-change");
+  const running = (document as Document & { activeViewTransition?: { finished: Promise<void> } | null }).activeViewTransition;
+  if (running) running.finished.then(clear, clear);
+  else setTimeout(clear, PAGE_CHANGE_MS);
 }
 
 /** Transition types for links: forward into something, back out of it. */

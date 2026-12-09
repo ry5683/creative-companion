@@ -17,7 +17,8 @@ function rule(selector: string): string {
   return css.slice(open + 1, css.indexOf("}", open));
 }
 
-const SCREENS = ["nav-forward", "nav-back", "page-fade", "cc-pane", "cc-swipe-next", "cc-swipe-back"];
+const SCREENS = ["cc-pane", "cc-swipe-next", "cc-swipe-back"];
+const PAGE = "html[data-cc-page-change]";
 
 describe("page transitions", () => {
   it("keeps the leave short and named", () => {
@@ -38,6 +39,21 @@ describe("page transitions", () => {
       for (const a of animations) expect(a).toMatch(/var\(--vt-in\) var\(--ease-arrive\) var\(--vt-out\) both/);
     });
   }
+
+  it("pages leave and arrive as the window's picture, one after the other", () => {
+    expect(rule(`${PAGE}::view-transition-old(root)`)).toMatch(/var\(--vt-out\)[^,;]*both cc-vt-out/);
+    expect(rule(`${PAGE}::view-transition-new(root)`)).toMatch(/var\(--vt-in\) var\(--ease-arrive\) var\(--vt-out\) both cc-vt-fade/);
+    for (const type of ["nav-forward", "nav-back"]) {
+      expect(css).toContain(`${PAGE}:active-view-transition-type(${type})::view-transition-old(root)`);
+      expect(css).toContain(`${PAGE}:active-view-transition-type(${type})::view-transition-new(root)`);
+    }
+  });
+
+  it("never pictures a whole page: iPhone Safari can't draw a long one and leaves it under the next page", () => {
+    const motion = readFileSync(join(__dirname, "../src/components/PageMotion.tsx"), "utf8");
+    expect(motion).toMatch(/<ViewTransition enter="none" exit="none" default="none">/);
+    expect(motion).toMatch(/data-cc-page-change/);
+  });
 
   it("reduced motion: no slide, and still one screen at a time", () => {
     const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce) {\n  ::view-transition-group(*)"));
