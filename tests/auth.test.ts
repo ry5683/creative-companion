@@ -242,11 +242,15 @@ describe("no route can skip the check", () => {
     ]);
   });
 
-  it("uses the secret key only for connect codes and letting invited people in, and keeps server modules out of the browser", () => {
+  it("uses the secret key only for connect codes, letting invited people in, deleting your own account and App Review's sign-in, and keeps server modules out of the browser", () => {
     for (const file of files(root)) {
       const source = readFileSync(file, "utf8");
-      // lib/connectServer.ts, for the plugin's sign-in without an email, and lib/letIn.ts, to make the account of someone the founder let in.
-      expect(source.includes("SUPABASE_SECRET_KEY"), file).toBe(["lib/connectServer.ts", "lib/letIn.ts"].includes(path.relative(root, file)));
+      // lib/connectServer.ts, for the plugin's sign-in without an email, lib/letIn.ts, to make the account of someone the founder let in,
+      // lib/accountDeletion.ts, to delete the signed-in person's own account (only ever their own id),
+      // and lib/reviewSignIn.ts, for App Review's one account while CC_REVIEW_EMAIL and CC_REVIEW_CODE are set.
+      expect(source.includes("SUPABASE_SECRET_KEY"), file).toBe(
+        ["lib/connectServer.ts", "lib/letIn.ts", "lib/accountDeletion.ts", "lib/reviewSignIn.ts"].includes(path.relative(root, file)),
+      );
       if (source.startsWith('"use client"')) {
         expect(/@\/lib\/(auth|storage|supabaseStorage|http|store)["/]/.test(source), file).toBe(false);
       }

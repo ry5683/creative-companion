@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { copyText } from "@/lib/client";
+import { isNativeApp } from "@/lib/nativeApp";
 import { downloadFiles, handOffPost, isTouchDevice, type ShareTarget } from "@/lib/shareToApp";
 import { CHANNEL_LABELS, textProblem, isPlatform, type ScheduledPost } from "@/lib/social/accounts";
 import { whenWords } from "@/lib/social/bestTime";
@@ -151,7 +152,7 @@ export function ReadyPostCard({
               </Button>
             )}
             {post.photos > 0 && (
-              <Button variant="quiet" disabled={!files} onClick={() => files && void downloadFiles(files).then(() => setSaving("Saved to your downloads."))}>
+              <Button variant="quiet" disabled={!files} onClick={() => files && void downloadFiles(files).then(() => !isNativeApp() && setSaving("Saved to your downloads."))}>
                 <DownloadIcon /> {post.photos === 1 ? "Save the photo" : `Save ${post.photos} photos`}
               </Button>
             )}

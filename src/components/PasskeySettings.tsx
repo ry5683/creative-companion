@@ -6,6 +6,7 @@ import { BACKGROUND_HEADER } from "@/lib/idle";
 import { makePasskey, usePasskeysSupported } from "@/lib/passkeyBrowser";
 import { useHosted } from "@/lib/useHosted";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { useNativeApp } from "@/lib/useNativeApp";
 import { Row, hint } from "./SettingsParts";
 
 const smallBtn =
@@ -27,6 +28,8 @@ export function PasskeySettings() {
   const hosted = useHosted();
   const [list, setList] = useState<Passkey[] | null>(null);
   const supported = usePasskeysSupported();
+  // Passkeys need the iPhone app tied to the site first (docs/ios-app.md), so the app doesn't offer them yet.
+  const app = useNativeApp();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
   const [removing, setRemoving] = useState<Passkey | null>(null);
@@ -47,7 +50,7 @@ export function PasskeySettings() {
     };
   }, [hosted]);
 
-  if (!hosted || list === null) return null;
+  if (!hosted || list === null || app) return null;
 
   async function add() {
     setBusy(true);

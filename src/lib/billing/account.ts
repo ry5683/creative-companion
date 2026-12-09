@@ -1,4 +1,5 @@
 import { AppError } from "../errors";
+import { NATIVE_APP_AGENT } from "../nativeApp";
 import { publicKey } from "../publicLimits";
 import { getStorage, isHosted } from "../storage";
 import { SupabaseStorage } from "../supabaseStorage";
@@ -19,6 +20,11 @@ import type { BillingInterval, PlanId } from "../plans";
 export function siteAddress(request: Request): string {
   const configured = process.env.CC_SITE_URL?.trim().replace(/\/+$/, "");
   return configured || new URL(request.url).origin;
+}
+
+/** True when the request comes from the iPhone app (lib/nativeApp.ts), whose Stripe pages open in a Safari sheet. */
+function fromApp(request: Request): boolean {
+  return request.headers.get("user-agent")?.includes(NATIVE_APP_AGENT) === true;
 }
 
 function serverKey(): string {
@@ -94,7 +100,7 @@ export async function checkoutFor(
     const now = await readCustomer(customerId).catch(async (error: unknown) => {
       throw customerMissing(error) ? await oldCustomer(customerId) : error;
     });
-    if (now.plan !== "free") return startPortal(customerId, siteAddress(request));
+    if (now.plan !== "free") return startPortal(customerId, siteAddress(request), fromApp(request));
   }
   const mine = await currentPlan().catch(() => null);
   return startCheckout({
@@ -112,6 +118,7 @@ export async function checkoutFor(
     plan,
     interval,
     site: siteAddress(request),
+    inApp: fromApp(request),
   });
 }
 
@@ -120,7 +127,7 @@ export async function portalFor(request: Request): Promise<string> {
   const storage = signedIn();
   const customerId = await linkedCustomer(storage);
   if (!customerId) throw new AppError(404, "NO_BILLING", "There's no billing to manage yet. Pick a plan first.");
-  return startPortal(customerId, siteAddress(request)).catch(async (error: unknown) => {
+  return startPortal(customerId, siteAddress(request), fromApp(request)).catch(async (error: unknown) => {
     throw customerMissing(error) ? await oldCustomer(customerId) : error;
   });
 }

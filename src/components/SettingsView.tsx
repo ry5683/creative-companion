@@ -34,6 +34,7 @@ import { MyWords } from "./companion/MyWords";
 import { ConnectEditingApp } from "./ConnectEditingApp";
 import { ExportDraftsChoice } from "./ExportDraftsChoice";
 import { ConnectedAccounts } from "./ConnectedAccounts";
+import { DeleteAccount } from "./DeleteAccount";
 import { PasskeySettings } from "./PasskeySettings";
 import { PlanSummary } from "./PlanSection";
 import { WebsiteRow } from "./site/WebsiteRow";
@@ -432,6 +433,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
                     <p className={hint}>{photoError || "Shown on your post previews and in the top bar."}</p>
                   </Row>
                   <PasskeySettings />
+                  <DeleteAccount />
                 </Group>
               ),
             },

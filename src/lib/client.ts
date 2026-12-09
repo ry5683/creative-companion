@@ -1,5 +1,6 @@
 /** Browser-side helpers: calling the API and preparing photos for upload. */
 
+import { isNativeApp, shareFilesNatively } from "./nativeApp";
 import { findRawPreview, isRaw } from "./rawPreview";
 
 /** An API error with the server's status, code and a message that is safe to show the person. */
@@ -470,6 +471,11 @@ export async function copyText(value: string): Promise<void> {
 
 /** Saves text as a file in the browser's downloads. */
 export function downloadText(fileName: string, value: string): void {
+  // A web view can't download; in the iPhone app the share sheet has Save to Files.
+  if (isNativeApp()) {
+    void shareFilesNatively([new File([value], fileName, { type: "text/plain" })]).catch(() => undefined);
+    return;
+  }
   const url = URL.createObjectURL(new Blob([value], { type: "text/plain;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;

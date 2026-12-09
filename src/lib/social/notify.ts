@@ -2,11 +2,13 @@ import webpush from "web-push";
 import { emailPerson } from "../email";
 import { escapeHtml, renderEmail, type EmailBlock } from "../email-design";
 import { CHANNEL_LABELS } from "./accounts";
+import { apnsKeys, isAppleDevice, sendToApple } from "./apns";
 import type { PostRecord, PushDevice, ReadyPost, WorkerStore } from "./store";
 
 /**
  * Telling people a planned post is ready for them: a notification on each
- * device that asked for them (Web Push, docs/publishing.md) and an email.
+ * device that asked for them (Web Push, docs/publishing.md, or Apple's push
+ * service for the iPhone app, apns.ts) and an email.
  * Each carries a preview (the first photo where the device or mail app can
  * show one, and the start of the words) and opens the post on the Calendar,
  * where "Post it" sends it, or where a by-hand post's photos and words wait.
@@ -144,21 +146,22 @@ export async function notifyReady(ready: ReadyPost[], worker: Pick<WorkerStore, 
     byPerson.set(key, [...(byPerson.get(key) ?? []), item]);
   }
   const keys = pushKeys();
+  const appleKeys = apnsKeys();
   const site = process.env.CC_SITE_URL?.trim().replace(/\/+$/, "") ?? "";
   const tally = { people: 0, pushes: 0, emails: 0 };
   for (const items of byPerson.values()) {
     const posts = items.map((i) => i.post).sort((a, b) => a.publishAt.localeCompare(b.publishAt));
     const message = readyMessage(posts);
     let reached = false;
-    if (keys) {
-      for (const device of items[0].devices) {
-        const result = await push(device, message, keys);
-        if (result === "sent") {
-          tally.pushes++;
-          reached = true;
-        }
-        if (result === "gone") await worker.forgetDevice(device.endpoint).catch(() => undefined);
+    for (const device of items[0].devices) {
+      const result = isAppleDevice(device.endpoint)
+        ? appleKeys && (await sendToApple(device.endpoint, message, appleKeys))
+        : keys && (await push(device, message, keys));
+      if (result === "sent") {
+        tally.pushes++;
+        reached = true;
       }
+      if (result === "gone") await worker.forgetDevice(device.endpoint).catch(() => undefined);
     }
     const email = items[0].email;
     if (email && site.startsWith("https://") && (await emailPerson(email, readyEmail(posts, site)))) {

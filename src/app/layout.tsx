@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { AccountBar } from "@/components/AccountBar";
 import { DockIconLinks } from "@/components/DockIcon";
 import { LookPainter } from "@/components/LookPainter";
+import { NativeAppBridge } from "@/components/NativeAppBridge";
 import { ReadAloud } from "@/components/companion/ReadAloud";
 import { SpiritColors } from "@/components/companion/SpiritColors";
 import { PrefsSync } from "@/components/PrefsSync";
@@ -59,6 +60,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="min-h-dvh text-stone-900 antialiased">
         <DockIconLinks />
+        {/* The iPhone app's few native touches; nothing in a browser. */}
+        <NativeAppBridge />
         {/* It follows the page address too, which isn't known while prerendering. */}
         <Suspense fallback={null}>
           <LookPainter />
