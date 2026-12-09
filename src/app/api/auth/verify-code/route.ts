@@ -3,6 +3,7 @@ import { markActive, normalizeEmail, serverSupabase } from "@/lib/auth";
 import { AppError, badRequest } from "@/lib/errors";
 import { handle, readJson } from "@/lib/http";
 import { CODE } from "@/lib/pluginAuth";
+import { isReviewSignIn, signInForReview } from "@/lib/reviewSignIn";
 import { isHosted } from "@/lib/storage";
 
 /**
@@ -27,6 +28,11 @@ export const POST = handle(
     const code = typeof body.code === "string" ? body.code.replace(/\s+/g, "") : "";
     if (!email || !CODE.test(code)) throw badRequest("Enter the code from the sign-in email.");
     const supabase = await serverSupabase();
+    // Apple's App Review account, while it is set up (lib/reviewSignIn.ts).
+    if (isReviewSignIn(email, code) && (await signInForReview(email, supabase))) {
+      await markActive();
+      return Response.json({ signedIn: true });
+    }
     const { error } = await supabase.auth.verifyOtp({ email, token: code, type: "email" });
     if (error) {
       if (error.status === 429) throw new AppError(429, "TOO_MANY_REQUESTS", "Too many tries. Wait a few minutes, then try again.");

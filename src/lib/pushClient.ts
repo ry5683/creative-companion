@@ -1,6 +1,7 @@
 "use client";
 
 import { api, jsonRequest } from "./client";
+import { NATIVE_PUSH_KEY, isNativeApp, nativePushAllowed, registerNativePush } from "./nativeApp";
 
 /**
  * Notifications on this device, in the browser: turning them on (the
@@ -28,24 +29,29 @@ function isAppleMobile(): boolean {
   return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
 
-/** True when this page runs as the installed app (Home Screen, Dock or Install), not in a browser tab. */
+/** True when this page runs as the installed app (Home Screen, Dock or Install, or the iPhone app), not in a browser tab. */
 export function isInstalled(): boolean {
-  return window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return isNativeApp() || window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
 
 function supported(): boolean {
   return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
 
-let keyPromise: Promise<string | null> | null = null;
-function serverKey(): Promise<string | null> {
-  keyPromise ??= api<{ publicKey: string | null }>("/api/push")
-    .then((r) => r.publicKey)
+let keyPromise: Promise<{ publicKey: string | null; apple: boolean }> | null = null;
+function serverKeys(): Promise<{ publicKey: string | null; apple: boolean }> {
+  keyPromise ??= api<{ publicKey: string | null; apple?: boolean }>("/api/push")
+    .then((r) => ({ publicKey: r.publicKey, apple: r.apple === true }))
     .catch(() => {
       keyPromise = null;
-      return null;
+      return { publicKey: null, apple: false };
     });
   return keyPromise;
+}
+
+/** The server's Web Push key, or null until notifications work end to end. */
+async function serverKey(): Promise<string | null> {
+  return (await serverKeys()).publicKey;
 }
 
 /** The server's key, as the bytes the browser wants. */
@@ -65,6 +71,8 @@ async function currentSubscription(): Promise<PushSubscription | null> {
 export async function pushState(): Promise<PushState> {
   if (typeof window === "undefined") return "unavailable";
   // Asked first: until notifications work on the server, nothing about them shows, not even "add it to your Home Screen".
+  // The iPhone app needs Apple's push keys on the server instead (CC_APNS_*, docs/ios-app.md).
+  if (isNativeApp()) return (await serverKeys()).apple ? nativeState() : "unavailable";
   if (!(await serverKey())) return "unavailable";
   if (!supported()) return isAppleMobile() && !isInstalled() ? "needs-install" : "unavailable";
   if (Notification.permission === "denied") return "blocked";
@@ -73,6 +81,7 @@ export async function pushState(): Promise<PushState> {
 
 /** Asks the browser, then tells the server about this device. Must run from a tap or click. */
 export async function turnPushOn(): Promise<PushState> {
+  if (isNativeApp()) return turnNativeOn();
   if (!supported()) return pushState();
   // Asked first, before anything is awaited: Safari only shows its prompt straight from the tap.
   const asking = Notification.requestPermission();
@@ -90,10 +99,35 @@ export async function turnPushOn(): Promise<PushState> {
 }
 
 export async function turnPushOff(): Promise<PushState> {
+  if (isNativeApp()) return turnNativeOff();
   const subscription = await currentSubscription();
   if (subscription) {
     await api("/api/push", jsonRequest("DELETE", { endpoint: subscription.endpoint })).catch(() => undefined);
     await subscription.unsubscribe().catch(() => false);
   }
   return pushState();
+}
+
+/* ---------- The iPhone app: Apple's push service instead of Web Push (lib/nativeApp.ts) ---------- */
+
+async function nativeState(): Promise<PushState> {
+  const allowed = await nativePushAllowed().catch(() => "prompt" as const);
+  if (allowed === "denied") return "blocked";
+  return allowed === "granted" && localStorage.getItem(NATIVE_PUSH_KEY) ? "on" : "off";
+}
+
+async function turnNativeOn(): Promise<PushState> {
+  const endpoint = await registerNativePush();
+  if (!endpoint) return nativeState();
+  // Same list as browsers; the "keys" just mark it as an Apple device (lib/social/apns.ts).
+  await api("/api/push", jsonRequest("POST", { endpoint, keys: { p256dh: "apns", auth: "apns" } }));
+  localStorage.setItem(NATIVE_PUSH_KEY, endpoint);
+  return "on";
+}
+
+async function turnNativeOff(): Promise<PushState> {
+  const endpoint = localStorage.getItem(NATIVE_PUSH_KEY);
+  if (endpoint) await api("/api/push", jsonRequest("DELETE", { endpoint })).catch(() => undefined);
+  localStorage.removeItem(NATIVE_PUSH_KEY);
+  return nativeState();
 }

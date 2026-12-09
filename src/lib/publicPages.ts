@@ -1,9 +1,10 @@
 /**
  * Pages that work without an account and show none of the app around them
  * (no top bar, no voice bar, no settings sync, no welcome): signing in, the
- * phone post kit, a client's review link, and the public landing page.
+ * phone post kit, a client's review link, the public landing page, and the
+ * page Stripe ends on inside the iPhone app.
  */
-export const PUBLIC_PAGES = ["/sign-in", "/kit", "/approve", "/welcome"];
+export const PUBLIC_PAGES = ["/sign-in", "/kit", "/approve", "/welcome", "/back-to-app"];
 
 export function isPublicPage(path: string | null | undefined): boolean {
   return !!path && PUBLIC_PAGES.some((page) => path === page || path.startsWith(`${page}/`) || path.startsWith(`${page}?`));

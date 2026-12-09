@@ -66,6 +66,13 @@ export interface CheckoutInput {
   site: string;
   /** When the free trial ends (ISO), if it's still running: the first payment waits until then. */
   trialEndsAt?: string | null;
+  /** Started in the iPhone app: Stripe ends on /back-to-app, which says to tap Done (the app then reads the plan). */
+  inApp?: boolean;
+}
+
+/** Where Stripe sends people when they're done: the Plan page, or in the iPhone app's Safari sheet a page that says to tap Done. */
+function returnUrl(site: string, plan: "welcome" | "not-now" | "back", inApp = false): string {
+  return `${site}/${inApp ? "back-to-app" : "plan"}?plan=${plan}`;
 }
 
 /** Stripe only takes a trial end at least two days away; closer than that, paying starts now. */
@@ -105,8 +112,8 @@ export async function startCheckout(input: CheckoutInput): Promise<string> {
     // Codes made in Stripe, such as the early-access discount.
     allow_promotion_codes: true,
     // Back on the Plan page, which reads the plan fresh from Stripe (it doesn't wait for the webhook).
-    success_url: `${input.site}/plan?plan=welcome`,
-    cancel_url: `${input.site}/plan?plan=not-now`,
+    success_url: returnUrl(input.site, "welcome", input.inApp),
+    cancel_url: returnUrl(input.site, "not-now", input.inApp),
     integration_identifier: INTEGRATION_ID,
   });
   if (!session.url) throw BILLING_OFF;
@@ -114,8 +121,8 @@ export async function startCheckout(input: CheckoutInput): Promise<string> {
 }
 
 /** Opens Stripe's billing page, where people change plan, update their card, see invoices or cancel. */
-export async function startPortal(customerId: string, site: string): Promise<string> {
-  const session = await stripe().billingPortal.sessions.create({ customer: customerId, return_url: `${site}/plan?plan=back` });
+export async function startPortal(customerId: string, site: string, inApp = false): Promise<string> {
+  const session = await stripe().billingPortal.sessions.create({ customer: customerId, return_url: returnUrl(site, "back", inApp) });
   return session.url;
 }
 

@@ -5,6 +5,7 @@ import { CompanionMark } from "@/components/icons";
 import { SignInForm } from "@/components/SignInForm";
 import { PageMotion } from "@/components/PageMotion";
 import { featuresOn } from "@/lib/readinessServer";
+import { forNativeApp } from "@/lib/nativeAppServer";
 import type { Provider } from "@/lib/signInOptions";
 
 type Props = { searchParams: Promise<{ error?: string; reason?: string; email?: string }> };
@@ -52,14 +53,16 @@ async function Form({ searchParams }: Props) {
   const { error, reason, email } = await searchParams;
   await connection();
   const on = await featuresOn();
-  const providers: Provider[] = [...(on.includes("signInApple") ? (["apple"] as const) : []), ...(on.includes("signInGoogle") ? (["google"] as const) : [])];
+  // The iPhone app: Google refuses to sign in inside an app's web view, and passkeys need the app tied to the site first (docs/ios-app.md).
+  const app = await forNativeApp();
+  const providers: Provider[] = [...(on.includes("signInApple") ? (["apple"] as const) : []), ...(on.includes("signInGoogle") && !app ? (["google"] as const) : [])];
   return (
     <SignInForm
       linkError={error === "link"}
       idle={reason === "idle"}
       problem={problemText(error, on.includes("askForAccess"))}
       providers={providers}
-      passkeys={on.includes("passkeys")}
+      passkeys={on.includes("passkeys") && !app}
       join={{ ask: on.includes("askForAccess"), code: on.includes("inviteCodes") }}
       initialEmail={typeof email === "string" ? email.trim().slice(0, 254) : ""}
       noAccount={error === "no-account"}

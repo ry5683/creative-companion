@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, jsonRequest } from "./client";
+import { isNativeApp, openInSafariSheet } from "./nativeApp";
 import type { BillingInterval, MyPlan, PlanId } from "./plans";
 
 /**
@@ -97,13 +98,34 @@ export function usePlan(enabled = true): MyPlan | null {
 /** Goes to Stripe's checkout for a plan (or its billing page, for someone already paying). */
 export async function goToCheckout(plan: Exclude<PlanId, "free">, interval: BillingInterval): Promise<void> {
   const { url } = await api<{ url: string }>("/api/billing/checkout", jsonRequest("POST", { plan, interval }));
-  window.location.assign(url);
+  await openStripe(url);
 }
 
 /** Goes to Stripe's billing page: change plan, card, invoices, cancel. */
 export async function goToBilling(): Promise<void> {
   const { url } = await api<{ url: string }>("/api/billing/portal", { method: "POST" });
-  window.location.assign(url);
+  await openStripe(url);
+}
+
+/**
+ * In a browser, Stripe's page replaces this one and sends the person back
+ * to /plan. In the iPhone app it opens in a Safari sheet over the app (paying
+ * on the web, which US App Store rules allow, docs/ios-app.md); when the
+ * sheet closes, the plan page reads the plan from Stripe as if they'd come back.
+ */
+async function openStripe(url: string): Promise<void> {
+  if (!isNativeApp()) {
+    window.location.assign(url);
+    return;
+  }
+  const paidBefore = (await loadPlan().catch(() => null))?.source === "paid";
+  await openInSafariSheet(url, () => {
+    void syncPlan()
+      .catch(() => null)
+      // A fresh load, so the plan page reads ?plan= as if Stripe had sent them back (PlanSection reads it on mount).
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      .then((now) => window.location.assign(`/plan?plan=${now?.source === "paid" && !paidBefore ? "welcome" : "back"}`));
+  });
 }
 
 /** Whole days until a date, at least 0. */

@@ -1,0 +1,33 @@
+# Builds the iPhone app on Codemagic's Macs and sends it to TestFlight
+# (docs/ios-app.md). Start it by hand in Codemagic: "Start new build".
+workflows:
+  ios-testflight:
+    name: iPhone app to TestFlight
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    integrations:
+      # The App Store Connect API key added in Codemagic (Team settings > Integrations), under this name.
+      app_store_connect: Creative Companion
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: app.creativecompanion.ios
+      node: 24
+      xcode: latest
+    scripts:
+      - name: Install
+        script: npm ci
+      - name: Copy the app's settings and plugins into the Xcode project
+        script: npx cap sync ios
+      - name: Use the App Store signing profile
+        script: xcode-project use-profiles
+      - name: Number this build (Codemagic counts up by itself)
+        script: sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $PROJECT_BUILD_NUMBER;/" ios/App/App.xcodeproj/project.pbxproj
+      - name: Build
+        script: xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

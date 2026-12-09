@@ -5,6 +5,7 @@
  * together with text, and Instagram, Facebook and TikTok ignore shared text
  * anyway. The photographer picks the app, pastes, and posts.
  */
+import { isNativeApp, shareFilesNatively } from "./nativeApp";
 import { cropBox, CENTER } from "./postFrame";
 import { PLATFORM_RULES, type Platform } from "./platforms";
 import { UPLOAD_LINKS } from "./social/accounts";
@@ -65,6 +66,10 @@ export function handOffPost({
   text: string;
 }): { copied: Promise<boolean>; done: Promise<HandOff> } {
   const copied = text.trim() ? copyNow(text) : Promise.resolve(true);
+  // The iPhone app: the phone's own share sheet, which a web view can't open with files.
+  if (isNativeApp() && target !== "google" && files.length > 0) {
+    return { copied, done: shareFilesNatively(files) };
+  }
   // Google Business Profile updates are posted on Google's own page, never from a shared photo.
   const sheet = target !== "google" && files.length > 0 && isTouchDevice() && typeof navigator.canShare === "function" && navigator.canShare({ files });
   if (sheet) {
@@ -86,6 +91,11 @@ export function handOffPost({
 
 /** Saves files as downloads, one at a time: browsers drop downloads started all at once. */
 export async function downloadFiles(files: File[]): Promise<void> {
+  // A web view can't download; in the iPhone app the share sheet has Save Images and Save to Files.
+  if (isNativeApp()) {
+    await shareFilesNatively(files);
+    return;
+  }
   for (const [index, file] of files.entries()) {
     if (index > 0) await new Promise((resolve) => setTimeout(resolve, 400));
     const url = URL.createObjectURL(file);
