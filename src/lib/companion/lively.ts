@@ -40,7 +40,7 @@
  * movement, run every animation frame), and drawing.
  */
 
-import { IDEA_K, PAIR_D, micGlyph } from "../mark";
+import { IDEA_K, PAIR_D, wavesGlyph } from "../mark";
 import { clamp as cl, lerp, markDefs, type CompanionState } from "./face";
 import { companionHasLashes } from "../look";
 import { browsSvg, eyesSvg, lookFor } from "./eyes";
@@ -209,8 +209,6 @@ export class LivelyEngine {
   private pinAt: [number, number] | null = null;
   /** The box's top-left corner on screen, as home() last measured it. */
   private nestAt: [number, number] | null = null;
-  /** The box isn't a microphone (data-no-mic, the landing page's dock): no mic on your square there. */
-  private nestNoMic = false;
   /**
    * Pinned and alone, your square is drawn inside its box (this SVG lives in
    * the nest) instead of on the overlay, so the browser moves the two as one.
@@ -943,7 +941,6 @@ export class LivelyEngine {
     }
     const r = n.getBoundingClientRect();
     this.nestAt = [r.left, r.top];
-    this.nestNoMic = n.hasAttribute("data-no-mic");
     const hs = (0.52 * r.width) / S;
     const ncx = r.left + r.width / 2;
     const ncy = r.top + r.height / 2;
@@ -1847,7 +1844,8 @@ export class LivelyEngine {
       if (L.st === "listen") {
         bx += (-ox / q) * 2.2 * k;
         by += (-oy / q) * 2.2 * k;
-        idea = 0.5 + 0.35 * (0.5 + 0.5 * Math.sin(t * 6));
+        // Steady: the waves in your square show the listening.
+        idea = 0.6;
       } else if (L.st === "think") {
         idea = 0.42;
         think = true;
@@ -2042,12 +2040,26 @@ export class LivelyEngine {
     // Away listening somewhere else (visit.ts draws it there): not drawn here at all.
     const away = youAway();
     const nest = L.pinned && !L.merged && !over && L.nestAt && !away ? L.nestAt : null;
-    const ysq = nest || away ? "" : `<rect ${YR} fill="url(#lvY)"/><rect ${YR} fill="url(#lvH)"/>`;
+    // Listening (the bar's mic is on): your square glows softly and shows sound waves inside.
+    // Your square is the microphone, so nothing is drawn on it otherwise.
+    const hearing = !away && document.documentElement.hasAttribute("data-cc-listening");
+    const level = hearing ? Number(document.querySelector<HTMLElement>(".cc-voice-mark")?.style.getPropertyValue("--cc-level")) || 0 : 0;
+    const glowDef = (gid: string) => `<filter id="${gid}" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="${f(Sy * 0.14)}"/></filter>`;
+    const glowRect = (x: number, y: number, gid: string) =>
+      `<rect x="${f(x)}" y="${f(y)}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}" fill="var(--you)" opacity=".6" filter="url(#${gid})"/>`;
+    const ysq = nest || away ? "" : (hearing ? glowRect(YX, YY, "lvG") : "") + `<rect ${YR} fill="url(#lvY)"/><rect ${YR} fill="url(#lvH)"/>`;
     if (nest) {
-      const NR = `x="${f(YX - nest[0])}" y="${f(YY - nest[1])}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}"`;
-      // Still in its box: a small mic on it says it's the button to talk (gone again the moment it moves).
-      const mic = L.nestNoMic ? "" : micGlyph(YX - nest[0] + Sy / 2, YY - nest[1] + Sy / 2, Sy * 0.46);
-      L.inNest(`<defs>${markDefs("lvn")}</defs><rect ${NR} fill="url(#lvnY)"/><rect ${NR} fill="url(#lvnH)"/>${mic}`);
+      const nx = YX - nest[0];
+      const ny = YY - nest[1];
+      const NR = `x="${f(nx)}" y="${f(ny)}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}"`;
+      // Alone in its box while it listens: the glow, a thin ring in your color, and the waves.
+      const listen = hearing
+        ? `<rect x="${f(nx - 3)}" y="${f(ny - 3)}" width="${f(Sy + 6)}" height="${f(Sy + 6)}" rx="${f(Ry + 3)}" fill="none" stroke="var(--you)" stroke-width="2" opacity=".85"/>` +
+          wavesGlyph(nx + Sy / 2, ny + Sy / 2, Sy * 0.42, t, level)
+        : "";
+      L.inNest(
+        `<defs>${markDefs("lvn")}${hearing ? glowDef("lvnG") : ""}</defs>${hearing ? glowRect(nx, ny, "lvnG") : ""}<rect ${NR} fill="url(#lvnY)"/><rect ${NR} fill="url(#lvnH)"/>${listen}`,
+      );
     } else L.inNest("");
     // A geometric shape: his whole body morphs (the rounded square becomes a path).
     const lib = P.shapes;
@@ -2059,7 +2071,7 @@ export class LivelyEngine {
     let s: string;
     if (over) {
       s =
-        `<defs>${markDefs("lv")}<mask id="lvm" maskUnits="userSpaceOnUse" x="0" y="0" width="${innerWidth}" height="${innerHeight}"><rect width="${innerWidth}" height="${innerHeight}" fill="#fff"/>` +
+        `<defs>${markDefs("lv")}${hearing ? glowDef("lvG") : ""}<mask id="lvm" maskUnits="userSpaceOnUse" x="0" y="0" width="${innerWidth}" height="${innerHeight}"><rect width="${innerWidth}" height="${innerHeight}" fill="#fff"/>` +
         `<rect x="${f(ix - G)}" y="${f(iy - G)}" width="${f(iw + 2 * G)}" height="${f(ih + 2 * G)}" rx="${f(Math.min(R, Ry))}" fill="#000"/></mask></defs><g mask="url(#lvm)">${ysq}${csq}</g>`;
       if (idea > 0.02) {
         const a = iw * idea * IDEA_K;
@@ -2074,7 +2086,24 @@ export class LivelyEngine {
         const g = (1 - ring) * 10 * k;
         s += `<rect x="${f(ix - g)}" y="${f(iy - g)}" width="${f(iw + 2 * g)}" height="${f(ih + 2 * g)}" rx="${f(7 * k)}" fill="none" stroke="var(--ink)" stroke-width="1.4" opacity="${f(ring)}"/>`;
       }
-    } else s = `<defs>${markDefs("lv")}</defs>${ysq}${csq}`;
+    } else s = `<defs>${markDefs("lv")}${hearing ? glowDef("lvG") : ""}</defs>${ysq}${csq}`;
+    // The waves on your square when it's out here (joined with him, or on its way): on the part he doesn't cover.
+    if (hearing && !nest) {
+      const ycx = YX + Sy / 2;
+      const ycy = YY + Sy / 2;
+      let wx = ycx;
+      let wy = ycy;
+      let ws = Sy * 0.42;
+      if (over) {
+        const dx = ycx - (cx + cw / 2);
+        const dy = ycy - (cy + ch / 2);
+        const d = Math.hypot(dx, dy) || 1;
+        wx += (dx / d) * Sy * 0.2;
+        wy += (dy / d) * Sy * 0.2;
+        ws = Sy * 0.3;
+      }
+      s += wavesGlyph(wx, wy, ws, t, level);
+    }
 
     // Glow, dim and shapes.
     {

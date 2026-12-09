@@ -111,6 +111,10 @@ export interface FaceInput {
   expression?: ExpressionMood;
   /** Short mood value (-1 to 1) for half-closed sad eyes / glow. */
   mood?: number;
+  /** He's reading a line out loud: only he bobs, your square stays still. */
+  talk?: boolean;
+  /** Your square is away listening somewhere else (visit.ts): he's drawn alone. */
+  youAway?: boolean;
 }
 
 export interface FaceFrame {
@@ -147,7 +151,8 @@ export function faceFrame(input: FaceInput): FaceFrame {
       cx -= 2;
       cy += 2;
     }
-    idea = 0.5 + 0.35 * (0.5 + 0.5 * Math.sin(t * 6));
+    // Steady: the waves in your square show the listening, so nothing else pulses.
+    idea = 0.6;
   } else if (st === "think") {
     idea = 0.42;
   } else if (st === "flag") {
@@ -234,6 +239,12 @@ export function faceFrame(input: FaceInput): FaceFrame {
     ended = e > 2.1;
   }
 
+  // Talking out loud: a small quick bob, his square only.
+  if (input.talk && alive) {
+    cy -= 2.2 * (0.5 + 0.5 * Math.sin(t * 13));
+    tiltDeg += 2 * Math.sin(t * 6.5);
+  }
+
   const resolvedExpr = resolveExpression(st, input.expression, input.feelings, input.mood);
   if (alive && tiltDeg === 0) {
     if (resolvedExpr === "confused") tiltDeg = -6;
@@ -258,12 +269,13 @@ export function faceFrame(input: FaceInput): FaceFrame {
     tiltDeg || rollScaleX !== 1
       ? ` transform="translate(${f(mx)} ${f(my)}) rotate(${f(tiltDeg)}) scale(${rollScaleX.toFixed(3)} 1) translate(${f(-mx)} ${f(-my)})"`
       : "";
+  const away = !!input.youAway;
   const squares =
-    `<rect x="${yx}" y="${yy + 3}" width="${S}" height="${S}" rx="${R}" fill="#000" opacity=".16"/><rect ${YR} fill="url(#${id}Y)"/><rect ${YR} fill="url(#${id}H)"/>` +
+    (away ? "" : `<rect x="${yx}" y="${yy + 3}" width="${S}" height="${S}" rx="${R}" fill="#000" opacity=".16"/><rect ${YR} fill="url(#${id}Y)"/><rect ${YR} fill="url(#${id}H)"/>`) +
     `<g${tiltTf}><rect x="${f(ax)}" y="${f(ay + 3)}" width="${f(w)}" height="${f(h)}" rx="${R}" fill="#000" opacity=".2"/><rect ${CR} fill="url(#${id}C)"/><rect ${CR} fill="url(#${id}H)"/></g>`;
 
   let s: string;
-  if (iw > 1 && ih > 1) {
+  if (iw > 1 && ih > 1 && !away) {
     s =
       `<defs>${markDefs(id)}<mask id="${id}m" maskUnits="userSpaceOnUse" x="-30" y="-60" width="160" height="190"><rect x="-30" y="-60" width="160" height="190" fill="#fff"/>` +
       `<rect x="${f(ix - G)}" y="${f(iy - G)}" width="${f(iw + 2 * G)}" height="${f(ih + 2 * G)}" rx="${R}" fill="#000"/></mask></defs><g mask="url(#${id}m)">${squares}</g>`;

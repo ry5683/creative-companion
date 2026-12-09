@@ -99,7 +99,7 @@ export function VoiceNote({
         </p>
       )}
 
-      {/* The mic pad: your square lands here to listen. The words beside it say what's happening. */}
+      {/* The pad: your square lands here to listen, with sound waves inside. The words beside it say what's happening. */}
       {(shown === "idle" || on) && (
         <div className="cc-say-row mt-3" data-on={on ? "" : undefined}>
           {/* Tapping the pad works too (the Say it button is the one for keyboards and screen readers). */}
@@ -111,7 +111,13 @@ export function VoiceNote({
             aria-hidden
             onClick={stage === "idle" && !disabled ? speak.begin : undefined}
           >
-            <MicIcon className="cc-say-pad-mic" />
+            {/* Your square is the mic: the pad shows the waves when it becomes your square (Less motion). */}
+            <span className="cc-say-pad-waves">
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
           </span>
           <div key={stage} className="cc-rise min-w-[9rem] flex-1">
             {stage === "idle" && (
@@ -133,7 +139,6 @@ export function VoiceNote({
             {stage === "listening" && (
               <>
                 <p className="flex items-center gap-2 text-sm font-medium text-stone-900" role="status">
-                  <span className="cc-rec-dot" aria-hidden />
                   Listening… {formatClock(speak.seconds)}
                   <span className="sr-only"> of {formatClock(MAX_RECORDING_SECONDS)}</span>
                 </p>

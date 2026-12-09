@@ -39,22 +39,28 @@ function markSeen() {
  * splits off into the app from where it is (Lively).
  * The first time, it asks what to call you.
  *
- * Not shown with reduced motion.
+ * With less motion it's a still version: the mark, already together with
+ * the idea in its overlap, and "Hi, <name>." fade in, stay a moment and fade
+ * away. Nothing orbits, hops or flies.
  */
 export function Welcome() {
   const [show, setShow] = useState(false);
   useEffect(() => {
-    if (seenThisVisit() || prefersReducedMotion()) return;
+    if (seenThisVisit()) return;
     markSeen();
     // Shown from the browser only, after the first paint, so the server render never includes it.
     const frame = requestAnimationFrame(() => setShow(true));
     return () => cancelAnimationFrame(frame);
   }, []);
   // On the body: the top bar's blur would otherwise hold a fixed screen inside it.
-  return show ? createPortal(<WelcomeScreen onDone={() => setShow(false)} />, document.body) : null;
+  return show ? createPortal(<WelcomeScreen still={prefersReducedMotion()} onDone={() => setShow(false)} />, document.body) : null;
 }
 
-function WelcomeScreen({ onDone }: { onDone: () => void }) {
+/** Still welcome: the moment the mark is drawn at (together, idea in, eyes open), and how long it stays. */
+const STILL_AT = 4.4;
+const STILL_STAY_MS = 2600;
+
+function WelcomeScreen({ onDone, still }: { onDone: () => void; still: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const art = useRef<SVGSVGElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -104,7 +110,7 @@ function WelcomeScreen({ onDone }: { onDone: () => void }) {
 
     const now = () => performance.now() / 1000;
     let last = now();
-    let e = 0;
+    let e = still ? STILL_AT : 0;
     let exitAt: number | null = null;
     let leavingSince: number | null = null;
     let flown = false;
@@ -121,6 +127,12 @@ function WelcomeScreen({ onDone }: { onDone: () => void }) {
 
     const flyHome = () => {
       flown = true;
+      if (still) {
+        // Less motion: nothing flies; the welcome fades away and the mark is already in the bar.
+        setGone(true);
+        timers.push(setTimeout(onDone, 400));
+        return;
+      }
       if (shownMode() === "lively") {
         // Lively: the pair carries on from right here, flying off into the app.
         announceWelcome({ phase: "handoff", rect: svg.getBoundingClientRect() });
@@ -146,13 +158,13 @@ function WelcomeScreen({ onDone }: { onDone: () => void }) {
       const dt = Math.min(0.05, t - last);
       last = t;
       // Leaving early runs the rest of the coming-together quickly, so it always lands whole.
-      e += dt * (exitAt != null && e < INTRO_SETTLED_AT ? 5 : 1);
+      if (!still) e += dt * (exitAt != null && e < INTRO_SETTLED_AT ? 5 : 1);
       if (e > INTRO_TEXT_AT) setText(true);
-      if (e > INTRO_END_AT && exitAt == null && !askingRef.current) exit();
+      if (!still && e > INTRO_END_AT && exitAt == null && !askingRef.current) exit();
       if (exitAt != null && e >= INTRO_SETTLED_AT && leavingSince == null) leavingSince = t;
       if (leavingSince != null && !flown && (shownMode() !== "lively" || t - leavingSince > 0.28)) flyHome();
 
-      const fr = introFrame(e, leavingSince == null ? null : t - leavingSince);
+      const fr = introFrame(e, leavingSince == null || still ? null : t - leavingSince);
       const size = { width: f(fr.size), height: f(fr.size), rx: f(fr.radius) };
       set(parts.all, { opacity: f(fr.opacity) });
       set(parts.ys, { x: f(fr.you.x), y: f(fr.you.y + 3), ...size });
@@ -183,7 +195,7 @@ function WelcomeScreen({ onDone }: { onDone: () => void }) {
           set(n, { cx: f(eyes.x + s * 7.5 - 1), cy: f(eyes.y + 1), ry: f(4 * eyes.openness) });
         });
       }
-      if (!flown || leavingSince == null || t - leavingSince < 1) raf = requestAnimationFrame(tick);
+      if (still ? !flown : !flown || leavingSince == null || t - leavingSince < 1) raf = requestAnimationFrame(tick);
     };
     announceWelcome({ phase: "start" });
     raf = requestAnimationFrame(tick);
@@ -194,14 +206,15 @@ function WelcomeScreen({ onDone }: { onDone: () => void }) {
     };
     el.addEventListener("pointerdown", skip);
     window.addEventListener("keydown", skip);
-    if (askingRef.current) timers.push(setTimeout(() => input.current?.focus(), 2700));
+    if (askingRef.current) timers.push(setTimeout(() => input.current?.focus(), still ? 300 : 2700));
+    else if (still) timers.push(setTimeout(exit, STILL_STAY_MS));
     return () => {
       cancelAnimationFrame(raf);
       timers.forEach(clearTimeout);
       el.removeEventListener("pointerdown", skip);
       window.removeEventListener("keydown", skip);
     };
-  }, [onDone]);
+  }, [onDone, still]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -230,6 +243,7 @@ function WelcomeScreen({ onDone }: { onDone: () => void }) {
       data-leaving={leaving ? "" : undefined}
       data-gone={gone ? "" : undefined}
       data-handed={handed ? "" : undefined}
+      data-still={still ? "" : undefined}
     >
       <div className="cc-hello-in">
         <svg ref={art} viewBox="0 0 100 100" aria-hidden className="cc-hello-art">

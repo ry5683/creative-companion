@@ -19,7 +19,7 @@
  * border just takes your color, and your square simply leaves and returns.
  */
 
-import { AWAY_ATTR } from "./visit";
+import { AWAY_ATTR, visitOut } from "./visit";
 
 /** The pop in or out, and the wash from the fingertip to the edges, in ms. */
 const POP_MS = 200;
@@ -125,6 +125,8 @@ export function leaveBar(calm: boolean): void {
 
 /** Your square pops back into the bar. */
 export function backToBar(calm: boolean): void {
+  // Your square flew off to a "Say it" spot meanwhile: it comes home from there, not from the box.
+  if (visitOut()) return;
   document.documentElement.removeAttribute(AWAY_ATTR);
   const home = barSquare();
   if (!home || calm) return;

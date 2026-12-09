@@ -96,19 +96,26 @@ export function markSvg({ you, companion, idea, ground, scale = 1, groundGradien
 }
 
 /**
- * A small microphone drawn on your square while it sits still in its box, so
- * people can tell the square is the button to talk. (cx, cy) is its center
- * and size its height, in the drawing's own units. Never shown mid-animation.
+ * Sound waves inside your square while it listens: four short bars that rise
+ * and fall. Your square is the microphone, so there's no mic drawn on it;
+ * the waves are how it shows it's listening. (cx, cy) is their center and
+ * size their tallest height, in the drawing's own units. `t` is the clock in
+ * seconds, `level` how loud you are (0 to 1, lifts them a little), and
+ * `settle` (0 to 1) lays them down to short dots once you've stopped.
  */
-export function micGlyph(cx: number, cy: number, size: number): string {
-  const k = size / 24;
-  const at = (n: number) => n.toFixed(2);
-  return (
-    `<g class="cc-mic-glyph" transform="translate(${at(cx - size / 2)} ${at(cy - size / 2)}) scale(${k.toFixed(4)})" ` +
-    `fill="none" stroke="var(--on-you, #191816)" stroke-opacity="0.78" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">` +
-    `<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></g>`
-  );
+export function wavesGlyph(cx: number, cy: number, size: number, t: number, level = 0, settle = 0): string {
+  const w = size * 0.16;
+  const gap = size * 0.1;
+  const x0 = cx - (4 * w + 3 * gap) / 2;
+  let out = "";
+  for (let i = 0; i < 4; i += 1) {
+    const swing = 0.5 + 0.5 * Math.sin(t * 7 + i * 1.9);
+    const tall = (0.3 + 0.7 * swing) * (0.85 + 0.15 * Math.min(1, level));
+    const h = Math.max(w, size * (tall * (1 - settle) + 0.25 * settle));
+    out += `<rect x="${(x0 + i * (w + gap)).toFixed(2)}" y="${(cy - h / 2).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${(w / 2).toFixed(2)}"/>`;
+  }
+  return `<g class="cc-waves" fill="var(--on-you, #191816)" fill-opacity="0.82">${out}</g>`;
 }
 
-/** Where the microphone sits on your square in the full mark: the part of it his square doesn't cover. */
-export const MIC_ON_MARK = { x: 26.5, y: 74.5, size: 25 } as const;
+/** The part of your square his square doesn't cover, in the full mark: where the waves go. */
+export const YOU_FREE_SPOT = { x: 26.5, y: 74.5, size: 25 } as const;

@@ -8,22 +8,28 @@
  * edge swelling with your voice), thinks while the words are written down,
  * then flies back home into the bar.
  *
- * What flies is what sits in the bar: your square alone in Lively (he keeps
- * flying about on his own and perks up to listen), the whole mark in Calm
- * and Quiet. The bar's own copy is hidden while it's away (data-you-away on
- * <html>), so there is only ever one of it on screen.
+ * Only your square flies, in every mode: it's the microphone. It glows
+ * softly and shows sound waves inside while it listens, the same as in the
+ * bar. In Calm and Quiet he stays behind in the bar on his own (BarCompanion
+ * draws him without your square while it's away); in Lively he keeps flying
+ * about. While it's away (data-you-away on <html>) the bar has no square,
+ * so there is only ever one microphone on screen.
  *
  * With Less motion, or with no voice bar on the page, nothing flies: the
- * spot shows its own still mic (see VoiceNote).
+ * spot itself becomes your square with the waves (see VoiceNote).
  */
 
-import { faceFrame, eyeColorFor, type CompanionState } from "./face";
-import { companionHold, prefersReducedMotion, shownMode } from "./store";
-import { markDefs } from "./face";
-import { micGlyph } from "@/lib/mark";
+import { markDefs, type CompanionState } from "./face";
+import { companionHold, prefersReducedMotion } from "./store";
+import { wavesGlyph } from "@/lib/mark";
 
 /** On <html> while your square is away from the bar. */
 export const AWAY_ATTR = "data-you-away";
+
+/** A "Say it" visit is out (your square flew to a spot): a text box letting go mustn't call it home. */
+export function visitOut(): boolean {
+  return current !== null && !current.stay;
+}
 
 /** Your square is out of the bar, listening somewhere else. */
 export function youAway(): boolean {
@@ -31,6 +37,8 @@ export function youAway(): boolean {
 }
 
 export interface Visit {
+  /** Nothing flew (Less motion, no bar): the spot itself listens. */
+  stay?: boolean;
   /** How loud you are right now, 0 to 1 (its edge swells with it). */
   setLevel(level: number): void;
   /** Listening (false) or thinking while the words are written down (true). */
@@ -59,6 +67,7 @@ function stayVisit(): Visit {
   let done = false;
   companionHold(HOLD, "listen");
   return {
+    stay: true,
     setLevel: () => undefined,
     think: (on) => !done && companionHold(HOLD, on ? "think" : "listen"),
     listen: () => undefined,
@@ -89,20 +98,14 @@ export function visitSpot(spot: HTMLElement): Visit {
     return visit;
   }
 
-  const mode = shownMode();
-  const lively = mode === "lively";
   const id = `ccv${Math.random().toString(36).slice(2, 8)}`;
 
   // The flyer: a fixed layer above everything (dialogs included), never in the way of a tap.
   const flyer = document.createElement("div");
   flyer.className = "cc-you-visit";
   flyer.setAttribute("aria-hidden", "true");
-  flyer.innerHTML =
-    `<span class="cc-you-visit-ring"></span><span class="cc-you-visit-ring cc-you-visit-ring-comp"></span>` +
-    `<svg viewBox="0 0 100 100" class="cc-you-visit-mark"></svg>`;
+  flyer.innerHTML = `<svg viewBox="0 0 100 100" class="cc-you-visit-mark"></svg>`;
   const art = flyer.querySelector("svg") as SVGSVGElement;
-  // His eyes switch to whichever color reads on his square (as in the bar).
-  const eyeColor = eyeColorFor(getComputedStyle(document.documentElement).getPropertyValue("--comp"));
   const square = `<defs>${markDefs(id)}</defs><rect x="10" y="10" width="80" height="80" rx="22" fill="url(#${id}Y)"/><rect x="10" y="10" width="80" height="80" rx="22" fill="url(#${id}H)"/>`;
 
   const homeSize = () => {
@@ -115,7 +118,8 @@ export function visitSpot(spot: HTMLElement): Visit {
   document.documentElement.setAttribute(AWAY_ATTR, "");
 
   let state: CompanionState = "listen";
-  let stateAt = performance.now() / 1000;
+  /** Eases from 0 to 1 when the words are being written down: the waves lie down. */
+  let settle = 0;
   let level = 0;
   let shown = 0;
   let phase: "out" | "there" | "back" = "out";
@@ -134,13 +138,9 @@ export function visitSpot(spot: HTMLElement): Visit {
   companionHold(HOLD, "listen");
 
   const draw = (t: number) => {
-    let svg: string;
-    if (lively) {
-      // Your square alone; the mic on it says what it's doing here.
-      svg = square + micGlyph(50, 50, 40);
-    } else {
-      svg = faceFrame({ t, state, e: t - stateAt, alive: mode !== "quiet", gaze: { x: -0.5, y: -0.6 }, eyeColor, id }).svg;
-    }
+    // Your square alone, with the waves inside once it has landed (flat while the words are written down).
+    settle += ((state === "think" ? 1 : 0) - settle) * 0.15;
+    const svg = phase === "there" ? square + wavesGlyph(50, 50, 44, t, shown, settle) : square;
     if (svg !== drawn) {
       drawn = svg;
       art.innerHTML = svg;
@@ -152,9 +152,13 @@ export function visitSpot(spot: HTMLElement): Visit {
     finished = true;
     cancelAnimationFrame(frame);
     flyer.remove();
-    document.documentElement.removeAttribute(AWAY_ATTR);
-    companionHold(HOLD, null);
-    if (current === visit) current = null;
+    // A newer visit may already be out (it replaced this one mid-flight): leave its marks alone.
+    if (current === visit || current === null) {
+      current = null;
+      // A text box you're typing in still holds your square (FieldMic): it stays away from the bar.
+      if (!document.querySelector('[data-cc-box]:not([data-cc-box="leaving"])')) document.documentElement.removeAttribute(AWAY_ATTR);
+      companionHold(HOLD, null);
+    }
   };
 
   const tick = () => {
@@ -181,9 +185,9 @@ export function visitSpot(spot: HTMLElement): Visit {
       x = to.x;
       y = to.y;
       const since = now - phaseAt;
-      // Landing squash, then a slow breath while it listens.
+      // A landing squash, then it holds still: the waves inside show it's listening.
       if (since < LAND_MS) squash = Math.sin((since / LAND_MS) * Math.PI) * 0.14;
-      scale = big * (1 + (state === "listen" ? 0.04 * Math.sin(t * 2.6) : state === "rest" ? 0.02 * Math.sin(t * 1.6) : 0));
+      scale = big;
     } else {
       const out = phase === "out";
       const p = Math.min(1, (now - phaseAt) / (out ? OUT_MS : BACK_MS));
@@ -229,7 +233,6 @@ export function visitSpot(spot: HTMLElement): Visit {
     think: (on) => {
       if (finished) return;
       state = on ? "think" : "listen";
-      stateAt = performance.now() / 1000;
       if (on) level = 0;
       companionHold(HOLD, state === "think" ? "think" : "listen");
     },

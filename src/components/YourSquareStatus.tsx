@@ -11,14 +11,16 @@ import { toReviewLabel, useWaitingState } from "./NavTabs";
  * why). Drawn inside the voice bar's mark button, over your square, and
  * never moves it:
  *
- * - Something new waiting for your yes: it glows softly in your color, with
- *   the count on its corner, until you've been to Home (where that list is).
+ * - Something new waiting for your yes: the count pops onto its corner once
+ *   and stays until you've been to Home (where that list is). No glow: a
+ *   soft breathing glow means "tap me to talk" (lib/companion/micHint.ts),
+ *   only on your first few visits.
  * - Photos being added: it fills from the bottom in your color.
  * - Photos all in, or a change saved: a small check pops on its corner.
  * - Offline: it dims until you're back.
  *
- * Every color is your square's own (var(--you)). With Less motion the glow
- * holds still and the check just appears.
+ * Every color is your square's own (var(--you)). With Less motion the count
+ * and the check fade in instead of popping.
  */
 
 /** How many waiting shoots you've already seen on Home. */
@@ -118,7 +120,7 @@ export function YourSquareLight() {
   const { adding, online, fresh, waiting, check } = useSquareView();
   const filled = adding ? Math.max(0.06, adding.done / adding.total) : 0;
   return (
-    <span className="cc-you-status" data-glow={fresh && online ? "" : undefined} data-offline={online ? undefined : ""} aria-hidden>
+    <span className="cc-you-status" data-offline={online ? undefined : ""} aria-hidden>
       {adding && (
         <span className="cc-you-fill-box">
           <span className="cc-you-fill" style={{ transform: `scaleY(${filled})` }} />

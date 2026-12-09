@@ -212,7 +212,7 @@ export function LandingCompanion() {
     <section aria-label="Your guide" className="cc-lp-dock">
       <div data-voice-dock="" className="cc-lp-dock-in">
         <CompanionSay />
-        <BarCompanion className="cc-lp-nest" noMic />
+        <BarCompanion className="cc-lp-nest" />
         <span className="cc-lp-dock-words">
           <b>Your guide</b>
           <span>{shown === "lively" ? "I'll point things out as you scroll." : "I'll tell you about each part as you scroll."}</span>
