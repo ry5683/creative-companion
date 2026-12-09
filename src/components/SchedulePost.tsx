@@ -172,7 +172,7 @@ export function SchedulePost({
     <div data-guide="schedule-post" className="cc-rise grid gap-3 rounded-[14px] border border-[var(--line)] p-3">
       <p className="m-0 flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
         <CalendarIcon /> {title}
-        <Link href="/calendar" className="ml-auto fs-13 font-medium text-[var(--ink-muted)] underline-offset-2 hover:underline">
+        <Link href="/shoots#planned" className="ml-auto fs-13 font-medium text-[var(--ink-muted)] underline-offset-2 hover:underline">
           Calendar
         </Link>
       </p>
@@ -293,7 +293,7 @@ export function SchedulePost({
           {done && (
             <p role="status" className="m-0 fs-13 text-emerald-800">
               {done}{" "}
-              <Link href="/calendar" className="underline">
+              <Link href="/shoots#planned" className="underline">
                 See the calendar
               </Link>
             </p>

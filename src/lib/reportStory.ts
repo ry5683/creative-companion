@@ -211,7 +211,7 @@ export function tellMonth(report: MonthlyReport, results: ResultsMonth | null): 
   // Results need posting through the app, which waits for direct posting (social/directPosting.ts).
   if (report.creatorId === "studio" && DIRECT_POSTING) {
     if (!results || results.published === 0) {
-      next.push({ text: "Post through the app (“Post it for me” under an approved post), so I can see how each post does and tell you what works.", href: "/calendar", link: "Open the Calendar" });
+      next.push({ text: "Post through the app (“Post it for me” under an approved post), so I can see how each post does and tell you what works.", href: "/shoots#planned", link: "Open your planned posts" });
     } else if (results.basedOn < MIN_POSTS) {
       next.push({ text: `Keep posting. After about ${MIN_POSTS} posts with results I can tell you what works best for you (${plural(results.basedOn, "post", "posts")} so far).` });
     }

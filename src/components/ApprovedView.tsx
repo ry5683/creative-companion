@@ -143,8 +143,8 @@ function ApprovedDetail({ post, onBack }: { post: ApprovedPost; onBack: () => vo
   );
 }
 
-/** Every post you've approved: filters and search, grouped by when, each one opens. */
-export function ApprovedView() {
+/** Every post you've approved: filters and search, grouped by when, each one opens. `embedded`: inside Shoots, under its own title. */
+export function ApprovedView({ embedded = false }: { embedded?: boolean }) {
   const posts = useApproved();
   const [filter, setFilter] = useState<ApprovedKind | "all">("all");
   /** By date (Today, This week, Earlier) or by shoot (your groups, then each shoot, then its posts). */
@@ -239,10 +239,12 @@ export function ApprovedView() {
   const empty = (text: string) => <div className="cc-aempty">{text}</div>;
   return (
     <div className="grid gap-4">
-      <div>
-        <h1 className="cc-h mb-1.5">Approved</h1>
-        <p className="cc-sub">Everything you&apos;ve said yes to. Open one to see it again or copy the words.</p>
-      </div>
+      {!embedded && (
+        <div>
+          <h1 className="cc-h mb-1.5">Approved</h1>
+          <p className="cc-sub">Everything you&apos;ve said yes to. Open one to see it again or copy the words.</p>
+        </div>
+      )}
       {posts === "error" ? (
         empty("Couldn't load your approved posts. Try again in a moment.")
       ) : posts === null ? (

@@ -10,19 +10,23 @@ import { ViewTransition, startTransition, useEffect, useRef, useState, type Form
 import { api, jsonRequest } from "@/lib/client";
 import type { Creator, DraftState, ProjectSummary } from "@/lib/types";
 import type { ShootGroups } from "@/lib/shootGroups";
-import { PhotoStackIcon, PlusIcon } from "./icons";
+import { DeleteIcon, FolderIcon, PhotoStackIcon, PlusIcon } from "./icons";
+import { Menu, type MenuItem } from "./brand";
 import { StatusDot } from "./sections";
 import { Button, Hint, LinkButton, inputClass } from "./ui";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { SHOOTS_CHANGED } from "./NavTabs";
 import { FORWARD } from "./PageMotion";
 import { reduceMotion } from "@/lib/access";
+import type { TranscriptionState } from "./TranscriptionSetting";
 
 /**
- * Your shoots (/shoots): every shoot with its stage, sorted into your own
- * groups (lib/shootGroups.ts), each with a Group picker and a Delete
- * button. With testing tools on, a picker to switch between creator
- * profiles. Also shows which transcriber voice notes use.
+ * The shoots on Shoots (components/ShootsView.tsx): "review" lists the ones
+ * with posts waiting for you, "all" every shoot sorted into your own groups
+ * (lib/shootGroups.ts). Each row's ··· menu moves it to a group or deletes
+ * it. With testing tools on, "all" also has a picker to switch between
+ * creator profiles. Which transcriber voice notes use is in Settings, App
+ * (TranscriptionSetting below).
  */
 
 const STAGE: Record<ProjectSummary["stage"], { dot: "none" | "review" | "approved"; text: (p: ProjectSummary) => string }> = {
@@ -33,24 +37,6 @@ const STAGE: Record<ProjectSummary["stage"], { dot: "none" | "review" | "approve
 
 const CREATOR_KEY = "cc-creator";
 
-interface TranscriptionState {
-  settings: { transcription: "auto" | "local" | "cloud" };
-  transcription: {
-    active: "whisper" | "elevenlabs" | "mock";
-    localReady: boolean;
-    cloudReady: boolean;
-    cloudAllowed: boolean;
-  };
-  testingTools: boolean;
-  hosted?: boolean;
-}
-
-const ACTIVE_LABEL = {
-  whisper: "on this Mac (Whisper)",
-  elevenlabs: "in the cloud (ElevenLabs)",
-  mock: "with the placeholder transcriber",
-};
-
 function savedCreator(): string {
   try {
     return window.localStorage.getItem(CREATOR_KEY) || "studio";
@@ -59,18 +45,42 @@ function savedCreator(): string {
   }
 }
 
-export function ProjectList() {
+export function ProjectList({ show }: { show: "review" | "all" }) {
   const [creators, setCreators] = useState<Creator[]>([]);
   const [creatorId, setCreatorId] = useState("studio");
   const [newCreator, setNewCreator] = useState("");
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
-  const [transcription, setTranscription] = useState<TranscriptionState | null>(null);
+  const [testingTools, setTestingTools] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [groups, setGroups] = useState<ShootGroups>({ groups: [], of: {} });
   /** The New group form: open, and the shoot to move into the group once it's made (from a shoot's Group picker). */
   const [making, setMaking] = useState<{ shoot: string | null } | null>(null);
   /** What the confirm dialog is asking about: deleting a shoot, or removing a group. */
   const [ask, setAsk] = useState<{ shoot: ProjectSummary } | { group: { id: string; name: string; count: number } } | null>(null);
+
+  /** Bumped when a shoot changes anywhere (the other list on Shoots, a review), so this list reads them again. */
+  const [changes, setChanges] = useState(0);
+  useEffect(() => {
+    const bump = () => setChanges((n) => n + 1);
+    window.addEventListener(SHOOTS_CHANGED, bump);
+    return () => window.removeEventListener(SHOOTS_CHANGED, bump);
+  }, []);
+  useEffect(() => {
+    if (changes === 0) return;
+    let cancelled = false;
+    Promise.all([api<ShootGroups>("/api/shoots/groups"), api<{ projects: ProjectSummary[] }>("/api/projects")])
+      .then(([g, { projects }]) => {
+        if (cancelled) return;
+        startTransition(() => {
+          setGroups(g);
+          setProjects(projects);
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [changes]);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,7 +96,7 @@ export function ProjectList() {
       })
       .catch(() => undefined);
     api<TranscriptionState>("/api/settings")
-      .then((result) => !cancelled && setTranscription(result))
+      .then((result) => !cancelled && setTestingTools(result.testingTools))
       .catch(() => undefined);
     api<{ projects: ProjectSummary[] }>("/api/projects")
       .then((result) => {
@@ -137,6 +147,8 @@ export function ProjectList() {
     try {
       const next = await api<ShootGroups>("/api/shoots/groups", jsonRequest("POST", body));
       startTransition(() => setGroups(next));
+      // The other list on Shoots follows.
+      window.dispatchEvent(new Event(SHOOTS_CHANGED));
       return true;
     } catch (cause) {
       setError((cause as Error).message);
@@ -160,14 +172,6 @@ export function ProjectList() {
     }
   }
 
-  async function chooseTranscription(value: string) {
-    try {
-      setTranscription(await api<TranscriptionState>("/api/settings", jsonRequest("PATCH", { transcription: value })));
-    } catch (cause) {
-      setError((cause as Error).message);
-    }
-  }
-
   // Home's group links (/shoots#group-…) arrive before the list exists: scroll to the group once it's drawn.
   const scrolled = useRef(false);
   const listReady = projects !== null && groups.groups.length > 0;
@@ -184,17 +188,13 @@ export function ProjectList() {
   }, [listReady]);
 
   const creator = creators.find((c) => c.id === creatorId);
-  // Hidden until the server says testing tools are on, so they never flash up for testers.
-  const testingTools = transcription?.testingTools ?? false;
-  const cloudAllowed = transcription?.transcription.cloudAllowed ?? false;
-  const shown = projects?.filter((p) => p.creatorId === creatorId) ?? null;
+  // Testing tools stay hidden until the server says they're on, so they never flash up for testers.
+  const mine = projects?.filter((p) => p.creatorId === creatorId) ?? null;
+  const shown = show === "review" ? (mine?.filter((p) => p.stage === "drafts") ?? null) : mine;
 
   const studioLinks = (
     <section className="cc-panel rounded-[18px] p-4 sm:p-5">
-      <h2 className="text-base font-semibold text-stone-900">Make drafts sound like you</h2>
-      <p className="mt-1 text-sm text-stone-600">
-        Optional. Show the companion how you write, and see what it has picked up from your feedback.
-      </p>
+      <h2 className="text-base font-semibold text-stone-900">Creators (testing)</h2>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {(testingTools || creators.length > 1) && (
           <>
@@ -247,6 +247,21 @@ export function ProjectList() {
     </section>
   );
 
+  /** A shoot's ··· menu: move it to a group (or out of one), start a new group with it, or delete it. */
+  const shootMenu = (project: ProjectSummary): MenuItem[] => {
+    const now = groups.of[project.id] ?? "";
+    return [
+      ...groups.groups
+        .filter((g) => g.id !== now)
+        .map((g) => ({ label: `Move to ${g.name}`, icon: <FolderIcon />, onSelect: () => void changeGroups({ action: "move", shoot: project.id, to: g.id }) })),
+      ...(now && groups.groups.some((g) => g.id === now)
+        ? [{ label: "Take out of its group", icon: <FolderIcon />, onSelect: () => void changeGroups({ action: "move", shoot: project.id, to: null }) }]
+        : []),
+      { label: "New group with this shoot", icon: <PlusIcon />, onSelect: () => setMaking({ shoot: project.id }) },
+      { label: "Delete shoot", icon: <DeleteIcon />, danger: true, separated: true, onSelect: () => setAsk({ shoot: project }) },
+    ];
+  };
+
   return (
     <div className="space-y-6 sm:space-y-8">
       {error && (
@@ -256,12 +271,12 @@ export function ProjectList() {
       )}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-        {shown && shown.length > 0 && (
+        {show === "all" && shown && shown.length > 0 && (
           <div className="grid justify-items-start gap-3">
             <p className="cc-hint m-0 max-w-[34rem]">
               {groups.groups.length === 0
                 ? "Sort your shoots into groups, like Weddings or Portraits, so your work isn't one long list."
-                : "Move a shoot with its Group menu. Removing a group never deletes its shoots."}
+                : "Move a shoot with its ··· menu. Removing a group never deletes its shoots."}
             </p>
             {!making && (
               <Button onClick={() => setMaking({ shoot: null })} data-guide="new-group">
@@ -284,42 +299,25 @@ export function ProjectList() {
         {shown === null && !error && <Hint>Loading…</Hint>}
         {shown?.length === 0 && (
           <div className="cc-loaded">
-            <Hint>No shoots yet. Start one with New shoot.</Hint>
+            <Hint>
+              {show === "review" && mine && mine.length > 0
+                ? "Nothing is waiting for your review. Every post that's written is approved."
+                : "No shoots yet. Start one with New shoot."}
+            </Hint>
           </div>
         )}
         {shown && shown.length > 0 && (
           <GroupedShoots
             shoots={shown}
-            groups={groups}
+            // To review is one short list; All is sorted into your groups.
+            groups={show === "review" ? { groups: [], of: groups.of } : groups}
             onRename={(id, name) => changeGroups({ action: "rename", id, name })}
             onRemoveGroup={(id, name, count) => setAsk({ group: { id, name, count } })}
             row={(project) => (
               <ViewTransition key={project.id} enter="cc-item" exit="cc-item" default="none">
-                <li className="cc-loaded cc-panel flex flex-wrap items-center gap-1 rounded-[18px] p-2">
+                <li className="cc-loaded cc-panel flex flex-wrap items-center gap-1 rounded-[18px] p-2 pr-1">
                   <ShootLink project={project} />
-                  <span className="flex shrink-0 items-center gap-1 max-[560px]:w-full max-[560px]:pl-[68px]">
-                    <select
-                      aria-label={`Group for ${project.name}`}
-                      className="cc-group-pick"
-                      value={groups.of[project.id] ?? ""}
-                      onChange={(event) => {
-                        const to = event.target.value;
-                        if (to === NEW_GROUP) setMaking({ shoot: project.id });
-                        else void changeGroups({ action: "move", shoot: project.id, to: to || null });
-                      }}
-                    >
-                      <option value="">No group</option>
-                      {groups.groups.map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.name}
-                        </option>
-                      ))}
-                      <option value={NEW_GROUP}>New group…</option>
-                    </select>
-                    <Button variant="quiet" aria-label={`Delete ${project.name}`} onClick={() => setAsk({ shoot: project })}>
-                      Delete
-                    </Button>
-                  </span>
+                  <Menu label={`More for ${project.name}`} items={shootMenu(project)} />
                   <ShootPosts project={project} />
                 </li>
               </ViewTransition>
@@ -328,44 +326,7 @@ export function ProjectList() {
         )}
       </div>
 
-      {studioLinks}
-
-      {transcription && !transcription.hosted && (
-        <section className="cc-rise cc-panel rounded-[18px] p-4 sm:p-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="transcription" className="text-sm font-medium text-stone-800">
-              Voice notes are transcribed
-            </label>
-            <select
-              id="transcription"
-              className="max-w-full rounded-md border border-[var(--field-edge)] bg-surface px-2 py-1.5 text-sm"
-              value={transcription.settings.transcription}
-              onChange={(event) => void chooseTranscription(event.target.value)}
-            >
-              <option value="auto">{cloudAllowed ? "on this Mac when it can, otherwise in the cloud" : "on this Mac"}</option>
-              <option value="local" disabled={!transcription.transcription.localReady}>
-                on this Mac only (private){transcription.transcription.localReady ? "" : " – not installed"}
-              </option>
-              {cloudAllowed && (
-                <option value="cloud" disabled={!transcription.transcription.cloudReady}>
-                  in the cloud only (more accurate){transcription.transcription.cloudReady ? "" : " – no key"}
-                </option>
-              )}
-            </select>
-          </div>
-          <p className="mt-2 text-xs text-stone-500">
-            Right now: {ACTIVE_LABEL[transcription.transcription.active]}.{" "}
-            {transcription.transcription.active === "whisper"
-              ? "Recordings never leave this Mac. Check names in the transcript carefully: on-device transcription misses more of them."
-              : transcription.transcription.active === "elevenlabs"
-                ? "Recordings are sent to ElevenLabs, which keeps deleted data in backups for up to 30 days."
-                : ""}
-            {transcription.transcription.active === "mock" &&
-              "Voice notes will only return placeholder text until transcription is set up. You can type your notes instead."}
-            {!transcription.transcription.localReady && " To transcribe on this Mac, run npm run tester:setup and restart the app."}
-          </p>
-        </section>
-      )}
+      {show === "all" && (testingTools || creators.length > 1) && studioLinks}
 
       <ConfirmDialog
         open={ask !== null}
@@ -395,7 +356,8 @@ export function ProjectList() {
         </p>
       </ConfirmDialog>
 
-      <ShootCommands projects={projects} />
+      {/* Once on the page: the two lists on Shoots share it. */}
+      {show === "all" && <ShootCommands projects={projects} />}
     </div>
   );
 }
@@ -492,7 +454,7 @@ export function ShootCommands({ projects }: { projects: ProjectSummary[] | null 
 }
 
 const POST_NAME: Record<DraftState["kind"], string> = { carousel: "Social post", blog: "Blog post", reel: "TikTok" };
-const POST_STATE: Record<DraftState["state"], string> = { approved: "Approved", check: "Ready to check", write: "Not written yet" };
+const POST_STATE: Record<DraftState["state"], string> = { approved: "approved", check: "to check", write: "to write" };
 
 /**
  * The posts inside a shoot, listed under it: Group, then Shoot, then its
@@ -516,8 +478,6 @@ function ShootPosts({ project }: { project: ProjectSummary }) {
   );
 }
 
-/** The Group menu's last choice: makes a group and moves the shoot into it. */
-const NEW_GROUP = "__new__";
 
 /** A shoot's cover, name and stage, opening the shoot. */
 function ShootLink({ project }: { project: ProjectSummary }) {

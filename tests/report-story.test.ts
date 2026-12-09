@@ -89,7 +89,7 @@ describe("the month in plain words", () => {
     const story = tellMonth(report(), month([]));
     expect(story.headline).toBe("You approved 8 posts this month, and 6 went out just as I first wrote them.");
     expect(story.takeaways[0].text).toBe("6 of 8 posts (75%) needed no changes from you. That's about 4 hours of writing you didn't have to do.");
-    expect(story.next[0]).toMatchObject({ href: "/calendar" });
+    expect(story.next[0]).toMatchObject({ href: "/shoots#planned" });
   });
 
   it("suggests teaching habits when most drafts needed changes, and never more than three steps", () => {

@@ -42,6 +42,7 @@ import { AccessibilitySection } from "./AccessibilitySettings";
 import { WritingRulesSection } from "./WritingRulesSettings";
 import { field, Group, hint, Row, smallBtn, well } from "./SettingsParts";
 import { SideSections } from "./SideSections";
+import { TranscriptionSetting } from "./TranscriptionSetting";
 import { Seg } from "./ui";
 import { EditIcon } from "./icons";
 import { squareSaved } from "@/lib/yourSquare";
@@ -885,6 +886,11 @@ function SettingsForm({ initial }: { initial: Snap }) {
                     <Row label="My words" top>
                       <MyWords field={field} hint={hint} smallBtn={smallBtn} />
                     </Row>
+                    {!hosted && (
+                      <Row label="Voice notes" top>
+                        <TranscriptionSetting field={field} hint={hint} />
+                      </Row>
+                    )}
                   </Group>
                   {/* Plans exist only online. Not part of Save: the plans and billing are on their own page (/plan). */}
                   {hosted && <PlanSummary />}

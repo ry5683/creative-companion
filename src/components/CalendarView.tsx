@@ -69,7 +69,8 @@ function laterThan(p: ScheduledPost): string {
   return toLocalInput(new Date(Math.max(Date.parse(p.publishAt), Date.now() + 3_600_000)));
 }
 
-export function CalendarView() {
+/** `embedded`: inside Shoots (its Planned part), so the page title is Shoots, not Calendar. */
+export function CalendarView({ embedded = false }: { embedded?: boolean }) {
   const plan = usePlan();
   const locked = !!plan && !PLANS[plan.plan].features.has("autoPublish");
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -139,7 +140,7 @@ export function CalendarView() {
     }
   }
 
-  const header = (
+  const header = embedded ? null : (
     <header className="grid gap-1">
       <p className="cc-mono m-0">{DIRECT_POSTING ? "Publish for you" : "Your posting plan"}</p>
       <h1 className="cc-h !m-0">Calendar</h1>

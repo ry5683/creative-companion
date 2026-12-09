@@ -45,9 +45,10 @@ export interface PageSnapshot {
 export const APP_PAGES: { path: string; name: string; what: string }[] = [
   { path: "/", name: "Home", what: "shoots waiting for review, New shoot button, this week, recently approved" },
   { path: "/new", name: "New shoot", what: "upload photos or videos, pick what to write, tell him about the shoot" },
-  { path: "/approved", name: "Approved", what: "every approved post, search and filter, copy" },
+  { path: "/shoots", name: "Shoots", what: "every shoot in your groups (#all), shoots to review (#review), approved posts with search and copy (#approved), planned posts (#planned); move a shoot to a group or delete it" },
+  { path: "/approved", name: "Approved", what: "same as /shoots#approved" },
   { path: "/learning", name: "Teach me", what: "writing samples, habits he learned from edits, Talk to me" },
-  { path: "/calendar", name: "Calendar", what: "scheduled and published posts by day (Studio)" },
+  { path: "/calendar", name: "Calendar", what: "scheduled and published posts by day (Studio); same as /shoots#planned" },
   // Replies and Results read connected accounts, so they wait for direct posting (social/directPosting.ts).
   ...(DIRECT_POSTING
     ? [
@@ -56,6 +57,7 @@ export const APP_PAGES: { path: string; name: string; what: string }[] = [
       ]
     : []),
   { path: "/report", name: "Monthly report", what: "the month's story in numbers" },
+  { path: "/you", name: "Your account", what: "You, the last tab: Teach me, Settings, What I did, plan, the tour, help, feedback, sign out" },
   { path: "/settings", name: "Settings", what: "profile, companion name, color mix, mode, personality, colors, Free spirit, appearance, editing app, set up again, accessibility (text size, read aloud, answer out loud, less motion, how long bubbles stay), connected accounts, plan, website" },
   { path: "/setup", name: "Setup", what: "step-by-step setup of every preference: your name and photo, his name, mode, personality, colors, appearance, text size and other accessibility, your voice" },
 ];

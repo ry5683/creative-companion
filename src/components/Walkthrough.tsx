@@ -154,8 +154,8 @@ function postsFromPhone(): boolean {
   return isTouchDevice() && canShareFiles();
 }
 
-/** Pages the account menu links to. */
-const MENU_PAGES = new Set(["/learning", "/calendar", "/settings", "/replies", "/results", "/report", "/approved"]);
+/** Pages the account menu (You, under your photo on a computer) links to. */
+const MENU_PAGES = new Set(["/learning", "/settings", "/plan", "/replies", "/results", "/report"]);
 
 /** The page stop `i` shows on: its own, or for "here" the page of the stops before it. */
 function pageAt(tour: TourStop[], i: number): TourPage {

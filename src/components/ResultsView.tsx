@@ -182,7 +182,7 @@ function Overview({ data, days, setDays, query, now }: { data: Data; days: Perio
           again after a week.
         </p>
         <span className="flex">
-          <Link href="/calendar" transitionTypes={FORWARD} className="cc-b cc-b-sm cc-b-go">
+          <Link href="/shoots#planned" transitionTypes={FORWARD} className="cc-b cc-b-sm cc-b-go">
             Open the Calendar
           </Link>
         </span>

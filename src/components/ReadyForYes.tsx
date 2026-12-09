@@ -155,7 +155,7 @@ function ReadyCard({
               <button type="button" className={buttonClass("quiet")} disabled={working} onClick={() => void undo()}>
                 {working ? "Undoing…" : "Undo"}
               </button>
-              <Link href="/approved" transitionTypes={FORWARD} className={buttonClass("secondary")}>
+              <Link href="/shoots#approved" transitionTypes={FORWARD} className={buttonClass("secondary")}>
                 See it in Approved
               </Link>
             </>

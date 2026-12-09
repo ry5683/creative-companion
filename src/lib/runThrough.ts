@@ -84,7 +84,7 @@ export function runThrough(input: RunInputs): RunLine[] {
     lines.push({
       id: "planned",
       text: `${plural(input.plannedWaiting.waiting, "A planned post is", "planned posts are")} ready to go out.`,
-      action: { label: "Post", href: one ? `/calendar?ready=${input.plannedWaiting.first}#ready` : "/calendar#ready" },
+      action: { label: "Post", href: one ? `/shoots?ready=${input.plannedWaiting.first}#ready` : "/shoots#ready" },
     });
   }
   if (review.length > 0) {
@@ -104,7 +104,7 @@ export function runThrough(input: RunInputs): RunLine[] {
   }
   const empty = emptyDay(input.calendar, input.now);
   if (empty) {
-    lines.push({ id: "empty", text: `${empty} has nothing planned.`, action: { label: "Plan", href: "/calendar" } });
+    lines.push({ id: "empty", text: `${empty} has nothing planned.`, action: { label: "Plan", href: "/shoots#planned" } });
   }
   if (writing.length > 0) {
     lines.push({
