@@ -11,8 +11,9 @@ import { minutesBetween } from "@/lib/recording";
 import { BEAT_ROLES, CAMERA_MOVES, POST_FRAMES, playableFailure, type PhotoFocus, type DraftKind, type OutputKind, type NoteTranscription, type Project, type ReelContent, type ReelShot } from "@/lib/types";
 import { contextOf, findUnconfirmedInProject, type Flag } from "@/lib/verify";
 import { PLATFORM_RULES, cleanPlatforms, mediaProblems, type MediaItem, type Platform } from "@/lib/platforms";
-import { FRAME_CSS, FRAME_NAMES, FRAME_RATIO, captionFor, fitCaption, focusOf, frameOf, needsOwnCaption } from "@/lib/postFrame";
-import { collaboratorsOf, creditsLine, withCredits } from "@/lib/credits";
+import { FRAME_CSS, FRAME_NAMES, FRAME_RATIO, fitCaption, focusOf, frameOf, needsOwnCaption } from "@/lib/postFrame";
+import { isVideoItem, photoUrl, socialPostOf } from "@/lib/socialPost";
+import { collaboratorsOf, creditsLine } from "@/lib/credits";
 import { STORY_APPS, STORY_RATIO, type PostFormat } from "@/lib/postTo";
 import { learnedFromEdits } from "@/lib/lessonView";
 import type { WorkspaceActions } from "./Workspace";
@@ -62,9 +63,6 @@ interface SectionProps {
   actions: WorkspaceActions;
 }
 
-const photoUrl = (project: Project, photoId: string) => `/api/projects/${project.id}/photos/${photoId}`;
-const isVideoItem = (item: Project["photos"][number] | undefined): boolean =>
-  !!item && (item.mediaKind === "video" || !!item.original?.mimeType?.startsWith("video/") || item.original?.mimeType === "application/mxf");
 
 /** For sharing/posting: videos use the untouched original clip; photos use the working image for cropping. */
 const shareMediaUrl = (project: Project, photoId: string) => {
@@ -1359,7 +1357,8 @@ function CarouselFields({
   /** Why the last photo or video picked for a slide wasn't put in. */
   const [refused, setRefused] = useState<string | null>(null);
   const draft = project.carousel;
-  if (!draft) return null;
+  const social = socialPostOf(project);
+  if (!draft || !social) return null;
   const change = (patch: Record<string, unknown>, apply: (c: NonNullable<Project["carousel"]>) => void) =>
     actions.edit({ carousel: patch }, (next) => {
       if (next.carousel) {
@@ -1373,7 +1372,7 @@ function CarouselFields({
     });
   const frame = frameOf(draft);
   /** The words that go to a platform: its caption with the vendor credits added (lib/credits.ts). */
-  const postWords = (p: Platform) => withCredits(captionFor(draft, p), project.credits, p);
+  const postWords = social.wordsFor;
   const credited = creditsLine(project.credits, platform);
   const collabs = collaboratorsOf(project.credits);
   const photoIds = draft.slides.map((s) => s.photoId).filter((id): id is string => !!id);
@@ -1460,13 +1459,7 @@ function CarouselFields({
           )}
         {/* Studio: once approved, it can go out on its own (or, while direct posting is off, come back as a reminder) at a time picked here. */}
         {draft.approved && mayPost(project) && (
-          <SchedulePost
-            projectId={project.id}
-            captionFor={postWords}
-            photos={photoIds.map((id) => ({ url: photoUrl(project, id), focus: focusOf(draft, id), ...mediaItem(project, id) }))}
-            ratio={FRAME_RATIO[frame]}
-            platforms={postsTo}
-          />
+          <SchedulePost projectId={project.id} post={social} platforms={postsTo} />
         )}
       </div>
     );

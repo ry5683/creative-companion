@@ -203,7 +203,7 @@ const SPECS: Record<ReadyFeature, Spec> = {
   planReminders: {
     id: "planReminders",
     name: "Planned posts and reminders",
-    shows: "Remind me / Schedule under an approved post, the week planner, and Calendar in the menu",
+    shows: "Remind me / Schedule under an approved post, the week planner, \"fill my week\" in the bar, and Calendar in the menu",
     local: "on",
     checks: [
       table("scheduled_posts", "20261210000000_publishing.sql"),
