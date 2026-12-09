@@ -4255,6 +4255,66 @@ html[data-touring="semi"] .cc-spot {
   color: var(--ink);
 }
 
+/* Teach me: three numbered ways to teach, each opening in place. */
+.cc-teach-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.cc-teach-steps > li {
+  padding: 12px 0;
+}
+.cc-teach-steps > li + li {
+  border-top: 1px solid var(--line);
+}
+.cc-teach-steps > li:first-child {
+  padding-top: 0;
+}
+.cc-teach-steps > li:last-child {
+  padding-bottom: 0;
+}
+.cc-teach-num {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--peri) 18%, transparent);
+  color: var(--ink);
+  font: 700 calc(15px * var(--ts, 1)) var(--font-display);
+}
+/* What I've learned: one card of rows, each unfolding to its list. */
+.cc-learned {
+  gap: 0;
+  padding-block: 4px;
+}
+.cc-learned-row + .cc-learned-row {
+  border-top: 1px solid var(--line);
+}
+.cc-learned-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.cc-learned-head .cc-mono {
+  color: var(--ink-muted);
+}
+/* The lists inside lose their own card: the row is the card. */
+.cc-learned-body > .cc-card {
+  background: none;
+  border: 0;
+  padding: 0 0 14px;
+}
+.cc-learned-body > .cc-card > h2 {
+  display: none;
+}
+
 /* What I've learned: two columns of cards, rows with a pill and a button. */
 .cc-hgrid {
   display: grid;

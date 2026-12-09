@@ -128,7 +128,7 @@ function Sources() {
   const rows: { name: string; how: string }[] = [
     { name: "Lightroom Classic", how: "Start a session with the plugin. Your picks and best-rated photos come over as you edit." },
     { name: "DaVinci Resolve Studio", how: "Run the script and press “Send this timeline”. Your markers become notes." },
-    { name: "Your phone or browser", how: "Tap “Add photos” or “Add videos”. Straight from the camera roll." },
+    { name: "Your phone or browser", how: "Tap “Add photos or videos”. Straight from the camera roll." },
   ];
   return (
     <div className="cc-lp-card cc-lp-sources" data-live="">

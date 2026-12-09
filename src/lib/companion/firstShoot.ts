@@ -31,10 +31,10 @@ export const FIRST_SHOOT_HINTS: FirstShootHint[] = [
     waitsForPhotos: true,
   },
   {
-    id: "name",
-    at: "#ns-name",
-    title: "Now a name",
-    text: "Give the shoot a name you'll recognize later, or tap “Suggest a name”. You can skip this.",
+    id: "note",
+    at: "#ns-note",
+    title: "A line about the day",
+    text: "Who the shoot was for, where you were, a moment you loved. Type a line or tap your square and talk.",
   },
   {
     id: "make",
@@ -43,10 +43,10 @@ export const FIRST_SHOOT_HINTS: FirstShootHint[] = [
     text: "Tap the kinds of posts you want. Already picked? Then you're set.",
   },
   {
-    id: "note",
-    at: "#ns-note",
-    title: "A line about the day",
-    text: "Who the shoot was for, where you were, a moment you loved. Type a line or tap the mic and talk.",
+    id: "more",
+    at: '[data-guide="new-more"]',
+    title: "More options, if you like",
+    text: "Tap “More options” to name the shoot or say the shoot is for a client. You can skip this: I'll suggest a name.",
   },
   {
     id: "write",

@@ -236,32 +236,21 @@ export const TOUR: TourStop[] = [
       {
         at: `${guide("new-photos")} button[data-file-picker]`,
         title: "Step 1: add your photos",
-        text: "Drag your photos into this box from a folder on your computer, or click the box to pick them. Videos work too: drag the clips in with your photos. Watch me add four sample photos. For your own shoots, 5 to 10 photos work best.",
+        text: "Drag your photos into this box from a folder on your computer, or click the box to pick them. Videos work too: add the clips with your photos. Watch me add four sample photos. For your own shoots, 5 to 10 photos work best.",
         phoneText:
-          "Tap this box and pick photos from your camera roll. Videos work too: tap “Add videos” just below. Watch me add four sample photos. For your own shoots, 5 to 10 photos work best.",
+          "Tap this box and pick photos from your camera roll. Videos work too: pick them right alongside. Watch me add four sample photos. For your own shoots, 5 to 10 photos work best.",
       },
     ],
   },
   {
-    id: "new-name",
+    id: "new-note",
     page: "/new",
-    act: "name",
+    act: "note",
     spots: [
       {
-        at: "#ns-name",
-        title: "Step 2: name the shoot",
-        text: "Give the shoot a name so you can find the shoot later, or tap “Suggest a name” and I'll come up with a few. You can skip this. I'm calling ours “Sample: Saturday at Juniper Café.”",
-      },
-    ],
-  },
-  {
-    id: "new-whose",
-    page: "/new",
-    spots: [
-      {
-        at: guide("new-whose"),
-        title: "Who's the shoot for?",
-        text: "Pick “My own work” when the photos are for your own page. Pick “A client” when you took the photos for someone else, and I'll mention the client in the post. Either way, the post sounds like you. Our sample is your own work.",
+        at: "#ns-note",
+        title: "Step 2: tell me about the day",
+        text: "Write a line or two about the day, or tap your square and just talk: who the shoot was for, where you were, a moment you loved. Little details like that make your posts sound real. I'm typing one for the sample now.",
       },
     ],
   },
@@ -278,14 +267,25 @@ export const TOUR: TourStop[] = [
     ],
   },
   {
-    id: "new-note",
+    id: "new-name",
     page: "/new",
-    act: "note",
+    act: "name",
     spots: [
       {
-        at: "#ns-note",
-        title: "Step 4: tell me about the day",
-        text: "Write a line or two about the day, or tap the mic and just talk: who the shoot was for, where you were, a moment you loved. Little details like that make your posts sound real. I'm typing one for the sample now.",
+        at: "#ns-name",
+        title: "More options: a name",
+        text: "“More options” holds the shoot's name and who the shoot is for. Skip the options and I'll suggest a name, or tap “Suggest a name” for a few. I'm calling ours “Sample: Saturday at Juniper Café.”",
+      },
+    ],
+  },
+  {
+    id: "new-whose",
+    page: "/new",
+    spots: [
+      {
+        at: guide("new-whose"),
+        title: "Who's the shoot for?",
+        text: "Pick “My own work” when the photos are for your own page. Pick “A client” when you took the photos for someone else, and I'll mention the client in the post. Either way, the post sounds like you. Our sample is your own work.",
       },
     ],
   },
@@ -299,7 +299,7 @@ export const TOUR: TourStop[] = [
     spots: [
       {
         at: guide("new-write"),
-        title: "Step 5: press Write",
+        title: "Step 4: press Write",
         text: "When everything's filled in, tap “Write” and I'll write your posts. Real shoots take about a minute. I wrote the sample's posts ahead of time, so the sample opens right away. Press “Next” and I'll tap “Write” for you.",
       },
     ],
@@ -398,9 +398,9 @@ export const TOUR: TourStop[] = [
     page: "/learning",
     spots: [
       {
-        at: guide("add-sample"),
-        title: "Add your samples here",
-        text: "Pick “Caption” or “Blog post”, paste in one post you wrote and loved, then tap “Save this post”. Three to five is perfect. No old posts handy? Tap “Say or type something” and tell me about a shoot like you'd tell a friend.",
+        at: guide("teach-step-1"),
+        title: "Step 1: your samples",
+        text: "Tap “Add”, pick “Caption” or “Blog post”, paste in one post you wrote and loved, then tap “Save this post”. Three to five is perfect. No old posts handy? Tap “Say or type something” and tell me about a shoot like you'd tell a friend.",
       },
     ],
   },
