@@ -1,6 +1,6 @@
 "use client";
 
-import { ViewTransition, startTransition, useCallback, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import type { FeatureStatus } from "@/lib/readiness";
 
@@ -56,44 +56,42 @@ export function SetupSection() {
         </p>
       )}
       {features && (
-        <ViewTransition enter="cc-pane" update="cc-glide" default="none">
-          <div className="grid gap-4">
-            <section className="grid gap-2" aria-labelledby="setup-hidden">
-              <h3 id="setup-hidden" className="m-0 fs-15 font-semibold text-[var(--ink)]">
-                Hidden from people <span className="tabular-nums text-[var(--ink-muted)]">{hidden.length}</span>
-              </h3>
-              {hidden.length === 0 ? (
-                <p className="m-0 fs-14 text-[var(--ink-muted)]">Nothing. Every feature works end to end.</p>
-              ) : (
-                <ul className="m-0 grid list-none gap-3 p-0">
-                  {hidden.map((f) => (
-                    <li key={f.id} className="cc-card gap-1.5">
-                      <p className="m-0 fs-15 font-semibold text-[var(--ink)]">{f.name}</p>
-                      <p className="m-0 fs-13 leading-snug text-[var(--ink-muted)]">Shows: {f.shows}</p>
-                      <ol className="m-0 grid gap-1 pl-5 fs-14 leading-snug text-[var(--ink)]">
-                        {f.missing.map((step) => (
-                          <li key={step}>{step}</li>
-                        ))}
-                      </ol>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-            <section className="grid gap-2" aria-labelledby="setup-shown">
-              <h3 id="setup-shown" className="m-0 fs-15 font-semibold text-[var(--ink)]">
-                Working and shown <span className="tabular-nums text-[var(--ink-muted)]">{shown.length}</span>
-              </h3>
-              <ul className="m-0 grid list-none gap-1.5 p-0">
-                {shown.map((f) => (
-                  <li key={f.id} className="fs-14 leading-snug text-[var(--ink)]">
-                    <b className="font-semibold">{f.name}</b> <span className="text-[var(--ink-muted)]">· {f.shows}</span>
+        <div className="cc-rise grid gap-4">
+          <section className="grid gap-2" aria-labelledby="setup-hidden">
+            <h3 id="setup-hidden" className="m-0 fs-15 font-semibold text-[var(--ink)]">
+              Hidden from people <span className="tabular-nums text-[var(--ink-muted)]">{hidden.length}</span>
+            </h3>
+            {hidden.length === 0 ? (
+              <p className="m-0 fs-14 text-[var(--ink-muted)]">Nothing. Every feature works end to end.</p>
+            ) : (
+              <ul className="m-0 grid list-none gap-3 p-0">
+                {hidden.map((f) => (
+                  <li key={f.id} className="cc-card gap-1.5">
+                    <p className="m-0 fs-15 font-semibold text-[var(--ink)]">{f.name}</p>
+                    <p className="m-0 fs-13 leading-snug text-[var(--ink-muted)]">Shows: {f.shows}</p>
+                    <ol className="m-0 grid gap-1 pl-5 fs-14 leading-snug text-[var(--ink)]">
+                      {f.missing.map((step) => (
+                        <li key={step}>{step}</li>
+                      ))}
+                    </ol>
                   </li>
                 ))}
               </ul>
-            </section>
-          </div>
-        </ViewTransition>
+            )}
+          </section>
+          <section className="grid gap-2" aria-labelledby="setup-shown">
+            <h3 id="setup-shown" className="m-0 fs-15 font-semibold text-[var(--ink)]">
+              Working and shown <span className="tabular-nums text-[var(--ink-muted)]">{shown.length}</span>
+            </h3>
+            <ul className="m-0 grid list-none gap-1.5 p-0">
+              {shown.map((f) => (
+                <li key={f.id} className="fs-14 leading-snug text-[var(--ink)]">
+                  <b className="font-semibold">{f.name}</b> <span className="text-[var(--ink-muted)]">· {f.shows}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
       )}
     </div>
   );

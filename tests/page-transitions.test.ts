@@ -17,7 +17,7 @@ function rule(selector: string): string {
   return css.slice(open + 1, css.indexOf("}", open));
 }
 
-const SCREENS = ["cc-pane", "cc-swipe-next", "cc-swipe-back"];
+const SCREENS = ["cc-pane"];
 const PAGE = "html[data-cc-page-change]";
 
 describe("page transitions", () => {
@@ -53,6 +53,17 @@ describe("page transitions", () => {
     const motion = readFileSync(join(__dirname, "../src/components/PageMotion.tsx"), "utf8");
     expect(motion).toMatch(/<ViewTransition enter="none" exit="none" default="none">/);
     expect(motion).toMatch(/data-cc-page-change/);
+  });
+
+  it("content that can be taller than the screen swaps with plain CSS, never a view transition picture", () => {
+    const read = (f: string) => readFileSync(join(__dirname, `../src/components/${f}`), "utf8");
+    // A draft, a post preview, a setup step: each can run past the bottom of a phone.
+    expect(read("sections.tsx")).toMatch(/<PaneSwap id=\{active\}>/);
+    expect(read("PostPreview.tsx")).toMatch(/<PaneSwap id=\{`\$\{current\}:\$\{view\}`\}/);
+    expect(read("SetupFlow.tsx").match(/<PaneSwap id=\{step\}/g)).toHaveLength(2);
+    expect(rule(".cc-swap-leave")).toMatch(/var\(--vt-out\)[^,;]*both cc-vt-out/);
+    // The arrival never stays applied, so it can't become the frame for a dialog inside it.
+    expect(rule(".cc-swap-arrive")).not.toMatch(/\bboth\b|forwards/);
   });
 
   it("reduced motion: no slide, and still one screen at a time", () => {

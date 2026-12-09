@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ViewTransition, addTransitionType, startTransition, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ViewTransition, addTransitionType, startTransition, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { readAccess, reduceMotion, saveAccess } from "@/lib/access";
+import { PaneSwap } from "./PaneSwap";
 import { voiceForPronoun } from "@/lib/voices";
 import { useAccess } from "@/lib/useAccess";
 import { useHosted } from "@/lib/useHosted";
@@ -98,35 +99,30 @@ function Field({ label, children, note }: { label: string; children: ReactNode; 
 }
 
 /**
- * Makes a change as a view transition of the given kind (the CSS for each is
- * in globals.css), or just makes it when motion should be kept down.
+ * Makes a choice's change as a view transition (setup-choice in globals.css),
+ * or just makes it when motion should be kept down.
  */
-function animated(kind: "setup-next" | "setup-back" | "setup-choice", change: () => void) {
+function animated(change: () => void) {
   if (reduceMotion()) return change();
   startTransition(() => {
-    addTransitionType(kind);
+    addTransitionType("setup-choice");
     change();
   });
 }
 
-/**
- * What a step does as it leaves and arrives: like turning a page, Next swipes
- * the old step off to the left, then the next one swipes in from the right
- * (Back the other way). The new step never shows while the old one is there.
+/*
+ * A step leaves and arrives like a turned page: Next swipes the old step off
+ * to the left, then the next one swipes in from the right (Back the other
+ * way), its buttons with it. That's PaneSwap with turn, plain CSS, never a
+ * view transition: a long step made a picture too big for iPhone Safari,
+ * which left it under the next one (Dec 9).
  */
-const STEP_MOTION = { "setup-next": "cc-step-next", "setup-back": "cc-step-back", default: "none" };
 /** A question a choice adds or removes: the old one fades out, then the new one rises in (as drafts switch). */
 const CHOICE_MOTION = { "setup-choice": "cc-pane", default: "none" };
 /** What stays while a choice adds or removes a question: it glides to its new size and place. */
 const CHOICE_GLIDE = { "setup-choice": "cc-glide", default: "none" };
-/**
- * The buttons under the step: on a new step they fade out with the old step
- * and fade back in under the new one (gliding there would cross the new
- * step's questions); when a choice resizes the step, they glide with its edge.
- */
-/** The progress bar waits where it is until the old step is gone (its title may be a different height), filling all the while. */
-const BAR_MOTION = { "setup-next": "cc-step-hold", "setup-back": "cc-step-hold", default: "none" };
-const BUTTONS_MOTION = { "setup-next": "cc-step-hop", "setup-back": "cc-step-hop", "setup-choice": "cc-glide", default: "none" };
+/** The buttons under the step: when a choice resizes the step, they glide with its edge. */
+const BUTTONS_MOTION = { "setup-choice": "cc-glide", default: "none" };
 
 const subscribeNothing = () => () => {};
 
@@ -170,17 +166,11 @@ function Setup() {
     return () => clearTimeout(timer);
   }, []);
 
-  // Each new step: the heading takes focus, so a screen reader starts at the top and the page starts there too.
-  // A layout effect, so the scroll happens before the browser pictures the new step for its slide-in.
-  const first = useRef(true);
-  useLayoutEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+  // Each new step, once it's in: the heading takes focus, so a screen reader starts at the top and the page starts there too.
+  const arrived = () => {
     heading.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
-  }, [at]);
+  };
 
   const setLook = (patch: Partial<Look>) => saveLook({ ...readLook(), ...patch });
   const setProfile = (p: Profile) => {
@@ -217,7 +207,7 @@ function Setup() {
     going.current = true;
     try {
       await settleWithin(warmUpStep(STEPS[to]), 900);
-      animated(to > at ? "setup-next" : "setup-back", () => setAt(to));
+      setAt(to);
     } finally {
       going.current = false;
     }
@@ -234,21 +224,19 @@ function Setup() {
   };
 
   return (
-    <div ref={root} className="mx-auto max-w-[680px]">
+    // Clipped sideways, so a step swiping off its whole width never widens the page.
+    <div ref={root} className="mx-auto max-w-[680px] [overflow-x:clip] [overflow-clip-margin:24px]">
       <header>
-        <ViewTransition key={step} enter={STEP_MOTION} exit={STEP_MOTION} default="none">
-          <div>
-            <p className="cc-mono" aria-live="polite">
-              Step {at + 1} of {STEPS.length}
-            </p>
-            <h1 ref={heading} tabIndex={-1} className="cc-h focus:outline-none">
-              {TITLES[step].title}
-            </h1>
-            <p className="cc-sub">{TITLES[step].sub}</p>
-          </div>
-        </ViewTransition>
+        <PaneSwap id={step} order={at} turn onArrive={arrived}>
+          <p className="cc-mono" aria-live="polite">
+            Step {at + 1} of {STEPS.length}
+          </p>
+          <h1 ref={heading} tabIndex={-1} className="cc-h focus:outline-none">
+            {TITLES[step].title}
+          </h1>
+          <p className="cc-sub">{TITLES[step].sub}</p>
+        </PaneSwap>
         {/* The bar fills (and empties, going back) with a slide instead of switching color. */}
-        <ViewTransition update={BAR_MOTION} default="none">
         <ol aria-hidden className="mt-4 flex gap-1.5">
           {STEPS.map((s, i) => (
             <li key={s} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--line)]">
@@ -259,10 +247,9 @@ function Setup() {
             </li>
           ))}
         </ol>
-        </ViewTransition>
       </header>
 
-      <ViewTransition key={step} enter={STEP_MOTION} exit={STEP_MOTION} update={CHOICE_GLIDE} default="none">
+      <PaneSwap id={step} order={at} turn>
       <section data-guide="setup-step" aria-label={TITLES[step].title} className="glass mt-5 rounded-[20px] px-[18px] py-3">
         {step === "you" && (
           <>
@@ -354,7 +341,7 @@ function Setup() {
         {step === "colors" && (
           <>
             <Field label="Free spirit" note={FREE_HINT[fs]}>
-              <Seg label="Free spirit" value={fs} onChange={(v) => animated("setup-choice", () => setFreeSpirit(v))} options={[["off", "Off"], ["him", "Just him"], ["both", "Both of you"]]} />
+              <Seg label="Free spirit" value={fs} onChange={(v) => animated(() => setFreeSpirit(v))} options={[["off", "Off"], ["him", "Just him"], ["both", "Both of you"]]} />
             </Field>
             {fs === "off" && (
               <ViewTransition key="mixes" enter={CHOICE_MOTION} exit={CHOICE_MOTION} update={CHOICE_GLIDE} default="none">
@@ -500,7 +487,6 @@ function Setup() {
           </div>
         )}
       </section>
-      </ViewTransition>
 
       <ViewTransition update={BUTTONS_MOTION} default="none">
       <div className="cc-actions mt-5">
@@ -513,6 +499,7 @@ function Setup() {
         </Button>
       </div>
       </ViewTransition>
+      </PaneSwap>
     </div>
   );
 }
