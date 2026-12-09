@@ -316,7 +316,7 @@ export function VoiceBar({
           session.current = false;
           again.current = false;
           if (ALWAYS_ON_ENABLED) setHandsFreeEnabled(false);
-          void talk("Okay. Tap me when you need me.");
+          void talk("Okay. Tap your square when you need me.");
         } else {
           onCommand(text, "voice");
           again.current = session.current;

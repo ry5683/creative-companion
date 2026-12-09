@@ -124,6 +124,17 @@ describe("the guided tour's script", () => {
     expect(pathOf("/settings", null, "/")).toBe("/settings");
   });
 
+  it("names every part of Settings once, and says who a shoot is for in the app's own words", () => {
+    const parts = TOUR.find((stop) => stop.id === "settings-parts")!.spots[0];
+    for (const name of ["You", "Companion", "Look", "Writing", "Accessibility", "Connections", "App"]) {
+      expect(parts.text).toContain(quoted(name));
+      expect(parts.phoneText).toContain(quoted(name));
+    }
+    const whose = TOUR.find((stop) => stop.id === "new-whose")!.spots[0].text;
+    expect(whose).toContain(quoted("My own work"));
+    expect(whose).toContain(quoted("A client"));
+  });
+
   it("shows Feedback first: right after the hello he opens the box, as a look only", () => {
     for (const device of ["phone", "computer"] as const) {
       const tour = tourFor(device);
@@ -152,8 +163,8 @@ describe("the guided tour's script", () => {
   });
 
   it("stays short: under 30 stops a tour (the Lightroom dots and Plan skip for many), and says an honest length", () => {
-    expect(tourFor("phone").length).toBeLessThanOrEqual(27);
-    expect(tourFor("computer").length).toBeLessThanOrEqual(28);
+    expect(tourFor("phone").length).toBeLessThanOrEqual(28);
+    expect(tourFor("computer").length).toBeLessThanOrEqual(29);
     expect(TOUR[0].spots[0].text).toMatch(/about six minutes/);
   });
 

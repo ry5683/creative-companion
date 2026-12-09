@@ -50,16 +50,41 @@ type Box = { left: number; top: number; right: number; bottom: number };
  * across the screen.
  */
 export function tapVector(x: number, y: number, half: number, spot: Box): { dx: number; dy: number } {
-  // Aim a little inside the button, and press past its edge, so he visibly pushes into it.
-  const inset = Math.min(6, (spot.right - spot.left) / 4, (spot.bottom - spot.top) / 4);
-  const px = Math.min(Math.max(x, spot.left + inset), spot.right - inset);
-  const py = Math.min(Math.max(y, spot.top + inset), spot.bottom - inset);
+  const { x: px, y: py } = tapPoint(x, y, spot);
   const dx = px - x;
   const dy = py - y;
   const far = Math.hypot(dx, dy);
   if (far < 1) return { dx: 0, dy: 0 };
   const go = Math.min(Math.max(far - half + 10, 0), 72);
   return { dx: (dx / far) * go, dy: (dy / far) * go };
+}
+
+/**
+ * Where on `spot` he touches when he taps from (`x`, `y`): the point of the
+ * button nearest him, a little inside its edge. The press shows there
+ * (the tour's ripple), not in the button's middle.
+ */
+export function tapPoint(x: number, y: number, spot: Box): { x: number; y: number } {
+  // Aim a little inside the button, and press past its edge, so he visibly pushes into it.
+  const inset = Math.min(6, (spot.right - spot.left) / 4, (spot.bottom - spot.top) / 4);
+  return {
+    x: Math.min(Math.max(x, spot.left + inset), spot.right - inset),
+    y: Math.min(Math.max(y, spot.top + inset), spot.bottom - inset),
+  };
+}
+
+/** Where he last touched while tapping, and when (performance.now() ms), for the ripple. */
+let contact: { x: number; y: number; at: number } | null = null;
+
+/** Called each frame of his tap by whichever of him is tapping (Lively, or the tour's guide). */
+export function noteTapContact(x: number, y: number): void {
+  contact = { x, y, at: typeof performance === "undefined" ? 0 : performance.now() };
+}
+
+/** Where he is touching now (within the last half second), or null: the ripple then sits in the button's middle. */
+export function tapContact(): { x: number; y: number } | null {
+  if (!contact || typeof performance === "undefined" || performance.now() - contact.at > 500) return null;
+  return { x: contact.x, y: contact.y };
 }
 
 /** Asks him to tap the spot `sel` (a CSS selector). */

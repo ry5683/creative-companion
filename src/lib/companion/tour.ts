@@ -186,7 +186,7 @@ export const TOUR: TourStop[] = [
       {
         at: guide("phone-bar"),
         title: "Your bar at the bottom",
-        text: "This bar stays at the bottom of every screen. “Home” shows the shoots waiting for your review, and “Approved” holds every post you've said yes to. The square in the middle is me, and “Settings” is where you make the app work your way. Tapping the logo at the top left takes you “Home” too.",
+        text: "This bar stays at the bottom of every screen. “Home” shows the shoots waiting for your review, and “Approved” holds every post you've said yes to. The square in the middle is yours: tap your square and just talk to me. “Settings” is where you make the app work your way. Tapping the logo at the top left takes you “Home” too.",
       },
     ],
   },
@@ -247,8 +247,8 @@ export const TOUR: TourStop[] = [
     spots: [
       {
         at: guide("new-whose"),
-        title: "Your work or a client's",
-        text: "Your own work, or a shoot for a client? Either way I write in your voice. Ours is your own work. “Help” explains client voices.",
+        title: "Who's the shoot for?",
+        text: "Pick “My own work” when the photos are for your own page. Pick “A client” when you took the photos for someone else, and I'll mention the client in the post. Either way, the post sounds like you. Our sample is your own work.",
       },
     ],
   },
@@ -351,9 +351,9 @@ export const TOUR: TourStop[] = [
       {
         at: guide("voice"),
         title: "Change anything, just by asking",
-        text: "Rather talk than click? Click the mic down here and tell me what you want, like \"approve this one\", \"make the first line shorter\" or \"take me to my calendar\". You can type here too. Stuck? Just tell me what's wrong and I'll pass your note on.",
+        text: "Rather talk than click? Click your square down here and tell me what you want, like \"approve this one\", \"make the first line shorter\" or \"take me to my calendar\". You can type here too. Stuck? Just tell me what's wrong and I'll pass your note on.",
         phoneText:
-          "Rather talk than tap? Tap me, the square in the middle of your bottom bar, and tell me what you want, like \"approve this one\", \"make the first line shorter\" or \"take me to my calendar\". Tap “Type”, right next to me, to type instead. Stuck? Just tell me what's wrong and I'll pass your note on.",
+          "Rather talk than tap? Tap your square, in the middle of your bottom bar, and tell me what you want, like \"approve this one\", \"make the first line shorter\" or \"take me to my calendar\". Tap “Type”, right next to your square, to type instead. Stuck? Just tell me what's wrong and I'll pass your note on.",
       },
     ],
   },
@@ -422,6 +422,19 @@ export const TOUR: TourStop[] = [
     ],
   },
   {
+    id: "settings-parts",
+    page: "/settings",
+    spots: [
+      {
+        at: 'main [role=tablist][aria-label="Settings sections"]',
+        title: "Settings, in seven short parts",
+        text: "“You” has your name and picture. “Companion” is how I look and act. “Look” is light or dark. “Writing” holds rules every post follows: emoji, hashtags and your sign-off. Then “Accessibility”, “Connections” for Lightroom, Resolve and your website, and “App” to run setup again. Tap a name up here to open that part.",
+        phoneText:
+          "“You” has your name and picture. “Companion” is how I look and act. “Look” is light or dark. “Writing” holds rules every post follows: emoji, hashtags and your sign-off. Then “Accessibility”, “Connections” for Lightroom, Resolve and your website, and “App” to run setup again. Swipe sideways, or tap a name up here, to move between parts.",
+      },
+    ],
+  },
+  {
     id: "settings",
     page: "/settings",
     spots: [
@@ -430,7 +443,7 @@ export const TOUR: TourStop[] = [
         title: "Personalize me",
         text: "Pick how much I move around: “Lively” flies around with you, “Calm” stays put down in the bar, and “Quiet” is just a small icon. You can give me a name here too, and pick my voice and our colors just below. I help just as much either way.",
         phoneText:
-          "Pick how much I move around: “Lively” flies around with you, “Calm” stays put down in the bar, and “Quiet” is just a small icon. “Settings” comes in short parts: swipe sideways, or tap a name up top, to move between them.",
+          "Pick how much I move around: “Lively” flies around with you, “Calm” stays put down in the bar, and “Quiet” is just a small icon. Pick my voice and our colors just below.",
       },
     ],
   },

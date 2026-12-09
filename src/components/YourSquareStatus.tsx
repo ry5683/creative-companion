@@ -13,7 +13,7 @@ import { toReviewLabel, useWaitingState } from "./NavTabs";
  *
  * - Something new waiting for your yes: the count pops onto its corner once
  *   and stays until you've been to Home (where that list is). No glow: a
- *   soft breathing glow means "tap me to talk" (lib/companion/micHint.ts),
+ *   soft breathing glow means "tap your square to talk" (lib/companion/micHint.ts),
  *   only on your first few visits.
  * - Photos being added: it fills from the bottom in your color.
  * - Photos all in, or a change saved: a small check pops on its corner.

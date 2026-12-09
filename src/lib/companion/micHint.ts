@@ -6,7 +6,8 @@ import { companionSay } from "./store";
 /**
  * Your square in the bar is the microphone, with no mic drawn on it. On
  * your first few visits it says so: it glows softly (breathing, in your
- * color) and he says "Tap me to talk" once. After that, or as soon as you've
+ * color) and he says "Tap your square to talk to me" once (never "tap me":
+ * the square is yours, not his). After that, or as soon as you've
  * tapped it once, it rests still like any app's main button.
  *
  * The tip waits until the welcome is over and the mark has landed in the
@@ -85,7 +86,7 @@ export function useMicHint(off: boolean): { hint: boolean; used: () => void } {
       setHint(true);
       if (!said) {
         said = true;
-        companionSay("Tap me to talk.", 3200);
+        companionSay("Tap your square to talk to me.", 3200);
       }
       clearInterval(timer);
     }, 250);
