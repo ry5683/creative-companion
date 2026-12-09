@@ -7,6 +7,7 @@ import { PLANS } from "./plans";
 import { isSample } from "./sampleShoot";
 import { generateDraft } from "./service";
 import { getSettings } from "./settings";
+import { standingMake } from "./standingAsks";
 import { getStorage } from "./storage";
 import { getProject, updateProject } from "./store";
 import type { AIProvider } from "./ai/provider";
@@ -18,7 +19,8 @@ import type { OutputKind, Project } from "./types";
  * the lightroom route calls draftExport() after it answers. The companion:
  *
  * 1. picks the cover: the photo you marked best moves to the front;
- * 2. writes the story, then the posts you usually make (usualOutputs);
+ * 2. writes the story, then the posts your standing ask says for this kind
+ *    of shoot (lib/standingAsks.ts), else the ones you usually make (usualOutputs);
  * 3. leaves them for your yes. Home shows "ready" with Approve all, or Look
  *    first when a name or number needs confirming (lib/exportReady.ts).
  *
@@ -77,6 +79,9 @@ async function shouldDraft(project: Project, sessionId: string): Promise<boolean
 async function kindsFor(project: Project): Promise<OutputKind[]> {
   const planOutputs = PLANS[await currentPlanId()].outputs;
   if (project.make?.length) return project.make.filter((kind) => planOutputs.includes(kind));
+  // What you told him to always make for this kind of shoot (lib/standingAsks.ts) comes first.
+  const standing = standingMake((await getSettings()).standing, project);
+  if (standing) return standing.filter((kind) => planOutputs.includes(kind));
   const recent = (await getStorage().listJson<Project>("projects"))
     .filter((p) => p.id !== project.id && !p.sample)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))

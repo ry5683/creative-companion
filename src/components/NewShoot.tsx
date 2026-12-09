@@ -9,6 +9,7 @@ import { companionHold, companionReact, companionSay } from "@/lib/companion/sto
 import { askUpgrade, planChanged, usePlan } from "@/lib/planClient";
 import { PLANS, planForOutput } from "@/lib/plans";
 import { dayName, namesFromNote } from "@/lib/shootNames";
+import { standingMake, type StandingAsk } from "@/lib/standingAsks";
 import { OUTPUT_KINDS, type NoteTranscription, type OutputKind, type Project } from "@/lib/types";
 import { BACK, FORWARD } from "./PageMotion";
 import { MAX_PHOTOS, PHOTO_ACCEPT, VIDEO_ACCEPT, isPhotoFile, keepOriginal, originalProblem, requestPlayable } from "./sections";
@@ -107,6 +108,35 @@ export function NewShoot() {
   /** For a client: write in your voice (naming them), or in theirs, on their own accounts (Studio). */
   const [theirVoice, setTheirVoice] = useState(false);
   const [make, setMake] = useState<OutputKind[]>(["carousel", "blog"]);
+  /** Your standing asks (lib/standingAsks.ts): which posts a kind of shoot gets, picked as you name it. */
+  const [standing, setStanding] = useState<StandingAsk[]>([]);
+  /** The ask that picked what to make, shown under the choices; null once you pick yourself. */
+  const [fromAsk, setFromAsk] = useState<string | null>(null);
+  const pickedMake = useRef(false);
+  const askPicked = useRef(false);
+  useEffect(() => {
+    api<{ asks: StandingAsk[] }>("/api/standing")
+      .then((r) => setStanding(r.asks))
+      .catch(() => setStanding([]));
+  }, []);
+  useEffect(() => {
+    if (pickedMake.current || standing.length === 0) return;
+    const wanted = standingMake(standing, { name });
+    if (!wanted) {
+      // The name no longer fits the ask that picked: back to the usual two.
+      if (askPicked.current) {
+        askPicked.current = false;
+        setMake(["carousel", "blog"]);
+        setFromAsk(null);
+      }
+      return;
+    }
+    askPicked.current = true;
+    const ask = [...standing].reverse().find((a) => a.make.length === wanted.length && a.make.every((k) => wanted.includes(k)));
+    // Follows the name as you type it; once you pick yourself, your choice stays.
+    setMake(OUTPUT_KINDS.filter((k) => wanted.includes(k)));
+    setFromAsk(ask?.text ?? null);
+  }, [name, standing]);
   const plan = usePlan();
   /** Kinds of post the plan can make. Until the plan is known, everything shows as open; the server checks anyway. */
   const canMake = (kind: OutputKind) => !plan || PLANS[plan.plan].outputs.includes(kind);
@@ -208,6 +238,7 @@ export function NewShoot() {
           setPhotos([]);
           setNote("");
           setName("");
+          pickedMake.current = true;
           setMake(["carousel", "blog"]);
         }
         return;
@@ -228,6 +259,7 @@ export function NewShoot() {
       } else if (detail.step === "name") {
         setName(SAMPLE_NAME);
       } else if (detail.step === "make") {
+        pickedMake.current = true;
         setMake(OUTPUT_KINDS.filter((kind) => canMakeRef.current(kind)));
       } else if (detail.step === "note") {
         // Typed a few words at a time, so it reads as him writing it.
@@ -475,6 +507,8 @@ export function NewShoot() {
       return;
     }
     setMake((list) => (list.includes(kind) ? list.filter((k) => k !== kind) : OUTPUT_KINDS.filter((k) => k === kind || list.includes(k))));
+    pickedMake.current = true;
+    setFromAsk(null);
     setError(null);
   }
 
@@ -1095,6 +1129,11 @@ export function NewShoot() {
                 );
               })}
             </div>
+            {fromAsk && (
+              <p key={fromAsk} className="cc-appear m-0 fs-13 text-[var(--ink-muted)]">
+                As you asked: “{fromAsk}.” Tap to change it for this shoot.
+              </p>
+            )}
           </div>
 
           <div className="grid gap-1.5">

@@ -253,6 +253,27 @@ async function arrived(from: string) {
   await wait(900);
 }
 
+/** Keeps a standing ask (lib/standingAsks.ts), on the board with Undo; Teach me lists it. */
+async function remember(step: Extract<Step, { remember: string }>): Promise<string> {
+  let id: string | null = null;
+  const task = addTask(job, `Remembering: ${step.remember}`, {
+    undo: async () => {
+      if (!id) return false;
+      await api(`/api/standing?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      return true;
+    },
+  });
+  try {
+    const { ask } = await api<{ ask: { id: string } }>("/api/standing", jsonRequest("POST", { text: step.remember, make: step.make, match: step.match }));
+    id = ask.id;
+    setTask(job, task, { state: "done", label: `Remembered: ${step.remember}` });
+    return `remembered "${step.remember}" (see Teach me)`;
+  } catch (cause) {
+    setTask(job, task, { state: "failed", note: (cause as Error).message });
+    return "couldn't remember that";
+  }
+}
+
 async function carryOut(text: string, plan: Plan, hands: Hands, after: string[], hops: number, confirmed = false): Promise<void> {
   const done: string[] = [...after];
   for (let i = 0; i < plan.steps.length; i++) {
@@ -270,6 +291,10 @@ async function carryOut(text: string, plan: Plan, hands: Hands, after: string[],
     }
     if (shootStep(step)) {
       done.push(await onShoot(step, text));
+      continue;
+    }
+    if ("remember" in step) {
+      done.push(await remember(step));
       continue;
     }
     if ("scroll" in step) {

@@ -88,6 +88,8 @@ export type Step =
   | { approve: string; kinds: OutputKind[] }
   /** Plans a week of posts from the shoot, starting that day (Studio). */
   | { week: string; startsOn: string }
+  /** Keeps a standing ask: which posts to always make, for shoots holding `match` (lib/standingAsks.ts). */
+  | { remember: string; make: OutputKind[]; match: string }
   | { fill: string; text: string }
   | { choose: string; option: string }
   | { go: string }
@@ -134,6 +136,8 @@ export function cleanPlan(raw: unknown, refs: Set<string>, shoots: Set<string> =
     else if (step.back === true) out.steps.push({ back: true });
     else if (typeof step.write === "string" && shoots.has(step.write) && kindsOf(step.kinds).length) out.steps.push({ write: step.write, kinds: kindsOf(step.kinds) });
     else if (typeof step.approve === "string" && shoots.has(step.approve) && kindsOf(step.kinds).length) out.steps.push({ approve: step.approve, kinds: kindsOf(step.kinds) });
+    else if (typeof step.remember === "string" && step.remember.trim() && kindsOf(step.make).length)
+      out.steps.push({ remember: step.remember.replace(/\s+/g, " ").trim().slice(0, 160), make: kindsOf(step.make), match: typeof step.match === "string" ? step.match.trim().toLowerCase().slice(0, 40) : "" });
     else if (typeof step.week === "string" && shoots.has(step.week) && typeof step.startsOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(step.startsOn)) out.steps.push({ week: step.week, startsOn: step.startsOn });
   }
   // Going somewhere ends this page's steps: the rest is planned on the new page.
