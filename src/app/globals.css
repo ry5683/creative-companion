@@ -2562,6 +2562,16 @@ html[data-touring="guided"] .cc-spot-dim {
   scale: 0.94;
   transition: scale 0.12s ease-out;
 }
+/* The tour naming each line of the account menu: the line lights up in his color while he names it, then fades. */
+html[data-touring] [data-menu-item] [role="menuitem"] {
+  transition:
+    background-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+html[data-touring] [data-cc-tour-lit] [role="menuitem"] {
+  background-color: color-mix(in srgb, var(--comp) 18%, transparent);
+  box-shadow: inset 0 0 0 2px var(--comp);
+}
 .cc-tap-ripple {
   position: fixed;
   z-index: 55;

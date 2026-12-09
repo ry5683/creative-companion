@@ -9,9 +9,10 @@ import { companionName, useLook } from "@/lib/look";
 import { companionReact, companionSay, prefersReducedMotion, useShownMode } from "@/lib/companion/store";
 import { findSpot as spotOf, setTips, showTip, type Tip, type TipAction } from "@/lib/companion/tips";
 import { TAP_PRESS_S, TAP_S, companionTap, onCompanionTap, tapReach, tapSquash, tapVector } from "@/lib/companion/tap";
-import { TOUR_MENU_EVENT, tourFor, type TourDevice, type TourPage, type TourStop, goLine, inMenuLine, menuFirstLine, pathOf, sectionLine, placeName, placeGuide, scrollFor, type TourAct, type TourSpot } from "@/lib/companion/tour";
+import { TOUR_FEEDBACK_EVENT, TOUR_MENU_EVENT, tourFor, type TourDevice, type TourPage, type TourStop, goLine, inMenuLine, menuFirstLine, pathOf, sectionLine, placeName, placeGuide, scrollFor, type TourAct, type TourSpot } from "@/lib/companion/tour";
 import { useHosted } from "@/lib/useHosted";
 import { SAMPLE_KEY, SAMPLE_MADE_EVENT, readingMs, sampleStep } from "@/lib/companion/tourSample";
+import { FIRST_SHOOT_KEY } from "@/lib/companion/firstShoot";
 import { CompanionMark } from "./icons";
 import { playUploadDemo } from "./companion/uploadDemo";
 import { playPostDemo } from "./companion/postDemo";
@@ -177,6 +178,22 @@ function textOf(stop: TourStop, spot: TourSpot, device: TourDevice): string {
   return phone && spot.phoneText ? spot.phoneText : spot.text;
 }
 
+/** The buttons he explains at a spot: the phone tour's own where it has them. */
+function legendOf(spot: TourSpot, device: TourDevice): TourSpot["legend"] {
+  return device === "phone" && spot.phoneLegend ? spot.phoneLegend : spot.legend;
+}
+
+/** The Feedback box the tour opened to show (look only) is on screen. */
+const feedbackBoxOpen = () => !!document.querySelector('[data-guide="feedback-box"]');
+
+/** Opens (true) or closes (false) the Feedback box as a look only. */
+function showFeedbackBox(open: boolean): void {
+  dispatchEvent(new CustomEvent(TOUR_FEEDBACK_EVENT, { detail: open }));
+}
+
+/** Set with FIRST_SHOOT_KEY when the page reloads after clearing the sample: go to New shoot once it's back. */
+const GO_NEW_KEY = "cc-first-shoot-go";
+
 /** What he calls the link he taps: the page's own name when the link reads as that (a tab with a count, say "Home 2"). */
 function tapName(link: HTMLElement, target: string): string {
   const name = nameOf(link);
@@ -226,10 +243,10 @@ export function Walkthrough() {
  * The stop on screen, with what the bubble needs from the tour being given
  * (kept here so drawing it never reads the tour's ref).
  */
-type Showing = { index: number; spot: TourSpot; id: string; text: string; of: number; taps: boolean };
+type Showing = { index: number; spot: TourSpot; id: string; text: string; legend: TourSpot["legend"]; of: number; taps: boolean };
 
 /** What a button in his tour bubble asks for. */
-type Answer = "next" | "back" | "end" | "done" | "later";
+type Answer = "next" | "back" | "end" | "done" | "later" | "first";
 const ANSWER_EVENT = "cc-tour-answer";
 /** Passes a button press to the running tour. */
 function answer(move: Answer): void {
@@ -329,6 +346,7 @@ function Tour() {
     tidySample(done);
     document.documentElement.removeAttribute("data-touring");
     dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: false }));
+    if (feedbackBoxOpen()) showFeedbackBox(false);
     setShowing(null);
     setTapping(null);
     setDimmed(false);
@@ -474,6 +492,22 @@ function Tour() {
     [press],
   );
 
+  /**
+   * The account menu stop: each line of the menu lights up in turn, about
+   * as fast as he names them, so your eye follows down the menu once.
+   */
+  const sweepMenu = useCallback(async (said: string, mine: number) => {
+    const items = [...document.querySelectorAll<HTMLElement>('[data-guide="account"] [role=menu] [data-menu-item]')].filter(onScreen);
+    if (!items.length) return;
+    const each = Math.min(1100, Math.max(500, readingMs(said) / items.length));
+    for (const item of items) {
+      if (run.current !== mine) break;
+      item.setAttribute("data-cc-tour-lit", "");
+      await wait(each);
+      item.removeAttribute("data-cc-tour-lit");
+    }
+  }, []);
+
   /** What he does on New shoot once a stop shows: plays the upload, or fills in a field of the sample. */
   const act = useCallback(async (what: TourAct, el: Element | null, said: string, mine: number) => {
     // His bubble lands first, so your eyes are on the spot when he starts filling it in.
@@ -484,6 +518,7 @@ function Tour() {
     };
     if (run.current !== mine) return what === "upload" ? addAnyway() : undefined;
     if (what === "post") return void (await showPosting(el, said, mine));
+    if (what === "menu") return void (await sweepMenu(said, mine));
     if (what !== "upload") return sampleStep({ step: what });
     // The upload taps and drags, over where his words are: time to read them first.
     await wait(readingMs(said));
@@ -497,7 +532,7 @@ function Tour() {
     });
     // Cut short (Next pressed mid-way): the photos go in all the same.
     if (run.current !== mine) addAnyway();
-  }, [showPosting]);
+  }, [showPosting, sweepMenu]);
 
   /**
    * Going Back to stop `i` on `target`: the sample is put back the way it was
@@ -543,6 +578,12 @@ function Tour() {
         if (!target) continue;
         expected.current = target;
         if (!stop.menu && pathRef.current === target) dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: false }));
+        // The Feedback box is only up for its own stop (Back or Next away puts the box down).
+        if (!stop.feedbackBox && feedbackBoxOpen()) {
+          showFeedbackBox(false);
+          await wait(prefersReducedMotion() ? 160 : 300);
+          if (run.current !== mine) return;
+        }
         // He taps through the app to get there, the way you would, so you learn the path
         // (from an open menu, straight to the item in the menu).
         if (pathRef.current !== target && !(await tapThrough(target, mine))) {
@@ -569,6 +610,12 @@ function Tour() {
             dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: true }));
           }
           await until(() => (menuOpen() ? true : null), 1500);
+        }
+        // Back to the Feedback box's stop: the box opens again, just as it was.
+        if (stop.feedbackBox && !feedbackBoxOpen()) {
+          // No Feedback button (not set up yet, see FeedbackButton): no box to show either.
+          if (!document.querySelector('[data-guide="feedback"]')) continue;
+          showFeedbackBox(true);
         }
         if (run.current !== mine) return;
         const found = await until(() => findSpot(stop.spots), 5000);
@@ -614,6 +661,7 @@ function Tour() {
           spot: found.spot,
           id: stop.id,
           text: textOf(stop, found.spot, device.current),
+          legend: legendOf(found.spot, device.current),
           of: tour.length - 1,
           taps: !!stop.tap,
         });
@@ -641,7 +689,8 @@ function Tour() {
       const el = stop.tap ? [...document.querySelectorAll<HTMLElement>(stop.tap.at)].find(onScreen) : undefined;
       if (stop.tap && el) {
         if (!(await showTap(el, stop.tap.line, mine))) return;
-        if (!(await press(el, mine, () => el.click()))) return;
+        // Feedback: the box opens as a look only, so nothing can be sent from the tour.
+        if (!(await press(el, mine, () => (stop.id === "feedback" ? showFeedbackBox(true) : el.click())))) return;
         if (stop.id === "new-write") {
           // The sample shoot is made and opens; the next stop is on its page.
           await until(() => (shoot.current && pathRef.current === `/projects/${shoot.current}` ? true : null), 10000);
@@ -689,7 +738,18 @@ function Tour() {
     } catch {
       // Nothing to reveal.
     }
-    if (reset) {
+    let goNew = false;
+    try {
+      goNew = sessionStorage.getItem(GO_NEW_KEY) === "1";
+      sessionStorage.removeItem(GO_NEW_KEY);
+    } catch {
+      // Stays Home.
+    }
+    if (reset && goNew) {
+      const reveal = playResetReveal(prefersReducedMotion());
+      document.documentElement.removeAttribute("data-cc-reset");
+      void reveal.then(() => router.push("/new"));
+    } else if (reset) {
       const reveal = playResetReveal(prefersReducedMotion());
       document.documentElement.removeAttribute("data-cc-reset");
       void reveal.then(() =>
@@ -746,13 +806,20 @@ function Tour() {
             { label: "Not now", run: say("later") },
             { label: "Show me", primary: true, run: say("next") },
           ]
-        : [
-            ...(last ? [] : [{ label: "End tour", quiet: true, run: say("end") }]),
-            // Back always works: going back past a tap (Write, Approve) puts the sample back as it was.
-            { label: "Back", run: say("back") },
-            { label: last ? "Done" : "Next", primary: true, run: say(last ? "done" : "next") },
-          ];
-    const tip: Tip = { id: showing.id, title: spot.title, text: showing.text, legend: spot.legend, at: spot.at, actions, only: true, stay: true };
+        : last
+          ? [
+              { label: "Back", run: say("back") },
+              { label: "I'll look around", run: say("done") },
+              // Straight into a real shoot, with a hint at each step (FirstShootHints).
+              { label: "Make my first shoot", primary: true, run: say("first") },
+            ]
+          : [
+              { label: "End tour", quiet: true, run: say("end") },
+              // Back always works: going back past a tap (Write, Approve) puts the sample back as it was.
+              { label: "Back", run: say("back") },
+              { label: "Next", primary: true, run: say("next") },
+            ];
+    const tip: Tip = { id: showing.id, title: spot.title, text: showing.text, legend: showing.legend, at: spot.at, actions, only: true, stay: true };
     return { tip, lead: index === 0 ? undefined : `Tour · ${index} of ${of}` };
   }, [showing]);
 
@@ -765,14 +832,27 @@ function Tour() {
       if (move === "next") void (taps ? tapAndGo(index) : goTo(index + 1));
       else if (move === "back") void goTo(index - 1, -1);
       else if (move === "later") finish("Any time. \u201cTake the tour\u201d is in your account menu.");
-      else {
+      else if (move === "first") {
+        companionReact("joy");
+        let sample: string | null = shoot.current;
+        try {
+          localStorage.setItem(FIRST_SHOOT_KEY, "on");
+          sample ??= localStorage.getItem(SAMPLE_KEY);
+          // Clearing the sample reloads the page; New shoot opens once the page is back.
+          if (sample) sessionStorage.setItem(GO_NEW_KEY, "1");
+        } catch {
+          // Private windows: New shoot still opens, just without the hints.
+        }
+        finish(undefined, true);
+        if (!sample) router.push("/new");
+      } else {
         if (move === "done") companionReact("joy");
         finish(undefined, move === "done");
       }
     };
     addEventListener(ANSWER_EVENT, onAnswer);
     return () => removeEventListener(ANSWER_EVENT, onAnswer);
-  }, [showing, goTo, finish, tapAndGo]);
+  }, [showing, goTo, finish, tapAndGo, router]);
 
   // The stop is the open tip in every mode, so nothing else he noticed
   // pops up over it, and the spotlight sits on its spot. Lively says it in

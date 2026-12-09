@@ -45,6 +45,20 @@ const TOPICS: Topic[] = [
     ),
   },
   {
+    title: "Your work or a client's",
+    body: (
+      <>
+        <p>On New shoot, say whether the shoot is your own work or for a client.</p>
+        <p>
+          For your own work, posts are written as you, in your voice. For a client, they&apos;re still written as you and mention the
+          client naturally, like a post on your page about their wedding. With Studio, pick In their voice and posts are written as the
+          client, for their own accounts, in a voice learned just for them. Teach that voice on Teach me: pick whose voice at the top
+          first.
+        </p>
+      </>
+    ),
+  },
+  {
     title: "Write and check your posts",
     body: (
       <>
@@ -149,7 +163,11 @@ const TOPICS: Topic[] = [
   },
 ];
 
-export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+/**
+ * `onFeedback`, when given, adds "Still stuck?" with a way to send
+ * feedback (only once notes can reach the founder, see AccountBar).
+ */
+export function HelpDialog({ open, onClose, onFeedback }: { open: boolean; onClose: () => void; onFeedback?: () => void }) {
   const presence = usePresence(open, 280);
 
   useEffect(() => {
@@ -199,7 +217,7 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold text-stone-900">Take the guided tour</span>
-              <span className="block fs-13 text-stone-600">Your companion taps through every part of the app with you, so you learn the way to each page. About three minutes.</span>
+              <span className="block fs-13 text-stone-600">Your companion taps through every part of the app with you, so you learn the way to each page. About six minutes.</span>
             </span>
             <span aria-hidden className="text-lg text-stone-600 transition-transform group-hover:translate-x-0.5">
               →
@@ -224,7 +242,21 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
             ))}
           </ul>
         </div>
-        <div className="flex justify-end gap-2 border-t border-stone-200 p-4 sm:px-5">
+        <div className="flex items-center justify-end gap-2 border-t border-stone-200 p-4 sm:px-5">
+          {onFeedback && (
+            <>
+              <span className="mr-auto text-sm text-stone-600">Still stuck?</span>
+              <Button
+                variant="quiet"
+                onClick={() => {
+                  onClose();
+                  onFeedback();
+                }}
+              >
+                Send feedback
+              </Button>
+            </>
+          )}
           <Button variant="secondary" onClick={onClose}>
             Close
           </Button>

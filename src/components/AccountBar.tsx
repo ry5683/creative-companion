@@ -13,7 +13,7 @@ import { useFeature } from "@/lib/useFeatures";
 import { OnPage } from "./OnPage";
 import { HelpDialog } from "./HelpDialog";
 import { Walkthrough, WALKTHROUGH_EVENT } from "./Walkthrough";
-import { TOUR_MENU_EVENT } from "@/lib/companion/tour";
+import { TOUR_FEEDBACK_EVENT, TOUR_MENU_EVENT } from "@/lib/companion/tour";
 import { Menu, type MenuItem } from "./brand";
 import { IdleSignOut } from "./IdleSignOut";
 import { FORWARD } from "./PageMotion";
@@ -31,7 +31,8 @@ import { useConnections, type ConnectionState } from "@/lib/social/useConnection
  * icons (computers only: on phones they're in the bottom bar), Feedback,
  * and the account menu. Also starts the welcome when the app opens. Each
  * place in the app is reached from one spot only: Settings, Teach me, Help
- * and the tour from the account menu, and New shoot from Home.
+ * and the tour from the account menu, and New shoot from Home. Feedback is
+ * the one exception: also in the account menu and Help, so someone lost finds it.
  */
 
 export { SHOOTS_CHANGED } from "./NavTabs";
@@ -45,7 +46,23 @@ export function AccountBar() {
   const [known, setKnown] = useState(false);
   const router = useRouter();
   const [feedback, setFeedback] = useState(false);
+  /** The tour opened the box just to show it: nothing can be sent. */
+  const [feedbackLook, setFeedbackLook] = useState(false);
   const closeFeedback = useCallback(() => setFeedback(false), []);
+  const openFeedback = useCallback(() => {
+    setFeedbackLook(false);
+    setFeedback(true);
+  }, []);
+  useEffect(() => {
+    const onTourFeedback = (event: Event) => {
+      const open = !!(event as CustomEvent<boolean>).detail;
+      if (open) setFeedbackLook(true);
+      setFeedback(open);
+    };
+    addEventListener(TOUR_FEEDBACK_EVENT, onTourFeedback);
+    return () => removeEventListener(TOUR_FEEDBACK_EVENT, onTourFeedback);
+  }, []);
+  const feedbackOn = useFeature("feedback");
   const [help, setHelp] = useState(false);
   const closeHelp = useCallback(() => setHelp(false), []);
   /** The tour's last stop holds the account menu open to show what's in it. */
@@ -148,13 +165,13 @@ export function AccountBar() {
             <OnPage>
               <IdleSignOut />
               <Walkthrough />
-              <FeedbackDialog open={feedback} onClose={closeFeedback} />
+              <FeedbackDialog open={feedback} onClose={closeFeedback} look={feedbackLook} />
             </OnPage>
           )}
           <OnPage>
-            <HelpDialog open={help} onClose={closeHelp} />
+            <HelpDialog open={help} onClose={closeHelp} onFeedback={email && feedbackOn ? openFeedback : undefined} />
           </OnPage>
-          {email && <FeedbackButton onClick={() => setFeedback(true)} />}
+          {email && <FeedbackButton onClick={openFeedback} />}
           {known && (email || !hosted) && (
             <span data-guide="account" className="contents">
               <AccountMenu
@@ -165,6 +182,7 @@ export function AccountBar() {
                 anyConnected={anyConnected}
                 connectedLabel={connectedLabel}
                 onHelp={() => setHelp(true)}
+                onFeedback={email && feedbackOn ? openFeedback : undefined}
                 onSignOut={() => void signOut()}
               />
             </span>
@@ -211,6 +229,7 @@ function AccountMenu({
   anyConnected,
   connectedLabel,
   onHelp,
+  onFeedback,
   onSignOut,
 }: {
   email: string | null;
@@ -220,6 +239,8 @@ function AccountMenu({
   anyConnected: boolean;
   connectedLabel: string;
   onHelp: () => void;
+  /** Left out until notes can reach the founder. */
+  onFeedback?: () => void;
   onSignOut: () => void;
 }) {
   const profile = useProfile();
@@ -279,7 +300,8 @@ function AccountMenu({
         </span>
       }
       header={
-        <div data-guide="menu-sessions" className="mb-1 rounded-lg border border-stone-200/80 bg-stone-50/80 px-2.5 py-2">
+        // The tour stops on the dots only while Lightroom or Resolve is linked.
+        <div data-guide={anyConnected ? "menu-sessions" : undefined} className="mb-1 rounded-lg border border-stone-200/80 bg-stone-50/80 px-2.5 py-2">
           {email && <p className="mb-1.5 truncate text-xs font-medium text-stone-500">{email}</p>}
           <p className="mb-1 font-mono fs-10 font-semibold uppercase tracking-[0.07em] text-stone-400">
             Connected sessions
@@ -328,6 +350,7 @@ function AccountMenu({
         ...(founder ? [{ label: "Admin", icon: <AdminIcon />, href: "/admin", separated: true }] : []),
         { label: "Take the tour", icon: <TourIcon />, accent: true, separated: true, onSelect: () => dispatchEvent(new Event(WALKTHROUGH_EVENT)) },
         { label: "Help", icon: <HelpIcon />, onSelect: onHelp },
+        ...(onFeedback ? [{ label: "Feedback", icon: <FeedbackIcon />, onSelect: onFeedback }] : []),
         ...(email ? [{ label: "Sign out", icon: <SignOutIcon />, separated: true, onSelect: onSignOut }] : []),
       ]}
     />

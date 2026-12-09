@@ -8,6 +8,8 @@ import { reviewBulk } from "../companion/bulkReview";
 import { byRef, snapshot } from "./snapshot";
 import { fillTheWeek } from "./fillWeekJob";
 import { reduceMotion } from "@/lib/access";
+import { featureOnNow } from "@/lib/useFeatures";
+import { MAX_FEEDBACK_CHARS } from "@/lib/feedback";
 
 /**
  * Carries out what you asked for, the way you'd do it by hand: each control
@@ -38,7 +40,18 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const still = () => typeof matchMedia !== "undefined" && reduceMotion();
 
 /** A plan waiting on your yes, with what's left of it, and its step on the board. */
-let pending: { text: string; steps: Step[]; plan: Plan; label: string; after: string[]; hops: number; job: string; task: string } | null = null;
+let pending: {
+  text: string;
+  steps: Step[];
+  plan: Plan;
+  label: string;
+  after: string[];
+  hops: number;
+  job: string;
+  task: string;
+  /** Not something to do on the page: what you said, offered to the team as feedback. */
+  feedback?: boolean;
+} | null = null;
 /** The job on the board that what he's doing belongs to. */
 let job = "";
 
@@ -50,6 +63,10 @@ async function settle(yes: boolean, hands: Hands, fromBoard: boolean): Promise<v
   // A tap on the board has already marked the step itself.
   if (!fromBoard) setTask(was.job, was.task, yes ? { state: "done", note: undefined } : { state: "failed", note: "You said no, so I left it." });
   else if (yes) setTask(was.job, was.task, { state: "done" });
+  if (yes && was.feedback) {
+    await sendFeedback(was.text, was.job, was.task, hands);
+    return;
+  }
   if (yes) {
     job = was.job;
     await carryOut(was.text, { ...was.plan, steps: was.steps }, hands, was.after, was.hops, true);
@@ -58,6 +75,44 @@ async function settle(yes: boolean, hands: Hands, fromBoard: boolean): Promise<v
   hands.say("Okay, I left it.");
   hands.signal("Left it.", "ok");
   endJob(was.job, "Left it.");
+}
+
+/** Sends what you said to the team, the same way the Feedback box does, with the page you're on. */
+async function sendFeedback(text: string, jobId: string, task: string, hands: Hands): Promise<void> {
+  try {
+    await api("/api/feedback", jsonRequest("POST", { message: text.slice(0, MAX_FEEDBACK_CHARS), page: window.location.pathname }));
+    setTask(jobId, task, { state: "done", label: "Sent as feedback" });
+    hands.say("Sent. Thank you, the team reads every note.");
+    hands.signal("Sent as feedback.", "ok");
+    endJob(jobId, "Sent as feedback.");
+  } catch (cause) {
+    setTask(jobId, task, { state: "failed", note: (cause as Error).message });
+    hands.signal((cause as Error).message, "miss");
+    endJob(jobId, (cause as Error).message, true);
+  }
+}
+
+/** Words that sound like a note for the team: lost, stuck, broken, a wish or an idea. */
+export const NOTE_FOR_TEAM =
+  /\b(confus\w*|lost|stuck|can'?t find|cannot find|broken|bug|crash\w*|doesn'?t work|isn'?t working|not working|wish|(it|this|you|app) should|would be (nice|great|better)|idea|suggest\w*|annoy\w*|hate|frustrat\w*|feedback|hard to)\b/i;
+
+/**
+ * Nothing on the page matches what you said ("this is confusing", "I can't
+ * find my calendar"): rather than lose your words, he offers to send them
+ * to the team as feedback. Yes (said, typed or tapped on the board) sends
+ * them; anything else lets them go. Only once notes can reach the team.
+ */
+function offerFeedback(text: string, plan: Plan, hands: Hands): boolean {
+  if (!featureOnNow("feedback") || text.trim().split(/\s+/).length < 3) return false;
+  // He answered a question ("what does Approve do?"): only offer when what you said sounds like a note for the team.
+  if (plan.say && !NOTE_FOR_TEAM.test(text)) return false;
+  const question = "Send what you said to the team as feedback?";
+  const jobId = job;
+  const task = askTask(jobId, "Send as feedback", question, (yes) => void settle(yes, hands, true));
+  pending = { text: text.trim(), steps: [], plan, label: "Send as feedback", after: [], hops: 0, job: jobId, task, feedback: true };
+  hands.say(`${plan.say ? `${plan.say} ` : "I can't do that one here. "}I can send what you said to the team as feedback, though. Send it? Say yes, or no.`);
+  hands.signal("Say yes to send as feedback.", "miss");
+  return true;
 }
 
 /** A yes or no to the question he just asked. True when it was one (and was handled). */
@@ -441,6 +496,7 @@ async function ask(text: string, hands: Hands, after: string[] = [], hops = 0): 
     return;
   }
   if (!plan.steps.length) {
+    if (offerFeedback(text, plan, hands)) return;
     hands.say(plan.say || "I'm not sure how to do that here. Try saying it another way.");
     hands.signal(plan.say || "I'm not sure how to do that here.", "miss");
     endJob(job, plan.say || "I'm not sure how to do that here.", true);

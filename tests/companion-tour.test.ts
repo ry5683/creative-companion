@@ -29,20 +29,17 @@ describe("the guided tour's script", () => {
       expect(new Set(tour.map((stop) => stop.id)).size).toBe(tour.length);
     }
     // Where a phone works differently, the phone tour has its own words.
-    for (const id of ["home-start", "new-photos", "new-videos", "voice", "feedback", "shoot-post"]) {
+    for (const id of ["home-start", "new-photos", "voice", "feedback", "shoot-post"]) {
       const spot = phone.find((stop) => stop.id === id)?.spots[0];
       expect(spot?.phoneText, id).toBeTruthy();
       expect(spot?.phoneText).not.toMatch(/computer, drag|click/i);
     }
   });
 
-  it("tells you videos work too, in both tours, right after the photos", () => {
-    for (const device of ["phone", "computer"] as const) {
-      const tour = tourFor(device);
-      const photos = tour.findIndex((stop) => stop.id === "new-photos");
-      expect(tour[photos + 1].id).toBe("new-videos");
-      expect(tour[photos + 1].spots[0].at).toContain("add-videos");
-    }
+  it("tells you videos work too, in both tours, on the photos stop", () => {
+    const photos = TOUR.find((stop) => stop.id === "new-photos")!.spots[0];
+    expect(photos.text).toMatch(/Videos work too/);
+    expect(photos.phoneText).toMatch(/Videos work too/);
     const words = JSON.stringify(TOUR.find((stop) => stop.id === "home-start"));
     expect(words).toMatch(/photos and videos/);
   });
@@ -92,9 +89,12 @@ describe("the guided tour's script", () => {
     expect(words).toContain("Personalize me");
   });
 
-  it("walks the account menu in one run of stops, then leaves the menu closed", () => {
+  it("shows the account menu in one stop that names every line, then leaves the menu closed", () => {
     const menu = TOUR.map((stop, i) => (stop.menu ? i : -1)).filter((i) => i >= 0);
-    expect(menu.length).toBeGreaterThan(3);
+    // One stop for the menu (each line lights up in turn), plus the Lightroom dots only while linked.
+    expect(menu.length).toBeLessThanOrEqual(2);
+    expect(TOUR[menu[0]].act).toBe("menu");
+    for (const name of ["Settings", "Teach me", "Help", "Feedback", "Take the tour"]) expect(TOUR[menu[0]].spots[0].text).toContain(quoted(name));
     // One block, never split, and the tour doesn't end inside the menu.
     expect(menu.at(-1)! - menu[0] + 1).toBe(menu.length);
     expect(TOUR.at(-1)?.menu).toBeFalsy();
@@ -122,6 +122,39 @@ describe("the guided tour's script", () => {
     expect(pathOf("shoot", "abc", "/")).toBe("/projects/abc");
     expect(pathOf("here", null, "/approved")).toBe("/approved");
     expect(pathOf("/settings", null, "/")).toBe("/settings");
+  });
+
+  it("shows Feedback first: right after the hello he opens the box, as a look only", () => {
+    for (const device of ["phone", "computer"] as const) {
+      const tour = tourFor(device);
+      expect(tour[1].id).toBe("feedback");
+      expect(tour[1].tap?.at).toContain("feedback");
+      expect(tour[1].tap?.line).toMatch(/Nothing gets sent/);
+      expect(tour[2].id).toBe("feedback-box");
+      expect(tour[2].feedbackBox).toBe(true);
+      // Only the box's own stop holds the box open.
+      expect(tour.filter((stop) => stop.feedbackBox).length).toBe(1);
+    }
+  });
+
+  it("tells you “Change” is only for the post, and app ideas go to “Feedback”", () => {
+    const review = TOUR.find((stop) => stop.id === "shoot-review")!.spots[0].text;
+    expect(review).toContain("\u201cChange\u201d is only for this post");
+    expect(review).toMatch(/idea for the app.*\u201cFeedback\u201d/);
+  });
+
+  it("ends with where everything lives, Feedback included, for phones and computers", () => {
+    const done = TOUR.at(-1)!.spots[0];
+    for (const legend of [done.legend, done.phoneLegend]) {
+      const labels = (legend ?? []).map((item) => item.label);
+      expect(labels).toEqual(expect.arrayContaining(["Home", "Approved", "Settings", "Teach me", "Feedback"]));
+    }
+  });
+
+  it("stays short: under 30 stops a tour (the Lightroom dots and Plan skip for many), and says an honest length", () => {
+    expect(tourFor("phone").length).toBeLessThanOrEqual(27);
+    expect(tourFor("computer").length).toBeLessThanOrEqual(28);
+    expect(TOUR[0].spots[0].text).toMatch(/about six minutes/);
   });
 
   it("leaves words up long enough to read before he taps, longer for more words", () => {
@@ -266,8 +299,8 @@ describe("his three promises beside any spot, on any screen", () => {
 
 describe("the plan stops", () => {
   it("show online only: the app on your own computer has no plans", () => {
-    expect(tourFor("computer").map((s) => s.id)).toEqual(expect.arrayContaining(["menu-plan", "plan"]));
+    expect(tourFor("computer").map((s) => s.id)).toContain("plan");
     expect(tourFor("phone", false).map((s) => s.id)).not.toContain("plan");
-    expect(tourFor("computer", false).map((s) => s.id)).not.toContain("menu-plan");
+    expect(tourFor("computer", false).map((s) => s.id)).not.toContain("plan");
   });
 });

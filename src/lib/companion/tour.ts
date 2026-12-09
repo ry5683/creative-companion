@@ -11,7 +11,6 @@
  */
 
 import { DIRECT_POSTING } from "../social/directPosting";
-import { SHOW_ANALYTICS } from "../showAnalytics";
 
 /**
  * Where a stop happens. "shoot" is the sample shoot the tour makes on New
@@ -29,6 +28,8 @@ export type TourSpot = {
   legend?: { label: string; means: string; primary?: boolean }[];
   /** What he says instead on the phone tour, when a phone works differently (the bottom bar, the photo picker, the share menu). */
   phoneText?: string;
+  /** The legend on the phone tour, where a phone's places differ. */
+  phoneLegend?: { label: string; means: string; primary?: boolean }[];
 };
 
 /**
@@ -36,9 +37,10 @@ export type TourSpot = {
  * shoot (lib/companion/tourSample.ts): "upload" plays how adding photos
  * looks and the sample photos land; "name", "make" and "note" fill in a
  * field. On the shoot, "post" plays how posting to Instagram from your
- * phone looks (components/companion/postDemo.ts).
+ * phone looks (components/companion/postDemo.ts). In the account menu,
+ * "menu" lights up each line of the menu in turn while he names them.
  */
-export type TourAct = "upload" | "name" | "make" | "note" | "post";
+export type TourAct = "upload" | "name" | "make" | "note" | "post" | "menu";
 
 /** Which tour: phones (the bottom bar layout) get their own, with their own stops and words. */
 export type TourDevice = "phone" | "computer";
@@ -57,6 +59,8 @@ export type TourStop = {
   spots: TourSpot[];
   /** Holds the account menu open while this stop shows (he taps it open first). */
   menu?: boolean;
+  /** Holds the Feedback box open, as a look only (nothing can be sent), while this stop shows. */
+  feedbackBox?: boolean;
   /** What he does once the stop shows. */
   act?: TourAct;
   /** What he taps when you press Next, after saying `line` and leaving time to read it. */
@@ -64,20 +68,24 @@ export type TourStop = {
 };
 
 const guide = (name: string) => `[data-guide="${name}"]`;
-/** One item of the open account menu. */
-const menuItem = (label: string) => `${guide("account")} [data-menu-item="${label}"] [role=menuitem]`;
 
-/** The account menu, item by item. Items that are switched off aren't on the menu, so their stops are skipped. */
+/**
+ * The account menu, in one stop: he names what's in the menu while each
+ * line lights up in turn (act "menu"), rather than a stop per line. The
+ * Lightroom and Resolve dots get their own stop only while one of those
+ * apps is linked (the dots carry data-guide="menu-sessions" only then).
+ */
 const MENU_STOPS: TourStop[] = [
   {
     id: "menu",
     page: "here",
     menu: true,
+    act: "menu",
     spots: [
       {
         at: `${guide("account")} [role=menu]`,
-        title: "Your account menu",
-        text: "Everything else lives in this menu. To open the menu, tap your account button at the top right of any page. Let me go through each line so you know what's in here.",
+        title: "Everything else is in here",
+        text: "Your account menu holds the rest: “Settings”, “Plan”, “Teach me”, “Calendar”, “What I did”, “Help” and “Feedback”, plus “Take the tour” to see this tour again. Tap your account button at the top right of any page to open the menu.",
       },
     ],
   },
@@ -89,119 +97,34 @@ const MENU_STOPS: TourStop[] = [
       {
         at: guide("menu-sessions"),
         title: "Lightroom and Resolve",
-        text: "Edit your photos in Lightroom Classic or DaVinci Resolve? These dots light up while that app is linked to me. A lit dot means a shoot is on its way to your “Home” page.",
+        text: "These dots light up while Lightroom Classic or DaVinci Resolve is linked to me. A lit dot means a shoot is on its way to your “Home” page.",
         phoneText:
-          "Edit your photos in Lightroom Classic or DaVinci Resolve on your computer? These dots light up while that app is linked to me, and the shoots you send from there show up here on your phone too.",
+          "These dots light up while Lightroom Classic or DaVinci Resolve on your computer is linked to me, and the shoots you send from there show up here on your phone too.",
       },
     ],
-  },
-  {
-    id: "menu-settings",
-    page: "here",
-    menu: true,
-    spots: [
-      {
-        at: menuItem("Settings"),
-        title: "Settings",
-        text: "Change your name and picture, how I look and act, light or dark mode, and your website.",
-        phoneText:
-          "Change your name and picture, how I look and act, light or dark mode, and your website. “Settings” is also right in your bottom bar, one tap away.",
-      },
-    ],
-  },
-  {
-    id: "menu-plan",
-    page: "here",
-    menu: true,
-    hostedOnly: true,
-    spots: [
-      {
-        at: menuItem("Plan"),
-        title: "Your plan",
-        text: "Which plan you're on and how many shoots you have left this month. Upgrade or cancel from here any time.",
-      },
-    ],
-  },
-  {
-    id: "menu-teach",
-    page: "here",
-    menu: true,
-    spots: [
-      {
-        at: menuItem("Teach me"),
-        title: "Teach me",
-        text: "Where you show me how you write. This page matters more than any other, so we'll go there right after this menu.",
-      },
-    ],
-  },
-  {
-    id: "menu-calendar",
-    page: "here",
-    menu: true,
-    spots: [
-      {
-        at: menuItem("Calendar"),
-        title: "Calendar",
-        text: DIRECT_POSTING
-          ? "See which posts go out on which day, and which ones already went out."
-          : "See the posts you've planned, day by day. I'll remind you when each one is due.",
-        
-      },
-    ],
-  },
-  ...(DIRECT_POSTING
-    ? ([
-        {
-          id: "menu-replies",
-          page: "here",
-          menu: true,
-          spots: [{ at: menuItem("Replies"), title: "Replies", text: "Comments and messages from your followers, each with a reply I wrote that sounds like you." }],
-        },
-      ] satisfies TourStop[])
-    : []),
-  ...(DIRECT_POSTING && SHOW_ANALYTICS
-    ? ([
-        {
-          id: "menu-results",
-          page: "here",
-          menu: true,
-          spots: [{ at: menuItem("Results"), title: "Results", text: "See how your posts are doing: likes, comments, saves and how many people saw them." }],
-        },
-      ] satisfies TourStop[])
-    : []),
-  ...(SHOW_ANALYTICS
-    ? ([
-        {
-          id: "menu-report",
-          page: "here",
-          menu: true,
-          spots: [{ at: menuItem("Monthly report"), title: "Monthly report", text: "A short recap each month: what you posted, what worked best, and what to try next." }],
-        },
-      ] satisfies TourStop[])
-    : []),
-  {
-    id: "menu-tour",
-    page: "here",
-    menu: true,
-    spots: [{ at: menuItem("Take the tour"), title: "Take the tour", text: "Want a refresher later? Tap this and I'll give you this tour again." }],
-  },
-  {
-    id: "menu-help",
-    page: "here",
-    menu: true,
-    spots: [{ at: menuItem("Help"), title: "Help", text: "Stuck on something? “Help” has quick answers about adding photos, checking posts, posting and linking Lightroom." }],
-  },
-  {
-    id: "menu-sign-out",
-    page: "here",
-    menu: true,
-    spots: [{ at: menuItem("Sign out"), title: "Sign out", text: "Signs you out on this phone or computer. All your shoots and everything I've learned about you stay saved." }],
   },
 ];
 
+/** Where things are, for the last stop: a phone keeps Home, Approved and Settings in the bottom bar. */
+const PLACES_PHONE: NonNullable<TourSpot["legend"]> = [
+  { label: "Home", means: "Bottom bar, or tap the logo." },
+  { label: "Approved", means: "Bottom bar." },
+  { label: "Settings", means: "Bottom bar." },
+  { label: "Teach me", means: "Account menu, with “Calendar” and “Help”." },
+  { label: "Feedback", means: "Top right. Tell us when you're stuck.", primary: true },
+];
+const PLACES_COMPUTER: NonNullable<TourSpot["legend"]> = [
+  { label: "Home", means: "Top left, or click the logo." },
+  { label: "Approved", means: "Top left, next to “Home”." },
+  { label: "Settings", means: "Account menu." },
+  { label: "Teach me", means: "Account menu, with “Calendar” and “Help”." },
+  { label: "Feedback", means: "Top right. Tell us when you're stuck.", primary: true },
+];
+
 /**
- * The tour, in order: one sample shoot from start to finish, then the rest
- * of the app. Every line names what it means: never a bare "it".
+ * The tour, in order: how to get help first, then one sample shoot from
+ * start to finish, then the rest of the app. Every line names what it
+ * means: never a bare "it".
  */
 export const TOUR: TourStop[] = [
   {
@@ -210,7 +133,36 @@ export const TOUR: TourStop[] = [
     spots: [
       {
         title: "Let's make a shoot together",
-        text: "Hi! I'll show you how everything works by making a pretend shoot with you, from photos all the way to a post. I brought sample photos from a made-up café. Nothing gets posted anywhere, the sample doesn't count toward your plan, and I'll delete the sample when we're done. Takes about five minutes, and you can stop any time.",
+        text: "Hi! I'll show you around by making a pretend shoot with you, from photos all the way to a post, with sample photos from a made-up café. Nothing gets posted, and the sample doesn't count toward your plan. Takes about six minutes. Press “Show me” to start. After that, “Next” moves on, and “End tour” stops the tour any time.",
+      },
+    ],
+  },
+  {
+    id: "feedback",
+    page: "/",
+    tap: {
+      at: guide("feedback"),
+      line: "I'll tap “Feedback” now, so you can see the box. Nothing gets sent.",
+    },
+    spots: [
+      {
+        at: guide("feedback"),
+        title: "Lost? Tell us right here",
+        text: "First, the most useful button: “Feedback”, up at the top. Lost or stuck at any point, even during this tour? Click “Feedback” and tell us. Every note goes straight to the person who builds this app.",
+        phoneText:
+          "First, the most useful button: “Feedback”, the speech-bubble button at the top, right beside your account button. Lost or stuck at any point, even during this tour? Tap “Feedback” and tell us. Every note goes straight to the person who builds this app.",
+      },
+    ],
+  },
+  {
+    id: "feedback-box",
+    page: "here",
+    feedbackBox: true,
+    spots: [
+      {
+        at: guide("feedback-box"),
+        title: "Write a line or just talk",
+        text: "This is the box. Type what happened, or tap the mic and talk. Even one line helps. Telling me works too: say what's wrong and I'll offer to send your words along.",
       },
     ],
   },
@@ -227,17 +179,6 @@ export const TOUR: TourStop[] = [
     ],
   },
   {
-    id: "home-shoots",
-    page: "/",
-    spots: [
-      {
-        at: guide("home-shoots"),
-        title: "All your shoots, your way",
-        text: "Every shoot you make is kept in “Your shoots”. Make your own groups there, like Weddings, Portraits or one for each client, so your work stays organized instead of one long list.",
-      },
-    ],
-  },
-  {
     id: "phone-bar",
     page: "/",
     only: "phone",
@@ -245,20 +186,19 @@ export const TOUR: TourStop[] = [
       {
         at: guide("phone-bar"),
         title: "Your bar at the bottom",
-        text: "This bar stays at the bottom of every screen. “Home” shows the shoots waiting for your review (the number on “Home” says how many), and “Approved” holds every post you've said yes to. The square in the middle is me: tap me and just talk. “Type” lets you type to me instead, and “Settings” is where you make the app work your way.",
+        text: "This bar stays at the bottom of every screen. “Home” shows the shoots waiting for your review, and “Approved” holds every post you've said yes to. The square in the middle is me, and “Settings” is where you make the app work your way. Tapping the logo at the top left takes you “Home” too.",
       },
     ],
   },
   {
     id: "logo-home",
     page: "/",
+    only: "computer",
     spots: [
       {
         at: guide("logo-home"),
-        title: "Home is always one tap away",
+        title: "Home is always one click away",
         text: "Wherever you end up, click this logo at the top left and you're back “Home”. “Home”, right next to the logo, does the same.",
-        phoneText:
-          "Wherever you end up, tap this logo at the top left and you're back “Home”. “Home”, in your bottom bar, does the same, and every other page has a “Home” button up at the top too.",
       },
     ],
   },
@@ -283,22 +223,9 @@ export const TOUR: TourStop[] = [
       {
         at: `${guide("new-photos")} button[data-file-picker]`,
         title: "Step 1: add your photos",
-        text: "This box is where your photos go. Drag them in from a folder on your computer, or click the box to pick them. Watch me add four sample photos once you've read this. For your own shoots, 5 to 10 photos work best.",
+        text: "Drag your photos into this box from a folder on your computer, or click the box to pick them. Videos work too: drag the clips in with your photos. Watch me add four sample photos. For your own shoots, 5 to 10 photos work best.",
         phoneText:
-          "This box is where your photos go. Tap the box and pick photos from your camera roll. Watch me add four sample photos once you've read this. For your own shoots, 5 to 10 photos work best.",
-      },
-    ],
-  },
-  {
-    id: "new-videos",
-    page: "/new",
-    spots: [
-      {
-        at: guide("add-videos"),
-        title: "Videos work too",
-        text: "Got video from the shoot? Click “Add videos”, or drag the clips into the box with your photos. I'll write about your clips too, and they can go into your Instagram posts and your TikTok. Our sample is just photos, so on we go.",
-        phoneText:
-          "Shot some video on your phone? Tap “Add videos” and pick the clips from your camera roll. I'll write about your clips too, and they can go into your Instagram posts and your TikTok. Our sample is just photos, so on we go.",
+          "Tap this box and pick photos from your camera roll. Videos work too: tap “Add videos” just below. Watch me add four sample photos. For your own shoots, 5 to 10 photos work best.",
       },
     ],
   },
@@ -320,8 +247,8 @@ export const TOUR: TourStop[] = [
     spots: [
       {
         at: guide("new-whose"),
-        title: "Your voice or a client's",
-        text: "Is the shoot your own work, or for a client? For your own work, I write as you, in your voice. For a client, I still write as you and mention them naturally, like a post on your page about their wedding. With Studio, pick “In their voice” and I'll write as the client, for their own accounts, in a voice I learn just for them. Our sample is your own work.",
+        title: "Your work or a client's",
+        text: "Your own work, or a shoot for a client? Either way I write in your voice. Ours is your own work. “Help” explains client voices.",
       },
     ],
   },
@@ -399,7 +326,7 @@ export const TOUR: TourStop[] = [
       {
         at: guide("review"),
         title: "Approve, change or skip",
-        text: "Read the post. Love the post? Tap “Approve”. Want something different? Tap “Change”, tell me what to fix in your own words, and I'll rewrite the post. Not sure yet? Tap “Skip for now”. Press “Next” and I'll approve this one for you.",
+        text: "Love the post? Tap “Approve”. Want something different? Tap “Change” and tell me what to fix, and I'll rewrite the post. “Change” is only for this post: got an idea for the app, or want something in the app changed? Use “Feedback”. Not sure yet? Tap “Skip for now”. Press “Next” and I'll approve this one for you.",
       },
     ],
   },
@@ -424,9 +351,9 @@ export const TOUR: TourStop[] = [
       {
         at: guide("voice"),
         title: "Change anything, just by asking",
-        text: "Rather talk than click? Click the mic down here and tell me what you want, like \"approve this one\", \"make the first line shorter\" or \"take me to my calendar\". You can type here too.",
+        text: "Rather talk than click? Click the mic down here and tell me what you want, like \"approve this one\", \"make the first line shorter\" or \"take me to my calendar\". You can type here too. Stuck? Just tell me what's wrong and I'll pass your note on.",
         phoneText:
-          "Rather talk than tap? Tap me, the square in the middle of your bottom bar, and tell me what you want, like \"approve this one\", \"make the first line shorter\" or \"take me to my calendar\". Tap “Type”, right next to me, to type instead.",
+          "Rather talk than tap? Tap me, the square in the middle of your bottom bar, and tell me what you want, like \"approve this one\", \"make the first line shorter\" or \"take me to my calendar\". Tap “Type”, right next to me, to type instead. Stuck? Just tell me what's wrong and I'll pass your note on.",
       },
     ],
   },
@@ -438,19 +365,6 @@ export const TOUR: TourStop[] = [
         at: guide("approved"),
         title: "Everything you've approved",
         text: "See? The sample post you just approved is already here. Every post you approve ends up on this page, so you can come back any time to read a post again or copy the words.",
-      },
-    ],
-  },
-  {
-    id: "feedback",
-    page: "here",
-    spots: [
-      {
-        at: guide("feedback"),
-        title: "Tell us what you think",
-        phoneText:
-          "See the little speech bubble up at the top? That's “Feedback”. Tap the bubble any time to tell us what's confusing, what's broken, or what you wish I could do. Every note goes straight to the person who builds this app and gets read, and your notes are how the app gets better for you. Even one line helps!",
-        text: "See “Feedback”, up at the top? Click “Feedback” any time to tell us what's confusing, what's broken, or what you wish I could do. Every note goes straight to the person who builds this app and gets read, and your notes are how the app gets better for you. Even one line helps!",
       },
     ],
   },
@@ -473,29 +387,7 @@ export const TOUR: TourStop[] = [
       {
         at: guide("add-sample"),
         title: "Add your samples here",
-        text: "Pick “Caption” or “Blog post”, paste in one post you wrote and loved, then tap “Save this post”. The box empties so you can add the next one. Three to five is perfect. I learn how you sound from them: your words, your humor, your little habits.",
-      },
-    ],
-  },
-  {
-    id: "teach-voices",
-    page: "/learning",
-    spots: [
-      {
-        at: guide("voice-picker"),
-        title: "Your voice and client voices",
-        text: "Your voice is how you sound on your own pages. On Studio, each client can have a voice of their own too. Pick whose voice you're teaching up here first. Samples you add for a client only shape that client's posts, never yours.",
-      },
-    ],
-  },
-  {
-    id: "teach-talk",
-    page: "/learning",
-    spots: [
-      {
-        at: `${guide("say-sample")} button`,
-        title: "Rather talk?",
-        text: "No old posts handy? Tap “Say or type something” and tell me about a shoot like you'd tell a friend. I learn from that too, and from every change you make to a post, so your posts sound more like you over time.",
+        text: "Pick “Caption” or “Blog post”, paste in one post you wrote and loved, then tap “Save this post”. Three to five is perfect. No old posts handy? Tap “Say or type something” and tell me about a shoot like you'd tell a friend.",
       },
     ],
   },
@@ -554,13 +446,13 @@ export const TOUR: TourStop[] = [
     ],
   },
   {
-    id: "settings-setup",
-    page: "/settings",
+    id: "home-shoots",
+    page: "/",
     spots: [
       {
-        at: guide("settings-setup"),
-        title: "Set up again",
-        text: "Want to go through the setup from the start? Tap “Set up again” and I'll walk you through every choice again, one page at a time.",
+        at: guide("home-shoots"),
+        title: "All your shoots, your way",
+        text: "Back “Home”, our sample is now in “Your shoots”, where every shoot you make is kept. Make your own groups there, like Weddings, Portraits or one for each client, so your work stays organized.",
       },
     ],
   },
@@ -570,7 +462,9 @@ export const TOUR: TourStop[] = [
     spots: [
       {
         title: "That's the whole tour",
-        text: "You just took a shoot from photos all the way to a post. Press “Done” and watch me clear the sample away, so your “Home” is fresh for your own work. Then tap “New shoot” to make a real one. “Take the tour”, in your account menu, shows you all this again.",
+        text: "You took a shoot from photos to a post. Here's where everything lives:",
+        legend: PLACES_COMPUTER,
+        phoneLegend: PLACES_PHONE,
       },
     ],
   },
@@ -640,6 +534,9 @@ export function inMenuLine(path: string, tap: string): string {
 
 /** Fired to open (detail true) or close (false) the account menu while the tour shows what's in the menu. */
 export const TOUR_MENU_EVENT = "cc-tour-menu";
+
+/** Fired to open (detail true) or close (false) the Feedback box as a look only, while the tour shows the box. */
+export const TOUR_FEEDBACK_EVENT = "cc-tour-feedback";
 
 /** The address of a stop's page, or null when the stop needs the sample shoot and there isn't one. */
 export function pathOf(page: TourPage, shootId: string | null, here: string): string | null {
