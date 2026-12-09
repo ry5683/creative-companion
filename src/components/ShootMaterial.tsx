@@ -47,7 +47,10 @@ export function ShootMaterial({
   project,
   actions,
   onError,
+  quiet = false,
 }: {
+  /** Once posts are written: no card until it's opened (from the page's Photos and notes button or ··· menu). */
+  quiet?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Changes each time someone asks to see this section, so the page scrolls to it. */
@@ -68,8 +71,8 @@ export function ShootMaterial({
   }, [focusKey]);
 
   return (
-    <section ref={section} id={MATERIAL_ID} aria-labelledby="material-title" data-guide="sheet" className="grid scroll-mt-24 gap-3">
-      <div className="cc-card !flex flex-wrap items-center justify-between gap-3">
+    <section ref={section} id={MATERIAL_ID} aria-labelledby="material-title" data-guide="sheet" className={`grid scroll-mt-24 gap-3 ${quiet && !open ? "hidden" : ""}`}>
+      <div className={`cc-card !flex flex-wrap items-center justify-between gap-3 ${quiet && !open ? "!hidden" : ""}`}>
         <div className="flex min-w-0 items-center gap-3">
           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[9px] bg-[var(--raised)] font-mono text-xs font-semibold text-[var(--ink)]" aria-hidden>
             1

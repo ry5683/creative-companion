@@ -15,9 +15,8 @@ import { StatusDot } from "./ConnectionDot";
 import type { ProjectSummary } from "@/lib/types";
 import { useFeature } from "@/lib/useFeatures";
 import type { MenuItem } from "./brand";
-import { AccountIcon, AdminIcon, CheckIcon, ChevronRightIcon, FeedbackIcon, HelpIcon, LearnIcon, PlanIcon, RepliesIcon, ResultsIcon, SettingsIcon, SignOutIcon, TimelineIcon, TourIcon } from "./icons";
+import { AccountIcon, AdminIcon, CheckIcon, ChevronRightIcon, FeedbackIcon, HelpIcon, LearnIcon, PlanIcon, RepliesIcon, ResultsIcon, SettingsIcon, SignOutIcon, TimelineIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
-import { WALKTHROUGH_EVENT } from "./Walkthrough";
 
 /**
  * You: everything about you and the app in one list, the same on a phone
@@ -96,11 +95,11 @@ export function useYouItems({
         : [];
   return [
     ...connections,
-    { label: "Teach me", icon: <LearnIcon />, href: "/learning", separated: true },
-    { label: "Settings", icon: <SettingsIcon />, href: "/settings" },
+    { label: "Teach me", icon: <LearnIcon />, href: "/learning", separated: true, about: "Your samples, voice and habits" },
+    { label: "Settings", icon: <SettingsIcon />, href: "/settings", about: "Companion, look, accessibility, connections" },
     // His jobs board: what he's doing and what he did today, with Undo.
-    { label: "What I did", icon: <CheckIcon />, onSelect: openBoard },
-    ...(email ? [{ label: "Plan", icon: <PlanIcon />, href: "/plan", ...(plan ? { hint: planHint(plan) } : {}) }] : []),
+    { label: "What I did today", icon: <CheckIcon />, onSelect: openBoard },
+    ...(email ? [{ label: "Your plan", icon: <PlanIcon />, href: "/plan", ...(plan ? { hint: planHint(plan) } : {}) }] : []),
     // Replies and Results read the connected accounts, so they wait for direct posting.
     ...(DIRECT_POSTING
       ? [
@@ -112,10 +111,10 @@ export function useYouItems({
     ...(SHOW_ANALYTICS ? [{ label: "Monthly report", icon: <TimelineIcon />, href: "/report" }] : []),
     // Only for the person running Creative Companion (lib/admin).
     ...(founder ? [{ label: "Admin", icon: <AdminIcon />, href: "/admin", separated: true }] : []),
-    { label: "Take the tour", icon: <TourIcon />, accent: true, separated: true, onSelect: () => dispatchEvent(new Event(WALKTHROUGH_EVENT)) },
-    { label: "Help", icon: <HelpIcon />, onSelect: onHelp },
-    ...(onFeedback ? [{ label: "Feedback", icon: <FeedbackIcon />, onSelect: onFeedback }] : []),
-    ...(email ? [{ label: "Sign out", icon: <SignOutIcon />, separated: true, onSelect: onSignOut }] : []),
+    // Help opens with the tour as its first, biggest tile (HelpDialog).
+    { label: "Help and the tour", icon: <HelpIcon />, separated: true, onSelect: onHelp },
+    ...(onFeedback ? [{ label: "Send feedback", icon: <FeedbackIcon />, onSelect: onFeedback }] : []),
+    ...(email ? [{ label: "Sign out", icon: <SignOutIcon />, onSelect: onSignOut }] : []),
   ];
 }
 
@@ -178,8 +177,11 @@ export function YouView() {
     if (item.separated || groups.length === 0) groups.push([]);
     groups[groups.length - 1].push(item);
   }
-  const linkedApps = [sessions.lightroom && "Lightroom Classic", sessions.resolve && "DaVinci Resolve"].filter(Boolean) as string[];
-  const about = [plan ? `${planHint(plan)} plan` : null, linkedApps.length ? `${linkedApps.join(" and ")} linked` : "Lightroom and Resolve idle"]
+  const about = [
+    plan ? `${planHint(plan)} plan` : null,
+    sessions.lightroom ? "Lightroom linked" : "Lightroom idle",
+    sessions.resolve ? "Resolve linked" : "Resolve idle",
+  ]
     .filter(Boolean)
     .join(" · ");
   return (
@@ -188,7 +190,7 @@ export function YouView() {
       <section data-guide="you-card" className="cc-panel cc-rise flex items-center gap-3.5 rounded-[18px] p-4">
         <YourFace email={email} size={56} />
         <div className="min-w-0">
-          <p className="font-display text-xl font-bold leading-tight text-stone-900">{profile.name || "You"}</p>
+          <p className="font-display text-xl font-bold leading-tight text-stone-900">{profile.name || "Your studio"}</p>
           {email && <p className="truncate fs-13 text-[var(--ink-muted)]">{email}</p>}
           <p className="fs-13 text-[var(--ink-muted)]">{about}</p>
         </div>
@@ -221,9 +223,11 @@ function YouRow({ item }: { item: MenuItem }) {
       <span className="cc-you-ico" aria-hidden>
         {item.icon}
       </span>
-      <span className="min-w-0 flex-1 truncate">{item.label}</span>
-      {item.hint && <span className="fs-13 font-normal text-[var(--ink-muted)]">{item.hint}</span>}
-      {item.href && <ChevronRightIcon className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" />}
+      <span className="grid min-w-0 flex-1">
+        <span className="truncate">{item.label}</span>
+        {(item.about || item.hint) && <span className="fs-13 font-normal text-[var(--ink-muted)]">{item.about ?? item.hint}</span>}
+      </span>
+      {item.label !== "Sign out" && <ChevronRightIcon className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" />}
     </>
   );
 }

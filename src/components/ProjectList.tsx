@@ -6,18 +6,16 @@ import { matchProject, parseAction } from "@/lib/commands";
 import { type VoiceSignal } from "./VoiceBar";
 import { VoiceCommands } from "./VoiceContext";
 import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
-import { ViewTransition, startTransition, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ViewTransition, startTransition, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import type { Creator, DraftState, ProjectSummary } from "@/lib/types";
 import type { ShootGroups } from "@/lib/shootGroups";
 import { DeleteIcon, FolderIcon, PhotoStackIcon, PlusIcon } from "./icons";
 import { Menu, type MenuItem } from "./brand";
-import { StatusDot } from "./sections";
 import { Button, Hint, LinkButton, inputClass } from "./ui";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { SHOOTS_CHANGED } from "./NavTabs";
 import { FORWARD } from "./PageMotion";
-import { reduceMotion } from "@/lib/access";
 import type { TranscriptionState } from "./TranscriptionSetting";
 
 /**
@@ -55,6 +53,10 @@ export function ProjectList({ show }: { show: "review" | "all" }) {
   const [groups, setGroups] = useState<ShootGroups>({ groups: [], of: {} });
   /** The New group form: open, and the shoot to move into the group once it's made (from a shoot's Group picker). */
   const [making, setMaking] = useState<{ shoot: string | null } | null>(null);
+  /** The group chip picked ("every" for all of them), and what's typed in the search box. */
+  const [inGroup, setInGroup] = useState<string>("every");
+  const [query, setQuery] = useState("");
+  const [renaming, setRenaming] = useState<string | null>(null);
   /** What the confirm dialog is asking about: deleting a shoot, or removing a group. */
   const [ask, setAsk] = useState<{ shoot: ProjectSummary } | { group: { id: string; name: string; count: number } } | null>(null);
 
@@ -179,18 +181,24 @@ export function ProjectList({ show }: { show: "review" | "all" }) {
     if (!listReady || scrolled.current) return;
     scrolled.current = true;
     const id = window.location.hash.slice(1);
-    const group = id.startsWith("group-") ? document.getElementById(id) : null;
-    if (!group) return;
-    group.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
-    group.setAttribute("data-flash", "");
-    const done = setTimeout(() => group.removeAttribute("data-flash"), 1600);
-    return () => clearTimeout(done);
+    if (!id.startsWith("group-")) return;
+    // A link to a group picks its chip.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is only known in the browser
+    setInGroup(id.slice("group-".length));
   }, [listReady]);
 
   const creator = creators.find((c) => c.id === creatorId);
   // Testing tools stay hidden until the server says they're on, so they never flash up for testers.
   const mine = projects?.filter((p) => p.creatorId === creatorId) ?? null;
-  const shown = show === "review" ? (mine?.filter((p) => p.stage === "drafts") ?? null) : mine;
+  const inTab = show === "review" ? (mine?.filter((p) => p.stage === "drafts") ?? null) : mine;
+  const words = query.trim().toLowerCase();
+  const pickedGroup = groups.groups.find((g) => g.id === inGroup) ?? null;
+  const shown =
+    inTab?.filter(
+      (p) =>
+        (!pickedGroup || groups.of[p.id] === pickedGroup.id) &&
+        (!words || p.name.toLowerCase().includes(words) || (p.drafts ?? []).some((d) => POST_NAME[d.kind].toLowerCase().includes(words))),
+    ) ?? null;
 
   const studioLinks = (
     <section className="cc-panel rounded-[18px] p-4 sm:p-5">
@@ -271,19 +279,73 @@ export function ProjectList({ show }: { show: "review" | "all" }) {
       )}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-        {show === "all" && shown && shown.length > 0 && (
-          <div className="grid justify-items-start gap-3">
-            <p className="cc-hint m-0 max-w-[34rem]">
-              {groups.groups.length === 0
-                ? "Sort your shoots into groups, like Weddings or Portraits, so your work isn't one long list."
-                : "Move a shoot with its ··· menu. Removing a group never deletes its shoots."}
-            </p>
-            {!making && (
-              <Button onClick={() => setMaking({ shoot: null })} data-guide="new-group">
-                <PlusIcon />
-                New group
-              </Button>
-            )}
+        {/* Group chips and search, as in the Dec 9 preview. A row's ··· moves it into a group. */}
+        {inTab && inTab.length > 0 && (
+          <div className="grid gap-3 min-[900px]:grid-cols-[1fr_auto] min-[900px]:items-center">
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Show a group">
+              <button type="button" className="cc-chip" aria-pressed={!pickedGroup} onClick={() => setInGroup("every")}>
+                Every group
+              </button>
+              {groups.groups.map((g) => (
+                <button key={g.id} type="button" className="cc-chip" aria-pressed={pickedGroup?.id === g.id} onClick={() => setInGroup(g.id)}>
+                  {g.name}
+                </button>
+              ))}
+              {!making && (
+                <button type="button" className="cc-chip cc-chip-out" onClick={() => setMaking({ shoot: null })} data-guide="new-group">
+                  + Group
+                </button>
+              )}
+            </div>
+            {pickedGroup &&
+              (renaming !== null ? (
+                <form
+                  className="cc-rise flex flex-wrap items-center gap-2 min-[900px]:col-span-2 min-[900px]:row-start-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const name = renaming.trim();
+                    if (!name || name === pickedGroup.name) return setRenaming(null);
+                    void changeGroups({ action: "rename", id: pickedGroup.id, name }).then((ok) => ok && setRenaming(null));
+                  }}
+                >
+                  <input
+                    className={`${inputClass} min-w-0 flex-1 basis-[12rem]`}
+                    aria-label={`New name for ${pickedGroup.name}`}
+                    value={renaming}
+                    maxLength={60}
+                    autoFocus
+                    onChange={(event) => setRenaming(event.target.value)}
+                    onKeyDown={(event) => event.key === "Escape" && setRenaming(null)}
+                  />
+                  <Button variant="quiet" onClick={() => setRenaming(null)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" variant="primary" disabled={!renaming.trim()}>
+                    Save name
+                  </Button>
+                </form>
+              ) : (
+                <p className="cc-rise m-0 flex flex-wrap gap-3 fs-13 min-[900px]:col-span-2 min-[900px]:row-start-2">
+                  <button type="button" className="underline underline-offset-2" onClick={() => setRenaming(pickedGroup.name)}>
+                    Rename {pickedGroup.name}
+                  </button>
+                  <button
+                    type="button"
+                    className="underline underline-offset-2"
+                    onClick={() => setAsk({ group: { id: pickedGroup.id, name: pickedGroup.name, count: inTab.filter((p) => groups.of[p.id] === pickedGroup.id).length } })}
+                  >
+                    Remove group
+                  </button>
+                </p>
+              ))}
+            <input
+              type="search"
+              className={`${inputClass} cc-shoots-search min-[900px]:col-start-2 min-[900px]:row-start-1 min-[900px]:w-72`}
+              aria-label="Search shoots and posts"
+              placeholder="Search shoots and posts"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
           </div>
         )}
         {making && (
@@ -306,23 +368,27 @@ export function ProjectList({ show }: { show: "review" | "all" }) {
             </Hint>
           </div>
         )}
+        {shown && shown.length === 0 && inTab && inTab.length > 0 && <Hint>No shoots match.</Hint>}
         {shown && shown.length > 0 && (
-          <GroupedShoots
-            shoots={shown}
-            // To review is one short list; All is sorted into your groups.
-            groups={show === "review" ? { groups: [], of: groups.of } : groups}
-            onRename={(id, name) => changeGroups({ action: "rename", id, name })}
-            onRemoveGroup={(id, name, count) => setAsk({ group: { id, name, count } })}
-            row={(project) => (
-              <ViewTransition key={project.id} enter="cc-item" exit="cc-item" default="none">
-                <li className="cc-loaded cc-panel flex flex-wrap items-center gap-1 rounded-[18px] p-2 pr-1">
-                  <ShootLink project={project} />
-                  <Menu label={`More for ${project.name}`} items={shootMenu(project)} />
-                  <ShootPosts project={project} />
-                </li>
-              </ViewTransition>
-            )}
-          />
+          <>
+            <ul className="cc-shoot-list">
+              {shown.map((project) => (
+                <ViewTransition key={project.id} enter="cc-item" exit="cc-item" default="none">
+                  <li className="cc-loaded cc-shoot-row">
+                    <ShootLink project={project} />
+                    <ShootPosts project={project} />
+                    <span className="cc-shoot-more">
+                      <Menu label={`More for ${project.name}`} items={shootMenu(project)} />
+                    </span>
+                  </li>
+                </ViewTransition>
+              ))}
+            </ul>
+            <p className="cc-shoot-legend m-0">
+              <i data-state="check" aria-hidden /> to check <i data-state="approved" aria-hidden /> approved. The ··· on a row moves it to a group or
+              deletes it.
+            </p>
+          </>
         )}
       </div>
 
@@ -454,6 +520,7 @@ export function ShootCommands({ projects }: { projects: ProjectSummary[] | null 
 }
 
 const POST_NAME: Record<DraftState["kind"], string> = { carousel: "Social post", blog: "Blog post", reel: "TikTok" };
+const CHIP_NAME: Record<DraftState["kind"], string> = { carousel: "Social", blog: "Blog", reel: "TikTok" };
 const POST_STATE: Record<DraftState["state"], string> = { approved: "approved", check: "to check", write: "to write" };
 
 /**
@@ -469,8 +536,8 @@ function ShootPosts({ project }: { project: ProjectSummary }) {
         <li key={d.kind}>
           <Link href={`/projects/${project.id}?post=${d.kind}`} transitionTypes={FORWARD} data-state={d.state}>
             <i aria-hidden />
-            {POST_NAME[d.kind]}
-            <span>{POST_STATE[d.state]}</span>
+            {CHIP_NAME[d.kind]}
+            <span className="sr-only">, {POST_STATE[d.state]}</span>
           </Link>
         </li>
       ))}
@@ -481,129 +548,33 @@ function ShootPosts({ project }: { project: ProjectSummary }) {
 
 /** A shoot's cover, name and stage, opening the shoot. */
 function ShootLink({ project }: { project: ProjectSummary }) {
+  const href = `/projects/${project.id}`;
   return (
-    <Link
-      href={`/projects/${project.id}`}
-      transitionTypes={FORWARD}
-      className="flex min-w-0 flex-1 basis-[14rem] items-center gap-3 rounded-xl p-1 hover:bg-stone-100"
-    >
-      {project.coverPhotoId ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={`/api/projects/${project.id}/photos/${project.coverPhotoId}?size=thumb`}
-          alt=""
-          decoding="async"
-          className="h-14 w-14 shrink-0 rounded-xs object-cover"
-        />
-      ) : (
-        <span className="cc-rise flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-surface text-stone-400 ring-1 ring-black/5">
-          <PhotoStackIcon className="h-6 w-6" />
-        </span>
-      )}
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium text-stone-900">{project.name}</span>
-        <span className="mt-0.5 flex items-center gap-1.5 text-sm text-stone-600">
-          <StatusDot status={STAGE[project.stage].dot} />
-          {STAGE[project.stage].text(project)}
-        </span>
-        {project.connected && (
-          <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700">
-            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-violet-600" />
-            Connected to Lightroom
+    <>
+      {/* The photos open the shoot too; the name is the link screen readers and keyboards use. */}
+      <Link href={href} transitionTypes={FORWARD} tabIndex={-1} aria-hidden className="shrink-0">
+        {project.photoIds && project.photoIds.length > 0 ? (
+          <span className="cc-thumbs">
+            {project.photoIds.slice(0, 2).map((id) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={id} src={`/api/projects/${project.id}/photos/${id}?size=thumb`} alt="" decoding="async" />
+            ))}
+          </span>
+        ) : (
+          <span className="cc-rise flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--raised)] text-stone-500">
+            <PhotoStackIcon className="h-6 w-6" />
           </span>
         )}
-      </span>
-    </Link>
-  );
-}
-
-/**
- * The shoots, one folding section per group in the order the groups were
- * made, then the ones in no group. With no groups yet, just the list.
- */
-function GroupedShoots({
-  shoots,
-  groups,
-  row,
-  onRename,
-  onRemoveGroup,
-}: {
-  shoots: ProjectSummary[];
-  groups: ShootGroups;
-  row: (project: ProjectSummary) => ReactNode;
-  onRename: (id: string, name: string) => Promise<boolean>;
-  onRemoveGroup: (id: string, name: string, count: number) => void;
-}) {
-  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
-  if (groups.groups.length === 0) return <ul className="space-y-2">{shoots.map(row)}</ul>;
-  const known = new Set(groups.groups.map((g) => g.id));
-  const loose = shoots.filter((p) => !known.has(groups.of[p.id] ?? ""));
-  return (
-    <div className="grid gap-3">
-      {groups.groups.map((group) => {
-        const inside = shoots.filter((p) => groups.of[p.id] === group.id);
-        return (
-          <details key={group.id} id={`group-${group.id}`} open className="cc-group scroll-mt-24">
-            <summary>
-              <span className="min-w-0 flex-1 truncate">{group.name}</span>
-              <span className="cc-mono !fs-11">{inside.length}</span>
-            </summary>
-            <div className="mt-2 grid gap-2">
-              {inside.length === 0 ? (
-                <p className="cc-hint m-0 px-1">Empty for now. Pick “{group.name}” in a shoot&apos;s Group menu to put it here.</p>
-              ) : (
-                <ul className="space-y-2">{inside.map(row)}</ul>
-              )}
-              {renaming?.id === group.id ? (
-                <form
-                  className="flex flex-wrap items-center gap-2"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    const name = renaming.name.trim();
-                    if (!name || name === group.name) return setRenaming(null);
-                    void onRename(group.id, name).then((ok) => ok && setRenaming(null));
-                  }}
-                >
-                  <input
-                    className={`${inputClass} min-w-0 flex-1 basis-[12rem]`}
-                    aria-label={`New name for ${group.name}`}
-                    value={renaming.name}
-                    maxLength={60}
-                    autoFocus
-                    onChange={(event) => setRenaming({ id: group.id, name: event.target.value })}
-                    onKeyDown={(event) => event.key === "Escape" && setRenaming(null)}
-                  />
-                  <Button variant="quiet" onClick={() => setRenaming(null)}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" variant="primary" disabled={!renaming.name.trim()}>
-                    Save name
-                  </Button>
-                </form>
-              ) : (
-              <span className="flex flex-wrap gap-1">
-                <button type="button" className="cc-b cc-b-ghost cc-b-sm" onClick={() => setRenaming({ id: group.id, name: group.name })}>
-                  Rename
-                </button>
-                <button type="button" className="cc-b cc-b-ghost cc-b-sm" onClick={() => onRemoveGroup(group.id, group.name, inside.length)}>
-                  Remove group
-                </button>
-              </span>
-              )}
-            </div>
-          </details>
-        );
-      })}
-      {loose.length > 0 && (
-        <details id="group-none" open className="cc-group scroll-mt-24">
-          <summary>
-            <span className="min-w-0 flex-1 truncate">Not in a group</span>
-            <span className="cc-mono !fs-11">{loose.length}</span>
-          </summary>
-          <ul className="mt-2 space-y-2">{loose.map(row)}</ul>
-        </details>
-      )}
-    </div>
+      </Link>
+      <Link href={href} transitionTypes={FORWARD} className="cc-shoot-name min-w-0">
+        <span className="block truncate font-semibold text-stone-900">{project.name}</span>
+        <span className="cc-shoot-sub truncate fs-13 text-stone-600">
+          {project.stage === "drafts" ? "" : `${STAGE[project.stage].text(project)} · `}
+          {project.photoCount === 1 ? "1 photo" : `${project.photoCount} photos`}
+          {project.connected ? " · Connected to Lightroom" : ""}
+        </span>
+      </Link>
+    </>
   );
 }
 

@@ -5,7 +5,7 @@ import { PaneSwap } from "./PaneSwap";
 import { ApiError, api, copyText, downloadText, jsonRequest, resizeImage, sendDirect, snapshotFiles } from "@/lib/client";
 import { verdicts } from "@/lib/components";
 import { keyContextFromEvent, verdictKey } from "@/lib/verdictKeys";
-import { singleKeys } from "@/lib/access";
+import { reduceMotion, singleKeys } from "@/lib/access";
 import { useAccess } from "@/lib/useAccess";
 import { approvedCount, blogToMarkdown, buildExportMarkdown, carouselToText, checkTextOf, hasMaterial, isStale, postsToWrite, reelToText } from "@/lib/drafts";
 import { minutesBetween } from "@/lib/recording";
@@ -20,8 +20,8 @@ import { learnedFromEdits } from "@/lib/lessonView";
 import { squareAdded, squareAdding } from "@/lib/yourSquare";
 import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
-import { BlogIcon, CheckIcon, CopyIcon, EditIcon, LearnIcon, PartsIcon, PhotoStackIcon, ReelIcon, RetryIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
-import { Collapsible, CompanionLine, Disclosure, Menu } from "./brand";
+import { BlogIcon, CheckIcon, EditIcon, LearnIcon, PhotoStackIcon, ReelIcon, RetryIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
+import { Collapsible, CompanionLine, Disclosure } from "./brand";
 import { CopyForWebsite } from "./DraftPreviews";
 import { SeoPack } from "./SeoPack";
 import { PlaceExtras } from "./PlaceExtras";
@@ -841,30 +841,14 @@ function ReviewCard({
           before you approve.
         </p>
       )}
-      {/* Card buttons sit on the left; the way forward is last in the row, after the ways out.
-          Change and Approve stay side by side; on a narrow column they go on the line below the others. */}
-      <div className="cc-actions">
-        <span className="flex items-center gap-2">
-        <Menu
-          label="More options for this draft"
-          items={[
-            { label: "Copy", icon: <CopyIcon />, onSelect: () => void copyText(getText()).catch(() => undefined) },
-            {
-              label: actions.busy === `generate:${kind}` ? "Writing…" : "Write it again",
-              icon: <RetryIcon />,
-              disabled: busy,
-              onSelect: () => void actions.generate(kind),
-            },
-            { label: "Review part by part", icon: <PartsIcon />, disabled: busy, onSelect: onMore },
-          ]}
-        />
+      {/* One row, as in the Dec 9 preview: Skip, then Change, then Approve last (the way forward).
+          On phones Change and Approve share the rest of the line. */}
+      <div className="flex items-center gap-2">
         <Button variant="quiet" size="lg" disabled={busy} aria-keyshortcuts={reviewActive ? "S" : undefined} onClick={skip}>
-          Skip for now
+          Skip
           {reviewActive && <KeyChip>S</KeyChip>}
         </Button>
-        </span>
-        {/* Phones: the pair takes the whole line below, half each, so it reads as the card's answer and not a stray row. */}
-        <span className="flex items-center gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
+        <span className="flex items-center gap-2 max-sm:flex-1 max-sm:[&>*]:flex-1">
         <Button
           size="lg"
           disabled={busy}
@@ -922,7 +906,19 @@ function ReviewCard({
               Rewrite the words
             </Button>
           </div>
-          <p className="cc-hint m-0">Or type or say it in the bar below. You can also just edit the text above.</p>
+          {/* What the row's old ··· menu held: a fresh draft, or a look part by part. */}
+          <p className="cc-hint m-0 flex flex-wrap gap-x-3 gap-y-1">
+            <span>Or type or say it in the bar below. You can also just edit the words.</span>
+            <button type="button" className="underline underline-offset-2" disabled={busy} onClick={() => void actions.generate(kind)}>
+              Write it again from scratch
+            </button>
+            <button type="button" className="underline underline-offset-2" disabled={busy} onClick={onMore}>
+              Review part by part
+            </button>
+            <button type="button" className="underline underline-offset-2" onClick={() => void copyText(getText()).catch(() => undefined)}>
+              Copy it all
+            </button>
+          </p>
         </div>
       )}
     </div>
@@ -1224,12 +1220,26 @@ export function StartCard({
  * understood. Folded away under the drafts; open it to check or correct a
  * fact, then rewrite the posts from it.
  */
+/** Fired by "The story behind these posts" in the shoot's ··· menu. */
+export const OPEN_STORY_EVENT = "cc-open-story";
+
 export function StoryCard({ project, actions }: SectionProps) {
   const draft = project.narrative;
   const [open, setOpen] = useState(false);
   const flags = useMemo(() => (draft ? findUnconfirmedInProject(project, draft.text) : []), [project, draft]);
   const body = usePresence(open, 400);
-  if (!draft) return null;
+  const card = useRef<HTMLElement>(null);
+  // Opened from the ··· menu: it unfolds here and comes into view.
+  useEffect(() => {
+    const show = () => {
+      setOpen(true);
+      requestAnimationFrame(() => card.current?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" }));
+    };
+    addEventListener(OPEN_STORY_EVENT, show);
+    return () => removeEventListener(OPEN_STORY_EVENT, show);
+  }, []);
+  // Folded, it waits in the menu (Dec 9 preview): no card on the page.
+  if (!draft || !body.mounted) return null;
   const stale = (["carousel", "blog", "reel"] as const).filter((kind) => project[kind] && isStale(project, kind));
   const busy = actions.busy !== null;
   const rewrite = async () => {
@@ -1239,7 +1249,7 @@ export function StoryCard({ project, actions }: SectionProps) {
   };
 
   return (
-    <section className="cc-panel rounded-[18px] p-3 sm:p-4" aria-label="The story behind these posts">
+    <section ref={card} className="cc-panel cc-rise scroll-mt-24 rounded-[18px] p-3 sm:p-4" aria-label="The story behind these posts">
       <button
         type="button"
         aria-expanded={open}
@@ -1440,6 +1450,12 @@ function CarouselFields({
             look={{ aspect: FRAME_CSS[frame], focus: (id) => focusOf(draft, id) }}
             extras={{ pinTitle: draft.pin?.title, pinLink: draft.pin?.link, button: draft.local?.button, buttonLink: draft.local?.link }}
             editCaption={{
+              onEditPhotos: () => {
+                const fold = document.getElementById("photos-carousel");
+                if (!(fold instanceof HTMLDetailsElement)) return;
+                fold.open = true;
+                fold.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
+              },
               // A platform with its own caption edits that one; the rest share the main caption.
               value: (p) => draft.captions?.[p] ?? draft.postCaption,
               onChange: (p, text) => {
@@ -1457,7 +1473,7 @@ function CarouselFields({
             }}
           />
         </div>
-        <CopyCaption text={postWords(platform)} label={`Copy the ${PLATFORM_RULES[platform].name} caption`} />
+        {draft.approved && <CopyCaption text={postWords(platform)} label={`Copy the ${PLATFORM_RULES[platform].name} caption`} />}
         {platform === "instagram" && collabs.length > 0 && (
           <Hint>
             To invite {collabs.map((h) => `@${h}`).join(", ")} as {collabs.length === 1 ? "a collaborator" : "collaborators"}: in Instagram, tap Tag people, then Invite collaborator.
@@ -1516,6 +1532,21 @@ function CarouselFields({
 
   return (
     <div className="grid gap-4">
+      {/* Computers: the words sit here in their own card, beside the post (Dec 9 preview). Phones edit them in the post. */}
+      <div className="cc-card !gap-2 max-[899px]:!hidden">
+        <TextBox
+          label={own !== undefined ? `Caption for ${name}` : "The words"}
+          value={own ?? draft.postCaption}
+          maxLength={4000}
+          onChange={(text) =>
+            own !== undefined
+              ? setOwn(text)
+              : change({ postCaption: text }, (c) => {
+                  c.postCaption = text;
+                })
+          }
+        />
+      </div>
       {credited && (
         <Hint>
           Your vendor credits go at the end{platform === "x" || platform === "bluesky" ? ` when they fit ${PLATFORM_RULES[platform].name}` : ""}: {credited}
@@ -1569,8 +1600,8 @@ function CarouselFields({
           </div>
         )
       )}
-      {draft.concept.trim() && <Why>{draft.concept}</Why>}
-      <details className="cc-more">
+      {/* Folded away until "Edit photos" on the post opens it (Dec 9 preview). */}
+      <details id="photos-carousel" className="cc-more cc-photos-fold scroll-mt-24">
         <summary>Photos &amp; videos, crop and order ({draft.slides.length})</summary>
         <div className="mt-3 space-y-3">
           <div className="grid gap-1.5">
@@ -2376,7 +2407,8 @@ function DraftBody({
   kind,
   onChoose,
   onSkip,
-}: SectionProps & { kind: OutputKind; onChoose?: (kind: OutputKind) => void; onSkip: () => void }) {
+  after,
+}: SectionProps & { kind: OutputKind; onChoose?: (kind: OutputKind) => void; onSkip: () => void; after?: ReactNode }) {
   const draft = project[kind];
   const [suggesting, setSuggesting] = useState(false);
   const [platform, setPlatform] = useState<Platform>("instagram");
@@ -2426,7 +2458,7 @@ function DraftBody({
       <div className="cc-desk-side grid min-w-0 content-start gap-4">
         {/* The social post is its own heading: its words are edited right in the preview. */}
         {kind === "carousel" ? (
-          <h2 className="sr-only">{label}</h2>
+          <h2 className="cc-mono m-0 max-[899px]:sr-only">{label}</h2>
         ) : (
           <div>
             <span className="cc-mono">{label}</span>
@@ -2460,6 +2492,8 @@ function DraftBody({
             <FeedbackPanel project={project} actions={actions} kind={kind} open onOpenChange={setSuggesting} />
           </Collapsible>
         </div>
+        {/* What comes after approving sits under the decision, in the side column on computers. */}
+        {after && <div className="cc-desk-after min-w-0">{after}</div>}
       </div>
     </div>
   );
@@ -2516,7 +2550,8 @@ export function DraftTabs({
   chosen,
   onChoose,
   onDone,
-}: SectionProps & { chosen: OutputKind | null; onChoose: (kind: OutputKind) => void; onDone: () => void }) {
+  after,
+}: SectionProps & { chosen: OutputKind | null; onChoose: (kind: OutputKind) => void; onDone: () => void; after?: ReactNode }) {
   const active = chosen ?? defaultTab(project);
   const setChosen = onChoose;
   // Approving keeps this draft on screen, with a button to the next one,
@@ -2547,6 +2582,7 @@ export function DraftTabs({
           kind={active}
           onChoose={(kind) => startTransition(() => setChosen(kind))}
           onSkip={skip}
+          after={after}
         />
       </PaneSwap>
     </section>

@@ -85,7 +85,7 @@ const MENU_STOPS: TourStop[] = [
       {
         at: guide("you-list"),
         title: "Everything about you",
-        text: "“You”, the last tab in your bottom bar, holds the rest: “Teach me”, “Settings”, “What I did”, “Plan”, “Help” and “Feedback”, plus “Take the tour” to see this tour again.",
+        text: "“You”, the last tab in your bottom bar, holds the rest: “Teach me”, “Settings”, “What I did today”, “Your plan”, “Send feedback”, and “Help and the tour” to see this tour again.",
       },
     ],
   },
@@ -99,7 +99,7 @@ const MENU_STOPS: TourStop[] = [
       {
         at: `${guide("account")} [role=menu]`,
         title: "Everything about you",
-        text: "Your photo at the top right opens “You”: “Teach me”, “Settings”, “What I did”, “Plan”, “Help” and “Feedback”, plus “Take the tour” to see this tour again. Click your photo on any page to open “You”.",
+        text: "Your photo at the top right opens “You”: “Teach me”, “Settings”, “What I did today”, “Your plan”, “Send feedback”, and “Help and the tour” to see this tour again. Click your photo on any page to open “You”.",
       },
     ],
   },
@@ -339,7 +339,7 @@ export const TOUR: TourStop[] = [
       {
         at: guide("review"),
         title: "Approve, change or skip",
-        text: "Love the post? Tap “Approve”. Want something different? Tap “Change” and tell me what to fix, and I'll rewrite the post. “Change” is only for this post: got an idea for the app, or want something in the app changed? Use “Feedback”. Not sure yet? Tap “Skip for now”. Press “Next” and I'll approve this one for you.",
+        text: "Love the post? Tap “Approve”. Want something different? Tap “Change” and tell me what to fix, and I'll rewrite the post. “Change” is only for this post: got an idea for the app, or want something in the app changed? Use “Feedback”. Not sure yet? Tap “Skip”. Press “Next” and I'll approve this one for you.",
       },
     ],
   },

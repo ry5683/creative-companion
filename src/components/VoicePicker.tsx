@@ -32,7 +32,6 @@ export function VoicePicker({ current }: { current: string }) {
   const allowed = plan ? PLANS[plan.plan].features.has("clientVoices") : false;
   if (!voices || !plan) return null;
   // Someone on Free or Creator with no client voices sees a single quiet way in, not an empty picker.
-  const chip = (id: string) => `cc-chip ${current === id ? "!border-[var(--ink)] shadow-[inset_0_0_0_1px_var(--ink)]" : ""}`;
   const hrefFor = (id: string) => (id === "studio" ? "/learning" : `/learning?creator=${encodeURIComponent(id)}`);
 
   async function add(event: FormEvent) {
@@ -50,17 +49,30 @@ export function VoicePicker({ current }: { current: string }) {
   }
 
   return (
-    <nav aria-label="Whose voice" data-guide="voice-picker" className="mt-3 flex flex-wrap items-center gap-1.5">
-      <Link href={hrefFor("studio")} aria-current={current === "studio" ? "page" : undefined} className={chip("studio")}>
-        Your voice
-      </Link>
-      {voices.map((voice) => (
-        <Link key={voice.id} href={hrefFor(voice.id)} aria-current={current === voice.id ? "page" : undefined} className={chip(voice.id)}>
-          {voice.name}
+    <div className="mt-3 grid gap-2">
+      {/* One switch, as in the Dec 9 preview: your voice, each client's, and a way to add one. */}
+      <nav aria-label="Whose voice" data-guide="voice-picker" className="cc-prog !max-w-none">
+        <Link href={hrefFor("studio")} aria-current={current === "studio" ? "page" : undefined}>
+          Your voice
         </Link>
-      ))}
-      {adding ? (
-        <form onSubmit={add} className="flex flex-wrap items-center gap-1.5">
+        {voices.map((voice) => (
+          <Link key={voice.id} href={hrefFor(voice.id)} aria-current={current === voice.id ? "page" : undefined}>
+            {voice.name}
+          </Link>
+        ))}
+        {!adding && (
+          <button
+            type="button"
+            onClick={() =>
+              allowed ? setAdding(true) : askUpgrade({ plan: "studio", message: "A separate voice for each client comes with Studio." })
+            }
+          >
+            + Client voice{allowed ? "" : " · Studio"}
+          </button>
+        )}
+      </nav>
+      {adding && (
+        <form onSubmit={add} className="cc-rise flex flex-wrap items-center gap-1.5">
           <input
             autoFocus
             aria-label="Client name"
@@ -77,22 +89,12 @@ export function VoicePicker({ current }: { current: string }) {
             Add
           </Button>
         </form>
-      ) : (
-        <button
-          type="button"
-          className="cc-chip"
-          onClick={() =>
-            allowed ? setAdding(true) : askUpgrade({ plan: "studio", message: "A separate voice for each client comes with Studio." })
-          }
-        >
-          + Client voice{allowed ? "" : " · Studio"}
-        </button>
       )}
       {error && (
         <p className="w-full text-sm text-red-700" role="alert">
           {error}
         </p>
       )}
-    </nav>
+    </div>
   );
 }

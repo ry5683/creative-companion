@@ -5,7 +5,9 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { useHosted } from "@/lib/useHosted";
 import type { ProjectSummary } from "@/lib/types";
-import { FeedbackIcon } from "./icons";
+import { FeedbackIcon, PlusIcon } from "./icons";
+import Link from "next/link";
+import { buttonClass } from "./ui";
 import { HomeMark, MainNav, SHOOTS_CHANGED } from "./NavTabs";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { useFeature } from "@/lib/useFeatures";
@@ -178,6 +180,7 @@ export function AccountBar() {
             <HelpDialog open={help} onClose={closeHelp} onFeedback={email && feedbackOn ? openFeedback : undefined} />
           </OnPage>
           {email && <FeedbackButton onClick={openFeedback} />}
+          {known && (email || !hosted) && <TopNewShoot />}
           {known && (email || !hosted) && (
             // Phones reach all of this from the You tab instead, so the top bar stays clear.
             <span data-guide="account" className="contents max-[760px]:hidden">
@@ -324,4 +327,26 @@ function SessionWatcher({ onNavigate }: { onNavigate: () => void }) {
     if (!isPublicPage(path)) onNavigate();
   }, [path, onNavigate]);
   return null;
+}
+
+/**
+ * New shoot, top right: on every page on computers (the Dec 9 preview), and
+ * on phones only on Shoots, where the list is (Home has its own button).
+ * Not on New shoot itself.
+ */
+function TopNewShoot() {
+  const path = usePathname() ?? "/";
+  if (path === "/new" || isPublicPage(path)) return null;
+  const onShoots = path.startsWith("/shoots");
+  return (
+    <Link
+      href="/new"
+      transitionTypes={FORWARD}
+      data-guide="nav-new"
+      className={`${buttonClass("secondary")} mr-1.5 ${onShoots ? "" : "max-[760px]:hidden"}`}
+    >
+      <PlusIcon />
+      New shoot
+    </Link>
+  );
 }

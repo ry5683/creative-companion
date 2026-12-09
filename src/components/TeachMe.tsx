@@ -498,19 +498,36 @@ export function TeachMe() {
       </section>
       <h2 className="m-0 font-display fs-20 font-bold text-[var(--ink)]">What I&apos;ve learned</h2>
       <div className="cc-card cc-learned">
-        <LearnedRow id="knows" title={data.confidence.level === "knows" ? "I know your voice" : "How I'm learning"} open={opened === "knows"} onToggle={() => toggleOpen("knows")}>
-          <KnowsYouCard confidence={data.confidence} own={creatorId === "studio"} onForgot={() => void load()} onError={setError} />
+        <LearnedRow
+          id="your-samples"
+          title="Your samples"
+          meta={String(sampleCount)}
+          open={false}
+          onToggle={() => {
+            // The samples live in step 1: this row opens it there.
+            setOpened("samples");
+            document.getElementById("samples")?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
+          }}
+        >
+          {null}
         </LearnedRow>
-        <LearnedRow id="sound" title="How you sound" open={opened === "sound"} onToggle={() => toggleOpen("sound")}>
+        <LearnedRow
+          id="sound"
+          title="How you sound"
+          meta={sampleCount < 2 ? "After 2 samples" : undefined}
+          open={opened === "sound" || opened === "knows"}
+          onToggle={() => toggleOpen("sound")}
+        >
+          <KnowsYouCard confidence={data.confidence} own={creatorId === "studio"} onForgot={() => void load()} onError={setError} />
           <section className="cc-card" aria-label="How you sound">
             <HowYouSound brand={brand} />
           </section>
         </LearnedRow>
         <LearnedRow
           id="habits"
-          title="Habits I follow"
+          title="Habits and standing asks"
           meta={String(data.preferences.filter((p) => p.status === "active").length)}
-          open={opened === "habits"}
+          open={opened === "habits" || opened === "standing"}
           onToggle={() => toggleOpen("habits")}
         >
           <section className="cc-card" aria-label="Habits I follow">
@@ -533,15 +550,21 @@ export function TeachMe() {
             )}
             <AddHabit creatorId={creatorId} onAdded={load} />
           </section>
-        </LearnedRow>
-        <LearnedRow id="standing" title="Standing asks" open={opened === "standing"} onToggle={() => toggleOpen("standing")}>
           <StandingAsksCard />
         </LearnedRow>
-        {voice && voice.tones.length > 0 && (
-          <LearnedRow id="tones" title="Other tones I offer" open={opened === "tones"} onToggle={() => toggleOpen("tones")}>
+        <LearnedRow
+          id="tones"
+          title="Other tones I offer"
+          meta={voice && voice.tones.some((t) => t.status !== "new") ? undefined : "None yet"}
+          open={opened === "tones"}
+          onToggle={() => toggleOpen("tones")}
+        >
+          {voice && voice.tones.length > 0 ? (
             <ToneCard tones={voice.tones} onSet={setTone} />
-          </LearnedRow>
-        )}
+          ) : (
+            <p className="cc-hint m-0 pb-3.5">Now and then I offer a post written another way. They show up here once I do.</p>
+          )}
+        </LearnedRow>
         <LearnedRow id="lately" title="Lately" meta={log.length ? String(log.length) : undefined} open={opened === "lately"} onToggle={() => toggleOpen("lately")}>
           <section className="cc-card" aria-label="Lately">
             {log.length === 0 ? (
@@ -687,7 +710,7 @@ function LearnedRow({
     <div id={id} className="cc-learned-row scroll-mt-24">
       <button type="button" aria-expanded={open} onClick={onToggle} className="cc-learned-head">
         <span className="min-w-0 flex-1 text-left">{title}</span>
-        {meta && <span className="cc-mono">{meta}</span>}
+        {meta && <span className="fs-13 font-medium text-[var(--ink-muted)]">{meta}</span>}
         <span className={`inline-grid transition-transform duration-500 ${open ? "rotate-90" : ""}`} style={{ transitionTimingFunction: "var(--ease-move)" }}>
           <ChevronRightIcon className="h-4 w-4" />
         </span>

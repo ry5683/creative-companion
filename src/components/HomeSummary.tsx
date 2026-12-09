@@ -98,8 +98,10 @@ export function HomeSummary({ voiceCard }: { voiceCard?: ReactNode }) {
   const name = profile.name?.trim();
 
   return (
-    <div className="grid gap-6 sm:gap-8">
-      <section className="grid items-center gap-6 min-[761px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+    // Computers: what needs you on the left, a side column (your voice, this week) on the right. Phones: one column.
+    <div className="cc-home">
+      <div className="cc-home-main grid content-start gap-6 sm:gap-8">
+      <section className="grid items-center gap-6">
         <div>
           <span className="cc-mono">
             {day ? `${day} · ` : ""}
@@ -113,18 +115,21 @@ export function HomeSummary({ voiceCard }: { voiceCard?: ReactNode }) {
             {projects === null
               ? "Checking what's new…"
               : first
-                ? `${ready.length === 1 ? "One shoot is" : `${ready.length} shoots are`} ready for you. ${first.name} first? About ${reviewMinutes(first)} ${reviewMinutes(first) === 1 ? "minute" : "minutes"}.`
+                ? ready.length === 1
+                  ? `One shoot is ready. About ${reviewMinutes(first)} ${reviewMinutes(first) === 1 ? "minute" : "minutes"}.`
+                  : `${ready.length} shoots are ready. About ${Math.max(1, Math.round(ready.reduce((sum, p) => sum + reviewMinutes(p), 0) / ready.length))} minutes each.`
                 : toStart
                   ? `Nothing to check yet. ${toStart.name} is waiting for its posts to be written.`
                   : "You're all caught up. New shoots show up here when you export from Lightroom or Resolve."}
           </p>
-          <div className="flex flex-wrap gap-2">
+          {/* Phones: the buttons span the page, one above the other. Computers: New shoot is in the top bar. */}
+          <div className="flex flex-wrap gap-2 max-[760px]:flex-col max-[760px]:[&>*]:w-full">
             {first ? (
               <>
                 <Link href={`/projects/${first.id}`} transitionTypes={FORWARD} className={buttonClass("primary", "lg")}>
                   Review {first.name}
                 </Link>
-                <Link href="/new" transitionTypes={FORWARD} data-guide="new-shoot" className={buttonClass("secondary", "lg")}>
+                <Link href="/new" transitionTypes={FORWARD} data-guide="new-shoot" className={`${buttonClass("secondary", "lg")} min-[761px]:!hidden`}>
                   <PlusIcon />
                   New shoot
                 </Link>
@@ -143,7 +148,7 @@ export function HomeSummary({ voiceCard }: { voiceCard?: ReactNode }) {
           </div>
         </div>
         {/* On phones the fan is left out when shoots are waiting: their rows show the photos, and the list starts higher. */}
-        {fanShown.length > 0 && (
+        {fanShown.length > 0 && !first && (
           <div aria-hidden className={`cc-fan max-[760px]:order-first ${first ? "max-[560px]:hidden" : ""}`}>
             {fanShown.map((src) => (
               // eslint-disable-next-line @next/next/no-img-element
@@ -159,25 +164,43 @@ export function HomeSummary({ voiceCard }: { voiceCard?: ReactNode }) {
       <ReadyForYes projects={projects} onChanged={loadProjects} />
       <ShootQueue projects={projects} />
       <ShootCommands projects={projects} />
+      </div>
+      <aside className="cc-home-side grid content-start gap-[18px]">
       {/* Teaching your voice comes after what's waiting: reviewing first, then this, until he knows you. */}
       {voiceCard}
+      {/* Computers: this week as a small card in the side column. */}
+      {projects !== null && projects.length > 0 && (
+        <section className="cc-card cc-appear max-[899px]:!hidden" data-guide="home-week" aria-labelledby="home-week-title">
+          <h2 id="home-week-title">This week</h2>
+          <p className="m-0 fs-13.5 text-[var(--ink-muted)]">
+            {approved === null ? "–" : thisWeek} {thisWeek === 1 ? "post" : "posts"} approved · {ready.length} to review ·{" "}
+            {projects.length === 1 ? "1 shoot" : `${projects.length} shoots`}
+          </p>
+          <p className="m-0 fs-13.5">
+            <Link href="/shoots#all" transitionTypes={FORWARD} className="font-medium text-[var(--ink)] underline underline-offset-2">
+              All shoots
+            </Link>
+          </p>
+        </section>
+      )}
 
       {/* Only on a slow week, with a past shoot to share again (lib/throwback.ts). */}
       <ThrowbackCard />
       {DIRECT_POSTING && SHOW_ANALYTICS && <HomeAnalytics />}
 
-      {/* This week in one quiet line: the rest lives in Shoots (Approved, All) and You (Teach me). */}
+      {/* Phones: this week in one quiet line. The rest lives in Shoots (Approved, All) and You (Teach me). */}
       {projects !== null && projects.length > 0 && (
-        <p className="cc-appear m-0 text-center fs-13.5 text-[var(--ink-muted)]" data-guide="home-week">
+        <p className="cc-appear m-0 text-center fs-13.5 text-[var(--ink-muted)] min-[900px]:hidden" data-guide="home-week">
           <Link href="/shoots#approved" transitionTypes={FORWARD} className="underline-offset-2 hover:underline">
             {approved === null ? "–" : thisWeek} {thisWeek === 1 ? "post" : "posts"} approved this week
           </Link>
           {" · "}
           <Link href="/shoots#all" transitionTypes={FORWARD} className="font-medium text-[var(--ink)] underline underline-offset-2">
-            All {projects.length === 1 ? "1 shoot" : `${projects.length} shoots`}
+            All shoots
           </Link>
         </p>
       )}
+      </aside>
     </div>
   );
 }

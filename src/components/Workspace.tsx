@@ -9,7 +9,7 @@ import { blogToMarkdown, carouselToText, checkTextOf, hasMaterial, isEdited, pos
 import type { BlogSeo, Creator, DraftKind, NoteTranscription, Preference, Project, ReelShot } from "@/lib/types";
 import type { Credit } from "@/lib/credits";
 import { mayPost, type OkToPost, type PostLimit } from "@/lib/okToPost";
-import { CalendarIcon, ChevronDownIcon, DeleteIcon, FollowIcon, PhotoStackIcon, SendIcon, TimelineIcon } from "./icons";
+import { CalendarIcon, ChevronRightIcon, DeleteIcon, FollowIcon, PhotoStackIcon, SendIcon, StoryIcon, TimelineIcon } from "./icons";
 import { SourceBadge } from "./ShootQueue";
 import { stageOf } from "@/lib/stage";
 import { companionHold, companionPet, companionReact } from "@/lib/companion/store";
@@ -19,10 +19,10 @@ import { writingNow } from "@/lib/exportReady";
 import { SHOW_QR_EVENT } from "./PhoneHandoff";
 import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
 import { verdicts } from "@/lib/components";
-import { DraftProgress, DraftTabs, ExportBar, StartCard, StoryCard, SuggestedDetails, uploadPhotos, decide, defaultTab, type Decision, type OutputKind } from "./sections";
+import { DraftProgress, DraftTabs, ExportBar, OPEN_STORY_EVENT, StartCard, StoryCard, SuggestedDetails, uploadPhotos, decide, defaultTab, type Decision, type OutputKind } from "./sections";
 import { activeSession, sessionState } from "@/lib/sessionView";
 import { VoiceCommands } from "./VoiceContext";
-import { Hint } from "./ui";
+import { Button, Hint } from "./ui";
 import { ShootMaterial } from "./ShootMaterial";
 import { Collapsible, Menu } from "./brand";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -1027,10 +1027,24 @@ export function Workspace() {
             </div>
           </div>
           {/* Delete is rare and can't be undone: it waits in this menu instead of sitting under the name. */}
+          {/* Computers: Photos and notes beside the name. Phones: it's in the ··· menu, with the story and Delete. */}
+          {hasPosts && (
+            <Button className="shrink-0 self-start max-[760px]:!hidden" aria-expanded={sheetOpen} onClick={() => setSheet(!sheetOpen)}>
+              Photos and notes
+            </Button>
+          )}
           <span data-guide="delete-shoot" className="shrink-0 self-start">
             <Menu
               label={`More for ${project.name}`}
-              items={[{ label: "Delete shoot", icon: <DeleteIcon />, danger: true, onSelect: () => setConfirmDelete(true) }]}
+              items={[
+                ...(hasPosts
+                  ? [
+                      { label: "Photos and notes", icon: <PhotoStackIcon />, onSelect: () => setSheet(true) },
+                      ...(project.narrative ? [{ label: "The story behind these posts", icon: <StoryIcon />, onSelect: () => dispatchEvent(new Event(OPEN_STORY_EVENT)) }] : []),
+                    ]
+                  : []),
+                { label: "Delete shoot", icon: <DeleteIcon />, danger: true, separated: hasPosts, onSelect: () => setConfirmDelete(true) },
+              ]}
             />
           </span>
         </header>
@@ -1060,6 +1074,7 @@ export function Workspace() {
         <LightroomBanner project={project} />
 
         <ShootMaterial
+          quiet={hasPosts}
           open={sheetOpen}
           onOpenChange={(open) => setSheetState(open)}
           onTypingChange={setTypingNotes}
@@ -1075,9 +1090,10 @@ export function Workspace() {
             <CompanionTipCard source={draftTipSource(project.id)} />
             <CompanionTipCard source={toneTipSource(project.id)} />
             <SuggestionsLog open={logOpen} onClose={() => setLogOpen(false)} project={project} edit={edit} latest={latest} onShow={setTab} busy={busy !== null} />
-            <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} onDone={() => router.push("/#waiting", { transitionTypes: BACK })} />
+            <DraftTabs project={project} actions={actions} chosen={tab} onChoose={setTab} onDone={() => router.push("/#waiting", { transitionTypes: BACK })}
+              after={<MoreForShoot project={project} actions={actions} week={mayPost(project) && planningOn} />}
+            />
             <StoryCard project={project} actions={actions} />
-            <MoreForShoot project={project} actions={actions} week={mayPost(project) && planningOn} />
           </TipMarksContext>
         ) : (
           <StartCard project={project} actions={actions} onOpenSheet={() => setSheet(true)} />
@@ -1202,15 +1218,15 @@ function MoreForShoot({ project, actions, week }: { project: Project; actions: W
       </span>
       <span className="min-w-0 flex-1">
         <span className="block">{title}</span>
-        <span className="block fs-13 font-normal text-[var(--ink-muted)]">{hint}</span>
+        <span className="block fs-13 font-normal text-[var(--ink-muted)] min-[900px]:hidden">{hint}</span>
       </span>
-      <ChevronDownIcon className={`h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform duration-200 ${open === id ? "rotate-180" : ""}`} />
+      <ChevronRightIcon className={`h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform duration-200 ${open === id ? "rotate-90" : ""}`} />
     </button>
   );
   return (
     <section aria-labelledby="more-for-shoot" className="mt-2 grid gap-2.5">
       <h2 id="more-for-shoot" className="cc-q-title !text-lg">
-        More for this shoot
+        Once it&apos;s approved
       </h2>
       <ul className="cc-panel cc-you-list">
         {week && (
