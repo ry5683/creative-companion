@@ -139,7 +139,26 @@ export function backToBar(calm: boolean): void {
 }
 
 /** Your square pops in at `at` (a point on screen) and washes into `box`. */
-export function splash(box: Element, at: Point): void {
+/** The easing curve `settle` as a function of time (0..1), for working out when the wash reaches a spot. */
+function settleAt(x: number): number {
+  // cubic-bezier(0.25, 0.7, 0.3, 1): find the curve's t for this x, then its y.
+  const bez = (t: number, a: number, b: number) => 3 * (1 - t) * (1 - t) * t * a + 3 * (1 - t) * t * t * b + t * t * t;
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    if (bez(mid, 0.25, 0.3) < x) lo = mid;
+    else hi = mid;
+  }
+  return bez((lo + hi) / 2, 0.7, 1);
+}
+
+/**
+ * Your square pops in at `at` (a point on screen) and washes into `box`.
+ * Returns how long, in ms, until the wash reaches `until` (another point in
+ * the box), so what sits there (the mic) can arrive with it, not before.
+ */
+export function splash(box: Element, at: Point, until?: Point): number {
   const r = box.getBoundingClientRect();
   const size = Math.max(14, Math.min(DROP, r.height - 10));
   const drop = dropAt(at, size);
@@ -168,6 +187,13 @@ export function splash(box: Element, at: Point): void {
     ],
     { duration: POP_MS + WASH_MS, easing: settle, fill: "forwards" },
   );
+  if (!until) return 0;
+  // The wash's circle grows from 0 to 110% (of the box's diagonal / √2) between 20% and 70% of its run.
+  const full = (1.1 * Math.hypot(r.width, r.height)) / Math.SQRT2;
+  const want = 0.2 + 0.5 * Math.min(1, Math.hypot(until.x - at.x, until.y - at.y) / full);
+  let t = 0;
+  while (t < 1 && settleAt(t) < want) t += 0.01;
+  return Math.round(t * (POP_MS + WASH_MS));
 }
 
 /**
