@@ -16,6 +16,7 @@ import { isVideoItem, photoUrl, socialPostOf } from "@/lib/socialPost";
 import { collaboratorsOf, creditsLine } from "@/lib/credits";
 import { STORY_APPS, STORY_RATIO, type PostFormat } from "@/lib/postTo";
 import { learnedFromEdits } from "@/lib/lessonView";
+import { squareAdded, squareAdding } from "@/lib/yourSquare";
 import type { WorkspaceActions } from "./Workspace";
 import { FeedbackPanel } from "./FeedbackPanel";
 import { BlogIcon, CheckIcon, CopyIcon, EditIcon, LearnIcon, PartsIcon, PhotoStackIcon, ReelIcon, RetryIcon, SocialIcon, StoryIcon, ThinkingFrame } from "./icons";
@@ -1035,7 +1036,23 @@ export async function uploadPhotos(
   if (list.length > remaining) {
     onError(`Only ${remaining} more ${remaining === 1 ? "item fits" : "items fit"}; the rest were skipped.`);
   }
-  for (const file of list.slice(0, remaining)) {
+  // Your square in the bar fills as they go in (lib/yourSquare.ts).
+  const batch = list.slice(0, remaining);
+  let done = 0;
+  squareAdding(0, batch.length);
+  try {
+    for (const file of batch) {
+      await addOne(file);
+      squareAdding(++done, batch.length);
+    }
+  } finally {
+    squareAdded();
+  }
+  // He has a look at what's in the new media, quietly (shown next time the shoot opens).
+  void api(`/api/projects/${project.id}/seen`, { method: "POST" }).catch(() => undefined);
+
+  /** One photo or video: its working copy, then its untouched original. */
+  async function addOne(file: File): Promise<void> {
     const isVideo = !isPhotoFile(file) && isVideoFile(file);
     await actions.run("upload", async () => {
       const form = new FormData();
@@ -1078,8 +1095,6 @@ export async function uploadPhotos(
       }
     });
   }
-  // He has a look at what's in the new media, quietly (shown next time the shoot opens).
-  void api(`/api/projects/${project.id}/seen`, { method: "POST" }).catch(() => undefined);
 }
 
 /** Sends a photo's untouched original straight to storage and records it. */

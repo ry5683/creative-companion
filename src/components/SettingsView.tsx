@@ -44,6 +44,7 @@ import { field, Group, hint, Row, smallBtn, well } from "./SettingsParts";
 import { SideSections } from "./SideSections";
 import { Seg } from "./ui";
 import { EditIcon } from "./icons";
+import { squareSaved } from "@/lib/yourSquare";
 
 /** Everything Settings changes: shown straight away, kept only on Save. */
 interface Snap {
@@ -250,6 +251,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
     if (changed) {
       setJustSaved(true);
       setTimeout(() => setJustSaved(false), 2600);
+      squareSaved();
       companionReact("joy");
       companionSay("Saved. I'll remember that.", 2000);
     }
