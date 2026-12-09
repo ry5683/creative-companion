@@ -63,11 +63,11 @@ says so.
    a notification on any device where you turned notifications on for the
    app. They're sent by the every-minute job from publishing setup
    (docs/publishing.md). For alerts within seconds instead, also run (with
-   your own `CC_CRON_SECRET`):
+   your own `CRON_SECRET`, or `CC_CRON_SECRET` if that's the one you set):
 
    ```sql
    insert into public.audit_settings (id, alert_url, alert_secret)
-   values (true, 'https://creative-companion.app/api/admin/alerts', '<CC_CRON_SECRET>')
+   values (true, 'https://creative-companion.app/api/admin/alerts', '<CRON_SECRET>')
    on conflict (id) do update set alert_url = excluded.alert_url, alert_secret = excluded.alert_secret;
    ```
 
@@ -95,7 +95,7 @@ the database can't tell you from anyone else with the dashboard.
 
 If an alert wasn't you: change your Supabase and Vercel passwords (and turn
 on two-step sign-in), rotate the Supabase secret key, `CC_DEMO_KEY` (and its
-hash) and `CC_CRON_SECRET`, then check the Security section for what else
+hash) and `CRON_SECRET` (or `CC_CRON_SECRET`), then check the Security section for what else
 changed.
 
 ## Invites

@@ -85,7 +85,7 @@ added to the shoot; only its original is skipped, and the app says so.
 - `20261210000000_publishing.sql` (**to apply**, after the plans,
   testers and public site ones): Studio's connected accounts and the
   Calendar of posts that go out on their own. Also needs `CC_SOCIAL_KEY`,
-  `CC_CRON_SECRET` and the every-minute job: see
+  `CRON_SECRET` and the every-minute job: see
   [publishing.md](publishing.md).
 
 - `20261215000000_admin_board.sql` (**to apply**, after the testers one):
@@ -166,7 +166,7 @@ Environment variables (Production only):
 | `STRIPE_SECRET_KEY` | a Stripe restricted key (`rk_...`) for plans and billing ([plans-and-billing.md](plans-and-billing.md)). Optional: without it plans still apply but can't be bought |
 | `STRIPE_WEBHOOK_SECRET` | the signing secret of the Stripe webhook (`whsec_...`) |
 | `CC_SOCIAL_KEY` | a long random string (`openssl rand -hex 32`) that seals connected social accounts' sign-ins. Never change it once people have connected ([publishing.md](publishing.md)) |
-| `CC_CRON_SECRET` | a long random string the every-minute publishing job sends ([publishing.md](publishing.md)) |
+| `CRON_SECRET` | a long random string Vercel's every-minute job (`vercel.json`) sends; the older name `CC_CRON_SECRET` also works ([publishing.md](publishing.md)) |
 | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `THREADS_APP_ID`, `THREADS_APP_SECRET`, `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`, `X_CLIENT_ID`, `X_CLIENT_SECRET` | optional, one pair per platform people can connect ([publishing.md](publishing.md)). A platform without its pair shows "Not available yet" |
 | `ELEVENLABS_TTS_API_KEY` | optional: an ElevenLabs key with **Text to Speech** access only, for the companion's spoken replies. Without it the browser's own voice is used |
 | `ELEVENLABS_VOICE_HER_BRIGHT`, `ELEVENLABS_VOICE_FUN_PIXEL`, … | optional: swap one of the companion's voices (the list is in `src/lib/voices.ts`; the name is the voice's key in capitals, dashes as underscores) for another ElevenLabs voice id. The voices are ElevenLabs Voice Library voices, which need a paid ElevenLabs plan through the API; on the free plan the browser's voice is used |

@@ -114,4 +114,17 @@ describe("admin routes", () => {
     const wrong = new Request("http://localhost/api/admin/alerts", { method: "POST", headers: { authorization: "Bearer nope" } });
     expect((await alerts.POST(wrong)).status).toBe(401);
   });
+
+  it("let in Vercel's own cron, which sends CRON_SECRET, as well as the older CC_CRON_SECRET", async () => {
+    const { cronAllowed } = await import("@/lib/cronSecret");
+    const call = (secret: string) => new Request("http://localhost/api/publish/run", { headers: { authorization: `Bearer ${secret}` } });
+    vi.stubEnv("CC_STORAGE", "supabase");
+    vi.stubEnv("CRON_SECRET", "vercel-one");
+    expect(cronAllowed(call("vercel-one"))).toBe(true);
+    expect(cronAllowed(call("old-one"))).toBe(false);
+    vi.stubEnv("CC_CRON_SECRET", "old-one");
+    expect(cronAllowed(call("old-one"))).toBe(true);
+    expect(cronAllowed(call("nope"))).toBe(false);
+    expect(cronAllowed(new Request("http://localhost/api/publish/run"))).toBe(false);
+  });
 });

@@ -6,6 +6,7 @@ import { PLAN_IDS, priceLookupKey, type PlanId } from "./plans";
 import { PLATFORMS, type Platform } from "./platforms";
 import { publicKey } from "./publicLimits";
 import { READY_FEATURES, type FeatureStatus, type ReadyFeature } from "./readiness";
+import { cronSecret } from "./cronSecret";
 import { DIRECT_POSTING } from "./social/directPosting";
 import { isHosted } from "./storage";
 
@@ -52,7 +53,19 @@ function env(names: string[], step: string): () => Answer {
   return () => (names.every(has) ? null : step);
 }
 
-const REDEPLOY = "then redeploy (a new setting only reaches the site after a redeploy)";
+/**
+ * How to do the two kinds of step everyone repeats, said as screens and
+ * buttons, because the Setup list is often read on a phone with the
+ * dashboard open in another tab. The full guide with every value is
+ * docs/feature-readiness.md.
+ */
+const REDEPLOY = "then in Vercel open Deployments, the top Production one, the ⋯ menu, Redeploy (a new setting only reaches the site after a redeploy)";
+/** One or more settings to add on Vercel. */
+const vercel = (what: string) =>
+  `In Vercel: your project, Settings, Environment Variables, add ${what} for Production, ${REDEPLOY}.`;
+/** A migration file to run. */
+const runSql = (files: string) =>
+  `In Supabase: SQL Editor, New query, paste the whole of ${files} (on GitHub: open the file, then the Copy raw file button), and press Run.`;
 
 /** A table a migration makes. Asked with the public key: row-level security keeps every row hidden, but a missing table says so. */
 function table(name: string, migration: string): () => Promise<Answer> {
@@ -60,7 +73,7 @@ function table(name: string, migration: string): () => Promise<Answer> {
     // A computer with no accounts has no database to set up.
     if (!isHosted()) return null;
     const { error } = await plainSupabase().from(name).select("*").limit(0);
-    return databaseAnswer(error, `Run supabase/migrations/${migration} in the Supabase SQL editor.`);
+    return databaseAnswer(error, runSql(`supabase/migrations/${migration}`));
   };
 }
 
@@ -69,7 +82,7 @@ function marker(fn: string, migration: string): () => Promise<Answer> {
   return async () => {
     if (!isHosted()) return null;
     const { error } = await plainSupabase().rpc(fn);
-    return databaseAnswer(error, `Run supabase/migrations/${migration} in the Supabase SQL editor (again if you ran it before Dec 8: it's safe to run twice).`);
+    return databaseAnswer(error, `${runSql(`supabase/migrations/${migration}`)} Again if you ran it before Dec 8: it's safe to run twice.`);
   };
 }
 
@@ -91,15 +104,33 @@ function databaseAnswer(error: { code?: string | null; message?: string } | null
  */
 async function reviewLinksOpen(): Promise<Answer> {
   const key = publicKey();
-  if (!key) return `Add CC_DEMO_KEY on Vercel (docs/deployment.md, "Public site"), ${REDEPLOY}.`;
+  if (!key) return SERVER_KEY_STEP;
   const { error } = await plainSupabase().rpc("open_review_link", { p_key: key, p_token: "readiness-check-not-a-link" });
   if (!error) return null;
   if (error.message?.includes("cc_public_key")) {
-    return "The server's CC_DEMO_KEY doesn't match the database: save its hash again as docs/deployment.md (\"Public site\") says, with exactly the key that's on Vercel.";
+    return KEY_MISMATCH_STEP;
   }
   if (isMissingFromDatabase(error)) {
-    return "Run supabase/migrations/20261206000000_public_site.sql and 20261208000000_review_links.sql in the Supabase SQL editor.";
+    return runSql("supabase/migrations/20261206000000_public_site.sql, then 20261208000000_review_links.sql");
   }
+  return "unknown";
+}
+
+/**
+ * The every-minute job reaches everyone's due posts with the server key
+ * (lib/social/store.ts, workerStore), so the key must be set and match its
+ * hash in the database. A made-up device is forgotten with it: nothing
+ * changes, and a wrong key is refused.
+ */
+async function serverKeyWorks(): Promise<Answer> {
+  if (!isHosted()) return null;
+  const key = publicKey();
+  if (!key) return SERVER_KEY_STEP;
+  const { error } = await plainSupabase().rpc("forget_push_subscription", { p_key: key, p_endpoint: "readiness-check-not-a-device" });
+  if (!error) return null;
+  if (error.message?.includes("cc_public_key")) return KEY_MISMATCH_STEP;
+  // A missing function is the approve-to-post migration, which its own table check reports.
+  if (isMissingFromDatabase(error)) return null;
   return "unknown";
 }
 
@@ -113,11 +144,13 @@ async function stripePrices(): Promise<Answer> {
     const { stripe } = await import("./billing/stripe");
     const found = await stripe().prices.list({ lookup_keys: wanted, active: true, limit: 20 });
     const missing = wanted.filter((key) => !found.data.some((price) => price.lookup_key === key));
-    return missing.length ? `In Stripe, give active prices these lookup keys: ${missing.join(", ")} (docs/plans-and-billing.md).` : null;
+    return missing.length
+      ? `In Stripe: Product catalog, open the product, add a recurring price (Advanced: Lookup key) for each of: ${missing.join(", ")}. Prices are Creator $20/month and $200/year, Studio $40/month and $400/year.`
+      : null;
   } catch (error) {
     const type = (error as { type?: string }).type;
     if (type === "StripeAuthenticationError" || type === "StripePermissionError") {
-      return "Stripe refused STRIPE_SECRET_KEY. Check the key on Vercel, and that a restricted key may read Prices.";
+      return "Stripe refused STRIPE_SECRET_KEY. In Stripe: Developers, API keys, your restricted key, Edit: Prices and Products need Read. Then check the key on Vercel is that one.";
     }
     return "unknown";
   }
@@ -133,7 +166,7 @@ function authProvider(provider: "apple" | "google", label: string): () => Promis
       const response = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key }, signal: AbortSignal.timeout(5000), cache: "no-store" });
       if (!response.ok) return "unknown";
       const settings = (await response.json()) as { external?: Record<string, boolean> };
-      return settings.external?.[provider] ? null : `Turn on ${label} in Supabase: Authentication, Sign In / Providers (docs/sign-in-options.md).`;
+      return settings.external?.[provider] ? null : `In Supabase: Authentication, Sign In / Providers, ${label}: paste its client ID and secret, switch it on, Save (docs/sign-in-options.md has where to get them).`;
     } catch {
       return "unknown";
     }
@@ -144,18 +177,26 @@ function authProvider(provider: "apple" | "google", label: string): () => Promis
 function signInWith(provider: "apple" | "google"): () => Answer {
   return () => {
     const wanted = (process.env.CC_SIGN_IN_WITH ?? "").split(",").map((p) => p.trim().toLowerCase());
-    return wanted.includes(provider) ? null : `Add ${provider} to CC_SIGN_IN_WITH on Vercel (for both: apple,google), ${REDEPLOY}.`;
+    return wanted.includes(provider) ? null : vercel(`CC_SIGN_IN_WITH with ${provider} in it (for both: apple,google)`);
   };
 }
 
 // ---- The features ----------------------------------------------------------
 
-const DEMO_KEY = env(["CC_DEMO_KEY"], `Add CC_DEMO_KEY on Vercel (docs/deployment.md, "Public site"), ${REDEPLOY}.`);
+const SERVER_KEY_STEP = vercel(
+  "CC_DEMO_KEY, a long random string (on a Mac, Terminal: openssl rand -hex 32), and save its hash in Supabase (SQL Editor: update public.public_limits set key_hash = encode(sha256(convert_to('THE KEY', 'UTF8')), 'hex');)",
+);
+const KEY_MISMATCH_STEP =
+  "The CC_DEMO_KEY on Vercel doesn't match the hash in the database. In Supabase, SQL Editor, run: update public.public_limits set key_hash = encode(sha256(convert_to('THE KEY', 'UTF8')), 'hex'); with exactly the value on Vercel (no spaces before or after).";
+const DEMO_KEY = env(["CC_DEMO_KEY"], SERVER_KEY_STEP);
 // The secret key's name is read in two files only (tests/auth.test.ts); this asks lib/letIn.ts whether it's there.
 // (It also needs CC_DEMO_KEY, which DEMO_KEY reports, so it's only judged once that's there.)
 const SECRET_KEY = () =>
-  !publicKey() || letInConfigured() ? null : `Add the Supabase secret key on Vercel (Supabase, Project Settings, API Keys, a secret key; its name is in docs/deployment.md), ${REDEPLOY}.`;
-const EMAIL = () => (emailConfigured() ? null : `Set up email: RESEND_API_KEY, CC_EMAIL_FROM and CC_FOUNDER_EMAIL on Vercel (docs/deployment.md), ${REDEPLOY}.`);
+  !publicKey() || letInConfigured() ? null : vercel("the Supabase secret key (its exact name is in docs/deployment.md, the row for sb_secret_…): in Supabase, Project Settings, API Keys, Secret keys, copy one");
+const EMAIL_STEP = vercel(
+  "RESEND_API_KEY (Resend: API Keys, Create API key, Sending access), CC_EMAIL_FROM (like Creative Companion <hello@creative-companion.app>, on a domain verified in Resend) and CC_FOUNDER_EMAIL (your own email)",
+);
+const EMAIL = () => (emailConfigured() ? null : EMAIL_STEP);
 
 const SPECS: Record<ReadyFeature, Spec> = {
   reviewLinks: {
@@ -184,7 +225,7 @@ const SPECS: Record<ReadyFeature, Spec> = {
       table("connect_codes", "20261214000000_connect_codes.sql"),
       env(
         ["CC_PLUGIN_CONNECT"],
-        `Once people have Lightroom plugin 1.1 and the new Resolve script (npm run plugin:package), add CC_PLUGIN_CONNECT=on on Vercel, ${REDEPLOY}.`,
+        `Once people have Lightroom plugin 1.1 and the new Resolve script (npm run plugin:package): ${vercel("CC_PLUGIN_CONNECT with the value on")}`,
       ),
     ],
   },
@@ -194,7 +235,12 @@ const SPECS: Record<ReadyFeature, Spec> = {
     shows: "Upgrade and Subscribe buttons on the Plan page and wherever a plan feature is asked for (until then: \"Paid plans open soon\")",
     local: "off",
     checks: [
-      env(["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"], `Add STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET on Vercel (docs/plans-and-billing.md), ${REDEPLOY}.`),
+      env(
+        ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"],
+        vercel(
+          "STRIPE_SECRET_KEY (Stripe: Developers, API keys, Create restricted key; rk_…) and STRIPE_WEBHOOK_SECRET (Stripe: Developers, Webhooks, your endpoint, Signing secret; whsec_…)",
+        ),
+      ),
       DEMO_KEY,
       table("subscriptions", "20261207000000_plans.sql"),
       stripePrices,
@@ -208,7 +254,8 @@ const SPECS: Record<ReadyFeature, Spec> = {
     checks: [
       table("scheduled_posts", "20261210000000_publishing.sql"),
       table("push_subscriptions", "20261213000000_approve_to_post.sql"),
-      env(["CC_CRON_SECRET"], `Add CC_CRON_SECRET on Vercel and schedule the every-minute job (docs/publishing.md, "3. The every-minute job"), ${REDEPLOY}.`),
+      () => (cronSecret() ? null : vercel("CRON_SECRET, a long random string (on a Mac, Terminal: openssl rand -hex 32). Vercel's every-minute job then runs by itself")),
+      serverKeyWorks,
       EMAIL,
     ],
   },
@@ -225,7 +272,12 @@ const SPECS: Record<ReadyFeature, Spec> = {
     name: "Notifications on this device",
     shows: "Notify me on this device, on the Calendar and the week planner",
     needs: ["planReminders"],
-    checks: [env(["CC_PUSH_PUBLIC_KEY", "CC_PUSH_PRIVATE_KEY"], `Add CC_PUSH_PUBLIC_KEY and CC_PUSH_PRIVATE_KEY on Vercel (docs/publishing.md), ${REDEPLOY}.`)],
+    checks: [
+      env(
+        ["CC_PUSH_PUBLIC_KEY", "CC_PUSH_PRIVATE_KEY"],
+        vercel("CC_PUSH_PUBLIC_KEY and CC_PUSH_PRIVATE_KEY: on a Mac, Terminal: npx web-push generate-vapid-keys, then copy its Public Key and Private Key"),
+      ),
+    ],
   },
   signInApple: {
     id: "signInApple",
@@ -246,7 +298,7 @@ const SPECS: Record<ReadyFeature, Spec> = {
     name: "Passkeys",
     shows: "Sign in with a passkey, and Passkeys in Settings > You",
     local: "off",
-    checks: [env(["CC_PASSKEYS"], `Add CC_PASSKEYS=on on Vercel (docs/sign-in-options.md), ${REDEPLOY}.`)],
+    checks: [env(["CC_PASSKEYS"], `First in Supabase: Authentication, Passkeys, on (docs/sign-in-options.md). Then: ${vercel("CC_PASSKEYS with the value on")}`)],
   },
   askForAccess: {
     id: "askForAccess",
@@ -278,7 +330,7 @@ const SPECS: Record<ReadyFeature, Spec> = {
       async () => {
         if (emailConfigured()) return null;
         const inbox = await table("feedback", "20261215000000_admin_board.sql")();
-        return inbox === null ? null : inbox === "unknown" ? "unknown" : `Set up email (docs/deployment.md) or run supabase/migrations/20261215000000_admin_board.sql, so notes reach you.`;
+        return inbox === null ? null : inbox === "unknown" ? "unknown" : `Either one, so notes reach you: ${runSql("supabase/migrations/20261215000000_admin_board.sql")} Or set up email: ${EMAIL_STEP}`;
       },
     ],
   },
@@ -308,11 +360,11 @@ function platformSpec(platform: Platform): Spec {
     () =>
       DIRECT_POSTING
         ? null
-        : `Posting for people is switched off everywhere. Once the platforms approve the app, add NEXT_PUBLIC_CC_DIRECT_POSTING=on on Vercel, ${REDEPLOY}.`,
+        : `Posting for people is switched off everywhere. Once the platforms approve the app: ${vercel("NEXT_PUBLIC_CC_DIRECT_POSTING with the value on")}`,
     table("social_accounts", "20261210000000_publishing.sql"),
   ];
   if (keys) {
-    checks.push(env([keys[0], keys[1]], `Once ${label} has approved the app, add ${keys[0]} and ${keys[1]} on Vercel (docs/publishing.md), ${REDEPLOY}.`));
+    checks.push(env([keys[0], keys[1]], `Once ${label} has approved the app (docs/publishing.md): ${vercel(`${keys[0]} and ${keys[1]}`)}`));
   }
   return {
     id: `post:${platform}`,

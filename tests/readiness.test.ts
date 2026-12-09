@@ -13,6 +13,7 @@ const db = vi.hoisted(() => ({
   functions: new Set<string>(),
   reviewLink: "ok" as "ok" | "key" | "missing",
   prices: [] as string[],
+  keyMatches: true,
 }));
 
 const missing = { code: "PGRST205", message: "Could not find the table in the schema cache" };
@@ -24,6 +25,9 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
       select: () => ({ limit: async () => ({ error: db.tables.has(name) ? null : missing }) }),
     }),
     rpc: async (fn: string) => {
+      if (fn === "forget_push_subscription") {
+        return db.keyMatches ? { data: null, error: null } : { error: { code: "P0001", message: "cc_public_key" } };
+      }
       if (fn === "open_review_link") {
         if (db.reviewLink === "key") return { error: { code: "P0001", message: "cc_public_key" } };
         if (db.reviewLink === "missing") return { error: { code: "PGRST202", message: "Could not find the function" } };
@@ -49,6 +53,7 @@ beforeEach(() => {
   db.functions = new Set();
   db.reviewLink = "ok";
   db.prices = [];
+  db.keyMatches = true;
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -143,6 +148,33 @@ describe("online", () => {
     const pinterest = feature(await report(), "post:pinterest");
     expect(pinterest.on).toBe(false);
     expect(pinterest.missing.join(" ")).toMatch(/NEXT_PUBLIC_CC_DIRECT_POSTING/);
+  });
+
+  it("shows the calendar once Vercel's job can get in, the server key matches, and email is set", async () => {
+    db.tables.add("scheduled_posts");
+    db.tables.add("push_subscriptions");
+    vi.stubEnv("RESEND_API_KEY", "re_x");
+    vi.stubEnv("CC_EMAIL_FROM", "CC <a@b.c>");
+    vi.stubEnv("CC_FOUNDER_EMAIL", "a@b.c");
+    let calendar = feature(await report(), "planReminders");
+    expect(calendar.on).toBe(false);
+    expect(calendar.missing.join(" ")).toMatch(/CRON_SECRET/);
+    expect(calendar.missing.join(" ")).toMatch(/CC_DEMO_KEY/);
+
+    vi.stubEnv("CRON_SECRET", "s3cret");
+    vi.stubEnv("CC_DEMO_KEY", "demo");
+    db.keyMatches = false;
+    calendar = feature(await report(), "planReminders");
+    expect(calendar.missing).toEqual([expect.stringMatching(/doesn't match/)]);
+
+    db.keyMatches = true;
+    expect(feature(await report(), "planReminders").on).toBe(true);
+  });
+
+  it("says where to click, not which doc to read, for a Vercel setting", async () => {
+    const step = feature(await report(), "passkeys").missing.join(" ");
+    expect(step).toMatch(/Settings, Environment Variables/);
+    expect(step).toMatch(/Redeploy/);
   });
 
   it("always has the client gallery: there's nothing to connect", async () => {
