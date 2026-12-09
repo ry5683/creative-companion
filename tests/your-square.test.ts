@@ -25,6 +25,14 @@ describe("your square as a status light", () => {
     expect(spot).toMatch(/r\.right - size - INSET/);
     expect(spot).not.toMatch(/r\.top - /);
     expect(mic).toMatch(/uncovered\(box, el, cx, cy\)/);
+    // Dec 9 on his iPhone it still floated over the tabs: screen-fixed spots shift while the
+    // keyboard pans the page. The mic and the splash layers live in the page instead.
+    expect(mic).toMatch(/inside\(pageLayer\(\), spot\)/);
+    const css = read("src/app/globals.css");
+    for (const name of [".cc-field-mic {", ".cc-box-mic-ghost {"]) {
+      const start = css.indexOf(name);
+      expect(css.slice(start, css.indexOf("}", start))).toContain("position: absolute");
+    }
   });
 
   it("one edge only: the box's own border takes your color, no outline around it", () => {
@@ -37,7 +45,7 @@ describe("your square as a status light", () => {
   });
 
   it("the Settings save bar steps aside while you type on a phone", () => {
-    expect(read("src/components/SettingsView.tsx")).toContain("cc-float-save sticky");
+    expect(read("src/components/SettingsView.tsx")).toMatch(/className=\{`cc-float-save /);
     expect(read("src/components/VoiceContext.tsx")).toMatch(/toggleAttribute\("data-page-typing", typingOnPage\)/);
     expect(read("src/app/globals.css")).toMatch(/html\[data-page-typing\] \.cc-float-save \{[^}]*visibility: hidden/);
   });

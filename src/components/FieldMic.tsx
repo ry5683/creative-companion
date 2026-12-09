@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "@/lib/client";
-import { backToBar, drain, DRAIN_TOTAL_MS, leaveBar, splash } from "@/lib/companion/boxSplash";
+import { backToBar, drain, DRAIN_TOTAL_MS, inside, leaveBar, pageLayer, splash } from "@/lib/companion/boxSplash";
 import { companionHold, prefersReducedMotion } from "@/lib/companion/store";
 import type { Visit } from "@/lib/companion/visit";
 import { speakableField, spliceWords } from "@/lib/fieldWords";
@@ -27,8 +27,8 @@ import { useSpeakInto } from "./useSpeakInto";
  * The box itself is never replaced: typing, pasting, autofill, spell check
  * and screen readers work exactly as before, and it's usable the moment you
  * tap it. Its own border changes color (no second outline), and the mic is
- * kept inside the box's edges and hidden whenever something covers that
- * spot, so it never floats over anything else. With Less motion nothing
+ * kept inside the box's edges (placed relative to the page, never the
+ * screen) and hidden whenever something covers that spot. With Less motion nothing
  * pops or washes: the border just takes your color.
  *
  * Boxes for emails, passwords, codes and numbers are left alone (see
@@ -58,6 +58,7 @@ function micSpot(r: DOMRect): { x: number; y: number; size: number } {
 
 /** True if nothing (a top bar, a dialog) covers `point` above `box`. */
 function uncovered(box: Element, button: Element, x: number, y: number): boolean {
+  if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return false;
   for (const el of document.elementsFromPoint(x, y)) {
     if (el === button || button.contains(el)) continue;
     return el === box || box.contains(el);
@@ -204,7 +205,10 @@ export function FieldMic() {
   }, [field]);
   useEffect(() => () => companionHold(HOLD, null), []);
 
-  // Keeps the mic inside the box's end as the page scrolls or the box grows; hidden when covered.
+  // Keeps the mic inside the box's end as the page scrolls or the box grows; hidden when
+  // something covers that spot. It's placed relative to the page (boxSplash's inside), never
+  // the screen: on iPhone the screen's coordinates shift while the keyboard pans the page,
+  // which once left it floating over the tabs above its box.
   const place = useCallback(() => {
     const box = fieldRef.current;
     const el = button.current;
@@ -219,9 +223,9 @@ export function FieldMic() {
     const spot = micSpot(r);
     const cx = spot.x + spot.size / 2;
     const cy = spot.y + spot.size / 2;
-    const onScreen = r.width >= 1 && cy > 0 && cy < window.innerHeight && cx > 0 && cx < window.innerWidth;
-    const shown = onScreen && uncovered(box, el, cx, cy);
-    el.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px)`;
+    const shown = r.width >= 1 && uncovered(box, el, cx, cy);
+    const at = inside(pageLayer(), spot);
+    el.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
     el.style.width = el.style.height = `${spot.size}px`;
     el.style.visibility = shown ? "visible" : "hidden";
     micBox.current = shown ? new DOMRect(spot.x, spot.y, spot.size, spot.size) : null;
@@ -367,6 +371,6 @@ export function FieldMic() {
         {speak.stage === "listening" ? "Listening. Press Alt+M to stop." : speak.stage === "writing" ? "Writing down what you said." : ""}
       </span>
     </>,
-    document.body,
+    pageLayer(),
   );
 }

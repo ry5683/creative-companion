@@ -906,9 +906,9 @@ function SettingsForm({ initial }: { initial: Snap }) {
         role="region"
         aria-label="Save settings"
         data-companion-avoid=""
-        className={`z-[3] mx-auto mt-6 flex w-fit max-w-[calc(100%-24px)] flex-wrap items-center justify-end gap-2 rounded-[18px] py-2 pl-4 pr-2 ${
+        className={`cc-float-save z-[3] mx-auto mt-6 flex w-fit max-w-[calc(100%-24px)] flex-wrap items-center justify-end gap-2 rounded-[18px] py-2 pl-4 pr-2 ${
           dirty || leaving
-            ? "cc-float-save sticky bottom-[calc(var(--cc-dock-h)+20px)] border border-[var(--line)] bg-[color-mix(in_srgb,var(--surface-color)_92%,transparent)] shadow-[var(--shadow-float)] backdrop-blur-md"
+            ? "sticky bottom-[calc(var(--cc-dock-h)+20px)] border border-[var(--line)] bg-[color-mix(in_srgb,var(--surface-color)_92%,transparent)] shadow-[var(--shadow-float)] backdrop-blur-md"
             : ""
         }`}
       >
