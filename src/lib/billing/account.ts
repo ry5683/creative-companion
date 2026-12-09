@@ -35,6 +35,38 @@ function signedIn(): SupabaseStorage {
   return storage;
 }
 
+/**
+ * True when Stripe says the linked customer doesn't exist. That happens to
+ * anyone who checked out while Stripe was in test mode (a sandbox) once
+ * the app switches to live keys: test customers don't exist in live mode.
+ */
+export function customerMissing(error: unknown): boolean {
+  const e = error as { type?: unknown; code?: unknown } | null;
+  return e?.type === "StripeInvalidRequestError" && e.code === "resource_missing";
+}
+
+/**
+ * The refusal for a linked customer Stripe doesn't know. The account keeps
+ * that id (the database never swaps a person's customer by itself), so the
+ * founder clears it once with the SQL in the log line and the email, and
+ * the next checkout makes a live customer.
+ */
+async function oldCustomer(customerId: string): Promise<AppError> {
+  const fix = `update public.subscriptions set stripe_customer_id = null, stripe_subscription_id = null, plan = 'free', status = 'none', billing_interval = null, current_period_end = null, cancel_at_period_end = false where stripe_customer_id = '${customerId}';`;
+  console.error(`[billing] Stripe has no customer ${customerId} with this key (made in test mode?). Clear it in Supabase's SQL editor: ${fix}`);
+  try {
+    const { alertServerError } = await import("../email");
+    await alertServerError("checkout", `a Stripe customer from test mode (${customerId}). In Supabase's SQL editor run: ${fix}`);
+  } catch {
+    // The log line above has it too.
+  }
+  return new AppError(
+    409,
+    "OLD_BILLING",
+    "Your billing was set up while payments were in test mode, so it needs a quick reset on our side. We've been told and will sort it out.",
+  );
+}
+
 /** The person's linked Stripe customer, if they've been to checkout before. */
 async function linkedCustomer(storage: SupabaseStorage): Promise<string | null> {
   const { data, error } = await storage.db.from("subscriptions").select("stripe_customer_id").eq("user_id", storage.userId).maybeSingle();
@@ -51,12 +83,17 @@ export async function checkoutFor(
   email: string | null,
 ): Promise<string> {
   // Checkout only once every step works, Stripe's prices included (lib/readiness.ts).
-  if (!(await featureOn("payments"))) throw BILLING_OFF;
+  if (!(await featureOn("payments"))) {
+    console.error("[billing] checkout refused: Buying a plan isn't ready (Admin, Setup says which step is missing)");
+    throw BILLING_OFF;
+  }
   const storage = signedIn();
   const customerId = await linkedCustomer(storage);
   if (customerId) {
     // Already paying: changes go through the billing page, so nobody pays twice.
-    const now = await readCustomer(customerId);
+    const now = await readCustomer(customerId).catch(async (error: unknown) => {
+      throw customerMissing(error) ? await oldCustomer(customerId) : error;
+    });
     if (now.plan !== "free") return startPortal(customerId, siteAddress(request));
   }
   const mine = await currentPlan().catch(() => null);
@@ -83,7 +120,9 @@ export async function portalFor(request: Request): Promise<string> {
   const storage = signedIn();
   const customerId = await linkedCustomer(storage);
   if (!customerId) throw new AppError(404, "NO_BILLING", "There's no billing to manage yet. Pick a plan first.");
-  return startPortal(customerId, siteAddress(request));
+  return startPortal(customerId, siteAddress(request)).catch(async (error: unknown) => {
+    throw customerMissing(error) ? await oldCustomer(customerId) : error;
+  });
 }
 
 /**
@@ -122,6 +161,14 @@ export async function syncMine(): Promise<boolean> {
   const storage = signedIn();
   const customerId = await linkedCustomer(storage);
   if (!customerId) return false;
-  await applyToAccount(customerId, await readCustomer(customerId));
+  let state: SubscriptionState;
+  try {
+    state = await readCustomer(customerId);
+  } catch (error) {
+    // A customer from test mode: nothing to read (checkout explains it).
+    if (customerMissing(error)) return false;
+    throw error;
+  }
+  await applyToAccount(customerId, state);
   return true;
 }
