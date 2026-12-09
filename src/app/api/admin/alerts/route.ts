@@ -8,7 +8,7 @@ import { siteAddress } from "@/lib/letIn";
 /**
  * The database calls this the moment a security alert is written (pg_net,
  * docs/admin-board.md "Security"), with `Authorization: Bearer
- * <CC_CRON_SECRET>`. It sends whatever alerts haven't gone yet. Nobody is
+ * <CRON_SECRET or CC_CRON_SECRET>`. It sends whatever alerts haven't gone yet. Nobody is
  * signed in; the body is ignored, so the call carries nothing to trust.
  */
 export const POST = handle(

@@ -68,7 +68,7 @@ check.
 | Name | Value |
 | --- | --- |
 | `CC_SOCIAL_KEY` | a long random string: `openssl rand -hex 32`. Seals every connected account's sign-in. **Never change it** once people have connected, or they'll all have to connect again |
-| `CC_CRON_SECRET` | another long random string: `openssl rand -hex 32`. The scheduled job sends it to prove it's allowed to run publishing |
+| `CRON_SECRET` | another long random string: `openssl rand -hex 32`. Vercel's every-minute job sends it to prove it's allowed to run publishing (the older name `CC_CRON_SECRET` also works) |
 | `CC_SITE_URL` | already set (`https://creative-companion.app`). The platforms send people back to `<CC_SITE_URL>/api/social/callback/<platform>` |
 | `CC_DEMO_KEY` | already set. Publishing uses it to reach everyone's due posts |
 
@@ -87,43 +87,23 @@ Google Business Profile).
 
 ## 3. The every-minute job
 
-Vercel's Hobby plan only runs its own scheduled jobs once a day, so the job
-runs in Supabase instead (free on every plan):
+Vercel runs it, from `vercel.json` (`"crons"`, every minute, which needs
+the Pro plan). Vercel sends `Authorization: Bearer <CRON_SECRET>` by
+itself, so the only step is:
 
-1. Supabase dashboard, **Integrations**: enable **Cron** (`pg_cron`) and
-   **pg_net**.
-2. In the SQL editor, with your secret in place of `<CC_CRON_SECRET>`:
+1. In Vercel, Settings, Environment Variables, add `CRON_SECRET`
+   (Production) with a long random string (`openssl rand -hex 32`), then
+   redeploy.
+2. Check it: Vercel, your project, Settings, Cron Jobs: `/api/publish/run`
+   shows runs with status 200.
 
-   ```sql
-   select cron.schedule(
-     'publish-due-posts',
-     '* * * * *',
-     $$
-     select net.http_post(
-       url := 'https://creative-companion.app/api/publish/run',
-       headers := jsonb_build_object('Authorization', 'Bearer <CC_CRON_SECRET>'),
-       timeout_milliseconds := 60000
-     );
-     $$
-   );
-   ```
+`lib/cronSecret.ts` accepts `CRON_SECRET` or the older `CC_CRON_SECRET`.
 
-3. Check it: Integrations, Cron, Jobs, `publish-due-posts` should show a
-   run every minute with status 200.
-
-To stop it: `select cron.unschedule('publish-due-posts');`
-
-**Later option, now that Vercel is on Pro:** Vercel's own cron can run the
-job every minute instead. The route already answers Vercel's GET call.
-To switch, in this order, so posts never get two callers or none:
-1. In Vercel, add `CRON_SECRET` (Production) with the same value as
-   `CC_CRON_SECRET`; Vercel sends it as `Authorization: Bearer ...`.
-2. Add `"crons": [{ "path": "/api/publish/run", "schedule": "* * * * *" }]`
-   to `vercel.json` and merge. (Hobby refuses to deploy an every-minute
-   cron, so this only works while on Pro.)
-3. Once Vercel's Cron Jobs page shows runs with status 200, run
-   `select cron.unschedule('publish-due-posts');` in Supabase.
-Two callers for a minute or two is safe: each due post is claimed once.
+**If a Supabase job was set up before Dec 9** (Integrations, Cron,
+`publish-due-posts`, sending `CC_CRON_SECRET`), it keeps working. Two
+callers are safe, since each due post is claimed once; once Vercel's runs
+show status 200 you can stop the old one with
+`select cron.unschedule('publish-due-posts');`.
 
 ## 4. Registering with each platform
 

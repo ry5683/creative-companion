@@ -7,7 +7,7 @@ import { siteAddress } from "@/lib/letIn";
 
 /**
  * Sends the posts that are due. Hosted, a scheduled job calls this every
- * minute with `Authorization: Bearer <CC_CRON_SECRET>` (docs/publishing.md);
+ * minute with `Authorization: Bearer <CRON_SECRET>` (vercel.json, docs/publishing.md);
  * nobody is signed in. Locally, the open app calls it. Each run also sends
  * any security alerts not sent yet (lib/admin/alertsServer.ts).
  */

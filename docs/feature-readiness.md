@@ -8,7 +8,8 @@ no "coming soon". A feature that half works is worse than one that isn't
 there yet.
 
 The live list is on the admin board, **Setup** section (`/admin`, last
-tab). It checks each feature for real and lists what's still to do; after
+tab). It checks each feature for real and lists what's still to do, said
+as the screens and buttons to press (Vercel, Supabase, Stripe); after
 doing a step, press **Check again**. It works even before the admin
 board's own migration is run.
 
@@ -20,7 +21,7 @@ board's own migration is run.
 | Kind words and quote posts | After a client approves everything: kind words, the Google review ask, Make a quote post | Review links on, and migration `20261219000000_testimonials` (run it again if you ran it before Dec 8: it now also tells the app it's done) |
 | Connect Lightroom or Resolve with a code | Settings > Export from > Connect | `SUPABASE_SECRET_KEY` and `CC_DEMO_KEY`, migration `20261214000000_connect_codes`, and once people have plugin 1.1 and the new Resolve script, `CC_PLUGIN_CONNECT=on` |
 | Buying a plan | Upgrade and Subscribe buttons (until then: "Paid plans open soon") | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `CC_DEMO_KEY`, migration `20261207000000_plans`, and active Stripe prices with lookup keys `creator_monthly`, `creator_yearly`, `studio_monthly`, `studio_yearly` |
-| Planned posts and reminders | Remind me / Schedule under a post, the week planner, Calendar in the menu | Migrations `20261210000000_publishing` and `20261213000000_approve_to_post`, `CC_CRON_SECRET` plus the every-minute job (docs/publishing.md), and email set up |
+| Planned posts and reminders | Remind me / Schedule under a post, the week planner, Calendar in the menu | Migrations `20261210000000_publishing` and `20261213000000_approve_to_post`, `CRON_SECRET` (Vercel's every-minute job in `vercel.json` sends it), `CC_DEMO_KEY` matching its hash in the database (the job reaches everyone's due posts with it), and email set up |
 | Pinterest and Google Business Profile on the calendar | Reminders and week plans for those posts (their drafts need nothing) | Planned posts on, and migration `20261218000000_pinterest_google` (run it again if you ran it before Dec 8) |
 | Notifications on this device | Notify me on this device | Planned posts on, and `CC_PUSH_PUBLIC_KEY`, `CC_PUSH_PRIVATE_KEY` |
 | Sign in with Apple / Google | The buttons on the sign-in page | `CC_SIGN_IN_WITH=apple,google` and the provider turned on in Supabase (docs/sign-in-options.md) |
