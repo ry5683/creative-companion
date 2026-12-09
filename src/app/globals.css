@@ -934,33 +934,17 @@ h2 {
 ::view-transition {
   pointer-events: none;
 }
-::view-transition-old(.nav-forward),
-::view-transition-old(.nav-back),
 ::view-transition-old(.cc-swipe-next),
 ::view-transition-old(.cc-swipe-back) {
   animation:
     var(--vt-out) var(--ease-leave) both cc-vt-out,
     var(--vt-out) var(--ease-leave) both cc-vt-slide-out;
 }
-::view-transition-new(.nav-forward),
-::view-transition-new(.nav-back),
 ::view-transition-new(.cc-swipe-next),
 ::view-transition-new(.cc-swipe-back) {
   animation:
     var(--vt-in) var(--ease-arrive) var(--vt-out) both cc-vt-fade,
     var(--vt-in) var(--ease-arrive) var(--vt-out) both cc-vt-slide;
-}
-::view-transition-old(.nav-forward) {
-  --cc-slide: -16px;
-}
-::view-transition-new(.nav-forward) {
-  --cc-slide: 24px;
-}
-::view-transition-old(.nav-back) {
-  --cc-slide: 16px;
-}
-::view-transition-new(.nav-back) {
-  --cc-slide: -24px;
 }
 /*
  * A new screen waits, invisible, until it has its data (PageMotion), then
@@ -977,12 +961,6 @@ h2 {
   translate: 0 10px;
   transition: none;
 }
-::view-transition-old(.page-fade) {
-  animation: var(--vt-out) var(--ease-leave) both cc-vt-out;
-}
-::view-transition-new(.page-fade) {
-  animation: var(--vt-in) var(--ease-arrive) var(--vt-out) both cc-vt-fade;
-}
 /* Switching drafts: the old draft leaves, then the new one rises in. */
 ::view-transition-old(.cc-pane) {
   animation: var(--vt-out) var(--ease-leave) both cc-vt-out;
@@ -992,6 +970,45 @@ h2 {
   animation:
     var(--vt-in) var(--ease-arrive) var(--vt-out) both cc-vt-fade,
     var(--vt-in) var(--ease-arrive) var(--vt-out) both cc-vt-slide;
+}
+/*
+ * Moving to another page: the window's own picture leaves and arrives
+ * (PageMotion marks <html> while it plays), never a picture of the whole
+ * page, which iPhone Safari can't draw for a long page. The top bar, the
+ * voice bar and the companion keep their own layers, so they stay put.
+ */
+html[data-cc-page-change]::view-transition-group(root) {
+  animation: none;
+}
+html[data-cc-page-change]::view-transition-old(root) {
+  animation: var(--vt-out) var(--ease-leave) both cc-vt-out;
+}
+html[data-cc-page-change]::view-transition-new(root) {
+  animation: var(--vt-in) var(--ease-arrive) var(--vt-out) both cc-vt-fade;
+}
+html[data-cc-page-change]:active-view-transition-type(nav-forward)::view-transition-old(root),
+html[data-cc-page-change]:active-view-transition-type(nav-back)::view-transition-old(root) {
+  animation:
+    var(--vt-out) var(--ease-leave) both cc-vt-out,
+    var(--vt-out) var(--ease-leave) both cc-vt-slide-out;
+}
+html[data-cc-page-change]:active-view-transition-type(nav-forward)::view-transition-new(root),
+html[data-cc-page-change]:active-view-transition-type(nav-back)::view-transition-new(root) {
+  animation:
+    var(--vt-in) var(--ease-arrive) var(--vt-out) both cc-vt-fade,
+    var(--vt-in) var(--ease-arrive) var(--vt-out) both cc-vt-slide;
+}
+html[data-cc-page-change]:active-view-transition-type(nav-forward)::view-transition-old(root) {
+  --cc-slide: -16px;
+}
+html[data-cc-page-change]:active-view-transition-type(nav-forward)::view-transition-new(root) {
+  --cc-slide: 24px;
+}
+html[data-cc-page-change]:active-view-transition-type(nav-back)::view-transition-old(root) {
+  --cc-slide: 16px;
+}
+html[data-cc-page-change]:active-view-transition-type(nav-back)::view-transition-new(root) {
+  --cc-slide: -24px;
 }
 /* Post previews: the arrows slide the next platform in from the side it's on. */
 ::view-transition-old(.cc-swipe-next) {
