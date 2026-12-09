@@ -25,6 +25,8 @@ import { AWAY_ATTR } from "./visit";
 const POP_MS = 200;
 const WASH_MS = 620;
 const DRAIN_MS = 380;
+/** The mic's pop as you leave: unhurried, like its pop in (CSS cc-mic-in, 420 ms). */
+const MIC_POP_MS = 360;
 /** The square that pops in where you tapped, in px. */
 const DROP = 26;
 
@@ -177,7 +179,7 @@ export function drain(box: Element, micAt: (r: DOMRect) => DOMRect): void {
   const r = box.getBoundingClientRect();
   if (r.width < 1) return;
   const mic = micAt(r);
-  // The painted mic, so the one that pops looks like the one that was there.
+  // The painted mic, so the one that stays and pops is the one that was there.
   const art = getComputedStyle(box).backgroundImage;
   const ring = coverBox(box, "cc-box-ring", DRAIN_MS);
   const c = `${Math.round(mic.left + mic.width / 2 - r.left)}px ${Math.round(mic.top + mic.height / 2 - r.top)}px`;
@@ -186,27 +188,44 @@ export function drain(box: Element, micAt: (r: DOMRect) => DOMRect): void {
     easing: "cubic-bezier(0.5, 0, 0.6, 1)",
     fill: "forwards",
   });
-  setTimeout(() => {
+  // The mic stays right where it was, on the box, while the border drains into it,
+  // then pops once. It follows the box each frame: on iPhone the page is still
+  // moving while the keyboard closes.
+  const ghost = dropAt({ x: mic.left + mic.width / 2, y: mic.top + mic.height / 2 }, mic.width, "cc-box-mic-ghost");
+  if (art && art !== "none") ghost.style.background = `${art} center / contain no-repeat`;
+  // Placed with `translate`, not `transform`: its pop scales it, and a scale would also stretch a transform's offset.
+  const start = inside(pageLayer(), { x: mic.left, y: mic.top });
+  ghost.style.transform = "";
+  ghost.style.translate = `${start.x}px ${start.y}px`;
+  let spot = mic;
+  let frame = requestAnimationFrame(function follow() {
     const now = box.getBoundingClientRect();
-    if (!box.isConnected || now.width < 1) return;
-    const spot = micAt(now);
-    const end = { x: spot.left + spot.width / 2, y: spot.top + spot.height / 2 };
-    const ghost = dropAt(end, spot.width, "cc-box-mic-ghost");
-    if (art && art !== "none") ghost.style.background = `${art} center / contain no-repeat`;
-    const from = ghost.style.transform;
+    if (box.isConnected && now.width >= 1) {
+      spot = micAt(now);
+      const at = inside(pageLayer(), { x: spot.left, y: spot.top });
+      ghost.style.translate = `${at.x}px ${at.y}px`;
+    }
+    frame = requestAnimationFrame(follow);
+  });
+  const done = () => {
+    cancelAnimationFrame(frame);
+    ghost.remove();
+  };
+  setTimeout(() => {
+    if (!box.isConnected) return done();
     ghost
       .animate(
         [
-          { transform: `${from} scale(1)`, opacity: 1 },
-          { transform: `${from} scale(1.2)`, opacity: 1, offset: 0.45 },
-          { transform: `${from} scale(0)`, opacity: 0 },
+          { scale: "1", opacity: 1 },
+          { scale: "1.2", opacity: 1, offset: 0.45 },
+          { scale: "0", opacity: 0 },
         ],
-        { duration: POP_MS, easing: "ease-in", fill: "forwards" },
+        { duration: MIC_POP_MS, easing: "cubic-bezier(0.4, 0, 0.7, 1)", fill: "forwards" },
       )
-      .finished.then(() => ghost.remove(), () => ghost.remove());
-    burst(end);
+      .finished.then(done, done);
+    burst({ x: spot.left + spot.width / 2, y: spot.top + spot.height / 2 });
   }, DRAIN_MS - 60);
 }
 
 /** How long a drain takes before your square can pop back into the bar, in ms. */
-export const DRAIN_TOTAL_MS = DRAIN_MS + POP_MS - 60;
+export const DRAIN_TOTAL_MS = DRAIN_MS + MIC_POP_MS - 60;
