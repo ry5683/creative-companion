@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
-import { reduceMotion } from "@/lib/access";
+import { LESS_FADE_MS, reduceMotion } from "@/lib/access";
 
 /** How long the old content takes to leave: --vt-out in globals.css, or --step-out for a page turn. */
 const LEAVE_MS = 140;
@@ -52,7 +52,7 @@ export function PaneSwap({
   useEffect(() => {
     if (!leaving) return;
     const dir = direction(shown.order, order);
-    const timer = setTimeout(() => setShown({ id, order, children, swapped: true, dir }), reduceMotion() ? 0 : turn ? TURN_LEAVE_MS : LEAVE_MS);
+    const timer = setTimeout(() => setShown({ id, order, children, swapped: true, dir }), reduceMotion() ? LESS_FADE_MS : turn ? TURN_LEAVE_MS : LEAVE_MS);
     return () => clearTimeout(timer);
     // Only a new id starts a swap; anything newer than these children follows on the next render.
     // eslint-disable-next-line react-hooks/exhaustive-deps

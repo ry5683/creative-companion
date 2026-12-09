@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
-import { MIC_ON_MARK, micGlyph } from "@/lib/mark";
 import { HELD_STATES, eyeColorFor, faceFrame, type CompanionState } from "@/lib/companion/face";
 import {
   companionSay,
@@ -19,6 +18,7 @@ import { feelFor, moodNow, expressionNow, EXPR_EVENT } from "@/lib/companion/moo
 import { FEELINGS_EVENT, feelingsNow } from "@/lib/companion/feelings";
 import { SPIRIT_EVENT } from "@/lib/companion/spirit";
 import { pendingCount, subscribeTips } from "@/lib/companion/tips";
+import { youAway } from "@/lib/companion/visit";
 
 /**
  * The companion in the voice bar (Calm and Quiet). In Calm he looks around,
@@ -40,12 +40,12 @@ import { pendingCount, subscribeTips } from "@/lib/companion/tips";
 export function BarCompanion({
   className = "h-9 w-9",
   hold = null,
-  noMic = false,
+  talking = false,
 }: {
   className?: string;
   hold?: "listen" | "think" | null;
-  /** No microphone on your square: it isn't one here (the landing page's dock). */
-  noMic?: boolean;
+  /** He's reading a line out loud: he bobs, your square stays still. */
+  talking?: boolean;
 }) {
   const shown = useShownMode();
   const chosen = useCompanionMode();
@@ -55,13 +55,12 @@ export function BarCompanion({
       <span
         aria-hidden
         data-companion-nest={shown === "lively" ? "" : undefined}
-        data-no-mic={noMic ? "" : undefined}
         // The box is still there (it's the microphone, and where he docks), but with no outline: Ryan wants it invisible.
         className={`block rounded-[11px] ${className}`}
       />
     );
   }
-  return <BarFace className={className} hold={hold} mode={shown} chosen={chosen} noMic={noMic} />;
+  return <BarFace className={className} hold={hold} mode={shown} chosen={chosen} talking={talking} />;
 }
 
 function BarFace({
@@ -69,13 +68,13 @@ function BarFace({
   hold,
   mode,
   chosen,
-  noMic,
+  talking,
 }: {
   className: string;
   hold: "listen" | "think" | null;
   mode: CompanionMode;
   chosen: CompanionMode;
-  noMic: boolean;
+  talking: boolean;
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const id = `cc${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -93,6 +92,7 @@ function BarFace({
     pointer: null as { x: number; y: number; at: number } | null,
     holds: new Map<string, "listen" | "think">(),
     eyeColor: "#191816",
+    talking: false,
     wake: () => {},
   });
   const firstMode = useRef<string | null>(null);
@@ -136,14 +136,16 @@ function BarFace({
         feelings: fe,
         expression: expr,
         mood: g,
+        talk: L.talking && !still,
+        // Your square is off listening somewhere else (a "Say it" spot): he waits here alone.
+        youAway: youAway(),
       });
       if (frame.ended) {
         L.state = held();
         L.t0 = t;
       }
-      // Resting in its box (not acting, listening, thinking, closing or opening): the mic shows on your square.
-      const resting = L.state === "rest" && L.closing == null && L.opening == null;
-      const svg = resting && !noMic ? frame.svg + micGlyph(MIC_ON_MARK.x, MIC_ON_MARK.y, MIC_ON_MARK.size) : frame.svg;
+      // Your square is the microphone: nothing is drawn on it (the bar adds the waves while it listens).
+      const svg = frame.svg;
       if (svg !== drawn) {
         drawn = svg;
         el.innerHTML = svg;
@@ -191,6 +193,7 @@ function BarFace({
         !still &&
         (L.alive ||
           L.state !== "rest" ||
+          L.talking ||
           L.closing != null ||
           L.opening != null ||
           Math.abs(moodNow()) > 0.02 ||
@@ -246,6 +249,12 @@ function BarFace({
       L.wake();
     };
     const onWake = () => L.wake();
+    // Your square leaving for a text box or a "Say it" spot (data-you-away): redraw him alone, even at rest in Quiet.
+    const away = new MutationObserver(() => {
+      drawn = "";
+      L.wake();
+    });
+    away.observe(document.documentElement, { attributes: true, attributeFilter: ["data-you-away"] });
     window.addEventListener("pointermove", onPointer, { passive: true });
     document.addEventListener("focusin", onFocus);
     document.addEventListener("visibilitychange", onVisible);
@@ -254,6 +263,7 @@ function BarFace({
     window.addEventListener(EXPR_EVENT, onWake);
     return () => {
       flight.stop();
+      away.disconnect();
       window.removeEventListener(SPIRIT_EVENT, onSpirit);
       window.removeEventListener(FEELINGS_EVENT, onWake);
       window.removeEventListener(EXPR_EVENT, onWake);
@@ -266,7 +276,14 @@ function BarFace({
       document.removeEventListener("visibilitychange", onVisible);
       L.wake = () => {};
     };
-  }, [id, noMic]);
+  }, [id]);
+
+  // Reading a line out loud: he bobs while it plays.
+  useEffect(() => {
+    const L = life.current;
+    L.talking = talking;
+    L.wake();
+  }, [talking]);
 
   // The voice bar's own listening and thinking.
   useEffect(() => {

@@ -182,6 +182,12 @@ export function reduceMotion(): boolean {
   }
 }
 
+/**
+ * With less motion, things that come and go still fade, this quickly (ms).
+ * Matches --less-fade in globals.css: wait this long before removing what's leaving.
+ */
+export const LESS_FADE_MS = 150;
+
 /** How long a bubble that would stay `ms` stays with the Bubbles setting. */
 export function bubbleMs(ms: number): number {
   if (typeof window === "undefined") return ms;

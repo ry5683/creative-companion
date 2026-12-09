@@ -16,6 +16,8 @@ import { PauseDetector } from "@/lib/voiceActivity";
 import { Button } from "./ui";
 import { usePresence } from "./usePresence";
 import { YourSquareLight, YourSquareWords } from "./YourSquareStatus";
+import { useMicHint } from "@/lib/companion/micHint";
+import { useShownMode } from "@/lib/companion/store";
 
 /** Fired after an OS file picker closes so hands-free voice resumes right away. */
 export const RESUME_VOICE_EVENT = "cc-voice-resume";
@@ -224,6 +226,8 @@ export function VoiceBar({
   /** The mic should open again once the reply is done. */
   const again = useRef(false);
   const [speaking, setSpeaking] = useState(false);
+  const shown = useShownMode();
+  const micHint = useMicHint(disabled);
   const [wakeAwake, setWakeAwake] = useState(false);
   const handsFreeRef = useRef(handsFree);
   const awakeUntil = useRef(0);
@@ -688,6 +692,7 @@ export function VoiceBar({
   }, [stage, speaking, working, start, pickerTick]);
 
   const tapMic = () => {
+    micHint.used();
     stopTalking();
     stopStandby();
     wakeMeter();
@@ -749,6 +754,12 @@ export function VoiceBar({
 
   const listening = stage === "recording";
   const busy = stage === "starting" || stage === "transcribing";
+  // On <html> while your square listens, so Lively can draw the waves on it wherever it is.
+  useEffect(() => {
+    if (!listening) return;
+    document.documentElement.setAttribute("data-cc-listening", "");
+    return () => document.documentElement.removeAttribute("data-cc-listening");
+  }, [listening]);
   /** Something to read or type in the field: why it didn't work, an undo, or what you're typing. */
   const reading = typing || !!typed.trim() || signal?.tone === "miss" || !!signal?.onUndo;
   /**
@@ -807,9 +818,8 @@ export function VoiceBar({
       {/*
         The soft field: frosted glass, your square on the left (it's the
         microphone), and one plain action on the right when there is one
-        (send what was typed, undo). While listening, a line in your color
-        and one in his circle the edge clockwise, and your square's own edge
-        moves with your voice.
+        (send what was typed, undo). While listening only your square
+        changes: it glows softly and shows sound waves inside.
       */}
       <form
         onSubmit={submit}
@@ -817,12 +827,6 @@ export function VoiceBar({
         data-guide="phone-bar"
         className="cc-bar relative flex min-h-14 items-center gap-1.5 px-2 py-1.5"
       >
-        {listening && (
-          <svg className="cc-listen-edge" aria-hidden>
-            <rect className="cc-listen-you" x="0" y="0" width="100%" height="100%" rx="18" pathLength={100} />
-            <rect className="cc-listen-companion" x="0" y="0" width="100%" height="100%" rx="18" pathLength={100} />
-          </svg>
-        )}
         {signal && (
           <span key={signal.key} className="cc-signal" data-tone={signal.tone} aria-hidden>
             {signal.tone === "pending" && (
@@ -863,15 +867,26 @@ export function VoiceBar({
           title={listening ? "Tap to stop" : "Tap to talk"}
           data-guide="voice"
           data-state={listening ? "listening" : speaking ? "speaking" : "idle"}
+          data-hint={micHint.hint && !listening && !busy ? "" : undefined}
           className="cc-voice-mark"
         >
-          {listening && (
-            <>
-              <span className="cc-voice-ring" aria-hidden />
-              <span className="cc-voice-ring cc-voice-ring-comp" aria-hidden />
-            </>
+          {/*
+            Your square glows and shows sound waves while it listens. In Calm
+            and Quiet they sit on your square's free corner of the mark; in
+            Lively the companion engine draws them on your square wherever it is.
+          */}
+          {listening && shown !== "lively" && (
+            <span className="cc-you-listen" aria-hidden>
+              <span className="cc-you-listen-glow" />
+              <span className="cc-you-waves">
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+            </span>
           )}
-          <BarCompanion className="cc-voice-mark-size" hold={listening ? "listen" : busy ? "think" : null} />
+          <BarCompanion className="cc-voice-mark-size" hold={listening ? "listen" : busy ? "think" : null} talking={speaking} />
           {/* Your square as a status light: waiting for you, photos coming in, saved, offline. */}
           <YourSquareLight />
         </button>

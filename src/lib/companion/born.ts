@@ -1,22 +1,35 @@
 import { reduceMotion } from "@/lib/access";
+import { COMPANION_AT, MOAT_RECT, SQUARE, SQUARE_R, YOU_AT, ideaRect } from "@/lib/mark";
 
 /**
  * The idea-born moment for a change he made: your square and his fly in
  * over what changed, meet, the idea pops between them with a ring, and the
  * changed text develops in like a photo. Ported from the prototype's
- * `born()` (v14). Nothing happens with reduced motion.
+ * `born()` (v14), drawn as the real mark (the cut around the overlap, the
+ * idea at 86% of it). With less motion the squares stay away and the
+ * changed text fades in instead of changing in a blink.
  *
  * `targets` are elements or CSS selectors; the first one on the page is
  * where the squares meet, and every one of them develops in.
  */
 export function born(targets: string | Element | (string | Element | null | undefined)[]): void {
   if (typeof document === "undefined") return;
-  if (reduceMotion()) return;
+  const still = reduceMotion();
   const list = (Array.isArray(targets) ? targets : [targets])
     .map((t) => (typeof t === "string" ? document.querySelector(t) : t))
     .filter((el): el is Element => !!el)
     .filter((el, i, all) => all.indexOf(el) === i);
   if (!list.length) return;
+  if (still) {
+    // Less motion: only the words fade in (the cc-dev class, which Less motion turns into a fade).
+    for (const el of list) {
+      el.classList.remove("cc-dev");
+      void (el as HTMLElement).offsetWidth;
+      el.classList.add("cc-dev");
+      setTimeout(() => el.classList.remove("cc-dev"), 400);
+    }
+    return;
+  }
   for (const el of list) {
     el.classList.remove("cc-dev");
     // Restart the animation when it's still running from the last change.
@@ -40,7 +53,7 @@ export function born(targets: string | Element | (string | Element | null | unde
   o.style.left = `${Math.round(r.left + r.width / 2)}px`;
   o.style.top = `${Math.round(Math.min(Math.max(r.top + Math.min(r.height / 2, 150), 80), innerHeight - 130))}px`;
   bornUntil = Date.now() + BORN_MS;
-  o.innerHTML = '<i class="cc-born-you"></i><i class="cc-born-comp"></i><i class="cc-born-ring"></i><i class="cc-born-idea"></i>';
+  o.innerHTML = bornMark();
   document.body.appendChild(o);
   setTimeout(() => o.remove(), 1100);
 }
@@ -129,4 +142,28 @@ function snapshot(): Map<string, [Element, string]> {
  */
 export function bornSoon(spot: string | Element | null | undefined): void {
   bornWatch(spot)();
+}
+
+/**
+ * The mark for the burst, in the same 100 x 100 box as everywhere else: your
+ * square and his fly in (cc-born-you, cc-born-comp), and when they meet the
+ * cut around the overlap opens and the idea pops in it with a ring.
+ */
+export function bornMark(): string {
+  const id = `ccb${Math.random().toString(36).slice(2, 8)}`;
+  const sq = (at: { x: number; y: number }, fill: string) =>
+    `<rect x="${at.x}" y="${at.y}" width="${SQUARE}" height="${SQUARE}" rx="${SQUARE_R}" fill="${fill}"/>` +
+    `<rect x="${at.x}" y="${at.y}" width="${SQUARE}" height="${SQUARE}" rx="${SQUARE_R}" fill="url(#${id}H)"/>`;
+  const cut = MOAT_RECT;
+  const idea = ideaRect();
+  return (
+    `<svg viewBox="0 0 100 100" overflow="visible" aria-hidden="true"><defs>` +
+    `<linearGradient id="${id}H" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>` +
+    `<mask id="${id}m" maskUnits="userSpaceOnUse" x="-200" y="-200" width="500" height="500"><rect x="-200" y="-200" width="500" height="500" fill="#fff"/>` +
+    `<rect class="cc-born-cut" x="${cut.x}" y="${cut.y}" width="${cut.size}" height="${cut.size}" rx="${SQUARE_R}" fill="#000"/></mask></defs>` +
+    `<g mask="url(#${id}m)"><g class="cc-born-you">${sq(YOU_AT, "var(--you)")}</g><g class="cc-born-comp">${sq(COMPANION_AT, "var(--comp)")}</g></g>` +
+    `<rect class="cc-born-ring" x="${cut.x}" y="${cut.y}" width="${cut.size}" height="${cut.size}" rx="${SQUARE_R}" fill="none" stroke="var(--comp)" stroke-width="3"/>` +
+    `<rect class="cc-born-idea" x="${idea.x}" y="${idea.y}" width="${idea.size}" height="${idea.size}" rx="${idea.rx}" fill="var(--ink)"/>` +
+    `</svg>`
+  );
 }

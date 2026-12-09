@@ -136,6 +136,14 @@ home on every screen: the button on Home, where the shoots it makes show up
 (`VoiceBar.tsx`, placed by `VoiceContext.tsx`) is voice first: it opens into
 a text field only when you tap the keyboard button.
 
+Your square is the microphone, with no mic drawn on it. While it listens only
+your square changes: a soft glow in your color and sound waves inside it
+(`wavesGlyph` in `src/lib/mark.ts` for drawn squares, `.cc-you-waves` in the
+bar). Docked with the companion there's no outline; alone in Lively it gets a
+thin ring. On your first few visits it breathes a glow and he says "Tap me to
+talk" once (`src/lib/companion/micHint.ts`); after that it rests still. The
+waves keep playing with Less motion. When he reads a line aloud only he bobs.
+
 Anything said or typed there can drive the whole app. Quick, exact commands
 ("approve", "yes to the writing", a button's exact name) are handled at once
 in the browser (`src/lib/commands.ts`, `pressButton.ts`). Everything else goes
@@ -152,11 +160,12 @@ for now: they only show in a build with `NEXT_PUBLIC_CC_ALWAYS_ON=on`.
 Everywhere else you can speak instead of type (Teach me, a shoot's notes,
 answers, feedback, setup's Talk to me) uses one component, `VoiceNote.tsx`,
 with its recorder in `useSpeakInto.ts`. One tap on "Say it" and your square
-jumps up out of the voice bar onto the mic pad (`src/lib/companion/visit.ts`;
-the bar's copy hides while `<html data-you-away>` is set), listens there,
-stops at a pause, and the words go straight into the field (or, with
-`review`, wait to be checked first). With Less motion nothing flies: the pad
-itself turns into your square.
+(only your square, in every mode) jumps up out of the voice bar onto the
+dashed pad (`src/lib/companion/visit.ts`; while `<html data-you-away>` is set
+the bar draws him alone), listens there with the waves inside, stops at a
+pause, and the words go straight into the field (or, with `review`, wait to
+be checked first). With Less motion nothing flies: the pad itself turns into
+your square with the waves.
 
 Any other text box you'd fill with words gets a mic too (`FieldMic.tsx`,
 mounted beside the bar in `VoiceContext.tsx`). Focus a caption, note, name or
@@ -552,9 +561,12 @@ the code differ from what the screen says. This table maps them.
   old one sitting under the new one. Page changes animate the window's own
   picture instead (`PageMotion.tsx`). Animate only
   `transform` and `opacity` so it stays smooth on phones. Less motion and
-  the device's reduced motion turn it off: CSS does this by itself, and
-  script-driven motion checks `reduceMotion()` (`src/lib/access.ts`) and
-  then just makes the change. `src/components/SetupFlow.tsx` is a short
+  the device's reduced motion turn movement off, never the change itself:
+  nothing slides, flies or bounces, but what comes and goes still fades
+  quickly (`--less-fade`, 150 ms; the rules are at the end of `globals.css`,
+  add a new entrance or exit class to their lists). Script-driven motion
+  checks `reduceMotion()` (`src/lib/access.ts`) and waits `LESS_FADE_MS`
+  before removing what's leaving. `src/components/SetupFlow.tsx` is a short
   example of all of this.
 - **Nobody sees a feature before it works end to end.** If a feature
   needs any step outside the code (a migration, a key on Vercel, a
