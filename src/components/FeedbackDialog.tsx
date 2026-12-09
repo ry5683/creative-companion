@@ -13,8 +13,13 @@ import { VoiceNote } from "./VoiceNote";
  * A short note to the founder from wherever the tester is: what broke, what
  * was confusing, what they liked. Sent by email with the page it came from;
  * nothing else from the shoot goes with it.
+ *
+ * `look`: the tour opened the box just to show what it looks like. Nothing
+ * can be typed or sent, the keyboard stays down, and it sits under the
+ * tour's bubble (above the tour's dim) with no shade, so his words stay
+ * readable beside the box.
  */
-export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function FeedbackDialog({ open, onClose, look = false }: { open: boolean; onClose: () => void; look?: boolean }) {
   const [message, setMessage] = useState("");
   const [state, setState] = useState<"writing" | "sending" | "sent">("writing");
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +27,7 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
   const [provider, setProvider] = useState<string | null>(null);
   const presence = usePresence(open, 280);
   const box = useRef<HTMLFormElement>(null);
-  useDialogFocus(open && presence.mounted, box);
+  useDialogFocus(open && presence.mounted && !look, box);
   // Above the phone keyboard, not under it.
   const visible = useVisibleArea(presence.mounted);
 
@@ -70,25 +75,29 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
 
   if (!presence.mounted) return null;
   // Above the tour card (z-50), so the form is never covered while it's open.
+  // Shown by the tour: above the tour's dim (z-28) but under his bubble and guide (z-32, z-50).
   const leaving = presence.leaving;
   return (
     <div
-      className={`fixed inset-0 bottom-[var(--cc-below-screen)] z-[55] flex items-end justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] sm:items-center ${leaving ? "pointer-events-none" : ""}`}
+      className={`fixed inset-0 bottom-[var(--cc-below-screen)] ${look ? "pointer-events-none z-[30]" : "z-[55]"} flex items-end justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] sm:items-center ${leaving ? "pointer-events-none" : ""}`}
       style={visible}
       role={leaving ? undefined : "dialog"}
-      aria-modal={leaving ? undefined : true}
+      aria-modal={leaving || look ? undefined : true}
       aria-labelledby="feedback-title"
     >
-      <button
-        type="button"
-        aria-label="Close"
-        className={`absolute inset-0 bg-black/30 ${leaving ? "cc-shade-out" : "cc-shade-in"}`}
-        onClick={onClose}
-      />
+      {!look && (
+        <button
+          type="button"
+          aria-label="Close"
+          className={`absolute inset-0 bg-black/30 ${leaving ? "cc-shade-out" : "cc-shade-in"}`}
+          onClick={onClose}
+        />
+      )}
       <form
         ref={box}
         tabIndex={-1}
-        onSubmit={send}
+        onSubmit={(event) => (look ? event.preventDefault() : void send(event))}
+        data-guide="feedback-box"
         className={`${leaving ? "cc-sink" : "cc-rise"} relative max-h-full w-full max-w-md overflow-y-auto rounded-2xl outline-none bg-surface p-4 shadow-[var(--shadow-float)] sm:p-5`}
       >
         <h2 id="feedback-title" className="text-base font-semibold text-stone-900">
@@ -104,12 +113,14 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
               Something broken, confusing or good? It goes straight to the person building Creative Companion, with
               the page you&apos;re on. Nothing from your shoot is attached.
             </p>
+            {look && <p className="mt-2 text-sm font-medium text-stone-800">Just showing you the box. Nothing gets sent from the tour.</p>}
             <label htmlFor="feedback-message" className="sr-only">
               Your feedback
             </label>
             <GrowingTextarea
               id="feedback-message"
-              data-autofocus
+              data-autofocus={look ? undefined : true}
+              readOnly={look}
               value={message}
               onChange={(event) => setMessage(event.target.value)}
               maxLength={MAX_FEEDBACK_CHARS}
@@ -119,7 +130,7 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
             />
             <VoiceNote
               provider={provider}
-              disabled={state === "sending"}
+              disabled={look || state === "sending"}
               cues={[]}
               intro="Tell it like you would a friend."
               onSave={async (words) => setMessage((m) => (m.trim() ? `${m.trim()} ${words}` : words).slice(0, MAX_FEEDBACK_CHARS))}
@@ -133,7 +144,7 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
               <Button variant="quiet" onClick={onClose}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary" disabled={state === "sending" || !message.trim()}>
+              <Button type="submit" variant="primary" disabled={look || state === "sending" || !message.trim()}>
                 {state === "sending" ? "Sending…" : "Send"}
               </Button>
             </div>

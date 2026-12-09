@@ -62,3 +62,9 @@ export function useFeatureSet(): ReadonlySet<ReadyFeature> {
 }
 
 const EMPTY: ReadonlySet<ReadyFeature> = new Set();
+
+/** Outside a component (the voice agent): whether a feature is on, as far as this visit knows. False while unknown. */
+export function featureOnNow(id: ReadyFeature): boolean {
+  load();
+  return on?.has(id) ?? false;
+}

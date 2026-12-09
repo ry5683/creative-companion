@@ -22,6 +22,7 @@ import { SAMPLE_KEY, SAMPLE_MADE_EVENT, SAMPLE_NAME, SAMPLE_NOTE, SAMPLE_PHOTOS,
 import { prefersReducedMotion } from "@/lib/companion/store";
 import { PlayIcon } from "./icons";
 import { GalleryStart } from "./GalleryStart";
+import { FirstShootHints } from "./companion/FirstShootHints";
 import type { GalleryPreview } from "@/lib/gallery";
 import { isZipFile, photosFromZip, zipNote } from "@/lib/zip";
 
@@ -708,6 +709,8 @@ export function NewShoot() {
         placeholder='Say: "add photos", "name it Beach Sunset", "write"'
         onCommand={onVoiceCommand}
       />
+      {/* Right after the tour's "Make my first shoot": a hint at each step. */}
+      <FirstShootHints />
       <h1 className="text-4xl font-bold leading-[0.95] text-stone-900 sm:text-5xl">New shoot</h1>
       <p className="mt-3 text-stone-600">
         Add photos or videos and tell him what to make. He writes the drafts in your voice, and nothing posts until you
