@@ -71,6 +71,12 @@ export interface ShootInfo {
   updated: string;
   /** Each post it should have and where it stands: "carousel: approved". */
   drafts: string[];
+  /** When it was made in the app, "2026-11-02". */
+  made?: string;
+  /** The shoot's own date, as the photographer gave it ("October 12, 2026"). */
+  date?: string;
+  /** What went out from the Calendar: "Instagram 2026-11-20". */
+  posted?: string[];
 }
 
 export type Step =
@@ -82,6 +88,8 @@ export type Step =
   | { approve: string; kinds: OutputKind[] }
   /** Plans a week of posts from the shoot, starting that day (Studio). */
   | { week: string; startsOn: string }
+  /** Keeps a standing ask: which posts to always make, for shoots holding `match` (lib/standingAsks.ts). */
+  | { remember: string; make: OutputKind[]; match: string }
   | { fill: string; text: string }
   | { choose: string; option: string }
   | { go: string }
@@ -113,7 +121,8 @@ export function cleanPlan(raw: unknown, refs: Set<string>, shoots: Set<string> =
   const out: Plan = { steps: [], say: "", done: true };
   if (!raw || typeof raw !== "object") return out;
   const r = raw as Record<string, unknown>;
-  if (typeof r.say === "string") out.say = r.say.trim().slice(0, 160);
+  // Room for a short answer to a question about their work, not only "Switched to Calm."
+  if (typeof r.say === "string") out.say = r.say.trim().slice(0, 240);
   out.done = r.done !== false;
   const steps = Array.isArray(r.steps) ? r.steps : [];
   for (const s of steps.slice(0, MAX_STEPS)) {
@@ -127,6 +136,8 @@ export function cleanPlan(raw: unknown, refs: Set<string>, shoots: Set<string> =
     else if (step.back === true) out.steps.push({ back: true });
     else if (typeof step.write === "string" && shoots.has(step.write) && kindsOf(step.kinds).length) out.steps.push({ write: step.write, kinds: kindsOf(step.kinds) });
     else if (typeof step.approve === "string" && shoots.has(step.approve) && kindsOf(step.kinds).length) out.steps.push({ approve: step.approve, kinds: kindsOf(step.kinds) });
+    else if (typeof step.remember === "string" && step.remember.trim() && kindsOf(step.make).length)
+      out.steps.push({ remember: step.remember.replace(/\s+/g, " ").trim().slice(0, 160), make: kindsOf(step.make), match: typeof step.match === "string" ? step.match.trim().toLowerCase().slice(0, 40) : "" });
     else if (typeof step.week === "string" && shoots.has(step.week) && typeof step.startsOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(step.startsOn)) out.steps.push({ week: step.week, startsOn: step.startsOn });
   }
   // Going somewhere ends this page's steps: the rest is planned on the new page.
@@ -153,7 +164,12 @@ export function shootStep(step: Step): step is Extract<Step, { write: string } |
 /** Your shoots as the model reads them: one per line, newest first. */
 export function describeShoots(shoots: ShootInfo[]): string {
   if (!shoots.length) return "YOUR SHOOTS: none yet";
-  return ["YOUR SHOOTS (id | name | last changed | posts):", ...shoots.map((s) => `${s.id} | ${s.name} | ${s.updated} | ${s.drafts.join(", ") || "no posts yet"}`)].join("\n");
+  return [
+    "YOUR SHOOTS (id | name | last changed | posts | made | shoot date | went out):",
+    ...shoots.map((s) =>
+      [s.id, s.name, s.updated, s.drafts.join(", ") || "no posts yet", s.made ?? "", s.date ?? "", s.posted?.join(", ") ?? ""].join(" | ").replace(/( \| )+$/, ""),
+    ),
+  ].join("\n");
 }
 
 /** Steps that can't be undone with a tap: he asks first, and a spoken yes goes ahead. */

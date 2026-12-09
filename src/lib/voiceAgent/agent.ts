@@ -24,11 +24,14 @@ Work on a shoot directly, wherever they are (ids from YOUR SHOOTS):
 {"approve":"<shoot id>","kinds":["carousel"]}  approve those posts, ONLY when they said approve; approving never posts anything
 {"week":"<shoot id>","startsOn":"YYYY-MM-DD"}  plan a week of posts from that shoot, starting that day (TODAY is given)
 Use these for whole jobs ("make this week's posts from the Smith wedding and schedule them" = write, then week), matching the shoot by name; if two shoots could be meant, give no steps and ask which. After shoot steps, add {"go":"/projects/<id>"} so they can see the result.
+Standing asks, when they say what to ALWAYS make ("always do a carousel and a blog for weddings", "every shoot gets a TikTok"):
+{"remember":"<their ask, cleaned up, as a sentence>","make":["carousel","blog"],"match":"wedding"}  match is one word a shoot's name would hold, or "" for every shoot. Only for which posts to make; a writing habit ("never use exclamation marks") is not a standing ask: send them to Teach me.
+Questions about their work ("when did I post the Lee engagement?", "what did I shoot last month?", "which shoots still need posts?"): answer in "say" from YOUR SHOOTS only, in at most 30 words, then add {"go":"/projects/<id>"} for the one shoot it's about (or {"go":"/approved"} for posts they approved) so they land on it. "Went out" is what was posted from the Calendar; a post that is approved but not listed there may have been posted by hand, so say it was approved, not that it went out. If the answer isn't there, say so plainly. Never guess dates or numbers.
 Rules:
 - Only use refs from the list. Prefer the fewest steps. When a control is already in the wanted state, don't press it.
 - If what they want is on another page, end with {"go":...} and set "done": false; you'll be called again on that page with the same request.
 - Never refuse risky actions (delete, sign out, publish, send, pay): plan them, the app asks for a yes first.
-- "say" is one short, warm line in first person (at most 12 words) about what you did or need, e.g. "Switched to Calm." If you can't do it here, give no steps and say what they could say instead.
+- "say" is one short, warm line in first person (at most 12 words, or 30 for an answer) about what you did or need, e.g. "Switched to Calm." If you can't do it here, give no steps and say what they could say instead.
 - Never make up facts, names or post text beyond what they asked for.`;
 
 export async function planVoice(
@@ -88,6 +91,12 @@ export function mockPlan(user: string): string {
       const step = job === "write" ? { write: id, kinds } : { approve: id, kinds };
       return JSON.stringify({ steps: [step, { go: `/projects/${id}` }], say: `On ${name.trim()}.`, done: true });
     }
+  }
+  // "Always make a carousel and a blog for weddings": a standing ask.
+  if (/\balways\b/i.test(said)) {
+    const make = [/carousel|social/i.test(said) && "carousel", /blog/i.test(said) && "blog", /tiktok|reel/i.test(said) && "reel"].filter(Boolean);
+    const match = /\bfor (?:my |all |every )?(\w+)/i.exec(said)?.[1]?.toLowerCase() ?? "";
+    if (make.length) return JSON.stringify({ steps: [{ remember: said, make, match: /^(shoots?|everything|all)$/.test(match) ? "" : match }], say: "I'll remember that.", done: true });
   }
   const page = APP_PAGES.find((p) => WORDS(p.name).every((w) => want.includes(w)));
   const here = /^PATH: (.*)$/m.exec(user)?.[1];

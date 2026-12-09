@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cleanPlan, describePage, describeShoots, isNo, isYes, readSnapshot, RISKY, type PageSnapshot } from "../src/lib/voiceAgent/plan";
 import { mockPlan, planVoice } from "../src/lib/voiceAgent/agent";
 import type { AIProvider, AIRequest } from "../src/lib/ai/provider";
+import { useTempDataDir } from "./helpers";
 
 const page: PageSnapshot = {
   path: "/settings",
@@ -119,5 +120,29 @@ describe("whole jobs across your shoots", () => {
   it("lists your shoots for the plan", () => {
     expect(describeShoots([])).toBe("YOUR SHOOTS: none yet");
     expect(describeShoots([{ id: "s1", name: "Maya", updated: "2026-12-08", drafts: ["blog: approved"] }])).toContain("s1 | Maya | 2026-12-08 | blog: approved");
+  });
+});
+
+describe("Answers about your work", () => {
+  useTempDataDir();
+
+  it("tells him each shoot's date and when it was made, newest first, without the sample", async () => {
+    const { createProject, updateProject } = await import("@/lib/store");
+    const { applyPatch } = await import("@/lib/service");
+    const { shootFacts } = await import("@/lib/voiceAgent/shootFacts");
+    const lee = await createProject("Lee engagement");
+    await applyPatch(lee.id, { details: [{ label: "Date", value: "October 12, 2026" }] });
+    const sample = await createProject("Sample");
+    await updateProject(sample.id, (p) => {
+      p.sample = true;
+    });
+    await new Promise((r) => setTimeout(r, 5));
+    await createProject("Smith wedding");
+    const facts = await shootFacts();
+    expect(facts.map((f) => f.name)).toEqual(["Smith wedding", "Lee engagement"]);
+    expect(facts[1]).toMatchObject({ date: "October 12, 2026", made: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    const text = describeShoots(facts);
+    expect(text).toContain("| made | shoot date | went out");
+    expect(text).toMatch(/Lee engagement \| \S+ \| carousel: not written, blog: not written \| \S+ \| October 12, 2026$/m);
   });
 });

@@ -185,6 +185,19 @@ one, never rewrites a post that's already written unless you said "rewrite"
 or "again" (that spends credits), never writes over your edits, approves only
 when you said "approve" (with Undo), and a new week plan can be undone too.
 
+He also answers questions about your work ("when did I post the Lee
+engagement?", "what did I shoot in October?"). `shootFacts()` in
+`src/lib/voiceAgent/shootFacts.ts` tells him each shoot's posts, when it
+was made, its own date and what went out from the Calendar; he answers in
+his bubble from those facts only and opens the shoot it's about.
+
+Tell him what to always make ("always make a carousel and a blog for
+weddings") and he keeps it as a **standing ask** (`src/lib/standingAsks.ts`,
+the `remember` step, saved in settings as `standing`, `/api/standing`).
+Exports follow it (`kindsFor` in `exportDrafts.ts`), New shoot picks those
+posts as you type a matching name, and Teach me lists each with Remove
+(`StandingAsksCard.tsx`). Writing habits stay in Teach me's own list.
+
 **New exports are handled start to finish.** When the Lightroom plugin
 stops a session, or the Resolve script finishes sending a timeline, the
 lightroom route answers and then, with `after()`, calls `draftExport()` in

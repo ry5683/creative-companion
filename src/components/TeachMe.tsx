@@ -1,5 +1,6 @@
 "use client";
 
+import { StandingAsksCard } from "./StandingAsksCard";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -487,6 +488,7 @@ export function TeachMe() {
           )}
           <AddHabit creatorId={creatorId} onAdded={load} />
         </section>
+        <StandingAsksCard />
         {voice && voice.tones.length > 0 && <ToneCard tones={voice.tones} onSet={setTone} />}
         <section id="lately" className="cc-card scroll-mt-24" aria-labelledby="vh-lately">
           <h2 id="vh-lately">Lately</h2>
