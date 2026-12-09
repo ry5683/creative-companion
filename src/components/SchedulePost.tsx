@@ -2,17 +2,17 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { api, jsonRequest, sendDirect } from "@/lib/client";
+import { api } from "@/lib/client";
 import { companionReact, companionSay } from "@/lib/companion/store";
 import { askUpgrade, usePlan } from "@/lib/planClient";
 import { PLANS } from "@/lib/plans";
 import { mediaProblems } from "@/lib/platforms";
 import { useFeature } from "@/lib/useFeatures";
-import { preparePhotos } from "@/lib/postPhotos";
+import { scheduleSocialPost } from "@/lib/scheduleSocial";
 import { DIRECT_POSTING } from "@/lib/social/directPosting";
 import { API_MAX_PHOTOS, PLATFORM_NAMES, STATUS_WORDS, textProblem, type AccountView, type Platform, type ScheduledPost } from "@/lib/social/accounts";
 import { nextGoodTime, toLocalInput, whenWords } from "@/lib/social/bestTime";
-import type { PhotoFocus } from "@/lib/types";
+import type { SocialPost } from "@/lib/socialPost";
 import { ChannelMark } from "./ChannelMark";
 import { CalendarIcon } from "./icons";
 import { BrandMark } from "./platformIcons";
@@ -21,8 +21,8 @@ import { Button, Hint } from "./ui";
 /**
  * "Post it for me" on an approved post (Studio): pick the connected
  * accounts, pick a time (a good one is filled in), and it goes out on its
- * own. The photos are cropped here exactly as previewed, made small enough
- * for every platform, and uploaded once. Shows what's already scheduled
+ * own. The photos are cropped exactly as previewed, made small enough
+ * for every platform, and uploaded once (lib/scheduleSocial.ts). Shows what's already scheduled
  * for this post.
  *
  * With direct posting off (lib/social/directPosting.ts) it is "Remind me to
@@ -33,17 +33,12 @@ import { Button, Hint } from "./ui";
 
 export function SchedulePost({
   projectId,
-  captionFor,
-  photos,
-  ratio,
+  post,
   platforms = [],
 }: {
   projectId: string;
-  /** The words for each platform, as previewed. */
-  captionFor: (platform: Platform) => string;
-  /** The post's photos and videos, in order. `kind` and `seconds` are checked against each platform's rules. */
-  photos: { url: string; focus?: PhotoFocus; kind?: "image" | "video"; seconds?: number }[];
-  ratio: number | null;
+  /** The shoot's social post as previewed (lib/socialPost.ts): its photos and videos are checked against each platform's rules. */
+  post: SocialPost;
   /** The person's platforms, offered for reminders while direct posting is off. */
   platforms?: Platform[];
 }) {
@@ -96,15 +91,15 @@ export function SchedulePost({
   const best = useMemo(() => nextGoodTime(chosen, new Date(), learnedHours), [chosen, learnedHours]);
   const at = mode === "now" ? "now" : mode === "best" ? best.toISOString() : when ? new Date(when).toISOString() : "";
   // Posting for you sends photos only for now: a video would go out as its still frame, so it isn't offered.
-  const videoBlock = photos.some((p) => p.kind === "video")
+  const videoBlock = post.photos.some((p) => p.kind === "video")
     ? remind
       ? "Reminders hold photos only for now, so a video would come back as a still. Post this one with the Post button above."
       : "Posting videos for you isn't ready yet: the video would go out as a still. Post this one from your phone instead."
     : null;
   const problems = chosen
     .map((p) => {
-      const media = mediaProblems(p, photos.slice(0, API_MAX_PHOTOS[p]).map((m) => ({ kind: m.kind ?? "image", seconds: m.seconds })));
-      return [p, textProblem(p, captionFor(p), Math.min(photos.length, API_MAX_PHOTOS[p])) ?? media[0] ?? null] as const;
+      const media = mediaProblems(p, post.photos.slice(0, API_MAX_PHOTOS[p]).map((m) => ({ kind: m.kind, seconds: m.seconds })));
+      return [p, textProblem(p, post.wordsFor(p), Math.min(post.photos.length, API_MAX_PHOTOS[p])) ?? media[0] ?? null] as const;
     })
     .filter(([, why]) => why);
 
@@ -139,27 +134,15 @@ export function SchedulePost({
     setError(null);
     setDone(null);
     try {
-      const blobs = photos.length ? await preparePhotos(photos, ratio) : [];
-      setBusy("Uploading…");
-      const { photos: targets } = await api<{ photos: { key: string; target: { url: string; headers: Record<string, string> } }[] }>(
-        "/api/schedule/photos",
-        jsonRequest("POST", { projectId, count: blobs.length }),
-      );
-      for (const [i, blob] of blobs.entries()) await sendDirect(targets[i].target, blob);
-      setBusy(mode === "now" ? "Posting…" : "Scheduling…");
-      const texts = Object.fromEntries(chosen.map((p) => [p, captionFor(p)]));
-      const r = await api<{ posts: ScheduledPost[]; accounts: AccountView[] }>(
-        "/api/schedule",
-        jsonRequest("POST", {
-          projectId,
-          ref: "social",
+      const r = await scheduleSocialPost(
+        projectId,
+        post,
+        {
           platforms: chosen,
           at,
-          texts,
-          photos: targets.map((t) => ({ key: t.key })),
-          tz: new Date().getTimezoneOffset(),
           mode: remind ? "hand" : askFirst && mode !== "now" ? "ask" : "auto",
-        }),
+          onStage: (stage) => setBusy(stage === "photos" ? "Getting the photos ready…" : mode === "now" ? "Posting…" : "Scheduling…"),
+        },
       );
       setAccounts(r.accounts);
       setMine(r.posts.filter((p) => p.projectId === projectId && p.ref === "social" && p.status !== "canceled"));

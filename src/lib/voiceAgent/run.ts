@@ -6,6 +6,7 @@ import type { OutputKind, Project } from "../types";
 import { MAX_BULK_CHANGES, reversed, type BulkChange } from "../bulkEdit";
 import { reviewBulk } from "../companion/bulkReview";
 import { byRef, snapshot } from "./snapshot";
+import { fillTheWeek } from "./fillWeekJob";
 import { reduceMotion } from "@/lib/access";
 
 /**
@@ -346,6 +347,10 @@ async function carryOut(text: string, plan: Plan, hands: Hands, after: string[],
     }
     if (shootStep(step)) {
       done.push(await onShoot(step, text));
+      continue;
+    }
+    if ("fillWeek" in step) {
+      done.push(await fillTheWeek(job, step.fillWeek, hands.say));
       continue;
     }
     if ("remember" in step) {

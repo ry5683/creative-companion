@@ -88,6 +88,8 @@ export type Step =
   | { approve: string; kinds: OutputKind[] }
   /** Plans a week of posts from the shoot, starting that day (Studio). */
   | { week: string; startsOn: string }
+  /** Spreads approved social posts from every shoot over the empty days from then (lib/fillWeek.ts, Studio). */
+  | { fillWeek: string }
   /** Keeps a standing ask: which posts to always make, for shoots holding `match` (lib/standingAsks.ts). */
   | { remember: string; make: OutputKind[]; match: string }
   /** A bulk edit, shown as a before/after list to keep or not (lib/bulkEdit.ts): swap words everywhere… */
@@ -146,6 +148,7 @@ export function cleanPlan(raw: unknown, refs: Set<string>, shoots: Set<string> =
       out.steps.push({ swap: step.swap.trim().slice(0, 100), with: step.with.slice(0, 100), shoots: knownShoots(step.shoots, shoots) });
     else if (typeof step.rewrite === "string" && step.rewrite.trim())
       out.steps.push({ rewrite: step.rewrite.trim().slice(0, 200), shoots: knownShoots(step.shoots, shoots) });
+    else if (typeof step.fillWeek === "string" && /^\d{4}-\d{2}-\d{2}$/.test(step.fillWeek)) out.steps.push({ fillWeek: step.fillWeek });
     else if (typeof step.week === "string" && shoots.has(step.week) && typeof step.startsOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(step.startsOn)) out.steps.push({ week: step.week, startsOn: step.startsOn });
   }
   // Going somewhere ends this page's steps: the rest is planned on the new page.

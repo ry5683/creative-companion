@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, jsonRequest } from "@/lib/client";
+import { companionReact, companionSay } from "@/lib/companion/store";
 import { askUpgrade, usePlan } from "@/lib/planClient";
 import { PLANS } from "@/lib/plans";
 import { CHANNEL_LABELS, PLATFORM_NAMES, STATUS_WORDS, type AccountView, type ScheduledPost } from "@/lib/social/accounts";
@@ -10,6 +11,8 @@ import { toLocalInput } from "@/lib/social/bestTime";
 import { DIRECT_POSTING } from "@/lib/social/directPosting";
 import { RESULT_NAMES, type PostResults } from "@/lib/social/results";
 import { SHOW_ANALYTICS } from "@/lib/showAnalytics";
+import { useFeature } from "@/lib/useFeatures";
+import { runFillWeek } from "@/lib/voiceAgent/fillWeekJob";
 import { ChannelMark } from "./ChannelMark";
 import { CalendarIcon, OpenIcon } from "./icons";
 import { NotifyToggle } from "./NotifyToggle";
@@ -75,6 +78,10 @@ export function CalendarView() {
   const [moving, setMoving] = useState<{ id: string; when: string } | null>(null);
   /** The post a notification opened the page on. */
   const [focusId, setFocusId] = useState<string | null>(null);
+  /** Bumped to read the calendar again, after he fills the week. */
+  const [reads, setReads] = useState(0);
+  const [filling, setFilling] = useState(false);
+  const planning = useFeature("planReminders");
 
   const loadedOnce = loaded !== null;
   useEffect(() => {
@@ -101,7 +108,23 @@ export function CalendarView() {
       alive = false;
       clearInterval(every);
     };
-  }, [plan, locked]);
+  }, [plan, locked, reads]);
+
+  /** "Fill my week": he spreads your approved posts over the empty days ahead (lib/fillWeek.ts), on his board. */
+  async function fillMyWeek() {
+    setFilling(true);
+    try {
+      let said = "";
+      await runFillWeek((line) => {
+        said = line;
+        companionSay(line, 5000);
+      });
+      if (said.startsWith("Planned")) companionReact("joy");
+      setReads((n) => n + 1);
+    } finally {
+      setFilling(false);
+    }
+  }
 
   async function act(id: string, request: RequestInit, path = `/api/schedule/${id}`) {
     setBusy(id);
@@ -275,6 +298,17 @@ export function CalendarView() {
             </>
           )}
         </p>
+      )}
+      {loaded && planning && (
+        <div className="cc-appear flex flex-wrap items-center gap-3">
+          <Button disabled={filling} onClick={() => void fillMyWeek()}>
+            {filling ? "Filling your week…" : "Fill my week"}
+          </Button>
+          <span className="fs-13 text-[var(--ink-muted)]">
+            I&apos;ll put your approved posts on the empty days ahead, one a day at a good time.{" "}
+            {DIRECT_POSTING ? "Each one checks with you before it goes out." : "You get a reminder when each one is ready to share."}
+          </span>
+        </div>
       )}
       {error && (
         <p className="text-sm text-red-700" role="alert">

@@ -23,6 +23,7 @@ Work on a shoot directly, wherever they are (ids from YOUR SHOOTS):
 {"write":"<shoot id>","kinds":["carousel","blog","reel"]}  write these posts for that shoot (carousel is the social post, reel is the TikTok)
 {"approve":"<shoot id>","kinds":["carousel"]}  approve those posts, ONLY when they said approve; approving never posts anything
 {"week":"<shoot id>","startsOn":"YYYY-MM-DD"}  plan a week of posts from that shoot, starting that day (TODAY is given)
+{"fillWeek":"YYYY-MM-DD"}  fill the coming week from EVERY shoot: approved social posts not planned yet go on the empty days from that day, one a day at a good hour ("fill my week", "plan next week", "schedule what's approved"); nothing goes out without them. Leave "say" empty: the job says what it planned. Add {"go":"/calendar"} after it.
 Use these for whole jobs ("make this week's posts from the Smith wedding and schedule them" = write, then week), matching the shoot by name; if two shoots could be meant, give no steps and ask which. After shoot steps, add {"go":"/projects/<id>"} so they can see the result.
 Bulk edits across many posts; they see every change as a before/after list and keep it or not, so plan them freely:
 {"swap":"#weddingphotography","with":"#elopement","shoots":[]}  swap words or a hashtag wherever they appear; shoots [] means every shoot
@@ -64,11 +65,12 @@ export async function planVoice(
 
 /**
  * Leaves out what people can't see yet (lib/readiness.ts): while planning
- * posts isn't set up, no week plans and no trip to the Calendar.
+ * posts isn't set up, no week plans, no filling the week and no trip to
+ * the Calendar.
  */
 async function withoutHidden(plan: Plan): Promise<Plan> {
   if (await featureOn("planReminders")) return plan;
-  return { ...plan, steps: plan.steps.filter((step) => !("week" in step) && !("go" in step && step.go === "/calendar")) };
+  return { ...plan, steps: plan.steps.filter((step) => !("week" in step) && !("fillWeek" in step) && !("go" in step && step.go === "/calendar")) };
 }
 
 const WORDS = (s: string) =>
@@ -94,6 +96,12 @@ export function mockPlan(user: string): string {
       const step = job === "write" ? { write: id, kinds } : { approve: id, kinds };
       return JSON.stringify({ steps: [step, { go: `/projects/${id}` }], say: `On ${name.trim()}.`, done: true });
     }
+  }
+  // "Fill my week" / "plan next week": every approved post that's waiting, on the empty days from tomorrow.
+  if (/\b(fill|plan)\b.*\bweek\b/i.test(said) && !/\bfrom\b/i.test(said)) {
+    const today = /^TODAY: (\d{4})-(\d{2})-(\d{2})$/m.exec(user);
+    const from = today ? new Date(Date.UTC(+today[1], +today[2] - 1, +today[3] + 1)).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+    return JSON.stringify({ steps: [{ fillWeek: from }, { go: "/calendar" }], say: "", done: true });
   }
   // "Swap #a for #b everywhere" / "shorten every caption": a bulk edit.
   const swap = /\bswap (\S+) (?:for|with) (\S+)/i.exec(said);
