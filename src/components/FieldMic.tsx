@@ -95,8 +95,6 @@ export function FieldMic() {
   const caret = useRef<{ start: number; end: number } | null>(null);
   /** The last tap anywhere, so the wash can start where your finger landed. */
   const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
-  /** Where the mic was last drawn, so leaving can drain into it. */
-  const micBox = useRef<DOMRect | null>(null);
 
   const speak = useSpeakInto({
     spot: button,
@@ -271,7 +269,6 @@ export function FieldMic() {
     el.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
     el.style.width = el.style.height = `${spot.size}px`;
     el.style.visibility = shown ? "visible" : "hidden";
-    micBox.current = shown ? new DOMRect(spot.x, spot.y, spot.size, spot.size) : null;
   }, []);
   useEffect(() => {
     if (!field) return;
@@ -311,7 +308,10 @@ export function FieldMic() {
       away.current = false;
       return;
     }
-    drain(before, micBox.current);
+    drain(before, (r) => {
+      const spot = micSpot(r);
+      return new DOMRect(spot.x, spot.y, spot.size, spot.size);
+    });
     const timer = setTimeout(() => {
       // Only if you haven't tapped into another box meanwhile.
       if (lastField.current) return;
