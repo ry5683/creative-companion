@@ -1532,70 +1532,6 @@ html {
   width: var(--m);
   height: var(--m);
 }
-/*
- * Your square as a status light (components/YourSquareStatus.tsx): a soft
- * glow in your color while something new waits for you, a fill from the
- * bottom while photos go in, a check when they're in or a change is saved,
- * and dimmed while offline. All drawn over the mark; your square never moves.
- */
-.cc-you-status {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.cc-voice-mark:has(.cc-you-status[data-glow]) {
-  animation: cc-you-glow 2.4s ease-in-out infinite;
-}
-@keyframes cc-you-glow {
-  0%,
-  100% {
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--you) 30%, transparent);
-  }
-  50% {
-    box-shadow:
-      0 0 0 3px color-mix(in srgb, var(--you) 40%, transparent),
-      0 0 16px 2px color-mix(in srgb, var(--you) 55%, transparent);
-  }
-}
-.cc-voice-mark:has(.cc-you-status[data-offline]) {
-  opacity: 0.42;
-  filter: saturate(0.4);
-}
-.cc-you-fill-box {
-  position: absolute;
-  inset: 2px;
-  overflow: hidden;
-  border-radius: 30%;
-}
-.cc-you-fill {
-  position: absolute;
-  inset: 0;
-  background: color-mix(in srgb, var(--you) 48%, transparent);
-  transform-origin: bottom;
-  transition: transform 420ms var(--ease-arrive);
-}
-.cc-you-check {
-  position: absolute;
-  right: -5px;
-  bottom: -5px;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 6px;
-  background: var(--you);
-  color: var(--on-you, #191816);
-  box-shadow: 0 0 0 2px var(--surface-color, var(--ground));
-}
-@media (prefers-reduced-motion: reduce) {
-  .cc-voice-mark:has(.cc-you-status[data-glow]) {
-    animation: none;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--you) 45%, transparent);
-  }
-}
-html[data-motion="less"] .cc-voice-mark:has(.cc-you-status[data-glow]) {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--you) 45%, transparent);
-}
 /* Open, the field starts a little way off, so the moving edge never touches its words. */
 .cc-bar[data-open] .cc-voice-mark {
   margin-right: 6px;
@@ -1736,199 +1672,75 @@ html[data-you-away] .cc-voice-mark .cc-voice-ring {
 }
 
 /*
- * The box you're typing in takes on your color (components/FieldMic.tsx).
- *
- * The ring is its own layer laid over the box (.cc-field-ring), not the
- * box's outline. An outline had to be !important to beat boxes that turn
- * their own outline off, and !important beats keyframes, so none of the
- * ring's motion ever played (Dec 9). As a layer it animates freely:
- *   arrive   the ring closes in and a wash of your color spreads from where you tapped
- *   typing   each key brightens the ring for a beat ([data-tick])
- *   listen   the ring swells with your voice (--cc-level) and breathes
- *   writing  the ring turns his color while he writes your words down
- *   leave    the ring fades back out ([data-leaving])
- * Less motion (or the device's reduced motion) keeps the ring and the
- * colors but drops the movement: it just appears and just goes.
+ * The bar comes to the box you're typing in (components/FieldMic.tsx).
+ * Your square perches on the box's top-right corner; the box takes on the
+ * bar's edge (his color) and breathes in both colors while it listens.
+ * The outline uses !important on purpose: many boxes turn their own
+ * outline off on focus, and this edge is what says "the bar is here".
  */
 [data-cc-box] {
-  /* The box's own focus edge (his teal on most boxes) gives way to the ring, so the box reads as yours alone. */
-  outline: none !important;
-  border-color: color-mix(in srgb, var(--you) 55%, var(--line)) !important;
-  box-shadow: none !important;
+  outline: 2px solid color-mix(in srgb, var(--comp) 70%, transparent) !important;
+  outline-offset: 3px !important;
+  transition:
+    outline-color 260ms var(--ease-arrive),
+    outline-offset 260ms var(--ease-arrive);
 }
-.cc-field-ring {
-  --ring: var(--you);
-  position: absolute;
+[data-cc-box="listening"] {
+  outline-offset: 4px !important;
+  animation: cc-box-listen 1.6s ease-in-out infinite;
+}
+@keyframes cc-box-listen {
+  0%,
+  100% {
+    outline-color: color-mix(in srgb, var(--you) 85%, transparent);
+  }
+  50% {
+    outline-color: color-mix(in srgb, var(--comp) 85%, transparent);
+  }
+}
+.cc-field-mic {
+  position: fixed;
   left: 0;
   top: 0;
   z-index: 57;
-  pointer-events: none;
-}
-.cc-field-ring-edge {
-  position: absolute;
-  inset: -4px;
-  border-radius: calc(var(--cc-radius, 12px) + 4px);
-  border: 2px solid color-mix(in srgb, var(--ring) 85%, transparent);
-  box-shadow: 0 0 18px -6px color-mix(in srgb, var(--ring) 70%, transparent);
-  transition:
-    border-color 160ms linear,
-    border-width 90ms linear,
-    box-shadow 160ms linear;
-  animation: cc-ring-in 300ms var(--ease-arrive) both;
-}
-@keyframes cc-ring-in {
-  from {
-    opacity: 0;
-    scale: 1.035;
-  }
-}
-/* A wash of your color spreads out from where you tapped, then clears. */
-.cc-field-ring-wash {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: var(--cc-radius, 12px);
-}
-.cc-field-ring-wash > i {
-  position: absolute;
-  translate: -50% -50%;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    color-mix(in srgb, var(--you) 34%, transparent),
-    color-mix(in srgb, var(--you) 16%, transparent) 55%,
-    transparent 71%
-  );
-  animation: cc-ring-wash 620ms var(--ease-arrive) both;
-}
-@keyframes cc-ring-wash {
-  0% {
-    scale: 0.04;
-    opacity: 0;
-  }
-  15% {
-    opacity: 1;
-  }
-  60% {
-    opacity: 0.9;
-  }
-  100% {
-    scale: 1;
-    opacity: 0;
-  }
-}
-/* Typing: each key brightens the ring for a beat. */
-.cc-field-ring[data-tick] .cc-field-ring-edge {
-  border-width: 3px;
-  border-color: var(--ring);
-  box-shadow: 0 0 24px -4px color-mix(in srgb, var(--ring) 85%, transparent);
-  transition-duration: 40ms;
-}
-/* Listening: the ring swells with your voice and breathes. */
-.cc-field-ring[data-stage="listening"] .cc-field-ring-edge,
-.cc-field-ring[data-stage="starting"] .cc-field-ring-edge {
-  inset: calc(-5px - var(--cc-level, 0) * 5px);
-  border-radius: calc(var(--cc-radius, 12px) + 5px + var(--cc-level, 0) * 5px);
-  border-width: 3px;
-  box-shadow: 0 0 calc(14px + var(--cc-level, 0) * 26px) -4px color-mix(in srgb, var(--ring) 80%, transparent);
-  transition: none;
-  animation: cc-ring-listen 1.6s ease-in-out infinite;
-}
-@keyframes cc-ring-listen {
-  50% {
-    border-color: color-mix(in srgb, var(--ring) 55%, transparent);
-  }
-}
-/* Writing it down: his turn, so the ring takes his color while he works. */
-.cc-field-ring[data-stage="writing"] {
-  --ring: var(--comp);
-}
-.cc-field-ring[data-stage="writing"] .cc-field-ring-edge {
-  animation: cc-ring-write 1s ease-in-out infinite;
-}
-@keyframes cc-ring-write {
-  50% {
-    box-shadow: 0 0 28px -2px color-mix(in srgb, var(--ring) 80%, transparent);
-  }
-}
-/* Leaving the box: the ring you left fades where it was. */
-.cc-field-ring[data-leaving] {
-  animation: cc-ring-out 200ms ease-in both;
-}
-.cc-field-ring[data-leaving]::before {
-  content: "";
-  position: absolute;
-  inset: -4px;
-  border-radius: calc(var(--cc-radius, 12px) + 4px);
-  border: 2px solid color-mix(in srgb, var(--you) 85%, transparent);
-}
-@keyframes cc-ring-out {
-  to {
-    opacity: 0;
-    scale: 0.985;
-  }
-}
-/* The mic sits inside the box at its end: centered on one line, at the top of a taller box. */
-.cc-field-mic {
-  position: absolute;
-  top: 50%;
-  translate: 0 -50%;
-  pointer-events: auto;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 30%;
-  color: color-mix(in srgb, var(--you), var(--ink) 30%);
-  background: color-mix(in srgb, var(--you) 12%, var(--raised));
-  border: 1.5px solid color-mix(in srgb, var(--you) 70%, transparent);
-  transition:
-    background 160ms linear,
-    color 160ms linear;
-  animation: cc-field-mic-in 320ms var(--ease-arrive) 60ms both;
-}
-.cc-field-ring[data-lines="many"] .cc-field-mic {
-  top: 6px;
-  translate: none;
+  color: var(--on-you, #191816);
+  /* Drawn here only when nothing flew in (Less motion, no bar): your square, still. */
+  background: linear-gradient(160deg, color-mix(in srgb, var(--you) 82%, white), var(--you));
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.16);
+  animation: cc-field-mic-in 240ms var(--ease-arrive) both;
 }
 @keyframes cc-field-mic-in {
   from {
     opacity: 0;
     scale: 0.6;
   }
-  70% {
-    scale: 1.08;
-  }
+}
+/* Flown in: your square itself sits here (visit.ts draws it); this is only where you tap. */
+.cc-field-mic[data-flown] {
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+.cc-field-mic[data-flown] .cc-field-mic-glyph {
+  visibility: hidden;
 }
 .cc-field-mic:focus-visible {
   outline: 2px solid var(--ink, #191816);
   outline-offset: 3px;
 }
-.cc-field-mic[data-stage="listening"] {
-  color: var(--on-you, #191816);
-  background: var(--you);
-  border-color: var(--you);
-  animation: cc-field-mic-pulse 0.9s ease-in-out infinite;
-}
-@keyframes cc-field-mic-pulse {
-  50% {
-    scale: 1.1;
-  }
-}
-.cc-field-mic[data-stage="writing"] {
-  color: var(--comp-strong);
-  border-color: var(--comp);
-  opacity: 0.8;
-}
-.cc-field-card-at {
-  position: absolute;
-  z-index: 59;
-  width: min(360px, calc(100vw - 24px));
-  height: 0;
+.cc-field-mic:not([data-flown])[data-stage="listening"] {
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--you) 45%, transparent),
+    0 0 0 6px color-mix(in srgb, var(--comp) 30%, transparent);
 }
 .cc-field-card {
-  position: absolute;
-  left: 0;
-  width: 100%;
+  position: fixed;
+  z-index: 59;
+  width: min(360px, calc(100vw - 24px));
   border-radius: 16px;
   padding: 12px 14px;
   background: var(--raised);
@@ -1936,20 +1748,10 @@ html[data-you-away] .cc-voice-mark .cc-voice-ring {
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
 }
 @media (prefers-reduced-motion: reduce) {
-  .cc-field-ring-edge,
-  .cc-field-ring[data-stage] .cc-field-ring-edge,
-  .cc-field-mic,
-  .cc-field-mic[data-stage="listening"] {
+  [data-cc-box="listening"] {
     animation: none;
-    transition: none;
+    outline-color: color-mix(in srgb, var(--you) 85%, transparent);
   }
-  .cc-field-ring-wash,
-  .cc-field-ring[data-leaving] {
-    display: none;
-  }
-}
-html[data-motion="less"] :is(.cc-field-ring-wash, .cc-field-ring[data-leaving]) {
-  display: none;
 }
 
 /*

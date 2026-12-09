@@ -158,19 +158,11 @@ stops at a pause, and the words go straight into the field (or, with
 `review`, wait to be checked first). With Less motion nothing flies: the pad
 itself turns into your square.
 
-Any other text box you'd fill with words gets a mic too (`FieldMic.tsx`,
+Any other text box you'd fill with words gets the bar too (`FieldMic.tsx`,
 mounted beside the bar in `VoiceContext.tsx`). Focus a caption, note, name or
-search box and a ring in your square's color fades in around it, with a small
-mic on its corner; your square itself stays in the bar and nothing flies.
-Tap the mic or press Alt+M to speak; the ring swells with your voice and the
-words go in at the cursor (`src/lib/fieldWords.ts`).
-
-Your square in the bar is also a quiet status light
-(`components/YourSquareStatus.tsx`, fed by `src/lib/yourSquare.ts`): it glows
-in your color while something new waits for your yes (until you've been to
-Home), fills from the bottom while photos are added, shows a check when
-they're in or a change is saved, and dims while you're offline. It never
-moves for any of these.
+search box and your square perches on its corner (`visitSpot(spot, { perch:
+true })`), hopping box to box and flying home when you leave. Tap it or press
+Alt+M to speak; the words go in at the cursor (`src/lib/fieldWords.ts`).
 Which boxes count is `speakableField`: never emails, passwords, codes or
 numbers, and never anything inside `[data-cc-plain]` (add that to opt a box out).
 

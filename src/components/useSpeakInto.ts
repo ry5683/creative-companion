@@ -75,8 +75,9 @@ export function useSpeakInto({
   /** The words, as soon as they're written down. */
   onWords: (transcript: Transcript) => void | Promise<void>;
   /**
-   * Listening that stays where it is (a text box's ring, see FieldMic):
-   * used instead of flying your square up from the bar.
+   * Your square already sitting on this spot (a text box's perch, see
+   * FieldMic): it listens there instead of flying up from the bar, and goes
+   * back to sitting when done instead of flying home.
    */
   perch?: RefObject<Visit | null>;
 }) {
@@ -207,6 +208,7 @@ export function useSpeakInto({
         setLevel: (level) => sitting.setLevel(level),
         think: (on) => sitting.think(on),
         listen: () => undefined,
+        hop: () => undefined,
         home: () => sitting.listen(false),
       };
     } else if (spot.current) visit.current = visitSpot(spot.current);
