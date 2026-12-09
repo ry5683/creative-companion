@@ -1,6 +1,7 @@
 "use client";
 
-import { ViewTransition, startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { PaneSwap } from "./PaneSwap";
 import { ApiError, api, copyText, downloadText, jsonRequest, resizeImage, sendDirect, snapshotFiles } from "@/lib/client";
 import { verdicts } from "@/lib/components";
 import { keyContextFromEvent, verdictKey } from "@/lib/verdictKeys";
@@ -2527,18 +2528,16 @@ export function DraftTabs({
 
   return (
     <section id="draft-desk" role="tabpanel" aria-label={DRAFT_TABS.find((t) => t.kind === active)?.label} className="mt-6">
-      {/* The old draft fades out as the new one slides in. */}
-      <ViewTransition key={active} enter="cc-pane" exit="cc-pane" default="none">
-        <div>
-          <DraftBody
-            project={project}
-            actions={stayHere}
-            kind={active}
-            onChoose={(kind) => startTransition(() => setChosen(kind))}
-            onSkip={skip}
-          />
-        </div>
-      </ViewTransition>
+      {/* The old draft fades out, then the new one rises in. */}
+      <PaneSwap id={active}>
+        <DraftBody
+          project={project}
+          actions={stayHere}
+          kind={active}
+          onChoose={(kind) => startTransition(() => setChosen(kind))}
+          onSkip={skip}
+        />
+      </PaneSwap>
     </section>
   );
 }

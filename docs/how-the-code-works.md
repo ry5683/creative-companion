@@ -540,13 +540,17 @@ the code differ from what the screen says. This table maps them.
 - **Nothing on screen changes in a blink.** Anything that appears, leaves,
   or switches (a step, a panel, a question that a choice adds, a line of
   text that a choice rewrites) gets a short, calm transition, and the old
-  content is fully gone before the new one shows. Reuse what is there: the
-  view-transition classes in `globals.css` (`cc-step-next`/`cc-step-back` for steps that
-  turn like pages, `cc-swipe-next`/`cc-swipe-back`
-  for steps and slides, `cc-pane` for a part that swaps, `cc-glide` for
-  what moves to make room, `cc-hop` for what would
-  otherwise slide across new content) with React's `<ViewTransition>`, or the small
-  classes `cc-rise`/`cc-sink`, `cc-appear`, `cc-pop-in`. Animate only
+  content is fully gone before the new one shows. Reuse what is there:
+  `<PaneSwap>` (`src/components/PaneSwap.tsx`) for anything that swaps and
+  can be taller than the screen (a draft, a post preview, a setup step with
+  `turn`); the view-transition classes in `globals.css` with React's
+  `<ViewTransition>` only for small parts (`cc-pane` for a part that swaps,
+  `cc-glide` for what moves to make room, `cc-hop` for what would otherwise
+  slide across new content); or the small classes `cc-rise`/`cc-sink`,
+  `cc-appear`, `cc-pop-in`. Never give a whole page or a long panel a view
+  transition: iPhone Safari can't picture something that tall and leaves the
+  old one sitting under the new one. Page changes animate the window's own
+  picture instead (`PageMotion.tsx`). Animate only
   `transform` and `opacity` so it stays smooth on phones. Less motion and
   the device's reduced motion turn it off: CSS does this by itself, and
   script-driven motion checks `reduceMotion()` (`src/lib/access.ts`) and

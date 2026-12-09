@@ -1,6 +1,7 @@
 "use client";
 
-import { ViewTransition, addTransitionType, createContext, startTransition, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { PaneSwap } from "./PaneSwap";
 import { ApiError, api, jsonRequest } from "@/lib/client";
 import { askUpgrade } from "@/lib/planClient";
 import { PAID_PLATFORMS } from "@/lib/plans";
@@ -236,10 +237,7 @@ function PostPreviewBody({
   const go = (to: number) => {
     const next = platforms[to];
     if (!next || next === current) return;
-    startTransition(() => {
-      addTransitionType(to > index ? "preview-next" : "preview-back");
-      setActive(next);
-    });
+    setActive(next);
   };
 
   /** On Free, once the plan's platforms are chosen, adding one asks to upgrade. */
@@ -263,10 +261,7 @@ function PostPreviewBody({
     setSaveError(null);
     if (!on) {
       // Show the one just added, so the choice has a visible result.
-      startTransition(() => {
-        addTransitionType(next.indexOf(platform) > index ? "preview-next" : "preview-back");
-        setActive(platform);
-      });
+      setActive(platform);
     } else if (platform === current) {
       setActive(next[Math.min(index, next.length - 1)]);
     }
@@ -423,12 +418,8 @@ function PostPreviewBody({
           </div>
         )}
 
-        <ViewTransition
-          key={`${current}:${view}`}
-          enter={{ "preview-next": "cc-swipe-next", "preview-back": "cc-swipe-back", default: "cc-pane" }}
-          exit={{ "preview-next": "cc-swipe-next", "preview-back": "cc-swipe-back", default: "cc-pane" }}
-          default="none"
-        >
+        {/* One platform's preview leaves, then the next slides in from its side. */}
+        <PaneSwap id={`${current}:${view}`} order={index}>
           <div
             role="group"
             aria-roledescription="slide"
@@ -441,7 +432,7 @@ function PostPreviewBody({
               <ProfileView platform={current} caption={caption} photoIds={shownPhotos} photoSrc={photoSrc} author={author} />
             )}
           </div>
-        </ViewTransition>
+        </PaneSwap>
 
         {refusals.map((problem) => (
           <p key={problem} role="alert" className="cc-rise rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">

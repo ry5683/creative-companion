@@ -934,18 +934,6 @@ h2 {
 ::view-transition {
   pointer-events: none;
 }
-::view-transition-old(.cc-swipe-next),
-::view-transition-old(.cc-swipe-back) {
-  animation:
-    var(--vt-out) var(--ease-leave) both cc-vt-out,
-    var(--vt-out) var(--ease-leave) both cc-vt-slide-out;
-}
-::view-transition-new(.cc-swipe-next),
-::view-transition-new(.cc-swipe-back) {
-  animation:
-    var(--vt-in) var(--ease-arrive) var(--vt-out) both cc-vt-fade,
-    var(--vt-in) var(--ease-arrive) var(--vt-out) both cc-vt-slide;
-}
 /*
  * A new screen waits, invisible, until it has its data (PageMotion), then
  * fades and rises into place. translate ends at none, never 0, so the page
@@ -1010,17 +998,36 @@ html[data-cc-page-change]:active-view-transition-type(nav-back)::view-transition
 html[data-cc-page-change]:active-view-transition-type(nav-back)::view-transition-new(root) {
   --cc-slide: -24px;
 }
-/* Post previews: the arrows slide the next platform in from the side it's on. */
-::view-transition-old(.cc-swipe-next) {
+/*
+ * Content swapped in place without a view transition (PaneSwap.tsx: a draft
+ * for the next draft, one platform's preview for another), for anything that
+ * can be taller than the screen. The old one leaves in --vt-out; the new one
+ * arrives once it's gone. The arrival never stays applied (backwards), so it
+ * can't become the frame for a dialog pinned to the window inside it.
+ */
+.cc-swap-leave {
+  --cc-slide: 0px;
+  pointer-events: none;
+  animation:
+    var(--vt-out) var(--ease-leave) both cc-vt-out,
+    var(--vt-out) var(--ease-leave) both cc-vt-slide-out;
+}
+.cc-swap-arrive {
+  --cc-slide: 0 14px;
+  animation:
+    var(--vt-in) var(--ease-arrive) backwards cc-vt-fade,
+    var(--vt-in) var(--ease-arrive) backwards cc-vt-slide;
+}
+.cc-swap-leave[data-dir="next"] {
   --cc-slide: -16px;
 }
-::view-transition-new(.cc-swipe-next) {
-  --cc-slide: 24px;
-}
-::view-transition-old(.cc-swipe-back) {
+.cc-swap-leave[data-dir="back"] {
   --cc-slide: 16px;
 }
-::view-transition-new(.cc-swipe-back) {
+.cc-swap-arrive[data-dir="next"] {
+  --cc-slide: 24px;
+}
+.cc-swap-arrive[data-dir="back"] {
   --cc-slide: -24px;
 }
 /*
@@ -1037,27 +1044,30 @@ html[data-cc-page-change]:active-view-transition-type(nav-back)::view-transition
  * left, and only once it is fully gone does the next one swipe in from the
  * right (Back the other way). Nothing of the new step shows while the old
  * one is still on screen. The progress bar fills over the same total time,
- * and the buttons under the step wait for the new step too (cc-step-hop).
+ * and the buttons go and come with the step.
  */
 :root {
   --step-out: 260ms;
   --step-in: 340ms;
   --step-slide: calc(var(--step-out) + var(--step-in));
 }
-::view-transition-old(.cc-step-next),
-::view-transition-old(.cc-step-back) {
+/*
+ * The setup's step itself turns with plain CSS (PaneSwap with turn), never as
+ * a view transition picture: a long step made a picture too big for iPhone
+ * Safari, which left it under the next one.
+ */
+.cc-swap-leave.cc-turn {
   animation: var(--step-out) var(--ease-leave) both cc-step-out;
 }
-::view-transition-new(.cc-step-next),
-::view-transition-new(.cc-step-back) {
-  animation: var(--step-in) var(--ease-arrive) var(--step-out) both cc-step-in;
+.cc-swap-arrive.cc-turn {
+  animation: var(--step-in) var(--ease-arrive) backwards cc-step-in;
 }
-::view-transition-old(.cc-step-next),
-::view-transition-new(.cc-step-back) {
+.cc-swap-leave.cc-turn[data-dir="next"],
+.cc-swap-arrive.cc-turn[data-dir="back"] {
   --cc-step: calc(-100% - 48px);
 }
-::view-transition-new(.cc-step-next),
-::view-transition-old(.cc-step-back) {
+.cc-swap-arrive.cc-turn[data-dir="next"],
+.cc-swap-leave.cc-turn[data-dir="back"] {
   --cc-step: calc(100% + 48px);
 }
 /* Leaving: slides its whole width off toward its side, invisible by the end. */
@@ -1084,29 +1094,6 @@ html[data-cc-page-change]:active-view-transition-type(nav-back)::view-transition
     opacity: 1;
   }
 }
-/* The progress bar: stays put (and keeps filling) until the old step is gone, then takes its new place. */
-::view-transition-group(.cc-step-hold) {
-  animation-duration: var(--step-out);
-  animation-timing-function: steps(1, end);
-}
-::view-transition-old(.cc-step-hold) {
-  display: none;
-}
-::view-transition-new(.cc-step-hold) {
-  animation: none;
-}
-/* The buttons: gone with the old step, back with the new one. */
-::view-transition-group(.cc-step-hop) {
-  animation-duration: var(--step-out);
-  animation-timing-function: steps(1, end);
-}
-::view-transition-old(.cc-step-hop) {
-  animation: var(--step-out) var(--ease-leave) both cc-vt-out;
-}
-::view-transition-new(.cc-step-hop) {
-  animation: var(--step-in) var(--ease-arrive) var(--step-out) both cc-vt-fade;
-}
-
 /*
  * Something that stays but has to move across new content (the setup's
  * buttons when the step changes): it fades out where it was, then fades in
