@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { ApiError, api, jsonRequest, resizeImage, snapshotFiles } from "@/lib/client";
@@ -11,9 +10,9 @@ import { PLANS, planForOutput } from "@/lib/plans";
 import { dayName, namesFromNote } from "@/lib/shootNames";
 import { standingMake, type StandingAsk } from "@/lib/standingAsks";
 import { OUTPUT_KINDS, type NoteTranscription, type OutputKind, type Project } from "@/lib/types";
-import { BACK, FORWARD } from "./PageMotion";
+import { FORWARD } from "./PageMotion";
 import { MAX_PHOTOS, PHOTO_ACCEPT, VIDEO_ACCEPT, isPhotoFile, keepOriginal, originalProblem, requestPlayable } from "./sections";
-import { Button, GrowingTextarea, Seg, inputClass } from "./ui";
+import { Button, GrowingTextarea, Seg, buttonClass, inputClass } from "./ui";
 import { RESUME_VOICE_EVENT, openFilePicker } from "./VoiceBar";
 import { VoiceCommands } from "./VoiceContext";
 import { VoiceNote } from "./VoiceNote";
@@ -745,12 +744,11 @@ export function NewShoot() {
         </p>
       )}
 
-      <div className="mt-8 grid items-start gap-4 md:grid-cols-2">
-        <section aria-labelledby="ns-photos" data-guide="new-photos" className="glass space-y-4 rounded-2xl p-4 sm:p-5">
-          <h2 id="ns-photos" className="flex items-baseline justify-between gap-2 text-base font-semibold text-stone-900">
-            <span>
-              Photos &amp; videos <Req />
-            </span>
+      {/* One calm column, as in the Dec 9 preview: photos, what happened, what to write, more options, Write. */}
+      <div className="mt-6 grid max-w-xl gap-7">
+        <section aria-labelledby="ns-photos" data-guide="new-photos" className="space-y-3">
+          <h2 id="ns-photos" className={photos.length ? "flex items-baseline justify-between gap-2 text-base font-semibold text-stone-900" : "sr-only"}>
+            <span>Photos &amp; videos</span>
             {photos.length > 0 && (
               <span className="font-mono fs-11 font-normal uppercase tracking-[0.06em] text-stone-500">
                 {photos.length} of {MAX_PHOTOS} · first is the cover
@@ -794,9 +792,9 @@ export function NewShoot() {
             disabled={locked || photos.length >= MAX_PHOTOS}
             data-file-picker
             onClick={() => openFilePicker(picker.current)}
-            className={`flex w-full flex-col items-center gap-1 rounded-xl border-2 border-dashed px-4 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-              photos.length ? "py-4" : "py-10"
-            } ${over ? "border-violet-600 bg-violet-50" : "border-stone-300 hover:border-stone-400 hover:bg-stone-100"}`}
+            className={`flex w-full flex-col items-center gap-1 rounded-[18px] border-2 border-dashed bg-surface px-4 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+              photos.length ? "py-4" : "py-7"
+            } ${over ? "border-violet-600 bg-violet-50" : "border-stone-300 hover:border-stone-400"}`}
           >
             <b className="font-semibold text-stone-900">
               {unzipping
@@ -810,11 +808,17 @@ export function NewShoot() {
                       : "Add photos or videos"}
             </b>
             {!photos.length && (
-              <span className="text-sm text-stone-600">Tap to choose, or drop them here. Originals stay full quality.</span>
+              <>
+                <span className="text-sm text-stone-600">Tap to choose, or drop them here.</span>
+                {/* Looks like a button; the whole box is the one button. */}
+                <span aria-hidden className={`${buttonClass("primary")} pointer-events-none mt-3`}>
+                  Choose
+                </span>
+              </>
             )}
           </button>
           {/* Other ways in, as two quiet links: a client gallery, or a shoot from a while ago (lib/throwback.ts). */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-0.5 fs-13">
             <GalleryStart
               disabled={locked}
               gallery={gallery}
@@ -955,21 +959,22 @@ export function NewShoot() {
           )}
         </section>
 
-        <section aria-labelledby="ns-about" data-guide="new-about" className="glass space-y-5 rounded-2xl p-4 sm:p-5">
+        <section aria-labelledby="ns-about" data-guide="new-about" className="space-y-7">
           <div className="grid gap-1.5">
             <label id="ns-about" htmlFor="ns-note" className="text-base font-semibold text-stone-900">
               What happened at the shoot? {!mine && <span className="text-sm font-normal text-stone-600">(optional)</span>}
             </label>
-            <div className="min-w-0">
+            {/* Your square sits in the box's corner: tap it and say it (VoiceNote compact). */}
+            <div className="relative min-w-0">
               <GrowingTextarea
                 id="ns-note"
                 required={mine}
                 aria-required={mine}
-                className={`${inputClass} min-h-24`}
+                className={`${inputClass} min-h-24 ${locked ? "" : "!pl-14"}`}
                 value={note}
                 maxLength={4000}
                 disabled={locked}
-                placeholder="A line or two is plenty. Who was there, what it was for, a moment you loved."
+                placeholder="Tap your square and tell me, or type a line or two."
                 onChange={(event) => {
                   setNote(event.target.value);
                   setError(null);
@@ -977,6 +982,8 @@ export function NewShoot() {
               />
               {!locked && (
                 <VoiceNote
+                  compact
+                  button="Say what happened"
                   provider={provider}
                   disabled={locked}
                   cues={[]}
@@ -996,7 +1003,7 @@ export function NewShoot() {
           <div data-guide="new-make" className="grid gap-1.5">
             <span id="ns-make" className="text-base font-semibold text-stone-900">
               What should he write?
-              <span className="ml-1.5 text-sm font-normal text-stone-600">Pick one or more.</span>
+              <span className="sr-only"> Pick one or more.</span>
             </span>
             <div role="group" aria-labelledby="ns-make" className="flex flex-wrap gap-2">
               {MAKE.map((m) => {
@@ -1034,7 +1041,7 @@ export function NewShoot() {
           </div>
 
           {/* The name and who it's for, folded: a name is suggested on its own, and most shoots are your own work. */}
-          <div data-guide="new-more" className="border-t border-stone-200 pt-3">
+          <div data-guide="new-more">
             <button
               type="button"
               aria-expanded={more}
@@ -1042,11 +1049,9 @@ export function NewShoot() {
               onClick={() => setMore((open) => !open)}
               className="flex min-h-11 w-full items-center justify-between gap-3 text-left"
             >
-              <span className="min-w-0">
-                <b className="block text-base font-semibold text-stone-900">More options</b>
-                <span className="block truncate text-sm text-stone-600">
-                  {name.trim() || "Name"} · {mine ? "your own work" : client.trim() ? `for ${client.trim()}` : "for a client"}
-                </span>
+              <b className="shrink-0 text-base font-semibold text-stone-900">More options</b>
+              <span className="ml-auto min-w-0 truncate text-sm text-stone-600">
+                {name.trim() || (mine ? "Name, who it's for" : client.trim() ? `For ${client.trim()}` : "For a client")}
               </span>
               <span className={`inline-grid transition-transform duration-500 ${more ? "rotate-180" : ""}`} style={{ transitionTimingFunction: "var(--ease-move)" }}>
                 <ChevronDownIcon className="h-5 w-5 text-stone-600" />
@@ -1233,17 +1238,10 @@ export function NewShoot() {
               Open the shoot
             </Button>
           ) : (
-            // Card buttons sit on the left: Cancel, then the main action.
-            <div className="flex flex-wrap items-center gap-2">
-              {!isMade && (
-                <Link href="/" transitionTypes={BACK} className="inline-flex min-h-10 items-center px-2 text-sm font-medium text-stone-600 hover:text-stone-900">
-                  Cancel
-                </Link>
-              )}
-              <Button variant="primary" data-guide="new-write" disabled={busy || opening > 0} onClick={() => void write()}>
-                {isMade ? "Try again" : count > 1 ? `Write ${count} drafts` : "Write the draft"}
-              </Button>
-            </div>
+            // One wide button, as in the Dec 9 preview (the back arrow at the top leaves without writing).
+            <Button variant="primary" size="lg" className="w-full !min-h-[52px]" data-guide="new-write" disabled={busy || opening > 0} onClick={() => void write()}>
+              {isMade ? "Try again" : count > 1 ? `Write ${count} drafts` : "Write the draft"}
+            </Button>
           )}
         </section>
       </div>

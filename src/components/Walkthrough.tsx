@@ -760,7 +760,7 @@ function Tour() {
         companionSay(
           reset === "done"
             ? "All clean! The sample's gone. Ready for a real one? Tap \u201cNew shoot\u201d."
-            : "The sample's gone. \u201cTake the tour\u201d, in your account menu, plays the tour again any time.",
+            : "The sample's gone. \u201cHelp and the tour\u201d, under You, plays the tour again any time.",
           4200,
         ),
       );
@@ -794,7 +794,7 @@ function Tour() {
       return;
     }
     if (at.current === tourRef.current.length - 1) finish();
-    else finish("I'll stop the tour here. \u201cTake the tour\u201d, in your account menu, plays the tour again any time.");
+    else finish("I'll stop the tour here. \u201cHelp and the tour\u201d, under You, plays the tour again any time.");
   }, [path, finish, goTo]);
 
   // What he says at the stop on screen, with its buttons (they answer through `answer`, below).
@@ -835,7 +835,7 @@ function Tour() {
       const move = (event as CustomEvent<Answer>).detail;
       if (move === "next") void (taps ? tapAndGo(index) : goTo(index + 1));
       else if (move === "back") void goTo(index - 1, -1);
-      else if (move === "later") finish("Any time. \u201cTake the tour\u201d is in your account menu.");
+      else if (move === "later") finish("Any time. \u201cHelp and the tour\u201d is under You.");
       else if (move === "first") {
         companionReact("joy");
         let sample: string | null = shoot.current;

@@ -94,7 +94,7 @@ describe("the guided tour's script", () => {
     // One stop for the menu (each line lights up in turn), plus the Lightroom dots only while linked.
     expect(menu.length).toBeLessThanOrEqual(2);
     expect(TOUR[menu[0]].act).toBe("menu");
-    for (const name of ["Settings", "Teach me", "Help", "Feedback", "Take the tour"]) expect(TOUR[menu[0]].spots[0].text).toContain(quoted(name));
+    for (const name of ["Settings", "Teach me", "Help and the tour", "Send feedback"]) expect(TOUR[menu[0]].spots[0].text).toContain(quoted(name));
     // One block, never split, and the tour doesn't end inside the menu.
     expect(menu.at(-1)! - menu[0] + 1).toBe(menu.length);
     expect(TOUR.at(-1)?.menu).toBeFalsy();

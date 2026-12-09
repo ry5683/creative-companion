@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ApprovedKind, ApprovedPost } from "@/lib/approved";
 import type { ShootGroups } from "@/lib/shootGroups";
-import { Seg } from "./ui";
+import { Seg, inputClass } from "./ui";
 import { api, copyText } from "@/lib/client";
 import { BlogIcon, ReelIcon, SocialIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
@@ -18,8 +18,8 @@ import { scrollPageTo } from "@/lib/pageScroll";
 
 export const KIND_LABEL: Record<ApprovedKind, string> = { social: "Social post", blog: "Blog post", tiktok: "TikTok" };
 const FILTERS: { value: ApprovedKind | "all"; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "social", label: "Social posts" },
+  { value: "all", label: "All posts" },
+  { value: "social", label: "Social" },
   { value: "blog", label: "Blog" },
   { value: "tiktok", label: "TikTok" },
 ];
@@ -251,21 +251,25 @@ export function ApprovedView({ embedded = false }: { embedded?: boolean }) {
         <p className="cc-sub">Loading…</p>
       ) : (
         <>
-          <div className="cc-afl" role="group" aria-label="Show" data-guide="approved">
+          {/* Chips, as in the Dec 9 preview; the search sits under them. */}
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Show" data-guide="approved">
             {FILTERS.map((f) => (
-              <button key={f.value} type="button" aria-pressed={filter === f.value} onClick={() => setFilter(f.value)}>
+              <button key={f.value} type="button" className="cc-chip" aria-pressed={filter === f.value} onClick={() => setFilter(f.value)}>
                 {f.label}
               </button>
             ))}
+          </div>
+          {posts.length > 0 && (
             <input
               type="search"
+              className={inputClass}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search your posts"
               aria-label="Search your approved posts"
             />
-          </div>
-          <Seg
+          )}
+          {posts.length > 0 && <Seg
             label="Sort by"
             small
             value={sortBy}
@@ -275,7 +279,7 @@ export function ApprovedView({ embedded = false }: { embedded?: boolean }) {
             ]}
             onChange={setSortBy}
             className="w-fit"
-          />
+          />}
           {matching.length === 0
             ? empty(posts.length === 0 ? "Nothing here yet. Posts you approve show up here." : "Nothing matches that.")
             : sortBy === "shoot"

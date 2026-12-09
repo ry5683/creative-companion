@@ -66,7 +66,6 @@ export function waitingLine(drafts: DraftState[]): { text: string; state: "check
 function Summary({ text, state }: { text: string; state: "check" | "write" | "none" }) {
   return (
     <span className="cc-q-sum" data-state={state}>
-      {state !== "none" && <i aria-hidden />}
       <span>{text}</span>
     </span>
   );
@@ -107,8 +106,6 @@ export function ShootQueue({ projects }: { projects: ProjectSummary[] | null }) 
   // Shoots with a "Ready for your yes" card just above (ReadyForYes.tsx) aren't listed twice.
   const ready = projects?.filter((p) => p.stage === "drafts" && !p.ready) ?? [];
   const starting = projects?.filter((p) => p.stage === "start") ?? [];
-  /** Every shoot the number beside Home counts, ready cards included. */
-  const waiting = projects?.filter((p) => p.stage === "drafts").length ?? 0;
   // While loading, and when nothing is waiting, the greeting above says so: no empty box here.
   if (ready.length + starting.length === 0) return null;
 
@@ -117,14 +114,6 @@ export function ShootQueue({ projects }: { projects: ProjectSummary[] | null }) 
       <h2 id="waiting-title" className="cc-q-title">
         Waiting for your review
       </h2>
-      {/* Ties the number beside Home (top bar, or the phone's Home tab) to this list. */}
-      {ready.length > 0 && ready.length === waiting && (
-        <p className="cc-hint cc-q-why">
-          The{" "}
-          <span className="cc-count">{ready.length}</span> on Home counts the shoots waiting here for your review. It goes away once you approve{" "}
-          {ready.length === 1 ? "its posts" : "their posts"}.
-        </p>
-      )}
       <div className="cc-q-list">
         {ready.map((p) => (
           <Row key={p.id} project={p} action="Review">

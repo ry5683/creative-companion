@@ -36,6 +36,8 @@ export interface SideSection {
   content: ReactNode;
   /** Set to name the tab for the tour (data-guide). */
   guide?: string;
+  /** A count shown after the title, in his color (To review 3). */
+  count?: number;
 }
 
 const tabId = (id: string) => `section-tab-${id}`;
@@ -54,7 +56,16 @@ function fromHash(sections: SideSection[]): number {
   return at < 0 ? 0 : at;
 }
 
-export function SideSections({ label, sections }: { label: string; sections: SideSection[] }) {
+export function SideSections({
+  label,
+  sections,
+  look = "tabs",
+}: {
+  label: string;
+  sections: SideSection[];
+  /** "seg": one segmented switch with no arrows (Shoots, as in the Dec 9 preview). "tabs": pills between arrows (Settings). */
+  look?: "tabs" | "seg";
+}) {
   // The server can't see the address's #section, so the first render is always the first section (the
   // same on both, or hydration fails); the one in the address is chosen before the first paint, below.
   const [active, setActive] = useState(0);
@@ -229,10 +240,17 @@ export function SideSections({ label, sections }: { label: string; sections: Sid
         className="sticky z-[4] -mx-2 flex items-center gap-1.5 bg-[var(--ground)] px-2 py-2"
         style={{ top: stickTop }}
       >
-        <button type="button" className={arrow} disabled={!prev} aria-label={prev ? `Back to ${prev.title}` : "No section before this one"} onClick={() => show(active - 1)}>
-          <ChevronLeftIcon className="h-[18px] w-[18px]" />
-        </button>
-        <div ref={strip} role="tablist" aria-label={label} className="cc-sections-tabs flex min-w-0 flex-1 gap-1 overflow-x-auto">
+        {look === "tabs" && (
+          <button type="button" className={arrow} disabled={!prev} aria-label={prev ? `Back to ${prev.title}` : "No section before this one"} onClick={() => show(active - 1)}>
+            <ChevronLeftIcon className="h-[18px] w-[18px]" />
+          </button>
+        )}
+        <div
+          ref={strip}
+          role="tablist"
+          aria-label={label}
+          className={look === "seg" ? "cc-prog !max-w-none min-w-0 flex-1 min-[900px]:flex-none min-[900px]:w-[30rem]" : "cc-sections-tabs flex min-w-0 flex-1 gap-1 overflow-x-auto"}
+        >
           {sections.map((s, i) => (
             <button
               key={s.id}
@@ -248,15 +266,18 @@ export function SideSections({ label, sections }: { label: string; sections: Sid
               tabIndex={i === active ? 0 : -1}
               onClick={() => show(i)}
               onKeyDown={onTabKey}
-              className="cc-section-tab"
+              className={look === "seg" ? undefined : "cc-section-tab"}
             >
               {s.title}
+              {s.count ? <b className="font-semibold text-[var(--peri)]">{s.count}</b> : null}
             </button>
           ))}
         </div>
-        <button type="button" className={arrow} disabled={!next} aria-label={next ? `On to ${next.title}` : "No section after this one"} onClick={() => show(active + 1)}>
-          <ChevronRightIcon className="h-[18px] w-[18px]" />
-        </button>
+        {look === "tabs" && (
+          <button type="button" className={arrow} disabled={!next} aria-label={next ? `On to ${next.title}` : "No section after this one"} onClick={() => show(active + 1)}>
+            <ChevronRightIcon className="h-[18px] w-[18px]" />
+          </button>
+        )}
       </div>
       <p className="sr-only" aria-live="polite">
         {`${sections[active]?.title}, section ${active + 1} of ${count}`}

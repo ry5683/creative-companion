@@ -74,6 +74,8 @@ export interface CaptionEdit {
   /** The words as written for a platform (without the vendor credits added at the end). */
   value: (platform: Platform) => string;
   onChange: (platform: Platform, text: string) => void;
+  /** Opens the photos, crop and order: an "Edit photos" chip takes the post's ··· place. */
+  onEditPhotos?: () => void;
 }
 const EditWords = createContext<CaptionEdit | null>(null);
 const MediaLookup = createContext<((photoId: string) => PreviewMediaMeta | null) | null>(null);
@@ -346,6 +348,22 @@ function PostPreviewBody({
               {choosing ? "Done" : "Edit"}
             </button>
           )}
+          {/* In the feed, or on your profile among your other posts: two quiet words at the row's end (Dec 9 preview). */}
+          <span role="group" aria-label="Show" className="ml-auto flex items-center gap-1 fs-13 text-[var(--ink-muted)]">
+            {(["post", "profile"] as const).map((v, i) => (
+              <span key={v} className="contents">
+                {i > 0 && <span aria-hidden>·</span>}
+                <button
+                  type="button"
+                  aria-pressed={view === v}
+                  onClick={() => setView(v)}
+                  className={`min-h-8 px-0.5 ${view === v ? "text-[var(--ink-muted)]" : "font-medium text-[var(--ink)] underline underline-offset-2"}`}
+                >
+                  {v === "post" ? "Feed" : "Profile"}
+                </button>
+              </span>
+            ))}
+          </span>
         </div>
         <Collapsible open={morePlaces && !loadFailed && others.length > 0}>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -408,18 +426,9 @@ function PostPreviewBody({
       </div>
 
       <section aria-roledescription="carousel" aria-label="How the post will look" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="cc-mono" aria-live="polite">
-            How it looks on {PLATFORM_RULES[current].name}
-          </p>
-          <div role="group" aria-label="Show" className="cc-seg">
-            {(["post", "profile"] as const).map((v) => (
-              <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
-                {v === "post" ? "In the feed" : "On your profile"}
-              </button>
-            ))}
-          </div>
-        </div>
+        <p className="sr-only" aria-live="polite">
+          How it looks on {PLATFORM_RULES[current].name}, {view === "post" ? "in the feed" : "on your profile"}
+        </p>
         {(videoIds.length > 0 || hasExtraUploads) && (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div role="group" aria-label="Preview media" className="cc-seg">
@@ -521,6 +530,14 @@ const usernameOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9_.]/g, 
 
 /** The "⋯" menu at the top right of every post. */
 function MoreMenu() {
+  const edit = useContext(EditWords);
+  if (edit?.onEditPhotos) {
+    return (
+      <button type="button" onClick={edit.onEditPhotos} className="cc-chip ml-auto !min-h-7 shrink-0 !px-2.5 !text-xs">
+        Edit photos
+      </button>
+    );
+  }
   return (
     <span className="ml-auto shrink-0 text-stone-600" aria-hidden>
       <MoreGlyph />
@@ -550,8 +567,9 @@ function Caption({ platform, text, lead }: { platform: Platform; text: string; l
   }
   if (edit) {
     // The post's words are the place to change them: a tap opens them as a text box.
+    // Computers edit them in a card beside the post instead (sections.tsx), so the post shows the photos.
     return (
-      <div className="grid gap-1.5">
+      <div className="grid gap-1.5 min-[900px]:hidden">
         <div
           role="button"
           tabIndex={0}

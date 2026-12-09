@@ -31,7 +31,14 @@ export function VoiceNote({
   button = "Say it",
   saveLabel = "Save as a note",
   review = false,
+  compact = false,
 }: {
+  /**
+   * Just your square, for the corner of a text box (New shoot): tap it to
+   * say it. What it's doing shows in a line below while it listens. The
+   * parent places the square (.cc-say-mini sits at its top left).
+   */
+  compact?: boolean;
   /** The shoot (its names help transcription). Left out outside a shoot, such as Teach me. */
   projectId?: string;
   /** "whisper", "elevenlabs", "mock", or null while unknown. */
@@ -78,6 +85,67 @@ export function VoiceNote({
   const { stage, error } = speak;
   const on = stage === "starting" || stage === "listening" || stage === "writing";
   const shown = checking ? "review" : stage;
+
+  if (compact) {
+    return (
+      <>
+        <button
+          type="button"
+          className="cc-say-mini"
+          aria-label={on ? "Listening" : button}
+          disabled={disabled || on}
+          onClick={speak.begin}
+          data-voice-stage={shown}
+        >
+          <span ref={pad} className="cc-say-pad" data-state={stage} aria-hidden>
+            <span className="cc-say-pad-waves">
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+          </span>
+        </button>
+        {error && (
+          <p role="alert" className="cc-rise mt-2 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900">
+            {error}
+          </p>
+        )}
+        {speak.note && !on && (
+          <p role="status" className="cc-rise mt-2 text-sm text-stone-700">
+            {speak.note}
+          </p>
+        )}
+        {on && (
+          <div className="cc-rise mt-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="m-0 text-sm font-medium text-stone-900" role="status">
+              {stage === "starting" ? "Getting the microphone ready…" : stage === "writing" ? "Writing down what you said…" : `Listening… ${formatClock(speak.seconds)}`}
+            </p>
+            <span className="cc-actions">
+              <Button variant="quiet" onClick={speak.cancel}>
+                Cancel
+              </Button>
+              {stage === "listening" && (
+                <Button variant="primary" onClick={speak.finish}>
+                  Done
+                </Button>
+              )}
+            </span>
+          </div>
+        )}
+        {added && !on && (
+          <p role="status" className="cc-rise mt-2 text-sm text-stone-700">
+            Added what you said. Change anything you like.
+          </p>
+        )}
+        {shown === "notice" && (
+          <div className="cc-rise mt-2">
+            <RecordingNotice onNotNow={speak.dismissNotice} onAccept={speak.acceptNotice} />
+          </div>
+        )}
+      </>
+    );
+  }
 
   return (
     <div className="glass-inner mt-4 rounded-2xl p-4" data-voice-stage={shown}>

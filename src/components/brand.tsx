@@ -63,6 +63,8 @@ export interface MenuItem {
   icon?: ReactNode;
   /** A value or shortcut shown on the right. */
   hint?: string;
+  /** A line under the label, on the You page (the menu leaves it out). */
+  about?: string;
   danger?: boolean;
   disabled?: boolean;
   /** Draw a separator above this item. */
