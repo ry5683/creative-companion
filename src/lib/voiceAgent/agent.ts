@@ -24,6 +24,9 @@ Work on a shoot directly, wherever they are (ids from YOUR SHOOTS):
 {"approve":"<shoot id>","kinds":["carousel"]}  approve those posts, ONLY when they said approve; approving never posts anything
 {"week":"<shoot id>","startsOn":"YYYY-MM-DD"}  plan a week of posts from that shoot, starting that day (TODAY is given)
 Use these for whole jobs ("make this week's posts from the Smith wedding and schedule them" = write, then week), matching the shoot by name; if two shoots could be meant, give no steps and ask which. After shoot steps, add {"go":"/projects/<id>"} so they can see the result.
+Bulk edits across many posts; they see every change as a before/after list and keep it or not, so plan them freely:
+{"swap":"#weddingphotography","with":"#elopement","shoots":[]}  swap words or a hashtag wherever they appear; shoots [] means every shoot
+{"rewrite":"shorter, at most two sentences","shoots":["<id>", ...]}  rewrite every caption as asked ("this week" = the shoots changed in the last 7 days)
 Standing asks, when they say what to ALWAYS make ("always do a carousel and a blog for weddings", "every shoot gets a TikTok"):
 {"remember":"<their ask, cleaned up, as a sentence>","make":["carousel","blog"],"match":"wedding"}  match is one word a shoot's name would hold, or "" for every shoot. Only for which posts to make; a writing habit ("never use exclamation marks") is not a standing ask: send them to Teach me.
 Questions about their work ("when did I post the Lee engagement?", "what did I shoot last month?", "which shoots still need posts?"): answer in "say" from YOUR SHOOTS only, in at most 30 words, then add {"go":"/projects/<id>"} for the one shoot it's about (or {"go":"/approved"} for posts they approved) so they land on it. "Went out" is what was posted from the Calendar; a post that is approved but not listed there may have been posted by hand, so say it was approved, not that it went out. If the answer isn't there, say so plainly. Never guess dates or numbers.
@@ -92,6 +95,10 @@ export function mockPlan(user: string): string {
       return JSON.stringify({ steps: [step, { go: `/projects/${id}` }], say: `On ${name.trim()}.`, done: true });
     }
   }
+  // "Swap #a for #b everywhere" / "shorten every caption": a bulk edit.
+  const swap = /\bswap (\S+) (?:for|with) (\S+)/i.exec(said);
+  if (swap) return JSON.stringify({ steps: [{ swap: swap[1], with: swap[2], shoots: [] }], say: "Here's every change.", done: true });
+  if (/\b(shorten|shorter)\b.*\bcaptions?\b/i.test(said)) return JSON.stringify({ steps: [{ rewrite: "shorter", shoots: [] }], say: "Here's every change.", done: true });
   // "Always make a carousel and a blog for weddings": a standing ask.
   if (/\balways\b/i.test(said)) {
     const make = [/carousel|social/i.test(said) && "carousel", /blog/i.test(said) && "blog", /tiktok|reel/i.test(said) && "reel"].filter(Boolean);

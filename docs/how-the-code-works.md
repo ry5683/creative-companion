@@ -198,6 +198,15 @@ Exports follow it (`kindsFor` in `exportDrafts.ts`), New shoot picks those
 posts as you type a matching name, and Teach me lists each with Remove
 (`StandingAsksCard.tsx`). Writing habits stay in Teach me's own list.
 
+**Bulk edits** ("swap #weddingphotography for #elopement everywhere",
+"shorten every caption this week") are the `swap` and `rewrite` steps.
+`src/lib/bulkEditServer.ts` works out every change without saving (a swap is
+plain text; a rewrite is one AI call for all the captions together),
+`BulkReview.tsx` shows them as a before/after list to untick or keep, and
+only the kept ones are saved, through the normal patch (an approved post
+stays approved, and a change you edited meanwhile is skipped). Undo is on
+the board. More than 20 changes at once and he asks you to narrow it down.
+
 **New exports are handled start to finish.** When the Lightroom plugin
 stops a session, or the Resolve script finishes sending a timeline, the
 lightroom route answers and then, with `after()`, calls `draftExport()` in

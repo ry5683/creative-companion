@@ -90,6 +90,10 @@ export type Step =
   | { week: string; startsOn: string }
   /** Keeps a standing ask: which posts to always make, for shoots holding `match` (lib/standingAsks.ts). */
   | { remember: string; make: OutputKind[]; match: string }
+  /** A bulk edit, shown as a before/after list to keep or not (lib/bulkEdit.ts): swap words everywhere… */
+  | { swap: string; with: string; shoots: string[] }
+  /** …or rewrite every caption as asked ("shorter"). `shoots` empty means every shoot. */
+  | { rewrite: string; shoots: string[] }
   | { fill: string; text: string }
   | { choose: string; option: string }
   | { go: string }
@@ -138,6 +142,10 @@ export function cleanPlan(raw: unknown, refs: Set<string>, shoots: Set<string> =
     else if (typeof step.approve === "string" && shoots.has(step.approve) && kindsOf(step.kinds).length) out.steps.push({ approve: step.approve, kinds: kindsOf(step.kinds) });
     else if (typeof step.remember === "string" && step.remember.trim() && kindsOf(step.make).length)
       out.steps.push({ remember: step.remember.replace(/\s+/g, " ").trim().slice(0, 160), make: kindsOf(step.make), match: typeof step.match === "string" ? step.match.trim().toLowerCase().slice(0, 40) : "" });
+    else if (typeof step.swap === "string" && step.swap.trim() && typeof step.with === "string")
+      out.steps.push({ swap: step.swap.trim().slice(0, 100), with: step.with.slice(0, 100), shoots: knownShoots(step.shoots, shoots) });
+    else if (typeof step.rewrite === "string" && step.rewrite.trim())
+      out.steps.push({ rewrite: step.rewrite.trim().slice(0, 200), shoots: knownShoots(step.shoots, shoots) });
     else if (typeof step.week === "string" && shoots.has(step.week) && typeof step.startsOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(step.startsOn)) out.steps.push({ week: step.week, startsOn: step.startsOn });
   }
   // Going somewhere ends this page's steps: the rest is planned on the new page.
@@ -148,6 +156,11 @@ export function cleanPlan(raw: unknown, refs: Set<string>, shoots: Set<string> =
   }
   if (!out.steps.some((s) => "go" in s || "back" in s)) out.done = true;
   return out;
+}
+
+/** Shoot ids the model named that are really yours. */
+function knownShoots(raw: unknown, shoots: Set<string>): string[] {
+  return (Array.isArray(raw) ? raw : []).filter((id): id is string => typeof id === "string" && shoots.has(id));
 }
 
 /** Known post kinds from a model's list, each once. */

@@ -3,6 +3,8 @@ import { spotlight } from "../companion/tips";
 import { addTask, askTask, boardNow, dropQuestions, endJob, setTask, startJob } from "../companion/jobs";
 import { APP_PAGES, RISKY, isNo, isYes, shootStep, type Plan, type Step } from "./plan";
 import type { OutputKind, Project } from "../types";
+import { MAX_BULK_CHANGES, reversed, type BulkChange } from "../bulkEdit";
+import { reviewBulk } from "../companion/bulkReview";
 import { byRef, snapshot } from "./snapshot";
 import { reduceMotion } from "@/lib/access";
 
@@ -274,6 +276,59 @@ async function remember(step: Extract<Step, { remember: string }>): Promise<stri
   }
 }
 
+/**
+ * A bulk edit (lib/bulkEdit.ts): he works out every change, you see them as
+ * a before/after list (components/BulkReview.tsx), and only the ones you
+ * keep are saved, on the board with Undo.
+ */
+async function bulkEdit(step: Extract<Step, { swap: string } | { rewrite: string }>, hands: Hands): Promise<string> {
+  const title = "swap" in step ? `Swap ${step.swap} for ${step.with || "nothing"}` : `Rewrite captions: ${step.rewrite}`;
+  const task = addTask(job, "swap" in step ? `Finding ${step.swap}` : "Rewriting the captions");
+  let preview: { changes?: BulkChange[]; tooMany?: number };
+  try {
+    preview = await api("/api/bulk", jsonRequest("POST", { action: "preview", ...("swap" in step ? { find: step.swap, replace: step.with } : { rewrite: step.rewrite }), shoots: step.shoots }));
+  } catch (cause) {
+    setTask(job, task, { state: "failed", note: (cause as Error).message });
+    return "couldn't work out the changes";
+  }
+  if (preview.tooMany) {
+    // More than one go should change: ask to narrow it down instead.
+    setTask(job, task, { state: "failed", label: `That's ${preview.tooMany} posts`, note: `I change up to ${MAX_BULK_CHANGES} at once. Name the shoots, or say "this week".` });
+    hands.say(`That would change ${preview.tooMany} posts. Which shoots should I start with?`);
+    return `stopped: ${preview.tooMany} posts is too many at once`;
+  }
+  const changes = preview.changes ?? [];
+  if (changes.length === 0) {
+    setTask(job, task, { state: "done", label: "swap" in step ? `No ${step.swap} anywhere` : "Nothing to change" });
+    return "nothing to change";
+  }
+  setTask(job, task, { state: "done", label: `Found ${changes.length} ${changes.length === 1 ? "change" : "changes"}` });
+  // Running, not "ask": the list itself has Keep and Don't change.
+  const ask = addTask(job, "Waiting for you to check the list");
+  const kept = await reviewBulk(changes, title);
+  if (!kept) {
+    setTask(job, ask, { state: "done", label: "You kept things as they were" });
+    return "you didn't keep the changes";
+  }
+  try {
+    const { saved } = await api<{ saved: BulkChange[] }>("/api/bulk", jsonRequest("POST", { action: "apply", changes: kept }));
+    setTask(job, ask, { state: "done", label: `Changed ${saved.length} ${saved.length === 1 ? "post" : "posts"}` });
+    addTask(job, `Kept your ${saved.length === 1 ? "change" : "changes"}`, {
+      state: "done",
+      undo: async () => {
+        await api("/api/bulk", jsonRequest("POST", { action: "apply", changes: reversed(saved) }));
+        return true;
+      },
+    });
+    // The top bar's count and any open lists refresh (components/NavTabs.tsx's SHOOTS_CHANGED).
+    window.dispatchEvent(new Event("cc-shoots-changed"));
+    return `changed ${saved.length} posts`;
+  } catch (cause) {
+    setTask(job, ask, { state: "failed", note: (cause as Error).message });
+    return "couldn't save the changes";
+  }
+}
+
 async function carryOut(text: string, plan: Plan, hands: Hands, after: string[], hops: number, confirmed = false): Promise<void> {
   const done: string[] = [...after];
   for (let i = 0; i < plan.steps.length; i++) {
@@ -295,6 +350,10 @@ async function carryOut(text: string, plan: Plan, hands: Hands, after: string[],
     }
     if ("remember" in step) {
       done.push(await remember(step));
+      continue;
+    }
+    if ("swap" in step || "rewrite" in step) {
+      done.push(await bulkEdit(step, hands));
       continue;
     }
     if ("scroll" in step) {

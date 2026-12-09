@@ -31,8 +31,9 @@ export interface AIRequest {
    * plans what to tap on the page for something said to the companion
    * (see ../voiceAgent/agent). "talk" turns how someone talks, from
    * questions answered out loud, into notes on how they'd write (see ../talkVoice).
+   * "bulk" rewrites many captions at once, as asked (see ../bulkEditServer).
    */
-  kind: DraftKind | "voice" | "question" | "lesson" | "people" | "suggest" | "shape" | "names" | "seen" | "match" | "sample" | "week" | "replies" | "act" | "talk" | "seo";
+  kind: DraftKind | "voice" | "question" | "lesson" | "people" | "suggest" | "shape" | "names" | "seen" | "match" | "sample" | "week" | "replies" | "act" | "talk" | "seo" | "bulk";
   system: string;
   user: string;
   images: AIImage[];
