@@ -172,6 +172,7 @@ Environment variables (Production only):
 | `ELEVENLABS_VOICE_HER_BRIGHT`, `ELEVENLABS_VOICE_FUN_PIXEL`, … | optional: swap one of the companion's voices (the list is in `src/lib/voices.ts`; the name is the voice's key in capitals, dashes as underscores) for another ElevenLabs voice id. The voices are ElevenLabs Voice Library voices, which need a paid ElevenLabs plan through the API; on the free plan the browser's voice is used |
 
 | `SUPABASE_SECRET_KEY` | optional: the secret key (`sb_secret_…`), only so Settings > Export from > Connect can sign the Lightroom plugin or Resolve script in without an email. Read in `src/lib/connectServer.ts` alone, only after a one-time code is used up. Without it, people sign the plugin in with an emailed code. Needs `supabase/migrations/20261214000000_connect_codes.sql` and `CC_DEMO_KEY` |
+| `CC_PLUGIN_CONNECT` | optional: `on` once people have Lightroom plugin 1.1 and the new Resolve script, so Settings offers connecting with a one-time code. Until then (and until the secret key and `connect_codes` migration are there) the button stays hidden ([feature-readiness.md](feature-readiness.md)) |
 
 Do **not** set these on Vercel:
 - `CC_TESTING_TOOLS`, `AI_PROVIDER`, `TRANSCRIPTION_PROVIDER`,

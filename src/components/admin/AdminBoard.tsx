@@ -11,6 +11,7 @@ import { InvitesSection } from "./InvitesSection";
 import { PeopleSection } from "./PeopleSection";
 import { RevenueSection } from "./RevenueSection";
 import { SecuritySection } from "./SecuritySection";
+import { SetupSection } from "./SetupSection";
 import { UsageSection } from "./UsageSection";
 
 /**
@@ -82,6 +83,16 @@ export function AdminBoard() {
         </p>
       )}
 
+      {/* Setup reads none of the board's tables, so it's here even while the board itself can't load. */}
+      {error && !board && (
+        <section className="cc-rise grid gap-3" aria-labelledby="admin-setup-title">
+          <h2 id="admin-setup-title" className="m-0 cc-h">
+            Setup
+          </h2>
+          <SetupSection />
+        </section>
+      )}
+
       {board && (
         <div className="cc-loaded">
           <SideSections
@@ -98,6 +109,7 @@ export function AdminBoard() {
                 title: feedbackOpen ? `Feedback (${feedbackOpen})` : "Feedback",
                 content: <FeedbackSection onOpenCount={onOpenCount} />,
               },
+              { id: "setup", title: "Setup", content: <SetupSection /> },
             ]}
           />
         </div>

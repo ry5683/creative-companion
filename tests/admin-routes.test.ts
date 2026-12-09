@@ -31,6 +31,7 @@ const revenue = await import("@/app/api/admin/revenue/route");
 const invites = await import("@/app/api/admin/invites/route");
 const security = await import("@/app/api/admin/security/route");
 const alerts = await import("@/app/api/admin/alerts/route");
+const setup = await import("@/app/api/admin/setup/route");
 
 const get = (path: string) => new Request(`http://localhost${path}`);
 const post = (path: string, body: unknown) =>
@@ -43,7 +44,7 @@ describe("admin routes", () => {
     vi.stubEnv("CC_STORAGE", "supabase");
     vi.stubEnv("CC_FOUNDER_EMAIL", "founder@example.com");
     signedIn.user = { id: "u1", email: "tester@example.com" };
-    for (const response of [await board.GET(get("/api/admin/board")), await feedback.GET(get("/api/admin/feedback")), await feedback.POST(post("/api/admin/feedback", { id: 1 })), await revenue.GET(get("/api/admin/revenue")), await invites.GET(get("/api/admin/invites")), await invites.POST(post("/api/admin/invites", { action: "approve", email: "x@y.com" })), await security.GET(get("/api/admin/security")), await security.POST(post("/api/admin/security", { seen: true }))]) {
+    for (const response of [await board.GET(get("/api/admin/board")), await feedback.GET(get("/api/admin/feedback")), await feedback.POST(post("/api/admin/feedback", { id: 1 })), await revenue.GET(get("/api/admin/revenue")), await invites.GET(get("/api/admin/invites")), await invites.POST(post("/api/admin/invites", { action: "approve", email: "x@y.com" })), await security.GET(get("/api/admin/security")), await security.POST(post("/api/admin/security", { seen: true })), await setup.GET(get("/api/admin/setup"))]) {
       expect(response.status).toBe(403);
       expect((await response.json()).error.code).toBe("FOUNDER_ONLY");
     }

@@ -201,8 +201,9 @@ caption in their voice, fix what's off, and say whether it sounds like them.
    A shoot can also **start from a client gallery link** (Pixieset,
    Pic-Time, ShootProof...; `GalleryStart.tsx`). `src/lib/galleryServer.ts`
    reads only the gallery's public title, like a link preview, and the
-   photographer downloads the photos as a ZIP and drops it in;
-   `src/lib/zip.ts` opens it in the browser. `src/lib/gallery.ts` says why
+   photographer downloads the photos and adds them, as a ZIP or as the
+   photos themselves (phones save them to the camera roll);
+   `src/lib/zip.ts` opens a ZIP in the browser. Nothing is connected. `src/lib/gallery.ts` says why
    it works this way (none of these services offers an open API). The link
    is kept on the shoot (`gallery`) and never sent to the AI.
    A shoot can also be a **throwback** (`throwbackOf`, `src/lib/throwback.ts`):
@@ -490,6 +491,14 @@ the code differ from what the screen says. This table maps them.
   script-driven motion checks `reduceMotion()` (`src/lib/access.ts`) and
   then just makes the change. `src/components/SetupFlow.tsx` is a short
   example of all of this.
+- **Nobody sees a feature before it works end to end.** If a feature
+  needs any step outside the code (a migration, a key on Vercel, a
+  platform's approval, a new plugin sent out), it stays completely hidden
+  until a real check says that step is done: no button, menu item, plan
+  line or "coming soon". Register it in `src/lib/readinessServer.ts`, hide
+  it with `useFeature()` (`src/lib/useFeatures.ts`), and refuse it on the
+  server with `featureOn()`. The admin board's Setup section then lists it
+  with the step that turns it on. See `docs/feature-readiness.md`.
 - `@/` in an import means `src/`.
 - **Branches and previews.** Only merges to `main` deploy. Run
   `npm run check` before merging; the **Checks** workflow runs the same on

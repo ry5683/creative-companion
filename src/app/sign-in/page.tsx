@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { CompanionMark } from "@/components/icons";
 import { SignInForm } from "@/components/SignInForm";
 import { PageMotion } from "@/components/PageMotion";
-import { passkeysOn, signInProviders } from "@/lib/signInOptions";
+import { featuresOn } from "@/lib/readinessServer";
+import type { Provider } from "@/lib/signInOptions";
 
 type Props = { searchParams: Promise<{ error?: string; reason?: string; email?: string }> };
 
@@ -13,6 +15,7 @@ type Props = { searchParams: Promise<{ error?: string; reason?: string; email?: 
  * `?error=no-account`, `cancelled` or `provider` come back from Sign in with Apple or Google (app/auth/callback).
  * `?email=` comes from the invitation email's button, so the address is already typed.
  * People without an account can ask for access or use an invite code under the form (components/JoinOptions).
+ * Each extra way in shows only once it works end to end (lib/readiness.ts).
  */
 export default function SignIn({ searchParams }: Props) {
   return (
@@ -23,7 +26,7 @@ export default function SignIn({ searchParams }: Props) {
             <CompanionMark className="h-14 w-14" draw />
             <h1>Sign in to Creative Companion</h1>
             <p className="cc-sg-tag">Right beside you, every shoot.</p>
-            <Suspense fallback={<SignInForm providers={signInProviders()} passkeys={passkeysOn()} />}>
+            <Suspense fallback={<SignInForm />}>
               <Form searchParams={searchParams} />
             </Suspense>
           </div>
@@ -47,17 +50,27 @@ export default function SignIn({ searchParams }: Props) {
 
 async function Form({ searchParams }: Props) {
   const { error, reason, email } = await searchParams;
+  await connection();
+  const on = await featuresOn();
+  const providers: Provider[] = [...(on.includes("signInApple") ? (["apple"] as const) : []), ...(on.includes("signInGoogle") ? (["google"] as const) : [])];
   return (
     <SignInForm
       linkError={error === "link"}
       idle={reason === "idle"}
-      problem={PROBLEMS[error ?? ""] ?? null}
-      providers={signInProviders()}
-      passkeys={passkeysOn()}
+      problem={problemText(error, on.includes("askForAccess"))}
+      providers={providers}
+      passkeys={on.includes("passkeys")}
+      join={{ ask: on.includes("askForAccess"), code: on.includes("inviteCodes") }}
       initialEmail={typeof email === "string" ? email.trim().slice(0, 254) : ""}
       noAccount={error === "no-account"}
     />
   );
+}
+
+/** The problem in words, without "ask for access below" while asking isn't on. */
+function problemText(error: string | undefined, canAsk: boolean): string | null {
+  const text = PROBLEMS[error ?? ""] ?? null;
+  return text && !canAsk ? text.replace(", or ask for access below", "") : text;
 }
 
 /** What went wrong with Sign in with Apple or Google, by the ?error= that app/auth/callback sends. */

@@ -1,4 +1,5 @@
 import { getProvider, type AIProvider } from "../ai/provider";
+import { featureOn } from "../readinessServer";
 import { APP_PAGES, cleanPlan, describePage, describeShoots, type PageSnapshot, type Plan, type ShootInfo } from "./plan";
 
 /**
@@ -49,10 +50,19 @@ export async function planVoice(
   });
   try {
     const json = reply.replace(/^```(json)?|```$/gm, "");
-    return cleanPlan(JSON.parse(json.slice(json.indexOf("{"), json.lastIndexOf("}") + 1)), refs, new Set(shoots.map((s) => s.id)));
+    return withoutHidden(cleanPlan(JSON.parse(json.slice(json.indexOf("{"), json.lastIndexOf("}") + 1)), refs, new Set(shoots.map((s) => s.id))));
   } catch {
     return { steps: [], say: "", done: true };
   }
+}
+
+/**
+ * Leaves out what people can't see yet (lib/readiness.ts): while planning
+ * posts isn't set up, no week plans and no trip to the Calendar.
+ */
+async function withoutHidden(plan: Plan): Promise<Plan> {
+  if (await featureOn("planReminders")) return plan;
+  return { ...plan, steps: plan.steps.filter((step) => !("week" in step) && !("go" in step && step.go === "/calendar")) };
 }
 
 const WORDS = (s: string) =>

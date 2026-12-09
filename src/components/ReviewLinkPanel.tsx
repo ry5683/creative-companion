@@ -7,6 +7,7 @@ import { askUpgrade, usePlan } from "@/lib/planClient";
 import { PLANS } from "@/lib/plans";
 import { answerLine, type ReviewAnswer, type ReviewPostId, type ReviewStatus } from "@/lib/review";
 import type { DraftKind, Project } from "@/lib/types";
+import { useFeature } from "@/lib/useFeatures";
 import { useHosted } from "@/lib/useHosted";
 import { CheckIcon, CopyIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
@@ -55,6 +56,9 @@ export function ReviewLinkPanel({ project, actions }: { project: Project; action
   const router = useRouter();
   const [quoting, setQuoting] = useState(false);
   const locked = !!plan && !PLANS[plan.plan].features.has("reviewLinks");
+  // Shown only once links open for clients, and kind words only once they can be saved (lib/readiness.ts).
+  const ready = useFeature("reviewLinks");
+  const kindWords = useFeature("kindWords");
 
   const refresh = useCallback(() => {
     api<ReviewStatus>(`/api/projects/${project.id}/review`)
@@ -67,11 +71,12 @@ export function ReviewLinkPanel({ project, actions }: { project: Project; action
 
   // Answers arrive while the photographer works: check again when they come back to the tab.
   useEffect(() => {
+    if (!ready) return;
     refresh();
     const onFocus = () => document.visibilityState === "visible" && refresh();
     document.addEventListener("visibilitychange", onFocus);
     return () => document.removeEventListener("visibilitychange", onFocus);
-  }, [refresh]);
+  }, [refresh, ready]);
 
   const share = async () => {
     if (locked) {
@@ -148,10 +153,12 @@ export function ReviewLinkPanel({ project, actions }: { project: Project; action
 
   const link = status?.link ?? null;
   const answers = status?.answers ?? [];
-  const words = status?.words ?? null;
+  const words = kindWords ? (status?.words ?? null) : null;
+
+  if (!ready) return null;
 
   return (
-    <section className="cc-card" aria-labelledby="client-review-title" data-guide="client-review">
+    <section className="cc-card cc-rise" aria-labelledby="client-review-title" data-guide="client-review">
       <h2 id="client-review-title">
         Client review
         {locked && <span className="cc-mono !ml-auto">Studio</span>}
@@ -250,7 +257,7 @@ export function ReviewLinkPanel({ project, actions }: { project: Project; action
         </figure>
       )}
 
-      {!locked && <GoogleReviewLink />}
+      {!locked && kindWords && <GoogleReviewLink />}
     </section>
   );
 }

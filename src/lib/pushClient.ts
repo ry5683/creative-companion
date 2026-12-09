@@ -64,8 +64,9 @@ async function currentSubscription(): Promise<PushSubscription | null> {
 
 export async function pushState(): Promise<PushState> {
   if (typeof window === "undefined") return "unavailable";
-  if (!supported()) return isAppleMobile() && !isInstalled() ? "needs-install" : "unavailable";
+  // Asked first: until notifications work on the server, nothing about them shows, not even "add it to your Home Screen".
   if (!(await serverKey())) return "unavailable";
+  if (!supported()) return isAppleMobile() && !isInstalled() ? "needs-install" : "unavailable";
   if (Notification.permission === "denied") return "blocked";
   return Notification.permission === "granted" && (await currentSubscription()) ? "on" : "off";
 }

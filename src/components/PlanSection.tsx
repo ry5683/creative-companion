@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { companionReact, companionSay } from "@/lib/companion/store";
 import { goToBilling, goToCheckout, planStatusLine, shortDate, syncPlan, usePlan } from "@/lib/planClient";
-import { PLAN_IDS, PLANS, TRIAL_DAYS, atLeast, monthsFreeYearly, type BillingInterval, type MyPlan, type PlanId } from "@/lib/plans";
+import { useFeatureSet } from "@/lib/useFeatures";
+import { PLAN_IDS, PLANS, TRIAL_DAYS, atLeast, monthsFreeYearly, shownHighlights, type BillingInterval, type MyPlan, type PlanId } from "@/lib/plans";
 import { useHosted } from "@/lib/useHosted";
 import { FORWARD } from "./PageMotion";
 import { TesterAsk } from "./TesterAsk";
@@ -326,6 +327,7 @@ function PlanCard({
   onPick: () => void;
 }) {
   const plan = PLANS[id];
+  const on = useFeatureSet();
   // During the trial no card is "yours" yet; Studio says it's being tried.
   const current = mine.source !== "trial" && id === mine.plan;
   const trying = mine.source === "trial" && id === "studio";
@@ -353,7 +355,7 @@ function PlanCard({
         {id === "free" ? "" : interval === "year" ? `Billed $${PLANS[id].price.year} yearly, ${monthsFreeYearly(id)} months free` : "Billed monthly"}
       </p>
       <ul className="mt-2 flex-1 space-y-1">
-        {plan.highlights.map((line) => (
+        {shownHighlights(plan, on).map((line) => (
           <li key={line} className="flex gap-2 fs-13 leading-snug text-stone-700">
             <i aria-hidden className="mt-[6px] h-1.5 w-1.5 shrink-0 rounded-[2px] bg-[var(--you)]" />
             {line}

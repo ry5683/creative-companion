@@ -28,6 +28,7 @@ export function SignInForm({
   problem = null,
   providers = [],
   passkeys = false,
+  join = { ask: false, code: false },
   initialEmail = "",
   noAccount = false,
 }: {
@@ -38,6 +39,8 @@ export function SignInForm({
   /** The one-tap ways switched on (lib/signInOptions), shown above the email form. */
   providers?: Provider[];
   passkeys?: boolean;
+  /** Which of "Ask for access" and "I have an invite code" work (lib/readiness.ts). Neither until known. */
+  join?: { ask: boolean; code: boolean };
   /** From the invitation email's link (?email=), so it's already typed. */
   initialEmail?: string;
   /** Sign in with Apple or Google found no account: "Ask for access" starts open. */
@@ -121,6 +124,8 @@ export function SignInForm({
       </form>
       <JoinOptions
         email={email}
+        ask={join.ask}
+        code={join.code}
         startOpen={noAccount ? "ask" : null}
         onSignInSent={(message, joined) => {
           setEmail(joined);

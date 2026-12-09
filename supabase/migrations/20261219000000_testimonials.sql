@@ -15,3 +15,14 @@ alter table public.review_answers add constraint review_answers_post_check
 alter table public.review_answers drop constraint if exists review_answers_verdict_check;
 alter table public.review_answers add constraint review_answers_verdict_check
   check (verdict in ('approve', 'changes', 'share', 'private'));
+
+-- Tells the app this migration has been run, so it can show kind words
+-- (lib/readinessServer.ts). It only answers "true": nothing is read.
+create or replace function public.cc_ready_testimonials()
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$ select true $$;
+
+grant execute on function public.cc_ready_testimonials() to anon, authenticated;

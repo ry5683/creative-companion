@@ -29,6 +29,7 @@ import { bestHoursByPlatform, readResults, type MeasuredPost, type PostResults }
 import { isMockSocial, providerFor } from "./providers";
 import { PlatformError, type Connection, type Tokens } from "./providers/types";
 import { DIRECT_POSTING, DIRECT_POSTING_OFF } from "./directPosting";
+import { featureOn, platformReady } from "../readinessServer";
 import { notifyReady } from "./notify";
 import { seal, unseal } from "./seal";
 import {
@@ -60,11 +61,13 @@ export async function accountViews(): Promise<AccountView[]> {
       if (error instanceof AppError && error.code === "PUBLISHING_SETUP") return [] as AccountRecord[];
       throw error;
     });
-  return PLATFORMS.map((platform) => {
+  // A platform is offered only once every step it needs is done (lib/readiness.ts): approved, keys added, database ready.
+  const ready = await Promise.all(PLATFORMS.map((platform) => usable(platform)));
+  return PLATFORMS.map((platform, i) => {
     const a = mine.find((x) => x.platform === platform);
     return {
       platform,
-      available: providerFor(platform).configured(),
+      available: ready[i],
       connected: !!a,
       name: a?.name ?? null,
       handle: a?.handle ?? null,
@@ -92,15 +95,23 @@ interface ConnectState {
 }
 
 /** Where to send the person to connect a platform, and the sealed cookie that must come back with them. */
+/** Whether people may connect a platform: every setup step done (lib/readinessServer.ts). Test runs with made-up platforms (CC_SOCIAL=mock) always may. */
+async function usable(platform: Platform): Promise<boolean> {
+  return isMockSocial() || platformReady(platform);
+}
+
+const notReady = (platform: Platform) => new AppError(503, "PLATFORM_SETUP", `${PLATFORM_NAMES[platform]} isn't available yet.`);
+
+/** Shown if planning is asked for before it works end to end; the buttons for it aren't shown until then. */
+const PLANNING_OFF = new AppError(503, "PLANNING_OFF", "Planning posts isn't available yet.");
+
 export async function startConnect(platformValue: unknown, requestUrl: string): Promise<{ url: string; cookie: string }> {
   const platform = readPlatform(platformValue);
   if (!DIRECT_POSTING) throw new AppError(403, "DIRECT_POSTING_OFF", DIRECT_POSTING_OFF);
   await requireFeature("autoPublish");
   const provider = providerFor(platform);
   if (!provider.authorizeUrl) throw badRequest(`${PLATFORM_NAMES[platform]} connects with an app password instead.`);
-  if (!provider.configured()) {
-    throw new AppError(503, "PLATFORM_SETUP", `${PLATFORM_NAMES[platform]} isn't set up on this app yet.`);
-  }
+  if (!(await usable(platform))) throw notReady(platform);
   const state = randomBytes(24).toString("base64url");
   const verifier = randomBytes(48).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");
@@ -146,6 +157,7 @@ export async function connectWithPassword(platformValue: unknown, handle: unknow
   await requireFeature("autoPublish");
   const provider = providerFor(platform);
   if (!provider.connectWithPassword) throw badRequest(`${PLATFORM_NAMES[platform]} connects through its own sign-in page.`);
+  if (!(await usable(platform))) throw notReady(platform);
   if (typeof handle !== "string" || typeof password !== "string" || handle.length > 300 || password.length > 300) {
     throw badRequest("Type your handle and an app password.");
   }
@@ -380,6 +392,11 @@ function placeExtras(platform: Platform, project: Project): Pick<PostFeatures, "
 /** Puts a post on the calendar for each platform picked. Returns the calendar. */
 export async function schedule(request: ScheduleRequest) {
   await requireFeature("autoPublish");
+  if (!(await featureOn("planReminders"))) throw PLANNING_OFF;
+  // Pinterest and Google Business Profile need their own database step (lib/readiness.ts), reminders included.
+  for (const platform of request.platforms) {
+    if ((platform === "pinterest" || platform === "google") && !isMockSocial() && !(await featureOn("pinterestGoogle"))) throw notReady(platform);
+  }
   const project: Project = await getProject(request.projectId);
   if (!mayPost(project)) throw new AppError(409, "NOT_OK_TO_POST", NOT_OK_MESSAGE);
   if (request.platforms.length === 0) throw badRequest("Pick at least one place to post.");
@@ -754,6 +771,9 @@ export function readWeekScheduleRequest(body: Record<string, unknown>): WeekSche
  */
 export async function scheduleWeek(request: WeekScheduleRequest) {
   await requireFeature("autoPublish");
+  if (!(await featureOn("planReminders"))) throw PLANNING_OFF;
+  // Until their database step is done (lib/readiness.ts), Pinterest and Google Business Profile posts stay off the calendar.
+  const pinterestGoogle = isMockSocial() || (await featureOn("pinterestGoogle"));
   const project: Project = await getProject(request.projectId);
   const plan = project.weekPlan;
   if (!plan) throw badRequest("Plan the week first.");
@@ -775,6 +795,7 @@ export async function scheduleWeek(request: WeekScheduleRequest) {
     }
     await checkPhotos(project.id, item.photos);
     const channel: Channel = planned.channel;
+    if ((channel === "pinterest" || channel === "google") && !pinterestGoogle) continue;
     const account = isPlatform(channel) ? accounts.find((a) => a.platform === channel && a.status === "ok") : undefined;
     const text = planned.caption.trim();
     const photos = item.photos.slice(0, isPlatform(channel) ? API_MAX_PHOTOS[channel] : MAX_PHOTOS_PER_POST);
