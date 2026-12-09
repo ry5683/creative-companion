@@ -133,7 +133,7 @@ export function WeekPlanner({ project, actions }: { project: Project; actions: W
     <div className="flex flex-wrap items-end gap-2">
       <label className="grid gap-1 text-sm text-stone-700">
         Week starts
-        <input type="date" className={`${inputClass} w-auto`} value={startsOn} min={addDays(tomorrow(), -1)} onChange={(e) => setStartsOn(e.target.value)} />
+        <input type="date" className={`${inputClass.replace("w-full", "")} w-[11.5rem] max-w-full`} value={startsOn} min={addDays(tomorrow(), -1)} onChange={(e) => setStartsOn(e.target.value)} />
       </label>
       {week && (
         <Button variant="quiet" disabled={planning} onClick={() => setChoosing(false)}>
