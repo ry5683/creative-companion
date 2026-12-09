@@ -4,7 +4,7 @@ import { NOTE_FOR_TEAM } from "../src/lib/voiceAgent/run";
 
 describe("hints on your first real shoot", () => {
   it("goes in the order of New shoot, waits for photos first, and ends on Write", () => {
-    expect(FIRST_SHOOT_HINTS.map((hint) => hint.id)).toEqual(["photos", "name", "make", "note", "write"]);
+    expect(FIRST_SHOOT_HINTS.map((hint) => hint.id)).toEqual(["photos", "note", "make", "more", "write"]);
     expect(FIRST_SHOOT_HINTS[0].waitsForPhotos).toBe(true);
     expect(FIRST_SHOOT_HINTS.slice(1).some((hint) => hint.waitsForPhotos)).toBe(false);
     for (const hint of FIRST_SHOOT_HINTS) expect(`${hint.title} ${hint.text} ${hint.phoneText ?? ""}`).not.toMatch(/\bit\b/i);

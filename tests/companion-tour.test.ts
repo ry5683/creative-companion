@@ -114,7 +114,7 @@ describe("the guided tour's script", () => {
 
   it("covers adding voice samples on Teach me", () => {
     const teach = TOUR.filter((stop) => stop.page === "/learning").flatMap((stop) => stop.spots.map((spot) => spot.at ?? ""));
-    expect(teach.some((at) => at.includes("add-sample"))).toBe(true);
+    expect(teach.some((at) => at.includes("teach-step-1"))).toBe(true);
   });
 
   it("skips shoot stops when there's no shoot, and stays put for 'here'", () => {

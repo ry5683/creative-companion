@@ -86,7 +86,7 @@ export function GalleryStart({
   if (gallery) {
     return (
       <div
-        className="cc-rise space-y-3 rounded-xl bg-stone-100 px-3 py-3"
+        className="cc-rise basis-full space-y-3 rounded-xl bg-stone-100 px-3 py-3"
         role="group"
         aria-labelledby="gallery-title"
       >
@@ -152,13 +152,9 @@ export function GalleryStart({
         disabled={disabled}
         aria-expanded={false}
         onClick={() => setOpen(true)}
-        className="w-full rounded-xl border border-stone-300 px-4 py-2.5 text-sm text-stone-900 transition-colors hover:border-stone-400 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60"
+        className="min-h-10 font-medium text-stone-900 underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        <b className="font-semibold">Start from a client gallery</b>
-        <span className="block text-xs text-stone-600">
-          Paste a Pixieset, Pic-Time or ShootProof link, then add the photos
-          you download. Nothing to connect.
-        </span>
+        From a client gallery link
       </button>
     );
   }
@@ -167,7 +163,7 @@ export function GalleryStart({
     <form
       // A link without https:// is fine here; the browser's own URL check would refuse it.
       noValidate
-      className="cc-rise space-y-2 rounded-xl bg-stone-100 px-3 py-3"
+      className="cc-rise basis-full space-y-2 rounded-xl bg-stone-100 px-3 py-3"
       onSubmit={(event) => {
         event.preventDefault();
         void read();

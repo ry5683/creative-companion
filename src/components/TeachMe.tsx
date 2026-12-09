@@ -4,6 +4,8 @@ import { StandingAsksCard } from "./StandingAsksCard";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { Collapsible } from "./brand";
+import { ChevronRightIcon } from "./icons";
 import { api, jsonRequest } from "@/lib/client";
 import type { CreatorMetrics } from "@/lib/learning";
 import type { Creator, FeedbackEvent, Preference, PreferenceTarget, ProjectSummary, SaidSample } from "@/lib/types";
@@ -284,6 +286,25 @@ export function TeachMe() {
   const [error, setError] = useState<string | null>(null);
   const [voice, setVoice] = useState<VoiceReply | null>(null);
   const [shoots, setShoots] = useState<Map<string, string>>(new Map());
+  /** The one step or learned row that's open: a link like /learning#habits opens that one. */
+  const [opened, setOpened] = useState<string | null>(null);
+  const toggleOpen = (id: string) => setOpened((now) => (now === id ? null : id));
+  useEffect(() => {
+    const follow = () => {
+      const want = location.hash.slice(1);
+      if (["samples", "talk", "knows", "sound", "habits", "standing", "tones", "lately"].includes(want)) setOpened(want);
+    };
+    // The address is only known in the browser, after hydration; a link to another row on this page changes only the hash.
+    follow();
+    addEventListener("hashchange", follow);
+    return () => removeEventListener("hashchange", follow);
+  }, []);
+  // Once the page has loaded, the row the link named is brought into view.
+  const loaded = data !== null;
+  useEffect(() => {
+    if (!loaded || !location.hash) return;
+    document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: "start" });
+  }, [loaded]);
   const brand = useBrandVoice(creatorId);
   useEffect(() => {
     api<{ projects: ProjectSummary[] }>("/api/projects")
@@ -370,8 +391,7 @@ export function TeachMe() {
           </p>
         ) : (
           <p className="cc-sub">
-            What {name === "Your companion" ? "I've" : `${name} has`} learned about how you write, from what you already do: the drafts you
-            approve, the changes you make and the posts you&apos;ve published. Nothing here needs doing. Change anything that&apos;s off.
+            Three ways {name === "Your companion" ? "I learn" : `${name} learns`} how you write. Nothing here has to be done today.
           </p>
         )}
         <VoicePicker current={creatorId} />
@@ -382,13 +402,6 @@ export function TeachMe() {
             {brand.saveState === "saving" ? "Saving…" : "Not saved"}
           </span>
         )}
-        <TeachVoice
-          creatorId={creatorId}
-          label="Talk to me"
-          variant={data?.confidence.level === "new" ? "primary" : "secondary"}
-          size="lg"
-          onTaught={() => void load()}
-        />
       </span>
     </div>
   );
@@ -430,81 +443,121 @@ export function TeachMe() {
     <div className="cc-loaded grid gap-[22px]">
       {head}
       {alert}
-      <div className="cc-hgrid">
-        <KnowsYouCard confidence={data.confidence} own={creatorId === "studio"} onForgot={() => void load()} onError={setError} />
-        <section id="samples" className="cc-card col-span-full scroll-mt-24" aria-labelledby="vh-samples">
-          <h2 id="vh-samples" className="!justify-between">
-            Your samples
-            <span className="cc-mono !fs-11">{sampleCount}</span>
-          </h2>
-          <p className="cc-hint m-0">Anything that shows how you write. I learn your style from these, never the facts in them.</p>
-          <div className="grid gap-5 min-[761px]:grid-cols-2">
-            <PostSamples brand={brand} />
-            <div className="grid content-start gap-2">
-              <h3 className="m-0 text-sm font-semibold text-[var(--ink)]">Things you told me</h3>
-              {said.length === 0 ? (
-                <p className="cc-hint m-0">Nothing yet. Tap Talk to me and tell me about a shoot the way you would a friend.</p>
-              ) : (
-                <SaidList said={said} onForget={forgetSaid} />
-              )}
-              <div data-guide="say-sample">
-                <TeachVoice creatorId={creatorId} label="Say or type something" onTaught={() => void load()} />
+      {/* Three ways to teach, then what's been learned, folded row by row. */}
+      <section className="cc-card" data-guide="teach-steps" aria-labelledby="vh-steps">
+        <h2 id="vh-steps" className="sr-only">
+          Three ways I learn
+        </h2>
+        <ol className="cc-teach-steps">
+          <li id="samples" data-guide="teach-step-1" className="scroll-mt-24">
+            <TeachStep
+              n={1}
+              title="Show me posts you wrote"
+              hint={sampleCount ? `${sampleCount} so far. Two or three you're proud of is plenty.` : "Two or three captions or blog posts you're proud of."}
+              action={sampleCount ? "Show" : "Add"}
+              primary={!sampleCount}
+              open={opened === "samples"}
+              onToggle={() => toggleOpen("samples")}
+            />
+            <Collapsible open={opened === "samples"}>
+              <div className="grid gap-5 pt-3 min-[761px]:grid-cols-2">
+                <PostSamples brand={brand} />
+                <div className="grid content-start gap-2">
+                  <h3 className="m-0 text-sm font-semibold text-[var(--ink)]">Things you told me</h3>
+                  {said.length === 0 ? (
+                    <p className="cc-hint m-0">Nothing yet. Tell me about a shoot the way you would a friend.</p>
+                  ) : (
+                    <SaidList said={said} onForget={forgetSaid} />
+                  )}
+                  <div data-guide="say-sample">
+                    <TeachVoice creatorId={creatorId} label="Say or type something" onTaught={() => void load()} />
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        </section>
-        <section id="talk" className="cc-card scroll-mt-24" aria-labelledby="vh-talk">
-          <h2 id="vh-talk">How you talk</h2>
-          {/* Once he knows your voice, the questions wait behind a button: there's no need to answer them. */}
-          <TalkWhenWanted asked={data.confidence.level !== "knows"}>
-            <TalkToMe key={creatorId} creatorId={creatorId} where="teach" onAnswered={() => void load()} />
-          </TalkWhenWanted>
-        </section>
-        <section className="cc-card" aria-labelledby="vh-sound">
-          <h2 id="vh-sound">How you sound</h2>
-          <HowYouSound brand={brand} />
-        </section>
-        <section id="habits" className="cc-card scroll-mt-24" aria-labelledby="vh-habits">
-          <h2 id="vh-habits" className="!justify-between">
-            Habits I follow
-            <span className="cc-mono !fs-11">{data.preferences.filter((p) => p.status === "active").length}</span>
-          </h2>
-          {habits.length === 0 ? (
-            <p className="cc-hint m-0">
-              None yet. They show up as you edit drafts, or tell me one straight out, like “never use exclamation marks”.
-            </p>
-          ) : (
-            <div className="cc-rise">
-              {habits.map((p) => (
-                <HabitRow
-                  key={`${p.id}:${p.updatedAt}`}
-                  preference={p}
-                  against={habits.filter((o) => o.status !== "retired" && p.conflictsWith?.includes(o.id))}
-                  heldBy={habits.find((o) => o.status === "active" && o.conflictsWith?.includes(p.id))}
-                  onChange={(body) => change(p.id, body)}
-                />
-              ))}
-            </div>
-          )}
-          <AddHabit creatorId={creatorId} onAdded={load} />
-        </section>
-        <StandingAsksCard />
-        {voice && voice.tones.length > 0 && <ToneCard tones={voice.tones} onSet={setTone} />}
-        <section id="lately" className="cc-card scroll-mt-24" aria-labelledby="vh-lately">
-          <h2 id="vh-lately">Lately</h2>
-          {log.length === 0 ? (
-            <p className="cc-hint m-0">Nothing yet. What you approve and ask for on each shoot shows up here.</p>
-          ) : (
-            <ul className="cc-vlog">
-              {log.map((e) => (
-                <li key={e.id}>
-                  <span className="cc-mono">{approvedWhen(e.at)}</span>
-                  {e.text}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+            </Collapsible>
+          </li>
+          <li id="talk" className="scroll-mt-24">
+            <TeachStep
+              n={2}
+              title="Talk to me for a minute"
+              hint="A few questions out loud about your work."
+              action="Start"
+              open={opened === "talk"}
+              onToggle={() => toggleOpen("talk")}
+            />
+            <Collapsible open={opened === "talk"}>
+              <div className="pt-3">
+                <TalkToMe key={creatorId} creatorId={creatorId} where="teach" onAnswered={() => void load()} />
+              </div>
+            </Collapsible>
+          </li>
+          <li>
+            <TeachStep n={3} title="Approve and change drafts" hint="I learn from every edit. Nothing to do." />
+          </li>
+        </ol>
+      </section>
+      <h2 className="m-0 font-display fs-20 font-bold text-[var(--ink)]">What I&apos;ve learned</h2>
+      <div className="cc-card cc-learned">
+        <LearnedRow id="knows" title={data.confidence.level === "knows" ? "I know your voice" : "How I'm learning"} open={opened === "knows"} onToggle={() => toggleOpen("knows")}>
+          <KnowsYouCard confidence={data.confidence} own={creatorId === "studio"} onForgot={() => void load()} onError={setError} />
+        </LearnedRow>
+        <LearnedRow id="sound" title="How you sound" open={opened === "sound"} onToggle={() => toggleOpen("sound")}>
+          <section className="cc-card" aria-label="How you sound">
+            <HowYouSound brand={brand} />
+          </section>
+        </LearnedRow>
+        <LearnedRow
+          id="habits"
+          title="Habits I follow"
+          meta={String(data.preferences.filter((p) => p.status === "active").length)}
+          open={opened === "habits"}
+          onToggle={() => toggleOpen("habits")}
+        >
+          <section className="cc-card" aria-label="Habits I follow">
+            {habits.length === 0 ? (
+              <p className="cc-hint m-0">
+                None yet. They show up as you edit drafts, or tell me one straight out, like “never use exclamation marks”.
+              </p>
+            ) : (
+              <div className="cc-rise">
+                {habits.map((p) => (
+                  <HabitRow
+                    key={`${p.id}:${p.updatedAt}`}
+                    preference={p}
+                    against={habits.filter((o) => o.status !== "retired" && p.conflictsWith?.includes(o.id))}
+                    heldBy={habits.find((o) => o.status === "active" && o.conflictsWith?.includes(p.id))}
+                    onChange={(body) => change(p.id, body)}
+                  />
+                ))}
+              </div>
+            )}
+            <AddHabit creatorId={creatorId} onAdded={load} />
+          </section>
+        </LearnedRow>
+        <LearnedRow id="standing" title="Standing asks" open={opened === "standing"} onToggle={() => toggleOpen("standing")}>
+          <StandingAsksCard />
+        </LearnedRow>
+        {voice && voice.tones.length > 0 && (
+          <LearnedRow id="tones" title="Other tones I offer" open={opened === "tones"} onToggle={() => toggleOpen("tones")}>
+            <ToneCard tones={voice.tones} onSet={setTone} />
+          </LearnedRow>
+        )}
+        <LearnedRow id="lately" title="Lately" meta={log.length ? String(log.length) : undefined} open={opened === "lately"} onToggle={() => toggleOpen("lately")}>
+          <section className="cc-card" aria-label="Lately">
+            {log.length === 0 ? (
+              <p className="cc-hint m-0">Nothing yet. What you approve and ask for on each shoot shows up here.</p>
+            ) : (
+              <ul className="cc-vlog">
+                {log.map((e) => (
+                  <li key={e.id}>
+                    <span className="cc-mono">{approvedWhen(e.at)}</span>
+                    {e.text}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </LearnedRow>
       </div>
       {data.metrics && <FeedbackStats metrics={data.metrics} />}
     </div>
@@ -575,16 +628,73 @@ function KnowsYouCard({
   );
 }
 
-/** Talk to me's questions: shown while he's still learning, behind a button once he knows your voice. */
-function TalkWhenWanted({ asked, children }: { asked: boolean; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
-  if (asked || open) return <div className={open ? "cc-appear" : undefined}>{children}</div>;
+/** One of the three ways to teach: a number, what to do, and a button that opens it in place. */
+function TeachStep({
+  n,
+  title,
+  hint,
+  action,
+  primary,
+  open,
+  onToggle,
+}: {
+  n: number;
+  title: string;
+  hint: string;
+  action?: string;
+  primary?: boolean;
+  open?: boolean;
+  onToggle?: () => void;
+}) {
   return (
-    <div className="grid gap-2">
-      <p className="cc-hint m-0">I&apos;ve got your voice from your drafts and posts, so there&apos;s no need. If you&apos;d like to anyway, a few questions out loud help.</p>
-      <div>
-        <Button onClick={() => setOpen(true)}>Answer a few questions</Button>
-      </div>
+    <div className="flex items-center gap-3">
+      <span className="cc-teach-num" aria-hidden="true">
+        {n}
+      </span>
+      <span className="grid min-w-0 flex-1">
+        <b className="text-[var(--ink)]">
+          <span className="sr-only">Step {n}: </span>
+          {title}
+        </b>
+        <small className="fs-13 text-[var(--ink-muted)]">{hint}</small>
+      </span>
+      {action && onToggle && (
+        <Button variant={primary && !open ? "primary" : "secondary"} aria-expanded={open} onClick={onToggle} className="shrink-0">
+          {open ? "Close" : action}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** A row of What I've learned: its name and a count, unfolding to the full list in place. */
+function LearnedRow({
+  id,
+  title,
+  meta,
+  open,
+  onToggle,
+  children,
+}: {
+  id: string;
+  title: string;
+  meta?: string;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div id={id} className="cc-learned-row scroll-mt-24">
+      <button type="button" aria-expanded={open} onClick={onToggle} className="cc-learned-head">
+        <span className="min-w-0 flex-1 text-left">{title}</span>
+        {meta && <span className="cc-mono">{meta}</span>}
+        <span className={`inline-grid transition-transform duration-500 ${open ? "rotate-90" : ""}`} style={{ transitionTimingFunction: "var(--ease-move)" }}>
+          <ChevronRightIcon className="h-4 w-4" />
+        </span>
+      </button>
+      <Collapsible open={open}>
+        <div className="cc-learned-body">{children}</div>
+      </Collapsible>
     </div>
   );
 }

@@ -13,14 +13,15 @@ import { standingMake, type StandingAsk } from "@/lib/standingAsks";
 import { OUTPUT_KINDS, type NoteTranscription, type OutputKind, type Project } from "@/lib/types";
 import { BACK, FORWARD } from "./PageMotion";
 import { MAX_PHOTOS, PHOTO_ACCEPT, VIDEO_ACCEPT, isPhotoFile, keepOriginal, originalProblem, requestPlayable } from "./sections";
-import { Button, GrowingTextarea, Hint, Seg, inputClass } from "./ui";
+import { Button, GrowingTextarea, Seg, inputClass } from "./ui";
 import { RESUME_VOICE_EVENT, openFilePicker } from "./VoiceBar";
 import { VoiceCommands } from "./VoiceContext";
 import { VoiceNote } from "./VoiceNote";
 import { isVideoFile, prepareVideoPoster } from "@/lib/videoClient";
 import { SAMPLE_KEY, SAMPLE_MADE_EVENT, SAMPLE_NAME, SAMPLE_NOTE, SAMPLE_PHOTOS, SAMPLE_STEP_EVENT, type SampleStep } from "@/lib/companion/tourSample";
 import { prefersReducedMotion } from "@/lib/companion/store";
-import { PlayIcon } from "./icons";
+import { ChevronDownIcon, PlayIcon } from "./icons";
+import { Collapsible } from "./brand";
 import { GalleryStart } from "./GalleryStart";
 import { FirstShootHints } from "./companion/FirstShootHints";
 import type { GalleryPreview } from "@/lib/gallery";
@@ -173,6 +174,8 @@ export function NewShoot() {
   /** A past shoot shared as a throwback (lib/throwback.ts): open, and the month it happened ("YYYY-MM"). */
   const [past, setPast] = useState(false);
   const [pastWhen, setPastWhen] = useState("");
+  /** "More options": the name and who it's for, folded until wanted. */
+  const [more, setMore] = useState(false);
   /** Filled in by the tour: Write makes the sample shoot (no upload, no AI, not counted). */
   const [sample, setSample] = useState(false);
 
@@ -225,6 +228,7 @@ export function NewShoot() {
       if (detail.step === "over") return setOver(detail.on);
       if (detail.step === "clear") {
         setSample(false);
+        setMore(false);
         addingSample.current = false;
         setOver(false);
         // Back from the sample's page: the page may come back as it was left, mid "Opening your sample shoot".
@@ -258,6 +262,7 @@ export function NewShoot() {
           await pause(260);
         }
       } else if (detail.step === "name") {
+        setMore(true);
         setName(SAMPLE_NAME);
       } else if (detail.step === "make") {
         pickedMake.current = true;
@@ -533,6 +538,7 @@ export function NewShoot() {
                   ? "Say when the shoot was, so the post looks back to then."
                   : null;
     if (problem && !made.current) {
+      if (!mine && !who) setMore(true);
       setError(problem);
       return;
     }
@@ -713,8 +719,7 @@ export function NewShoot() {
       <FirstShootHints />
       <h1 className="text-4xl font-bold leading-[0.95] text-stone-900 sm:text-5xl">New shoot</h1>
       <p className="mt-3 text-stone-600">
-        Add photos or videos and tell him what to make. He writes the drafts in your voice, and nothing posts until you
-        approve it.
+        Add photos, tell him what happened, and he writes the drafts. Nothing posts until you approve.
       </p>
       {shootsLeft !== null && plan && (
         <p className="mt-2 text-sm text-stone-600">
@@ -755,7 +760,7 @@ export function NewShoot() {
           <input
             ref={picker}
             type="file"
-            accept={PHOTO_ACCEPT}
+            accept={`${PHOTO_ACCEPT},${VIDEO_ACCEPT}`}
             multiple
             className="sr-only"
             tabIndex={-1}
@@ -801,44 +806,46 @@ export function NewShoot() {
                   : photos.length >= MAX_PHOTOS
                     ? "That's the most a shoot holds"
                     : photos.length
-                      ? "Add more photos"
-                      : "Drop photos or videos here, or tap to choose photos"}
+                      ? "Add more"
+                      : "Add photos or videos"}
             </b>
-            <span className="text-sm text-stone-600">
-              Photos: JPEG, PNG, WebP, DNG, or HEIC, or drop a gallery ZIP. For videos, use Add videos below. Originals are kept at full quality.
-            </span>
+            {!photos.length && (
+              <span className="text-sm text-stone-600">Tap to choose, or drop them here. Originals stay full quality.</span>
+            )}
           </button>
-          <button
-            type="button"
-            disabled={locked || photos.length >= MAX_PHOTOS}
-            data-file-picker
-            onClick={() => openFilePicker(videoPicker.current)}
-            data-guide="add-videos"
-            className="w-full rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-900 transition-colors hover:border-stone-400 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            Add videos
-          </button>
-          <GalleryStart
-            disabled={locked}
-            gallery={gallery}
-            onGallery={(found) => {
-              setGallery(found);
-              // The gallery's title names the shoot, unless it has a name already.
-              if (found?.title && !nameNow.current.trim()) {
-                setName(found.title);
-                bornSoon("[data-ns-name]");
-              }
-            }}
-            onZip={(chosen) => void add(chosen)}
-          />
-          {/* A shoot from a while ago, shared again: the post looks back to when it was (lib/throwback.ts). */}
-          <div className="rounded-xl border border-stone-200 px-4 py-3">
-            <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm font-semibold text-stone-900">
-              <input type="checkbox" checked={past} disabled={locked} onChange={(e) => setPast(e.target.checked)} className="h-4 w-4 accent-[var(--ink)]" />
-              It&apos;s a past shoot, shared as a throwback
-            </label>
-            {past && (
-              <div className="cc-rise mt-1 flex flex-wrap items-center gap-2.5 pb-1">
+          {/* Other ways in, as two quiet links: a client gallery, or a shoot from a while ago (lib/throwback.ts). */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            <GalleryStart
+              disabled={locked}
+              gallery={gallery}
+              onGallery={(found) => {
+                setGallery(found);
+                // The gallery's title names the shoot, unless it has a name already.
+                if (found?.title && !nameNow.current.trim()) {
+                  setName(found.title);
+                  bornSoon("[data-ns-name]");
+                }
+              }}
+              onZip={(chosen) => void add(chosen)}
+            />
+            {!past && (
+              <button
+                type="button"
+                disabled={locked}
+                onClick={() => setPast(true)}
+                className="min-h-10 font-medium text-stone-900 underline underline-offset-2 disabled:opacity-60"
+              >
+                An older shoot
+              </button>
+            )}
+          </div>
+          {past && (
+            <div className="cc-rise space-y-1 rounded-xl border border-stone-200 px-4 py-3">
+              <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm font-semibold text-stone-900">
+                <input type="checkbox" checked={past} disabled={locked} onChange={(e) => setPast(e.target.checked)} className="h-4 w-4 accent-[var(--ink)]" />
+                It&apos;s a past shoot, shared as a throwback
+              </label>
+              <div className="cc-rise flex flex-wrap items-center gap-2.5 pb-1">
                 <label htmlFor="ns-past-when" className="text-sm text-stone-700">
                   When was it?
                 </label>
@@ -857,8 +864,8 @@ export function NewShoot() {
                 />
                 <span id="ns-past-hint" className="w-full text-sm text-stone-600">The post will look back to then, never read as if it happened this week.</span>
               </div>
-            )}
-          </div>
+            </div>
+          )}
           {zipNotes.length > 0 && (
             <div role="status" className="cc-rise space-y-1 rounded-md bg-stone-100 px-3 py-2 text-sm text-stone-800">
               {zipNotes.map((n, i) => (
@@ -946,163 +953,50 @@ export function NewShoot() {
               ))}
             </ul>
           )}
-          <Hint>
-            Usually shoots arrive by themselves when you export from Lightroom Classic or DaVinci Resolve. This is for
-            everything else.
-          </Hint>
         </section>
 
         <section aria-labelledby="ns-about" data-guide="new-about" className="glass space-y-5 rounded-2xl p-4 sm:p-5">
-          <div>
-            <h2 id="ns-about" className="text-base font-semibold text-stone-900">
-              Tell him about the shoot
-            </h2>
-            <p className="mt-1 text-xs text-stone-600">
-              Fields marked <Req /> are needed before he can write.
-            </p>
-          </div>
-
           <div className="grid gap-1.5">
-            <label htmlFor="ns-name" className="text-sm font-medium text-stone-800">
-              What do you call it? <span className="font-normal text-stone-600">(optional)</span>
+            <label id="ns-about" htmlFor="ns-note" className="text-base font-semibold text-stone-900">
+              What happened at the shoot? {!mine && <span className="text-sm font-normal text-stone-600">(optional)</span>}
             </label>
-            <div className="min-w-0 space-y-2">
-              <div className="flex gap-2">
-                <input
-                  id="ns-name"
-                  data-ns-name=""
-                  className={inputClass}
-                  value={name}
-                  maxLength={120}
+            <div className="min-w-0">
+              <GrowingTextarea
+                id="ns-note"
+                required={mine}
+                aria-required={mine}
+                className={`${inputClass} min-h-24`}
+                value={note}
+                maxLength={4000}
+                disabled={locked}
+                placeholder="A line or two is plenty. Who was there, what it was for, a moment you loved."
+                onChange={(event) => {
+                  setNote(event.target.value);
+                  setError(null);
+                }}
+              />
+              {!locked && (
+                <VoiceNote
+                  provider={provider}
                   disabled={locked}
-                  placeholder="Type a name, or let him suggest one"
-                  onChange={(event) => setName(event.target.value)}
-                />
-                <Button
-                  className="shrink-0"
-                  disabled={locked || names.busy}
-                  onClick={() => (suggestion ? another() : void suggest(false, names.declined))}
-                >
-                  {names.busy ? "Thinking…" : suggestion ? "Another" : "Suggest a name"}
-                </Button>
-              </div>
-              {names.busy && (
-                <p role="status" className="text-sm text-stone-600">
-                  Looking at your photos and note…
-                </p>
-              )}
-              {!names.busy && names.error && (
-                <p role="status" className="text-sm text-stone-600">
-                  {names.error}
-                </p>
-              )}
-              {!names.busy && suggestion && !locked && (
-                <div role="status" className="cc-rise space-y-2 rounded-xl bg-stone-100 px-3 py-2.5">
-                  <p className="text-sm text-stone-900">
-                    <span className="mr-2 font-mono fs-11 uppercase tracking-[0.06em] text-stone-500">He suggests</span>
-                    <b className="font-semibold">{suggestion}</b>
-                  </p>
-                  {names.why && <p className="text-xs text-stone-600">{names.why}</p>}
-                  <div className="cc-actions">
-                    {/* Other names first, on the left; Use it last, on the right, like every other confirm. */}
-                    {others.length > 0 && (
-                      <span className="mr-auto flex flex-wrap gap-2">
-                        {others.map((o) => (
-                          <button
-                            key={o}
-                            type="button"
-                            onClick={() => chooseName(o)}
-                            className="min-h-7 rounded-full border border-stone-300 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-surface"
-                          >
-                            {o}
-                          </button>
-                        ))}
-                      </span>
-                    )}
-                    <Button variant="quiet" onClick={notNow}>
-                      Not now
-                    </Button>
-                    <Button variant="primary" onClick={() => chooseName(suggestion)}>
-                      Use it
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="grid gap-1.5" data-guide="new-whose">
-            <span id="ns-for" className="text-sm font-medium text-stone-800">
-              Who&apos;s it for?
-            </span>
-            <div className="min-w-0 space-y-2">
-              <fieldset disabled={locked} className="min-w-0">
-                <Seg
-                  label="Who's it for?"
-                  value={mine ? "mine" : "client"}
-                  options={[
-                    ["mine", "My own work"],
-                    ["client", "A client"],
-                  ]}
-                  onChange={(v) => {
-                    setMine(v === "mine");
-                    setError(null);
-                    if (v === "client") setTimeout(() => document.getElementById("ns-client")?.focus(), 30);
+                  cues={[]}
+                  intro="Talk like you're telling a friend about the shoot."
+                  onSave={async (words, transcription) => {
+                    const before = note.trim();
+                    const next = before ? `${before} ${words}` : words;
+                    setNote(next);
+                    // Only a note that's all spoken is kept as spoken.
+                    setSpoken(before ? null : { text: next.trim(), transcription });
                   }}
                 />
-              </fieldset>
-              {!mine && (
-                <label htmlFor="ns-client" className="block text-sm font-medium text-stone-800">
-                  Client&apos;s name <Req />
-                </label>
-              )}
-              {!mine && (
-                <input
-                  id="ns-client"
-                  required
-                  aria-required="true"
-                  className={`${inputClass} cc-rise`}
-                  value={client}
-                  maxLength={80}
-                  disabled={locked}
-                  placeholder="Like Maya & Sam, or Juniper Coffee"
-                  onChange={(event) => setClient(event.target.value)}
-                />
-              )}
-              {!mine && (
-                <fieldset disabled={locked} className="min-w-0">
-                  <Seg
-                    label="Whose voice"
-                    small
-                    value={theirVoice ? "theirs" : "yours"}
-                    options={[
-                      ["yours", "In your voice"],
-                      ["theirs", plan && !PLANS[plan.plan].features.has("clientVoices") ? "In their voice · Studio" : "In their voice"],
-                    ]}
-                    onChange={(v) => {
-                      if (v === "theirs" && plan && !PLANS[plan.plan].features.has("clientVoices")) {
-                        askUpgrade({ plan: "studio", message: "Writing in a client's own voice, for their accounts, comes with Studio." });
-                        return;
-                      }
-                      setTheirVoice(v === "theirs");
-                    }}
-                  />
-                </fieldset>
-              )}
-              {!mine && (
-                <p className="text-xs text-stone-500">
-                  {theirVoice
-                    ? `He writes as ${client.trim() || "the client"}, for their own accounts, in a voice he learns just for them. Teach it on Teach me.`
-                    : "He writes as you, and names the client naturally."}
-                </p>
               )}
             </div>
           </div>
 
           <div data-guide="new-make" className="grid gap-1.5">
-            <span id="ns-make" className="text-sm font-medium text-stone-800">
-              What should he write? <Req />
-              <span className="ml-1 font-normal text-stone-600">Pick one or more.</span>
+            <span id="ns-make" className="text-base font-semibold text-stone-900">
+              What should he write?
+              <span className="ml-1.5 text-sm font-normal text-stone-600">Pick one or more.</span>
             </span>
             <div role="group" aria-labelledby="ns-make" className="flex flex-wrap gap-2">
               {MAKE.map((m) => {
@@ -1139,41 +1033,164 @@ export function NewShoot() {
             )}
           </div>
 
-          <div className="grid gap-1.5">
-            <label htmlFor="ns-note" className="text-sm font-medium text-stone-800">
-              What happened at the shoot? {mine ? <Req /> : <span className="font-normal text-stone-600">(optional)</span>}
-            </label>
-            <div className="min-w-0">
-              <GrowingTextarea
-                id="ns-note"
-                required={mine}
-                aria-required={mine}
-                className={`${inputClass} min-h-24`}
-                value={note}
-                maxLength={4000}
-                disabled={locked}
-                placeholder="A line or two is plenty. Who was there, what it was for, a moment you loved."
-                onChange={(event) => {
-                  setNote(event.target.value);
-                  setError(null);
-                }}
-              />
-              {!locked && (
-                <VoiceNote
-                  provider={provider}
-                  disabled={locked}
-                  cues={[]}
-                  intro="Talk like you're telling a friend about the shoot."
-                  onSave={async (words, transcription) => {
-                    const before = note.trim();
-                    const next = before ? `${before} ${words}` : words;
-                    setNote(next);
-                    // Only a note that's all spoken is kept as spoken.
-                    setSpoken(before ? null : { text: next.trim(), transcription });
-                  }}
-                />
-              )}
-            </div>
+          {/* The name and who it's for, folded: a name is suggested on its own, and most shoots are your own work. */}
+          <div data-guide="new-more" className="border-t border-stone-200 pt-3">
+            <button
+              type="button"
+              aria-expanded={more}
+              aria-controls="ns-more"
+              onClick={() => setMore((open) => !open)}
+              className="flex min-h-11 w-full items-center justify-between gap-3 text-left"
+            >
+              <span className="min-w-0">
+                <b className="block text-base font-semibold text-stone-900">More options</b>
+                <span className="block truncate text-sm text-stone-600">
+                  {name.trim() || "Name"} · {mine ? "your own work" : client.trim() ? `for ${client.trim()}` : "for a client"}
+                </span>
+              </span>
+              <span className={`inline-grid transition-transform duration-500 ${more ? "rotate-180" : ""}`} style={{ transitionTimingFunction: "var(--ease-move)" }}>
+                <ChevronDownIcon className="h-5 w-5 text-stone-600" />
+              </span>
+            </button>
+            <Collapsible open={more}>
+              <div id="ns-more" className="space-y-5 pb-1 pt-3">
+              <div className="grid gap-1.5">
+                <label htmlFor="ns-name" className="text-sm font-medium text-stone-800">
+                  What do you call it? <span className="font-normal text-stone-600">(optional)</span>
+                </label>
+                <div className="min-w-0 space-y-2">
+                  <div className="flex gap-2">
+                    <input
+                      id="ns-name"
+                      data-ns-name=""
+                      className={inputClass}
+                      value={name}
+                      maxLength={120}
+                      disabled={locked}
+                      placeholder="Type a name, or let him suggest one"
+                      onChange={(event) => setName(event.target.value)}
+                    />
+                    <Button
+                      className="shrink-0"
+                      disabled={locked || names.busy}
+                      onClick={() => (suggestion ? another() : void suggest(false, names.declined))}
+                    >
+                      {names.busy ? "Thinking…" : suggestion ? "Another" : "Suggest a name"}
+                    </Button>
+                  </div>
+                  {names.busy && (
+                    <p role="status" className="text-sm text-stone-600">
+                      Looking at your photos and note…
+                    </p>
+                  )}
+                  {!names.busy && names.error && (
+                    <p role="status" className="text-sm text-stone-600">
+                      {names.error}
+                    </p>
+                  )}
+                  {!names.busy && suggestion && !locked && (
+                    <div role="status" className="cc-rise space-y-2 rounded-xl bg-stone-100 px-3 py-2.5">
+                      <p className="text-sm text-stone-900">
+                        <span className="mr-2 font-mono fs-11 uppercase tracking-[0.06em] text-stone-500">He suggests</span>
+                        <b className="font-semibold">{suggestion}</b>
+                      </p>
+                      {names.why && <p className="text-xs text-stone-600">{names.why}</p>}
+                      <div className="cc-actions">
+                        {/* Other names first, on the left; Use it last, on the right, like every other confirm. */}
+                        {others.length > 0 && (
+                          <span className="mr-auto flex flex-wrap gap-2">
+                            {others.map((o) => (
+                              <button
+                                key={o}
+                                type="button"
+                                onClick={() => chooseName(o)}
+                                className="min-h-7 rounded-full border border-stone-300 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-surface"
+                              >
+                                {o}
+                              </button>
+                            ))}
+                          </span>
+                        )}
+                        <Button variant="quiet" onClick={notNow}>
+                          Not now
+                        </Button>
+                        <Button variant="primary" onClick={() => chooseName(suggestion)}>
+                          Use it
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="grid gap-1.5" data-guide="new-whose">
+                <span id="ns-for" className="text-sm font-medium text-stone-800">
+                  Who&apos;s it for?
+                </span>
+                <div className="min-w-0 space-y-2">
+                  <fieldset disabled={locked} className="min-w-0">
+                    <Seg
+                      label="Who's it for?"
+                      value={mine ? "mine" : "client"}
+                      options={[
+                        ["mine", "My own work"],
+                        ["client", "A client"],
+                      ]}
+                      onChange={(v) => {
+                        setMine(v === "mine");
+                        setError(null);
+                        if (v === "client") setTimeout(() => document.getElementById("ns-client")?.focus(), 30);
+                      }}
+                    />
+                  </fieldset>
+                  {!mine && (
+                    <label htmlFor="ns-client" className="block text-sm font-medium text-stone-800">
+                      Client&apos;s name <Req />
+                    </label>
+                  )}
+                  {!mine && (
+                    <input
+                      id="ns-client"
+                      required
+                      aria-required="true"
+                      className={`${inputClass} cc-rise`}
+                      value={client}
+                      maxLength={80}
+                      disabled={locked}
+                      placeholder="Like Maya & Sam, or Juniper Coffee"
+                      onChange={(event) => setClient(event.target.value)}
+                    />
+                  )}
+                  {!mine && (
+                    <fieldset disabled={locked} className="min-w-0">
+                      <Seg
+                        label="Whose voice"
+                        small
+                        value={theirVoice ? "theirs" : "yours"}
+                        options={[
+                          ["yours", "In your voice"],
+                          ["theirs", plan && !PLANS[plan.plan].features.has("clientVoices") ? "In their voice · Studio" : "In their voice"],
+                        ]}
+                        onChange={(v) => {
+                          if (v === "theirs" && plan && !PLANS[plan.plan].features.has("clientVoices")) {
+                            askUpgrade({ plan: "studio", message: "Writing in a client's own voice, for their accounts, comes with Studio." });
+                            return;
+                          }
+                          setTheirVoice(v === "theirs");
+                        }}
+                      />
+                    </fieldset>
+                  )}
+                  {!mine && (
+                    <p className="text-xs text-stone-500">
+                      {theirVoice
+                        ? `He writes as ${client.trim() || "the client"}, for their own accounts, in a voice he learns just for them. Teach it on Teach me.`
+                        : "He writes as you, and names the client naturally."}
+                    </p>
+                  )}
+                </div>
+              </div>
+              </div>
+            </Collapsible>
           </div>
 
           {error && (
