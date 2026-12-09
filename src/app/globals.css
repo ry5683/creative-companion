@@ -1683,7 +1683,7 @@ html[data-you-away] .cc-voice-mark .cc-voice-ring {
   inherits: false;
   initial-value: 0px;
 }
-[data-cc-box] {
+[data-cc-box]:not([data-cc-box="leaving"]) {
   outline: none !important;
   border-color: var(--you) !important;
   box-shadow:
@@ -1697,6 +1697,26 @@ html[data-you-away] .cc-voice-mark .cc-voice-ring {
 }
 [data-cc-box="listening"] {
   transition: box-shadow 90ms linear;
+}
+/*
+ * The mic, painted by the box itself at its end (FieldMic's micArt), so it's
+ * there the instant you tap and can never drift off the box. It grows in
+ * quickly from a little smaller.
+ */
+[data-cc-box]:not([data-cc-box="leaving"]) {
+  background-image: var(--cc-mic) !important;
+  background-repeat: no-repeat !important;
+  background-position: right 6px center !important;
+  background-size: var(--cc-mic-size, 30px) var(--cc-mic-size, 30px) !important;
+  animation: cc-mic-in 200ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+textarea[data-cc-box]:not([data-cc-box="leaving"]) {
+  background-position: right 6px top 6px !important;
+}
+@keyframes cc-mic-in {
+  from {
+    background-size: calc(var(--cc-mic-size, 30px) * 0.6) calc(var(--cc-mic-size, 30px) * 0.6);
+  }
 }
 [data-cc-box="leaving"] {
   transition:
@@ -1731,13 +1751,15 @@ html[data-you-away] .cc-voice-mark .cc-voice-ring {
   background: var(--you);
 }
 /* The mic inside the box's end: a small chip edged in your color, solid while it listens. */
-.cc-field-mic,
 .cc-box-mic-ghost {
   border-radius: 30%;
   background: var(--raised);
   border: 1.5px solid var(--you);
 }
+/* See-through: the box paints the mic underneath; this only takes the tap and keyboard focus. */
 .cc-field-mic {
+  border-radius: 30%;
+  background: transparent;
   position: absolute;
   left: 0;
   top: 0;
@@ -1745,18 +1767,10 @@ html[data-you-away] .cc-voice-mark .cc-voice-ring {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: color-mix(in srgb, var(--you), var(--ink) 30%);
-  transition:
-    background-color 200ms var(--ease-arrive),
-    color 200ms var(--ease-arrive);
 }
 .cc-field-mic:focus-visible {
   outline: 2px solid var(--ink, #191816);
   outline-offset: 2px;
-}
-.cc-field-mic[data-stage="listening"] {
-  background: var(--you);
-  color: var(--on-you, #191816);
 }
 /*
  * Your square as a status light (components/YourSquareStatus.tsx): a soft

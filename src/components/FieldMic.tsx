@@ -7,7 +7,6 @@ import { backToBar, drain, DRAIN_TOTAL_MS, inside, leaveBar, pageLayer, splash }
 import { companionHold, prefersReducedMotion } from "@/lib/companion/store";
 import type { Visit } from "@/lib/companion/visit";
 import { speakableField, spliceWords } from "@/lib/fieldWords";
-import { MicIcon } from "./icons";
 import { RecordingNotice } from "./RecordingNotice";
 import { useSpeakInto } from "./useSpeakInto";
 
@@ -27,8 +26,10 @@ import { useSpeakInto } from "./useSpeakInto";
  * The box itself is never replaced: typing, pasting, autofill, spell check
  * and screen readers work exactly as before, and it's usable the moment you
  * tap it. Its own border changes color (no second outline), and the mic is
- * kept inside the box's edges (placed relative to the page, never the
- * screen) and hidden whenever something covers that spot. With Less motion nothing
+ * painted by the box itself (a background picture at its end, see micArt),
+ * so it shows the instant you tap and moves with the box exactly, even while
+ * iPhone's keyboard pans the page. A see-through button over that spot takes
+ * the tap and keyboard focus. With Less motion nothing
  * pops or washes: the border just takes your color.
  *
  * Boxes for emails, passwords, codes and numbers are left alone (see
@@ -54,6 +55,25 @@ function micSpot(r: DOMRect): { x: number; y: number; size: number } {
   const x = r.right - size - INSET;
   const y = r.height <= 56 ? r.top + (r.height - size) / 2 : r.top + INSET;
   return { x, y, size };
+}
+
+/** Reads a color token from the page (your square's color, the raised surface, ...). */
+const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+/**
+ * The mic the box paints at its end: a small chip edged in your color, solid
+ * while it listens. A data URL, since a picture can't read the page's colors.
+ */
+function micArt(listening: boolean): string {
+  const you = token("--you") || "#F28C38";
+  const chip = listening ? you : token("--raised") || "#24231f";
+  const ink = listening ? token("--on-you") || "#191816" : you;
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30">` +
+    `<rect x=".75" y=".75" width="28.5" height="28.5" rx="9" fill="${chip}" stroke="${you}" stroke-width="1.5"/>` +
+    `<g fill="none" stroke="${ink}" stroke-width="1.8" stroke-linecap="round">` +
+    `<rect x="12" y="7" width="6" height="10" rx="3"/><path d="M9.5 14.5a5.5 5.5 0 0 0 11 0M15 20v3"/></g></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
 /** True if nothing (a top bar, a dialog) covers `point` above `box`. */
@@ -165,6 +185,27 @@ export function FieldMic() {
     field.setAttribute("data-cc-box", busy ? "listening" : "");
     if (!busy) field.style.removeProperty("--cc-voice");
   }, [field, busy]);
+  // The box paints the mic at its end, right away; solid while it listens.
+  const listening = speak.stage === "listening" || speak.stage === "starting";
+  useEffect(() => {
+    if (!field) return;
+    field.style.setProperty("--cc-mic", micArt(listening));
+    field.style.setProperty("--cc-mic-size", `${micSpot(field.getBoundingClientRect()).size}px`);
+  }, [field, listening]);
+  // Tapping the painted mic works even if the see-through button isn't exactly over it.
+  const tapRef = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    if (!field) return;
+    const onDown = (event: Event) => {
+      if (!(event instanceof PointerEvent)) return;
+      const spot = micSpot(field.getBoundingClientRect());
+      if (event.clientX < spot.x - INSET || event.clientY < spot.y - INSET || event.clientY > spot.y + spot.size + INSET) return;
+      event.preventDefault();
+      tapRef.current();
+    };
+    field.addEventListener("pointerdown", onDown);
+    return () => field.removeEventListener("pointerdown", onDown);
+  }, [field]);
   // Room at the box's end for the mic; on the way out the border fades back to the box's own.
   useEffect(() => {
     const box = fieldRef.current;
@@ -174,6 +215,8 @@ export function FieldMic() {
     return () => {
       box.style.paddingInlineEnd = own;
       box.style.removeProperty("--cc-voice");
+      box.style.removeProperty("--cc-mic");
+      box.style.removeProperty("--cc-mic-size");
       box.setAttribute("data-cc-box", "leaving");
       setTimeout(() => {
         if (box.getAttribute("data-cc-box") === "leaving") box.removeAttribute("data-cc-box");
@@ -255,15 +298,6 @@ export function FieldMic() {
       if (!away.current) leaveBar(calm);
       away.current = true;
       if (calm) return;
-      // The mic pops in as the wash reaches the box's end.
-      button.current?.animate(
-        [
-          { opacity: 0, scale: "0.4" },
-          { opacity: 1, scale: "1.12", offset: 0.6 },
-          { opacity: 1, scale: "1" },
-        ],
-        { duration: 260, delay: 380, easing: "cubic-bezier(0.3, 1.4, 0.5, 1)", fill: "backwards" },
-      );
       const r = field.getBoundingClientRect();
       const tapped = lastTap.current;
       const fresh = tapped && performance.now() - tapped.at < TAP_MS;
@@ -301,6 +335,9 @@ export function FieldMic() {
     } else if (speak.stage === "listening") speak.finish();
     else if (speak.stage === "starting") speak.cancel();
   };
+  useEffect(() => {
+    tapRef.current = tap;
+  });
 
   // Alt+M in the box: talk, or stop and send. Esc while listening: cancel.
   useEffect(() => {
@@ -355,7 +392,6 @@ export function FieldMic() {
         onClick={tap}
         disabled={speak.stage === "writing"}
       >
-        <MicIcon className="cc-field-mic-glyph h-4 w-4" />
       </button>
       {speak.stage === "notice" && (
         <div className="cc-field-card cc-rise" style={cardStyle}>

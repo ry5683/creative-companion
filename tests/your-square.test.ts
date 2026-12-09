@@ -28,6 +28,10 @@ describe("your square as a status light", () => {
     // Dec 9 on his iPhone it still floated over the tabs: screen-fixed spots shift while the
     // keyboard pans the page. The mic and the splash layers live in the page instead.
     expect(mic).toMatch(/inside\(pageLayer\(\), spot\)/);
+    // Dec 9 again: it arrived late and slid into place while the page panned. The box paints
+    // the mic itself now (a background picture), so it shows on the tap and can't drift.
+    expect(mic).toMatch(/field\.style\.setProperty\("--cc-mic", micArt\(listening\)\)/);
+    expect(mic).not.toMatch(/delay: 380/);
     const css = read("src/app/globals.css");
     for (const name of [".cc-field-mic {", ".cc-box-mic-ghost {"]) {
       const start = css.indexOf(name);
@@ -37,7 +41,7 @@ describe("your square as a status light", () => {
 
   it("one edge only: the box's own border takes your color, no outline around it", () => {
     const css = read("src/app/globals.css");
-    const start = css.indexOf("\n[data-cc-box] {");
+    const start = css.indexOf('\n[data-cc-box]:not([data-cc-box="leaving"]) {');
     const ring = css.slice(start, css.indexOf("}", start));
     expect(ring).toContain("outline: none !important");
     expect(ring).toContain("border-color: var(--you) !important");
