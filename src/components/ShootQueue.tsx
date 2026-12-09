@@ -94,8 +94,11 @@ function Row({ project, action, children }: { project: ProjectSummary; action: s
  * changed first, then shoots that still need photos or posts written.
  */
 export function ShootQueue({ projects }: { projects: ProjectSummary[] | null }) {
-  const ready = projects?.filter((p) => p.stage === "drafts") ?? [];
+  // Shoots with a "Ready for your yes" card just above (ReadyForYes.tsx) aren't listed twice.
+  const ready = projects?.filter((p) => p.stage === "drafts" && !p.ready) ?? [];
   const starting = projects?.filter((p) => p.stage === "start") ?? [];
+  /** Every shoot the number beside Home counts, ready cards included. */
+  const waiting = projects?.filter((p) => p.stage === "drafts").length ?? 0;
   // While loading, and when nothing is waiting, the greeting above says so: no empty box here.
   if (ready.length + starting.length === 0) return null;
 
@@ -105,7 +108,7 @@ export function ShootQueue({ projects }: { projects: ProjectSummary[] | null }) 
         Waiting for your review
       </h2>
       {/* Ties the number beside Home (top bar, or the phone's Home tab) to this list. */}
-      {ready.length > 0 && (
+      {ready.length > 0 && ready.length === waiting && (
         <p className="cc-hint cc-q-why">
           The{" "}
           <span className="cc-count">{ready.length}</span> on Home counts the shoots waiting here for your review. It goes away once you approve{" "}
@@ -123,10 +126,10 @@ export function ShootQueue({ projects }: { projects: ProjectSummary[] | null }) 
           </Row>
         ))}
         {starting.map((p) => (
-          <Row key={p.id} project={p} action={p.photoCount === 0 ? "Add photos" : "Write posts"}>
+          <Row key={p.id} project={p} action={p.writing ? "Watch" : p.photoCount === 0 ? "Add photos" : "Write posts"}>
             <span className="cc-q-meta">
               <SourceBadge source={p.source} />
-              {p.photoCount === 0 ? "No photos yet" : `${photosLabel(p.photoCount)} · posts to write`}
+              {p.photoCount === 0 ? "No photos yet" : `${photosLabel(p.photoCount)} · ${p.writing ? "I'm writing the posts now" : "posts to write"}`}
             </span>
           </Row>
         ))}

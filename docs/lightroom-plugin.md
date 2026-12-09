@@ -21,6 +21,11 @@ Lets Creative Companion follow an editing session in Lightroom Classic
   photographer's captions, titles and keywords count as material to write
   from; ratings and picks tell the AI which photos mattered. Edit details and
   time spent are not sent to the AI.
+- **When the session stops** the companion writes the posts right away
+  (story, then the posts you usually make), moves your best-marked photo
+  to the front as the cover, and Home asks for your yes
+  (`src/lib/exportDrafts.ts`). Settings > Connections > When an export
+  arrives turns this off. The Resolve script's send works the same way.
 
 ## Install (once)
 

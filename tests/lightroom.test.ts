@@ -1,4 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// The stop route hands the export to the companion once it has answered (after()); here, at once.
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: (task: () => unknown) => void Promise.resolve().then(task),
+}));
 import { POST as lightroomRoute } from "@/app/api/projects/[id]/lightroom/route";
 import { bearerToken } from "@/lib/auth";
 import { hasMaterial } from "@/lib/drafts";

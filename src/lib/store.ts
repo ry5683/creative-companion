@@ -7,6 +7,7 @@ import { checkDeclaredSize, MAX_ORIGINAL_BYTES, ORIGINAL_TYPES, originalType } f
 import type { UploadTarget } from "./storage";
 import { activeSession } from "./sessionView";
 import { draftStates, draftsLeft, stageOf } from "./stage";
+import { readyCard, writingNow, type ReadyCard } from "./exportReady";
 
 export { dataDir, writeJsonAtomic } from "./storage";
 
@@ -70,12 +71,20 @@ export async function listProjects(): Promise<ProjectSummary[]> {
         draftCount: [project.carousel, project.blog, project.reel].filter(Boolean).length,
         ...(activeSession(project) ? { connected: true } : {}),
         ...(project.sample ? { sample: true } : {}),
+        ...(writingNow(project.autoDraft) ? { writing: true } : {}),
+        ...readyField(project),
       });
     } catch {
       // Skip malformed documents so one bad project cannot hide the others.
     }
   }
   return summaries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+/** Home's "ready for your yes" card, when the companion finished this export's posts (lib/exportReady.ts). */
+function readyField(project: Project): { ready?: ReadyCard } {
+  const ready = readyCard(project);
+  return ready ? { ready } : {};
 }
 
 /** One shoot in full. Throws "not found" when there is none. */

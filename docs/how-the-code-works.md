@@ -185,6 +185,23 @@ one, never rewrites a post that's already written unless you said "rewrite"
 or "again" (that spends credits), never writes over your edits, approves only
 when you said "approve" (with Undo), and a new week plan can be undone too.
 
+**New exports are handled start to finish.** When the Lightroom plugin
+stops a session, or the Resolve script finishes sending a timeline, the
+lightroom route answers and then, with `after()`, calls `draftExport()` in
+`src/lib/exportDrafts.ts`. He moves the photo you marked best (a pick, then
+the most stars) to the front as the cover, writes the story and then the
+posts you usually make (what you asked for most on your last shoots, else a
+social post and blog post; a TikTok script instead of the blog for
+Resolve), and leaves them for your yes. While he writes, the shoot's
+`autoDraft.state` is `"writing"`, so the shoot page waits for him instead of
+writing them twice. Home then shows a "Ready for your yes" card
+(`ReadyForYes.tsx`) with Approve all, or only Look first when a post holds
+a name or number you never gave. Approve all goes on his jobs board with
+Undo. The shared rules (which posts, the cover, when the card shows) are in
+`src/lib/exportReady.ts`. It never approves or posts on its own, never
+writes over a post that's there, and is off in Settings > Connections >
+When an export arrives (`exportDrafts` in settings).
+
 ## What happens when a photographer makes a post
 
 Following one shoot through the code is the quickest way to learn it.

@@ -1,3 +1,4 @@
+import type { AutoDraft, ReadyCard } from "./exportReady";
 import type { Credit } from "./credits";
 import type { GalleryLink } from "./gallery";
 import type { OkToPost, PostLimit } from "./okToPost";
@@ -388,6 +389,8 @@ export interface Project {
   excludedPreferences?: string[];
   /** Editing sessions recorded by the Lightroom Classic plugin. */
   sessions?: LightroomSession[];
+  /** The companion handling a new export start to finish: writing its posts, then asking for your yes (lib/exportReady.ts). */
+  autoDraft?: AutoDraft;
   /** A week of posts made from this shoot (Studio's week planner, lib/weekPlan.ts). */
   weekPlan?: WeekPlan | null;
   /** The guided tour's sample shoot (lib/sampleShoot.ts): prewritten, never counted, teaches nothing, deleted after. */
@@ -512,6 +515,10 @@ export interface ProjectSummary {
   connected?: boolean;
   /** The guided tour's sample shoot: shown with a Sample badge. */
   sample?: boolean;
+  /** True while the companion is writing this export's posts (lib/exportReady.ts). */
+  writing?: boolean;
+  /** The companion wrote this export's posts and they wait, untouched, for your yes: Home's "ready" card. */
+  ready?: ReadyCard;
 }
 
 /* --------------------------------------------------------------- learning */
