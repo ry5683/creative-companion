@@ -17,6 +17,7 @@ import type { VoiceConfidence } from "@/lib/voiceConfidence";
 import { HomeAnalytics } from "./HomeAnalytics";
 import { ThrowbackCard } from "./ThrowbackCard";
 import { ReadyForYes } from "./ReadyForYes";
+import { DailyRunThrough } from "./DailyRunThrough";
 import { ShootCommands } from "./ProjectList";
 import type { ShootGroups } from "@/lib/shootGroups";
 import { buttonClass } from "./ui";
@@ -159,28 +160,6 @@ export function HomeSummary() {
                   ? `Nothing to check yet. ${toStart.name} is waiting for its posts to be written.`
                   : "You're all caught up. New shoots show up here when you export from Lightroom or Resolve."}
           </p>
-          {readyPosts && readyPosts.waiting > 0 && (
-            <p className="-mt-2 mb-[18px] fs-14.5">
-              <Link
-                href={readyPosts.waiting === 1 && readyPosts.first ? `/calendar?ready=${readyPosts.first}#ready` : "/calendar#ready"}
-                transitionTypes={FORWARD}
-                className="font-semibold text-[var(--ink)] underline underline-offset-2"
-              >
-                {readyPosts.waiting === 1 ? "A planned post is ready for you" : `${readyPosts.waiting} planned posts are ready for you`}
-              </Link>
-              .
-            </p>
-          )}
-          {replies && replies.waiting > 0 && (
-            <p className="-mt-2 mb-[18px] fs-14.5">
-              <Link href="/replies" transitionTypes={FORWARD} className="font-semibold text-[var(--ink)] underline underline-offset-2">
-                {replies.leads > 0
-                  ? `${replies.leads === 1 ? "1 person is" : `${replies.leads} people are`} asking to book or buy`
-                  : `${replies.waiting === 1 ? "1 reply is" : `${replies.waiting} replies are`} ready to send`}
-              </Link>
-              {replies.leads > 0 && replies.waiting > replies.leads ? `, and ${replies.waiting - replies.leads} more to answer.` : "."}
-            </p>
-          )}
           <div className="flex flex-wrap gap-2">
             {first ? (
               <>
@@ -223,6 +202,8 @@ export function HomeSummary() {
         )}
       </section>
 
+      {/* The daily run-through: what needs you today, one tap each (lib/runThrough.ts). */}
+      <DailyRunThrough projects={projects} plannedWaiting={readyPosts} replies={replies} />
       {/* Exports he handled start to finish: approve all, or look first (lib/exportReady.ts). */}
       <ReadyForYes projects={projects} onChanged={loadProjects} />
       <ShootQueue projects={projects} />
