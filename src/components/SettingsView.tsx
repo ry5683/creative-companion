@@ -44,6 +44,7 @@ import { field, Group, hint, Row, smallBtn, well } from "./SettingsParts";
 import { SideSections } from "./SideSections";
 import { Seg } from "./ui";
 import { EditIcon } from "./icons";
+import { squareSaved } from "@/lib/yourSquare";
 
 /** Everything Settings changes: shown straight away, kept only on Save. */
 interface Snap {
@@ -250,6 +251,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
     if (changed) {
       setJustSaved(true);
       setTimeout(() => setJustSaved(false), 2600);
+      squareSaved();
       companionReact("joy");
       companionSay("Saved. I'll remember that.", 2000);
     }
@@ -906,7 +908,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
         data-companion-avoid=""
         className={`z-[3] mx-auto mt-6 flex w-fit max-w-[calc(100%-24px)] flex-wrap items-center justify-end gap-2 rounded-[18px] py-2 pl-4 pr-2 ${
           dirty || leaving
-            ? "sticky bottom-[calc(var(--cc-dock-h)+20px)] border border-[var(--line)] bg-[color-mix(in_srgb,var(--surface-color)_92%,transparent)] shadow-[var(--shadow-float)] backdrop-blur-md"
+            ? "cc-float-save sticky bottom-[calc(var(--cc-dock-h)+20px)] border border-[var(--line)] bg-[color-mix(in_srgb,var(--surface-color)_92%,transparent)] shadow-[var(--shadow-float)] backdrop-blur-md"
             : ""
         }`}
       >

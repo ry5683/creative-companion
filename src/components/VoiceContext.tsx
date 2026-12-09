@@ -150,6 +150,11 @@ function SharedVoiceBar({ store }: { store: Store }) {
   const noBar = isPublicPage(path);
   const dockRef = useDockHeight(!noBar);
   const typingOnPage = useTypingOnPage();
+  // Also on <html>, so floating bars outside the dock (Settings' save bar) step aside too.
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-page-typing", typingOnPage);
+    return () => document.documentElement.removeAttribute("data-page-typing");
+  }, [typingOnPage]);
   // Keeps the bar on the glass if iOS leaves the visible area panned away (lib/screenBottom).
   useEffect(() => (noBar ? undefined : watchScreenBottom()), [noBar]);
   if (noBar) return null;

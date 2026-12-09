@@ -15,6 +15,7 @@ import { isStopListening, setHandsFree, useHandsFree } from "@/lib/handsFree";
 import { PauseDetector } from "@/lib/voiceActivity";
 import { Button } from "./ui";
 import { usePresence } from "./usePresence";
+import { YourSquareLight, YourSquareWords } from "./YourSquareStatus";
 
 /** Fired after an OS file picker closes so hands-free voice resumes right away. */
 export const RESUME_VOICE_EVENT = "cc-voice-resume";
@@ -871,7 +872,10 @@ export function VoiceBar({
             </>
           )}
           <BarCompanion className="cc-voice-mark-size" hold={listening ? "listen" : busy ? "think" : null} />
+          {/* Your square as a status light: waiting for you, photos coming in, saved, offline. */}
+          <YourSquareLight />
         </button>
+        <YourSquareWords />
         {talking && (
           <p className="cc-talk-side cc-talk-hint" aria-hidden>
             {listening ? "Tap to stop" : ""}

@@ -1,0 +1,183 @@
+/**
+ * Your square's moments around a text box (see components/FieldMic.tsx).
+ *
+ * - leaveBar: tap a box and your square pops out of the voice bar like a
+ *   bubble (a few dots burst where it sat) and the bar's copy hides.
+ * - splash: it pops in right where your finger landed, then its color washes
+ *   out from there to the box's edges. The box's own border (the CSS for
+ *   [data-cc-box]) takes the color over as the wash fades, so there is only
+ *   ever one border.
+ * - drain: leaving, the border shrinks into the mic at the box's end and the
+ *   mic pops.
+ * - backToBar: your square pops back into the bar.
+ *
+ * Everything here is drawn on short-lived fixed layers that never take a tap
+ * and are gone within a second. With Less motion nothing is drawn: the
+ * border just takes your color, and your square simply leaves and returns.
+ */
+
+import { AWAY_ATTR } from "./visit";
+
+/** The pop in or out, and the wash from the fingertip to the edges, in ms. */
+const POP_MS = 200;
+const WASH_MS = 620;
+const DRAIN_MS = 380;
+/** The square that pops in where you tapped, in px. */
+const DROP = 26;
+
+const pop = "cubic-bezier(0.3, 1.4, 0.5, 1)";
+const settle = "cubic-bezier(0.25, 0.7, 0.3, 1)";
+
+type Point = { x: number; y: number };
+
+/** A fixed layer that covers `box` (same corners) and follows it until it's removed. */
+function coverBox(box: Element, className: string, ms: number): HTMLDivElement {
+  const layer = document.createElement("div");
+  layer.className = className;
+  layer.setAttribute("aria-hidden", "true");
+  layer.style.borderRadius = getComputedStyle(box).borderRadius;
+  const place = () => {
+    const r = box.getBoundingClientRect();
+    layer.style.transform = `translate(${r.left}px, ${r.top}px)`;
+    layer.style.width = `${r.width}px`;
+    layer.style.height = `${r.height}px`;
+  };
+  place();
+  document.body.appendChild(layer);
+  let frame = requestAnimationFrame(function follow() {
+    place();
+    frame = requestAnimationFrame(follow);
+  });
+  setTimeout(() => {
+    cancelAnimationFrame(frame);
+    layer.remove();
+  }, ms);
+  return layer;
+}
+
+/** A small square in your color at a point on screen, for a pop. */
+function dropAt(at: Point, size: number, className = "cc-box-drop"): HTMLDivElement {
+  const drop = document.createElement("div");
+  drop.className = className;
+  drop.setAttribute("aria-hidden", "true");
+  drop.style.width = drop.style.height = `${size}px`;
+  drop.style.transform = `translate(${at.x - size / 2}px, ${at.y - size / 2}px)`;
+  document.body.appendChild(drop);
+  return drop;
+}
+
+/** A bubble popping: a few dots of your color fly out from `at` and fade. */
+function burst(at: Point): void {
+  for (let i = 0; i < 7; i++) {
+    const dot = dropAt(at, 6, "cc-box-dot");
+    const angle = (i / 7) * Math.PI * 2 + 0.3;
+    const reach = 20 + (i % 3) * 4;
+    const from = dot.style.transform;
+    dot
+      .animate(
+        [
+          { transform: `${from} scale(1)`, opacity: 1 },
+          { transform: `${from} translate(${Math.cos(angle) * reach}px, ${Math.sin(angle) * reach}px) scale(0.3)`, opacity: 0 },
+        ],
+        { duration: 380, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)", fill: "forwards" },
+      )
+      .finished.then(() => dot.remove(), () => dot.remove());
+  }
+}
+
+/** Where your square sits in the bar, if the bar is on screen. */
+function barSquare(): { el: Element; at: Point } | null {
+  const el = document.querySelector(".cc-voice-mark .cc-voice-mark-size");
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  if (r.width < 1 || r.bottom < 0 || r.top > window.innerHeight) return null;
+  return { el, at: { x: r.left + r.width / 2, y: r.top + r.height / 2 } };
+}
+
+/** Your square pops out of the bar. */
+export function leaveBar(calm: boolean): void {
+  if (document.documentElement.hasAttribute(AWAY_ATTR)) return;
+  const home = barSquare();
+  if (home && !calm) burst(home.at);
+  document.documentElement.setAttribute(AWAY_ATTR, "");
+}
+
+/** Your square pops back into the bar. */
+export function backToBar(calm: boolean): void {
+  document.documentElement.removeAttribute(AWAY_ATTR);
+  const home = barSquare();
+  if (!home || calm) return;
+  home.el.animate(
+    [
+      { transform: "scale(0)", opacity: 0 },
+      { transform: "scale(1.15)", opacity: 1, offset: 0.6 },
+      { transform: "scale(1)", opacity: 1 },
+    ],
+    { duration: 280, easing: pop },
+  );
+}
+
+/** Your square pops in at `at` (a point on screen) and washes into `box`. */
+export function splash(box: Element, at: Point): void {
+  const r = box.getBoundingClientRect();
+  const size = Math.max(14, Math.min(DROP, r.height - 10));
+  const drop = dropAt(at, size);
+  const from = drop.style.transform;
+  drop
+    .animate(
+      [
+        // Pops in (the first 200 ms), then melts into the wash.
+        { transform: `${from} scale(0)`, opacity: 0 },
+        { transform: `${from} scale(1.15)`, opacity: 1, offset: 0.22 },
+        { transform: `${from} scale(1)`, opacity: 1, offset: 0.4 },
+        { transform: `${from} scale(1.7)`, opacity: 0, borderRadius: "50%" },
+      ],
+      { duration: POP_MS + 300, easing: settle, fill: "forwards" },
+    )
+    .finished.then(() => drop.remove(), () => drop.remove());
+
+  const wash = coverBox(box, "cc-box-wash", POP_MS + WASH_MS);
+  const c = `${Math.round(at.x - r.left)}px ${Math.round(at.y - r.top)}px`;
+  wash.animate(
+    [
+      { clipPath: `circle(0px at ${c})`, opacity: 1 },
+      { clipPath: `circle(0px at ${c})`, opacity: 1, offset: 0.2 },
+      { clipPath: `circle(110% at ${c})`, opacity: 1, offset: 0.7 },
+      { clipPath: `circle(110% at ${c})`, opacity: 0 },
+    ],
+    { duration: POP_MS + WASH_MS, easing: settle, fill: "forwards" },
+  );
+}
+
+/** Leaving: the border drains into the mic (`mic`, its box on screen), and the mic pops. */
+export function drain(box: Element, mic: DOMRect | null): void {
+  const r = box.getBoundingClientRect();
+  if (r.width < 1) return;
+  const end = mic && mic.width > 0 ? { x: mic.left + mic.width / 2, y: mic.top + mic.height / 2 } : { x: r.right - 22, y: r.top + r.height / 2 };
+  const ring = coverBox(box, "cc-box-ring", DRAIN_MS);
+  const c = `${Math.round(end.x - r.left)}px ${Math.round(end.y - r.top)}px`;
+  ring.animate([{ clipPath: `circle(130% at ${c})` }, { clipPath: `circle(14px at ${c})` }], {
+    duration: DRAIN_MS,
+    easing: "cubic-bezier(0.5, 0, 0.6, 1)",
+    fill: "forwards",
+  });
+  if (!mic || mic.width < 1) return;
+  setTimeout(() => {
+    const ghost = dropAt(end, mic.width, "cc-box-mic-ghost");
+    const from = ghost.style.transform;
+    ghost
+      .animate(
+        [
+          { transform: `${from} scale(1)`, opacity: 1 },
+          { transform: `${from} scale(1.2)`, opacity: 1, offset: 0.45 },
+          { transform: `${from} scale(0)`, opacity: 0 },
+        ],
+        { duration: POP_MS, easing: "ease-in", fill: "forwards" },
+      )
+      .finished.then(() => ghost.remove(), () => ghost.remove());
+    burst(end);
+  }, DRAIN_MS - 60);
+}
+
+/** How long a drain takes before your square can pop back into the bar, in ms. */
+export const DRAIN_TOTAL_MS = DRAIN_MS + POP_MS - 60;
