@@ -11,8 +11,11 @@
  *   mic pops.
  * - backToBar: your square pops back into the bar.
  *
- * Everything here is drawn on short-lived fixed layers that never take a tap
- * and are gone within a second. With Less motion nothing is drawn: the
+ * Everything here is drawn on short-lived layers that never take a tap and
+ * are gone within a second. They sit in the page and are placed relative to
+ * it (inside), never with screen-fixed coordinates: on iPhone those shift
+ * while the keyboard pans the page, which once left the mic floating over
+ * the tabs above its box. With Less motion nothing is drawn: the
  * border just takes your color, and your square simply leaves and returns.
  */
 
@@ -30,7 +33,21 @@ const settle = "cubic-bezier(0.25, 0.7, 0.3, 1)";
 
 type Point = { x: number; y: number };
 
-/** A fixed layer that covers `box` (same corners) and follows it until it's removed. */
+/**
+ * Where these layers (and the box's mic) live: the page itself. On phones the
+ * page scrolls inside <body>, so they scroll with the box on their own.
+ */
+export function pageLayer(): HTMLElement {
+  return document.body;
+}
+
+/** A point on screen, as a spot inside `host` for something absolutely positioned there. */
+export function inside(host: HTMLElement, at: Point): Point {
+  const r = host.getBoundingClientRect();
+  return { x: at.x - r.left - host.clientLeft + host.scrollLeft, y: at.y - r.top - host.clientTop + host.scrollTop };
+}
+
+/** A layer that covers `box` (same corners) and follows it until it's removed. */
 function coverBox(box: Element, className: string, ms: number): HTMLDivElement {
   const layer = document.createElement("div");
   layer.className = className;
@@ -38,12 +55,13 @@ function coverBox(box: Element, className: string, ms: number): HTMLDivElement {
   layer.style.borderRadius = getComputedStyle(box).borderRadius;
   const place = () => {
     const r = box.getBoundingClientRect();
-    layer.style.transform = `translate(${r.left}px, ${r.top}px)`;
+    const at = inside(pageLayer(), { x: r.left, y: r.top });
+    layer.style.transform = `translate(${at.x}px, ${at.y}px)`;
     layer.style.width = `${r.width}px`;
     layer.style.height = `${r.height}px`;
   };
+  pageLayer().appendChild(layer);
   place();
-  document.body.appendChild(layer);
   let frame = requestAnimationFrame(function follow() {
     place();
     frame = requestAnimationFrame(follow);
@@ -55,14 +73,15 @@ function coverBox(box: Element, className: string, ms: number): HTMLDivElement {
   return layer;
 }
 
-/** A small square in your color at a point on screen, for a pop. */
+/** A small square in your color centered on `at` (a point on screen), for a pop. */
 function dropAt(at: Point, size: number, className = "cc-box-drop"): HTMLDivElement {
   const drop = document.createElement("div");
   drop.className = className;
   drop.setAttribute("aria-hidden", "true");
   drop.style.width = drop.style.height = `${size}px`;
-  drop.style.transform = `translate(${at.x - size / 2}px, ${at.y - size / 2}px)`;
-  document.body.appendChild(drop);
+  pageLayer().appendChild(drop);
+  const p = inside(pageLayer(), at);
+  drop.style.transform = `translate(${p.x - size / 2}px, ${p.y - size / 2}px)`;
   return drop;
 }
 
