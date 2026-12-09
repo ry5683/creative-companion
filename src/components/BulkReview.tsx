@@ -77,8 +77,7 @@ export function BulkReview() {
               />
               <span className="grid min-w-0 gap-1.5">
                 <span className="fs-13 font-semibold">
-                  {change.shootName} · {POST_NAME[change.kind]} {FIELD_NAME[change.field]}
-                  {change.index !== undefined ? ` ${change.index + 1}` : ""}
+                  {change.shootName} · {[POST_NAME[change.kind], FIELD_NAME[change.field], change.index !== undefined ? String(change.index + 1) : ""].filter(Boolean).join(" ")}
                 </span>
                 <span className="fs-13 whitespace-pre-wrap text-[var(--ink-muted)] line-through decoration-1">{clip(change.before, firstDifference(change.before, change.after))}</span>
                 <span className="fs-14.5 whitespace-pre-wrap">{clip(change.after, firstDifference(change.before, change.after))}</span>

@@ -122,5 +122,5 @@ export const FIELD_NAME: Record<BulkField, string> = {
   caption: "caption",
   hook: "hook",
   title: "title",
-  body: "blog post",
+  body: "",
 };
