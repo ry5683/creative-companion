@@ -158,7 +158,10 @@ describe("the guided tour's script", () => {
     const done = TOUR.at(-1)!.spots[0];
     for (const legend of [done.legend, done.phoneLegend]) {
       const labels = (legend ?? []).map((item) => item.label);
-      expect(labels).toEqual(expect.arrayContaining(["Home", "Approved", "Settings", "Teach me", "Feedback"]));
+      // The three places, plus Feedback; the legend names where Approved, Teach me and Settings live inside them.
+      expect(labels).toEqual(expect.arrayContaining(["Home", "Shoots", "You", "Feedback"]));
+      const said = (legend ?? []).map((item) => item.means).join(" ");
+      for (const inside of ["Approved", "Teach me", "Settings"]) expect(said).toContain(inside);
     }
   });
 

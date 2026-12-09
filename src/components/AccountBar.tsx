@@ -5,34 +5,30 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { useHosted } from "@/lib/useHosted";
 import type { ProjectSummary } from "@/lib/types";
-import { AccountIcon, AdminIcon, CalendarIcon, CheckIcon, FeedbackIcon, HelpIcon, LearnIcon, PlanIcon, RepliesIcon, ResultsIcon, SettingsIcon, SignOutIcon, TimelineIcon, TourIcon } from "./icons";
-import { openBoard } from "@/lib/companion/jobs";
+import { FeedbackIcon } from "./icons";
 import { HomeMark, MainNav, SHOOTS_CHANGED } from "./NavTabs";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { useFeature } from "@/lib/useFeatures";
 import { OnPage } from "./OnPage";
 import { HelpDialog } from "./HelpDialog";
-import { Walkthrough, WALKTHROUGH_EVENT } from "./Walkthrough";
+import { Walkthrough } from "./Walkthrough";
 import { TOUR_FEEDBACK_EVENT, TOUR_MENU_EVENT } from "@/lib/companion/tour";
-import { Menu, type MenuItem } from "./brand";
+import { Menu } from "./brand";
 import { IdleSignOut } from "./IdleSignOut";
 import { FORWARD } from "./PageMotion";
 import { Welcome } from "./companion/Welcome";
-import { useProfile } from "@/lib/companion/store";
-import { planHint, usePlan } from "@/lib/planClient";
 import { isPublicPage } from "@/lib/publicPages";
-import { PLATFORM_NAMES } from "@/lib/social/accounts";
-import { DIRECT_POSTING } from "@/lib/social/directPosting";
-import { SHOW_ANALYTICS } from "@/lib/showAnalytics";
-import { useConnections, type ConnectionState } from "@/lib/social/useConnections";
+import { useConnections } from "@/lib/social/useConnections";
+import { StatusDot } from "./ConnectionDot";
+import { OPEN_FEEDBACK_EVENT, OPEN_HELP_EVENT, useYouItems, YourFace } from "./YouView";
 
 /**
- * The top bar on every page: the mark (it goes home), Home and Approved as
+ * The top bar on every page: the mark (it goes home), Home and Shoots as
  * icons (computers only: on phones they're in the bottom bar), Feedback,
- * and the account menu. Also starts the welcome when the app opens. Each
- * place in the app is reached from one spot only: Settings, Teach me, Help
- * and the tour from the account menu, and New shoot from Home. Feedback is
- * the one exception: also in the account menu and Help, so someone lost finds it.
+ * and your photo, which opens You (computers only: phones have the You tab
+ * in the bottom bar, components/YouView.tsx). Also starts the welcome when
+ * the app opens. Each place in the app is reached from one spot only.
+ * Feedback is the one exception: also in You and Help, so someone lost finds it.
  */
 
 export { SHOOTS_CHANGED } from "./NavTabs";
@@ -65,6 +61,16 @@ export function AccountBar() {
   const feedbackOn = useFeature("feedback");
   const [help, setHelp] = useState(false);
   const closeHelp = useCallback(() => setHelp(false), []);
+  // The You page (phones) opens the same Help and Feedback as the menu does.
+  useEffect(() => {
+    const onHelp = () => setHelp(true);
+    addEventListener(OPEN_HELP_EVENT, onHelp);
+    addEventListener(OPEN_FEEDBACK_EVENT, openFeedback);
+    return () => {
+      removeEventListener(OPEN_HELP_EVENT, onHelp);
+      removeEventListener(OPEN_FEEDBACK_EVENT, openFeedback);
+    };
+  }, [openFeedback]);
   /** The tour's last stop holds the account menu open to show what's in it. */
   const [tourMenu, setTourMenu] = useState(false);
   useEffect(() => {
@@ -173,7 +179,8 @@ export function AccountBar() {
           </OnPage>
           {email && <FeedbackButton onClick={openFeedback} />}
           {known && (email || !hosted) && (
-            <span data-guide="account" className="contents">
+            // Phones reach all of this from the You tab instead, so the top bar stays clear.
+            <span data-guide="account" className="contents max-[760px]:hidden">
               <AccountMenu
                 email={email}
                 founder={founder}
@@ -193,13 +200,6 @@ export function AccountBar() {
   );
 }
 
-const DOT: Record<NonNullable<ConnectionState>, string> = {
-  ok: "bg-[var(--signal-ok)]",
-  attention: "bg-red-600",
-  none: "bg-red-600",
-};
-
-/** A small status dot, ringed in the page color so it stands clear of the photo behind it. */
 /** Feedback in the top bar, once notes can reach the founder (lib/readiness.ts: email, or the admin board's inbox). */
 function FeedbackButton({ onClick }: { onClick: () => void }) {
   const on = useFeature("feedback");
@@ -210,10 +210,6 @@ function FeedbackButton({ onClick }: { onClick: () => void }) {
       <span>Feedback</span>
     </button>
   );
-}
-
-function StatusDot({ state, className = "" }: { state: NonNullable<ConnectionState>; className?: string }) {
-  return <i aria-hidden className={`block h-2.5 w-2.5 rounded-full ring-2 ring-[var(--ground)] ${DOT[state]} ${className}`} />;
 }
 
 /**
@@ -243,25 +239,9 @@ function AccountMenu({
   onFeedback?: () => void;
   onSignOut: () => void;
 }) {
-  const profile = useProfile();
-  const { accounts, state, summary } = useConnections();
-  // Plans exist only online, for someone signed in.
-  const plan = usePlan(Boolean(email));
-  const planningOn = useFeature("planReminders");
-  const face = profile.photo ? (
-    // eslint-disable-next-line @next/next/no-img-element -- a small data URL from this browser
-    <img src={profile.photo} alt="" className="h-[34px] w-[34px] rounded-[10px] object-cover" />
-  ) : profile.name || email ? (
-    <span className="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-[var(--you)] font-display fs-15 font-bold text-[var(--on-you)]">
-      {(profile.name || email || "").slice(0, 1).toUpperCase()}
-    </span>
-  ) : (
-    <span className="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-[var(--you)] text-[var(--on-you)]">
-      <AccountIcon className="h-[18px] w-[18px]" />
-    </span>
-  );
+  const { state, summary } = useConnections();
+  const face = <YourFace email={email} />;
   const router = useRouter();
-  const linked = (accounts ?? []).filter((a) => a.connected);
   // To Settings, Connected accounts, opened. Already on Settings, the list just opens (a link wouldn't tell it).
   const toAccounts = () => {
     if (window.location.pathname === "/settings") {
@@ -269,18 +249,7 @@ function AccountMenu({
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     } else router.push("/settings#accounts", { transitionTypes: FORWARD });
   };
-  const connections: MenuItem[] =
-    state === "none"
-      ? [{ label: "Connect your accounts", icon: <StatusDot state="none" className="mx-[3px]" />, onSelect: toAccounts, separated: true }]
-      : state
-        ? linked.map((a, i) => ({
-            label: PLATFORM_NAMES[a.platform],
-            hint: a.status === "reconnect" ? "Reconnect" : "Connected",
-            icon: <StatusDot state={a.status === "reconnect" ? "attention" : "ok"} className="mx-[3px]" />,
-            onSelect: toAccounts,
-            separated: i === 0,
-          }))
-        : [];
+  const items = useYouItems({ email, founder, onHelp, onFeedback, onSignOut, onAccounts: toAccounts });
   return (
     <Menu
       label={`Your account${email ? ` (${email})` : ""}${anyConnected ? `, ${connectedLabel}` : ""}${summary ? `. ${summary}` : ""}`}
@@ -328,31 +297,7 @@ function AccountMenu({
           </div>
         </div>
       }
-      items={[
-        ...connections,
-        { label: "Settings", icon: <SettingsIcon />, href: "/settings", separated: true },
-        ...(email ? [{ label: "Plan", icon: <PlanIcon />, href: "/plan", ...(plan ? { hint: planHint(plan) } : {}) }] : []),
-        { label: "Teach me", icon: <LearnIcon />, href: "/learning" },
-        // Waits until planning posts works end to end (lib/readiness.ts).
-        ...(planningOn ? [{ label: "Calendar", icon: <CalendarIcon />, href: "/calendar" }] : []),
-        // His jobs board: what he's doing and what he did today, with Undo.
-        { label: "What I did", icon: <CheckIcon />, onSelect: openBoard },
-        // Replies and Results read the connected accounts, so they wait for direct posting.
-        ...(DIRECT_POSTING
-          ? [
-              { label: "Replies", icon: <RepliesIcon />, href: "/replies" },
-              ...(SHOW_ANALYTICS ? [{ label: "Results", icon: <ResultsIcon />, href: "/results" }] : []),
-            ]
-          : []),
-        // Analytics are hidden for now (lib/showAnalytics.ts).
-        ...(SHOW_ANALYTICS ? [{ label: "Monthly report", icon: <TimelineIcon />, href: "/report" }] : []),
-        // Only for the person running Creative Companion (lib/admin).
-        ...(founder ? [{ label: "Admin", icon: <AdminIcon />, href: "/admin", separated: true }] : []),
-        { label: "Take the tour", icon: <TourIcon />, accent: true, separated: true, onSelect: () => dispatchEvent(new Event(WALKTHROUGH_EVENT)) },
-        { label: "Help", icon: <HelpIcon />, onSelect: onHelp },
-        ...(onFeedback ? [{ label: "Feedback", icon: <FeedbackIcon />, onSelect: onFeedback }] : []),
-        ...(email ? [{ label: "Sign out", icon: <SignOutIcon />, separated: true, onSelect: onSignOut }] : []),
-      ]}
+      items={items}
     />
   );
 }

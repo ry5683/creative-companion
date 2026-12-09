@@ -177,7 +177,7 @@ export function HomeSummary() {
                   <PlusIcon />
                   New shoot
                 </Link>
-                <Link href="/approved" transitionTypes={FORWARD} className={buttonClass("secondary", "lg")}>
+                <Link href="/shoots#approved" transitionTypes={FORWARD} className={buttonClass("secondary", "lg")}>
                   See what you approved
                 </Link>
               </>
@@ -216,7 +216,7 @@ export function HomeSummary() {
           <h2 id="home-week">This week</h2>
           {/* Each number opens its own place: what you approved, the shoots waiting (or the one waiting), every shoot. */}
           <div className="cc-stats">
-            <Link href="/approved" transitionTypes={FORWARD} className="cc-stat-link">
+            <Link href="/shoots#approved" transitionTypes={FORWARD} className="cc-stat-link">
               <b>{approved === null ? "–" : thisWeek}</b>
               <span>{thisWeek === 1 ? "post approved" : "posts approved"}</span>
             </Link>
@@ -254,7 +254,7 @@ export function HomeSummary() {
         <section className="cc-card" aria-labelledby="home-approved">
           <h2 id="home-approved">
             Recently approved
-            <Link href="/approved" transitionTypes={FORWARD}>
+            <Link href="/shoots#approved" transitionTypes={FORWARD}>
               All
             </Link>
           </h2>

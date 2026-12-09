@@ -278,7 +278,7 @@ export function WeekPlanner({ project, actions }: { project: Project; actions: W
         <div className="grid gap-2 rounded-[14px] border border-[var(--line)] p-3">
           <p className="m-0 flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
             <CalendarIcon /> {scheduled ? "On your calendar" : "When each post's time comes"}
-            <Link href="/calendar" className="ml-auto fs-13 font-medium text-[var(--ink-muted)] underline-offset-2 hover:underline">
+            <Link href="/shoots#planned" className="ml-auto fs-13 font-medium text-[var(--ink-muted)] underline-offset-2 hover:underline">
               Calendar
             </Link>
           </p>
@@ -329,7 +329,7 @@ export function WeekPlanner({ project, actions }: { project: Project; actions: W
           {sent && (
             <p role="status" className="m-0 fs-13 text-emerald-800">
               {sent}{" "}
-              <Link href="/calendar" className="underline">
+              <Link href="/shoots#planned" className="underline">
                 See the calendar
               </Link>
             </p>
@@ -437,7 +437,7 @@ function WeekPostRow({
         </Button>
         {placed ? (
           placed.status === "waiting" ? (
-            <Link href={`/calendar?ready=${placed.id}#ready`} className="fs-13 font-semibold text-[var(--ink)] underline underline-offset-2">
+            <Link href={`/shoots?ready=${placed.id}#ready`} className="fs-13 font-semibold text-[var(--ink)] underline underline-offset-2">
               {placeWords(placed)}
             </Link>
           ) : placed.status === "published" && placed.url ? (

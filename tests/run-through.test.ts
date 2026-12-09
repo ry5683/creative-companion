@@ -34,7 +34,7 @@ describe("The daily run-through", () => {
     expect(lines.map((l) => [l.id, l.text, l.action.href])).toEqual([
       ["leads", "Someone is asking to book or buy.", "/replies"],
       ["ready", "Smith wedding is ready for your yes.", "#ready-title"],
-      ["planned", "A planned post is ready to go out.", "/calendar?ready=p1#ready"],
+      ["planned", "A planned post is ready to go out.", "/shoots?ready=p1#ready"],
       ["review", "Lee engagement waits for your review.", "/projects/lee-engagement"],
       ["replies", "3 replies are written and waiting.", "/replies"],
       ["writing", "I'm writing Park family's posts now.", "/projects/park-family"],

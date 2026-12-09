@@ -108,10 +108,13 @@ export function useVoicePage(page: VoicePage): void {
 
 /** Pages anyone can go to by voice: "go to privacy", "open teach me". */
 const PAGES: [RegExp, string][] = [
-  [/^(?:my )?shoots|home|start$/, "/"],
+  [/^home|start$/, "/"],
+  [/^(?:my |all (?:my )?)?shoots$/, "/shoots#all"],
+  [/^(?:to )?review$/, "/shoots#review"],
+  [/^(?:my )?account|you$/, "/you"],
   [/^new shoot|create(?: a)? shoot|upload(?: photos| videos)?$/, "/new"],
-  [/^approved(?: posts)?$/, "/approved"],
-  [/^calendar|schedule$/, "/calendar"],
+  [/^approved(?: posts)?$/, "/shoots#approved"],
+  [/^calendar|schedule|planned$/, "/shoots#planned"],
   ...(DIRECT_POSTING ? ([[/^replies|inbox|messages$/, "/replies"]] as [RegExp, string][]) : []),
   ...(SHOW_ANALYTICS ? ([[/^(?:monthly )?report|analytics$/, "/report"]] as [RegExp, string][]) : []),
   [/^settings|preferences|accounts$/, "/settings"],

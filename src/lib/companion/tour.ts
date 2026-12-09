@@ -16,7 +16,7 @@ import { DIRECT_POSTING } from "../social/directPosting";
  * Where a stop happens. "shoot" is the sample shoot the tour makes on New
  * shoot; "here" stays on whatever page the last stop was on.
  */
-export type TourPage = "/" | "/new" | "shoot" | "/approved" | "/learning" | "/calendar" | "/replies" | "/results" | "/report" | "/plan" | "/settings" | "here";
+export type TourPage = "/" | "/new" | "shoot" | "/shoots" | "/you" | "/approved" | "/learning" | "/calendar" | "/replies" | "/results" | "/report" | "/plan" | "/settings" | "here";
 
 /** One thing he can point at on a stop, with what he says about it. */
 export type TourSpot = {
@@ -70,28 +70,43 @@ export type TourStop = {
 const guide = (name: string) => `[data-guide="${name}"]`;
 
 /**
- * The account menu, in one stop: he names what's in the menu while each
- * line lights up in turn (act "menu"), rather than a stop per line. The
- * Lightroom and Resolve dots get their own stop only while one of those
- * apps is linked (the dots carry data-guide="menu-sessions" only then).
+ * You, in one stop. On a computer it's the menu under your photo: he names
+ * what's in the menu while each line lights up in turn (act "menu"),
+ * rather than a stop per line. The Lightroom and Resolve dots get their own
+ * stop only while one of those apps is linked (the dots carry
+ * data-guide="menu-sessions" only then). On a phone it's the You tab's page.
  */
 const MENU_STOPS: TourStop[] = [
   {
+    id: "you",
+    page: "/you",
+    only: "phone",
+    spots: [
+      {
+        at: guide("you-list"),
+        title: "Everything about you",
+        text: "“You”, the last tab in your bottom bar, holds the rest: “Teach me”, “Settings”, “What I did”, “Plan”, “Help” and “Feedback”, plus “Take the tour” to see this tour again.",
+      },
+    ],
+  },
+  {
     id: "menu",
     page: "here",
+    only: "computer",
     menu: true,
     act: "menu",
     spots: [
       {
         at: `${guide("account")} [role=menu]`,
-        title: "Everything else is in here",
-        text: "Your account menu holds the rest: “Settings”, “Plan”, “Teach me”, “Calendar”, “What I did”, “Help” and “Feedback”, plus “Take the tour” to see this tour again. Tap your account button at the top right of any page to open the menu.",
+        title: "Everything about you",
+        text: "Your photo at the top right opens “You”: “Teach me”, “Settings”, “What I did”, “Plan”, “Help” and “Feedback”, plus “Take the tour” to see this tour again. Click your photo on any page to open “You”.",
       },
     ],
   },
   {
     id: "menu-sessions",
     page: "here",
+    only: "computer",
     menu: true,
     spots: [
       {
@@ -105,19 +120,17 @@ const MENU_STOPS: TourStop[] = [
   },
 ];
 
-/** Where things are, for the last stop: a phone keeps Home, Approved and Settings in the bottom bar. */
+/** Where things are, for the last stop: three places, the same on a phone and a computer. */
 const PLACES_PHONE: NonNullable<TourSpot["legend"]> = [
   { label: "Home", means: "Bottom bar, or tap the logo." },
-  { label: "Approved", means: "Bottom bar." },
-  { label: "Settings", means: "Bottom bar." },
-  { label: "Teach me", means: "Account menu, with “Calendar” and “Help”." },
+  { label: "Shoots", means: "Bottom bar. Approved posts are in here too." },
+  { label: "You", means: "Bottom bar: “Teach me”, “Settings” and “Help”." },
   { label: "Feedback", means: "Top right. Tell us when you're stuck.", primary: true },
 ];
 const PLACES_COMPUTER: NonNullable<TourSpot["legend"]> = [
   { label: "Home", means: "Top left, or click the logo." },
-  { label: "Approved", means: "Top left, next to “Home”." },
-  { label: "Settings", means: "Account menu." },
-  { label: "Teach me", means: "Account menu, with “Calendar” and “Help”." },
+  { label: "Shoots", means: "Top left. Approved posts are in here too." },
+  { label: "You", means: "Your photo, top right: “Teach me”, “Settings” and “Help”." },
   { label: "Feedback", means: "Top right. Tell us when you're stuck.", primary: true },
 ];
 
@@ -174,7 +187,7 @@ export const TOUR: TourStop[] = [
       {
         at: guide("nav-home"),
         title: "Your two main places",
-        text: "“Home” shows the shoots waiting for your review, and the number beside “Home” says how many. “Approved” holds every post you've said yes to. These two buttons are always on screen.",
+        text: "“Home” shows the shoots waiting for your review, and the number beside “Home” says how many. “Shoots” holds every shoot you've made, and every post you've said yes to. These two buttons are always on screen.",
       },
     ],
   },
@@ -186,7 +199,7 @@ export const TOUR: TourStop[] = [
       {
         at: guide("phone-bar"),
         title: "Your bar at the bottom",
-        text: "This bar stays at the bottom of every screen. “Home” shows the shoots waiting for your review, and “Approved” holds every post you've said yes to. The square in the middle is yours: tap your square and just talk to me. “Settings” is where you make the app work your way. Tapping the logo at the top left takes you “Home” too.",
+        text: "This bar stays at the bottom of every screen. “Home” shows the shoots waiting for your review. “Shoots” holds every shoot you've made, and every post you've said yes to. The square in the middle is yours: tap your square and just talk to me. “You” holds “Teach me”, “Settings” and “Help”. Tapping the logo at the top left takes you “Home” too.",
       },
     ],
   },
@@ -359,12 +372,12 @@ export const TOUR: TourStop[] = [
   },
   {
     id: "approved",
-    page: "/approved",
+    page: "/shoots",
     spots: [
       {
         at: guide("approved"),
         title: "Everything you've approved",
-        text: "See? The sample post you just approved is already here. Every post you approve ends up on this page, so you can come back any time to read a post again or copy the words.",
+        text: "See? The sample post you just approved is already here, under “Approved” in “Shoots”. Every post you approve ends up here, so you can come back any time to read a post again or copy the words.",
       },
     ],
   },
@@ -393,18 +406,18 @@ export const TOUR: TourStop[] = [
   },
   {
     id: "calendar",
-    page: "/calendar",
+    page: "/shoots",
     spots: [
       {
-        at: "main h1",
+        at: guide("planned"),
         ...(DIRECT_POSTING
           ? {
               title: "Posts that go out on their own",
-              text: "Approve a post, pick a day and time, and I'll publish the post for you (that's part of the Studio plan). This calendar shows what's going out and when.",
+              text: "Approve a post, pick a day and time, and I'll publish the post for you (that's part of the Studio plan). “Planned”, in “Shoots”, shows what's going out and when.",
             }
           : {
               title: "Posts planned ahead",
-              text: "Want to post later? After you approve a post, pick a day and time, and I'll remind you when the time comes (that's part of the Studio plan). This calendar shows what you've planned and when.",
+              text: "Want to post later? After you approve a post, pick a day and time, and I'll remind you when the time comes (that's part of the Studio plan). “Planned”, in “Shoots”, shows what you've planned and when.",
             }),
       },
     ],
@@ -460,12 +473,12 @@ export const TOUR: TourStop[] = [
   },
   {
     id: "home-shoots",
-    page: "/",
+    page: "/shoots",
     spots: [
       {
-        at: guide("home-shoots"),
+        at: guide("new-group"),
         title: "All your shoots, your way",
-        text: "Back “Home”, our sample is now in “Your shoots”, where every shoot you make is kept. Make your own groups there, like Weddings, Portraits or one for each client, so your work stays organized.",
+        text: "Our sample is in “Shoots” now, under “All”, where every shoot you make is kept. Make your own groups, like Weddings, Portraits or one for each client, so your work stays organized.",
       },
     ],
   },
@@ -492,6 +505,8 @@ export function tourFor(device: TourDevice, hosted = true): TourStop[] {
 const PLACE_NAMES: Record<string, string> = {
   "/": "Home",
   "/new": "New shoot",
+  "/shoots": "Shoots",
+  "/you": "You",
   "/approved": "Approved",
   "/learning": "Teach me",
   "/calendar": "Calendar",

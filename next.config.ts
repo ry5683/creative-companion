@@ -17,7 +17,12 @@ const nextConfig: NextConfig = {
   async redirects() {
     // Brand voice used to be its own page; its samples and profile now live on
     // Teach me. The query (?creator=) is carried over by Next.
-    return [{ source: "/studio", destination: "/learning#samples", permanent: false }];
+    // Approved and the calendar are parts of Shoots now; old links (emails, notifications, bookmarks) still land there.
+    return [
+      { source: "/studio", destination: "/learning#samples", permanent: false },
+      { source: "/approved", destination: "/shoots#approved", permanent: false },
+      { source: "/calendar", destination: "/shoots#planned", permanent: false },
+    ];
   },
   async headers() {
     if (process.env.NODE_ENV !== "production") return [];

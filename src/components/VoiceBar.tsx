@@ -7,7 +7,8 @@ import { setCompanionExpression } from "@/lib/companion/mood";
 import { describeMicrophoneError, pickRecordingType } from "@/lib/recording";
 import { ALWAYS_ON_ENABLED, parseWakeWord } from "@/lib/wakeWord";
 import { CloseIcon, KeyboardIcon, SendIcon, UndoIcon } from "./icons";
-import { SettingsTab } from "./NavTabs";
+import { YouTab } from "./NavTabs";
+import { ConnectionDot } from "./ConnectionDot";
 import { BarCompanion } from "./companion/BarCompanion";
 import { spokenLine, stopTalking, talk } from "@/lib/talk";
 import { useTalkBack } from "@/lib/talkBack";
@@ -139,8 +140,8 @@ type Stage = "idle" | "notice" | "starting" | "recording" | "transcribing";
  * tap it again to stop. Nothing is recorded until it's tapped. The words go
  * to `onCommand`.
  *
- * Phones: the bar holds the main tabs (`left`: Home and Approved) with
- * your square raised in the middle and Type on its right.
+ * Phones: the bar holds the main tabs (`left`: Home and Shoots) with
+ * your square raised in the middle and Type and You on its right.
  * While you talk the tabs make way for "Listening…", so your square stays
  * where your finger is and nothing covers the words. Typing, or reading why
  * something didn't work, opens the bar into a text field with your square
@@ -962,8 +963,8 @@ export function VoiceBar({
           </button>
         )}
         {/*
-          The phone's right side mirrors its left: Type and Settings, each one
-          slot as wide as Home and Approved, so your square sits dead center.
+          The phone's right side mirrors its left: Type and You, each one
+          slot as wide as Home and Shoots, so your square sits dead center.
           (Always on used to sit here; it's hidden until it's ready.)
         */}
         {!open && !talking && (
@@ -972,7 +973,7 @@ export function VoiceBar({
             <span className="cc-tab-name">Type</span>
           </button>
         )}
-        {!open && !talking && <SettingsTab />}
+        {!open && !talking && <YouTab extra={<ConnectionDot className="absolute -right-1 -top-0.5" />} />}
         {open && !wide && typing && !listening && !busy && (
           <button type="button" onClick={stopTyping} aria-label="Close typing" title="Close" className="cc-bar-btn">
             <CloseIcon className="h-5 w-5" />

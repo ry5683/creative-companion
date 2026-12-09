@@ -5,17 +5,19 @@ import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import type { ProjectSummary } from "@/lib/types";
-import { ApprovedIcon, ChevronLeftIcon, CompanionMark, HomeIcon, SettingsIcon } from "./icons";
+import { AccountIcon, ChevronLeftIcon, CompanionMark, HomeIcon, PhotoStackIcon } from "./icons";
 import { BACK, FORWARD } from "./PageMotion";
 import { isPublicPage } from "@/lib/publicPages";
 
 /**
- * The app's main places, each in one spot: Home (with how many shoots are
- * waiting for your review) and Approved. On a computer they sit in the top bar as icons
- * with names (MainNav). On a phone they sit in the bottom bar, left of
- * the companion (TabsLeft, placed by the voice bar), with Type and
- * Settings on his right (SettingsTab). Calendar lives in the account menu. New shoot has one home:
- * the button on Home, where the shoots it makes show up.
+ * The app's three places, each in one spot, with the same names on a phone
+ * and a computer: Home (with how many shoots are waiting for your review),
+ * Shoots (every shoot, your approved posts and the calendar, see
+ * components/ShootsView.tsx) and You (Teach me, Settings, your plan, help).
+ * On a computer Home and Shoots sit in the top bar as icons with names
+ * (MainNav), and You is your photo's menu at the top right. On a phone
+ * Home and Shoots sit in the bottom bar left of your square (TabsLeft,
+ * placed by the voice bar), with Type and You on its right (YouTab).
  */
 
 /** Sent when a shoot's posts are approved or unapproved, so the waiting count catches up without a page change. */
@@ -23,7 +25,11 @@ export const SHOOTS_CHANGED = "cc-shoots-changed";
 
 /** Home is also where you review: a shoot page counts as being on Home. */
 const isHome = (path: string) => path === "/" || path.startsWith("/projects/");
-const isApproved = (path: string) => path === "/approved";
+/** Shoots holds Your shoots, Approved and the calendar (the old /approved and /calendar addresses lead here). */
+const isShoots = (path: string) => path === "/shoots" || path === "/approved" || path === "/calendar";
+/** Everything about you: the You page and the pages it opens. */
+const YOU_PAGES = ["/you", "/settings", "/learning", "/plan", "/replies", "/results", "/report", "/admin"];
+const isYou = (path: string) => YOU_PAGES.some((p) => path === p || path.startsWith(`${p}/`));
 
 /**
  * How many shoots have posts waiting. One request per page and change is
@@ -102,7 +108,7 @@ function Count({ n }: { n: number }) {
   );
 }
 
-/** Home and Approved in the top bar, on screens wider than a phone. */
+/** Home and Shoots in the top bar, on screens wider than a phone. */
 export function MainNav() {
   const path = usePathname();
   const waiting = useWaiting();
@@ -124,7 +130,7 @@ export function MainNav() {
   return (
     <nav aria-label="Main" className="hidden min-w-0 items-center gap-0.5 min-[761px]:flex">
       {item("/", "Home", <HomeIcon className="h-[18px] w-[18px]" />, path !== null && isHome(path), "nav-home", <Count n={waiting} />)}
-      {item("/approved", "Approved", <ApprovedIcon className="h-[18px] w-[18px]" />, path !== null && isApproved(path), "nav-approved")}
+      {item("/shoots", "Shoots", <PhotoStackIcon className="h-[18px] w-[18px]" />, path !== null && isShoots(path), "nav-shoots")}
     </nav>
   );
 }
@@ -203,21 +209,21 @@ function TabCount({ n }: { n: number }) {
   );
 }
 
-/** The phone bar's left side: Home and Approved. */
+/** The phone bar's left side: Home and Shoots. */
 export function TabsLeft() {
   const path = usePathname() ?? "";
   const waiting = useWaiting();
   return (
     <>
       <Tab href="/" label="Home" icon={<HomeIcon className="h-[22px] w-[22px]" />} here={isHome(path)} guide="nav-home" extra={<TabCount n={waiting} />} />
-      <Tab href="/approved" label="Approved" icon={<ApprovedIcon className="h-[22px] w-[22px]" />} here={isApproved(path)} guide="nav-approved" />
+      <Tab href="/shoots" label="Shoots" icon={<PhotoStackIcon className="h-[22px] w-[22px]" />} here={isShoots(path)} guide="nav-shoots" />
     </>
   );
 }
 
 
-/** The phone bar's last tab: Settings (Calendar is in the account menu). */
-export function SettingsTab() {
+/** The phone bar's last tab: You (Teach me, Settings, your plan, help: everything the computer's account menu holds). */
+export function YouTab({ extra }: { extra?: React.ReactNode }) {
   const path = usePathname() ?? "";
-  return <Tab href="/settings" label="Settings" icon={<SettingsIcon className="h-[22px] w-[22px]" />} here={path === "/settings"} guide="nav-settings" />;
+  return <Tab href="/you" label="You" icon={<AccountIcon className="h-[22px] w-[22px]" />} here={isYou(path)} guide="nav-you" extra={extra} />;
 }

@@ -55,7 +55,9 @@ function fromHash(sections: SideSection[]): number {
 }
 
 export function SideSections({ label, sections }: { label: string; sections: SideSection[] }) {
-  const [active, setActive] = useState(() => fromHash(sections));
+  // The server can't see the address's #section, so the first render is always the first section (the
+  // same on both, or hydration fails); the one in the address is chosen before the first paint, below.
+  const [active, setActive] = useState(0);
   const track = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const tabsBar = useRef<HTMLDivElement>(null);
@@ -108,7 +110,12 @@ export function SideSections({ label, sections }: { label: string; sections: Sid
 
   // Opens the section in the address on arrival, and when a link changes the address while here.
   useLayoutEffect(() => {
-    // The first section is already chosen (useState above): just put the strip there.
+    // The section in the address, chosen before anything paints, with the strip put straight there.
+    const first = fromHash(sections);
+    activeRef.current = first;
+    // Deliberate: only the browser knows the address, and this runs once, before the first paint.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (first !== 0) setActive(first);
     const el = track.current;
     if (el) el.scrollLeft = activeRef.current * el.clientWidth;
     fitHeight();
