@@ -1439,6 +1439,22 @@ function CarouselFields({
             onPlatform={onPlatform}
             look={{ aspect: FRAME_CSS[frame], focus: (id) => focusOf(draft, id) }}
             extras={{ pinTitle: draft.pin?.title, pinLink: draft.pin?.link, button: draft.local?.button, buttonLink: draft.local?.link }}
+            editCaption={{
+              // A platform with its own caption edits that one; the rest share the main caption.
+              value: (p) => draft.captions?.[p] ?? draft.postCaption,
+              onChange: (p, text) => {
+                if (draft.captions?.[p] !== undefined) {
+                  const captions = { ...draft.captions, [p]: text };
+                  change({ captions }, (c) => {
+                    c.captions = captions;
+                  });
+                } else {
+                  change({ postCaption: text }, (c) => {
+                    c.postCaption = text;
+                  });
+                }
+              },
+            }}
           />
         </div>
         <CopyCaption text={postWords(platform)} label={`Copy the ${PLATFORM_RULES[platform].name} caption`} />
@@ -1500,16 +1516,6 @@ function CarouselFields({
 
   return (
     <div className="grid gap-4">
-      <TextBox
-        label={own !== undefined ? "Main caption" : "Caption"}
-        value={draft.postCaption}
-        maxLength={4000}
-        onChange={(postCaption) =>
-          change({ postCaption }, (c) => {
-            c.postCaption = postCaption;
-          })
-        }
-      />
       {credited && (
         <Hint>
           Your vendor credits go at the end{platform === "x" || platform === "bluesky" ? ` when they fit ${PLATFORM_RULES[platform].name}` : ""}: {credited}
@@ -1532,12 +1538,11 @@ function CarouselFields({
       {own !== undefined ? (
         <div className="grid gap-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="cc-mono">Caption for {name}</span>
+            <span className="cc-mono">{name} has its own caption</span>
             <Button variant="quiet" onClick={() => setOwn(null)}>
               Use the main caption
             </Button>
           </div>
-          <TextBox label={`Caption for ${name}`} value={own} maxLength={4000} onChange={(text) => setOwn(text)} />
           {needsOwnCaption(draft, platform) && (
             <Hint>
               {[...own.trim()].length} of {PLATFORM_RULES[platform].limit} characters. {name} won&apos;t take more.
@@ -2418,33 +2423,43 @@ function DraftBody({
           <BlogFields project={project} actions={actions} part="preview" />
         )}
       </div>
-      <div className="grid min-w-0 content-start gap-4">
-        <div>
-          <span className="cc-mono">{label}</span>
-          <h2 className="cc-edit-h">{title}</h2>
-        </div>
-        <StaleNotice project={project} actions={actions} kind={kind} />
+      <div className="cc-desk-side grid min-w-0 content-start gap-4">
+        {/* The social post is its own heading: its words are edited right in the preview. */}
         {kind === "carousel" ? (
-          <CarouselFields project={project} actions={actions} part="edit" platform={platform} />
-        ) : kind === "reel" ? (
-          <ReelFields project={project} actions={actions} part="edit" />
+          <h2 className="sr-only">{label}</h2>
         ) : (
-          <BlogFields project={project} actions={actions} part="edit" />
+          <div>
+            <span className="cc-mono">{label}</span>
+            <h2 className="cc-edit-h">{title}</h2>
+          </div>
         )}
-        <UnconfirmedList project={project} actions={actions} flags={flags} source={checkText} id={`check-${kind}`} />
-        <ReviewCard
-          project={project}
-          actions={actions}
-          kind={kind}
-          onMore={() => setSuggesting(true)}
-          getText={getText}
-          next={nextStep(project, kind, onChoose)}
-          skip={onSkip}
-          toCheck={flags.length}
-        />
-        <Collapsible open={suggesting}>
-          <FeedbackPanel project={project} actions={actions} kind={kind} open onOpenChange={setSuggesting} />
-        </Collapsible>
+        <StaleNotice project={project} actions={actions} kind={kind} />
+        <div className="cc-desk-fields min-w-0">
+          {kind === "carousel" ? (
+            <CarouselFields project={project} actions={actions} part="edit" platform={platform} />
+          ) : kind === "reel" ? (
+            <ReelFields project={project} actions={actions} part="edit" />
+          ) : (
+            <BlogFields project={project} actions={actions} part="edit" />
+          )}
+        </div>
+        {/* On phones the decision comes right under the post (globals.css .cc-desk-decide). */}
+        <div className="cc-desk-decide grid min-w-0 gap-4">
+          <UnconfirmedList project={project} actions={actions} flags={flags} source={checkText} id={`check-${kind}`} />
+          <ReviewCard
+            project={project}
+            actions={actions}
+            kind={kind}
+            onMore={() => setSuggesting(true)}
+            getText={getText}
+            next={nextStep(project, kind, onChoose)}
+            skip={onSkip}
+            toCheck={flags.length}
+          />
+          <Collapsible open={suggesting}>
+            <FeedbackPanel project={project} actions={actions} kind={kind} open onOpenChange={setSuggesting} />
+          </Collapsible>
+        </div>
       </div>
     </div>
   );
