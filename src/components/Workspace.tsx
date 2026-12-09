@@ -15,6 +15,7 @@ import { stageOf } from "@/lib/stage";
 import { companionHold, companionPet, companionReact } from "@/lib/companion/store";
 import { describeCommand, parseAction, parseCommand, parseNaming, replaceOnce, type Action } from "@/lib/commands";
 import { findUnconfirmedInProject } from "@/lib/verify";
+import { writingNow } from "@/lib/exportReady";
 import { SHOW_QR_EVENT } from "./PhoneHandoff";
 import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
 import { verdicts } from "@/lib/components";
@@ -425,8 +426,11 @@ export function Workspace() {
   // While a Lightroom session is running, pick up what the plugin sends,
   // unless the photographer is in the middle of something here.
   const following = project ? activeSession(project) !== null : false;
+  // The companion writing this export's posts on the server (lib/exportDrafts.ts): watch them arrive.
+  const heWrites = project ? writingNow(project.autoDraft) : false;
+  const watching = following || heWrites;
   useEffect(() => {
-    if (!following) return;
+    if (!watching) return;
     let seen: string | null = null;
     const timer = setInterval(() => {
       if (pending.current || busyRef.current) return;
@@ -441,7 +445,7 @@ export function Workspace() {
         .catch(() => undefined);
     }, FOLLOW_MS);
     return () => clearInterval(timer);
-  }, [following, id]);
+  }, [watching, id]);
 
   // Who is in photos from Lightroom or Resolve: filled in when new names arrive.
   // The server makes no AI call unless something changed, so this is cheap to repeat.
@@ -653,7 +657,9 @@ export function Workspace() {
     project.photos.length > 0 &&
     hasMaterial(project) &&
     (justMade || (project.sessions ?? []).some((s) => s.endedAt)) &&
-    !following;
+    !following &&
+    // Already being written for you on the server: wait for those instead of writing them twice.
+    !heWrites;
   useEffect(() => {
     if (!canAutoWrite || autoWrote.current || busy !== null || writingPosts) return;
     autoWrote.current = true;
@@ -739,7 +745,7 @@ export function Workspace() {
     run,
     generate,
     writePosts,
-    writingPosts,
+    writingPosts: writingPosts || heWrites,
     setApproved,
     busy,
     transcription,

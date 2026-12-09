@@ -14,9 +14,11 @@ export interface AppSettings {
   writing: WritingRules;
   /** Your Google review page, offered to clients after they leave kind words (lib/testimonials.ts). Empty when not set. */
   googleReview: string;
+  /** When a Lightroom or Resolve export ends, the companion writes its posts right away (lib/exportDrafts.ts). On unless turned off. */
+  exportDrafts: boolean;
 }
 
-const DEFAULTS: AppSettings = { transcription: "auto", platforms: DEFAULT_PLATFORMS, writing: DEFAULT_WRITING_RULES, googleReview: "" };
+const DEFAULTS: AppSettings = { transcription: "auto", platforms: DEFAULT_PLATFORMS, writing: DEFAULT_WRITING_RULES, googleReview: "", exportDrafts: true };
 const SETTINGS: TranscriptionSetting[] = ["auto", "local", "cloud"];
 const KEY = "settings.json";
 
@@ -30,6 +32,7 @@ export async function getSettings(): Promise<AppSettings> {
     platforms: cleanPlatforms(saved.platforms),
     writing: cleanWritingRules(saved.writing),
     googleReview: readGoogleReviewLink(saved.googleReview) ?? "",
+    exportDrafts: saved.exportDrafts !== false,
   };
 }
 
@@ -59,6 +62,10 @@ export function updateSettings(patch: Record<string, unknown>): Promise<AppSetti
       const link = patch.googleReview === "" ? "" : readGoogleReviewLink(patch.googleReview);
       if (link === null) throw badRequest("Paste your review link from Google (it starts with https://g.page or https://search.google.com).");
       settings.googleReview = link;
+    }
+    if (patch.exportDrafts !== undefined) {
+      if (typeof patch.exportDrafts !== "boolean") throw badRequest("Say true or false for writing exports' posts.");
+      settings.exportDrafts = patch.exportDrafts;
     }
     await getStorage().writeJson(KEY, settings);
     return settings;

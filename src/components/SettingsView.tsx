@@ -32,6 +32,7 @@ import { useHosted } from "@/lib/useHosted";
 import { DIRECT_POSTING } from "@/lib/social/directPosting";
 import { MyWords } from "./companion/MyWords";
 import { ConnectEditingApp } from "./ConnectEditingApp";
+import { ExportDraftsChoice } from "./ExportDraftsChoice";
 import { ConnectedAccounts } from "./ConnectedAccounts";
 import { PasskeySettings } from "./PasskeySettings";
 import { PlanSummary } from "./PlanSection";
@@ -846,6 +847,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
                       <div className="mt-2.5">
                         <ConnectEditingApp />
                       </div>
+                      <ExportDraftsChoice />
                     </Row>
                     <Row label="Website" top>
                       <WebsiteRow />

@@ -16,6 +16,7 @@ import { TeachVoice } from "./TeachVoice";
 import type { VoiceConfidence } from "@/lib/voiceConfidence";
 import { HomeAnalytics } from "./HomeAnalytics";
 import { ThrowbackCard } from "./ThrowbackCard";
+import { ReadyForYes } from "./ReadyForYes";
 import { ShootCommands } from "./ProjectList";
 import type { ShootGroups } from "@/lib/shootGroups";
 import { buttonClass } from "./ui";
@@ -80,11 +81,19 @@ export function HomeSummary() {
   /** Planned posts whose time came, waiting for the person (Calendar's "Ready for you"). */
   const [readyPosts, setReadyPosts] = useState<{ waiting: number; first: string | null } | null>(null);
 
-  useEffect(() => {
+  const loadProjects = () => {
     api<{ projects: ProjectSummary[] }>("/api/projects")
       .then((r) => setProjects(r.projects))
-      .catch(() => setProjects([]));
-  }, []);
+      .catch(() => setProjects((now) => now ?? []));
+  };
+  useEffect(loadProjects, []);
+  // While he writes an export's posts (lib/exportDrafts.ts), look again now and then so its card arrives by itself.
+  const writing = projects?.some((p) => p.writing) ?? false;
+  useEffect(() => {
+    if (!writing) return;
+    const timer = setInterval(loadProjects, 15_000);
+    return () => clearInterval(timer);
+  }, [writing]);
 
   const loadVoice = () => {
     api<Voice>("/api/creators/studio/voice")
@@ -214,6 +223,8 @@ export function HomeSummary() {
         )}
       </section>
 
+      {/* Exports he handled start to finish: approve all, or look first (lib/exportReady.ts). */}
+      <ReadyForYes projects={projects} onChanged={loadProjects} />
       <ShootQueue projects={projects} />
       <ShootCommands projects={projects} />
 
