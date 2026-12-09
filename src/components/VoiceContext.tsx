@@ -1,5 +1,6 @@
 "use client";
 
+import { BulkReview } from "./BulkReview";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { parseAction } from "@/lib/commands";
@@ -290,6 +291,7 @@ function SharedVoiceBar({ store }: { store: Store }) {
     <FieldMic />
     {/* While he works, he turns into a board you can open (lib/companion/jobs.ts). */}
     <JobsBoard />
+    <BulkReview />
     </>
   );
 }

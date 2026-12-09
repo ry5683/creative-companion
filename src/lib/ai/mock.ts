@@ -93,6 +93,11 @@ export class MockProvider implements AIProvider {
     }
     if (request.kind === "replies") return mockReplies(request.user);
     if (request.kind === "act") return mockPlan(request.user);
+    if (request.kind === "bulk") {
+      // Offline: each caption cut to its first sentence, so the before/after list has something to show.
+      const captions = JSON.parse(request.user.slice(request.user.indexOf("{"))) as Record<string, string>;
+      return JSON.stringify(Object.fromEntries(Object.entries(captions).map(([id, text]) => [id, (/^[^.!?]*[.!?]/.exec(text)?.[0] ?? text).trim()])));
+    }
     const { project } = request;
     if (!project) throw new Error("A draft request needs a project.");
     if (request.kind === "week") {
