@@ -44,6 +44,19 @@ export function hiddenBelow(r: ScreenReading): number {
   return Math.round(gap);
 }
 
+/**
+ * How far to lift the voice bar so it sits on top of the keyboard while you
+ * type into it. iOS keeps position: fixed things at the bottom of the layout
+ * viewport, which the keyboard covers, so the bar's own text box ended up
+ * under the keys. 0 unless typing into the bar itself, or when zoomed.
+ */
+export function keyboardLift(r: ScreenReading & { inBar: boolean }): number {
+  if (!r.typing || !r.inBar || Math.abs(r.scale - 1) > 0.01) return 0;
+  const covered = r.layoutHeight - (r.viewTop + r.viewHeight);
+  if (covered < 1 || covered > r.layoutHeight * 0.8) return 0;
+  return Math.round(covered);
+}
+
 /** True while a text box that brings up the keyboard has focus. */
 export function keyboardMayBeUp(): boolean {
   const el = document.activeElement as HTMLElement | null;
@@ -67,6 +80,7 @@ export function watchScreenBottom(): () => void {
   const phone = window.matchMedia("(max-width: 760px)");
   let frame = 0;
   let shown = -1;
+  let lifted = -1;
 
   const measure = () => {
     cancelAnimationFrame(frame);
@@ -74,9 +88,16 @@ export function watchScreenBottom(): () => void {
       const typing = keyboardMayBeUp();
       const zoomed = !!view && Math.abs(view.scale - 1) > 0.01;
       if (phone.matches && !typing && !zoomed && (window.scrollX !== 0 || window.scrollY !== 0)) window.scrollTo(0, 0);
-      const gap = view
-        ? hiddenBelow({ layoutHeight: root.clientHeight, viewTop: view.offsetTop, viewHeight: view.height, scale: view.scale, typing })
-        : 0;
+      const reading = view
+        ? { layoutHeight: root.clientHeight, viewTop: view.offsetTop, viewHeight: view.height, scale: view.scale, typing }
+        : null;
+      const gap = reading ? hiddenBelow(reading) : 0;
+      const inBar = !!(document.activeElement as HTMLElement | null)?.closest?.(".cc-voice-dock");
+      const lift = reading && phone.matches ? keyboardLift({ ...reading, inBar }) : 0;
+      if (lift !== lifted) {
+        lifted = lift;
+        root.style.setProperty("--cc-kb-lift", `${lift}px`);
+      }
       if (gap === shown) return;
       shown = gap;
       root.style.setProperty("--cc-view-gap", `${gap}px`);
@@ -96,6 +117,7 @@ export function watchScreenBottom(): () => void {
   window.addEventListener("orientationchange", later);
   window.addEventListener("pageshow", later);
   document.addEventListener("focusout", later);
+  document.addEventListener("focusin", later);
   document.addEventListener("visibilitychange", later);
   return () => {
     cancelAnimationFrame(frame);
@@ -105,7 +127,9 @@ export function watchScreenBottom(): () => void {
     window.removeEventListener("orientationchange", later);
     window.removeEventListener("pageshow", later);
     document.removeEventListener("focusout", later);
+    document.removeEventListener("focusin", later);
     document.removeEventListener("visibilitychange", later);
     root.style.removeProperty("--cc-view-gap");
+    root.style.removeProperty("--cc-kb-lift");
   };
 }
