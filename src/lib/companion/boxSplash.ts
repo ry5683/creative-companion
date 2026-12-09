@@ -168,21 +168,31 @@ export function splash(box: Element, at: Point): void {
   );
 }
 
-/** Leaving: the border drains into the mic (`mic`, its box on screen), and the mic pops. */
-export function drain(box: Element, mic: DOMRect | null): void {
+/**
+ * Leaving: the border drains into the mic, and the mic pops. `micAt` says
+ * where the mic sits for a box on screen; it's asked again at each step,
+ * since on iPhone the page is still moving while the keyboard closes.
+ */
+export function drain(box: Element, micAt: (r: DOMRect) => DOMRect): void {
   const r = box.getBoundingClientRect();
   if (r.width < 1) return;
-  const end = mic && mic.width > 0 ? { x: mic.left + mic.width / 2, y: mic.top + mic.height / 2 } : { x: r.right - 22, y: r.top + r.height / 2 };
+  const mic = micAt(r);
+  // The painted mic, so the one that pops looks like the one that was there.
+  const art = getComputedStyle(box).backgroundImage;
   const ring = coverBox(box, "cc-box-ring", DRAIN_MS);
-  const c = `${Math.round(end.x - r.left)}px ${Math.round(end.y - r.top)}px`;
+  const c = `${Math.round(mic.left + mic.width / 2 - r.left)}px ${Math.round(mic.top + mic.height / 2 - r.top)}px`;
   ring.animate([{ clipPath: `circle(130% at ${c})` }, { clipPath: `circle(14px at ${c})` }], {
     duration: DRAIN_MS,
     easing: "cubic-bezier(0.5, 0, 0.6, 1)",
     fill: "forwards",
   });
-  if (!mic || mic.width < 1) return;
   setTimeout(() => {
-    const ghost = dropAt(end, mic.width, "cc-box-mic-ghost");
+    const now = box.getBoundingClientRect();
+    if (!box.isConnected || now.width < 1) return;
+    const spot = micAt(now);
+    const end = { x: spot.left + spot.width / 2, y: spot.top + spot.height / 2 };
+    const ghost = dropAt(end, spot.width, "cc-box-mic-ghost");
+    if (art && art !== "none") ghost.style.background = `${art} center / contain no-repeat`;
     const from = ghost.style.transform;
     ghost
       .animate(

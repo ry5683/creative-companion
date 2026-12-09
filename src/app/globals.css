@@ -1751,10 +1751,9 @@ textarea[data-cc-box]:not([data-cc-box="leaving"]) {
   background: var(--you);
 }
 /* The mic inside the box's end: a small chip edged in your color, solid while it listens. */
+/* The mic popping as you leave: drawn with the box's own mic picture (boxSplash drain). */
 .cc-box-mic-ghost {
   border-radius: 30%;
-  background: var(--raised);
-  border: 1.5px solid var(--you);
 }
 /* See-through: the box paints the mic underneath; this only takes the tap and keyboard focus. */
 .cc-field-mic {
