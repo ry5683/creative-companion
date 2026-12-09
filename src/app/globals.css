@@ -1706,16 +1706,23 @@ html[data-you-away] .cc-voice-mark .cc-voice-ring {
 [data-cc-box]:not([data-cc-box="leaving"]) {
   background-image: var(--cc-mic) !important;
   background-repeat: no-repeat !important;
-  background-position: right 6px center !important;
-  background-size: var(--cc-mic-size, 30px) var(--cc-mic-size, 30px) !important;
-  animation: cc-mic-in 200ms cubic-bezier(0.3, 1.4, 0.5, 1);
+  /* Not !important: that would also outrank the pop below. */
+  background-position: right 6px center;
+  background-size: var(--cc-mic-size, 30px) var(--cc-mic-size, 30px);
+  animation: cc-mic-in 420ms cubic-bezier(0.25, 0.8, 0.3, 1);
 }
 textarea[data-cc-box]:not([data-cc-box="leaving"]) {
-  background-position: right 6px top 6px !important;
+  background-position: right 6px top 6px;
 }
+/* A pop, from its own center: small, a little too big, then settled. */
 @keyframes cc-mic-in {
-  from {
-    background-size: calc(var(--cc-mic-size, 30px) * 0.6) calc(var(--cc-mic-size, 30px) * 0.6);
+  0% {
+    background-size: calc(var(--cc-mic-size, 30px) * 0.3) calc(var(--cc-mic-size, 30px) * 0.3);
+    background-position: right calc(6px + var(--cc-mic-size, 30px) * 0.35) center;
+  }
+  60% {
+    background-size: calc(var(--cc-mic-size, 30px) * 1.15) calc(var(--cc-mic-size, 30px) * 1.15);
+    background-position: right calc(6px - var(--cc-mic-size, 30px) * 0.075) center;
   }
 }
 [data-cc-box="leaving"] {
