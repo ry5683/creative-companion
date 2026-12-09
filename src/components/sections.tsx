@@ -863,7 +863,8 @@ function ReviewCard({
           {reviewActive && <KeyChip>S</KeyChip>}
         </Button>
         </span>
-        <span className="flex items-center gap-2">
+        {/* Phones: the pair takes the whole line below, half each, so it reads as the card's answer and not a stray row. */}
+        <span className="flex items-center gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
         <Button
           size="lg"
           disabled={busy}

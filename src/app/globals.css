@@ -1327,6 +1327,55 @@ html {
     opacity 0.16s ease,
     visibility 0s 0.16s;
 }
+/*
+ * The companion's layers step aside with the bar. They're fixed to the
+ * screen, and while iPhone's keyboard pans the page they'd hang loose
+ * mid-page (Ryan, Dec 9: the pair floated between two cards). Your square
+ * is on the box already (FieldMic); both come back when the keyboard closes.
+ */
+.cc-lively-overlay,
+.cc-lively-hit {
+  transition:
+    opacity 0.22s ease,
+    visibility 0s;
+}
+html[data-page-typing] :is(.cc-lively-overlay, .cc-lively-hit) {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.16s ease,
+    visibility 0s 0.16s;
+}
+/*
+ * Phones: the page fades into the ground behind the tab bar, so the words
+ * scrolling under it (and beside your raised square and him, above it)
+ * never show around or below the bar. It runs past the bottom edge, as the
+ * installed iPhone app can draw a little below where the bar is pinned.
+ */
+@media (max-width: 760px) {
+  .cc-voice-dock::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -120px;
+    pointer-events: none;
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--ground) 0%, transparent), var(--ground) 44px);
+  }
+}
+/*
+ * Date and time boxes: iPhone draws its own wider box and ignores the
+ * width it was given, so it ran under the button beside it ("Plan my week").
+ * Without the native look it keeps its width; the value stays on the left.
+ */
+input:is([type="date"], [type="datetime-local"], [type="time"]) {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+}
+input::-webkit-date-and-time-value {
+  min-height: 1.5em;
+  text-align: left;
+}
 
 /*
  * Listening: a line in your color and one in the companion's, half the

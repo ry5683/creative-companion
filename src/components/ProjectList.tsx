@@ -255,7 +255,7 @@ export function ProjectList() {
         </p>
       )}
 
-      <div className="grid gap-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
         {shown && shown.length > 0 && (
           <div className="grid justify-items-start gap-3">
             <p className="cc-hint m-0 max-w-[34rem]">
