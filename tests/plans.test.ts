@@ -256,3 +256,17 @@ describe("what the plans promise while features are switched off", () => {
     expect(studio).not.toMatch(/Publish for you|Replies in your voice/);
   });
 });
+
+describe("a customer from test mode", () => {
+  it("is told apart from other Stripe errors", async () => {
+    const { customerMissing } = await import("@/lib/billing/account");
+    const missing = new Stripe.errors.StripeInvalidRequestError({ type: "invalid_request_error", code: "resource_missing", message: "No such customer: 'cus_test'" });
+    const other = new Stripe.errors.StripeInvalidRequestError({ type: "invalid_request_error", code: "parameter_invalid_empty", message: "x" });
+    const permission = new Stripe.errors.StripePermissionError({ type: "invalid_request_error", message: "no" });
+    expect(customerMissing(missing)).toBe(true);
+    expect(customerMissing(other)).toBe(false);
+    expect(customerMissing(permission)).toBe(false);
+    expect(customerMissing(new Error("boom"))).toBe(false);
+    expect(customerMissing(null)).toBe(false);
+  });
+});

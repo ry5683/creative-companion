@@ -202,6 +202,39 @@ Do all of this in a **sandbox** first (Stripe dashboard, account menu,
    `4000 0000 0000 0341` attaches but fails on the next payment, to see a
    failed payment.
 
+### Going live
+
+Live mode is a separate copy of everything above: products, keys, webhook
+and portal don't carry over from the sandbox.
+
+1. In live mode (the dashboard's test-mode switch off), make the products
+   and four prices again, or use "Copy to live mode" on each product. Check
+   every live price shows its **lookup key** (open the price, Advanced).
+   Admin, Setup, "Buying a plan" names any key that's missing.
+2. Set up the customer portal again in live mode (step 2).
+3. Make a live restricted key (`rk_live_...`) with the same permissions as
+   step 3 and put it in Vercel as `STRIPE_SECRET_KEY`.
+4. Add the webhook again in live mode with all 8 events (if
+   `customer.subscription.resumed` isn't in the picker, add the rest) and
+   put **its** signing secret in Vercel as `STRIPE_WEBHOOK_SECRET`. The
+   sandbox's `whsec_` doesn't work for live events.
+5. Redeploy (Deployments, the newest, "…", Redeploy) so the new values load.
+6. Anyone who checked out in the sandbox (you, testers) has a test
+   customer on their account that live Stripe doesn't know. Checkout then
+   says their billing needs a reset and emails you the one line of SQL that
+   clears that person. Or, **before anyone has paid in live mode**, clear
+   everyone at once in Supabase's SQL editor:
+
+   ```sql
+   update public.subscriptions set stripe_customer_id = null, stripe_subscription_id = null, plan = 'free', status = 'none', billing_interval = null, current_period_end = null, cancel_at_period_end = false
+   where stripe_customer_id is not null;
+   ```
+
+7. Try it with a **real card**. Test cards like `4242 4242 4242 4242` are
+   declined in live mode. Afterwards cancel the subscription (Customers,
+   you, Subscriptions, Cancel, Immediately) and refund the payment
+   (Payments, the payment, Refund). Stripe keeps its fee.
+
 Vercel settings, all together:
 
 | Name | What | Needed |
