@@ -15,7 +15,7 @@
 import { AppError } from "../errors";
 import { isFounder } from "../founder";
 import { funnelReport, summarize } from "../analytics";
-import { isMissingFromDatabase, logMissingMigration } from "../dbErrors";
+import { isMissingFromDatabase, logMissingMigration, missingMigration } from "../dbErrors";
 import { publicKey } from "../publicLimits";
 import { getStorage, isHosted } from "../storage";
 import { SupabaseStorage } from "../supabaseStorage";
@@ -45,8 +45,18 @@ export async function adminCall<T>(db: Db, fn: string, args: Record<string, unkn
   const { data, error } = await db.rpc(fn, { p_key: key, ...args });
   if (!error) return data as T;
   if (isMissingFromDatabase(error)) {
-    logMissingMigration(`The admin board (${fn})`, migration);
-    throw new AppError(503, "ADMIN_SETUP", `The admin board needs a database update: run supabase/migrations/${migration} in the Supabase SQL editor.`);
+    // The board's own function may be there while a table it reads is not (the funnel's, the plans'): name that file.
+    const file = missingMigration(error, migration);
+    if (!file) {
+      console.error(`[admin] ${fn} found the database older than it expects: ${error.message.slice(0, 200)}`);
+      throw new AppError(
+        503,
+        "ADMIN_SETUP",
+        "The admin board needs a database update: a newer database file hasn't been run. Run the files in supabase/migrations/ from 20261205000000 on, in order, in the Supabase SQL editor (each is safe to run again).",
+      );
+    }
+    logMissingMigration(`The admin board (${fn})`, file);
+    throw new AppError(503, "ADMIN_SETUP", `The admin board needs a database update: run supabase/migrations/${file} in the Supabase SQL editor, then every newer file after it, in order.`);
   }
   if (error.message.includes("cc_not_admin")) {
     throw new AppError(403, "NOT_ADMIN", "Your account isn't an admin in the database yet. In the Supabase SQL editor run: select public.make_admin('your email');");
