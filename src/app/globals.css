@@ -3916,6 +3916,18 @@ html[data-touring="semi"] .cc-spot {
     align-items: start;
   }
 }
+/* Stacked (phones): the decision comes right under the post, before the fine-tuning fields. */
+@media (max-width: 899px) {
+  .cc-desk-side {
+    display: contents;
+  }
+  .cc-desk-decide {
+    order: 1;
+  }
+  .cc-desk-fields {
+    order: 2;
+  }
+}
 .cc-edit-h {
   font: 700 clamp(28px, 3vw, 38px) / 1 var(--font-display);
   letter-spacing: -0.035em;

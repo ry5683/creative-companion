@@ -12,6 +12,7 @@ import { Collapsible } from "./brand";
 import { VideoTile, type PreviewMediaMeta } from "./PlayableVideo";
 import { ChevronLeftIcon, PlusIcon } from "./icons";
 import { Marked } from "./companion/TipMarks";
+import { GrowingTextarea } from "./ui";
 import { useProfile } from "@/lib/companion/store";
 import {
   BrandMark,
@@ -68,6 +69,13 @@ export interface PostExtras {
   button?: GoogleButton;
 }
 const Extras = createContext<PostExtras>({});
+/** The post's own words, editable right in the preview: tap them to change them. */
+export interface CaptionEdit {
+  /** The words as written for a platform (without the vendor credits added at the end). */
+  value: (platform: Platform) => string;
+  onChange: (platform: Platform, text: string) => void;
+}
+const EditWords = createContext<CaptionEdit | null>(null);
 const MediaLookup = createContext<((photoId: string) => PreviewMediaMeta | null) | null>(null);
 
 export function PostPreview({
@@ -80,9 +88,12 @@ export function PostPreview({
   mediaFor,
   allMediaIds,
   extras = {},
+  editCaption = null,
 }: {
   /** A pin's title and link, and a Google update's button. */
   extras?: PostExtras;
+  /** When given, the words in the post can be tapped and edited in place. */
+  editCaption?: CaptionEdit | null;
   /** The words, or the words for each platform when some have their own. */
   caption: string | ((platform: Platform) => string);
   /** How the photos are framed. Without it: portrait, centered. */
@@ -148,6 +159,7 @@ export function PostPreview({
     <Look.Provider value={look}>
       <Extras.Provider value={extras}>
       <MediaLookup.Provider value={mediaFor ?? null}>
+      <EditWords.Provider value={editCaption}>
         <PostPreviewBody
           {...{
             caption: typeof caption === "function" ? caption(current) : caption,
@@ -174,6 +186,7 @@ export function PostPreview({
             setView,
           }}
         />
+      </EditWords.Provider>
       </MediaLookup.Provider>
       </Extras.Provider>
     </Look.Provider>
@@ -441,7 +454,9 @@ function PostPreviewBody({
             {view === "post" ? (
               <PlatformPost platform={current} caption={caption} photoIds={shownPhotos} photoSrc={photoSrc} author={author} />
             ) : (
-              <ProfileView platform={current} caption={caption} photoIds={shownPhotos} photoSrc={photoSrc} author={author} />
+              <EditWords.Provider value={null}>
+                <ProfileView platform={current} caption={caption} photoIds={shownPhotos} photoSrc={photoSrc} author={author} />
+              </EditWords.Provider>
             )}
           </div>
         </PaneSwap>
@@ -516,8 +531,53 @@ function MoreMenu() {
 /** The caption, cut where the platform cuts it, with its "more" to open the rest. */
 function Caption({ platform, text, lead }: { platform: Platform; text: string; lead?: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const edit = useContext(EditWords);
   const { shown, cut } = foldCaption(text, platform);
   const more = PLATFORM_RULES[platform].more;
+  if (edit && editing) {
+    return (
+      <GrowingTextarea
+        autoFocus
+        aria-label={`The words for ${PLATFORM_RULES[platform].name}`}
+        className="cc-text cc-appear w-full"
+        value={edit.value(platform)}
+        maxLength={4000}
+        onChange={(event) => edit.onChange(platform, event.target.value)}
+        onBlur={() => setEditing(false)}
+      />
+    );
+  }
+  if (edit) {
+    // The post's words are the place to change them: a tap opens them as a text box.
+    return (
+      <div className="grid gap-1.5">
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={`Edit the words for ${PLATFORM_RULES[platform].name}`}
+          onClick={() => setEditing(true)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              setEditing(true);
+            }
+          }}
+          className="-mx-1.5 cursor-text rounded-lg px-1.5 py-0.5 transition-colors hover:bg-stone-100 focus-visible:bg-stone-100"
+        >
+          {text.trim() ? (
+            <p className="whitespace-pre-line break-words">
+              {lead}
+              <Marked text={text.trim()} />
+            </p>
+          ) : (
+            <p className="text-stone-500">No caption yet. Tap to write one.</p>
+          )}
+        </div>
+        <span className="fs-12 text-stone-500">Tap the words to edit them.</span>
+      </div>
+    );
+  }
   if (!text.trim()) return <p className="text-stone-500">No caption yet.</p>;
   return (
     <p className="whitespace-pre-line break-words">
