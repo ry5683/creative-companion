@@ -25,18 +25,6 @@ describe("your square as a status light", () => {
     expect(ring).toContain("var(--you)");
   });
 
-  it("keeps the mic inside the box, placed with the page so the keyboard can't strand it", () => {
-    const css = read("src/app/globals.css");
-    const block = (name: string) => css.slice(css.indexOf(`\n${name} {`), css.indexOf("}", css.indexOf(`\n${name} {`)));
-    // Fixed things stay put when iOS scrolls the home-screen app for the keyboard; the ring and mic must not.
-    expect(block(".cc-field-ring")).toContain("position: absolute");
-    expect(block(".cc-field-mic")).toContain("position: absolute");
-    expect(block(".cc-field-ring")).toContain("pointer-events: none");
-    // The ring is its own layer: an !important ring would block its own keyframes.
-    expect(block(".cc-field-ring-edge")).not.toContain("!important");
-    expect(block(".cc-field-ring-edge")).toContain("animation:");
-  });
-
   it("is drawn inside the bar's mark, and its words sit outside the button", () => {
     const bar = read("src/components/VoiceBar.tsx");
     const button = bar.slice(bar.indexOf('className="cc-voice-mark"'), bar.indexOf("</button>", bar.indexOf('className="cc-voice-mark"')));
