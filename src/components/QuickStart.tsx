@@ -259,7 +259,7 @@ export function QuickStartCard() {
   }, []);
   if (!offer) return null;
   return (
-    <section className="cc-card cc-rise mb-6" aria-labelledby="qs-card">
+    <section className="cc-card cc-rise" aria-labelledby="qs-card">
       <h2 id="qs-card">Let me learn your voice</h2>
       <p className="cc-sub m-0">Paste two or three things you wrote and I&apos;ll show you a caption that sounds like you. About five minutes.</p>
       <div className="cc-actions">

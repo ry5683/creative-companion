@@ -1471,9 +1471,7 @@ function CarouselFields({
                 qr={{ projectId: project.id, sample: project.sample }}
               />
             </div>
-          ) : (
-            <Hint>Approve the post, and a button here opens {PLATFORM_RULES[platform].name} with it.</Hint>
-          )}
+          ) : null}
         {/* Studio: once approved, it can go out on its own (or, while direct posting is off, come back as a reminder) at a time picked here. */}
         {draft.approved && mayPost(project) && (
           <SchedulePost projectId={project.id} post={social} platforms={postsTo} />
@@ -2457,40 +2455,37 @@ export function defaultTab(project: Project): OutputKind {
   return DRAFT_TABS.find((t) => statusOf(project, t.kind) === "review")?.kind ?? "carousel";
 }
 
+/** The drafts' names on their tabs. */
+const TAB_NAME: Record<OutputKind, string> = { carousel: "Social", blog: "Blog", reel: "TikTok" };
+
 /**
- * Where you are among the drafts, as in the prototype: "1 of 3" and a
- * square for each (approved in the companion's color, the one on screen in
- * ink). Each square opens its draft.
+ * The shoot's drafts as tabs: Social, Blog, TikTok, each with a small
+ * square for where it stands (waiting for you in your color, approved in
+ * the companion's, not written yet as an outline). It used to read "1 of 3"
+ * with unnamed squares.
  */
 export function DraftProgress({ project, active, onChoose }: { project: Project; active: OutputKind; onChoose: (kind: OutputKind) => void }) {
-  const index = DRAFT_TABS.findIndex((t) => t.kind === active);
   return (
-    <div className="cc-prog" role="tablist" aria-label={`Draft ${index + 1} of ${DRAFT_TABS.length}`}>
-      <span className="cc-mono" aria-hidden>
-        {index + 1} of {DRAFT_TABS.length}
-      </span>
-      <span className="cc-prog-sq">
-        {DRAFT_TABS.map(({ kind, label }) => {
-          const status = statusOf(project, kind);
-          return (
-            <button
-              key={kind}
-              type="button"
-              role="tab"
-              aria-selected={kind === active}
-              aria-controls="draft-desk"
-              title={label}
-              data-state={kind === active ? "now" : status === "approved" ? "ok" : status}
-              onClick={() => startTransition(() => onChoose(kind))}
-            >
-              <span className="sr-only">
-                {label}
-                {status === "approved" ? " (approved)" : status === "review" ? " (waiting for you)" : " (not written yet)"}
-              </span>
-            </button>
-          );
-        })}
-      </span>
+    <div className="cc-prog" role="tablist" aria-label="Drafts" data-guide="draft-tabs">
+      {DRAFT_TABS.map(({ kind, label }) => {
+        const status = statusOf(project, kind);
+        return (
+          <button
+            key={kind}
+            type="button"
+            role="tab"
+            aria-selected={kind === active}
+            aria-controls="draft-desk"
+            title={label}
+            data-state={status === "approved" ? "ok" : status}
+            onClick={() => startTransition(() => onChoose(kind))}
+          >
+            <i aria-hidden />
+            {TAB_NAME[kind]}
+            <span className="sr-only">{status === "approved" ? " (approved)" : status === "review" ? " (waiting for you)" : " (not written yet)"}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

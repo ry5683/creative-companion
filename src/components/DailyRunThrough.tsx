@@ -62,7 +62,9 @@ export function DailyRunThrough({
     return () => window.clearTimeout(timer);
   }, [spoken, now]);
 
-  if (lines.length === 0) return null;
+  // Shoots to review alone is already Home's greeting and its list: the card shows only when there's more to the day.
+  // (He still says the day out loud, above.)
+  if (lines.length === 0 || lines.every((line) => line.id === "review")) return null;
 
   return (
     <section className="cc-card cc-appear" aria-labelledby="home-today">

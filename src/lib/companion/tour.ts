@@ -311,7 +311,7 @@ export const TOUR: TourStop[] = [
       {
         at: `${guide("post-preview")} [aria-label="Platforms"]`,
         title: "Your post, ready to check",
-        text: "Here's the post I wrote for the sample, shown just like your followers will see the post. Tap “Instagram”, “Facebook”, “X”, “Threads”, “LinkedIn” or “Bluesky” up here to see the post on each one.",
+        text: "Here's the post I wrote for the sample, shown just like your followers will see the post. Tap “Social”, “Blog” or “TikTok” up top to switch posts, and tap the “more places” button here to see the post on Facebook, X, Threads and the rest too.",
       },
     ],
   },

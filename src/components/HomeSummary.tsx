@@ -1,38 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { api } from "@/lib/client";
 import { useProfile } from "@/lib/companion/store";
 import type { ApprovedPost } from "@/lib/approved";
 import type { ProjectSummary } from "@/lib/types";
 import { DIRECT_POSTING } from "@/lib/social/directPosting";
 import { SHOW_ANALYTICS } from "@/lib/showAnalytics";
-import { KIND_LABEL, useApproved } from "./ApprovedView";
-import { FolderIcon, PlusIcon } from "./icons";
+import { useApproved } from "./ApprovedView";
+import { PlusIcon } from "./icons";
 import { FORWARD } from "./PageMotion";
 import { ShootQueue, photoUrl, reviewMinutes } from "./ShootQueue";
-import { TeachVoice } from "./TeachVoice";
-import type { VoiceConfidence } from "@/lib/voiceConfidence";
 import { HomeAnalytics } from "./HomeAnalytics";
 import { ThrowbackCard } from "./ThrowbackCard";
 import { ReadyForYes } from "./ReadyForYes";
 import { DailyRunThrough } from "./DailyRunThrough";
 import { ShootCommands } from "./ProjectList";
-import type { ShootGroups } from "@/lib/shootGroups";
 import { buttonClass } from "./ui";
-import { reduceMotion } from "@/lib/access";
 
 /**
- * The top of Home: a greeting with the way in (the first shoot waiting),
- * every shoot waiting for you, then this week, recent approvals, how your
- * voice is coming along, and where shoots come from. Home is also the
- * review list: there is no separate Review page.
+ * Home: what needs you and nothing else. A greeting with the way in (the
+ * first shoot waiting) and New shoot, every shoot waiting for you, then one
+ * quiet line for the week. Home is also the review list: there is no
+ * separate Review page. Everything else lives in Shoots and You.
  */
 
 const HOUR = 60 * 60 * 1000;
-const DAY = 24 * HOUR;
-const WEEK = 7 * DAY;
+const WEEK = 7 * 24 * HOUR;
 
 const noSubscription = () => () => {};
 /** The current hour since the epoch, read in the browser only (null while prerendering). */
@@ -47,36 +42,17 @@ function greeting(hour: number): string {
   return "Good evening";
 }
 
-function whenLabel(iso: string, now: number): string {
-  const at = new Date(iso);
-  const time = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const age = now - at.getTime();
-  if (age < DAY && at.getDate() === new Date(now).getDate()) return `Today, ${time}`;
-  if (age < WEEK) return `${at.toLocaleDateString([], { weekday: "long" })}, ${time}`;
-  return at.toLocaleDateString([], { month: "short", day: "numeric" });
-}
-
-type Voice = { said: { text: string; at: string }[] };
-type Learning = { preferences: { status: string }[]; confidence?: VoiceConfidence };
-type Studio = { voice: { samples: { text: string }[] } };
-
 /**
- * Home, as in the prototype: the day and what's waiting, a greeting, the way
- * in (the first shoot waiting) beside a fan of its photos, then cards for
- * what's waiting, this week, what you approved lately, how your voice is
- * coming along, and where shoots come from.
+ * The day and what's waiting, a greeting, the way in (the first shoot
+ * waiting) beside a fan of its photos, the list of what's waiting, and a
+ * line for this week.
  */
-export function HomeSummary() {
+export function HomeSummary({ voiceCard }: { voiceCard?: ReactNode }) {
   const hourNow = useHourNow();
   const now = hourNow === null ? null : hourNow * HOUR;
   const hello = now === null ? "Welcome back" : greeting(new Date(now).getHours());
   const profile = useProfile();
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
-  const [voice, setVoice] = useState<Voice | null>(null);
-  const [habits, setHabits] = useState<number | null>(null);
-  /** How well he knows your voice (lib/voiceConfidence): the card stops asking you to teach once he does. */
-  const [confidence, setConfidence] = useState<VoiceConfidence | null>(null);
-  const [posted, setPosted] = useState<number | null>(null);
   const approved = useApproved();
   const [replies, setReplies] = useState<{ waiting: number; leads: number } | null>(null);
   /** Planned posts whose time came, waiting for the person (Calendar's "Ready for you"). */
@@ -96,21 +72,6 @@ export function HomeSummary() {
     return () => clearInterval(timer);
   }, [writing]);
 
-  const loadVoice = () => {
-    api<Voice>("/api/creators/studio/voice")
-      .then(setVoice)
-      .catch(() => setVoice(null));
-    api<Learning>("/api/creators/studio/learning")
-      .then((r) => {
-        setHabits(r.preferences.filter((p) => p.status === "active").length);
-        setConfidence(r.confidence ?? null);
-      })
-      .catch(() => setHabits(null));
-    api<Studio>("/api/studio")
-      .then((r) => setPosted(r.voice.samples.filter((s) => s.text.trim()).length))
-      .catch(() => setPosted(null));
-  };
-  useEffect(loadVoice, []);
   useEffect(() => {
     // Comments and messages waiting on an answer (Studio's Replies); nothing shows when there are none.
     if (DIRECT_POSTING) {
@@ -135,9 +96,6 @@ export function HomeSummary() {
   const fanShown = fan.length > 0 ? fan : fromPosts;
   const day = now === null ? "" : new Date(now).toLocaleDateString([], { weekday: "long" });
   const name = profile.name?.trim();
-  const latest = voice?.said.at(-1)?.text;
-  /** Samples are posts you pasted plus things you told me; null until both have loaded. */
-  const samples = voice && posted !== null ? voice.said.length + posted : null;
 
   return (
     <div className="grid gap-6 sm:gap-8">
@@ -182,13 +140,6 @@ export function HomeSummary() {
                 </Link>
               </>
             )}
-            {/* Beside New shoot, so it's plain from the start that shoots can be sorted into your own groups. */}
-            {projects && projects.length > 0 && (
-              <Link href="/shoots" transitionTypes={FORWARD} data-guide="organize-shoots" className={buttonClass("secondary", "lg")}>
-                <FolderIcon />
-                Organize shoots
-              </Link>
-            )}
           </div>
         </div>
         {/* On phones the fan is left out when shoots are waiting: their rows show the photos, and the list starts higher. */}
@@ -208,122 +159,25 @@ export function HomeSummary() {
       <ReadyForYes projects={projects} onChanged={loadProjects} />
       <ShootQueue projects={projects} />
       <ShootCommands projects={projects} />
+      {/* Teaching your voice comes after what's waiting: reviewing first, then this, until he knows you. */}
+      {voiceCard}
 
-      <div className="grid gap-4 min-[761px]:grid-cols-2">
-        {/* Only on a slow week: a past shoot to share again (lib/throwback.ts). */}
-        <ThrowbackCard />
-        <section className="cc-card" aria-labelledby="home-week">
-          <h2 id="home-week">This week</h2>
-          {/* Each number opens its own place: what you approved, the shoots waiting (or the one waiting), every shoot. */}
-          <div className="cc-stats">
-            <Link href="/shoots#approved" transitionTypes={FORWARD} className="cc-stat-link">
-              <b>{approved === null ? "–" : thisWeek}</b>
-              <span>{thisWeek === 1 ? "post approved" : "posts approved"}</span>
-            </Link>
-            {ready.length > 0 ? (
-              <Link
-                href={ready.length === 1 ? `/projects/${ready[0].id}` : "/#waiting"}
-                transitionTypes={ready.length === 1 ? FORWARD : undefined}
-                className="cc-stat-link"
-                onClick={(event) => {
-                  // The list is just above on this page: glide to it instead of jumping.
-                  if (ready.length === 1) return;
-                  const list = document.getElementById("waiting");
-                  if (!list) return;
-                  event.preventDefault();
-                  list.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
-                  history.replaceState(null, "", "#waiting");
-                }}
-              >
-                <b>{ready.length}</b>
-                <span>{ready.length === 1 ? "shoot to review" : "shoots to review"}</span>
-              </Link>
-            ) : (
-              <Link href="/shoots" transitionTypes={FORWARD} className="cc-stat-link">
-                <b>{projects === null ? "–" : 0}</b>
-                <span>shoots to review</span>
-              </Link>
-            )}
-            <Link href="/shoots" transitionTypes={FORWARD} className="cc-stat-link">
-              <b>{projects === null ? "–" : projects.length}</b>
-              <span>{projects?.length === 1 ? "shoot in all" : "shoots in all"}</span>
-            </Link>
-          </div>
-        </section>
+      {/* Only on a slow week, with a past shoot to share again (lib/throwback.ts). */}
+      <ThrowbackCard />
+      {DIRECT_POSTING && SHOW_ANALYTICS && <HomeAnalytics />}
 
-        <section className="cc-card" aria-labelledby="home-approved">
-          <h2 id="home-approved">
-            Recently approved
-            <Link href="/shoots#approved" transitionTypes={FORWARD}>
-              All
-            </Link>
-          </h2>
-          {posts.length === 0 && <p className="cc-hint m-0">Nothing yet. Posts you approve show up here.</p>}
-          {posts.slice(0, 3).map((post) => (
-            <div key={post.id} className="cc-hrow">
-              {post.photoId ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={photoUrl(post.projectId, post.photoId)} alt="" decoding="async" />
-              ) : (
-                <span className="cc-hrow-blank" />
-              )}
-              <div>
-                <b>{post.title || "Untitled"}</b>
-                <small>
-                  {post.projectName} · {KIND_LABEL[post.kind]}
-                  {now !== null ? ` · ${whenLabel(post.at, now)}` : ""}
-                </small>
-              </div>
-              <Link href={`/projects/${post.projectId}`} transitionTypes={FORWARD} className={buttonClass("quiet")}>
-                Open
-              </Link>
-            </div>
-          ))}
-        </section>
-
-        <section className="cc-card" aria-labelledby="home-voice">
-          <h2 id="home-voice">
-            {confidence?.level === "knows" ? "Your voice" : "Learning your voice"}
-            <Link href="/learning" transitionTypes={FORWARD}>
-              {confidence?.level === "new" ? "Teach me" : "See what I've learned"}
-            </Link>
-          </h2>
-          {/* What he knows and where it came from. He learns from what you already do, so there's nothing here to do. */}
-          <p key={confidence?.level ?? "loading"} className="cc-appear m-0">
-            {confidence ? confidence.line : latest ? `“${latest}”` : "\u00a0"}
-          </p>
-          {/* Each number opens Teach me at its own list. */}
-          <div className="cc-stats !grid-cols-2">
-            {confidence && confidence.recent.approved > 0 ? (
-              <Link href="/learning#lately" transitionTypes={FORWARD} className="cc-stat-link">
-                <b>
-                  {confidence.recent.asWritten}/{confidence.recent.approved}
-                </b>
-                <span>approved as written lately</span>
-              </Link>
-            ) : (
-              <Link href="/learning#samples" transitionTypes={FORWARD} className="cc-stat-link">
-                <b>{samples ?? "–"}</b>
-                <span>{samples === 1 ? "sample" : "samples"}</span>
-              </Link>
-            )}
-            <Link href="/learning#habits" transitionTypes={FORWARD} className="cc-stat-link">
-              <b>{habits ?? "–"}</b>
-              <span>{habits === 1 ? "habit" : "habits"}</span>
-            </Link>
-          </div>
-          {/* Only until he has something to go on: after that, approving and editing teach him. */}
-          {confidence?.level === "new" && (
-            <div className="cc-appear">
-              <TeachVoice label="Talk to me" onTaught={loadVoice} />
-            </div>
-          )}
-        </section>
-
-        <YourShoots projects={projects} />
-
-        {DIRECT_POSTING && SHOW_ANALYTICS && <HomeAnalytics />}
-      </div>
+      {/* This week in one quiet line: the rest lives in Shoots (Approved, All) and You (Teach me). */}
+      {projects !== null && projects.length > 0 && (
+        <p className="cc-appear m-0 text-center fs-13.5 text-[var(--ink-muted)]" data-guide="home-week">
+          <Link href="/shoots#approved" transitionTypes={FORWARD} className="underline-offset-2 hover:underline">
+            {approved === null ? "–" : thisWeek} {thisWeek === 1 ? "post" : "posts"} approved this week
+          </Link>
+          {" · "}
+          <Link href="/shoots#all" transitionTypes={FORWARD} className="font-medium text-[var(--ink)] underline underline-offset-2">
+            All {projects.length === 1 ? "1 shoot" : `${projects.length} shoots`}
+          </Link>
+        </p>
+      )}
     </div>
   );
 }
@@ -338,55 +192,4 @@ export function statusLine(toApprove: number, inProgress: number): string {
   if (toApprove > 0) return `${toApprove} to review`;
   if (inProgress > 0) return `${inProgress} in progress`;
   return "All caught up";
-}
-
-/**
- * Your shoots, on Home: how many, the groups you sorted them into (each
- * opens Your shoots at that group), and the way to all of them.
- */
-function YourShoots({ projects }: { projects: ProjectSummary[] | null }) {
-  const [groups, setGroups] = useState<ShootGroups | null>(null);
-  useEffect(() => {
-    api<ShootGroups>("/api/shoots/groups")
-      .then(setGroups)
-      .catch(() => setGroups(null));
-  }, []);
-  const ids = new Set(projects?.map((p) => p.id) ?? []);
-  const countOf = (group: string) => Object.entries(groups?.of ?? {}).filter(([shoot, g]) => g === group && ids.has(shoot)).length;
-  return (
-    <section className="cc-card" aria-labelledby="home-shoots" data-guide="home-shoots">
-      <h2 id="home-shoots">
-        Your shoots
-        <Link href="/shoots" transitionTypes={FORWARD}>
-          All
-        </Link>
-      </h2>
-      <p className="m-0">
-        {projects === null
-          ? "Loading…"
-          : projects.length === 0
-            ? "No shoots yet. Start one with New shoot."
-            : groups && groups.groups.length > 0
-              ? `${projects.length === 1 ? "1 shoot" : `${projects.length} shoots`}, sorted into your groups.`
-              : `${projects.length === 1 ? "1 shoot" : `${projects.length} shoots`}. Sort them into groups, like Weddings or Portraits.`}
-      </p>
-      {groups && groups.groups.length > 0 && (
-        <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-          {groups.groups.map((g) => (
-            <li key={g.id}>
-              <Link href={`/shoots#group-${g.id}`} transitionTypes={FORWARD} className="cc-chip-link">
-                {g.name}
-                <span className="cc-mono !fs-11">{countOf(g.id)}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div>
-        <Link href="/shoots" transitionTypes={FORWARD} className={buttonClass("secondary")}>
-          {groups && groups.groups.length > 0 ? "Open your shoots" : "Organize your shoots"}
-        </Link>
-      </div>
-    </section>
-  );
 }
