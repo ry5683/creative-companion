@@ -5,6 +5,7 @@ import { AccountBar } from "@/components/AccountBar";
 import { DockIconLinks } from "@/components/DockIcon";
 import { LookPainter } from "@/components/LookPainter";
 import { NativeAppBridge } from "@/components/NativeAppBridge";
+import { SmoothDetails } from "@/components/SmoothDetails";
 import { ReadAloud } from "@/components/companion/ReadAloud";
 import { SpiritColors } from "@/components/companion/SpiritColors";
 import { PrefsSync } from "@/components/PrefsSync";
@@ -68,6 +69,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </Suspense>
         <SpiritColors />
         <ReadAloud />
+        {/* Every <details> glides open and shut instead of jumping. */}
+        <SmoothDetails />
         {/* It follows the page address, which isn't known while prerendering. */}
         <Suspense fallback={null}>
           <PrefsSync />

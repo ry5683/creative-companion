@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { reduceMotion } from "@/lib/access";
+import { LESS_FADE_MS, reduceMotion } from "@/lib/access";
 import {
   answerTask,
   boardNow,
@@ -188,7 +188,10 @@ function FullBoard({ jobs, eyeColor }: { jobs: Job[]; eyeColor: string }) {
     if (closing) return;
     setClosing(true);
     const node = panel.current;
-    const anim = node && typeof node.animate === "function" ? node.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(24px) scale(0.98)" }], { duration: reduceMotion() ? 1 : 220, easing: "ease-in", fill: "forwards" }) : null;
+    // Less motion: it still fades, just without sliding.
+    const still = reduceMotion();
+    const away = still ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(24px) scale(0.98)" }];
+    const anim = node && typeof node.animate === "function" ? node.animate(away, { duration: still ? LESS_FADE_MS : 220, easing: "ease-in", fill: "forwards" }) : null;
     if (anim) anim.onfinish = () => closeBoard();
     else closeBoard();
   };

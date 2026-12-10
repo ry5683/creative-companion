@@ -5,6 +5,7 @@ import { api, jsonRequest } from "@/lib/client";
 import type { GalleryPreview } from "@/lib/gallery";
 import { MAX_PHOTOS, PHOTO_ACCEPT } from "./sections";
 import { Button, inputClass } from "./ui";
+import { Collapsible } from "./brand";
 
 /**
  * "Start from a client gallery", on New shoot. Paste the Pixieset, Pic-Time
@@ -31,6 +32,9 @@ export function GalleryStart({
   onZip: (files: File[]) => void;
 }) {
   const [open, setOpen] = useState(false);
+  // The gallery last shown, so its panel can fold away after the link is removed.
+  const [shown, setShown] = useState(gallery);
+  if (gallery && gallery !== shown) setShown(gallery);
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,70 +87,10 @@ export function GalleryStart({
     />
   );
 
-  if (gallery) {
-    return (
-      <div
-        className="cc-rise basis-full space-y-3 rounded-xl bg-stone-100 px-3 py-3"
-        role="group"
-        aria-labelledby="gallery-title"
-      >
-        {zipInput}
-        <p className="m-0">
-          <span className="mr-2 font-mono fs-11 uppercase tracking-[0.06em] text-stone-500">
-            {gallery.serviceName}
-          </span>
-          <b id="gallery-title" className="font-semibold text-stone-900">
-            {gallery.title || "Client gallery"}
-          </b>
-        </p>
-        {!gallery.read && (
-          <p className="m-0 text-sm text-stone-600">
-            I couldn&apos;t open that page (it may be private), so I&apos;ll
-            keep the link as it is.
-          </p>
-        )}
-        <ol className="m-0 list-decimal space-y-1.5 pl-5 text-sm text-stone-800">
-          <li>
-            <a
-              href={gallery.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-stone-900 underline underline-offset-2"
-            >
-              Open the gallery
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
-            .
-          </li>
-          <li>{gallery.download}</li>
-          <li>
-            Add what you downloaded: the ZIP, or the photos themselves (on a
-            phone they&apos;re in your camera roll). I&apos;ll take up to{" "}
-            {MAX_PHOTOS}, and from a ZIP I spread them from first to last.
-          </li>
-        </ol>
-        <p className="m-0 text-xs text-stone-600">
-          There&apos;s no account to connect. I never sign in to your gallery
-          or copy photos from it myself. You choose what comes in.
-        </p>
-        <div className="cc-actions">
-          <Button variant="quiet" disabled={disabled} onClick={forget}>
-            Remove link
-          </Button>
-          <Button
-            variant="primary"
-            disabled={disabled}
-            onClick={() => zipPicker.current?.click()}
-          >
-            Choose the photos or ZIP
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  if (!open) {
-    return (
+  // Each panel unfolds in place (and folds away), so nothing below it jumps.
+  return (
+    <>
+      {!open && !gallery && (
       <button
         type="button"
         disabled={disabled}
@@ -156,14 +100,12 @@ export function GalleryStart({
       >
         From a client gallery link
       </button>
-    );
-  }
-
-  return (
+      )}
+      <Collapsible open={open && !gallery} className="basis-full">
     <form
       // A link without https:// is fine here; the browser's own URL check would refuse it.
       noValidate
-      className="cc-rise basis-full space-y-2 rounded-xl bg-stone-100 px-3 py-3"
+      className="space-y-2 rounded-xl bg-stone-100 px-3 py-3"
       onSubmit={(event) => {
         event.preventDefault();
         void read();
@@ -221,5 +163,68 @@ export function GalleryStart({
         </Button>
       </div>
     </form>
+      </Collapsible>
+      <Collapsible open={!!gallery} className="basis-full">
+        {shown && (
+      <div
+        className="space-y-3 rounded-xl bg-stone-100 px-3 py-3"
+        role="group"
+        aria-labelledby="gallery-title"
+      >
+        {zipInput}
+        <p className="m-0">
+          <span className="mr-2 font-mono fs-11 uppercase tracking-[0.06em] text-stone-500">
+            {shown.serviceName}
+          </span>
+          <b id="gallery-title" className="font-semibold text-stone-900">
+            {shown.title || "Client gallery"}
+          </b>
+        </p>
+        {!shown.read && (
+          <p className="m-0 text-sm text-stone-600">
+            I couldn&apos;t open that page (it may be private), so I&apos;ll
+            keep the link as it is.
+          </p>
+        )}
+        <ol className="m-0 list-decimal space-y-1.5 pl-5 text-sm text-stone-800">
+          <li>
+            <a
+              href={shown.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-stone-900 underline underline-offset-2"
+            >
+              Open the gallery
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+            .
+          </li>
+          <li>{shown.download}</li>
+          <li>
+            Add what you downloaded: the ZIP, or the photos themselves (on a
+            phone they&apos;re in your camera roll). I&apos;ll take up to{" "}
+            {MAX_PHOTOS}, and from a ZIP I spread them from first to last.
+          </li>
+        </ol>
+        <p className="m-0 text-xs text-stone-600">
+          There&apos;s no account to connect. I never sign in to your gallery
+          or copy photos from it myself. You choose what comes in.
+        </p>
+        <div className="cc-actions">
+          <Button variant="quiet" disabled={disabled} onClick={forget}>
+            Remove link
+          </Button>
+          <Button
+            variant="primary"
+            disabled={disabled}
+            onClick={() => zipPicker.current?.click()}
+          >
+            Choose the photos or ZIP
+          </Button>
+        </div>
+      </div>
+        )}
+      </Collapsible>
+    </>
   );
 }

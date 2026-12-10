@@ -1627,7 +1627,7 @@ input::-webkit-date-and-time-value {
     transform: scaleY(1);
   }
 }
-/* Phones: raised in the middle of the tabs, a little bigger (see .cc-bar-side). */
+/* Phones: raised in the middle of the tabs, a little bigger (see .cc-bar-half). */
 @media (max-width: 760px) {
   .cc-bar:not([data-open]) .cc-voice-mark {
     --m: 52px;
@@ -3055,911 +3055,6 @@ html[data-touring="semi"] .cc-spot {
   border-radius: 20px;
   padding: 14px;
 }
-.cc-thumbs {
-  display: flex;
-}
-.cc-thumbs img {
-  width: 52px;
-  height: 52px;
-  border-radius: 11px;
-  object-fit: cover;
-  border: 2px solid var(--surface-color);
-}
-.cc-thumbs img + img {
-  margin-left: -18px;
-}
-.cc-badge {
-  font: 700 calc(10.5px * var(--ts, 1))/1 var(--font-mono);
-  padding: 4px 5px;
-  border-radius: 5px;
-  color: #fff;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.cc-badge[data-src="lr"] {
-  background: #1f3a5f;
-}
-.cc-badge[data-src="dr"] {
-  background: #5b3d7a;
-}
-.cc-badge[data-src="up"] {
-  background: var(--ink-muted);
-  color: var(--surface-color);
-}
-.cc-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.cc-stats > div {
-  background: var(--ground);
-  border-radius: 12px;
-  padding: 12px;
-}
-.cc-stats b {
-  display: block;
-  font: 700 calc(26px * var(--ts, 1))/1 var(--font-display);
-  letter-spacing: -0.5px;
-  color: var(--ink);
-}
-.cc-stats span {
-  display: block;
-  font-size: calc(12.5px * var(--ts, 1));
-  color: var(--ink-muted);
-  margin-top: 6px;
-}
-/* A number you can open (Home's samples and habits): a tile that lifts a little on hover. */
-/* A number you can open (Home's This week and Learning your voice): an outlined tile with an arrow, so it reads as a button. */
-.cc-stats > .cc-stat-link {
-  position: relative;
-  display: block;
-  background: var(--ground);
-  border-radius: 12px;
-  padding: 12px 28px 12px 12px;
-  border: 1.5px solid var(--line);
-  text-decoration: none;
-  cursor: pointer;
-  transition: border-color 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
-}
-.cc-stats > .cc-stat-link::after {
-  content: "";
-  position: absolute;
-  top: 12px;
-  right: 10px;
-  width: 16px;
-  height: 16px;
-  background: var(--ink-muted);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3l5 5-5 5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3l5 5-5 5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-.cc-stats > .cc-stat-link:hover {
-  border-color: var(--ink-muted);
-  background: var(--surface-color);
-  transform: translateY(-1px);
-}
-.cc-stats > .cc-stat-link:hover::after {
-  background: var(--ink);
-}
-.cc-stats > .cc-stat-link:focus-visible {
-  outline: 2px solid var(--peri);
-  outline-offset: 2px;
-}
-/* Teach me: the card a Home link pointed at glows once when the page scrolls to it. */
-.cc-card[data-flash] {
-  animation: cc-flash 1.6s ease-out;
-}
-@keyframes cc-flash {
-  0%,
-  30% {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--you) 45%, transparent);
-  }
-  100% {
-    box-shadow: 0 0 0 3px transparent;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cc-stats > .cc-stat-link,
-  .cc-card[data-flash],
-  .cc-group[data-flash] {
-    transition: none;
-    animation: none;
-  }
-}
-.cc-hint {
-  font-size: calc(13px * var(--ts, 1));
-  color: var(--ink-muted);
-}
-
-/* The top bar's buttons (Feedback). */
-.cc-tfb {
-  font: inherit;
-  font-size: calc(14px * var(--ts, 1));
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 0 12px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--surface-color);
-  color: var(--ink);
-  cursor: pointer;
-  flex: none;
-}
-.cc-tfb svg {
-  width: 17px;
-  height: 17px;
-}
-.cc-tfb:hover {
-  background: var(--raised);
-}
-.cc-tfb:focus-visible {
-  outline: 2px solid var(--peri);
-  outline-offset: 2px;
-}
-@media (max-width: 560px) {
-  .cc-tfb span {
-    display: none;
-  }
-  /* Tighter on small phones (8px at 375 wide), so Home and Approved still fit beside them. */
-  .cc-tfb {
-    padding: 0 clamp(8px, 2.4vw - 1px, 10px);
-  }
-}
-.cc-count {
-  font: 600 calc(11px * var(--ts, 1)) var(--font-mono);
-  background: var(--ink);
-  color: var(--ground);
-  border-radius: 6px;
-  padding: 2px 6px;
-  white-space: nowrap;
-}
-/* The count beside Home pops in when it appears or changes. Less motion turns it off (rule at the top). */
-.cc-count-pop {
-  animation: cc-count-pop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-@keyframes cc-count-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cc-count-pop {
-    animation: none;
-  }
-}
-
-/* Main places in the top bar (computers): an icon and a name. */
-.cc-nav {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 12px;
-  border-radius: 10px;
-  font-size: calc(14.5px * var(--ts, 1));
-  font-weight: 500;
-  color: var(--ink-muted);
-  flex: none;
-}
-.cc-nav:hover {
-  background: var(--raised);
-  color: var(--ink);
-}
-/* The page you're on: the idea square in its icon takes your color (decoration only; the words and the pill say where you are). */
-:is(.cc-nav, .cc-tab)[aria-current="page"] {
-  --cc-icon-idea: var(--you);
-}
-.cc-nav[aria-current="page"] {
-  background: var(--raised);
-  color: var(--ink);
-}
-.cc-nav:focus-visible,
-.cc-tab:focus-visible,
-.cc-bar-btn:focus-visible {
-  outline: 2px solid var(--peri);
-  outline-offset: 2px;
-}
-
-/* Folded, the voice bar is just the companion, the mic and a keyboard: a small pill in the middle. */
-.cc-bar:not([data-open]) {
-  width: fit-content;
-  margin-inline: auto;
-}
-.cc-bar-btn {
-  width: 40px;
-  height: 40px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--ink-muted);
-  cursor: pointer;
-}
-.cc-bar-btn:hover {
-  background: var(--raised);
-  color: var(--ink);
-}
-/* The phone's tabs live in the voice bar, either side of the companion. Computers have them in the top bar. */
-.cc-bar-side {
-  display: contents;
-}
-.cc-tab {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 48px;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 2px;
-  border-radius: 12px;
-  color: var(--ink-muted);
-}
-.cc-tab[aria-current="page"] {
-  color: var(--ink);
-}
-.cc-tab[aria-current="page"] .cc-tab-name {
-  font-weight: 600;
-}
-.cc-tab-name {
-  font-size: calc(11px * var(--ts, 1));
-  line-height: 1.1;
-  white-space: nowrap;
-}
-.cc-tab-dot {
-  position: absolute;
-  top: -5px;
-  right: -9px;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
-  border-radius: 6px;
-  background: var(--ink);
-  color: var(--ground);
-  font: 600 calc(10.5px * var(--ts, 1))/17px var(--font-mono);
-  text-align: center;
-}
-@media (min-width: 761px) {
-  .cc-bar-side {
-    display: none;
-  }
-}
-/* The smallest phones (iPhone SE, zoomed-in displays): smaller tab names so "Approved" never runs into the companion. */
-@media (max-width: 359px) {
-  .cc-tab-name {
-    font-size: calc(10px * var(--ts, 1));
-    letter-spacing: -0.01em;
-  }
-}
-/* Type: a button that looks like the link tabs. With Home and Approved on
-   the left and Type and Calendar on the right, every tab is one equal slot,
-   two either side, so your square stays in the middle. */
-.cc-tab-btn {
-  border: 0;
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
-}
-.cc-tab-btn:hover {
-  color: var(--ink);
-}
-/* Always on (still in the works, off for customers), switched on: the tab takes his color, and a small live dot sits on its icon. */
-.cc-tab-btn[data-on] {
-  color: var(--comp-strong);
-}
-.cc-tab-btn[data-on] .cc-tab-name {
-  font-weight: 600;
-}
-.cc-tab-live {
-  position: absolute;
-  top: -2px;
-  right: -4px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--signal-ok, #10b981);
-  box-shadow: 0 0 0 2px var(--surface-color);
-}
-/* He heard "Hey Companion": the dot turns his color and pulses. */
-.cc-tab-live[data-awake] {
-  background: var(--comp);
-  animation: cc-tab-live-pulse 1.2s ease-in-out infinite;
-}
-@keyframes cc-tab-live-pulse {
-  50% {
-    opacity: 0.4;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cc-tab-live[data-awake] {
-    animation: none;
-  }
-}
-/* Computers type straight into the bar (this covers the first paint, before the bar knows it's wide). */
-@media (min-width: 761px) {
-  .cc-tab-btn,
-  .cc-bar > .cc-tab {
-    display: none;
-  }
-}
-/*
- * While you talk on a phone, the tabs make way: "Listening…" on the left,
- * "Tap to stop" on the right, each as wide as two tabs, so your square stays
- * in the middle and its moving edge never reaches the words.
- */
-.cc-talk-side {
-  flex: 2 1 0;
-  min-width: 0;
-  margin: 0;
-  padding-left: 10px;
-  font-size: calc(14.5px * var(--ts, 1));
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.cc-talk-hint {
-  padding: 0 10px 0 0;
-  text-align: right;
-  font-size: calc(13px * var(--ts, 1));
-  color: var(--ink-muted);
-}
-.cc-talk-clock {
-  font: 500 calc(12px * var(--ts, 1)) var(--font-mono);
-  color: var(--ink-muted);
-}
-@media (max-width: 760px) {
-  /*
-   * On phones the folded bar runs the full width: Home, Approved, your
-   * square raised in the middle (the microphone), Type.
-   */
-  .cc-bar:not([data-open]) {
-    width: auto;
-  }
-}
-
-/* The voice bar: a nearly solid panel floating over the page, a dark mic on the right. */
-.cc-bar {
-  /* Nearly solid: at 72% the page's words showed through and fought with yours. */
-  background: color-mix(in srgb, var(--surface-color) 94%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(1.5);
-  backdrop-filter: blur(20px) saturate(1.5);
-  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
-  border-radius: 18px;
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 16px 36px -18px rgb(0 0 0 / 0.45);
-}
-:root.dark .cc-bar {
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 16px 36px -14px rgb(0 0 0 / 0.8);
-}
-.cc-bar:focus-within {
-  border-color: var(--ink);
-}
-.cc-mic {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  border-radius: 13px;
-  border: 0;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--ink) 86%, var(--ground)), var(--ink));
-  color: var(--ground);
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.18) inset, 0 6px 14px -8px rgb(0 0 0 / 0.5);
-}
-.cc-mic:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.cc-mic[aria-pressed="true"] {
-  background: var(--danger);
-  color: #fff;
-}
-.cc-mic:focus-visible {
-  outline: 2px solid var(--peri);
-  outline-offset: 2px;
-}
-
-/* Home: a fan of photos beside the greeting, and short rows in the cards. */
-.cc-fan {
-  display: flex;
-  justify-content: flex-end;
-}
-.cc-fan img {
-  width: 31%;
-  aspect-ratio: 3 / 4;
-  object-fit: cover;
-  border-radius: 14px;
-  border: 3px solid var(--ground);
-  box-shadow: 0 18px 30px -22px rgb(0 0 0 / 0.6);
-  margin-left: -6%;
-}
-.cc-fan img:nth-child(1) {
-  transform: rotate(-4deg) translateY(6px);
-}
-.cc-fan img:nth-child(3) {
-  transform: rotate(4deg) translateY(4px);
-}
-@media (max-width: 760px) {
-  .cc-fan {
-    justify-content: center;
-  }
-  .cc-fan img {
-    width: 28%;
-    /* Above the greeting on tablets the fan would otherwise grow taller than the greeting itself. */
-    max-width: 7rem;
-  }
-}
-/* A short window (a phone on its side, or a desktop zoomed in) keeps its height for the greeting and the list. */
-@media (max-height: 560px) {
-  .cc-fan {
-    display: none;
-  }
-}
-.cc-hrow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-.cc-hrow > img,
-.cc-hrow > .cc-hrow-blank {
-  width: 46px;
-  height: 46px;
-  border-radius: 10px;
-  object-fit: cover;
-  flex: none;
-  background: var(--raised);
-}
-.cc-hrow > div {
-  min-width: 0;
-  flex: 1;
-}
-.cc-hrow b {
-  display: block;
-  font-size: calc(15px * var(--ts, 1));
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--ink);
-}
-.cc-hrow small {
-  display: block;
-  color: var(--ink-muted);
-  font-size: calc(13px * var(--ts, 1));
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.cc-hrow > .cc-b {
-  flex: none;
-}
-.cc-conn {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.cc-conn span {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: calc(13.5px * var(--ts, 1));
-  background: var(--ground);
-  border-radius: 10px;
-  padding: 8px 10px;
-}
-.cc-conn i {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  background: var(--ink-muted);
-}
-.cc-conn i[data-on] {
-  background: var(--signal-ok);
-}
-
-/* Home's "Waiting for your review": one big row per shoot, the whole row a link. */
-/* The line under its title that says what the number beside Home means. */
-.cc-q-why {
-  margin: 4px 0 2px;
-  max-width: 60ch;
-}
-.cc-q-why .cc-count {
-  margin: 0 1px;
-  vertical-align: 1px;
-}
-.cc-q-title {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font: 700 calc(22px * var(--ts, 1))/1.2 var(--font-display);
-  letter-spacing: -0.02em;
-  color: var(--ink);
-}
-.cc-q-list {
-  display: grid;
-  margin-top: 14px;
-  background: var(--surface-color);
-  box-shadow: var(--shadow-float);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  overflow: hidden;
-}
-/* One compact row per shoot: photos, name, what's waiting in one line, and an arrow. The whole row is the link. */
-.cc-q-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 14px;
-  align-items: center;
-  padding: 12px 14px;
-  min-height: 72px;
-  color: var(--ink);
-  text-decoration: none;
-  transition: background-color 0.15s;
-}
-.cc-q-row + .cc-q-row {
-  border-top: 1px solid var(--line);
-}
-.cc-q-row:hover {
-  background: color-mix(in srgb, var(--ink) 4%, transparent);
-}
-.cc-q-row:hover .cc-q-go {
-  transform: translateX(3px);
-  color: var(--ink);
-}
-.cc-q-row:focus-visible {
-  outline: 2px solid var(--peri);
-  outline-offset: -2px;
-}
-.cc-q-thumbs {
-  display: flex;
-}
-.cc-q-thumbs img,
-.cc-q-blank {
-  width: 44px;
-  height: 54px;
-  border-radius: 10px;
-  object-fit: cover;
-  border: 2px solid var(--surface-color);
-  background: var(--raised);
-  flex: none;
-}
-.cc-q-blank {
-  display: block;
-}
-.cc-q-thumbs img + img {
-  margin-left: -26px;
-}
-.cc-q-text {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-.cc-q-name {
-  font: 600 calc(16px * var(--ts, 1))/1.25 var(--font-display);
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.cc-q-sum {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: calc(13.5px * var(--ts, 1));
-  color: var(--ink-muted);
-  min-width: 0;
-}
-.cc-q-sum > span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.cc-q-sum i {
-  width: 8px;
-  height: 8px;
-  flex: none;
-  border-radius: 2px;
-  background: var(--you);
-}
-.cc-q-sum[data-state="write"] i {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--ink-muted);
-}
-.cc-q-go {
-  display: grid;
-  place-items: center;
-  color: var(--ink-muted);
-  pointer-events: none;
-  transition: transform 0.15s, color 0.15s;
-}
-
-/* Teach me: the box for the next sample post, set apart so it reads as "add one here". */
-.cc-sample-new {
-  display: grid;
-  gap: 10px;
-  padding: 14px;
-  border-radius: 14px;
-  border: 1.5px dashed var(--field-edge);
-  background: var(--ground);
-}
-
-/* Your shoots: one folding section per group (ProjectList's GroupedShoots). */
-.cc-group {
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
-}
-.cc-group summary {
-  cursor: pointer;
-  list-style: none;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  font: 600 calc(17px * var(--ts, 1))/1.2 var(--font-display);
-  color: var(--ink);
-}
-.cc-group summary::-webkit-details-marker {
-  display: none;
-}
-.cc-group summary::before {
-  content: "";
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  border: 2px solid var(--ink);
-  transition: transform 0.2s;
-}
-.cc-group[open] summary::before {
-  transform: rotate(45deg);
-  background: var(--ink);
-}
-.cc-group[data-flash] {
-  animation: cc-flash 1.6s ease-out;
-  border-radius: 12px;
-}
-/* A shoot's posts, listed under it on Your shoots (ProjectList's ShootPosts). */
-.cc-shoot-posts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  width: 100%;
-  margin: 2px 0 2px;
-  padding: 0 0 0 68px;
-  list-style: none;
-}
-.cc-shoot-posts a {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 32px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--ground);
-  color: var(--ink);
-  font-size: calc(13.5px * var(--ts, 1));
-  font-weight: 500;
-}
-.cc-shoot-posts a:hover {
-  border-color: var(--ink-muted);
-}
-.cc-shoot-posts a:focus-visible {
-  outline: 2px solid var(--peri);
-  outline-offset: 2px;
-}
-.cc-shoot-posts a span {
-  color: var(--ink-muted);
-  font-weight: 400;
-}
-.cc-shoot-posts i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border: 1.5px solid var(--ink-muted);
-}
-.cc-shoot-posts a[data-state="approved"] i {
-  background: var(--signal-ok);
-  border-color: var(--signal-ok);
-}
-.cc-shoot-posts a[data-state="check"] i {
-  background: var(--you);
-  border-color: var(--you);
-}
-@media (max-width: 560px) {
-  .cc-shoot-posts {
-    padding-left: 4px;
-  }
-}
-/* A shoot's Group menu. */
-.cc-group-pick {
-  min-height: 40px;
-  max-width: 11rem;
-  border-radius: 10px;
-  border: 1.5px solid var(--field-edge);
-  background: var(--surface-color);
-  color: var(--ink);
-  padding: 0 8px;
-  font-size: calc(14px * var(--ts, 1));
-}
-/* A group on Home's Your shoots card, opening Your shoots at that group. */
-.cc-chip-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--ground);
-  color: var(--ink);
-  font-size: calc(14px * var(--ts, 1));
-  font-weight: 500;
-}
-.cc-chip-link:hover {
-  border-color: var(--ink-muted);
-}
-/*
- * The top bar is solid, not see-through: page text used to show through it,
- * and a hairline of the page peeked above it when a scroll landed between
- * pixels or bounced at the top. ::before carries the bar's color up past
- * the top edge (and over the iPhone's status bar area, if the app is ever
- * drawn there), so nothing can show above it either.
- */
-.cc-topbar {
-  background: var(--ground);
-}
-.cc-topbar::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 100%;
-  height: max(120px, calc(env(safe-area-inset-top, 0px) + 8px));
-  background: var(--ground);
-  pointer-events: none;
-}
-/*
- * The logo: always the way Home. On a phone, off Home, a small arrow slides
- * out from behind it (HomeMark in NavTabs), so it reads as "back" without
- * a separate pill.
- */
-.cc-home-mark {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  min-height: 40px;
-  margin-right: 6px;
-  padding: 0 4px 0 0;
-  border-radius: 12px;
-  color: var(--ink);
-}
-.cc-home-mark-arrow {
-  width: 0;
-  height: 18px;
-  opacity: 0;
-  transform: translateX(10px);
-  transition:
-    width 320ms var(--ease-arrive),
-    opacity 220ms var(--ease-arrive),
-    transform 320ms var(--ease-arrive);
-}
-@media (max-width: 760px) {
-  .cc-home-mark[data-away] {
-    padding-left: 2px;
-  }
-  .cc-home-mark[data-away] .cc-home-mark-arrow {
-    width: 18px;
-    margin-right: 2px;
-    opacity: 1;
-    transform: none;
-  }
-}
-.cc-home-mark:hover .cc-home-mark-arrow {
-  color: var(--ink);
-}
-.cc-home-mark:focus-visible,
-.cc-chip-link:focus-visible {
-  outline: 2px solid var(--peri);
-  outline-offset: 2px;
-}
-@media (max-width: 560px) {
-  .cc-row {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .cc-row > :last-child {
-    grid-column: 1 / -1;
-  }
-}
-
-/* The review desk: the preview on the left, the words and the decision on the right. */
-.cc-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font: 500 calc(11.5px * var(--ts, 1)) var(--font-mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-  padding: 6px 0;
-}
-.cc-back:hover {
-  color: var(--ink);
-}
-.cc-prog {
-  display: flex;
-  gap: 2px;
-  padding: 4px;
-  width: 100%;
-  max-width: 26rem;
-  border-radius: 14px;
-  background: var(--raised);
-}
-.cc-prog > button,
-.cc-prog > a {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--ink-muted);
-  font: 600 calc(14px * var(--ts, 1)) / 1.2 var(--font-sans);
-  white-space: nowrap;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background-color 0.2s, color 0.2s, box-shadow 0.2s;
-}
-.cc-prog > a[aria-current="page"],
-.cc-prog button[aria-selected="true"] {
-  background: var(--surface-color);
-  color: var(--ink);
-  box-shadow: 0 1px 3px rgb(25 24 22 / 0.14);
-}
-.cc-prog > a:hover,
-.cc-prog button:hover {
-  color: var(--ink);
-}
-.cc-prog button:focus-visible {
-  outline: 2px solid var(--peri);
-  outline-offset: 1px;
-}
-.cc-prog i {
-  width: 8px;
-  height: 8px;
-  flex: none;
-  border-radius: 2px;
-  background: var(--you);
-}
-.cc-prog button[data-state="ok"] i {
-  background: var(--peri);
-}
-.cc-prog button[data-state="none"] i {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--field-edge);
-}
-.cc-desk {
-  display: grid;
-  gap: clamp(18px, 3vw, 40px);
-  grid-template-columns: minmax(0, 1fr);
-}
-@media (min-width: 900px) {
-  .cc-desk {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-  }
-}
 /* Shoots: one card of rows (Dec 9 preview): stacked photos, the name, the posts as small chips, the ··· menu. */
 .cc-shoot-list {
   list-style: none;
@@ -4283,9 +3378,78 @@ html[data-touring="semi"] .cc-spot {
   background: var(--raised);
   color: var(--ink);
 }
-/* The phone's tabs live in the voice bar, either side of the companion. Computers have them in the top bar. */
-.cc-bar-side {
-  display: contents;
+/*
+ * The phone's tabs live in the voice bar, two either side of your square.
+ * Computers have them in the top bar. Each side is one cell holding its tabs
+ * and, in the same spot, what replaces them while you talk ("Listening…",
+ * "Tap to stop"): the two cross-fade, the old out first, so the bar keeps
+ * its height and your square never moves.
+ */
+.cc-bar-half {
+  flex: 2 1 0;
+  min-width: 0;
+  min-height: 48px;
+  display: grid;
+  align-items: center;
+  animation: cc-half-in 240ms var(--ease-arrive) 90ms backwards;
+}
+.cc-bar-half > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  transition:
+    opacity 220ms var(--ease-arrive) 120ms,
+    translate 220ms var(--ease-arrive) 120ms,
+    visibility 0s linear 0s;
+}
+.cc-half-tabs {
+  display: flex;
+  align-self: stretch;
+}
+.cc-bar-half[data-talking] > .cc-half-tabs,
+.cc-bar-half:not([data-talking]) > .cc-talk-side {
+  opacity: 0;
+  translate: 0 6px;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 140ms var(--ease-leave),
+    translate 140ms var(--ease-leave),
+    visibility 0s linear 140ms;
+}
+@keyframes cc-half-in {
+  from {
+    opacity: 0;
+  }
+}
+/* Opening the bar to type: the tabs fade away where they were, over the field coming in. */
+.cc-bar-half-leaving {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: calc(50% - 40px);
+  pointer-events: none;
+  animation: cc-half-out 140ms var(--ease-leave) both;
+}
+.cc-bar-half-l.cc-bar-half-leaving {
+  left: 8px;
+}
+.cc-bar-half-r.cc-bar-half-leaving {
+  right: 8px;
+}
+@keyframes cc-half-out {
+  to {
+    opacity: 0;
+  }
+}
+/* Opening it on a phone: the field and its close button wait until the tabs have faded away. */
+@media (max-width: 760px) {
+  .cc-bar[data-open] > :is(.cc-appear-now, .cc-bar-btn) {
+    animation: cc-appear 300ms var(--ease-arrive) 140ms both;
+  }
+}
+/* "Listening…" becoming "Turning it into text…": the new words fade in. */
+.cc-talk-words {
+  animation: cc-half-in 200ms ease backwards;
 }
 .cc-tab {
   flex: 1 1 0;
@@ -4323,7 +3487,7 @@ html[data-touring="semi"] .cc-spot {
   text-align: center;
 }
 @media (min-width: 761px) {
-  .cc-bar-side {
+  .cc-bar-half {
     display: none;
   }
 }
@@ -4391,8 +3555,6 @@ html[data-touring="semi"] .cc-spot {
  * in the middle and its moving edge never reaches the words.
  */
 .cc-talk-side {
-  flex: 2 1 0;
-  min-width: 0;
   margin: 0;
   padding-left: 10px;
   font-size: calc(14.5px * var(--ts, 1));
@@ -7143,6 +6305,40 @@ html[data-motion="less"] .cc-board-task-bar::after {
 }
 
 /*
+ * "Are you sure?" (ConfirmDialog, a <dialog>): it rises in over a fading
+ * shade and sinks away when closed, instead of appearing and vanishing.
+ * allow-discrete keeps it on screen (and on the top layer) while it fades.
+ */
+.cc-confirm,
+.cc-confirm::backdrop {
+  opacity: 0;
+  transition:
+    opacity 200ms var(--ease-leave),
+    translate 200ms var(--ease-leave),
+    display 200ms allow-discrete,
+    overlay 200ms allow-discrete;
+}
+.cc-confirm {
+  translate: 0 8px;
+}
+.cc-confirm[open],
+.cc-confirm[open]::backdrop {
+  opacity: 1;
+  translate: none;
+  transition-duration: 280ms;
+  transition-timing-function: var(--ease-arrive);
+}
+@starting-style {
+  .cc-confirm[open],
+  .cc-confirm[open]::backdrop {
+    opacity: 0;
+  }
+  .cc-confirm[open] {
+    translate: 0 8px;
+  }
+}
+
+/*
  * Less motion is calm, never static: nothing slides, flies, pops or bounces,
  * but what comes and goes still fades, quickly (--less-fade), so nothing
  * changes in a blink. The JS side waits the same LESS_FADE_MS (lib/access.ts).
@@ -7160,15 +6356,21 @@ html[data-motion="less"] .cc-board-task-bar::after {
     opacity: 0;
   }
 }
-html[data-motion="less"] :is(.cc-loaded, .cc-rise, .cc-unfold, .cc-pop-in, .cc-appear-now, .cc-menu-in, .cc-sheet-in, .cc-shade-in, .cc-count-pop, .cc-swap-arrive, [data-settled] .cc-pop, [data-settled] .cc-appear, [data-sheet-settled] .cc-slide-in, .cc-you-listen-glow, .cc-dev) {
+html[data-motion="less"] :is(.cc-loaded, .cc-rise, .cc-unfold, .cc-pop-in, .cc-appear-now, .cc-menu-in, .cc-sheet-in, .cc-shade-in, .cc-count-pop, .cc-swap-arrive, [data-settled] .cc-pop, [data-settled] .cc-appear, [data-sheet-settled] .cc-slide-in, .cc-you-listen-glow, .cc-dev, .cc-bar-half, .cc-talk-words) {
   animation: cc-less-in var(--less-fade) ease backwards !important;
 }
-html[data-motion="less"] :is(.cc-sink, .cc-fold, .cc-pop-out, .cc-menu-out, .cc-sheet-out, .cc-shade-out, .cc-swap-leave) {
+html[data-motion="less"] :is(.cc-sink, .cc-fold, .cc-pop-out, .cc-menu-out, .cc-sheet-out, .cc-shade-out, .cc-swap-leave, .cc-bar-half-leaving) {
   animation: cc-less-out var(--less-fade) ease both !important;
 }
 /* A posted tile's check fades in instead of popping. */
 html[data-motion="less"] .cc-tile[data-done]::after {
   animation: cc-less-in var(--less-fade) ease backwards !important;
+}
+/* The phone bar's tabs and "Listening…" still cross-fade, in place; "Are you sure?" still fades. */
+html[data-motion="less"] :is(.cc-bar-half > *, .cc-confirm),
+html[data-motion="less"] .cc-confirm::backdrop {
+  transition-duration: var(--less-fade) !important;
+  translate: none !important;
 }
 /* The tour's tap still shows where he pressed: a ring that fades. */
 html[data-motion="less"] .cc-tap-ripple {
@@ -7189,14 +6391,19 @@ html[data-motion="less"] :is(.cc-you-waves, .cc-say-pad-waves) i:nth-child(4) {
   animation-delay: -150ms !important;
 }
 @media (prefers-reduced-motion: reduce) {
-html :is(.cc-loaded, .cc-rise, .cc-unfold, .cc-pop-in, .cc-appear-now, .cc-menu-in, .cc-sheet-in, .cc-shade-in, .cc-count-pop, .cc-swap-arrive, [data-settled] .cc-pop, [data-settled] .cc-appear, [data-sheet-settled] .cc-slide-in, .cc-you-listen-glow, .cc-dev) {
+html :is(.cc-loaded, .cc-rise, .cc-unfold, .cc-pop-in, .cc-appear-now, .cc-menu-in, .cc-sheet-in, .cc-shade-in, .cc-count-pop, .cc-swap-arrive, [data-settled] .cc-pop, [data-settled] .cc-appear, [data-sheet-settled] .cc-slide-in, .cc-you-listen-glow, .cc-dev, .cc-bar-half, .cc-talk-words) {
   animation: cc-less-in var(--less-fade) ease backwards !important;
 }
-html :is(.cc-sink, .cc-fold, .cc-pop-out, .cc-menu-out, .cc-sheet-out, .cc-shade-out, .cc-swap-leave) {
+html :is(.cc-sink, .cc-fold, .cc-pop-out, .cc-menu-out, .cc-sheet-out, .cc-shade-out, .cc-swap-leave, .cc-bar-half-leaving) {
   animation: cc-less-out var(--less-fade) ease both !important;
 }
 html .cc-tile[data-done]::after {
   animation: cc-less-in var(--less-fade) ease backwards !important;
+}
+html :is(.cc-bar-half > *, .cc-confirm),
+html .cc-confirm::backdrop {
+  transition-duration: var(--less-fade) !important;
+  translate: none !important;
 }
 /* The tour's tap still shows where he pressed: a ring that fades. */
 html .cc-tap-ripple {

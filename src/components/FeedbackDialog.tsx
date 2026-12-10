@@ -109,32 +109,41 @@ export function FeedbackDialog({ open, onClose, look = false }: { open: boolean;
           </p>
         ) : (
           <>
-            <p className="mt-1 text-sm text-stone-600">
-              Something broken, confusing or good? It goes straight to the person building Creative Companion, with
-              the page you&apos;re on. Nothing from your shoot is attached.
-            </p>
+            <p className="mt-1 text-sm text-stone-600">Something broken, confusing or good? Tell me.</p>
             {look && <p className="mt-2 text-sm font-medium text-stone-800">Just showing you the box. Nothing gets sent from the tour.</p>}
             <label htmlFor="feedback-message" className="sr-only">
               Your feedback
             </label>
-            <GrowingTextarea
-              id="feedback-message"
-              data-autofocus={look ? undefined : true}
-              readOnly={look}
-              value={message}
-              onChange={(event) => setMessage(event.target.value)}
-              maxLength={MAX_FEEDBACK_CHARS}
-              rows={4}
-              placeholder="What happened, and what did you expect?"
-              className={`${inputClass} mt-3 min-h-28`}
-            />
-            <VoiceNote
-              provider={provider}
-              disabled={look || state === "sending"}
-              cues={[]}
-              intro="Tell it like you would a friend."
-              onSave={async (words) => setMessage((m) => (m.trim() ? `${m.trim()} ${words}` : words).slice(0, MAX_FEEDBACK_CHARS))}
-            />
+            {/*
+              One box, with your square in its corner (like New shoot's note):
+              tap it and talk, or type. It starts roomy and grows with what's
+              written or said, up to about half the screen, then scrolls, so a
+              long note stays readable. data-cc-plain: no second mic on it.
+            */}
+            <div className="relative mt-3 min-w-0">
+              <GrowingTextarea
+                id="feedback-message"
+                data-autofocus={look ? undefined : true}
+                data-cc-plain=""
+                readOnly={look}
+                value={message}
+                onChange={(event) => setMessage(event.target.value)}
+                maxLength={MAX_FEEDBACK_CHARS}
+                rows={5}
+                placeholder="Tap your square and tell me, or type it."
+                className={`${inputClass} min-h-36 max-h-[min(50dvh,28rem)] !overflow-y-auto !pl-14`}
+              />
+              <VoiceNote
+                compact
+                button="Say your feedback"
+                provider={provider}
+                disabled={look || state === "sending"}
+                cues={[]}
+                intro="Tell it like you would a friend."
+                onSave={async (words) => setMessage((m) => (m.trim() ? `${m.trim()} ${words}` : words).slice(0, MAX_FEEDBACK_CHARS))}
+              />
+            </div>
+            <p className="mt-2 text-xs text-stone-600">Goes to the person building the app, with the page you&apos;re on. Nothing from your shoots.</p>
             {error && (
               <p className="cc-rise mt-2 text-sm text-red-700" role="alert">
                 {error}

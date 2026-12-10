@@ -52,6 +52,7 @@ import { youAway } from "./visit";
 import { placeGuide, type GuidePlace } from "./beside";
 import { TAP_S, noteTapContact, tapPoint, tapReach, tapSquash, tapVector } from "./tap";
 import { onPageScroll, pageScrollY } from "../pageScroll";
+import { reduceMotion } from "../access";
 
 export type Personality = "curious" | "easy" | "playful";
 /** His own reactions in Lively, besides the shared ones. */
@@ -122,6 +123,10 @@ const SOLO: Partial<Record<LivelyState, LivelyState>> = { nod: "flip", listen: "
 const WHIMS: Record<Personality, [number, number, number]> = { curious: [0.12, 0.3, 1], easy: [0.34, 0.44, 1.7], playful: [0.08, 0.52, 0.7] };
 
 const f = (n: number) => n.toFixed(1);
+/** An opacity, fine enough to fade smoothly. */
+const o = (n: number) => n.toFixed(2);
+/** How far the listening look (glow, ring, waves) has faded in, 0 to 1. */
+const hearFade = { v: 0, at: 0 };
 const now = () => performance.now() / 1000;
 
 function spring(px: number, py: number, vx: number, vy: number, gx: number, gy: number, k: number, c: number, max: number, dt: number) {
@@ -2047,11 +2052,20 @@ export class LivelyEngine {
     const nest = L.pinned && !L.merged && !over && L.nestAt && !away ? L.nestAt : null;
     // Listening (the bar's mic is on): your square glows softly and shows sound waves inside.
     // Your square is the microphone, so nothing is drawn on it otherwise.
-    const hearing = !away && document.documentElement.hasAttribute("data-cc-listening");
-    const level = hearing ? Number(document.querySelector<HTMLElement>(".cc-voice-mark")?.style.getPropertyValue("--cc-level")) || 0 : 0;
+    // It fades in and out over a quarter second (the glow, the ring, the waves) rather than switching in a frame.
+    const hearNow = !away && document.documentElement.hasAttribute("data-cc-listening");
+    const hearClock = performance.now();
+    if (hearNow ? hearFade.v < 1 : hearFade.v > 0) {
+      const hearStep = Math.min(1, (hearClock - hearFade.at) / (reduceMotion() ? 150 : 250));
+      hearFade.v = hearNow ? Math.min(1, hearFade.v + hearStep) : Math.max(0, hearFade.v - hearStep);
+    }
+    hearFade.at = hearClock;
+    const hear = hearFade.v;
+    const hearing = hear > 0.01;
+    const level = hearNow ? Number(document.querySelector<HTMLElement>(".cc-voice-mark")?.style.getPropertyValue("--cc-level")) || 0 : 0;
     const glowDef = (gid: string) => `<filter id="${gid}" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="${f(Sy * 0.14)}"/></filter>`;
     const glowRect = (x: number, y: number, gid: string) =>
-      `<rect x="${f(x)}" y="${f(y)}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}" fill="var(--you)" opacity=".6" filter="url(#${gid})"/>`;
+      `<rect x="${f(x)}" y="${f(y)}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}" fill="var(--you)" opacity="${o(0.6 * hear)}" filter="url(#${gid})"/>`;
     const ysq = nest || away ? "" : (hearing ? glowRect(YX, YY, "lvG") : "") + `<rect ${YR} fill="url(#lvY)"/><rect ${YR} fill="url(#lvH)"/>`;
     if (nest) {
       const nx = YX - nest[0];
@@ -2059,8 +2073,8 @@ export class LivelyEngine {
       const NR = `x="${f(nx)}" y="${f(ny)}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}"`;
       // Alone in its box while it listens: the glow, a thin ring in your color, and the waves.
       const listen = hearing
-        ? `<rect x="${f(nx - 3)}" y="${f(ny - 3)}" width="${f(Sy + 6)}" height="${f(Sy + 6)}" rx="${f(Ry + 3)}" fill="none" stroke="var(--you)" stroke-width="2" opacity=".85"/>` +
-          wavesGlyph(nx + Sy / 2, ny + Sy / 2, Sy * 0.42, t, level)
+        ? `<rect x="${f(nx - 3)}" y="${f(ny - 3)}" width="${f(Sy + 6)}" height="${f(Sy + 6)}" rx="${f(Ry + 3)}" fill="none" stroke="var(--you)" stroke-width="2" opacity="${o(0.85 * hear)}"/>` +
+          `<g opacity="${o(hear)}">${wavesGlyph(nx + Sy / 2, ny + Sy / 2, Sy * 0.42, t, level)}</g>`
         : "";
       L.inNest(
         `<defs>${markDefs("lvn")}${hearing ? glowDef("lvnG") : ""}</defs>${hearing ? glowRect(nx, ny, "lvnG") : ""}<rect ${NR} fill="url(#lvnY)"/><rect ${NR} fill="url(#lvnH)"/>${listen}`,
@@ -2107,7 +2121,7 @@ export class LivelyEngine {
         wy += (dy / d) * Sy * 0.2;
         ws = Sy * 0.3;
       }
-      s += wavesGlyph(wx, wy, ws, t, level);
+      s += `<g opacity="${o(hear)}">${wavesGlyph(wx, wy, ws, t, level)}</g>`;
     }
 
     // Glow, dim and shapes.
