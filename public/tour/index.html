@@ -355,6 +355,48 @@ h2 .w,#where b .w,#cap b .w{animation-name:wordpop;animation-duration:.6s;animat
 #app.less .w,#app.less .face2,#app.less .face2 u,#app.less #where em.me,#app.less #where small,#app.less .btn.pri,#app.less #legend li{animation:none}
 #app.less #where b path{animation:none;stroke-dashoffset:0}
 #meta{position:absolute;left:16px;right:16px;top:calc(62px + var(--sat));text-align:center;font-size:13px;color:var(--muted);z-index:6;pointer-events:none;transition:opacity .4s}
+/* Every screen size. Phones in a browser (toolbars take the height), small phones: tighter words, so the page keeps its room */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#app.short #bubble{padding:4px 4px 8px}
+#app.short #bubble h2{font-size:22px;margin-bottom:4px}
+#app.short #bubble p{font-size:15px;line-height:1.36}
+#app.short .acts{margin-top:6px;gap:4px;flex-wrap:nowrap}
+#app.short .btn{min-height:40px;padding:0 14px}
+#app.short .btn.q{padding:0 8px}
+#app.short .hint{font-size:13.5px;white-space:nowrap}
+@media (max-width:350px){#app.short .hint{font-size:12.5px}#app.short .btn.q{padding:0 4px;font-size:13px}}
+#app.short #legend{gap:4px;margin-top:6px}
+#app.short #legend li{font-size:13px}
+#app.short #legend b{min-height:26px}
+#app.short #where{padding-top:calc(54px + var(--sat));padding-bottom:30px}
+#app.short #where b{font-size:25px}
+#app.short #where p{margin-top:3px;font-size:12px}
+#app.short #cap.panel b{font-size:26px}
+#app.short #cap.panel small{font-size:14px}
+#app.short #cap.panel .row{margin-top:6px;font-size:16px}
+@media (max-height:620px){#app.short #where small{display:none}#app.short #bubble h2{font-size:20px}#app.short #bubble p{font-size:14px}}
+/* On its side: his words in a column on the right, the page on the left, your bar along the bottom */
+#app.side #bubble{left:auto;right:12px;width:var(--sidew);max-width:none;margin:0;bottom:calc(12px + var(--sab));text-align:left;padding:4px 4px 6px}
+#app.side #dock{left:calc((100% - var(--sidew) - 24px)/2);width:min(calc(100% - var(--sidew) - 40px),360px)}
+#app.side #bubble::before{left:-48px;right:-100vw;top:-100vh;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--hdr) 75%,transparent) 28px,var(--hdr) 48px)}
+#app.side #bubble h2{font-size:20px}
+#app.side #bubble p{font-size:14.5px;line-height:1.36}
+#app.side #legend{gap:3px;margin-top:6px}#app.side #legend li{font-size:13px}#app.side #legend b{min-height:26px}
+#app.side .acts{justify-content:flex-start;margin-top:8px}
+#app.side #where{right:calc(var(--sidew) + 24px);padding-top:calc(52px + var(--sat));padding-bottom:22px}
+#app.side #where b{font-size:22px}
+#app.side #where small{display:none}
+#app.side #where p{margin-top:2px;font-size:12px}
+#app.side #cap,#app.side #cap.panel{left:auto;right:12px;width:var(--sidew);bottom:calc(12px + var(--sab))}
+#app.side #cap.panel::before{left:-48px;right:-100vw;top:-100vh;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--hdr) 75%,transparent) 28px,var(--hdr) 48px)}
+#app.side #cap.panel b{font-size:22px}
+#app.side #cap.panel small{font-size:13px}
+#app.side #cap.panel .row{margin-top:4px;font-size:15px}
+#app.side #inapp .col{margin:0 0 0 max(12px,calc((100% - var(--sidew) - 24px - 430px)/2));width:min(430px,calc(100% - var(--sidew) - 48px))}
+#app.side #inapp .tip{left:calc(100% + 24px);right:auto;width:var(--sidew);bottom:calc(12px + var(--sab));text-align:left}
+#app.side #inapp .tip::before{left:-48px;right:-100vw;top:-100vh;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--hdr) 75%,transparent) 28px,var(--hdr) 48px)}
+#app.side #inapp .tip .row{justify-content:flex-start}
+#app.side #meta{right:calc(var(--sidew) + 24px)}
 </style>
 </head>
 <body>
@@ -561,7 +603,13 @@ setLess(less);
 
 let fit = 1;
 const dock = $("#dock"); let dockOn = false;
+// Screen shapes: "short" (phone browsers with their toolbars, small phones) packs the words tighter;
+// "side" (a phone on its side, a short wide window) puts his words in a column on the right, the page on the left
+let side = false, short = false;
+const SIDE_W = () => Math.min(380, Math.round(innerWidth*.44));
 function layout(){ fit = Math.min(innerWidth / 390, innerHeight / 700); stage.style.transform = `scale(${fit})`;
+  side = innerWidth >= innerHeight*1.25 && innerHeight < 620; short = !side && innerHeight < 780;
+  $("#app").classList.toggle("side", side); $("#app").classList.toggle("short", short); $("#app").style.setProperty("--sidew", SIDE_W() + "px");
   bbPx = dockOn ? Math.round(dock.offsetHeight*.8 + 6) + dockGap : 14; $("#app").style.setProperty("--bb", bbPx + "px"); }
 let bbPx = 14, dockGap = 0;
 layout();
@@ -699,20 +747,30 @@ function frame(now){
 const FINP = 46, FINPOS = {home:[-950,0], new:[0,0], shoot:[950,0], shoots:[-1425,-1500], you:[-475,-1500], teach:[475,-1500], settings:[1425,-1500]};
 function camFor(s){
   const vw = innerWidth, vh = innerHeight;
-  if (s.intro) return {x:0, y:-430, z:2000, yaw:0, pitch:2, dist:0};
-  const top = $("#hud").offsetHeight + (s.finale ? 64 : 108), bot = vh - bbPx - bubble.offsetHeight - 30, band = Math.max(150, bot - top);
-  const oy = ((top + bot)/2 - vh/2)/fit;
-  if (s.finale) { const dist = vw/fit < 500 ? 9200 : 5200; return {x:0, y:-800 - oy*(P + dist)/P, z:-750, yaw:0, pitch:FINP, dist}; }
+  if (s.intro) return introCam();
+  // the band of screen left for the page: under the top bar and "You're on", over his words (beside them, on a side layout)
+  const top = $("#hud").offsetHeight + (s.finale ? 64 : short ? 78 : 108), bot = side ? vh - bbPx - 16 : vh - bbPx - bubble.offsetHeight - (short ? 14 : 30), band = Math.max(110, bot - top);
+  const right = side ? vw - SIDE_W() - 24 : vw, bandW = side ? right - 16 : vw;
+  const oy = ((top + bot)/2 - vh/2)/fit, ox = side ? ((16 + right)/2 - vw/2)/fit : 0;
+  if (s.finale) { const dist = bandW/fit < 500 ? 9200 : 5200; return {x:-ox*(P + dist)/P, y:-800 - oy*(P + dist)/P, z:-750, yaw:0, pitch:FINP, dist}; }
   const T = towers[s.p]; let [x, y, w, h] = spotOf(s); const bp = budLocal(s);
   if (s.spot) { if (bp.above) y -= 52; h += 52; }
-  const k = clamp(.94*band/(fit*h), .4, Math.min(.9, .9*vw/(fit*390)));
-  const c = L2W(T, 195, y + h/2 - oy/k);
+  const k = clamp(.94*band/(fit*h), .25, Math.min(.9, .9*bandW/(fit*390)));
+  const c = L2W(T, 195 - ox/k, y + h/2 - oy/k);
   return {x:c.x, y:c.y, z:c.z, yaw:T.a + (T.a > 0 ? -3 : 3), pitch:2, dist:P*(1/k - 1)};
+}
+// The opening view: the avenue fits between the top bar and his words (beside them, on a side layout); narrow screens step back to see all of it
+function introCam(){
+  const vw = innerWidth, vh = innerHeight, top = $("#hud").offsetHeight + 30, bot = side ? vh - 16 : vh - bubble.offsetHeight - 24 - (bbPx - 14);
+  const right = side ? vw - SIDE_W() - 24 : vw, dist = P*Math.max(0, 560/((right - 16)/fit) - 1, 600/((bot - top)/fit) - 1), k = (P + dist)/P;
+  const ox = side ? ((16 + right)/2 - vw/2)/fit : 0, oy = ((top + bot)/2 - vh/2)/fit;
+  return {x:-ox*k, y:-680 - oy*k, z:2000, yaw:0, pitch:2, dist, ox, top, bot, right};
 }
 // The first look at a new page: the whole page, top to bottom, before he zooms in on its parts
 function overCam(T){
-  const vh = innerHeight, top = $("#hud").offsetHeight + 14, bot = vh - bbPx - 150, ext = STACK.includes(T.k) ? 120 : 0, k = clamp(.97*(bot - top)/(fit*(T.H + ext)), .2, .9);
-  const c = L2W(T, 195, (T.H - ext)/2 - ((top + bot)/2 - vh/2)/fit/k);
+  const vw = innerWidth, vh = innerHeight, top = $("#hud").offsetHeight + 14, bot = vh - bbPx - (side ? 16 : short ? 128 : 150), ext = STACK.includes(T.k) ? 120 : 0;
+  const right = side ? vw - SIDE_W() - 24 : vw, k = clamp(Math.min(.97*(bot - top)/(fit*(T.H + ext)), .9*(right - 16)/(fit*390)), .2, .9), ox = side ? ((16 + right)/2 - vw/2)/fit : 0;
+  const c = L2W(T, 195 - ox/k, (T.H - ext)/2 - ((top + bot)/2 - vh/2)/fit/k);
   return {x:c.x, y:c.y, z:c.z, yaw:T.a, pitch:2, dist:P*(1/k - 1), k};
 }
 function overBud(T){ const k = overCam(T).k, c = L2W(T, 372, 30, 60); return {...c, s: clamp(.8/k, 1, 2.3)}; }
@@ -720,7 +778,7 @@ function overBud(T){ const k = overCam(T).k, c = L2W(T, 372, 30, 60); return {..
 function budLocal(s){ const [x, y, w, h] = spotOf(s); if (s.at) return {u: s.at[0], v: s.at[1], above:true}; if (!s.spot) return {u: x + w - 60, v: y + h - 40, above:true}; const above = y > 120; return {u: x + w - 36, v: above ? y - 23 : y + h + 27, above}; }
 function budFor(s){
   const vw = innerWidth, vh = innerHeight;
-  if (s.intro) return {x:0, y:-430 + (vh*.33 - vh/2)/fit, z:2000, s:.34*Math.min(vw, vh*.8)/fit/46};
+  if (s.intro) { const c = introCam(), k = (P + c.dist)/P; return {x:c.x + c.ox*k, y:c.y + (c.top + (c.bot - c.top)*.36 - vh/2)/fit*k, z:2000, s:(side || vw < 700 ? .24 : .26)*Math.min(c.right - 16, vh*.8)/fit/46*k}; }
   if (s.finale) { const c = camFor(s), k = (P + c.dist)/P, r = 0; return {x:c.x + r*Math.cos(c.yaw*RAD), y:c.y - (vh*.5 - $("#hud").offsetHeight - 34)/fit*k*.94, z:c.z - r*Math.sin(c.yaw*RAD), s:36/fit/46*k}; }
   const b = budLocal(s), c = L2W(towers[s.p], b.u, b.v, 54); return {...c, s:1};
 }
