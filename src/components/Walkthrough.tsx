@@ -209,6 +209,8 @@ function Tour() {
   }, [src]);
 
   if (!src) return null;
+  // Its height, not top + bottom: Safari sizes a frame by height only. Never taller than the
+  // screen you can see (the installed iPhone app can lay the page out ~60px below the glass).
   return createPortal(
     <iframe
       ref={frame}
@@ -219,7 +221,7 @@ function Tour() {
         setOn(true);
         frame.current?.focus();
       }}
-      className={`cc-tour-film fixed inset-0 z-[200] h-dvh w-screen border-0 bg-[var(--ground)] ${on ? "" : "pointer-events-none"}`}
+      className={`cc-tour-film fixed inset-x-0 top-0 z-[200] h-[calc(100%-var(--cc-below-screen))] w-full border-0 bg-[var(--ground)] ${on ? "" : "pointer-events-none"}`}
     />,
     document.body,
   );

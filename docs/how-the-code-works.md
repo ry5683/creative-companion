@@ -416,7 +416,7 @@ step count opens "Jump to a part"; Skip goes to "Where things are". The
 frame tells the app "close" (Close at the end) or "first-shoot" ("Make my
 first shoot": the real New shoot opens underneath with its first-shoot
 hints, `lib/companion/firstShoot.ts`, and the film fades away to reveal it).
-Only this site may frame `/tour` (`securityHeaders(..., true)` in
+The tour fits any screen: short screens (a phone browser with its toolbars) get tighter words so the page keeps its room, and a short wide screen (a phone on its side) puts his words in a column on the right (`short` and `side` in its `layout()`). Only this site may frame `/tour` (`securityHeaders(..., true)` in
 `next.config.ts`). When a page changes a lot, retake its pictures (the
 capture script is kept with the project's tour files, not in the repo).
 
