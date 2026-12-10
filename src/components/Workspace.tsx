@@ -16,7 +16,6 @@ import { companionHold, companionPet, companionReact } from "@/lib/companion/sto
 import { describeCommand, parseAction, parseCommand, parseNaming, replaceOnce, type Action } from "@/lib/commands";
 import { findUnconfirmedInProject } from "@/lib/verify";
 import { writingNow } from "@/lib/exportReady";
-import { SHOW_QR_EVENT } from "./PhoneHandoff";
 import { closeTop, pressButton, scrollPage, typeInto } from "@/lib/pressButton";
 import { verdicts } from "@/lib/components";
 import { DraftProgress, DraftTabs, ExportBar, OPEN_STORY_EVENT, StartCard, StoryCard, SuggestedDetails, uploadPhotos, decide, defaultTab, type Decision, type OutputKind } from "./sections";
@@ -26,7 +25,8 @@ import { Button, Hint } from "./ui";
 import { ShootMaterial } from "./ShootMaterial";
 import { Collapsible, Menu } from "./brand";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { AllDone } from "./AllDone";
+import { AllDone, OPEN_WEEK_EVENT } from "./AllDone";
+import { reduceMotion } from "@/lib/access";
 import { ReviewLinkPanel } from "./ReviewLinkPanel";
 import { useFeature } from "@/lib/useFeatures";
 import { WeekPlanner } from "./WeekPlanner";
@@ -295,7 +295,7 @@ export function Workspace() {
   /** The log of what he suggested on this shoot. */
   const [logOpen, setLogOpen] = useState(false);
   /** The All done screen, once the last post is approved during this visit (with how long the review took). */
-  const [finished, setFinished] = useState<{ id: string; tookMs: number } | null>(null);
+  const [finished, setFinished] = useState<{ id: string; tookMs: number | null } | null>(null);
   /** When this shoot was opened (again whenever the page moves to another shoot). */
   const openedAt = useRef(0);
   useEffect(() => {
@@ -932,9 +932,13 @@ export function Workspace() {
       }
       case "qr":
         if (!project.carousel?.approved && !project.reel?.approved) return say("Approve the post first: say “looks good”.");
+        // All done shows the code for the phone; until everything is approved, it's under the post.
+        if (allApproved(project)) {
+          setFinished({ id: project.id, tookMs: null });
+          return say("Here's the code. Point your phone's camera at it.");
+        }
         setTab(project.carousel?.approved ? "carousel" : "reel");
-        setTimeout(() => window.dispatchEvent(new Event(SHOW_QR_EVENT)), 400);
-        return say("Pick where it's going, and I'll show the code for your phone.");
+        return say("Tap Post under the post, and I'll show the code for your phone.");
       case "copy": {
         if (!draft) return say("That draft isn't written yet.");
         const words = kind === "carousel" ? carouselToText(project) : kind === "blog" ? blogToMarkdown(project) : reelToText(project);
@@ -972,7 +976,7 @@ export function Workspace() {
   return (
     <div ref={root} className="cc-loaded grid gap-4">
       {showDone ? (
-        <AllDone project={project} tookMs={finished.tookMs} onSeePosts={() => setFinished(null)} />
+        <AllDone project={project} tookMs={finished.tookMs} onSeePosts={() => setFinished(null)} week={planningOn} />
       ) : (
         <>
         {/* The name, with the ··· menu beside it; the drafts' tabs go under it, the full width on a phone. */}
@@ -1210,6 +1214,16 @@ function agoLabel(iso: string): string {
 function MoreForShoot({ project, actions, week }: { project: Project; actions: WorkspaceActions; week: boolean }) {
   const reviewReady = useFeature("reviewLinks");
   const [open, setOpen] = useState<"week" | "client" | null>(null);
+  // "Plan my week" on All done: open the planner and bring it into view.
+  useEffect(() => {
+    if (!week) return;
+    const onOpen = () => {
+      setOpen("week");
+      window.setTimeout(() => document.getElementById("more-for-shoot")?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" }), 50);
+    };
+    window.addEventListener(OPEN_WEEK_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_WEEK_EVENT, onOpen);
+  }, [week]);
   if (!week && !reviewReady) return null;
   const row = (id: "week" | "client", icon: ReactNode, title: string, hint: string) => (
     <button type="button" className="cc-you-row" aria-expanded={open === id} aria-controls={`more-${id}`} onClick={() => setOpen(open === id ? null : id)}>
