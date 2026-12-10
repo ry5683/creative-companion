@@ -6,7 +6,7 @@ import { kitExtras, kitFraming, parseKit, readKitParams, type PostKit } from "@/
 import { withCredits } from "@/lib/credits";
 import { CAMERA_NAMES, ROLE_NAMES } from "@/lib/beats";
 import { blogPlain } from "@/lib/blogFormat";
-import { PLATFORM_RULES, cleanPlatforms, type Platform } from "@/lib/platforms";
+import { PLATFORM_RULES, cleanPlatforms } from "@/lib/platforms";
 import { FRAME_RATIO } from "@/lib/postFrame";
 import { STORY_APPS, STORY_RATIO, destinationLabel, destinationName, readDestination, type Destination } from "@/lib/postTo";
 import { copyNow } from "@/lib/shareToApp";
@@ -15,6 +15,7 @@ import { Disclosure } from "./brand";
 import { CheckIcon } from "./icons";
 import { BrandMark } from "./platformIcons";
 import { PostToApp } from "./PostToApp";
+import { PostTiles, captionOf, hasPost } from "./PostTiles";
 import { Button } from "./ui";
 
 /**
@@ -29,7 +30,7 @@ import { Button } from "./ui";
 type Loaded = { state: "loading" } | { state: "ready"; kit: PostKit } | { state: "expired" } | { state: "broken" };
 
 /** Loads a kit: from its expiring link when hosted, or straight from the shoot locally. */
-async function loadKit(k: string | null, t: string | null, project: string | null, storageUrl: string): Promise<Loaded> {
+export async function loadKit(k: string | null, t: string | null, project: string | null, storageUrl: string): Promise<Loaded> {
   if (project) {
     const [{ project: p }, { settings }] = await Promise.all([
       api<{ project: Project }>(`/api/projects/${encodeURIComponent(project)}`),
@@ -70,11 +71,6 @@ async function loadKit(k: string | null, t: string | null, project: string | nul
   return { state: "ready", kit };
 }
 
-/** Whether a kit holds the social post (photos or a caption), as opposed to only the TikTok or blog. */
-const hasPost = (kit: PostKit) => kit.photos.length > 0 || kit.caption.trim() !== "";
-
-/** The words for one platform: its own, when it has them, or the main caption, with the vendor credits at the end. */
-const captionOf = (kit: PostKit, platform: Platform) => withCredits(kit.captions?.[platform] || kit.caption, kit.credits, platform);
 
 /** The app picked on the computer, when this kit has what it needs. */
 function pickedIn(kit: PostKit, to: string | null): Destination | null {
@@ -158,7 +154,15 @@ export function PostKitView({
           </Disclosure>
         </>
       ) : (
-        <Rest kit={kit} picked={null} />
+        <>
+          {/* One code for everything: the app tiles first, as on All done, the details folded below. */}
+          <PostTiles kit={kit} />
+          <Disclosure label="Photos, captions and the rest">
+            <div className="space-y-5 pt-2">
+              <Rest kit={kit} picked={null} />
+            </div>
+          </Disclosure>
+        </>
       )}
     </div>
   );

@@ -5332,6 +5332,99 @@ html[data-touring="semi"] .cc-spot {
   color: var(--ink);
 }
 
+/* Posting from the phone: one tile per app, like the share sheet (PostTiles). */
+.cc-tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+.cc-tile {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 112px;
+  padding: 14px 6px 12px;
+  border-radius: 18px;
+  background: var(--surface-color);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  text-align: center;
+  transition:
+    border-color 200ms ease,
+    background-color 200ms ease,
+    transform 150ms ease;
+}
+.cc-tile:active {
+  transform: scale(0.97);
+}
+.cc-tile:disabled {
+  opacity: 0.55;
+}
+.cc-tile[aria-busy] .cc-tile-ic {
+  opacity: 0.6;
+}
+.cc-tile-ic {
+  width: 50px;
+  height: 50px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  transition: opacity 200ms ease;
+}
+.cc-tile-name {
+  font-weight: 600;
+  font-size: calc(14px * var(--ts, 1));
+}
+.cc-tile-meta {
+  margin-top: -4px;
+  font-size: calc(12px * var(--ts, 1));
+  color: var(--ink-muted);
+}
+.cc-tile[data-done] {
+  border-color: color-mix(in srgb, var(--peri) 45%, var(--line));
+  background: color-mix(in srgb, var(--peri) 9%, var(--surface-color));
+}
+.cc-tile[data-done]::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--peri)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 100% no-repeat;
+  animation: cc-count-pop 300ms var(--ease-settle, ease);
+}
+/* All done on a computer: what you did on the left, the code for your phone on the right. */
+@media (min-width: 900px) {
+  .cc-done-web {
+    max-width: 1060px;
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 56px;
+    align-items: center;
+    text-align: left;
+    justify-items: start;
+  }
+  .cc-done-web .cc-tally {
+    justify-content: flex-start;
+  }
+  .cc-done-web .cc-sub {
+    max-width: 30em;
+  }
+}
+
 /* Teach me: three numbered ways to teach, each opening in place. */
 .cc-teach-steps {
   list-style: none;
@@ -7073,6 +7166,10 @@ html[data-motion="less"] :is(.cc-loaded, .cc-rise, .cc-unfold, .cc-pop-in, .cc-a
 html[data-motion="less"] :is(.cc-sink, .cc-fold, .cc-pop-out, .cc-menu-out, .cc-sheet-out, .cc-shade-out, .cc-swap-leave) {
   animation: cc-less-out var(--less-fade) ease both !important;
 }
+/* A posted tile's check fades in instead of popping. */
+html[data-motion="less"] .cc-tile[data-done]::after {
+  animation: cc-less-in var(--less-fade) ease backwards !important;
+}
 /* The tour's tap still shows where he pressed: a ring that fades. */
 html[data-motion="less"] .cc-tap-ripple {
   animation: cc-less-out 600ms ease-out both !important;
@@ -7097,6 +7194,9 @@ html :is(.cc-loaded, .cc-rise, .cc-unfold, .cc-pop-in, .cc-appear-now, .cc-menu-
 }
 html :is(.cc-sink, .cc-fold, .cc-pop-out, .cc-menu-out, .cc-sheet-out, .cc-shade-out, .cc-swap-leave) {
   animation: cc-less-out var(--less-fade) ease both !important;
+}
+html .cc-tile[data-done]::after {
+  animation: cc-less-in var(--less-fade) ease backwards !important;
 }
 /* The tour's tap still shows where he pressed: a ring that fades. */
 html .cc-tap-ripple {
