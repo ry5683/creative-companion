@@ -40,6 +40,13 @@ describe("security headers", () => {
     expect(value(securityHeaders(false, null), "Strict-Transport-Security")).toBeUndefined();
   });
 
+  it("lets only this site frame the tour, and nothing frames the app", () => {
+    expect(value(securityHeaders(true, supabase), "X-Frame-Options")).toBe("DENY");
+    expect(value(securityHeaders(true, supabase), "Content-Security-Policy")).toContain("frame-ancestors 'none'");
+    expect(value(securityHeaders(true, supabase, true), "X-Frame-Options")).toBe("SAMEORIGIN");
+    expect(value(securityHeaders(true, supabase, true), "Content-Security-Policy")).toContain("frame-ancestors 'self'");
+  });
+
   it("never passes the post kit's private link on to other sites", () => {
     expect(value(KIT_HEADERS, "Referrer-Policy")).toBe("no-referrer");
   });

@@ -403,42 +403,22 @@ and hands him things to point out with `setTips()` in
 `src/lib/companion/tips.ts`. The rule throughout: his mood changes how he
 moves, never how well or how fast he helps.
 
-The guided tour is his too. Its script (each stop's page, what he points
-at, and what he says) is `src/lib/companion/tour.ts`, and
-`src/components/Walkthrough.tsx` runs it: it gets to each page by tapping
-through the app the way you would (a tab in the bars, a button on the page,
-or the account menu, each pointed at and named first; `tapThrough()`), so
-you learn the path. Only when nothing on screen leads there does it open
-the page directly. Then it scrolls the spot into the clear part of the
-screen and shows the stop as a tip that stays until you press Next. Every
-page in the app has a stop. To point the tour at something new, give it a
-`data-guide="..."` name and add a stop; a new page also needs a stop.
-
-Phones get their own tour: `tourFor("phone")` or `tourFor("computer")`
-picks the stops (a stop with `only` is in one tour), and a spot's
-`phoneText` is what he says on the phone tour. The phone tour starts at the
-bottom bar instead of the top tabs and talks about the camera roll, the mic
-square and the share menu. Which tour you get follows the layout (the
-phone's bottom bar below 761 px).
-
-The first half of the tour is one sample shoot, start to finish. On New
-shoot he shows how adding photos looks (`components/companion/uploadDemo.ts`,
-drawn in the app rather than a video), the sample photos land, he fills in
-the name and note (`lib/companion/tourSample.ts` carries those steps to
-`NewShoot.tsx`) and taps Write. Write then calls `POST /api/projects/sample`
-(`lib/sampleShoot.ts`), which makes the shoot from photos that ship with the
-app (`public/sample-shoot`) with its posts already written: no AI, not
-counted against the plan, and approving or editing it teaches nothing (the
-AI routes refuse it or quietly do nothing). The tour deletes the sample when
-it ends; one left behind by a closed tab goes on the next visit. After he
-approves the sample, he shows how posting to Instagram goes
-(`components/companion/postDemo.ts`): on a computer he taps Post to
-Instagram so the real QR code shows, and a drawn phone scans the code, opens
-the post, picks Instagram in the share sheet, pastes the caption and shares;
-on a phone the same steps start from the Post button. Before he taps
-anything or changes page, he says exactly what he'll tap and where he's
-taking you (`goLine()` in `tour.ts`), and his words stay up long enough to
-read (`readingMs()`).
+The tour is his too, told like a short film. It is a plain page of its
+own, `public/tour/index.html`, with pictures of every page beside it
+(`public/tour/img` for light, `public/tour/img-dark` for dark).
+`src/components/Walkthrough.tsx` lays it over the app in a frame and passes
+it, in the address, the app's look (light or dark), your square's and his
+colors, his name, Less motion and the iPhone's safe-area insets; the tour
+never changes a setting. Each page stands as a big screen in a soft world;
+he flies from one to the next and you move on by tapping the real buttons
+(your bar, "New shoot", "You" > "Settings"), so you learn the path. The
+step count opens "Jump to a part"; Skip goes to "Where things are". The
+frame tells the app "close" (Close at the end) or "first-shoot" ("Make my
+first shoot": the real New shoot opens underneath with its first-shoot
+hints, `lib/companion/firstShoot.ts`, and the film fades away to reveal it).
+Only this site may frame `/tour` (`securityHeaders(..., true)` in
+`next.config.ts`). When a page changes a lot, retake its pictures (the
+capture script is kept with the project's tour files, not in the repo).
 
 Posting from a computer: the Post to Instagram button (`PostToApp.tsx`,
 given the shoot) shows a QR code for that app. The phone's camera opens the

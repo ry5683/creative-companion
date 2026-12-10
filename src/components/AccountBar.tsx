@@ -14,7 +14,6 @@ import { useFeature } from "@/lib/useFeatures";
 import { OnPage } from "./OnPage";
 import { HelpDialog } from "./HelpDialog";
 import { Walkthrough } from "./Walkthrough";
-import { TOUR_FEEDBACK_EVENT, TOUR_MENU_EVENT } from "@/lib/companion/tour";
 import { Menu } from "./brand";
 import { IdleSignOut } from "./IdleSignOut";
 import { FORWARD } from "./PageMotion";
@@ -44,22 +43,8 @@ export function AccountBar() {
   const [known, setKnown] = useState(false);
   const router = useRouter();
   const [feedback, setFeedback] = useState(false);
-  /** The tour opened the box just to show it: nothing can be sent. */
-  const [feedbackLook, setFeedbackLook] = useState(false);
   const closeFeedback = useCallback(() => setFeedback(false), []);
-  const openFeedback = useCallback(() => {
-    setFeedbackLook(false);
-    setFeedback(true);
-  }, []);
-  useEffect(() => {
-    const onTourFeedback = (event: Event) => {
-      const open = !!(event as CustomEvent<boolean>).detail;
-      if (open) setFeedbackLook(true);
-      setFeedback(open);
-    };
-    addEventListener(TOUR_FEEDBACK_EVENT, onTourFeedback);
-    return () => removeEventListener(TOUR_FEEDBACK_EVENT, onTourFeedback);
-  }, []);
+  const openFeedback = useCallback(() => setFeedback(true), []);
   const feedbackOn = useFeature("feedback");
   const [help, setHelp] = useState(false);
   const closeHelp = useCallback(() => setHelp(false), []);
@@ -73,13 +58,6 @@ export function AccountBar() {
       removeEventListener(OPEN_FEEDBACK_EVENT, openFeedback);
     };
   }, [openFeedback]);
-  /** The tour's last stop holds the account menu open to show what's in it. */
-  const [tourMenu, setTourMenu] = useState(false);
-  useEffect(() => {
-    const onTourMenu = (event: Event) => setTourMenu(!!(event as CustomEvent<boolean>).detail);
-    addEventListener(TOUR_MENU_EVENT, onTourMenu);
-    return () => removeEventListener(TOUR_MENU_EVENT, onTourMenu);
-  }, []);
   const [sessions, setSessions] = useState<{ lightroom: boolean; resolve: boolean }>({ lightroom: false, resolve: false });
 
   useEffect(() => {
@@ -173,7 +151,7 @@ export function AccountBar() {
             <OnPage>
               <IdleSignOut />
               <Walkthrough />
-              <FeedbackDialog open={feedback} onClose={closeFeedback} look={feedbackLook} />
+              <FeedbackDialog open={feedback} onClose={closeFeedback} />
             </OnPage>
           )}
           <OnPage>
@@ -187,7 +165,6 @@ export function AccountBar() {
               <AccountMenu
                 email={email}
                 founder={founder}
-                showOpen={tourMenu}
                 sessions={sessions}
                 anyConnected={anyConnected}
                 connectedLabel={connectedLabel}
@@ -233,7 +210,7 @@ function AccountMenu({
 }: {
   email: string | null;
   founder: boolean;
-  showOpen: boolean;
+  showOpen?: boolean;
   sessions: { lightroom: boolean; resolve: boolean };
   anyConnected: boolean;
   connectedLabel: string;

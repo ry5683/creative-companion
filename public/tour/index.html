@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tour</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Instrument+Sans:wght@400..700&display=swap" rel="stylesheet">
+<style>
+/* IDEA: the app is a place. Every page is a giant screen standing on a night avenue; the companion
+   hops ahead along lit stepping stones and the camera walks behind him, then steps up to each screen.
+   One visual world on purpose: single dark theme. Phone first: the words sit at the bottom like a
+   caption and the camera always frames the spot above the caption. */
+:root{color-scheme:light;--bg:#efe9df;--bg1:#fbf8f2;--bg2:#e0d7c9;--hdr:#f4efe7;--ink:#191816;--ink2:#2b2925;--paper:#fffdf8;--coal:#191816;--teal:#148f86;--teal2:#3cb2a8;--you:#f28c38;--muted:#6b675f;
+  --line:rgba(25,24,22,.16);--glass:rgba(255,253,248,.82);--tip:#191816;--tipfg:#fff;--shade:rgba(25,24,22,.13);--pg:#f3eee8;--pgbox:#fefdf9;--pgnote:#f0ece3;--pgink:#191816;
+  --display:"Bricolage Grotesque",system-ui,sans-serif;--body:"Instrument Sans",system-ui,sans-serif;
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
+/* the dark look: the same world at night, in the app's own dark colors */
+html[data-look=dark]{color-scheme:dark;--bg:#181715;--bg1:#28251f;--bg2:#0c0b0a;--hdr:#1c1a17;--ink:#f4efe7;--ink2:#ddd7cc;--paper:#2a2723;--muted:#aaa499;
+  --line:rgba(244,239,231,.2);--glass:rgba(42,39,35,.82);--tip:#f4efe7;--tipfg:#191816;--shade:rgba(0,0,0,.55);--pg:#171715;--pgbox:#1b1a18;--pgnote:#161614;--pgink:#f4efe7}
+html[data-look=dark] .hint{color:var(--teal2)}
+html[data-look=dark] .tab{background:#3a3631;color:#f4efe7}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+#app{position:fixed;inset:0;overflow:hidden;overflow:clip;touch-action:none;user-select:none;-webkit-user-select:none;
+  background:radial-gradient(120% 70% at 50% 35%,var(--bg1) 0%,var(--bg) 55%,var(--bg2) 100%)}
+#stage{position:absolute;left:50%;top:50%;width:0;height:0;perspective:1000px;perspective-origin:0 0;transition:opacity .14s linear}
+#world,#world .t3{position:absolute;left:0;top:0;transform-style:preserve-3d}
+#world{will-change:transform}
+
+/* a page, standing as a tower */
+.tower{position:absolute;width:390px;left:-195px;transform-origin:50% 100%;transform-style:preserve-3d}
+/* drawn at two thirds size and scaled back up, so each tower costs far less phone memory (the screenshots are no sharper than this anyway) */
+.sc{position:absolute;left:0;top:0;width:390px;zoom:.66667;transform:scale(1.5);transform-origin:0 0;transform-style:preserve-3d}
+.face{position:absolute;inset:0;overflow:hidden;border-radius:34px;background:var(--pg);box-shadow:0 0 0 1.5px rgba(25,24,22,.14),0 18px 40px rgba(25,24,22,.16)}
+.face img{display:block;width:390px;position:absolute;left:0;top:0}
+.face .sec{position:absolute;left:0;top:0;width:390px;height:100%;background:var(--pg) no-repeat 0 0/390px auto;opacity:0;transition:opacity .45s,background-position .8s cubic-bezier(.4,0,.2,1)}
+#app.less .face .sec{transition:opacity .2s}
+.face .swap{opacity:0;transition:opacity .45s;background:var(--pg);padding-bottom:60px;box-sizing:content-box}
+.patch{position:absolute;transition:opacity .4s}
+.sheet{position:absolute;left:0;top:445px;width:390px;border-radius:26px 26px 0 0;opacity:0;transform:translate3d(0,80px,1.5px);transition:opacity .4s,transform .6s cubic-bezier(.2,.9,.3,1.1);box-shadow:0 -20px 50px rgba(0,0,0,.3)}
+.sheet.on{opacity:1;transform:translate3d(0,0,30px)}
+/* the phone's own photo picker, drawn */
+.pk{top:300px;height:336px;background:#fff;color:#111;overflow:hidden;font:600 17px/1 -apple-system,system-ui,sans-serif}
+.pk .pkh{display:flex;align-items:center;justify-content:space-between;height:60px;padding:6px 18px 0;color:#0a7aff}
+.pk .pkh b{color:#111}
+.pk .add{font-weight:700;opacity:.4;transition:opacity .3s}
+.pk .add.on{opacity:1}
+.pk .g{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.pk .g div{aspect-ratio:1;background-size:cover;background-position:center;position:relative}
+.pk .g div::after{content:attr(data-n);position:absolute;right:7px;top:7px;width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 3px rgba(0,0,0,.45);font:700 14px/22px system-ui,sans-serif;text-align:center;color:#fff;transition:background .25s,transform .3s cubic-bezier(.3,1.6,.5,1)}
+.pk .g div.on::after{background:#0a7aff;transform:scale(1.12)}
+.pe{display:flex;align-items:center;justify-content:center;font:600 17px/1 var(--body);color:var(--pgink)}
+html[data-look=dark] .pk{background:#1c1c1e;color:#fff}
+html[data-look=dark] .pk .pkh b{color:#fff}
+html[data-look=dark] .hole{box-shadow:0 0 0 3000px rgba(0,0,0,.6)}
+/* pages inside a page sit behind that page like cards; each one wears a little name tab */
+.tab{position:absolute;right:16px;top:-33px;height:34px;padding:0 14px;border-radius:12px 12px 0 0;background:#fffdf8;color:#191816;font:700 19px/34px var(--display);white-space:nowrap;opacity:0;transition:opacity .4s;box-shadow:0 0 0 1.5px rgba(25,24,22,.14);pointer-events:none}
+.tab.on{opacity:1}
+.ring{position:absolute;inset:-8px;border:5px solid var(--teal2);border-radius:42px;opacity:0;pointer-events:none;transform:translateZ(1px);transition:opacity .3s}
+.tower.peek .ring{animation:ring 1.6s ease-in-out infinite}
+@keyframes ring{0%,100%{opacity:.25}50%{opacity:1}}
+#app.less .tower.peek .ring{animation:none;opacity:1}
+.dim{position:absolute;inset:0;border-radius:34px;overflow:hidden;transform:translateZ(2px);pointer-events:none;display:none}
+.tower.cur .dim{display:block}
+.hole{position:absolute;border-radius:14px;box-shadow:0 0 0 3000px rgba(18,16,14,.66);transition:opacity .45s;opacity:0}
+.hole::after{content:"";position:absolute;inset:0;border:4px solid var(--teal2);border-radius:14px;animation:ring2 1.4s ease-in-out infinite}
+@keyframes ring2{0%,100%{opacity:.55}50%{opacity:1}}
+#app.less .hole::after{animation:none;opacity:1}
+.hole.on{opacity:1}
+.lift{position:absolute;background-repeat:no-repeat;background-size:390px auto;border-radius:16px;opacity:0;transition:transform .9s cubic-bezier(.3,1.3,.5,1),opacity .4s,box-shadow .9s;transform:translateZ(2.5px);pointer-events:none}
+.lift.on{opacity:1;transform:translateZ(90px);box-shadow:0 30px 60px rgba(0,0,0,.45)}
+.hot{position:absolute;border:0;padding:0;background:transparent;border-radius:14px;cursor:pointer;transform:translateZ(4px);display:none}
+.hot.on{display:block}
+/* things to try for real, right on the page */
+.trys{position:absolute;left:0;top:0;width:390px;height:100%;transform:translateZ(5px);pointer-events:none}
+.tryb{position:absolute;border:0;padding:0;background:transparent;cursor:pointer;pointer-events:auto;-webkit-tap-highlight-color:transparent;transition:box-shadow .3s}
+.tryb{box-sizing:border-box;background:var(--pgbox);border:1px solid var(--line);color:var(--pgink);font-family:var(--body);text-align:left;transition:background .3s,color .3s,border-color .3s,transform .25s cubic-bezier(.3,1.6,.5,1)}
+.tryb:active{transform:scale(.95)}
+.tryb b{position:absolute;font-weight:600;white-space:nowrap}
+.tryb small{position:absolute;left:13px;top:31px;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.tryb u{position:absolute;border-radius:50%;width:7px;height:7px;left:12px;top:14px}
+.tryb.voice b{left:27px;top:8px;font-size:14px}
+.tryb.voice.sel{background:var(--pgink);color:var(--pgbox);border-color:var(--pgink)}
+.tryb.voice.sel small{color:color-mix(in srgb,var(--pgbox) 72%,var(--pgink))}
+.tryb.mix b{left:55px;top:50%;translate:0 -50%;font-size:13.5px;font-weight:700}
+.tryb.mix i{position:absolute;width:20px;height:20px;border-radius:5px;left:11px;top:16px}
+.tryb.mix i+i{left:26px;top:8px;box-shadow:0 0 0 1px color-mix(in srgb,var(--pgbox) 60%,transparent)}
+.tryb.mix.sel{background:var(--pgnote);border:2px solid var(--pgink)}
+.tryb.mix.sel i{left:10px;top:15px}.tryb.mix.sel i+i{left:25px;top:7px}.tryb.mix.sel b{left:54px}
+.tryb.chip{background:var(--pgnote);border-color:transparent;text-align:center;font-size:14.5px;font-weight:500}
+.tryb.chip.sel{background:var(--pgink);color:var(--pgbox)}
+.tryb.sel{box-shadow:0 0 0 3px var(--teal2),0 0 14px 2px color-mix(in srgb,var(--teal2) 55%,transparent)}
+.tryb.chip i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+input.tryb.name{background:var(--pgnote);border:1px solid var(--line);color:var(--pgink);font:500 16px var(--body);padding:0 12px;cursor:text;user-select:text;-webkit-user-select:text}
+input.tryb.name::placeholder{color:var(--muted)}
+input.tryb.name:focus{outline:none;box-shadow:0 0 0 3px var(--teal2)}
+#buddy .bod{scale:var(--ms,1);transition:scale .6s cubic-bezier(.3,1.5,.5,1)}
+.tryb.hear{background:var(--pgbox);border-color:var(--line);font-size:13.5px;font-weight:600}
+.tryb.blank{background:var(--pgbox);border-color:transparent;cursor:default;box-shadow:0 0 0 2px var(--pgbox)}
+.tryb.play{animation:playing 1s ease-in-out infinite}
+@keyframes playing{0%,100%{box-shadow:0 0 0 3px var(--teal2)}50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--teal2) 40%,transparent)}}
+.tryb:focus-visible{outline:3px solid var(--you);outline-offset:3px}
+.hot.up{transform:translateZ(36px)}
+.hot:focus-visible{outline:3px solid var(--you);outline-offset:3px}
+@keyframes hot{0%,100%{box-shadow:0 0 0 0 rgba(60,178,168,0)}50%{box-shadow:0 0 0 10px rgba(60,178,168,.4)}}
+.sign{position:absolute;left:50%;top:-190px;white-space:nowrap;font:700 104px/1 var(--display);letter-spacing:-.03em;color:var(--ink);transform:translateX(-50%);transform-origin:50% 100%;transition:transform .9s cubic-bezier(.3,1.2,.5,1);pointer-events:none}
+.aerial .sign{transform:translateX(-50%) scale(2)}
+.tile,.glowpad{transition:opacity .6s,background .5s,border-color .5s}
+.aerial .tile,.aerial .glowpad{opacity:0}
+.card{position:absolute;border-radius:10px;background-size:cover;background-position:center;box-shadow:0 18px 40px rgba(0,0,0,.45);border:3px solid #fff}
+
+/* the ground */
+.tile{position:absolute;width:120px;height:120px;left:-60px;top:-60px;border-radius:28px;border:2px solid rgba(20,143,134,.3);background:rgba(20,143,134,.06);transition:background .5s,border-color .5s}
+.tile.lit{background:rgba(60,178,168,.6);border-color:var(--teal)}
+.glowpad{position:absolute;width:160px;height:160px;left:-80px;top:-80px;background:radial-gradient(closest-side,var(--shade),transparent 70%);pointer-events:none}
+/* everyone else's companions, out living their lives */
+.pal{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
+.pal .pb{position:absolute;left:-23px;top:-23px;width:46px;height:46px;border-radius:10px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.14),inset 0 3px 0 rgba(255,255,255,.32);transition:border-radius .4s}
+.pal .pb.poof{animation:poof .5s ease-in-out}
+@keyframes poof{0%,100%{transform:none}50%{transform:scale(.08) rotate(200deg)}}
+.pal .sh-circle{border-radius:50%}
+.pal .sh-egg{border-radius:50% 50% 46% 46%/62% 62% 38% 38%}
+.pal .sh-drop{border-radius:6% 50% 50% 50%}
+.pal .sh-heart{border-radius:0;clip-path:path("M23 44C4 31 0 19 5 10 11 1 21 4 23 12 25 4 35 1 41 10 46 19 42 31 23 44Z")}
+.pal .sh-star{border-radius:0;clip-path:polygon(50% 0,63% 33%,100% 36%,72% 60%,81% 96%,50% 77%,19% 96%,28% 60%,0 36%,37% 33%)}
+.pal .sh-cat{border-radius:0 0 12px 12px;clip-path:polygon(0 0,26% 20%,74% 20%,100% 0,100% 100%,0 100%)}
+.pal .sh-cup{border-radius:0;clip-path:polygon(4% 12%,78% 12%,78% 30%,100% 30%,100% 66%,78% 66%,70% 100%,12% 100%)}
+.pal .sh-cam{border-radius:0;clip-path:polygon(0 24%,26% 24%,34% 8%,66% 8%,74% 24%,100% 24%,100% 100%,0 100%)}
+.pal .sh-star .eye,.pal .sh-heart .eye{top:18.5px}
+.pal .sh-cup .eye.l{left:11px}.pal .sh-cup .eye.r{left:22px}
+.pal.zz .eye{height:1.6px;top:19px;animation:none}
+.pal.happy .eye{height:4.5px;background:transparent;border-top:2.4px solid var(--coal);border-radius:50% 50% 0 0;animation:none}
+.pal.user .pb{border-radius:12px;box-shadow:inset 0 0 0 3px rgba(255,255,255,.45)}
+.pal .ph{position:absolute;left:-17px;top:27px;width:34px;height:34px;border-radius:5px;border:2px solid #fff;background-size:cover;box-shadow:0 4px 8px rgba(0,0,0,.2)}
+.pal .say{position:absolute;left:12px;top:-54px;min-width:32px;height:28px;padding:0 8px;border-radius:14px 14px 14px 3px;background:#fff;color:var(--coal);box-shadow:0 3px 8px rgba(25,24,22,.2);font:700 17px/28px var(--body);text-align:center;transform:scale(0);transform-origin:0 100%;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.pal .say.on{transform:none}
+.mini{position:absolute;left:-50px;top:-200px;width:100px;height:200px;border-radius:12px;background:linear-gradient(#148f86,#148f86) 10px 62px/80px 14px no-repeat,linear-gradient(#d9d2c6,#d9d2c6) 10px 22px/46px 8px no-repeat,linear-gradient(#e6e0d5,#e6e0d5) 10px 88px/80px 44px no-repeat,linear-gradient(#e6e0d5,#e6e0d5) 10px 140px/80px 30px no-repeat,#fffdf8;box-shadow:0 0 0 1px rgba(25,24,22,.14);opacity:.85;pointer-events:none}
+#pool{position:absolute;width:260px;height:260px;left:-130px;top:-130px;background:radial-gradient(closest-side,rgba(60,178,168,.4),transparent 70%);pointer-events:none}
+
+/* the companion: a chunky little slab with a face */
+#buddy{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d;pointer-events:none}
+#buddy .spin,#buddy .bod{position:absolute;left:-23px;top:-23px;width:46px;height:46px;transform-style:preserve-3d}
+#buddy .spin{left:0;top:0;width:0;height:0}
+#buddy .bod{transform-origin:50% 92%}
+#buddy i{position:absolute;inset:0;border-radius:10px;background:color-mix(in srgb,var(--teal) 72%,#000)}
+#buddy .halo{inset:-46px;border-radius:50%;background:radial-gradient(closest-side,rgba(60,178,168,.4),transparent 72%);transform:translateZ(-10px)}
+#buddy .front{position:absolute;inset:0;border-radius:10px;transform:translateZ(8px);background:linear-gradient(#fff5,#fff0 50%),linear-gradient(var(--teal2),var(--teal))}
+#buddy .rear{transform:translateZ(-8px);background:color-mix(in srgb,var(--teal) 84%,#000)}
+.eye{position:absolute;top:15.8px;width:5.2px;height:7px;border-radius:50%;background:var(--coal);animation:blink 4.2s infinite}
+.eye.l{left:13.8px}.eye.r{left:27px}
+@keyframes blink{0%,92%,100%{transform:none}95%{transform:scaleY(.1)}}
+#buddy .bod.wig{animation:wig .9s ease-in-out}
+@keyframes wig{0%,100%{transform:none}15%{transform:rotate(-13deg) scale(1.06,.94)}35%{transform:rotate(11deg)}55%{transform:rotate(-7deg) scale(.96,1.04)}75%{transform:rotate(4deg)}}
+#buddy .bod.land{animation:land .34s cubic-bezier(.3,1.6,.5,1)}
+#buddy .bod.nod{animation:nod .7s ease-in-out}
+@keyframes nod{0%,100%{transform:none}25%{transform:scale(1.14,.82)}50%{transform:rotateX(26deg) translateY(2px)}75%{transform:rotateX(-10deg)}}
+#buddy .bod.cheer{animation:cheer .9s cubic-bezier(.3,1.2,.5,1)}
+@keyframes cheer{0%{transform:none}35%{transform:translateY(-26px) rotateY(180deg) scale(1.12)}70%{transform:translateY(-8px) rotateY(360deg)}100%{transform:rotateY(360deg)}}
+#buddy .bod.roll{animation:roll .8s ease-in-out}
+@keyframes roll{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}
+#buddy .bod.poof{animation:poof .5s ease-in-out}
+#buddy .front .eye{translate:var(--ex,0) var(--ey,0);transition:translate .35s,width .2s,height .2s}
+#buddy.happy .eye{height:5px;background:transparent;border-top:2.6px solid var(--coal);border-radius:50% 50% 0 0;animation:none}
+#buddy.wow .eye{width:7.4px;height:9px;margin:-1px 0 0 -1.1px}
+#buddy.happy .halo{animation:glow .7s ease-out}
+/* his face matches what he is saying, for as long as he is saying it */
+#buddy[data-face=happy] .eye{height:5px;background:transparent;border-top:2.6px solid var(--coal);border-radius:50% 50% 0 0;animation:none}
+#buddy[data-face=wow] .eye{width:7.4px;height:9px;margin:-1px 0 0 -1.1px}
+#buddy[data-face=ask] .eye.l{width:6.6px;height:8.6px;margin:-3.4px 0 0 -.7px}
+#buddy[data-face=ask] .eye.r{height:3.6px;margin-top:2.6px;border-radius:40%}
+#buddy .front::after{content:"?";position:absolute;right:-13px;top:-20px;font:700 22px/1 var(--display);color:var(--you);text-shadow:0 1px 0 var(--hdr),0 0 8px var(--hdr);opacity:0;transform:translateY(8px) rotate(0deg) scale(.4);transition:opacity .3s,transform .45s cubic-bezier(.3,1.6,.5,1)}
+#buddy[data-face=ask] .front::after{opacity:1;transform:rotate(14deg);animation:qm 2.2s .5s ease-in-out infinite}
+@keyframes qm{0%,100%{transform:rotate(14deg)}50%{transform:translateY(-4px) rotate(4deg)}}
+#buddy[data-face=ask] .front{rotate:-7deg;transition:rotate .4s cubic-bezier(.3,1.6,.5,1)}
+#app.less #buddy[data-face=ask] .front::after{animation:none}
+.face2[data-face=happy] u{height:3px;background:transparent;border-top:1.6px solid #191816;border-radius:50% 50% 0 0;animation:none}
+.face2[data-face=wow] u{width:4.4px;height:6.2px;top:8px}
+.face2[data-face=ask] u:first-child{height:6.2px;top:6.6px;width:4px}
+.face2[data-face=ask] u:last-child{height:2.4px;top:11px}
+.face2[data-face=ask]{animation-name:tilt2}
+@keyframes tilt2{0%,100%{transform:rotate(-9deg)}50%{transform:translateY(-2px) rotate(-14deg)}}
+@keyframes glow{0%{transform:translateZ(-10px) scale(1)}40%{transform:translateZ(-10px) scale(1.7)}100%{transform:translateZ(-10px) scale(1)}}
+#buddy .sh-heart i:not(.halo),#buddy .sh-heart .front{border-radius:0;clip-path:path("M23 44C4 31 0 19 5 10 11 1 21 4 23 12 25 4 35 1 41 10 46 19 42 31 23 44Z")}
+#buddy .sh-star i:not(.halo),#buddy .sh-star .front{border-radius:0;clip-path:polygon(50% 0,63% 33%,100% 36%,72% 60%,81% 96%,50% 77%,19% 96%,28% 60%,0 36%,37% 33%)}
+#buddy .sh-cam i:not(.halo),#buddy .sh-cam .front{border-radius:0;clip-path:polygon(0 24%,26% 24%,34% 8%,66% 8%,74% 24%,100% 24%,100% 100%,0 100%)}
+#buddy .sh-heart .eye,#buddy .sh-star .eye{top:18.5px}
+@keyframes land{0%{transform:scale(1.2,.76)}100%{transform:none}}
+/* thinking: a tiny ink square circles him, the same as in the app */
+#buddy .orb{position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:2px;background:var(--ink);opacity:0;transition:opacity .3s}
+#buddy.think .orb{opacity:1}
+
+/* flat layers above the world */
+#fx{position:absolute;inset:0;pointer-events:none;z-index:9}
+.bit{position:absolute;width:12px;height:12px;border-radius:3.5px}
+.wave{position:absolute;border:3px solid var(--you);border-radius:18px;opacity:0}
+#hud{position:absolute;left:0;right:0;top:0;z-index:8;display:flex;align-items:center;gap:10px;padding:calc(10px + var(--sat)) 12px 10px;pointer-events:none}
+#hud>*{pointer-events:auto}
+.pill{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background .25s,color .25s,opacity .3s}
+.pill[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.pill:disabled{opacity:.35;cursor:default}
+.pill:focus-visible,.btn:focus-visible{outline:3px solid var(--you);outline-offset:2px}
+#prog{flex:1;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+#prog .track{flex:1;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+#prog .fill{display:block;height:100%;width:0;border-radius:2px;background:linear-gradient(90deg,var(--teal2),var(--you));transition:width .6s cubic-bezier(.65,0,.25,1)}
+#bubble{position:absolute;z-index:7;left:12px;right:12px;bottom:calc(var(--bb,14px) + var(--sab));max-width:440px;margin-inline:auto;background:var(--paper);color:var(--ink);border-radius:22px;padding:16px 16px 14px;border:1px solid var(--line);box-shadow:0 18px 50px rgba(25,24,22,.28);opacity:0;transform:translateY(18px) scale(.98);pointer-events:none;transition:opacity .3s,transform .45s cubic-bezier(.2,.9,.3,1.1),bottom .4s}
+#bubble.on{opacity:1;transform:none;pointer-events:auto}
+#bubble h2{font:700 21px/1.15 var(--display);letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+#bubble p{margin:0;font-size:16px;line-height:1.42;color:var(--ink2)}
+#legend{display:grid;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+#legend li{display:grid;grid-template-columns:6.6em 1fr;gap:8px;align-items:center;font-size:14px;line-height:1.3;color:var(--ink2)}
+#legend b{display:inline-flex;justify-content:center;align-items:center;min-height:30px;border-radius:999px;border:1.5px solid var(--ink);font-size:13px;padding:0 8px}
+#legend b.pri{background:var(--teal);border-color:var(--teal);color:#fff}
+.acts{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}
+.acts .sp{flex:1}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;font-weight:600;cursor:pointer}
+.btn.pri{background:var(--teal);border-color:var(--teal);color:#fff;box-shadow:0 6px 16px rgba(20,143,134,.35)}
+.btn.q{border-color:transparent;padding:0 10px;color:var(--muted)}
+.hint{font-size:14px;font-weight:600;color:var(--teal);display:inline-flex;align-items:center;gap:6px}
+.hint::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--teal2);animation:hot 1.6s infinite}
+#cap{position:absolute;z-index:6;left:16px;right:16px;bottom:calc(var(--bb,14px) + 22px + var(--sab));text-align:center;font:700 22px/1.2 var(--display);letter-spacing:-.01em;text-wrap:balance;text-shadow:0 0 14px var(--hdr),0 0 30px var(--hdr),0 0 30px var(--hdr);opacity:0;transform:translateY(10px);transition:opacity .3s,transform .4s;pointer-events:none}
+#cap .row{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:8px;font:600 15px/1.3 var(--body);letter-spacing:0;color:var(--teal)}
+html[data-look=dark] #cap .row{color:var(--teal2)}
+#cap.on .btn{pointer-events:auto;text-shadow:none;min-height:44px}
+/* the whole-page prompt floats like the rest of the tour's captions, on a soft patch of the background so the words stand out */
+#cap.panel{left:0;right:0;bottom:calc(var(--bb,14px) + var(--sab));padding:26px 16px 14px;background:linear-gradient(transparent,var(--hdr) 34%)}
+#cap.panel b{font-size:32px}
+#cap.panel small{font-size:16px}
+#cap.panel .row{gap:14px;margin-top:12px;font-size:18px;font-weight:700}
+#cap.panel .btn{background:var(--glass);border:1.5px solid var(--ink);color:var(--ink);min-height:44px}
+#cap.panel .go{display:inline-flex;align-items:center;gap:8px}
+#cap.panel .go::before{content:"";width:13px;height:13px;border-radius:4px;background:var(--teal2);animation:hot 1.4s infinite}
+#cap.on{opacity:1;transform:none}
+#where{position:absolute;z-index:6;left:0;right:0;top:0;padding:calc(58px + var(--sat)) 16px 30px;display:flex;flex-direction:column;align-items:center;text-align:center;background:linear-gradient(var(--hdr) 76%,transparent);pointer-events:none;opacity:0;transform:translateY(-12px);transition:opacity .35s,transform .5s cubic-bezier(.2,.9,.3,1.1)}
+#where.on{opacity:1;transform:none}
+#where small{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+#where b{font:700 32px/1.05 var(--display);letter-spacing:-.025em;color:var(--ink)}
+#where p{margin:6px 0 0;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 6px;font-size:13px;font-weight:600;color:var(--muted)}
+#where em{font-style:normal;padding:3px 10px;border-radius:999px;background:var(--line);color:var(--ink)}
+#where em.me{background:var(--teal);color:#fff}
+/* your real bar, where the bar always is: the bottom of the screen */
+#dock{position:absolute;z-index:7;left:50%;bottom:var(--sab);width:min(100%,430px);aspect-ratio:390/100;transform:translate(-50%,130%);transition:transform .7s cubic-bezier(.2,.9,.3,1.1);filter:drop-shadow(0 8px 20px rgba(25,24,22,.3))}
+#dock.on{transform:translate(-50%,6%)}
+#dock .bar{position:absolute;inset:0;clip-path:inset(23% 4.7% 17.5% 4.7% round 23px)}
+#dock img{display:block;width:100%;height:100%}
+#dock button{position:absolute;top:27%;height:52%;width:14%;border:0;padding:0;background:transparent;border-radius:18px;cursor:default;pointer-events:none}
+#dock button[data-tab=square]{left:44.74%;width:10.52%;top:18.5%;height:41.5%;border-radius:12px}
+#dock button.lit{animation:lit 1.2s ease-in-out infinite}
+/* your square is alive: the same soft breathing glow as in the app, and its sound waves while it listens */
+#sq{position:absolute;left:44.74%;top:18.5%;width:10.52%;height:41.5%;border-radius:24%;background:linear-gradient(color-mix(in srgb,var(--you) 70%,#fff),color-mix(in srgb,var(--you) 94%,#000) 45%,color-mix(in srgb,var(--you) 84%,#000));pointer-events:none;transition:box-shadow .3s}
+#sq::before{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 16px 4px color-mix(in srgb,var(--you) 50%,transparent);animation:breathe 2.6s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:1;scale:1}50%{opacity:.45;scale:1.07}}
+#app.less #sq::before{animation:none}
+#sq.listen{box-shadow:0 0 22px 6px color-mix(in srgb,var(--you) 60%,transparent)}
+#sq i{position:absolute;top:30%;height:40%;width:9%;border-radius:2px;background:#191816;opacity:0;transition:opacity .25s}
+#sq.listen i{opacity:.82;animation:wave .9s ease-in-out infinite}
+@keyframes wave{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+@keyframes lit{0%,100%{box-shadow:inset 0 0 0 3px var(--teal2),0 0 0 999px rgba(25,24,22,.5)}50%{box-shadow:inset 0 0 0 3px rgba(60,178,168,.45),0 0 0 999px rgba(25,24,22,.5)}}
+#dock button.tap{pointer-events:auto;cursor:pointer}
+#dock button:focus-visible{outline:3px solid var(--you);outline-offset:2px}
+/* the pointer that says exactly where to tap */
+#point{position:absolute;left:0;top:0;z-index:10;pointer-events:none;opacity:0;transition:opacity .25s}
+#point.on{opacity:1}
+#point div{position:absolute;left:0;bottom:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;animation:bob .9s ease-in-out infinite}
+#point.dn div{bottom:auto;top:0;flex-direction:column-reverse}
+#point span{padding:7px 14px;border-radius:999px;background:var(--tip);color:var(--tipfg);font:700 15px/1.2 var(--body);white-space:nowrap;box-shadow:0 6px 16px rgba(25,24,22,.35)}
+#point i{width:0;height:0;border:9px solid transparent;border-top-color:var(--tip);border-bottom-width:0}
+#point.dn i{border-top-width:0;border-bottom-width:9px;border-bottom-color:var(--tip)}
+@keyframes bob{0%,100%{translate:0 0}50%{translate:0 -8px}}
+#point.dn div{animation-name:bob2}
+@keyframes bob2{0%,100%{translate:0 0}50%{translate:0 8px}}
+#cap small{display:block;font:600 15px/1.3 var(--body);letter-spacing:0;margin-bottom:4px}
+#cap em{font-style:normal;padding:2px 10px;border-radius:999px;background:var(--tip);color:var(--tipfg);text-shadow:none}
+#cap b{display:block;font-size:28px;line-height:1.1}
+#where.pop b{animation:pop .6s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:none;opacity:1}}
+.hint{font-size:15px}
+/* jump to any part of the tour */
+#count{pointer-events:auto;min-height:40px;padding:0 12px;font-size:13px;gap:5px;font-variant-numeric:tabular-nums;color:var(--ink)}
+#count::after{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+#jump{position:absolute;inset:0;z-index:12;display:flex;align-items:flex-end;justify-content:center;background:rgba(18,16,14,0);pointer-events:none;transition:background .3s}
+#jump.on{background:rgba(18,16,14,.45);pointer-events:auto}
+#jump .sheetj{width:min(100%,440px);max-height:82%;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);border-radius:24px 24px 0 0;border:1px solid var(--line);padding:16px 12px calc(12px + var(--sab));transform:translateY(105%);transition:transform .45s cubic-bezier(.2,.9,.3,1.05);box-shadow:0 -18px 50px rgba(25,24,22,.3)}
+#jump.on .sheetj{transform:none}
+#app.less #jump .sheetj{transition:transform .01s}
+#jump h2{font:700 21px/1.15 var(--display);letter-spacing:-.02em;margin:0 6px 4px;display:flex;justify-content:space-between;align-items:center}
+#jump p{margin:0 6px 8px;font-size:14px;color:var(--muted)}
+#jump ol{list-style:none;margin:0;padding:0;overflow-y:auto;touch-action:pan-y;display:grid;gap:2px}
+#jump li button{width:100%;min-height:46px;display:flex;align-items:center;gap:12px;padding:0 10px;border:0;border-radius:14px;background:transparent;text-align:left;font-size:16px;font-weight:600;cursor:pointer}
+#jump li button i{font-style:normal;flex:none;min-width:30px;height:26px;border-radius:999px;background:var(--line);font-size:12px;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+#jump li button[aria-current=true]{background:var(--line)}
+#jump li button[aria-current=true] i{background:var(--teal);color:#fff}
+#jump li button:focus-visible{outline:3px solid var(--you);outline-offset:-2px}
+/* one look for everything he says: the same floating words, soft background fade and pills as the "You're on" header */
+#bubble{z-index:6;background:none;border:0;box-shadow:none;border-radius:0;padding:8px 6px 12px;text-align:center}
+#bubble::before{content:"";position:absolute;z-index:-1;left:-100vw;right:-100vw;top:-46px;bottom:-400px;background:linear-gradient(transparent,var(--hdr) 46px);pointer-events:none}
+#bubble h2{font-size:27px;line-height:1.08;letter-spacing:-.025em;margin-bottom:8px}
+#bubble p{text-wrap:pretty}
+#legend{text-align:left}
+#legend b{border:0;background:var(--line)}
+.btn{border:0;background:var(--line)}
+.btn.pri{box-shadow:none}
+.btn.q{background:transparent}
+#cap.panel .btn{border:0;background:var(--line)}
+.acts{justify-content:center}
+/* "Make my first shoot": he dives into the page, and the page grows until the page IS the app */
+#inapp{position:absolute;inset:0;z-index:6;background:var(--pg);opacity:0;pointer-events:none;transform:scale(.8);border-radius:40px;overflow:hidden;transition:opacity .55s,transform .8s cubic-bezier(.2,.9,.3,1),border-radius .8s}
+#app.inapp #inapp{opacity:1;transform:none;border-radius:0;pointer-events:auto}
+#app.inapp #hud,#app.inapp #where{opacity:0!important;pointer-events:none;transition:opacity .4s}
+#app.inapp #hud>*{pointer-events:none}
+#inapp .col{position:relative;width:min(100%,430px);height:100%;margin:0 auto}
+#inapp .pg{position:absolute;left:0;top:0;width:390px;transform-origin:0 0}
+#inapp .pg .face{position:relative;inset:auto;border-radius:0;box-shadow:none;overflow:visible}
+#inapp .top{position:absolute;left:0;top:0;width:100%;display:block}
+#inapp .tip{isolation:isolate;position:absolute;left:0;right:0;bottom:calc(var(--bb,14px) + var(--sab));padding:40px 16px 14px;text-align:center;opacity:0;transform:translateY(14px);transition:opacity .5s .7s,transform .6s .7s cubic-bezier(.2,.9,.3,1.1)}
+#app.inapp #inapp .tip{opacity:1;transform:none}
+#inapp .tip::before{content:"";position:absolute;z-index:-1;left:-100vw;right:-100vw;top:-30px;bottom:-400px;background:linear-gradient(transparent,color-mix(in srgb,var(--hdr) 30%,transparent) 28px,color-mix(in srgb,var(--hdr) 75%,transparent) 62px,var(--hdr) 104px)}
+#inapp .tip small{display:block;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+#inapp .tip b{display:block;font:700 30px/1.08 var(--display);letter-spacing:-.025em;color:var(--ink)}
+#inapp .tip p{margin:8px auto 0;max-width:340px;font-size:16px;line-height:1.42;color:var(--ink2)}
+#inapp .tip .row{display:flex;justify-content:center;margin-top:12px}
+#inapp .tip .btn{border:0;background:var(--line);min-height:44px}
+/* no hard edges: every text area melts into the world, and its fade runs on under your bar to the bottom of the screen */
+#cap.panel{background:none;padding-top:40px}
+#cap.panel::before{content:"";position:absolute;z-index:-1;left:-100vw;right:-100vw;top:-30px;bottom:-400px;background:linear-gradient(transparent,color-mix(in srgb,var(--hdr) 30%,transparent) 28px,color-mix(in srgb,var(--hdr) 75%,transparent) 62px,var(--hdr) 104px);pointer-events:none}
+#bubble::before{top:-70px;background:linear-gradient(transparent,color-mix(in srgb,var(--hdr) 30%,transparent) 22px,color-mix(in srgb,var(--hdr) 75%,transparent) 48px,var(--hdr) 80px)}
+#where{padding-bottom:44px;background:linear-gradient(var(--hdr) 62%,color-mix(in srgb,var(--hdr) 75%,transparent) 76%,color-mix(in srgb,var(--hdr) 30%,transparent) 89%,transparent)}
+#jump .sheetj{background:var(--hdr);border:0;box-shadow:none;border-radius:0;padding-top:34px;max-height:100%;height:100%;text-align:left}
+#jump.on{background:none}
+#jump h2{font-size:27px}
+/* the words are alive too: they bounce in word by word as he says them, his little face sits by the title, and the page name gets a hand-drawn underline */
+.w{display:inline-block;animation:wordin .5s cubic-bezier(.3,1.5,.5,1) both;animation-delay:calc(var(--i)*24ms)}
+h2 .w,#where b .w,#cap b .w{animation-name:wordpop;animation-duration:.6s;animation-delay:calc(var(--i)*70ms)}
+@keyframes wordin{0%{opacity:0;transform:translateY(9px)}100%{opacity:1;transform:none}}
+@keyframes wordpop{0%{opacity:0;transform:translateY(16px) rotate(-7deg) scale(.7)}100%{opacity:1;transform:none}}
+.face2{display:inline-block;position:relative;width:26px;height:26px;margin-right:9px;vertical-align:-3px;border-radius:7px;background:linear-gradient(var(--teal2),var(--teal));box-shadow:inset 0 -3px 0 rgba(0,0,0,.14),inset 0 2px 0 rgba(255,255,255,.3);animation:talk 1.5s ease-in-out infinite}
+.face2 u{position:absolute;top:9px;width:3.4px;height:5px;border-radius:50%;background:#191816;animation:blink 3.6s infinite}
+.face2 u:first-child{left:7.4px}.face2 u:last-child{left:15.2px}
+@keyframes talk{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-3px) rotate(5deg)}}
+#where b{position:relative;display:inline-block;padding-bottom:7px}
+#where b svg{position:absolute;left:-4%;bottom:-3px;width:108%;height:11px;overflow:visible}
+#where b path{fill:none;stroke:url(#sqg);stroke-width:4;stroke-linecap:round;stroke-dasharray:300;stroke-dashoffset:300;animation:draw .9s .25s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+#where em.me{animation:breathe2 2.4s ease-in-out infinite}
+@keyframes breathe2{0%,100%{transform:none}50%{transform:scale(1.07) rotate(-1.5deg)}}
+#where small{animation:wave2 3s ease-in-out infinite}
+@keyframes wave2{0%,100%{letter-spacing:.14em}50%{letter-spacing:.2em}}
+.btn{transition:transform .2s cubic-bezier(.3,1.6,.5,1)}
+.btn:active{transform:scale(.92)}
+.btn.pri{animation:nudge 3.2s ease-in-out infinite}
+@keyframes nudge{0%,82%,100%{transform:none}88%{transform:translateY(-4px) rotate(-2deg)}94%{transform:translateY(1px) rotate(1.5deg)}}
+#legend li{animation:wordin .5s cubic-bezier(.3,1.5,.5,1) both}
+#legend li:nth-child(2){animation-delay:.12s}#legend li:nth-child(3){animation-delay:.24s}#legend li:nth-child(4){animation-delay:.36s}
+#app.less .w,#app.less .face2,#app.less .face2 u,#app.less #where em.me,#app.less #where small,#app.less .btn.pri,#app.less #legend li{animation:none}
+#app.less #where b path{animation:none;stroke-dashoffset:0}
+#meta{position:absolute;left:16px;right:16px;top:calc(62px + var(--sat));text-align:center;font-size:13px;color:var(--muted);z-index:6;pointer-events:none;transition:opacity .4s}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage"><div id="world">
+    <div id="pool" class="t3"></div>
+    <div id="buddy" aria-hidden="true"><div class="spin"><div class="bod"><i class="halo"></i><i class="rear"></i><i style="transform:translateZ(-5px)"></i><i style="transform:translateZ(-2px)"></i><i style="transform:translateZ(1px)"></i><i style="transform:translateZ(4px)"></i><i style="transform:translateZ(6.5px)"></i><div class="front"><span class="eye l"></span><span class="eye r"></span></div></div><b class="orb"></b></div></div>
+  </div></div>
+  <div id="fx"></div>
+  <header id="hud">
+        <div id="prog"><span class="track"><span class="fill"></span></span></div><button class="pill" id="count" type="button" aria-haspopup="dialog" aria-label="Jump to a part of the tour"></button>
+    <button class="pill" id="skip" type="button">Skip</button>
+  </header>
+  <div id="meta">Drag anywhere to look around.</div>
+  <div id="where" aria-live="polite"><small>You’re on</small><b></b><p></p></div>
+  <div id="cap"></div>
+  <div id="inapp"><div class="col"><div class="pg"></div><img class="top" data-pic="top-new" alt=""><div class="tip"><small>The tour ends here</small><b></b><p></p><div class="row"><button class="btn" type="button" data-a="again">Watch again</button></div></div></div></div>
+  <nav id="dock" aria-label="Your bar"><div class="bar"><img alt=""><button type="button" data-tab="home" style="left:7.7%" aria-label="Home"></button><button type="button" data-tab="shoots" style="left:24.7%" aria-label="Shoots"></button><button type="button" data-tab="square" aria-label="Your square"></button><button type="button" data-tab="type" style="left:61.2%" aria-label="Type"></button><button type="button" data-tab="you" style="left:78.1%" aria-label="You"></button></div><span id="sq" aria-hidden="true"><i style="left:21%"></i><i style="left:37%;animation-delay:-.3s"></i><i style="left:53%;animation-delay:-.6s"></i><i style="left:69%;animation-delay:-.15s"></i></span></nav>
+  <div id="jump" role="dialog" aria-modal="true" aria-labelledby="jt" hidden><div class="sheetj"><h2><span id="jt">Jump to a part</span><button class="btn q" type="button" data-j="close">Close</button></h2><p>Pick any part of the tour. Every part shows the app just as that step left things.</p><ol></ol></div></div>
+  <div id="point" aria-hidden="true"><div><span>Tap here</span><i></i></div></div>
+  <section id="bubble" aria-live="polite" aria-labelledby="bt">
+    <h2 id="bt"></h2><p id="bx"></p><ul id="legend" hidden></ul>
+    <div class="acts" id="acts"></div>
+  </section>
+</div>
+<script>
+{
+const $ = s => document.querySelector(s);
+const mq = matchMedia("(prefers-color-scheme: dark)"), root = document.documentElement;
+const APP = new URLSearchParams(location.search);
+// tell the app (the page this tour sits in) what happened: "close" or "first-shoot"
+const toApp = what => { try { parent.postMessage({type:"cc-tour", what}, location.origin); } catch {} };
+{ const you = APP.get("you"), comp = APP.get("comp"); if (you) root.style.setProperty("--you", you); if (comp) { root.style.setProperty("--teal", comp); root.style.setProperty("--teal2", `color-mix(in srgb,${comp} 76%,#fff)`); } }
+// a frame gets no safe-area insets of its own on iPhone, so the app measures them and passes them in
+for (const k of ["sat", "sab"]) { const v = parseFloat(APP.get(k) || ""); if (v > 0) root.style.setProperty("--" + k, v + "px"); }
+let lookPick = "";
+const lookNow = () => { if (lookPick) return lookPick; const h = root.dataset.theme, f = new URLSearchParams(location.search).get("look"); return f || (h === "dark" || h === "light" ? h : mq.matches ? "dark" : "light"); };
+root.dataset.look = lookNow();
+// every page picture comes in the app's light and dark themes; the tour shows the one that matches the look
+const isDark = () => document.documentElement.dataset.look === "dark";
+const DARK = new Set(["dock-approved", "dock-home", "dock-new", "dock-settings", "dock-shoot", "dock-shoots", "dock-teach", "dock-you", "feedback", "p-approved", "p-home", "p-new", "p-settings", "p-shoot", "p-shoots", "p-teach", "p-you", "set-accessibility", "set-app", "set-companion", "set-connections", "set-look", "set-writing", "set-you", "top-approved", "top-home", "top-new", "top-settings", "top-shoot", "top-shoots", "top-teach", "top-you"]);
+const pic = n => `/tour/${isDark() && DARK.has(n) ? "img-dark" : "img"}/${n}.jpg`;
+const world = $("#world"), stage = $("#stage"), buddy = $("#buddy"), spinEl = buddy.querySelector(".spin"), bod = buddy.querySelector(".bod"), pool = $("#pool"), fx = $("#fx"), bubble = $("#bubble"), cap = $("#cap");
+const P = 1000, RAD = Math.PI / 180;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const q = t => "“" + t + "”";
+const wait = ms => new Promise(r => setTimeout(r, ms));
+// words that bounce in one by one
+const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const words = t => t.split(" ").map((w, i) => `<span class="w" style="--i:${i}">${esc(w)}</span>`).join(" ");
+const FACE = '<i class="face2" aria-hidden="true"><u></u><u></u></i>';
+const SQUIG = '<svg viewBox="0 0 200 11" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="sqg"><stop offset="0" style="stop-color:var(--teal2)"/><stop offset="1" style="stop-color:var(--you)"/></linearGradient></defs><path d="M3 7 C 28 1, 44 11, 70 6 S 118 1, 140 6 S 182 10, 197 4"/></svg>';
+
+// The avenue: every page is a tower, left and right of the path, each one deeper than the last.
+const PAGES = [["home","Home",998,"your bar › “Home”"],["new","New shoot",1179,"“Home” › “New shoot”"],["shoot","Your post",1546,"“New shoot” › “Write 2 drafts”"],["shoots","Shoots",875,"your bar › “Shoots”"],["you","You",845,"your bar › “You”"],["teach","Teach me",1115,"“You” › “Teach me”"],["settings","Settings",1200,"“You” › “Settings”"]];
+// "Teach me" and "Settings" live inside "You", so they stand right behind the "You" page like cards in a stack
+const STACK = ["you","teach","settings"], AVENUE = PAGES.slice(0, 5);
+const towers = {};
+const place = T => { T.el.style.transform = `translate3d(${T.x}px,0,${T.z}px) rotateY(${T.a}deg) translate3d(${T.off.x}px,${T.off.y}px,${T.off.z}px)`; };
+PAGES.forEach(([k, name, H, route], n) => {
+  const i = Math.min(n, 4), left = i % 2 === 0, a = left ? 20 : -20, x = left ? -470 : 470, z = -i * 1400;
+  const el = document.createElement("div");
+  el.className = "tower"; el.style.cssText = `height:${H}px;top:${-H}px`;
+  const cells = [...Array(6)].map((_, c) => `<div style="background-image:url(${pic((c % 4 + 1) + "-thumb")})${c > 3 ? `;background-size:230%;background-position:${c*37 % 100}% ${c*53 % 100}%` : ""}"></div>`).join("");
+  el.innerHTML = `<div class="sc" style="height:${H}px">
+    <div class="face"><img data-pic="p-${k}" src="${pic("p-"+k)}" alt="">${k==="settings"?'<div class="sec"></div><div class="sec"></div>':""}${k==="shoot"?'<img class="swap" data-pic="p-approved" src="'+pic("p-approved")+'" alt="">':""}${k==="new"?'<div class="patch photos" style="left:10px;top:383px;width:370px;height:246px;background:var(--pg)"></div><div class="patch pe" style="left:160px;top:228px;width:222px;height:30px;background:var(--pg)"></div><div class="patch pe" style="left:40px;top:276px;width:310px;height:42px;background:var(--pgbox)">Add photos or videos</div><div class="patch nl" style="left:62px;top:693px;width:286px;height:72px;background:var(--pgnote)"></div>':""}<img data-pic="top-${k}" src="${pic("top-"+k)}" alt=""></div>
+    ${k==="home"?'<img class="sheet fb" data-pic="feedback" src="'+pic("feedback")+'" alt="">':""}${k==="new"?'<div class="sheet pk"><div class="pkh"><span>Cancel</span><b>Photos</b><span class="add">Add</span></div><div class="g">'+cells+'</div></div>':""}
+    <div class="ring"></div><div class="dim"><div class="hole"></div></div><div class="lift"></div><button class="hot" type="button"></button><div class="trys"></div></div>
+    <div class="sign">${name}</div>${n >= 4 ? `<div class="tab">${name}</div>` : ""}`;
+  world.insertBefore(el, pool);
+  if (n <= 4) { const pad = document.createElement("div"); pad.className = "glowpad t3"; pad.style.transform = `translate3d(${x}px,0,${z}px) rotateX(90deg) scale(7)`; world.insertBefore(pad, pool); }
+  const g = n => el.querySelector(n);
+  const T = towers[k] = {k, name, route, H, i, a, x, z, el, hole:g(".hole"), hot:g(".hot"), lift:g(".lift"), sheet:g(".fb"), pk:g(".pk"), swap:g(".swap"), face:g(".face"), sign:g(".sign"), tab:g(".tab"),
+    off:{x:0, y:0, z:0}, to:{x:0, y:0, z:0}, door:{x: x + 280*Math.sin(a*RAD), z: z + 280*Math.cos(a*RAD)}};
+  place(T);
+});
+// A point on a tower's face (page pixels) as a point in the world
+function L2W(T, u, v, lz = 0){ const dx = u - 195 + T.to.x, dz = lz + T.to.z, c = Math.cos(T.a*RAD), s = Math.sin(T.a*RAD); return {x: T.x + dx*c + dz*s, y: v - T.H + T.to.y, z: T.z - dx*s + dz*c}; }
+
+// Stepping stones between the towers' doorsteps, and drifting motes for depth
+const tiles = [];
+function tile(x, z){ const d = document.createElement("div"); d.className = "tile t3"; d.style.transform = `translate3d(${x}px,0,${z}px) rotateX(90deg)`; world.insertBefore(d, pool); tiles.push({x, z, el:d}); }
+const HOPS = 6;
+{ const d0 = towers.home.door; for (let j = 0; j < 3; j++) tile(d0.x*(j/3), 1000 + (d0.z - 1000)*(j/3));
+  AVENUE.forEach(([k], i) => { const A = towers[k].door; tile(A.x, A.z); const nx = AVENUE[i+1]; if (!nx) return; const Bd = towers[nx[0]].door;
+    for (let j = 1; j < HOPS; j++) tile(A.x + (Bd.x - A.x)*j/HOPS, A.z + (Bd.z - A.z)*j/HOPS); }); }
+// Everyone has their own companion. These are other people's, each with a life of its own: napping on a
+// screen, chatting in little circles, racing a friend, carrying a photo, or giving a tour to their own
+// person far away. They keep to the open air between the screens, and step aside when you look at one.
+const crowd = [], circles = [], guides = [];
+let seed = 11; const rnd = () => (seed = (seed*16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd()*a.length)];
+const SHAPES = ["circle","heart","star","cat","cup","cam","egg","drop"], SAY = ["♥","!","?","…","♪","★","ha!"];
+{ const HUES = [["#f6b26b","#e58a3c"],["#f59bb0","#dd6583"],["#bda6f5","#8f72da"],["#8dbcf7","#5591e3"],["#f6dc7a","#e2bd3f"],["#9bd996","#62b35d"],["#f7a096","#e76f61"],["#7fd3cb","#2fa297"]];
+  const add = o => { const n = crowd.length, el = document.createElement("div"); el.className = "pal t3" + (o.zz ? " zz" : "") + (o.user ? " user" : ""); const [c1, c2] = HUES[(n*3 + (o.user ? 4 : 0)) % HUES.length];
+    el.innerHTML = `<div class="pb" style="background:linear-gradient(${c1},${c2})">${o.user ? "" : `<span class="eye l" style="animation-delay:${-n*.7}s"></span><span class="eye r" style="animation-delay:${-n*.7}s"></span>`}</div>${o.photo ? `<div class="ph" style="background-image:url(${pic(o.photo + "-thumb")})"></div>` : ""}<div class="say"></div>`;
+    world.insertBefore(el, pool);
+    const c = {el, pb: el.firstChild, say: el.lastChild, s: o.s || 1, at: o.at, o: 1, zz: o.zz, plain: o.user || o.zz || o.photo, far: o.far, next: 2 + rnd()*10, until: 0, hop: -9}; crowd.push(c); return c; };
+  const hopY = (c, t) => { const u = (t - c.hop)/.45; return u > 0 && u < 1 ? -Math.sin(u*Math.PI)*22 : 0; };
+  // one resting on top of every screen: some asleep, some looking around
+  AVENUE.forEach(([k], i) => { const T = towers[k], zz = i % 3 === 1, top = L2W(T, 70 + (i*97) % 250, -31, 0);
+    add({zz, s:1.3, at: t => ({...L2W(T, 70 + (i*97) % 250, -31, 0), y: top.y + (zz ? Math.sin(t*1.2 + i)*1.5 : 0), r: zz ? 8 : Math.sin(t*.9 + i*2)*10})}); });
+  // little circles of three, talking: high in the open air above the path
+  [[-110,-1050,-700],[120,-1220,-2100],[-100,-1100,-4900],[110,-1260,-6300],[0,-1500,-3500]].forEach(([x, y, z], g) => {
+    const members = [[-72,0,-14],[72,8,14],[0,-88,0]].map(([ox, oy, r], m) => add({s:1.5, at: (t, c) => ({x: x + ox, y: y + oy + Math.sin(t*1.4 + g + m*2)*8 + hopY(c, t), z, r: r + Math.sin(t*2 + m)*4})}));
+    circles.push({members, turn: g, next: 1 + g*.6}); });
+  // two pairs racing each other up and down the avenue, over your head
+  for (let j = 0; j < 2; j++) for (const lag of [0, .22]) add({s:1.6, at: t => { const a = t*(.33 + j*.06) + j*3.3 - lag; return {x: Math.sin(a)*170*(j ? -1 : 1), y: -1750 - j*160 + Math.sin(a*3)*70, z: -3600 + Math.cos(a)*3300, r: Math.sin(a*3)*14}; }});
+  // a few carrying photos somewhere, far above everything
+  for (let j = 0; j < 3; j++) add({s:2, photo: j + 1, at: t => { const a = t*(.16 + j*.04) + j*2.1; return {x: Math.sin(a)*2100, y: -2400 - j*130 + Math.sin(t*1.7 + j)*30, z: -1200 - j*2600 + Math.cos(a)*500, r: Math.cos(a)*6}; }});
+  // two playing near where you start
+  for (let j = 0; j < 2; j++) add({s:1.3, at: t => { const a = t*1.3 + j*Math.PI; return {x: 205 + Math.cos(a)*70, y: -240 - Math.abs(Math.sin(a*1.5))*110, z: 900 + Math.sin(a)*70, r: Math.sin(a)*20}; }});
+  // far away, other companions are giving tours of their own: three screens, a guide, and their person's square following along
+  [[-2300,-9600],[900,-11200],[-3700,-5200],[2900,-6800]].forEach(([bx, bz], g) => {
+    const stops = [0, 1, 2].map(j => { const d = document.createElement("div"); d.className = "mini t3"; const x = bx + j*700; d.style.transform = `translate3d(${x}px,0,${bz}px) scale(5)`; world.insertBefore(d, pool); return {x: x + 190, y: -640 - (j % 2)*220, z: bz + 60}; });
+    const where = t => { const ph = t*.22 + g*.7 + 30, i = Math.floor(ph) % 3, f = ph - Math.floor(ph), a = stops[(i + 2) % 3], b = stops[i], u = Math.min(1, f/.4), e = u*u*(3 - 2*u);
+      return {x: a.x + (b.x - a.x)*e, y: a.y + (b.y - a.y)*e - Math.sin(e*Math.PI)*260, z: a.z, i, arrived: u >= 1}; };
+    const guide = add({s:4, far:1, at: t => { const p = where(t); return {...p, y: p.y + Math.sin(t*2 + g)*14, r: p.arrived ? Math.sin(t*3)*6 : 12}; }});
+    add({s:3.2, user:1, far:1, at: t => { const p = where(t - .9); return {x: p.x - 230, y: p.y + 330 + Math.sin(t*1.7 + g)*10, z: p.z + 30, r: 0}; }});
+    guides.push({guide, where, last: -1}); }); }
+function speak(c, g, t, dur = 1.7){ c.say.textContent = g; c.say.classList.add("on"); c.el.classList.add("happy"); c.until = t + dur; c.hop = t; }
+function reshape(c, sh){ if (c.plain) return; c.pb.classList.add("poof");
+  setTimeout(() => { c.pb.className = "pb poof" + (sh ? " sh-" + sh : ""); }, 250); setTimeout(() => c.pb.classList.remove("poof"), 520); }
+// their little lives: taking turns to talk, changing shape when the mood takes them, pointing things out on their own tours
+function crowdLife(t){
+  for (const c of crowd) {
+    if (c.until && t > c.until) { c.until = 0; c.say.classList.remove("on"); if (!c.zz) c.el.classList.remove("happy"); }
+    if (!c.plain && t > c.next) { c.next = t + 7 + rnd()*13; reshape(c, rnd() < .3 ? "" : pick(SHAPES)); }
+    if (c.zz && t > c.next) { c.next = t + 4 + rnd()*3; c.say.textContent = "z"; c.say.classList.add("on"); c.until = t + 1.6; }
+  }
+  for (const g of circles) if (t > g.next) { g.next = t + 1.5 + rnd()*1.4; const m = g.members[g.turn++ % 3], w = pick(SAY); speak(m, w, t);
+    if (w === "♥") reshape(m, "heart"); else if (w === "★") reshape(m, "star"); }
+  for (const g of guides) { const p = g.where(t); if (p.arrived && p.i !== g.last) { g.last = p.i; speak(g.guide, pick(["!","★","♪"]), t, 2.2); } }
+}
+
+// One scene per step. A scene says the whole state of the world, so Back always shows things as they were.
+// A step inside "Settings": which part is showing, how far the page is scrolled, and the spot in page coordinates
+const SS = (id, sec, scroll, [x, y, w, h], title, text) => ({id, p:"settings", sec, scroll, spot:[x, y - scroll, w, h], title, text});
+const GO = (id, sec, spot, name) => ({id, p:"settings", sec, spot, tap:name, title:"Next part: "+q(name), text:"Tap "+q(name)+" in the row along the top."});
+const S = [
+ {id:"hello", intro:true, title:APP.get("name") ? "Hi! I’m "+APP.get("name")+", your companion." : "Hi! I’m your companion.", text:"Everyone here has a companion of their own, and I’m yours. Fly with me through the whole app. We’ll make a pretend shoot for a made-up café, and nothing gets posted. When something glows, tap the glow to try the step yourself.", next:"Let’s go"},
+ {id:"home", p:"home", spot:[12,322,366,286], title:"This is "+q("Home"), text:q("Home")+" is where you land every time. Shoots waiting for your review show up right here, newest at the top."},
+ {id:"feedback", p:"home", spot:[336,8,45,48], tap:"Feedback", title:"First, the most useful button", text:"Lost or stuck at any point, even right now? Tap "+q("Feedback")+" and tell us. Every note goes straight to the person who builds this app."},
+ {id:"feedback-box", p:"home", fb:1, spot:[16,455,358,368], title:"Write a line or just talk", text:"This box is where you type what happened, or talk to your square in the box. Even one line helps. Nothing gets sent from the tour."},
+ {id:"bar", p:"home", view:[0,60,390,330], dock:"square", tap:"your square", title:"Your bar, on every screen", text:"Your bar stays at the bottom of every screen, right where the bar is now. "+q("Home")+" and "+q("Shoots")+" on the left, "+q("Type")+" and "+q("You")+" on the right. The orange square in the middle is yours: tap your square and just talk to me. Try now."},
+ {id:"start", p:"home", spot:[14,254,362,48], tap:"New shoot", title:"Every post starts with a shoot", text:"A shoot is the photos and videos from one day of work. Shoots from Lightroom Classic or DaVinci Resolve show up here by themselves. Let’s make one: tap "+q("New shoot")+"."},
+ {id:"photos", p:"new", spot:[14,266,362,62], tap:"Add photos or videos", title:"Step 1: your photos", text:"A shoot starts with your photos or videos. Tap "+q("Add photos or videos")+" and your phone’s camera roll opens."},
+ {id:"pick", p:"new", view:[0,250,390,400], at:[52,268], hot:[298,304,84,46], up:1, tap:"Add", act:"pick", title:"Pick from your camera roll", text:"This is your phone’s own photo picker. Tap every photo or video you want, up to 12. I’m picking four from Juniper, a made-up café. When the right ones are picked, tap "+q("Add")+"."},
+ {id:"photos-in", p:"new", spot:[12,380,366,250], title:"Your photos are in", text:"Here they are. The first photo is the cover, the one your post leads with. The little x on a photo takes that photo out, and "+q("Add more")+" brings in more. 5 to 10 photos work best."},
+ {id:"note", p:"new", spot:[14,682,362,98], act:"note", title:"Step 2: tell me about the day", text:"This box is for a line or two about the shoot, typed or said to your square: who the shoot was for, where you were, a moment you loved. Little details like that make posts sound like you."},
+ {id:"make", p:"new", spot:[12,838,340,50], title:"Step 3: what should I write?", text:"Here you choose what I write: "+q("Social post")+", "+q("Blog post")+" or "+q("TikTok")+". One, two or all three. Two are picked already: a social post and a blog post."},
+ {id:"more", p:"new", spot:[12,910,366,42], title:q("More options")+" can wait", text:q("More options")+" is where you name the shoot and say who the shoot is for: you, or a client. "+q("More options")+" can stay closed whenever you like."},
+ {id:"write", p:"new", spot:[14,978,362,56], tap:"Write 2 drafts", title:"Step 4: "+q("Write 2 drafts"), text:"The button counts what you picked. Two kinds of post are picked, so the button says "+q("Write 2 drafts")+". Tap "+q("Write 2 drafts")+" and I’ll get writing."},
+ {id:"post", p:"shoot", spot:[12,198,366,652], lift:[16,290,358,556], title:"Your post, ready to check", text:"Here’s the post I wrote, shown just like your followers will see the post. "+q("Social")+", "+q("Blog")+" and "+q("TikTok")+" switch between your posts, and tapping the words lets you change any of them."},
+ {id:"tips", p:"shoot", spot:[16,886,358,236], title:"When I spot something", text:"While you read, I watch for little things, like a typo or a long first line. I hop over with a suggestion and three buttons:", legend:[["Fix it","Makes my change for you, right in the post.",1],["Not now","Skips just this one."],["Shoo","No more suggestions on this page for now."]]},
+ {id:"approve", p:"shoot", spot:[14,1140,362,54], hot:[230,1142,147,50], tap:"Approve", title:"Happy with the post?", text:"Love the post? Tap "+q("Approve")+". Want something different? Tap "+q("Change")+" and tell me what to fix. Ideas for the app itself go in "+q("Feedback")+". Tap "+q("Approve")+" now."},
+ {id:"posted", p:"shoot", approved:1, spot:[14,1243,362,50], title:"Approved! Posting comes next", text:"Nothing to tap here right now. With a real post, "+q("Post to Instagram")+" copies the caption and opens your phone’s share menu. There you pick "+q("Instagram")+", paste and share. Nothing in the tour gets posted, so press "+q("Next")+"."},
+ {id:"voice", p:"shoot", approved:1, view:[0,1150,390,330], dock:"square", title:"Change anything, just by asking", text:"Rather talk than tap? On any screen, your square listens when you tap your square: say what you want, like “make the first line shorter” or “take me to my shoots”. "+q("Type")+" lets you type instead."},
+ {id:"go-shoots", p:"shoot", approved:1, view:[0,1150,390,330], dock:"shoots", tap:"Shoots", title:"Now, where did that post go?", text:"Every page in your bar is one tap away, from any screen. Tap "+q("Shoots")+" in your bar."},
+ {id:"shoots", p:"shoots", spot:[14,148,362,54], dock:"you", tap:"You", title:"Every shoot lives in "+q("Shoots"), text:q("To review")+", "+q("Approved")+", "+q("All")+" and "+q("Planned")+" sit along the top. The post you just approved is under "+q("Approved")+". Next stop: tap "+q("You")+" in your bar."},
+ {id:"you", p:"you", spot:[17,204,356,56], tap:"Teach me", title:"Everything about you", text:q("You")+" holds the rest: "+q("Teach me")+", "+q("Settings")+", "+q("Your plan")+", "+q("Send feedback")+", and "+q("Help and the tour")+" to see this tour again. The pages inside "+q("You")+" wait right behind. Start at the top: tap "+q("Teach me")+"."},
+ {id:"teach", p:"teach", spot:[16,274,358,256], dock:"you", tap:"You", title:"The most important page", text:q("Teach me")+" is how I learn your voice. The best start is "+q("Show me posts you wrote")+", where "+q("Add")+" lets you paste two or three posts you’re proud of. Then your posts sound like you and not like a robot. To go back, tap "+q("You")+" in your bar."},
+ {id:"you-settings", p:"you", spot:[17,261,356,74], tap:"Settings", title:"Back on "+q("You"), text:"One more row to know. Tap "+q("Settings")+"."},
+ {id:"settings", p:"settings", spot:[14,203,362,50], title:"Personalize everything", text:q("Settings")+" has seven parts along the top: "+q("You")+", "+q("Companion")+", "+q("Look")+", "+q("Writing")+", "+q("Accessibility")+", "+q("Connections")+" and "+q("App")+". I’ll walk you through each one, starting with "+q("You")+"."},
+ SS("set-you", "you", 0, [16,267,358,237], "First part: "+q("You"), q("Your name")+" is what I call you. "+q("Photo")+" shows on your post previews and in the top bar."),
+ GO("go-companion", "you", [125,208,110,40], "Companion"),
+ SS("set-companion", "companion", 0, [25,280,340,262], q("Companion")+" is all about me", q("Name")+" gives me a name of my own. "+q("He, she or they")+" picks how the app talks about me. My look and voice follow."),
+ SS("set-mode", "companion", 0, [25,540,340,200], "How much I move", q("Mode")+" has three choices. "+q("Lively")+" flies around with you, "+q("Calm")+" stays in your bar, and "+q("Quiet")+" is a small icon. I’m just as helpful in every mode."),
+ SS("set-personality", "companion", 0, [25,740,340,318], "My personality", q("Personality")+" picks "+q("Curious")+", "+q("Easygoing")+" or "+q("Playful")+", and only changes how I move. "+q("Free spirit")+" lets me turn into things I love when there’s room."),
+ SS("set-voice", "companion", 700, [16,1076,358,553], "How I sound", q("His voice")+" is the voice you hear when I read aloud or answer you. "+q("Female")+", "+q("Male")+" and "+q("Playful")+" each have their own voices, and "+q("Hear it")+" plays a sample."),
+ SS("set-colors", "companion", 1480, [25,1687,340,475], "My colors and yours", q("Color mix")+" changes my colors and your square’s colors together. Each mix, like "+q("Golden hour")+" or "+q("Matcha")+", is a pair of colors, and "+q("+ Make your own mix")+" builds a new one."),
+ SS("set-square", "companion", 1589, [25,2162,340,232], "Where colors come from", q("Colors from")+" can pull colors from your own shoots: "+q("My recent work")+", "+q("Each shoot")+", or "+q("I’ll pick")+" to choose yourself. "+q("Square")+" picks whose color changes: "+q("Yours")+" or "+q("His")+"."),
+ GO("go-look", "companion", [200,208,63,40], "Look"),
+ SS("set-look", "look", 0, [16,267,358,213], "Light or dark", q("Appearance")+" sets the whole app: "+q("Match device")+", "+q("Light")+", "+q("Dark")+" or "+q("Match my editing app")+"."),
+ GO("go-writing", "look", [177,208,82,40], "Writing"),
+ SS("set-writing", "writing", 0, [25,348,340,207], "How your posts are written", q("Where you post")+" tells me which places to write for, like "+q("Instagram")+" or "+q("Facebook")+". Every new social post is written and previewed for the places you pick."),
+ SS("set-emoji", "writing", 0, [25,555,340,349], "Emoji and hashtags", q("Emoji")+" and "+q("Hashtags")+" both start on "+q("Match my voice")+", so I copy what your own posts do. "+q("None")+" or a set amount is there any time."),
+ SS("set-ending", "writing", 0, [25,904,340,277], "How every post ends", q("Call to action")+" is the line that ends your posts, like a booking link. "+q("Sign-off")+" is the very last line, exactly as you write that line."),
+ GO("go-access", "writing", [186,208,117,40], "Accessibility"),
+ SS("set-seeing", "accessibility", 0, [25,313,340,457], "Easier to read", "Under "+q("Seeing")+", "+q("Text size")+" makes every word in the app bigger or smaller. "+q("Font")+" has "+q("Easier to read")+", and "+q("Spacing")+" has "+q("Roomier")+"."),
+ SS("set-contrast", "accessibility", 0, [25,770,340,440], "Clearer colors", q("Contrast")+" has "+q("More contrast")+". "+q("Colors")+" has "+q("Color-blind safe")+". "+q("Focus")+" has "+q("Bold")+", a thick ring around whatever the keyboard is on."),
+ SS("set-hearing", "accessibility", 800, [16,1230,358,373], "Hear me out loud", "Under "+q("Hearing and speaking")+", "+q("Read aloud")+" makes me say everything I tell you out loud. "+q("Answer out loud")+" makes me say my replies when you talk to me."),
+ SS("set-moving", "accessibility", 1440, [25,1661,340,322], "Easier to press", "Under "+q("Moving and pressing")+", "+q("Buttons")+" has "+q("Bigger")+" for larger buttons. "+q("Motion")+" has "+q("Less motion")+" to keep the app still."),
+ SS("set-videos", "accessibility", 1440, [25,1983,340,299], "Videos and keys", q("Videos")+" has "+q("Wait for me")+", so videos stay still until you press play. "+q("Letter keys")+" are shortcuts for a computer."),
+ SS("set-time", "accessibility", 1440, [16,2302,358,191], "More time to read", "Under "+q("Time")+", "+q("Bubbles")+" sets how long my tips stay up: "+q("Usual")+", "+q("Longer")+" or "+q("Longest")+"."),
+ GO("go-connections", "accessibility", [202,208,118,40], "Connections"),
+ SS("set-connections", "connections", 0, [25,280,340,310], "Straight from your editing app", q("Export from")+" lists where your photos can come from: "+q("Lightroom Classic")+", "+q("DaVinci Resolve")+" or "+q("Browser upload")+". "+q("When an export arrives")+" decides whether I write the posts right away."),
+ SS("set-website", "connections", 0, [25,590,340,500], "Your site and your reviews", q("Website")+" connects your own site, so blog posts preview there. "+q("Google reviews")+" holds your review link, so clients who leave kind words are asked to review you on Google too."),
+ GO("go-app", "connections", [266,208,59,40], "App"),
+ SS("set-app", "app", 0, [25,280,340,426], "The last part: "+q("App"), q("Set up again")+" runs your first setup one more time. "+q("Teach me")+" opens my lessons on your voice. "+q("My words")+" keeps the names, brands and places I should never call typos."),
+ {id:"done", finale:true, title:"That’s the whole app", text:"You took a shoot from photos to a post. Here’s where things are:", legend:[["Home","In your bar, or tap the logo."],["Shoots","In your bar. Approved posts are in here too."],["You","In your bar: "+q("Teach me")+", "+q("Settings")+" and "+q("Help and the tour")+"."],["Feedback","Top right. Tell us when you’re stuck.",1]]},
+ {id:"first", p:"new", view:[0,60,390,330], after:true, title:"Let’s make your first shoot", text:"In the app, this button drops you right here on "+q("New shoot")+", with little hints at each step: photos, a line about the day, what to write, then the big green button at the bottom."}
+];
+for (const [id, r, sc] of [] || [["set-colors",[25,1759,340,390],1480],["set-mode",[25,540,340,90],0],["set-voice",[25,1152,340,402],700],["set-look",[25,313,340,140],0]]) { const st = S.find(s => s.id === id); st.zoomTo = [r[0], r[1] - sc, r[2], r[3]]; }
+const FIN = S.findIndex(s => s.finale), idx = id => S.findIndex(s => s.id === id);
+const I_PICK = idx("pick"), I_NOTE = idx("note"), I_APPROVED = idx("posted");
+let tryZoom = false;
+const spotOf = s => tryZoom && s.zoomTo || s.spot || s.view;
+const hotOf = s => s.hot || s.spot;
+
+// Less motion follows the app's own setting (Settings > Accessibility) or the device; the tour changes no settings
+let less = APP.get("less") === "1" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+function setLess(v){ less = v; $("#app").classList.toggle("less", v); }
+setLess(less);
+
+let fit = 1;
+const dock = $("#dock"); let dockOn = false;
+function layout(){ fit = Math.min(innerWidth / 390, innerHeight / 700); stage.style.transform = `scale(${fit})`;
+  bbPx = dockOn ? Math.round(dock.offsetHeight*.8 + 6) + dockGap : 14; $("#app").style.setProperty("--bb", bbPx + "px"); }
+let bbPx = 14, dockGap = 0;
+layout();
+
+// Camera: looks at a point from `dist` further back than a full-size view. It eases toward `goal` with a spring, so any move can be interrupted mid-flight.
+const KEYS = ["x","y","z","yaw","pitch","dist"];
+const cam = {x:0, y:-430, z:2000, yaw:0, pitch:2, dist:0}, vel = {x:0,y:0,z:0,yaw:0,pitch:0,dist:0};
+let goal = {...cam}, omega = 5, follow = null;
+const look = {x:0, y:0, gx:0, gy:0};
+function snapCam(c){ Object.assign(cam, c); goal = {...c}; for (const k of KEYS) vel[k] = 0; follow = null; }
+
+// The companion, in world space. `turn` 0 faces you, 180 shows his back as he leads the way.
+const B = {x:0, y:-1100, z:0, s:1, turn:0, turnGoal:0, moving:false};
+let bLoc = {tower:null, air:true}, bTok = 0;
+const floorY = s => -23*s - 3;
+const ease = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3)/2;
+function tweenB(to, ms, arc = 0, fn = ease){
+  const tk = ++bTok, from = {x:B.x, y:B.y, z:B.z, s:B.s}, t0 = performance.now(); B.moving = true;
+  return new Promise(res => { (function step(now){
+    if (tk !== bTok) return res(false);
+    const t = clamp((now - t0)/ms, 0, 1), p = fn(t);
+    B.x = from.x + (to.x - from.x)*p; B.z = from.z + (to.z - from.z)*p; B.s = from.s + ((to.s ?? from.s) - from.s)*p;
+    B.y = from.y + (to.y - from.y)*p - arc*4*p*(1 - p);
+    if (t < 1) requestAnimationFrame(step); else { B.moving = false; res(true); }
+  })(t0); });
+}
+function fxClass(c){ if (less) return; bod.classList.remove("wig","land","nod","cheer","roll","poof"); void bod.offsetWidth; bod.classList.add(c); }
+// How he feels shows in his eyes; what he is thinking about shows in his shape.
+let moodT = 0, shapeT = 0;
+// What you can really try on a Settings step: the color mixes, his voices, and light or dark
+const MIXES = [["Cinema","",""],["Golden hour","#f2a541","#d9603b"],["Blue hour","#f4a259","#3d5a98"],["Polaroid","#e94f64","#3fa7d6"],["Kodachrome","#e3b505","#c2362f"],["Matcha","#8db255","#2f6f4e"],["Sea glass","#7cc6b8","#2c7da0"],["Terracotta","#d9734e","#7a9e7e"],["Lilac","#f2b5a0","#8f74c9"],["Neon night","#ff5d8f","#3a86ff"],["Quiet studio","#8a7f72","#3f6f8f"],["Playground","#e05a7a","#f2b134"]];
+// His voices, the way the app lists and plays them (lib/voices.ts): three groups, the browser's own voice picked by name and accent
+const HER = ["Ava","Samantha","Allison","Susan","Zoe","Jenny","Aria","Emma","Michelle","Zira","Google US English","Female"], HER_UK = ["Serena","Kate","Stephanie","Libby","Sonia","Maisie","Hazel","Google UK English Female","Female"], HER_AU = ["Karen","Natasha","Catherine",...HER];
+const HIM = ["Evan","Nathan","Tom","Aaron","Alex","Andrew","Guy","Brian","Christopher","Eric","Davis","David","Mark","Male"], HIM_UK = ["Daniel","Oliver","Arthur","Ryan","Thomas","Google UK English Male","George","Male"], HIM_AU = ["Lee","William","Gordon",...HIM], HIM_DEEP = ["Aaron","Tom","Guy","David",...HIM];
+const vv = (label, note, names, accent = "us", tone = 1, sounds) => ({label, note, names, accent, tone, sounds});
+const VGROUPS = [["her","Female",[39,1164,71,37]],["him","Male",[114,1164,55,37]],["fun","Playful",[174,1164,68,37]]];
+const VOICES = {
+  her:[vv("Warm","Calm and reassuring",HER),vv("Bright","Upbeat and natural",HER),vv("British","Storyteller",HER_UK,"gb"),vv("Soft","Gentle and warm",HER),vv("Friendly","Casual, like a neighbor",HER),vv("Crisp","Clear narrator",HER),vv("Lively","Modern and upbeat",HER),vv("Polished","Newsreader",HER),vv("Elegant","Refined British",HER_UK,"gb"),vv("Australian","Relaxed and kind",HER_AU,"au")],
+  him:[vv("Warm","Grounded storyteller",HIM),vv("Deep","Late-night storyteller",HIM_DEEP),vv("British","Crisp baritone",HIM_UK,"gb"),vv("Friendly","Natural and helpful",HIM),vv("Steady","Trusted guide",HIM),vv("Bright","Clear and upbeat",HIM),vv("Cool","Effortless and easy",HIM),vv("Anchor","Articulate newsreader",HIM),vv("Seasoned","Older, a mentor",HIM_DEEP),vv("Australian","Dry and calm",HIM_AU,"au")],
+  fun:[vv("Pixel","Bright and bubbly",HER,"us",1.3),vv("Button","Tiny and sweet",HER,"us",1.36),vv("Bolt","Zippy and quick",HER,"us",1.3),vv("Chip","Cheerful sidekick",HIM,"us",1.3,"him"),vv("Gizmo","Busy little helper",HIM,"us",1.32,"him"),vv("Sprocket","Brave tin buddy",HIM,"us",1.26,"him"),vv("Nibble","Soft and sleepy",HER,"us",1.28),vv("Widget","Classic beep-boop",HIM,"us",1.24,"him")]};
+const VCOL = ["#f28c38","#17a398","#7c6cf0","#e4577a","#3d8bf2","#d9a514","#3fae5a","#c45bd6","#e0663b","#2fb3c9"], VOFF = {her:0, him:3, fun:6}, NUDGES = [0,.08,-.08,.16,-.14,.04,-.04,.12,-.11,.2];
+const vnamed = (v, w) => new RegExp(`(^|[^a-z])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z]|$)`, "i").test(v.name);
+let mixNow = 0, vGroup = "her", voiceNow = 0, voiceTok = 0;
+function hearVoice(){ const tk = ++voiceTok, info = VOICES[vGroup][voiceNow], sounds = info.sounds || (vGroup === "him" ? "him" : "her"); fxClass("wig"); mood("happy", 1600, true);
+  setTimeout(() => { const el = document.querySelector(".tryb.voice.sel"); if (!el || tk !== voiceTok) return; el.classList.add("play"); const end = () => { if (tk === voiceTok) el.classList.remove("play"); }; setTimeout(end, 5200);
+    try { const all = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith("en")), acc = new RegExp(`^en[-_]${info.accent}`, "i"); let pick = null, matched = false;
+      for (const pool of [all.filter(v => acc.test(v.lang)), all]) { const fits = []; for (const n of info.names) for (const hit of pool.filter(v => vnamed(v, n))) if (!fits.includes(hit)) fits.push(hit); if (fits.length) { pick = fits[voiceNow % fits.length]; matched = true; break; } }
+      if (!pick) { const other = sounds === "her" ? [...HIM, ...HIM_UK, ...HIM_AU] : [...HER, ...HER_UK, ...HER_AU]; pick = all.find(v => !other.some(n => vnamed(v, n))) || all[0] || null; }
+      const u = new SpeechSynthesisUtterance(vGroup === "fun" ? "Beep boop! Hi there! I'm your little helper. Let's make something great!" : "Hi! This is how I'll sound when I talk to you. Let's make something great.");
+      if (pick) { u.voice = pick; u.lang = pick.lang; } u.pitch = clamp((matched ? 1 : sounds === "him" ? .75 : 1.15)*(1 + (info.tone - 1)*2.5) + NUDGES[voiceNow % 10], .1, 2); u.rate = 1.04*Math.sqrt(info.tone); u.onend = end; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {} }, 0); }
+let pronoun = "He", modeNow = "Lively", persNow = "Curious", spiritNow = "Off", fromNow = "My recent work", squareNow = "His", buddyName = "";
+const chips = (list, y, cur, pick, sw) => list.map(([name, x, w]) => ({name, cls:"chip", html:(sw ? `<i style="background:${sw[name]}"></i>` : "") + name, r:[x, y, w, 37, 9], sel:name === cur(), go(){ pick(name); }}));
+const TRY = {
+  "set-companion": () => [
+    {name:"Name", input:true, r:[35,310,280,42,10]},
+    ...chips([["He",39,42],["She",85,49],["They",138,56]], 421, () => pronoun, n => { pronoun = n; if (vGroup !== "fun" && n !== "They") { vGroup = n === "She" ? "her" : "him"; voiceNow = Math.min(voiceNow, 9); } fxClass("nod"); mood("happy", 1200, true); })],
+  "set-mode": () => chips([["Lively",39,61],["Calm",104,58],["Quiet",166,60]], 582, () => modeNow, n => { modeNow = n; buddy.style.setProperty("--ms", n === "Lively" ? 1 : n === "Calm" ? .78 : .5); if (n === "Lively") { fxClass("roll"); mood("wow", 1200, true); } else { face(n === "Calm" ? "happy" : ""); fxClass("nod"); } }),
+  "set-personality": () => [
+    ...chips([["Curious",39,74],["Easygoing",117,91],["Playful",211,68]], 781, () => persNow, n => { persNow = n; if (n === "Curious") { fxClass("wig"); mood("wow", 1500, true); } else if (n === "Easygoing") { fxClass("nod"); mood("happy", 1800, true); } else { fxClass("roll"); mood("happy", 1200, true); } }),
+    ...chips([["Off",39,45],["Just him",88,78],["Both of you",170,97]], 924, () => spiritNow, n => { spiritNow = n; const tk = token; setShape(n === "Off" ? "" : n === "Just him" ? "star" : "heart"); if (n !== "Off") { fxClass("cheer"); setTimeout(() => { if (tk === token) setShape(""); }, 2600); }
+      if (n === "Both of you") { const q = $("#sq"); q.classList.add("listen"); setTimeout(() => q.classList.remove("listen"), 2600); } })],
+  "set-square": () => [
+    ...chips([["My recent work",39,123],["Each shoot",166,95],["I’ll pick",265,67]], 2204, () => fromNow, n => { fromNow = n; fxClass("nod"); }),
+    ...chips([["Yours",39,84],["His",127,68]], 2347, () => squareNow, n => { squareNow = n; fxClass("nod"); if (n === "Yours") { const q = $("#sq"); q.classList.add("listen"); setTimeout(() => q.classList.remove("listen"), 1600); } else mood("happy", 1200, true); }, {Yours:"var(--you)", His:"var(--teal)"})],
+  "set-colors": () => MIXES.map(([name, you, comp], n) => ({name, cls:"mix", html:`<i style="background:${you || "#f28c38"}"></i><i style="background:${comp || "#17a398"}"></i><b>${name}</b>`, r:[n % 2 ? 199 : 35, 1771 + 54*(n >> 1), 156, 46, 12], sel:n === mixNow, go(){ mixNow = n;
+    for (const [k, v] of [["--you", you], ["--teal", comp], ["--teal2", comp && `color-mix(in srgb,${comp} 76%,#fff)`]]) v ? root.style.setProperty(k, v) : root.style.removeProperty(k);
+    fxClass("cheer"); mood("happy", 1200, true); } })).concat([{name:"+ Make your own mix", cls:"chip hear", html:"+ Make your own mix", r:[35,2099,161,40,10], go(){ mixNow = -1; const h = Math.random()*360, you = `hsl(${h} 78% 60%)`, comp = `hsl(${(h + 150 + Math.random()*80) % 360} 55% 42%)`;
+    root.style.setProperty("--you", you); root.style.setProperty("--teal", comp); root.style.setProperty("--teal2", `color-mix(in srgb,${comp} 76%,#fff)`); fxClass("roll"); mood("wow", 1200, true); } }]),
+  "set-voice": () => [
+    ...VGROUPS.map(([g, name, r]) => ({name, cls:"chip", html:name, r:[...r, 9], sel:g === vGroup, go(){ vGroup = g; voiceNow = Math.min(voiceNow, VOICES[g].length - 1); hearVoice(); } })),
+    {name:"Hear it", cls:"chip hear", html:"Hear it", r:[254,1162,69,40,10], go(){ hearVoice(); }},
+    ...[...Array(10)].map((_, n) => { const v = VOICES[vGroup][n], r = [n % 2 ? 198 : 35, [1215,1281,1348,1415,1481][n >> 1], 157, 61, 11];
+      return v ? {name:v.label, cls:"voice", html:`<u style="background:${VCOL[(n + VOFF[vGroup]) % 10]}"></u><b>${v.label}</b><small>${v.note}</small>`, r, sel:n === voiceNow, go(){ voiceNow = n; hearVoice(); }} : {name:"", cls:"blank", html:"", r, go(){}}; })],
+  "set-look": () => [["Light",[153,355,57,37,9]],["Dark",[214,355,55,37,9]]].map(([name, r]) => ({name, cls:"chip", html:name, r, sel:root.dataset.look === name.toLowerCase(), go(){ lookPick = name.toLowerCase(); applyLook(); fxClass("nod"); } })),
+};
+function tryState(s, on){ const T = towers.settings, box = T.el.querySelector(".trys"), list = [], key = on ? s.id + "|" + (s.scroll || 0) + "|" + (s.id === "set-voice" ? vGroup : "") : "";
+  if (box.dataset.key === key && key) { [...box.children].forEach((b, n) => { if (!list[n].input) b.classList.toggle("sel", !!list[n].sel); }); void box.offsetWidth; return; } // same step: only the picked item changes
+  box.dataset.key = key; box.innerHTML = "";
+  list.forEach((t, n) => { const [x, y, w, h, rad] = t.r, css = `left:${x}px;top:${y - (s.scroll || 0)}px;width:${w}px;height:${h}px;border-radius:${rad}px`;
+    if (t.input) { const b = document.createElement("input"); b.className = "tryb name"; b.type = "text"; b.maxLength = 16; b.placeholder = "Give him a name"; b.value = buddyName; b.setAttribute("aria-label", "Name"); b.autocomplete = "off"; b.style.cssText = css;
+      b.oninput = () => { buddyName = b.value.trim(); if (buddyName) { $("#bx").innerHTML = words("Nice to meet you! From now on, I’m " + buddyName + "."); fxClass("cheer"); mood("happy", 1500, true); } }; box.appendChild(b); return; }
+    const b = document.createElement("button"); b.type = "button"; b.className = "tryb " + t.cls + (t.sel ? " sel" : ""); if (t.name) b.setAttribute("aria-label", "Try " + t.name); else { b.disabled = true; b.setAttribute("aria-hidden", "true"); } b.innerHTML = t.html; b.style.cssText = css;
+    b.onclick = () => { if (dragged) return; TRY[s.id]()[n].go(); tryState(s, true); }; box.appendChild(b); }); }
+// When he invites you to try something, the camera leans in on the things to try
+let zoomT = 0;
+function tryLean(s, tk){ clearTimeout(zoomT); if (!s.zoomTo) return; zoomT = setTimeout(() => { if (tk !== token || S[cur] !== s) return; tryZoom = true; stageState(cur); omega = 2.6; goal = camFor(s); tweenB(budFor(s), 900, 20); }, less ? 0 : 1500); }
+const FACES = {"photos-in":"happy", done:"happy", first:"happy", "set-companion":"happy", "set-colors":"happy", post:"wow", tips:"wow", teach:"wow"};
+const faceOf = s => s.face || FACES[s.id] || (/\?/.test(s.title + s.text) ? "ask" : /!/.test(s.title) ? "happy" : "");
+function face(f){ if (f) buddy.dataset.face = f; else delete buddy.dataset.face; }
+function mood(m, ms = 1400, force){ if (force) face(""); else if (m && buddy.dataset.face) return; buddy.classList.remove("happy","wow"); clearTimeout(moodT); if (m && !less) { buddy.classList.add(m); moodT = setTimeout(() => buddy.classList.remove(m), ms); } }
+function setShape(sh, now){ clearTimeout(shapeT); const put = () => { bod.classList.remove("sh-heart","sh-star","sh-cam"); if (sh) bod.classList.add("sh-" + sh); };
+  if (now || less) return put(); fxClass("poof"); shapeT = setTimeout(put, 250); }
+function eyes(x, y){ buddy.style.setProperty("--ex", x + "px"); buddy.style.setProperty("--ey", y + "px"); }
+let arriveT = 0;
+function lightTile(){ let best = null, bd = 110; for (const t of tiles) { const d = Math.hypot(t.x - B.x, t.z - B.z); if (d < bd) { bd = d; best = t; } } if (best) best.el.classList.add("lit"); }
+
+let last = performance.now(), aerial = false, tapping = false, thinking = false, peek = null; const point = $("#point"), orbEl = buddy.querySelector(".orb");
+function frame(now){
+  const dt = Math.min(.05, (now - last)/1000); last = now;
+  if (follow) goal = follow();
+  if (!less) { const n = Math.ceil(dt / .008), h = dt / n;
+    for (let j = 0; j < n; j++) for (const k of KEYS) { vel[k] += (-2*omega*vel[k] - omega*omega*(cam[k] - goal[k]))*h; cam[k] += vel[k]*h; } }
+  look.x += (look.gx - look.x)*Math.min(1, dt*9); look.y += (look.gy - look.y)*Math.min(1, dt*9);
+  B.turn += (B.turnGoal - B.turn)*Math.min(1, dt*10);
+  const t = now/1000, idle = less ? 0 : 1;
+  const yaw = cam.yaw + look.x + Math.sin(t*.5)*.9*idle, pitch = cam.pitch + look.y + Math.cos(t*.41)*.5*idle;
+  world.style.transform = `translateZ(${-cam.dist}px) rotateX(${-pitch}deg) rotateY(${-yaw}deg) translate3d(${-cam.x}px,${-cam.y}px,${-cam.z}px)`;
+  const bob = B.moving || less ? 0 : Math.sin(t*2.2)*3*B.s;
+  buddy.style.transform = `translate3d(${B.x}px,${B.y + bob}px,${B.z}px) rotateY(${yaw}deg) scale(${B.s})`;
+  spinEl.style.transform = `rotateY(${B.turn}deg) rotate(${thinking && !less ? 7*Math.sin(t*2.4) : 0}deg)`;
+  if (thinking) { const a = less ? -.8 : t*3.2; orbEl.style.transform = `translate3d(${Math.cos(a)*39}px,${Math.sin(a)*39}px,12px)`; }
+  const up = -B.y - 23*B.s; if (B.moving && up < 520) lightTile();
+  pool.style.transform = `translate3d(${B.x}px,-1px,${B.z}px) rotateX(90deg) scale(${B.s})`; pool.style.opacity = clamp(1 - up/520, 0, 1)*.9;
+  // far towers sink into the night
+  const E = P + cam.dist, ex = cam.x + Math.sin(cam.yaw*RAD)*E, ez = cam.z + Math.cos(cam.yaw*RAD)*E;
+  for (const k in towers) { const T = towers[k]; const d = Math.hypot(T.x - ex, T.z - ez) - E;
+    const f = clamp((d - 500)/5200, 0, .8) * (aerial ? .3 : 1); const o = 1 - f*.85; T.face.style.opacity = o;
+    T.so = (T.so ?? 1) + ((aerial || S[cur].intro ? 1 : 0) - (T.so ?? 1))*Math.min(1, dt*6); T.sign.style.opacity = (1 - f*.8)*T.so; }
+  const tt = less ? 0 : t; if (!less) crowdLife(t);
+  const cy = Math.cos(yaw*RAD), sy = Math.sin(yaw*RAD), looking = !!S[cur].p && !follow, halfW = Math.min(innerWidth/fit/2, 240);
+  for (const c of crowd) { const p = c.at(tt, c); let o = c.far ? .8 : 1;
+    if (looking) { // anyone between you and the screen you are looking at steps out of sight
+      const dx = p.x - cam.x, dz = p.z - cam.z, vx = dx*cy - dz*sy, vz = dx*sy + dz*cy, depth = P + cam.dist - vz;
+      if (vz > -80 && depth > 40 && Math.abs(vx)*P/depth < halfW + 60) o = 0; }
+    c.o += (o - c.o)*Math.min(1, dt*7); c.el.style.opacity = c.o;
+    c.el.style.transform = `translate3d(${p.x}px,${p.y}px,${p.z}px) rotateY(${yaw}deg) rotate(${p.r || 0}deg) scale(${c.s*(.4 + .6*Math.min(1, c.o*1.25))})`; }
+  const sc = S[cur], pt = arrived && sc.tap && !tapping;
+  if (arrived && !less && !B.moving && t - arriveT > 6) { arriveT = t; if (pt) { fxClass("wig"); mood("wow", 900); } else { fxClass("nod"); mood("happy", 900); } } point.classList.toggle("on", !!pt);
+  if (pt) { const r = (sc.dock ? dock.querySelector(`[data-tab=${sc.dock}]`) : towers[sc.p].hot).getBoundingClientRect(), up = r.top > 170;
+    point.style.transform = `translate(${r.left + r.width/2}px,${up ? r.top - 10 : r.bottom + 10}px)`; point.classList.toggle("dn", !up); }
+  requestAnimationFrame(frame);
+}
+
+// Where the camera stands for a scene: the spot always lands in the clear band above the words.
+const FINP = 46, FINPOS = {home:[-950,0], new:[0,0], shoot:[950,0], shoots:[-1425,-1500], you:[-475,-1500], teach:[475,-1500], settings:[1425,-1500]};
+function camFor(s){
+  const vw = innerWidth, vh = innerHeight;
+  if (s.intro) return {x:0, y:-430, z:2000, yaw:0, pitch:2, dist:0};
+  const top = $("#hud").offsetHeight + (s.finale ? 64 : 108), bot = vh - bbPx - bubble.offsetHeight - 30, band = Math.max(150, bot - top);
+  const oy = ((top + bot)/2 - vh/2)/fit;
+  if (s.finale) { const dist = vw/fit < 500 ? 9200 : 5200; return {x:0, y:-800 - oy*(P + dist)/P, z:-750, yaw:0, pitch:FINP, dist}; }
+  const T = towers[s.p]; let [x, y, w, h] = spotOf(s); const bp = budLocal(s);
+  if (s.spot) { if (bp.above) y -= 52; h += 52; }
+  const k = clamp(.94*band/(fit*h), .4, Math.min(.9, .9*vw/(fit*390)));
+  const c = L2W(T, 195, y + h/2 - oy/k);
+  return {x:c.x, y:c.y, z:c.z, yaw:T.a + (T.a > 0 ? -3 : 3), pitch:2, dist:P*(1/k - 1)};
+}
+// The first look at a new page: the whole page, top to bottom, before he zooms in on its parts
+function overCam(T){
+  const vh = innerHeight, top = $("#hud").offsetHeight + 14, bot = vh - bbPx - 150, ext = STACK.includes(T.k) ? 120 : 0, k = clamp(.97*(bot - top)/(fit*(T.H + ext)), .2, .9);
+  const c = L2W(T, 195, (T.H - ext)/2 - ((top + bot)/2 - vh/2)/fit/k);
+  return {x:c.x, y:c.y, z:c.z, yaw:T.a, pitch:2, dist:P*(1/k - 1), k};
+}
+function overBud(T){ const k = overCam(T).k, c = L2W(T, 372, 30, 60); return {...c, s: clamp(.8/k, 1, 2.3)}; }
+// He stands on the top edge of the spot (or hangs under a spot at the very top of a page)
+function budLocal(s){ const [x, y, w, h] = spotOf(s); if (s.at) return {u: s.at[0], v: s.at[1], above:true}; if (!s.spot) return {u: x + w - 60, v: y + h - 40, above:true}; const above = y > 120; return {u: x + w - 36, v: above ? y - 23 : y + h + 27, above}; }
+function budFor(s){
+  const vw = innerWidth, vh = innerHeight;
+  if (s.intro) return {x:0, y:-430 + (vh*.33 - vh/2)/fit, z:2000, s:.34*Math.min(vw, vh*.8)/fit/46};
+  if (s.finale) { const c = camFor(s), k = (P + c.dist)/P, r = 0; return {x:c.x + r*Math.cos(c.yaw*RAD), y:c.y - (vh*.5 - $("#hud").offsetHeight - 34)/fit*k*.94, z:c.z - r*Math.sin(c.yaw*RAD), s:36/fit/46*k}; }
+  const b = budLocal(s), c = L2W(towers[s.p], b.u, b.v, 54); return {...c, s:1};
+}
+
+// The card stack behind "You": the page you are on is in front, and the page the next tap opens is right behind
+let stTok = 0;
+const stackOrder = s => s.id === "teach" ? ["teach","you","settings"] : s.id === "you-settings" ? ["you","settings","teach"] : s.p === "settings" ? ["settings","you","teach"] : STACK;
+function setStack(s, animate){
+  const o = stackOrder(s), F = towers[o[0]], tk = ++stTok, moves = [];
+  // at the end every page steps closer together, so the whole app fits in one look with every name showing
+  const fin = (T, X, Z) => { const dX = X - T.x, dZ = Z - T.z, c = Math.cos(T.a*RAD), n = Math.sin(T.a*RAD); return {x: dX*c - dZ*n, y: 0, z: dX*n + dZ*c}; };
+  AVENUE.slice(0, 4).forEach(([k], j) => { const T = towers[k], to = s.finale ? fin(T, ...FINPOS[k]) : {x:0, y:0, z:0}; T.to = to;
+    if (to.x !== T.off.x || to.z !== T.off.z) moves.push({T, from:{...T.off}, to}); });
+  o.forEach((k, j) => { const T = towers[k], to = s.finale ? fin(T, ...FINPOS[k]) : j ? {x:30*j, y:T.H - F.H - 44*j, z:-70*j} : {x:0, y:0, z:0};
+    T.tab.classList.toggle("on", j > 0 && !s.finale); T.el.style.clipPath = j && !s.finale && to.y > 0 ? `inset(-300px -80px ${to.y}px -80px)` : "";
+    const out = T.to.z === 0 && to.z < 0 && !s.finale; T.to = to;
+    if (to.x !== T.off.x || to.y !== T.off.y || to.z !== T.off.z) moves.push({T, from:{...T.off}, to, out}); });
+  if (!moves.length) return;
+  const t0 = performance.now(), ms = animate ? 950 : 0;
+  (function step(now){ if (tk !== stTok) return; const t = ms ? clamp((now - t0)/ms, 0, 1) : 1, p = ease(t);
+    // the card leaving the front swings out to the side and tucks in behind, the way you cut a deck
+    for (const m of moves) { m.T.off = t === 1 ? {...m.to} : {x: m.from.x + (m.to.x - m.from.x)*p + (m.out ? 430*Math.sin(Math.PI*p) : 0), y: m.from.y + (m.to.y - m.from.y)*p, z: m.from.z + (m.to.z - m.from.z)*p}; place(m.T); }
+    if (t < 1) requestAnimationFrame(step); })(t0);
+}
+
+// Put every tower in the state its scene says
+let arrived = false;
+function stageState(i){
+  const s = S[i]; aerial = !!s.finale; world.classList.toggle("aerial", aerial); setStack(s, !less);
+  for (const k in towers) { const T = towers[k], here = s.p === k; T.el.classList.toggle("cur", here);
+    const sp = here ? spotOf(s) : null;
+    T.hole.classList.toggle("on", !!(here && s.spot && arrived));
+    if (sp) Object.assign(T.hole.style, {left:sp[0]+"px", top:sp[1]+"px", width:sp[2]+"px", height:sp[3]+"px"});
+    const tap = here && s.tap && !s.dock && arrived; T.hot.classList.toggle("on", !!tap);
+    T.hot.classList.toggle("up", !!(here && s.up));
+    if (here && s.tap && !s.dock) { const r = hotOf(s); Object.assign(T.hot.style, {left:r[0]+"px", top:r[1]+"px", width:r[2]+"px", height:r[3]+"px"}); T.hot.setAttribute("aria-label", "Tap " + s.tap); }
+    if (T.sheet) T.sheet.classList.toggle("on", !!(here && s.fb && arrived));
+    if (k === "settings") tryState(s, here && arrived);
+    if (k === "settings") { // the part of "Settings" this step is on, scrolled to where he is pointing
+      const sec = here && s.sec || "you", sy = here && s.scroll || 0, key = sec + "|" + pic("set-" + sec).length, L = T.el.querySelectorAll(".sec");
+      if (T.secKey !== key) { T.secN = 1 - (T.secN || 0); const n = L[T.secN], o = L[1 - T.secN];
+        n.style.transition = "none"; n.style.backgroundImage = `url(${pic("set-" + sec)})`; n.style.backgroundPositionY = -sy + "px"; n.style.zIndex = 2; o.style.zIndex = 1; n.offsetWidth; n.style.transition = "";
+        n.style.opacity = "1"; o.style.opacity = "0"; T.secKey = key; }
+      else L[T.secN].style.backgroundPositionY = -sy + "px"; }
+    if (T.swap) T.swap.style.opacity = i >= I_APPROVED && i <= FIN ? "1" : "0";
+    if (here && s.lift) { const [x, y, w, h] = s.lift; Object.assign(T.lift.style, {left:x+"px", top:y+"px", width:w+"px", height:h+"px", backgroundImage:`url(${pic("p-"+k)})`, backgroundPosition:`${-x}px ${-y}px`}); }
+    T.lift.classList.toggle("on", !!(here && s.lift && arrived));
+    if (k === "new") { const made = i > I_PICK && i <= FIN, noted = i > I_NOTE && i <= FIN, picking = here && s.act === "pick";
+      T.el.querySelectorAll(".photos,.pe").forEach(p => p.style.opacity = made ? "0" : "1");
+      T.pk.classList.toggle("on", !!(picking && arrived));
+      T.pk.querySelectorAll(".g div").forEach(c => { c.classList.remove("on"); c.dataset.n = ""; }); const add = T.pk.querySelector(".add"); add.textContent = "Add"; add.classList.remove("on");
+      const nl = T.el.querySelector(".nl"); nl.style.opacity = noted ? "0" : "1"; nl.style.clipPath = ""; }
+  }
+  $("#meta").style.opacity = s.intro ? "1" : "0";
+  // the bar: shows the page you are on, and rings the tab this step is about
+  const on = !s.intro && !s.finale, gap = s.dock && s.tap ? 40 : 0; if (on !== dockOn || gap !== dockGap) { dockOn = on; dockGap = gap; layout(); } dock.classList.toggle("on", on);
+  if (s.p) dock.querySelector("img").src = pic("dock-" + (s.p === "shoot" && s.approved ? "approved" : s.p));
+  dock.querySelectorAll("button").forEach(b => { const me = arrived && s.dock === b.dataset.tab; b.classList.toggle("lit", !!me); b.classList.toggle("tap", !!(me && s.tap)); b.tabIndex = me && s.tap ? 0 : -1; });
+  $("#sq").classList.toggle("listen", !!(arrived && s.id === "voice"));
+  const w = $("#where"); w.classList.toggle("on", !!(s.p && arrived));
+  if (s.p && arrived && w.dataset.p !== s.p) { w.dataset.p = s.p; w.classList.remove("pop"); void w.offsetWidth; w.classList.add("pop"); }
+  if (s.p && arrived) { if (w.dataset.shown !== s.p) { w.dataset.shown = s.p; w.querySelector("b").innerHTML = words(towers[s.p].name) + SQUIG; } const r = towers[s.p].route.split(" › "); w.querySelector("p").innerHTML = `Get here:<em>${r[0]}</em>›<em class="me">${r[1]}</em>`; }
+}
+
+// Scene extras
+const live = new Set();
+function anim(el, kf, opt){ const a = el.animate(kf, opt); live.add(a); a.finished.catch(()=>{}).finally(()=>live.delete(a)); return a; }
+function stopFx(){ for (const a of [...live]) { try { a.cancel(); } catch {} } live.clear(); document.querySelectorAll(".card,.bit,.wave").forEach(n => n.remove()); }
+// He taps four photos in the picker, one after another
+async function pickDemo(tk){
+  const T = towers.new, cells = [...T.pk.querySelectorAll(".g div")], add = T.pk.querySelector(".add");
+  for (let n = 0; n < 4; n++) { await wait(less ? 80 : n ? 520 : 900); if (tk !== token) return; cells[n].classList.add("on"); cells[n].dataset.n = n + 1; add.textContent = `Add (${n + 1})`; add.classList.add("on"); }
+}
+// The picked photos leave the picker and land in the shoot
+async function photosIn(tk){
+  const T = towers.new, sc = T.el.querySelector(".sc"); setShape("cam");
+  const slots = [[16,389],[136,389],[257,389],[16,511]];
+  const cards = slots.map(([x, y], n) => { const c = document.createElement("div"); c.className = "card"; c.style.cssText = `left:${x}px;top:${y}px;width:114px;height:114px;background-image:url(${pic((n+1)+"-thumb")});opacity:0`; sc.appendChild(c); return c; });
+  await Promise.all(cards.map((c, n) => {
+    if (less) return anim(c, [{opacity:0, transform:"translateZ(3px)"},{opacity:1, transform:"translateZ(3px)"}], {duration:150, delay:n*60, fill:"forwards"}).finished.catch(()=>{});
+    const dx = (n % 3)*131 + 7 - slots[n][0], dy = 360 + Math.floor(n/3)*131 + 7 - slots[n][1];
+    return anim(c, [{transform:`translate3d(${dx}px,${dy}px,34px) scale(1.1)`, opacity:1},{transform:`translate3d(${dx*.45}px,${dy*.45 - 30}px,120px) rotate(${(n-1.5)*8}deg) scale(1.12)`, opacity:1, offset:.5},{transform:"translate3d(0,0,3px) rotate(0deg)", opacity:1}], {duration:1000, delay:120 + n*150, easing:"cubic-bezier(.4,0,.2,1)", fill:"forwards"}).finished.catch(()=>{});
+  }));
+  if (tk !== token) return;
+  T.el.querySelectorAll(".photos,.pe").forEach(p => p.style.opacity = "0"); setShape(""); mood("happy"); await wait(450);
+}
+// Writing takes a while in the real app. He shows he is thinking, the same way he does there: a tiny square circling him.
+async function think(tk){
+  const c = {...goal}, T = towers.new; bubble.classList.remove("on"); await wait(less ? 0 : 260); if (tk !== token) return false;
+  $("#bt").innerHTML = FACE + words("Writing your 2 drafts…"); $("#bx").innerHTML = words("Give me a moment to think. With your own shoots, the writing usually takes up to a minute. Then I bring you straight to your post.");
+  $("#acts").innerHTML = `<button class="btn q" type="button" data-a="stay">Back</button><span class="sp"></span><span class="hint">Thinking…</span>`; bubble.classList.add("on");
+  thinking = true; buddy.classList.add("think"); eyes(0, -3); B.turnGoal = 0;
+  const to = {x: c.x + Math.sin(T.a*RAD)*150, y: c.y - 120, z: c.z + Math.cos(T.a*RAD)*150, s: 2.4};
+  if (less) Object.assign(B, to); else if (!await tweenB(to, 700, 40)) return false;
+  await wait(less ? 3600 : 4400); return tk === token;
+}
+async function typeNote(tk){
+  const nl = towers.new.el.querySelector(".nl"); nl.style.opacity = "1";
+  if (less) { await wait(200); if (tk === token) nl.style.opacity = "0"; return; }
+  for (let line = 0; line < 3; line++) for (let c = 0; c <= 20; c++) { if (tk !== token) return; const p = c/20, top = line*24 + 24;
+    nl.style.clipPath = `polygon(0 ${top}px, 0 72px, 100% 72px, 100% ${line*24}px, ${p*100}% ${line*24}px, ${p*100}% ${top}px)`; await wait(38); }
+  nl.style.opacity = "0";
+}
+function burst(x, y, colors){
+  if (less) return;
+  for (let n = 0; n < 26; n++) { const d = document.createElement("div"); d.className = "bit"; d.style.background = colors[n % colors.length]; fx.appendChild(d);
+    const a = Math.random()*Math.PI*2, r = 80 + Math.random()*160;
+    anim(d, [{transform:`translate(${x}px,${y}px) scale(.4)`, opacity:1},{transform:`translate(${x+Math.cos(a)*r}px,${y+Math.sin(a)*r - 60}px) rotate(${Math.random()*360}deg) scale(1)`, opacity:0}], {duration:900 + Math.random()*400, easing:"cubic-bezier(.2,.8,.3,1)", fill:"forwards"}).finished.then(()=>d.remove(), ()=>d.remove()); }
+}
+function waves(r){
+  for (let k = 0; k < (less ? 1 : 3); k++) { const w = document.createElement("div"); w.className = "wave"; fx.appendChild(w);
+    Object.assign(w.style, {left:r.left+"px", top:r.top+"px", width:r.width+"px", height:r.height+"px"});
+    anim(w, [{transform:"scale(1)", opacity:.9},{transform:"scale(1.9)", opacity:0}], {duration:1200, delay:k*350, fill:"forwards"}).finished.then(()=>w.remove(), ()=>w.remove()); }
+}
+
+// The words
+function say(i){
+  const s = S[i];
+  face(faceOf(s)); $("#bt").innerHTML = FACE.replace("<i ", `<i data-face="${faceOf(s)}" `) + words(s.title); $("#bt").setAttribute("aria-label", s.title); $("#bx").innerHTML = words(s.text);
+  const lg = $("#legend"); lg.hidden = !s.legend;
+  lg.innerHTML = (s.legend || []).map(([l, m, p]) => `<li><b class="${p?"pri":""}">${l}</b><span>${m}</span></li>`).join("");
+  const back = i > 0 ? `<button class="btn q" type="button" data-a="back">Back</button>` : "";
+  $("#acts").innerHTML = s.finale ? `${back}<span class="sp"></span><button class="btn" type="button" data-a="again">Watch again</button><button class="btn pri" type="button" data-a="next">Make my first shoot</button>`
+    : s.after ? `${back}<span class="sp"></span><button class="btn pri" type="button" data-a="again">Watch again</button>`
+    : s.tap ? `${back}<span class="sp"></span><span class="hint">Tap ${s.tap === "your square" ? "your square" : q(s.tap)}${s.dock && s.dock !== "square" ? " in your bar" : ""}</span><button class="btn q" type="button" data-a="tap">Do it for me</button>`
+    : `${back}<span class="sp"></span><button class="btn pri" type="button" data-a="next">${s.next || "Next"}</button>`;
+  const n = Math.min(i, FIN) + 1; $("#count").textContent = `${n} of ${FIN + 1}`; $("#prog .fill").style.width = (n/(FIN + 1)*100) + "%";
+  $("#skip").textContent = i >= FIN ? "Close" : "Skip";
+}
+$("#acts").addEventListener("click", e => {
+  const a = e.target.closest("[data-a]")?.dataset.a; if (!a) return;
+  if (a === "back") back(); else if (a === "next") go(cur + 1); else if (a === "tap") tapped(); else if (a === "again") go(0); else if (a === "stay") go(cur);
+});
+world.addEventListener("click", e => { if (e.target.closest(".hot.on") && !dragged) tapped(); });
+dock.addEventListener("click", e => { if (e.target.closest("button.tap")) tapped(); });
+async function tapped(){
+  const s = S[cur]; if (!s.tap || !arrived || tapping) return; tapping = true;
+  const tk = ++token, T = towers[s.p], el = s.dock ? dock.querySelector(`[data-tab=${s.dock}]`) : T.hot, r = el.getBoundingClientRect();
+  el.classList.remove("on", "lit", "tap"); fxClass("cheer"); mood("happy", 1500, true); if (s.id === "approve") setTimeout(() => { if (tk === token) setShape("heart"); }, 500);
+  if (s.id === "bar") { const q = $("#sq"); q.classList.add("listen"); waves(q.getBoundingClientRect()); await wait(less ? 900 : 1900); if (tk === token) go(cur + 1); return; }
+  if (s.id === "pick") { T.pk.classList.remove("on"); await photosIn(tk); if (tk === token) go(cur + 1); return; }
+  if (s.id === "write") { burst(r.left + r.width/2, r.top + r.height/2, ["#3cb2a8","#148f86","#fffdf8"]); if (await think(tk)) go(cur + 1); return; }
+  burst(r.left + r.width/2, r.top + r.height/2, s.id === "approve" ? ["#f28c38","#3cb2a8","#fffdf8"] : ["#3cb2a8","#148f86","#fffdf8"]);
+  await wait(less ? 150 : s.id === "approve" ? 1700 : 750); if (tk === token) go(cur + 1);
+}
+function caption(t, card){ if (t) { cap.innerHTML = t; cap.classList.toggle("panel", !!card); } cap.classList.toggle("on", !!t); }
+// The first look at a page waits for you: study the whole page, then tap the page to go through its parts
+function peekOn(T, i){ T.el.classList.add("peek");
+  caption(`<small>Here’s the whole page</small><b>${words(q(T.name))}</b><div class="row">${i > 0 ? '<button class="btn" type="button" data-a="back">Back</button>' : ""}<span class="go">Tap the page to go on</span></div>`, true);
+  return new Promise(r => { peek = r; }); }
+function peekOff(){ peek = null; for (const k in towers) towers[k].el.classList.remove("peek"); }
+cap.addEventListener("click", e => { if (e.target.closest("[data-a=back]")) { e.stopPropagation(); go(cur - 1); } else if (e.target.closest("[data-a=on]")) { e.stopPropagation(); if (peek) peek(); } });
+// Back from the first part of a page steps out to the whole page again, for another good look; Back from there leaves the page
+function back(){ const s = S[cur], pv = S[cur - 1]; if (cur > 0 && arrived && s.p && !s.after && (!pv || pv.p !== s.p)) go(cur, true); else go(cur - 1); }
+$("#app").addEventListener("click", e => { if (peek && !dragged && !e.target.closest("#hud,#cap .btn,#jump")) peek(); });
+
+// Journeys. Next door: he lifts off, flies low over the lit stones with you right behind him, and swoops up to the next screen.
+const deg = (dx, dz) => Math.atan2(dx, dz)/RAD;
+function spline(pts, t){
+  const n = pts.length - 1, f = Math.min(n - 1e-6, t*n), i = Math.floor(f), u = f - i;
+  const a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(n, i + 2)];
+  const g = k => .5*(2*b[k] + (c[k] - a[k])*u + (2*a[k] - 5*b[k] + 4*c[k] - d[k])*u*u + (3*b[k] - a[k] - 3*c[k] + d[k])*u*u*u);
+  return {x:g("x"), y:g("y"), z:g("z")};
+}
+function flyPath(pts, ms, sTo){
+  const tk = ++bTok, s0 = B.s, t0 = performance.now(); B.moving = true;
+  return new Promise(res => { (function step(now){
+    if (tk !== bTok) return res(false);
+    const t = clamp((now - t0)/ms, 0, 1), p = ease(t), at = spline(pts, p);
+    B.x = at.x; B.y = at.y; B.z = at.z; B.s = s0 + (sTo - s0)*p + .45*Math.sin(Math.PI*p);
+    if (t < 1) requestAnimationFrame(step); else { B.moving = false; res(true); }
+  })(t0); });
+}
+async function glide(tk, s, dest){
+  const T = towers[s.p], F = towers[bLoc.tower], air = bLoc.air, pts = [{x:B.x, y:B.y, z:B.z}];
+  if (!air && F !== T) pts.push({x:F.door.x, y:-300, z:F.door.z});
+  pts.push({x:T.door.x, y:-300, z:T.door.z}, dest.bud);
+  const from = air ? pts[0] : F.door, dx = T.door.x - from.x, dz = T.door.z - from.z, fwd = dz < -50;
+  const yaw = Math.abs(dz) < 50 ? T.a : fwd ? deg(-dx, -dz) : deg(dx, dz);
+  let len = 0; for (let j = 1; j < pts.length; j++) len += Math.hypot(pts[j].x - pts[j-1].x, pts[j].y - pts[j-1].y, pts[j].z - pts[j-1].z);
+  const ms = clamp(900 + len*.5, 1300, 2600);
+  omega = 6; follow = () => ({x:B.x, y:B.y - 40, z:B.z, yaw, pitch:7, dist:-330});
+  B.turnGoal = fwd ? 180 : 0; bLoc = {tower:bLoc.tower, air:true};
+  setTimeout(() => { if (tk === token) bLoc = {tower:s.p, air:true}; }, ms*.5);
+  mood("wow", ms*.75); setTimeout(() => { if (tk === token) fxClass("roll"); }, ms*.22);
+  setTimeout(() => { if (tk === token) { follow = null; omega = 4.4; goal = dest.cam; B.turnGoal = 0; caption(""); } }, ms*.7);
+  return flyPath(pts, ms, 1);
+}
+// Further away: he flies, and the camera flies behind him.
+async function fly(tk, s, dest){
+  const dx = dest.bud.x - B.x, dz = dest.bud.z - B.z, len = Math.hypot(dx, dz, dest.bud.y - B.y), fwd = dz < 0;
+  const yaw = clamp(fwd ? deg(-dx, -dz) : deg(dx, dz), -32, 32), ms = clamp(1000 + len*.24, 1500, 2700);
+  omega = 5; follow = () => ({x:B.x, y:B.y - 50, z:B.z, yaw, pitch:10, dist:200});
+  B.turnGoal = fwd ? 180 : 0; bLoc = {tower:null, air:true}; mood("wow", ms*.6);
+  setTimeout(() => { if (tk === token) { follow = null; omega = 4.4; goal = dest.cam; B.turnGoal = 0; caption(""); } }, ms*.55);
+  return tweenB(dest.bud, ms, Math.min(650, 160 + len*.14));
+}
+
+let cur = 0, token = 0, first = true; const seen = new Set();
+async function go(i, again){
+  i = clamp(i, 0, S.length - 1);
+  const tk = ++token; stopFx();
+  const prev = cur; cur = i; const s = S[i];
+  clearTimeout(zoomT); tryZoom = false; $("#app").classList.remove("inapp"); bubble.classList.remove("on"); caption(""); peekOff(); arrived = false; tapping = false; thinking = false; buddy.classList.remove("think"); setShape("", true); eyes(0, 0); face(""); mood("");
+  say(i); stageState(i);
+  const dest = {cam: camFor(s), bud: budFor(s)}, T = towers[s.p];
+  const land = async () => {
+    if (tk !== token) return;
+    bLoc = {tower: s.p || null, air:!s.p}; arrived = true; stageState(i);
+    arriveT = performance.now()/1000;
+    if (s.after) return enterApp(tk, s);
+    tryLean(s, tk);
+    if (s.intro || s.finale) { fxClass("wig"); mood("happy", 1800); } else fxClass("nod");
+    if (s.finale) { setTimeout(() => { if (tk === token) setShape("star"); }, 900); setTimeout(() => { if (tk === token) setShape(""); }, 3600); }
+    if (s.spot) { const b = budLocal(s); eyes(-2.2, b.above ? 2.6 : -2.6); } else if (s.dock) eyes(0, 3); else eyes(0, 0);
+    if (s.act !== "note") await wait(less ? 0 : s.intro ? 450 : 140);
+    if (tk !== token) return;
+    bubble.classList.add("on");
+    if (s.act === "pick") pickDemo(tk); else if (s.act === "note") typeNote(tk);
+  };
+  if (less) {
+    bTok++; B.moving = false; stage.style.opacity = "0"; await wait(150); if (tk !== token) return;
+    if (T && (again || S[prev].p !== s.p && i >= prev && !seen.has(s.p))) { snapCam(overCam(T)); Object.assign(B, overBud(T), {turn:0, turnGoal:0}); stage.style.opacity = "1";
+      await peekOn(T, i); if (tk !== token) return;
+      peekOff(); seen.add(s.p); caption(""); stage.style.opacity = "0"; await wait(150); if (tk !== token) return; }
+    snapCam(dest.cam); Object.assign(B, dest.bud, {turn:0, turnGoal:0}); first = false;
+    stage.style.opacity = "1"; return land();
+  }
+  stage.style.opacity = "1"; follow = null;
+  let ok;
+  if (s.intro) {
+    omega = 3.4; goal = dest.cam; B.turnGoal = 0; bLoc = {tower:null, air:true};
+    if (first) { first = false; Object.assign(B, {x:-200, y:-900, z:-1200, s:1}); await wait(350); if (tk !== token) return; }
+    ok = await tweenB(dest.bud, 1300, 140, t => 1 + 2.2*Math.pow(t - 1, 3) + 1.2*Math.pow(t - 1, 2));
+  } else if (s.finale) {
+    omega = 2.5; goal = dest.cam; B.turnGoal = 0; bLoc = {tower:null, air:true};
+    ok = await tweenB(dest.bud, 1700, 260);
+  } else if (bLoc.tower === s.p && !bLoc.air) {
+    B.turnGoal = 0;
+    if (again) { omega = 3.6; goal = overCam(T); ok = await tweenB(overBud(T), 850, 60); if (!ok) return;
+      await peekOn(T, i); if (tk !== token) return; peekOff(); caption(""); }
+    omega = again ? 3.6 : 4.6; goal = dest.cam;
+    ok = await tweenB(dest.bud, again ? 900 : 720, 60);
+  } else {
+    if (S[prev].p !== s.p) { const pv = S[prev], fwd = i === prev + 1 && pv.tap;
+      caption((fwd ? `<small>You tapped <em>${q(pv.tap)}</em>${pv.dock ? " in your bar" : " on " + q(towers[pv.p].name)}</small>` : `<small>${i < prev ? "Going back" : "Flying over"}</small>`) + `<b>${fwd ? "That opens " : "To "}${q(T.name)}</b>`); }
+    const near = bLoc.tower && Math.abs(towers[bLoc.tower].i - T.i) <= 1;
+    const fresh = bLoc.tower !== s.p && i >= prev && !seen.has(s.p) && !s.after, tgt = fresh ? {cam: overCam(T), bud: overBud(T)} : dest;
+    if (STACK.includes(bLoc.tower) && STACK.includes(s.p) && !bLoc.air) { // a page inside "You": the cards swap while he waits beside them
+      omega = 3.4; goal = tgt.cam; B.turnGoal = 0; bLoc = {tower:s.p, air:true}; mood("wow", 900); ok = await tweenB(tgt.bud, 1150, 90); if (ok && !fresh) caption(""); }
+    else ok = await (near ? glide(tk, s, tgt) : fly(tk, s, tgt));
+    if (ok && fresh) { // a good look at the whole page for as long as you like, then in to the part he talks about
+      if (tk !== token) return; fxClass("nod"); mood("happy", 1500);
+      await peekOn(T, i); if (tk !== token) return;
+      peekOff(); seen.add(s.p); caption(""); omega = 3.6; goal = dest.cam; ok = await tweenB(dest.bud, 900, 50); }
+  }
+  if (ok) land();
+}
+
+// "Make my first shoot": he rolls into the "New shoot" page and the page opens up into the app itself
+async function enterApp(tk, s){
+  const T = towers.new, box = $("#inapp"), pg = box.querySelector(".pg"), col = box.querySelector(".col");
+  pg.innerHTML = ""; pg.appendChild(T.face.cloneNode(true)); pg.style.height = T.H + "px"; pg.style.transform = `scale(${col.offsetWidth/390 || 1})`;
+  box.querySelector(".top").src = pic("top-new");
+  box.querySelector("b").innerHTML = words("You’re in the app");
+  box.querySelector("p").innerHTML = words("This is the real " + q("New shoot") + ". Start with " + q("Add photos or videos") + ", and I’ll be right here in your bar.");
+  bubble.classList.remove("on"); face("happy"); fxClass("roll");
+  if (!less) { tweenB({...L2W(T, 195, 300, 6), s:.3}, 650, 40); await wait(380); }
+  if (tk !== token) return; $("#app").classList.add("inapp");
+  // once the page fills the screen, the real "New shoot" takes over
+  await wait(less ? 250 : 1100); if (tk === token) toApp("first-shoot");
+}
+$("#inapp").addEventListener("click", e => { if (e.target.closest("[data-a=again]")) go(0); });
+
+// Jump: the step count in the top bar opens a list of the tour's parts; pick one and he flies you straight there
+const PARTS = [["hello","The start"],["home",q("Home")],["feedback",q("Feedback")],["bar","Your bar and your square"],["photos",q("New shoot")+": your photos"],["note",q("New shoot")+": about the day"],["make",q("New shoot")+": what to write"],["post","Your post"],["approve","Approve and post"],["shoots",q("Shoots")],["you",q("You")],["teach",q("Teach me")],["settings",q("Settings")],["set-companion",q("Settings")+": "+q("Companion")],["set-look",q("Settings")+": "+q("Look")],["set-writing",q("Settings")+": "+q("Writing")],["set-seeing",q("Settings")+": "+q("Accessibility")],["set-connections",q("Settings")+": "+q("Connections")],["set-app",q("Settings")+": "+q("App")],["done","Where things are"]];
+const jump = $("#jump"); let jumpT = 0;
+function jumpOpen(on){ clearTimeout(jumpT);
+  if (on) { const here = PARTS.reduce((a, [id], n) => idx(id) <= Math.min(cur, FIN) ? n : a, 0);
+    jump.querySelector("ol").innerHTML = PARTS.map(([id, name], n) => `<li><button type="button" data-j="${idx(id)}" aria-current="${n === here}"><i>${idx(id) + 1}</i>${name}</button></li>`).join("");
+    jump.hidden = false; void jump.offsetWidth; jump.classList.add("on"); jump.querySelector("[aria-current=true]").focus({preventScroll:false}); }
+  else { jump.classList.remove("on"); jumpT = setTimeout(() => { jump.hidden = true; }, 460); $("#count").focus(); } }
+$("#count").onclick = () => jumpOpen(true);
+jump.addEventListener("click", e => { const b = e.target.closest("[data-j]"); if (!b && e.target !== jump) return; e.stopPropagation(); jumpOpen(false); if (b && b.dataset.j !== "close") go(+b.dataset.j); });
+
+// Drag to look around; let go and the view settles back
+let drag = null, dragged = false;
+$("#app").addEventListener("pointerdown", e => { dragged = false; if (e.target.closest("#bubble,#hud,#dock,#jump,input") || less) return; drag = {x:e.clientX, y:e.clientY}; });
+addEventListener("pointermove", e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 8) dragged = true;
+  if (dragged) { look.gx = clamp(-dx*.09, -16, 16); look.gy = clamp(dy*.06, -9, 9); } });
+const drop = () => { drag = null; look.gx = look.gy = 0; };
+addEventListener("pointerup", drop); addEventListener("pointercancel", drop);
+
+$("#skip").onclick = () => cur >= FIN ? toApp("close") : go(FIN);
+addEventListener("keydown", e => {
+  if (e.target.matches && e.target.matches("input")) { if (e.key === "Enter") e.target.blur(); return; }
+  if (e.target.closest && e.target.closest("button") && (e.key === "Enter" || e.key === " ")) return;
+  if (!jump.hidden) { if (e.key === "Escape") jumpOpen(false); return; }
+  if (peek && (e.key === "ArrowRight" || e.key === "Enter" || e.key === " ")) return peek();
+  if (e.key === "ArrowRight") { if (S[cur].tap) tapped(); else if (!S[cur].after) go(cur + 1); }
+  else if (e.key === "ArrowLeft") { if (peek) go(cur - 1); else back(); }
+  else if (e.key === "Escape") cur < FIN ? go(FIN) : toApp("close");
+});
+addEventListener("resize", () => { layout(); const s = S[cur]; if (arrived) { goal = camFor(s); if (!B.moving) Object.assign(B, budFor(s)); } });
+// Light or dark is not chosen here: the tour wears whatever look the app is in (the app passes it in the address; ?look=dark)
+function applyLook(){ const v = lookNow(); if (v === root.dataset.look) return; root.dataset.look = v;
+  document.querySelectorAll("[data-pic]").forEach(el => { el.src = pic(el.dataset.pic); }); stageState(cur); }
+mq.addEventListener("change", applyLook); new MutationObserver(applyLook).observe(root, {attributes:true, attributeFilter:["data-theme"]});
+window.__tour = {go, S, cam, B, get cur(){ return cur; }, get arrived(){ return arrived; }, get peek(){ return !!peek; }, tune(c){ goal = {...goal, ...c}; }};
+// nothing may scroll the stage out of place (a focused button far off in the 3D world could)
+$("#app").addEventListener("scroll", e => { e.currentTarget.scrollTop = e.currentTarget.scrollLeft = 0; });
+snapCam(cam); requestAnimationFrame(frame); go(0);
+}
+</script>
+</body>
+</html>

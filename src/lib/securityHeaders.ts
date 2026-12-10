@@ -22,7 +22,8 @@ export function supabaseOrigin(url = process.env.NEXT_PUBLIC_SUPABASE_URL): stri
   }
 }
 
-export function contentSecurityPolicy(supabase: string | null): string {
+/** framable: the page may be shown in a frame on this site (the tour, public/tour, sits over the app in one). */
+export function contentSecurityPolicy(supabase: string | null, framable = false): string {
   const extra = supabase ? ` ${supabase}` : "";
   return [
     "default-src 'self'",
@@ -38,15 +39,15 @@ export function contentSecurityPolicy(supabase: string | null): string {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    framable ? "frame-ancestors 'self'" : "frame-ancestors 'none'",
   ].join("; ");
 }
 
-/** hosted: also tell browsers to use HTTPS only. Locally the app is plain http://localhost. */
-export function securityHeaders(hosted: boolean, supabase = supabaseOrigin()): Header[] {
+/** hosted: also tell browsers to use HTTPS only. Locally the app is plain http://localhost. framable: see contentSecurityPolicy. */
+export function securityHeaders(hosted: boolean, supabase = supabaseOrigin(), framable = false): Header[] {
   const headers = [
-    { key: "Content-Security-Policy", value: contentSecurityPolicy(supabase) },
-    { key: "X-Frame-Options", value: "DENY" },
+    { key: "Content-Security-Policy", value: contentSecurityPolicy(supabase, framable) },
+    { key: "X-Frame-Options", value: framable ? "SAMEORIGIN" : "DENY" },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     { key: "Permissions-Policy", value: "camera=(), geolocation=(), microphone=(self), payment=(), usb=()" },
