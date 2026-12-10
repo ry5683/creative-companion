@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
     if (process.env.NODE_ENV !== "production") return [];
     return [
       { source: "/:path*", headers: securityHeaders(process.env.CC_STORAGE === "supabase") },
+      // The tour (public/tour) is shown in a frame over the app, so this site, and only this site, may frame it.
+      { source: "/tour/:path*", headers: securityHeaders(process.env.CC_STORAGE === "supabase", undefined, true) },
       { source: "/kit", headers: KIT_HEADERS },
       { source: "/approve", headers: KIT_HEADERS },
       // The spell checker's dictionary (about 550 KB) rarely changes: keep it a day, refresh in the background after.
