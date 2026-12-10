@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode, type RefObject } from "react";
 import { api } from "@/lib/client";
 import { companionReact, companionSay } from "@/lib/companion/store";
 import { setCompanionExpression } from "@/lib/companion/mood";
@@ -19,6 +19,7 @@ import { usePresence } from "./usePresence";
 import { YourSquareLight, YourSquareWords } from "./YourSquareStatus";
 import { useMicHint } from "@/lib/companion/micHint";
 import { useShownMode } from "@/lib/companion/store";
+import { LESS_FADE_MS, reduceMotion } from "@/lib/access";
 
 /** Fired after an OS file picker closes so hands-free voice resumes right away. */
 export const RESUME_VOICE_EVENT = "cc-voice-resume";
@@ -770,6 +771,23 @@ export function VoiceBar({
    */
   const open = wide || reading;
   const talking = !open && (listening || busy);
+  // What the folded bar says while you talk. It keeps its last words while
+  // it fades back out, so it never goes blank mid-fade.
+  const [talkStage, setTalkStage] = useState(stage);
+  if (talking && stage !== talkStage) setTalkStage(stage);
+  const talkWords =
+    talkStage === "recording" ? (
+      <>
+        Listening… <span className="cc-talk-clock">{clock(seconds)}</span>
+      </>
+    ) : talkStage === "starting" ? (
+      "Waiting for the mic…"
+    ) : (
+      "Turning it into text…"
+    );
+  useMarkGlide(mark, open);
+  // Opening the bar to type: the tabs fade away over the field instead of vanishing.
+  const tabsBox = usePresence(!open, 180);
 
   const startTyping = () => {
     setTyping(true);
@@ -838,20 +856,23 @@ export function VoiceBar({
         <span className="sr-only" role="status" aria-live="polite">
           {signal?.label ?? ""}
         </span>
-        {!open && !talking && left && <div className="cc-bar-side">{left}</div>}
-        {talking && (
-          // The tabs make way: what's happening, on the left, clear of your square.
-          <p key={stage} className="cc-talk-side cc-rise" role="status">
-            {listening ? (
-              <>
-                Listening… <span className="cc-talk-clock">{clock(seconds)}</span>
-              </>
-            ) : stage === "starting" ? (
-              "Waiting for the mic…"
-            ) : (
-              "Turning it into text…"
-            )}
-          </p>
+        {/*
+          Phones, folded: each side of your square holds two tabs, and while
+          you talk, the words that replace them ("Listening…" on the left,
+          "Tap to stop" on the right). Both sit in the same spot and cross-fade,
+          so the bar keeps its height and your square never moves.
+        */}
+        {tabsBox.mounted && left && (
+          <div className={`cc-bar-half cc-bar-half-l${open ? " cc-bar-half-leaving" : ""}`} data-talking={talking ? "" : undefined} inert={open}>
+            <div className="cc-half-tabs" inert={talking}>
+              {left}
+            </div>
+            <p className="cc-talk-side" role="status" aria-hidden={!talking}>
+              <span key={talkStage} className="cc-talk-words">
+                {talkWords}
+              </span>
+            </p>
+          </div>
         )}
         {/*
           Your square is the microphone. The companion lives here in Calm and
@@ -892,10 +913,24 @@ export function VoiceBar({
           <YourSquareLight />
         </button>
         <YourSquareWords />
-        {talking && (
-          <p className="cc-talk-side cc-talk-hint" aria-hidden>
-            {listening ? "Tap to stop" : ""}
-          </p>
+        {tabsBox.mounted && left && (
+          <div className={`cc-bar-half cc-bar-half-r${open ? " cc-bar-half-leaving" : ""}`} data-talking={talking ? "" : undefined} inert={open}>
+            {/*
+              The phone's right side mirrors its left: Type and You, each one
+              slot as wide as Home and Shoots, so your square sits dead center.
+              (Always on used to sit here; it's hidden until it's ready.)
+            */}
+            <div className="cc-half-tabs" inert={talking}>
+              <button type="button" onClick={startTyping} aria-label="Type instead" className="cc-tab cc-tab-btn" data-guide="type-tab">
+                <KeyboardIcon className="h-[22px] w-[22px]" />
+                <span className="cc-tab-name">Type</span>
+              </button>
+              <YouTab extra={<ConnectionDot className="absolute -right-1 -top-0.5" />} />
+            </div>
+            <p className="cc-talk-side cc-talk-hint" aria-hidden>
+              {listening || !talking ? "Tap to stop" : ""}
+            </p>
+          </div>
         )}
         {!open ? null : signal?.tone === "miss" ? (
           // Why it didn't work, in the field itself, for a moment; tap to type instead.
@@ -962,18 +997,6 @@ export function VoiceBar({
             <SendIcon className="h-5 w-5" />
           </button>
         )}
-        {/*
-          The phone's right side mirrors its left: Type and You, each one
-          slot as wide as Home and Shoots, so your square sits dead center.
-          (Always on used to sit here; it's hidden until it's ready.)
-        */}
-        {!open && !talking && (
-          <button type="button" onClick={startTyping} aria-label="Type instead" className="cc-tab cc-tab-btn" data-guide="type-tab">
-            <KeyboardIcon className="h-[22px] w-[22px]" />
-            <span className="cc-tab-name">Type</span>
-          </button>
-        )}
-        {!open && !talking && <YouTab extra={<ConnectionDot className="absolute -right-1 -top-0.5" />} />}
         {open && !wide && typing && !listening && !busy && (
           <button type="button" onClick={stopTyping} aria-label="Close typing" title="Close" className="cc-bar-btn">
             <CloseIcon className="h-5 w-5" />
@@ -1001,4 +1024,45 @@ export function VoiceBar({
       </form>
     </div>
   );
+}
+
+/**
+ * Your square glides between its two spots in the phone bar (raised in the
+ * middle of the tabs, and at the left of the open field) instead of jumping:
+ * it's measured before and after the change and slides from the old spot
+ * and size to the new one. With Less motion it fades in at the new spot.
+ */
+function useMarkGlide(mark: RefObject<HTMLButtonElement | null>, open: boolean) {
+  const last = useRef<{ open: boolean; box: DOMRect; size: number } | null>(null);
+  // The mark inside, not the button: the button's padding changes with the spot.
+  const sizeOf = (el: HTMLElement) => el.querySelector(".cc-voice-mark-size")?.getBoundingClientRect().width || el.getBoundingClientRect().width;
+  useLayoutEffect(() => {
+    const el = mark.current;
+    if (!el) return;
+    const before = last.current;
+    const gliding = el.getAnimations().filter((a) => a.id === "cc-mark-glide");
+    if (before && before.open === open) {
+      // Nothing changed: keep its spot up to date (not mid-glide, where it's still on its way).
+      if (!gliding.length) last.current = { open, box: el.getBoundingClientRect(), size: sizeOf(el) };
+      return;
+    }
+    gliding.forEach((a) => a.cancel());
+    const box = el.getBoundingClientRect();
+    const size = sizeOf(el);
+    last.current = { open, box, size };
+    if (!before || !box.width) return;
+    if (reduceMotion()) {
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: LESS_FADE_MS, easing: "ease", id: "cc-mark-glide" });
+      return;
+    }
+    const dx = before.box.left + before.box.width / 2 - (box.left + box.width / 2);
+    const dy = before.box.top + before.box.height / 2 - (box.top + box.height / 2);
+    const k = size ? before.size / size : 1;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(k - 1) < 0.01) return;
+    el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${k})` }, { transform: "none" }], {
+      duration: 360,
+      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      id: "cc-mark-glide",
+    });
+  });
 }

@@ -843,8 +843,9 @@ export function NewShoot() {
               </button>
             )}
           </div>
-          {past && (
-            <div className="cc-rise space-y-1 rounded-xl border border-stone-200 px-4 py-3">
+          {/* Unfolds in place, so the note box below slides down instead of jumping. */}
+          <Collapsible open={past}>
+            <div className="space-y-1 rounded-xl border border-stone-200 px-4 py-3">
               <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm font-semibold text-stone-900">
                 <input type="checkbox" checked={past} disabled={locked} onChange={(e) => setPast(e.target.checked)} className="h-4 w-4 accent-[var(--ink)]" />
                 It&apos;s a past shoot, shared as a throwback
@@ -858,7 +859,8 @@ export function NewShoot() {
                   type="month"
                   value={pastWhen}
                   disabled={locked}
-                  max={new Date().toISOString().slice(0, 7)}
+                  // Only read while open: a date during prerendering stops the build.
+                  max={past ? new Date().toISOString().slice(0, 7) : undefined}
                   min="1990-01"
                   placeholder="YYYY-MM"
                   pattern="[0-9]{4}-[0-9]{2}"
@@ -869,7 +871,7 @@ export function NewShoot() {
                 <span id="ns-past-hint" className="w-full text-sm text-stone-600">The post will look back to then, never read as if it happened this week.</span>
               </div>
             </div>
-          )}
+          </Collapsible>
           {zipNotes.length > 0 && (
             <div role="status" className="cc-rise space-y-1 rounded-md bg-stone-100 px-3 py-2 text-sm text-stone-800">
               {zipNotes.map((n, i) => (
@@ -1084,12 +1086,12 @@ export function NewShoot() {
                     </Button>
                   </div>
                   {names.busy && (
-                    <p role="status" className="text-sm text-stone-600">
+                    <p role="status" className="cc-rise text-sm text-stone-600">
                       Looking at your photos and note…
                     </p>
                   )}
                   {!names.busy && names.error && (
-                    <p role="status" className="text-sm text-stone-600">
+                    <p role="status" className="cc-rise text-sm text-stone-600">
                       {names.error}
                     </p>
                   )}

@@ -211,13 +211,14 @@ function ItemBody({ item }: { item: MenuItem }) {
  * Something that opens and closes in place: it unfolds when opened and folds
  * away when closed. Already open when the page loads, it simply shows.
  */
-export function Collapsible({ open, children }: { open: boolean; children: ReactNode }) {
+export function Collapsible({ open, children, className }: { open: boolean; children: ReactNode; className?: string }) {
   const presence = usePresence(open, 400);
   const [quiet, setQuiet] = useState(open);
   if (!open && quiet) setQuiet(false);
   if (!presence.mounted) return null;
+  const motion = presence.leaving ? "cc-fold" : quiet ? "" : "cc-unfold";
   return (
-    <div className={presence.leaving ? "cc-fold" : quiet ? undefined : "cc-unfold"} aria-hidden={presence.leaving || undefined}>
+    <div className={[motion, className].filter(Boolean).join(" ") || undefined} aria-hidden={presence.leaving || undefined}>
       <div>{children}</div>
     </div>
   );
