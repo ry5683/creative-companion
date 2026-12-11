@@ -51,7 +51,7 @@ import { findSpot } from "./tips";
 import { youAway } from "./visit";
 import { placeGuide, type GuidePlace } from "./beside";
 import { TAP_S, noteTapContact, tapPoint, tapReach, tapSquash, tapVector } from "./tap";
-import { onPageScroll, pageScrollY } from "../pageScroll";
+import { onPageScroll, pageScrollY, scrollPageBy } from "../pageScroll";
 import { reduceMotion } from "../access";
 import { flightTilt, frontSquash, glassChip, mixTilt, REST } from "./glass";
 
@@ -62,6 +62,27 @@ export type LivelyState = CompanionState | "flip" | "perk" | "ponder" | "loop" |
 type Rect = { left: number; right: number; top: number; bottom: number };
 type Merge = { kind: "meet" | "home" | "stage"; state: LivelyState; until: number; hold: number };
 type Task = { sel: string; until: number };
+/**
+ * "He becomes the box" (the Tour look): a tip's journey. puzzle: a surprised
+ * jingle by the spot; go: he flies to the left end of where the box will be,
+ * above the bar; settle: he eases to the resting angle; open: he has stretched
+ * into the box; close: the words fade into him and he shrinks back; hold: he
+ * stays still a second before he moves again.
+ */
+type TipBox = {
+  phase: "puzzle" | "go" | "settle" | "open" | "close" | "hold";
+  at: number;
+  sel: string | null;
+  box: { x: number; y: number; w: number; h: number } | null;
+  /** When he set off (to the spot, then the bar). */
+  since: number;
+};
+/** How long his stretch takes, opening and closing (shared with your tab's, see --stretch-ms in globals.css). */
+export const STRETCH_S = 0.5;
+/** The surprised jingle by the spot. */
+const PUZZLE_S = 0.9;
+/** Words fade into him before he shrinks back. */
+const WORDS_OUT_S = 0.18;
 type Bubble = {
   kind: "tip" | "msg";
   /** He has landed; the bubble may show. */
@@ -129,6 +150,15 @@ const o = (n: number) => n.toFixed(2);
 /** How far the listening look (glow, ring, waves) has faded in, 0 to 1. */
 const hearFade = { v: 0, at: 0 };
 const now = () => performance.now() / 1000;
+/** A bell's swing (degrees) at u from 0 to 1: side to side, smaller each time (the preview's "bell"). */
+const BELL = [0, -16, 14, -11, 8, -5, 3, 0];
+function bell(u: number) {
+  const x = Math.max(0, Math.min(1, u)) * (BELL.length - 1);
+  const i = Math.min(BELL.length - 2, Math.floor(x));
+  const k = x - i;
+  const e = 0.5 - 0.5 * Math.cos(Math.PI * k);
+  return BELL[i] + (BELL[i + 1] - BELL[i]) * e;
+}
 
 function spring(px: number, py: number, vx: number, vy: number, gx: number, gy: number, k: number, c: number, max: number, dt: number) {
   vx += (k * (gx - px) - c * vx) * dt;
@@ -260,6 +290,10 @@ export class LivelyEngine {
   bub: Bubble | null = null;
   /** Hovered or focused: the bubble's clock stops. */
   bubHold = false;
+  /** A tip he's turning into a box (see TipBox), or null. */
+  tipBox: TipBox | null = null;
+  /** 0 = his flight tilt, 1 = held at the shared resting angle (before, during and just after a stretch). */
+  private restK = 0;
   edgeOut = 0;
   startedAt = 0;
   /** Quirks, shapes and waiting for room. */
@@ -434,6 +468,23 @@ export class LivelyEngine {
     }
     this.doze = false;
     this.last = now();
+    if (this.boxTips()) {
+      // He becomes the box: a surprised jingle by the spot (if there is one), then off to the bar.
+      if (this.merge && !this.sticky()) {
+        this.merge = null;
+        this.merged = false;
+      }
+      this.tipBox = { phase: "go", at: now(), sel: sel ?? null, box: null, since: now() };
+      if (sel && !this.drag) {
+        // First to the spot, where he gets puzzled (stepBox starts the jingle once he's there).
+        this.task = { sel, until: now() + 12 };
+        this.choose("task");
+        this.tipBox.phase = "puzzle";
+        this.tipBox.at = Infinity;
+      }
+      this.next = now() + 30;
+      return;
+    }
     if (this.merge || this.drag || !sel) {
       if (flag) this.go("flag");
       this.readyBubble();
@@ -509,6 +560,7 @@ export class LivelyEngine {
   /** Puts the bubble away (it was answered, or closed). */
   hideBubble() {
     this.pet.resetWait();
+    if (this.tipBox) this.closeBox();
     if (!this.bub) return;
     this.bub = null;
     this.paintOn(false);
@@ -526,7 +578,161 @@ export class LivelyEngine {
 
   /** While a tip is open he holds still so it can be read. */
   holdStill() {
+    const b = this.tipBox;
+    if (b && (b.phase === "settle" || b.phase === "open" || b.phase === "close" || b.phase === "hold")) return true;
     return !!this.bub && this.bub.kind === "tip" && this.bub.ready && !this.merged && !this.drag;
+  }
+
+  /* ---------- he becomes the box ---------- */
+
+  /** Tips turn him into a box above the bar (not during the tour, whose bubble walks you through the app). */
+  private boxTips() {
+    return !document.documentElement.hasAttribute("data-touring");
+  }
+
+  /** Where the box goes: lined up with the bar's edges, just above it, as tall as what it says. */
+  private boxRect(): { x: number; y: number; w: number; h: number } {
+    const bar = document.querySelector(".cc-bar")?.getBoundingClientRect();
+    const left = bar && bar.width > 0 ? bar.left : 12;
+    const right = bar && bar.width > 0 ? bar.right : innerWidth - 12;
+    const bottom = (bar && bar.width > 0 ? bar.top : this.dockTop()) - 12;
+    const b = this.host.bubble();
+    const card = b?.firstElementChild as HTMLElement | null;
+    const w = Math.min(right - left, 560);
+    const x = left + (right - left - w) / 2;
+    let h = 64;
+    if (b && card) {
+      b.style.setProperty("--bw", `${f(w)}px`);
+      h = Math.max(this.S + 24, Math.min(card.scrollHeight, innerHeight * 0.5));
+    }
+    return { x, y: bottom - h, w, h };
+  }
+
+  /** Puts the box element where it goes, clipped to his chip (`grown` false) or open (true). */
+  private paintBox(grown: boolean) {
+    const b = this.host.bubble();
+    const B = this.tipBox;
+    if (!b || !B?.box) return;
+    const { x, y, w, h } = B.box;
+    const S = this.S;
+    const r = (12 * S) / 52;
+    b.style.transform = `translate(${f(x)}px,${f(y)}px)`;
+    b.style.setProperty("--bw", `${f(w)}px`);
+    b.style.setProperty("--bh", `${f(h)}px`);
+    b.style.setProperty("--chip", `${f(S)}px`);
+    b.style.setProperty("--cc-eye", this.host.eyeColor());
+    b.style.setProperty("--clip", grown ? `inset(0 0 0 0 round 22px)` : `inset(12px ${f(w - 12 - S)}px ${f(h - 12 - S)}px 12px round ${f(r)}px)`);
+  }
+
+  /** One step of a tip's journey into the box and back (called every frame). */
+  private stepBox() {
+    const B = this.tipBox;
+    if (!B || this.cx == null) {
+      this.restK = Math.max(0, this.restK - this.dt * 1.4);
+      return;
+    }
+    const t = now();
+    const b = this.host.bubble();
+    const still = reduceMotion();
+    if (B.phase === "puzzle") {
+      // Waiting to reach the spot: the jingle starts once he's there.
+      if (B.at === Infinity) {
+        if (!this.path || t - B.since > 2.2) B.at = t;
+        return;
+      }
+      if (t - B.at < (still ? 0.2 : PUZZLE_S)) return;
+      B.phase = "go";
+      B.at = t;
+    }
+    if (B.phase === "go") {
+      if (!B.box) {
+        B.box = this.boxRect();
+        this.task = null;
+        this.orbit = null;
+        this.mood = 1;
+        // What the tip is about stays in sight above the box.
+        const spot = B.sel ? findSpot(B.sel) : null;
+        const sr = spot?.getBoundingClientRect();
+        if (sr && sr.bottom > B.box.y - 16 && sr.top > this.topLimit()) {
+          scrollPageBy({ top: Math.min(sr.bottom - (B.box.y - 16), sr.top - this.topLimit() - 8), behavior: still ? "auto" : "smooth" });
+        }
+        this.gx = B.box.x + 12;
+        this.gy = B.box.y + 12;
+        this.path = null;
+        if (still) {
+          this.cx = this.gx;
+          this.cy = this.gy;
+        } else this.fly("task");
+      }
+      const there = Math.hypot(this.cx - this.gx, this.cy - this.gy) < 3 && Math.hypot(this.cvx, this.cvy) < 40;
+      if ((!this.path && there) || t - B.at > 3) {
+        B.phase = "settle";
+        B.at = t;
+      }
+      return;
+    }
+    // From here on he holds the resting angle.
+    this.restK = Math.min(1, this.restK + this.dt * (still ? 99 : 5));
+    if (B.phase === "settle") {
+      if (t - B.at < (still ? 0 : 0.3) || this.restK < 0.98) return;
+      // He stretches: the box starts as exactly his chip and grows to its full size.
+      B.box = this.boxRect();
+      this.gx = B.box.x + 12;
+      this.gy = B.box.y + 12;
+      this.readyBubble();
+      if (!b) return;
+      this.paintBox(false);
+      b.toggleAttribute("data-box", true);
+      b.toggleAttribute("data-still", still);
+      b.toggleAttribute("inert", false);
+      void b.offsetWidth;
+      requestAnimationFrame(() => {
+        if (this.tipBox !== B) return;
+        this.paintBox(true);
+        b.toggleAttribute("data-on", true);
+      });
+      B.phase = "open";
+      B.at = t;
+      return;
+    }
+    if (B.phase === "close") {
+      if (t - B.at > (still ? 0.15 : WORDS_OUT_S + STRETCH_S)) {
+        b?.removeAttribute("data-box");
+        b?.removeAttribute("data-box-out");
+        b?.removeAttribute("data-on");
+        b?.toggleAttribute("inert", true);
+        B.phase = "hold";
+        B.at = t;
+      } else if (t - B.at > WORDS_OUT_S && !still) this.paintBox(false);
+      return;
+    }
+    if (B.phase === "hold" && t - B.at > 1) {
+      // Still for a second, then he eases back into his flight.
+      this.tipBox = null;
+      this.next = t + 2;
+    }
+  }
+
+  /** The tip was answered or ran out: its words fade into him, then he shrinks back to himself. */
+  private closeBox() {
+    const B = this.tipBox;
+    if (!B) return;
+    const b = this.host.bubble();
+    if (B.phase === "open") {
+      B.phase = "close";
+      B.at = now();
+      b?.toggleAttribute("data-box-out", true);
+    } else if (B.phase !== "close" && B.phase !== "hold") {
+      // Closed before he got there: no box at all.
+      this.tipBox = null;
+      this.task = null;
+    }
+  }
+
+  /** While he's the box (or turning into it), he isn't drawn on his own. */
+  private inBox() {
+    const p = this.tipBox?.phase;
+    return p === "open" || p === "close";
   }
 
   private taskPt() {
@@ -645,6 +851,13 @@ export class LivelyEngine {
       const kind = B.kind;
       this.hideBubble();
       this.host.bubbleDone(kind);
+      return;
+    }
+    if (tip && this.tipBox) {
+      // He is the box: it stays put above the bar; only its clock runs.
+      const bar = b.querySelector<HTMLElement>("[data-bubble-time]");
+      if (bar) bar.style.transform = `scaleX(${cl((B.until - now()) / (B.ms / 1000)).toFixed(3)})`;
+      this.tailPaint(null);
       return;
     }
     if (tip) {
@@ -1322,6 +1535,7 @@ export class LivelyEngine {
     try {
       if (this.cx != null) this.pet.tick(t, dt);
       this.face(t, dt);
+      this.stepBox();
       if (this.move(t, dt) === "retired") return;
     } catch (cause) {
       console.error(cause);
@@ -1841,7 +2055,11 @@ export class LivelyEngine {
     let flT = 0;
     let rollScaleX = 1;
     let barrelArc = 0;
-    if (!L.drag) by = Math.sin(t * (L.doze ? 0.9 : 2.2)) * (L.doze ? 0.8 : 1.5) * (1 - L.join);
+    // A gentle bob, except with your tab or while he holds the resting angle around a stretch (he holds still then).
+    if (!L.drag) by = Math.sin(t * (L.doze ? 0.9 : 2.2)) * (L.doze ? 0.8 : 1.5) * (1 - L.join) * (1 - L.restK);
+    // Puzzled by the spot a tip is about: his eyes go wide and he swings like a bell, then he's off to the bar.
+    const pz = L.tipBox?.phase === "puzzle" && L.tipBox.at !== Infinity ? (now() - L.tipBox.at) / PUZZLE_S : -1;
+    const puzzled = pz >= 0 && pz <= 1;
     const done = () => {
       L.st = "rest";
     };
@@ -2040,11 +2258,12 @@ export class LivelyEngine {
     const mx = cx + cw / 2;
     const my = cy + ch / 2;
     // In the flat: only a slight lean into the motion (the turn itself is 3D-ish, see glass below).
-    const tilt = spin + (cl(L.cvx * 0.015, -4, 4) + (L.drag ? Math.sin(t * 9) * 5 : 0)) * (1 - L.join);
+    if (puzzled) spin += bell(pz) * (reduceMotion() ? 0 : 1);
+    const tilt = spin + (cl(L.cvx * 0.015, -4, 4) + (L.drag ? Math.sin(t * 9) * 5 : 0)) * (1 - L.join) * (1 - L.restK);
     // 3D-ish: he turns a little with his motion and sways when idle, around the one resting angle,
     // and settles at that angle while he's with your tab. Playful, he sways a bit more; dozing, hardly.
     const sway = (L.doze ? 0.3 : 1 + 0.4 * fe.playful) * (L.drag ? 0 : 1);
-    const turn = mixTilt(flightTilt(L.cvx, L.cvy, t + L.ph, sway, reduceMotion()), REST, L.join);
+    const turn = mixTilt(flightTilt(L.cvx, L.cvy, t + L.ph, sway, reduceMotion()), REST, Math.max(L.join, L.restK));
     const rot = `translate(${f(mx)} ${f(my)}) rotate(${f(tilt)}) scale(${rollScaleX.toFixed(3)} 1) rotate(${f(va)}) scale(${(1 + stretch).toFixed(3)} ${(1 - stretch * 0.55).toFixed(3)}) rotate(${f(-va)}) translate(${f(-mx)} ${f(-my)})`;
     const YR = `x="${f(YX)}" y="${f(YY)}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}"`;
     const CR = `x="${f(cx)}" y="${f(cy)}" width="${f(cw)}" height="${f(ch)}" rx="${f(R)}" transform="${rot}"`;
@@ -2083,6 +2302,12 @@ export class LivelyEngine {
         `<defs>${markDefs("lvn")}${hearing ? glowDef("lvnG") : ""}</defs>${hearing ? glowRect(nx, ny, "lvnG") : ""}${glassChip("lvn", "Y", (fill, extra = "") => `<rect ${NR} fill="${fill}"${extra}/>`, { x: nx, y: ny, w: Sy, h: Sy }, REST, 0)}${listen}`,
       );
     } else L.inNest("");
+    if (L.inBox()) {
+      // He IS the box right now (it carries his eyes): only your tab is drawn here, if it's out.
+      L.host.overlay.innerHTML = ysq ? `<defs>${markDefs("lv")}${hearing ? glowDef("lvG") : ""}</defs>${ysq}` : "";
+      L.moodColors();
+      return;
+    }
     // A geometric shape: his whole body morphs (the rounded square becomes a path).
     const lib = P.shapes;
     const geo = lib && !L.merged && P.sm > 0.01 ? lib.geoOf(P.shape) : null;
@@ -2178,7 +2403,7 @@ export class LivelyEngine {
       feelings: fe,
       mood: g,
       happy,
-      wide: perk > 0 || (L.st === "barrelroll" && !happy),
+      wide: perk > 0 || puzzled || (L.st === "barrelroll" && !happy),
       surprised: alarm > 0,
       dozing: L.doze,
     });
@@ -2187,6 +2412,14 @@ export class LivelyEngine {
     s += `<g transform="${squash ? squash + " " : ""}${rot}">${ek === "spiral" ? spiralEyes(ex, ey, esp, Sc, eyeColor, t) : eyesSvg(ek, ex, ey, esp, Sc, eyeColor, open, t, companionHasLashes())}`;
     if (!L.doze && !closing && !qp?.eyes) s += browsSvg(look, ex, ey, esp, Sc, eyeColor);
     s += "</g>";
+    if (puzzled) {
+      // A little "!" in your tab's color pops up beside him while he jingles.
+      const q = Math.min(1, pz / 0.2);
+      const sc = 0.3 + 0.7 * (1 - Math.pow(1 - q, 3)) + 0.1 * Math.sin(Math.PI * q);
+      const ox = cx + cw + Sc * 0.12;
+      const oy = cy - Sc * 0.1;
+      s += `<text x="${f(ox)}" y="${f(oy)}" transform="rotate(14 ${f(ox)} ${f(oy)}) translate(${f(ox)} ${f(oy)}) scale(${f(sc)}) translate(${f(-ox)} ${f(-oy)})" text-anchor="middle" font-family="var(--font-bricolage), sans-serif" font-weight="800" font-size="${f(Sc * 0.5)}" fill="var(--you)" opacity="${f(Math.min(1, q * 2) * (pz > 0.85 ? (1 - pz) / 0.15 : 1))}">!</text>`;
+    }
     if (barrelArc > 0.05) {
       const r1 = Sc * (0.85 + 0.12 * barrelArc);
       const r2 = Sc * (1.12 + 0.16 * barrelArc);
