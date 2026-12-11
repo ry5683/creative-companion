@@ -20,6 +20,7 @@
  */
 
 import { markDefs, type CompanionState } from "./face";
+import { glassChip, REST } from "./glass";
 import { companionHold, prefersReducedMotion } from "./store";
 import { wavesGlyph } from "@/lib/mark";
 
@@ -106,7 +107,7 @@ export function visitSpot(spot: HTMLElement): Visit {
   flyer.setAttribute("aria-hidden", "true");
   flyer.innerHTML = `<svg viewBox="0 0 100 100" class="cc-you-visit-mark"></svg>`;
   const art = flyer.querySelector("svg") as SVGSVGElement;
-  const square = `<defs>${markDefs(id)}</defs><rect x="10" y="10" width="80" height="80" rx="22" fill="url(#${id}Y)"/><rect x="10" y="10" width="80" height="80" rx="22" fill="url(#${id}H)"/>`;
+  const square = `<defs>${markDefs(id)}</defs>${glassChip(id, "Y", (fill, extra = "") => `<rect x="10" y="10" width="80" height="80" rx="22" fill="${fill}"${extra}/>`, { x: 10, y: 10, w: 80, h: 80 }, REST, 0)}`;
 
   const homeSize = () => {
     const r = homeBox.getBoundingClientRect();
