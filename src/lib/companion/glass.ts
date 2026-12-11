@@ -129,3 +129,143 @@ export function flightTilt(vx: number, vy: number, t: number, sway: number, stil
     ry: clampTo(vx * 0.1, MAX_TURN) + SWAY_Y * sway * Math.sin(t * 0.9),
   };
 }
+
+/*
+ * His slab in true perspective (Ryan, Dec 11: "still a little too flat, and
+ * he's not really tilting when he moves"). Shifting and narrowing a flat
+ * shape can't show a turn: in the preview's CSS 3D the near side grows and
+ * the far side shrinks. So while he flies, his outline is projected the way
+ * the preview's perspective (340px for a 44px chip) draws it: the edge as
+ * slices at their depths and the front on top. At the resting angle it lands
+ * exactly on his box, so nothing jumps between the two ways of drawing.
+ */
+
+/** A point on screen. */
+export type Pt = [number, number];
+
+const PERSP = 340;
+const PERSP_SIZE = 44;
+const SLAB_SLICES = 8;
+
+/** Maps a point of the flat outline (and a depth, + toward you) to where the tilted slab shows it. */
+export function slabProjector(box: { x: number; y: number; w: number; h: number }, tilt: Tilt): (x: number, y: number, z: number) => Pt {
+  const size = Math.max(box.w, box.h);
+  const P = (PERSP * size) / PERSP_SIZE;
+  const front = (size * THICK) / 2;
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  const raw = (lx: number, ly: number, z: number, t: Tilt): Pt => {
+    const a = t.rx * RAD;
+    const b = t.ry * RAD;
+    const x1 = lx * Math.cos(b) + z * Math.sin(b);
+    const z1 = -lx * Math.sin(b) + z * Math.cos(b);
+    const y2 = ly * Math.cos(a) - z1 * Math.sin(a);
+    const z2 = ly * Math.sin(a) + z1 * Math.cos(a);
+    const s = P / (P - z2);
+    return [x1 * s, y2 * s];
+  };
+  // At rest, the front lands exactly on the box.
+  const o = raw(0, 0, front, REST);
+  const kx = raw(1, 0, front, REST)[0] - o[0];
+  const ky = raw(0, 1, front, REST)[1] - o[1];
+  return (x, y, z) => {
+    const p = raw(x - cx, y - cy, z, tilt);
+    return [cx + (p[0] - o[0]) / kx, cy + (p[1] - o[1]) / ky];
+  };
+}
+
+const pathOf = (pts: Pt[]) => "M" + pts.map((p) => `${f(p[0])} ${f(p[1])}`).join("L") + "Z";
+
+/** A rounded rectangle's outline as points (a few per corner), clockwise from the top left. */
+export function roundRectPts(x: number, y: number, w: number, h: number, r: number, per = 6): Pt[] {
+  const rr = Math.min(r, w / 2, h / 2);
+  const pts: Pt[] = [];
+  const corner = (ccx: number, ccy: number, from: number) => {
+    for (let i = 0; i <= per; i++) {
+      const a = (from + (90 * i) / per) * RAD;
+      pts.push([ccx + rr * Math.cos(a), ccy + rr * Math.sin(a)]);
+    }
+  };
+  corner(x + w - rr, y + rr, -90);
+  corner(x + w - rr, y + h - rr, 0);
+  corner(x + rr, y + h - rr, 90);
+  corner(x + rr, y + rr, 180);
+  return pts;
+}
+
+let sampler: SVGPathElement | null = null;
+/** Points along an SVG path (for his shapes), measured on a hidden path. */
+export function pathPts(d: string, n = 56): Pt[] {
+  if (typeof document === "undefined") return [];
+  if (!sampler || !sampler.isConnected) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("aria-hidden", "true");
+    svg.style.cssText = "position:absolute;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none";
+    sampler = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    svg.appendChild(sampler);
+    document.body.appendChild(svg);
+  }
+  sampler.setAttribute("d", d);
+  const len = sampler.getTotalLength();
+  const pts: Pt[] = [];
+  for (let i = 0; i < n; i++) {
+    const p = sampler.getPointAtLength((len * i) / n);
+    pts.push([p.x, p.y]);
+  }
+  return pts;
+}
+
+/** Runs points through a 2D matrix (his lean and squash along the way he flies). */
+export function mapPts(pts: Pt[], m: DOMMatrixReadOnly): Pt[] {
+  return pts.map(([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]);
+}
+
+/**
+ * His glass chip in perspective: `outline` is his front's outline as drawn
+ * flat. Returns the slab, and `front(fill, extra)` to draw more on the
+ * projected front (his mood's tint).
+ */
+export function glassSlab(
+  id: string,
+  who: "C" | "Y",
+  outline: Pt[],
+  box: { x: number; y: number; w: number; h: number },
+  tilt: Tilt,
+  glow = 1,
+): { svg: string; front: (fill: string, extra?: string) => string } {
+  const size = Math.max(box.w, box.h);
+  const half = (size * THICK) / 2;
+  const proj = slabProjector(box, tilt);
+  const at = (z: number) => pathOf(outline.map(([x, y]) => proj(x, y, z)));
+  let s = "";
+  if (glow > 0.01) {
+    const { dx, dy } = slabOffset(size, tilt);
+    s += `<ellipse cx="${f(box.x + box.w / 2 + dx * 0.5)}" cy="${f(box.y + box.h / 2 + dy * 0.5 + size * 0.14)}" rx="${f(size * 1.15)}" ry="${f(size * 1.05)}" fill="url(#${id}G${who})" opacity="${f(glow)}"/>`;
+  }
+  for (let i = 0; i < SLAB_SLICES; i++) s += `<path d="${at(-half + (2 * half * i) / SLAB_SLICES)}" fill="url(#${id}E${who})"/>`;
+  const d = at(half);
+  const front = (fill: string, extra = "") => `<path d="${d}" fill="${fill}"${extra}/>`;
+  s += front(`url(#${id}${who})`) + front(`url(#${id}H)`) + front("none", ` stroke="url(#${id}R)" stroke-width="${f(Math.max(0.8, size * 0.024))}"`);
+  return { svg: s, front };
+}
+
+/** What's drawn on his front (his eyes) follows the projected front: an SVG matrix ("" at rest). */
+export function frontMatrix(box: { x: number; y: number; w: number; h: number }, tilt: Tilt): string {
+  const size = Math.max(box.w, box.h);
+  const proj = slabProjector(box, tilt);
+  const z = (size * THICK) / 2;
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  const h = size / 4;
+  const p0 = proj(cx, cy, z);
+  const px = proj(cx + h, cy, z);
+  const py = proj(cx, cy + h, z);
+  const a = (px[0] - p0[0]) / h;
+  const b = (px[1] - p0[1]) / h;
+  const c = (py[0] - p0[0]) / h;
+  const d = (py[1] - p0[1]) / h;
+  const e = p0[0] - a * cx - c * cy;
+  const g = p0[1] - b * cx - d * cy;
+  if (Math.abs(a - 1) + Math.abs(b) + Math.abs(c) + Math.abs(d - 1) + Math.abs(e) + Math.abs(g) < 0.01) return "";
+  return `matrix(${a.toFixed(4)} ${b.toFixed(4)} ${c.toFixed(4)} ${d.toFixed(4)} ${f(e)} ${f(g)})`;
+}

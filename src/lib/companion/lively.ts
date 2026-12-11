@@ -53,7 +53,7 @@ import { placeGuide, type GuidePlace } from "./beside";
 import { TAP_S, noteTapContact, tapPoint, tapReach, tapSquash, tapVector } from "./tap";
 import { onPageScroll, pageScrollY, scrollPageBy } from "../pageScroll";
 import { reduceMotion, stretchesFor } from "../access";
-import { flightTilt, frontSquash, glassChip, mixTilt, REST } from "./glass";
+import { flightTilt, frontMatrix, glassChip, glassSlab, mapPts, mixTilt, pathPts, REST, roundRectPts } from "./glass";
 
 export type Personality = "curious" | "easy" | "playful";
 /** His own reactions in Lively, besides the shared ones. */
@@ -623,13 +623,19 @@ export class LivelyEngine {
     let h = 64;
     if (b && card) {
       // Measured as the box it will be (its width and padding), within this frame, so nothing paints in between.
+      // Transitions are off while it's measured, or the card would start fading from the box's look into its own.
       const was = b.hasAttribute("data-box");
+      if (!was) card.style.transition = "none";
       b.toggleAttribute("data-box", true);
       b.style.setProperty("--bw", `${f(w)}px`);
       b.style.setProperty("--bh", "0px");
       b.style.setProperty("--chip", `${f(this.S)}px`);
       h = Math.max(this.S + 24, Math.min(card.scrollHeight, innerHeight * 0.5));
-      if (!was) b.removeAttribute("data-box");
+      if (!was) {
+        b.removeAttribute("data-box");
+        void card.offsetWidth;
+        card.style.transition = "";
+      }
     }
     return { x, y: bottom - h, w, h };
   }
@@ -2306,7 +2312,6 @@ export class LivelyEngine {
     const turn = mixTilt(flightTilt(L.cvx, L.cvy, t + L.ph, sway, reduceMotion()), REST, Math.max(L.join, L.restK));
     const rot = `translate(${f(mx)} ${f(my)}) rotate(${f(tilt)}) scale(${rollScaleX.toFixed(3)} 1) rotate(${f(va)}) scale(${(1 + stretch).toFixed(3)} ${(1 - stretch * 0.55).toFixed(3)}) rotate(${f(-va)}) translate(${f(-mx)} ${f(-my)})`;
     const YR = `x="${f(YX)}" y="${f(YY)}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}"`;
-    const CR = `x="${f(cx)}" y="${f(cy)}" width="${f(cw)}" height="${f(ch)}" rx="${f(R)}" transform="${rot}"`;
     // Settled alone in its box, your tab is drawn in the box itself (see nestSvg).
     // Away listening somewhere else (visit.ts draws it there): not drawn here at all.
     // Stretched into the bar (VoiceBar useYouStretch), your tab IS the bar: no small tab is drawn
@@ -2354,11 +2359,20 @@ export class LivelyEngine {
     const lib = P.shapes;
     const geo = lib && !L.merged && P.sm > 0.01 ? lib.geoOf(P.shape) : null;
     const gm = geo && lib ? Math.min(1.08, lib.backOut(P.sm)) : 0;
-    const body = (fill: string, extra = "") =>
-      geo && lib ? `<path d="${lib.geoD(geo, gm, cx + cw / 2, cy + ch / 2, cw / 2, ch / 2)}" transform="${rot}" fill="${fill}"${extra}/>` : `<rect ${CR} fill="${fill}"${extra}/>`;
     const cBox = { x: cx, y: cy, w: cw, h: ch };
-    const csq = glassChip("lv", "C", body, cBox, turn, 0.75);
-    const squash = frontSquash(cBox, turn);
+    // His slab in perspective (glass.ts glassSlab): his flat outline, leaned and squashed the way he flies, then turned.
+    const lean = new DOMMatrix()
+      .translate(mx, my)
+      .rotate(tilt)
+      .scale(rollScaleX, 1)
+      .rotate(va)
+      .scale(1 + stretch, 1 - stretch * 0.55)
+      .rotate(-va)
+      .translate(-mx, -my);
+    const outline = mapPts(geo && lib ? pathPts(lib.geoD(geo, gm, cx + cw / 2, cy + ch / 2, cw / 2, ch / 2)) : roundRectPts(cx, cy, cw, ch, R), lean);
+    const slab = glassSlab("lv", "C", outline, cBox, turn, 0.75);
+    const csq = slab.svg;
+    const squash = frontMatrix(cBox, turn);
     let s: string;
     if (over) {
       // He's always in front of your tab: no cut-out, his edge and rim keep the two apart.
@@ -2410,8 +2424,8 @@ export class LivelyEngine {
       if (sh?.back) pre += `<g transform="${tf}">${sh.back}</g>`;
       s = pre + s;
       const ovl =
-        g > 0.03 ? body("#fff", ` opacity="${f(0.16 * Math.min(1, g))}"`) : g < -0.03 ? body("var(--ground)", ` opacity="${(0.5 * Math.min(1, -g)).toFixed(2)}"`) : "";
-      if (ovl) s += squash ? `<g transform="${squash}">${ovl}</g>` : ovl;
+        g > 0.03 ? slab.front("#fff", ` opacity="${f(0.16 * Math.min(1, g))}"`) : g < -0.03 ? slab.front("var(--ground)", ` opacity="${(0.5 * Math.min(1, -g)).toFixed(2)}"`) : "";
+      if (ovl) s += ovl;
       if (sh?.front) s += `<g transform="${tf}">${sh.front}</g>`;
     }
 
