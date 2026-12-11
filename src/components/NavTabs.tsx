@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import type { ProjectSummary } from "@/lib/types";
-import { AccountIcon, ChevronLeftIcon, CompanionMark, HomeIcon, PhotoStackIcon } from "./icons";
+import { AccountIcon, ChevronLeftIcon, HomeIcon, PhotoStackIcon } from "./icons";
 import { BACK, FORWARD } from "./PageMotion";
 import { isPublicPage } from "@/lib/publicPages";
 
@@ -136,11 +136,11 @@ export function MainNav() {
 }
 
 /**
- * The logo, top left on every page: it always goes Home (the tour says so).
- * On a phone, off Home, a small arrow slides out beside it, so it reads as
- * the way back without a separate button: the bottom bar's Home tab is
- * the main way, and this one stays on screen while you type (the bottom
- * bar steps aside then). Computers have Home in the top bar (MainNav).
+ * The way back Home, top left. There's no logo up here any more (the Tour
+ * look): him resting on your tab in the bottom bar is the logo. On a phone,
+ * off Home, a back arrow slides in, because the bottom bar steps aside while
+ * you type and this stays. On Home, and on computers (Home is in MainNav),
+ * it's folded away and can't be reached.
  */
 export function HomeMark() {
   // The address is only known in the browser: until then it's the plain logo.
@@ -161,14 +161,15 @@ function HomeMarkLink({ away }: { away: boolean }) {
     <Link
       href="/"
       transitionTypes={BACK}
-      aria-label={away ? "Back to Home" : "Creative Companion, go to Home"}
-      title="Go to Home"
+      aria-label="Back to Home"
+      title="Back to Home"
+      aria-hidden={away ? undefined : true}
+      tabIndex={away ? undefined : -1}
       data-guide="logo-home"
       data-away={away ? "" : undefined}
       className="cc-home-mark"
     >
       <ChevronLeftIcon className="cc-home-mark-arrow" />
-      <CompanionMark className="h-[30px] w-[30px]" />
     </Link>
   );
 }
