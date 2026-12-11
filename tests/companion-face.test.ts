@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { eyeColorFor, faceFrame, openingEyes, type CompanionState } from "../src/lib/companion/face";
-import { introFrame, INTRO_SETTLED_AT } from "../src/lib/companion/intro";
+import { FLIGHT, bellAt, depthBlur, depthScale, flyStep, planArrival, planFlight } from "../src/lib/companion/intro";
 import { heldState, nextMode } from "../src/lib/companion/store";
-import { PAIR_D } from "../src/lib/mark";
 
 const base = { t: 1, e: 0, alive: true, gaze: { x: 0, y: 0 }, eyeColor: "#191816", id: "t" } as const;
 const frame = (state: CompanionState, more: Partial<Parameters<typeof faceFrame>[0]> = {}) => faceFrame({ ...base, state, ...more });
@@ -103,19 +102,48 @@ describe("the companion's face", () => {
 });
 
 describe("the welcome", () => {
-  it("starts apart and faint, and ends on the mark's own spacing", () => {
-    const start = introFrame(0);
-    expect(start.opacity).toBe(0);
-    expect(start.hole).toBeNull();
-    const end = introFrame(INTRO_SETTLED_AT + 1.5);
-    expect(end.size).toBeCloseTo(52);
-    expect(end.companion.x + 26 - 50).toBeCloseTo(PAIR_D);
-    expect(50 - (end.you.x + 26)).toBeCloseTo(PAIR_D);
-    expect(end.eyes?.kind).toBe("open");
+  const seq = (...v: number[]) => {
+    let i = 0;
+    return () => v[i++ % v.length];
+  };
+
+  it("swings like his surprised bell and comes back to rest", () => {
+    expect(bellAt(0)).toBe(0);
+    expect(bellAt(1)).toBe(0);
+    expect(Math.abs(bellAt(1 / 7))).toBeCloseTo(16);
   });
 
-  it("smiles once they've met", () => {
-    expect(introFrame(3).eyes?.kind).toBe("happy");
+  it("is sharp in the middle distance and soft far away", () => {
+    expect(depthBlur(-700)).toBe(0);
+    expect(depthBlur(-2500)).toBeGreaterThan(2);
+    expect(depthBlur(-100)).toBeGreaterThan(0);
+    expect(depthBlur(-100, false)).toBe(0);
+  });
+
+  it("puts him where it picked on screen, whatever his distance", () => {
+    const base = { x: 30, y: -80 };
+    for (const r of [seq(0, 0, 0, 0, 0, 0, 0), seq(1, 1, 1, 1, 1, 1, 1), seq(0.2, 0.9, 0.4, 0.7, 0.1, 0.5, 0.3)]) {
+      const plan = planArrival(r, 390, 844, base);
+      const k = depthScale(plan.drift.z);
+      // Where the drift point shows on screen, measured from the middle.
+      const sx = (plan.drift.x + base.x) * k;
+      const sy = (plan.drift.y + base.y) * k;
+      expect(Math.abs(sx)).toBeLessThanOrEqual(0.4 * 390 + 1e-6);
+      expect(sy).toBeGreaterThanOrEqual(-0.36 * 844 - 1e-6);
+      expect(sy).toBeLessThanOrEqual(0.3 * 844 + 1e-6);
+      expect(plan.drift.z).toBeLessThan(-300);
+      expect(plan.body.z).toBeLessThan(plan.drift.z);
+    }
+  });
+
+  it("flies freely through a few spots and settles home", () => {
+    const body = { x: 200, y: -300, z: -1500, vx: 0, vy: 0, vz: 0 };
+    const route = planFlight(seq(0.3, 0.8, 0.1, 0.6), 390, 844, body.z);
+    expect(route.length).toBeGreaterThanOrEqual(3);
+    let landed = null;
+    for (let i = 0; i < 2000 && !landed; i++) landed = flyStep(body, route, 1 / 60, FLIGHT);
+    expect(landed?.home).toBe(true);
+    expect([body.x, body.y, body.z]).toEqual([0, 0, 0]);
   });
 });
 
