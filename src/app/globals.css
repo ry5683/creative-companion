@@ -1645,7 +1645,7 @@ input::-webkit-date-and-time-value {
  * soft glow in your color, so it reads as the button to talk without a mic
  * drawn on it. After that it rests still.
  */
-.cc-voice-mark[data-hint]::before {
+.cc-voice-mark::before {
   content: "";
   position: absolute;
   left: 50%;
@@ -1658,16 +1658,22 @@ input::-webkit-date-and-time-value {
   box-shadow:
     0 0 0 2px color-mix(in srgb, var(--you) 60%, transparent),
     0 0 calc(var(--m) * 0.32) calc(var(--m) * 0.06) color-mix(in srgb, var(--you) 45%, transparent);
+  /* The glow fades in and out instead of popping when the hint comes and goes. */
+  opacity: 0;
+  transition: opacity 300ms var(--ease-arrive);
+}
+.cc-voice-mark[data-hint]::before {
+  opacity: 1;
   animation: cc-hint-breathe 2.6s ease-in-out infinite;
 }
-.cc-voice-mark[data-hint]:has([data-companion-nest])::before {
+.cc-voice-mark:has([data-companion-nest])::before {
   width: calc(var(--m) * 0.8);
   height: calc(var(--m) * 0.8);
   translate: -50% -50%;
 }
 @keyframes cc-hint-breathe {
   50% {
-    opacity: 0.45;
+    filter: opacity(0.45);
     scale: 1.07;
   }
 }
@@ -5776,9 +5782,15 @@ html[data-motion="less"] .cc-board-task-bar::after {
   visibility: hidden;
   filter: drop-shadow(0 2px 0 color-mix(in srgb, var(--you), #000 30%)) drop-shadow(0 10px 16px color-mix(in srgb, var(--you) 38%, transparent));
 }
+.cc-you-box {
+  transition:
+    opacity 150ms ease,
+    visibility 0s linear 150ms;
+}
 .cc-you-box[data-show] {
   opacity: 1;
   visibility: visible;
+  transition: none;
 }
 .cc-you-box > i {
   position: absolute;
@@ -5805,11 +5817,6 @@ html[data-motion="less"] .cc-board-task-bar::after {
   color: color-mix(in srgb, var(--on-you, #191816) 66%, transparent);
 }
 /* Less motion: the orange simply fades in and out, and the words come straight in. */
-.cc-bar[data-you-still] .cc-you-box {
-  transition:
-    opacity 150ms ease,
-    visibility 0s linear 150ms;
-}
 .cc-bar[data-you-still] .cc-you-box[data-show] {
   transition: opacity 150ms ease;
 }

@@ -1035,6 +1035,21 @@ export function VoiceBar({
   );
 }
 
+/**
+ * Your tab as drawn right now: in Lively it's the glass tab inside the nest
+ * (smaller than the nest box); otherwise the mark's own box.
+ */
+function drawnTab(mark: HTMLElement): DOMRect {
+  const size = mark.querySelector(".cc-voice-mark-size") ?? mark;
+  const shapes = Array.from(size.querySelectorAll(".cc-lively-nest rect"));
+  if (!shapes.length) return size.getBoundingClientRect();
+  const boxes = shapes.map((s) => s.getBoundingClientRect()).filter((r) => r.width > 0);
+  if (!boxes.length) return size.getBoundingClientRect();
+  const left = Math.min(...boxes.map((r) => r.left));
+  const top = Math.min(...boxes.map((r) => r.top));
+  return new DOMRect(left, top, Math.max(...boxes.map((r) => r.right)) - left, Math.max(...boxes.map((r) => r.bottom)) - top);
+}
+
 /** Every stretch shares one speed and easing (globals.css --stretch-ms, --stretch-ease). */
 const STRETCH_MS = 500;
 const STRETCH_EASE = "cubic-bezier(0.3, 1.15, 0.5, 1)";
@@ -1071,7 +1086,7 @@ function useYouStretch(
     if (!el || !bar || !you || !inner) return;
     // Your tab's outline, in the layer's own coordinates.
     const tab = () => {
-      const t = (you.querySelector(".cc-voice-mark-size") ?? you).getBoundingClientRect();
+      const t = drawnTab(you);
       const b = el.getBoundingClientRect();
       const r = Math.round(t.width * 0.3);
       return `inset(${t.top - b.top}px ${b.right - t.right}px ${b.bottom - t.bottom}px ${t.left - b.left}px round ${r}px)`;
@@ -1133,14 +1148,15 @@ function useYouStretch(
       bar.toggleAttribute("data-you-box", false);
       if (still) el.toggleAttribute("data-show", false);
       else inner.style.setProperty("clip-path", to);
+      // Home: the layer fades off your tab (it matches it by now) as the tabs fade back in.
       timers.current.push(
         window.setTimeout(
           () => {
             el.toggleAttribute("data-show", false);
             bar.toggleAttribute("data-you-shrink", false);
-            home.current = tab();
+            timers.current.push(window.setTimeout(() => (home.current = tab()), LESS_FADE_MS));
           },
-          still ? LESS_FADE_MS : STRETCH_MS,
+          still ? 0 : STRETCH_MS,
         ),
       );
     };
