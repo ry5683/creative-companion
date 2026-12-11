@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { eyeColorFor, faceFrame, openingEyes, type CompanionState } from "../src/lib/companion/face";
 import { introFrame, INTRO_SETTLED_AT } from "../src/lib/companion/intro";
 import { heldState, nextMode } from "../src/lib/companion/store";
-import { IDEA_K, OVERLAP, PAIR_D } from "../src/lib/mark";
+import { PAIR_D } from "../src/lib/mark";
 
 const base = { t: 1, e: 0, alive: true, gaze: { x: 0, y: 0 }, eyeColor: "#191816", id: "t" } as const;
 const frame = (state: CompanionState, more: Partial<Parameters<typeof faceFrame>[0]> = {}) => faceFrame({ ...base, state, ...more });
@@ -15,10 +15,9 @@ describe("the companion's face", () => {
     expect(svg).not.toContain('fill="var(--ink)"');
   });
 
-  it("has no eyes in Quiet, but the idea still thinks", () => {
+  it("has no eyes in Quiet, but still shows he's thinking", () => {
     const quiet = frame("think", { alive: false });
     expect(quiet.svg).not.toContain("<ellipse");
-    expect(quiet.svg).toContain('fill="var(--ink)"');
     expect(quiet.svg).toContain("stroke-dasharray");
   });
 
@@ -74,11 +73,10 @@ describe("the companion's face", () => {
     expect(mid).toContain("stroke-dasharray");
   });
 
-  it("smiles and pops the idea with a ring on joy", () => {
+  it("smiles on joy, with nothing between your tab and him", () => {
     const { svg } = frame("joy", { e: 0.4 });
-    expect(svg).toContain('stroke-width="1.6"');
     expect(svg).toContain("<path");
-    expect(svg).toContain('fill="var(--ink)"');
+    expect(svg).not.toContain('fill="var(--ink)"');
   });
 
   it("raises a red flag when he spots something", () => {
@@ -113,19 +111,11 @@ describe("the welcome", () => {
     expect(end.size).toBeCloseTo(52);
     expect(end.companion.x + 26 - 50).toBeCloseTo(PAIR_D);
     expect(50 - (end.you.x + 26)).toBeCloseTo(PAIR_D);
-    expect(end.idea?.w).toBeCloseTo(OVERLAP.size * IDEA_K);
     expect(end.eyes?.kind).toBe("open");
   });
 
-  it("pops the idea with a ring, then he smiles", () => {
-    const pop = introFrame(2.4);
-    expect(pop.idea).not.toBeNull();
-    expect(pop.ring).not.toBeNull();
+  it("smiles once they've met", () => {
     expect(introFrame(3).eyes?.kind).toBe("happy");
-  });
-
-  it("shrinks the idea away as it leaves", () => {
-    expect(introFrame(4, 0.3).idea).toBeNull();
   });
 });
 

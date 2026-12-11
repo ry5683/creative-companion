@@ -20,7 +20,7 @@
  */
 
 import { useId, type ReactNode } from "react";
-import { COMPANION_AT, ideaRect, MOAT_RECT, OVERLAP, SQUARE, SQUARE_R, YOU_AT } from "@/lib/mark";
+import { COMPANION_AT, OVERLAP, SQUARE, SQUARE_R, YOU_AT } from "@/lib/mark";
 
 type IconProps = { className?: string };
 
@@ -48,21 +48,18 @@ function Idea({ x, y, size = 4 }: { x: number; y: number; size?: number }) {
 }
 
 /**
- * The logo: two rounded squares, yours (bottom-left, your color) and the
- * companion's (top-right, its color). Where they overlap, a moat is cut out
- * of both and the idea square sits inside it. "idea" scales the idea square
- * (0 hides it). "draw" plays the arrival used on the sign-in page: the
- * squares slide together, then the idea pops. "thinking" shrinks the idea
- * and marches a dashed outline around it.
+ * The logo (the Tour look, Dec 11): him resting on your tab. Two rounded
+ * glass squares, yours (bottom-left, your color) and his (top-right, his
+ * color, with his eyes) in front of it. Nothing sits between them any more.
+ * "draw" plays the arrival used on the sign-in page: the squares slide
+ * together. "thinking" marches a dashed outline where they meet.
  */
 export function CompanionMark({
   className = "h-6 w-6",
-  idea = 1,
   draw = false,
   thinking = false,
-}: IconProps & { idea?: number; draw?: boolean; thinking?: boolean }) {
+}: IconProps & { draw?: boolean; thinking?: boolean }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const i = ideaRect(thinking ? 0.5 : idea);
   const square = (p: { x: number; y: number }, fill: string, shadow: number, cls?: string) => (
     <g className={cls}>
       <rect x={p.x} y={p.y + 3} width={SQUARE} height={SQUARE} rx={SQUARE_R} fill="#000" opacity={shadow} />
@@ -86,21 +83,13 @@ export function CompanionMark({
           <stop offset=".08" stopColor="#fff" stopOpacity=".2" />
           <stop offset=".5" stopColor="#fff" stopOpacity="0" />
         </linearGradient>
-        <mask id={`${id}m`} maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120">
-          <rect x="-10" y="-10" width="120" height="120" fill="#fff" />
-          <rect x={MOAT_RECT.x} y={MOAT_RECT.y} width={MOAT_RECT.size} height={MOAT_RECT.size} rx={SQUARE_R} fill="#000" />
-        </mask>
       </defs>
-      <g mask={`url(#${id}m)`}>
-        {square(YOU_AT, "y", 0.16, draw ? "cc-mark-you" : undefined)}
-        {square(COMPANION_AT, "c", 0.2, draw ? "cc-mark-companion" : undefined)}
+      {square(YOU_AT, "y", 0.16, draw ? "cc-mark-you" : undefined)}
+      <g className={draw ? "cc-mark-companion" : undefined}>
+        {square(COMPANION_AT, "c", 0.2)}
+        <ellipse cx={COMPANION_AT.x + SQUARE * 0.357} cy={COMPANION_AT.y + SQUARE * 0.416} rx={SQUARE * 0.057} ry={SQUARE * 0.076} fill="#191816" />
+        <ellipse cx={COMPANION_AT.x + SQUARE * 0.644} cy={COMPANION_AT.y + SQUARE * 0.416} rx={SQUARE * 0.057} ry={SQUARE * 0.076} fill="#191816" />
       </g>
-      {i.size > 0.5 && (
-        <g className={draw ? "cc-mark-idea" : undefined}>
-          <rect x={i.x} y={i.y} width={i.size} height={i.size} rx={i.rx} fill="var(--ink)" />
-          <rect x={i.x} y={i.y} width={i.size} height={i.size} rx={i.rx} fill={`url(#${id}h)`} />
-        </g>
-      )}
       {thinking && (
         <rect
           className="cc-mark-think"
@@ -261,8 +250,8 @@ export function CloseIcon({ className = "h-4 w-4" }: IconProps) {
 }
 
 /**
- * Shown while the companion works: the mark thinking, a small idea inside a
- * dashed outline that marches around it. For people who turn off motion it
+ * Shown while the companion works: the mark thinking, a dashed outline that
+ * marches where the two squares meet. For people who turn off motion it
  * holds still.
  */
 export function ThinkingFrame({ className = "h-9 w-9" }: IconProps) {

@@ -40,7 +40,7 @@
  * movement, run every animation frame), and drawing.
  */
 
-import { IDEA_K, PAIR_D, wavesGlyph } from "../mark";
+import { PAIR_D, wavesGlyph } from "../mark";
 import { clamp as cl, lerp, markDefs, type CompanionState } from "./face";
 import { companionHasLashes } from "../look";
 import { browsSvg, eyesSvg, lookFor } from "./eyes";
@@ -2089,8 +2089,6 @@ export class LivelyEngine {
     let bx = 0;
     let by = 0;
     let sy = 1;
-    let idea = 0;
-    let ring = 0;
     let happy = false;
     let think = false;
     let spin = 0;
@@ -2116,12 +2114,9 @@ export class LivelyEngine {
         bx += (-ox / q) * 2.2 * k;
         by += (-oy / q) * 2.2 * k;
         // Steady: the waves in your tab show the listening.
-        idea = 0.6;
       } else if (L.st === "think") {
-        idea = 0.42;
         think = true;
       } else if (L.st === "rest" && L.merge?.kind === "stage") {
-        idea = 1;
         by += Math.sin(t * 1.6) * 1.5 * k;
       } else if (L.st === "flag") {
         by -= 5 * k * Math.sin(Math.PI * cl(e / 0.5));
@@ -2136,8 +2131,6 @@ export class LivelyEngine {
       } else if (L.st === "joy") {
         by -= Math.max(0, Math.sin(Math.PI * cl(e / 0.55))) * 10 * k + Math.max(0, Math.sin(Math.PI * cl((e - 0.6) / 0.4))) * 5 * k;
         happy = e < 1.8;
-        idea = e < 0.2 ? 0 : e < 1.6 ? Math.min(1.12, 1 + 0.12 * Math.sin(Math.PI * cl((e - 0.2) / 0.3))) : cl(1 - (e - 1.6) / 0.3);
-        ring = e > 0.2 && e < 0.9 ? 1 - (e - 0.2) / 0.7 : 0;
         if (e > 2.1) done();
       } else if (L.st === "confused") {
         spin = -8 * Math.sin(Math.PI * cl(e / 1.8));
@@ -2377,18 +2370,8 @@ export class LivelyEngine {
     if (over) {
       // He's always in front of your tab: no cut-out, his edge and rim keep the two apart.
       s = `<defs>${markDefs("lv")}${hearing ? glowDef("lvG") : ""}</defs>${ysq}${csq}`;
-      if (idea > 0.02) {
-        const a = iw * idea * IDEA_K;
-        const b = ih * idea * IDEA_K;
-        const IR = `x="${f(ix + iw / 2 - a / 2)}" y="${f(iy + ih / 2 - b / 2)}" width="${f(a)}" height="${f(b)}" rx="${f(Math.min(6 * k, a * 0.28))}"`;
-        s += `<rect ${IR} fill="var(--ink)"/><rect ${IR} fill="url(#lvH)"/>`;
-      }
       if (think) {
         s += `<rect x="${f(ix + 0.5)}" y="${f(iy + 0.5)}" width="${f(iw - 1)}" height="${f(ih - 1)}" rx="${f(5 * k)}" fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-dasharray="2.5 2.5" stroke-dashoffset="${f(-t * 12)}"/>`;
-      }
-      if (ring > 0) {
-        const g = (1 - ring) * 10 * k;
-        s += `<rect x="${f(ix - g)}" y="${f(iy - g)}" width="${f(iw + 2 * g)}" height="${f(ih + 2 * g)}" rx="${f(7 * k)}" fill="none" stroke="var(--ink)" stroke-width="1.4" opacity="${f(ring)}"/>`;
       }
     } else s = `<defs>${markDefs("lv")}${hearing ? glowDef("lvG") : ""}</defs>${ysq}${csq}`;
     // The waves on your tab when it's out here (joined with him, or on its way): on the part he doesn't cover.
