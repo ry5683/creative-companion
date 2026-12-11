@@ -9,7 +9,7 @@ import { announceWelcome, prefersReducedMotion, readProfileName, saveProfileName
 
 /**
  * The welcome when the app opens, once per visit: the two squares orbit and
- * meet, the idea pops, he says hello (asking your name the first time). Then
+ * meet, he says hello (asking your name the first time). Then
  * he flies off into the app, or into the bar in Calm and Quiet.
  */
 
@@ -34,14 +34,14 @@ function markSeen() {
 }
 
 /**
- * The welcome when the app opens: the squares orbit together, the idea pops,
+ * The welcome when the app opens: the squares orbit together,
  * he smiles and hops, and "Hi, <name>." appears. Tap or press a key to skip.
  * Then the mark flies into the voice bar (Calm and Quiet), or the pair
  * splits off into the app from where it is (Lively).
  * The first time, it asks what to call you.
  *
- * With less motion it's a still version: the mark, already together with
- * the idea in its overlap, and "Hi, <name>." fade in, stay a moment and fade
+ * With less motion it's a still version: the mark, already together, and
+ * "Hi, <name>." fade in, stay a moment and fade
  * away. Nothing orbits, hops or flies.
  */
 export function Welcome() {
@@ -57,7 +57,7 @@ export function Welcome() {
   return show ? createPortal(<WelcomeScreen still={prefersReducedMotion()} onDone={() => setShow(false)} />, document.body) : null;
 }
 
-/** Still welcome: the moment the mark is drawn at (together, idea in, eyes open), and how long it stays. */
+/** Still welcome: the moment the mark is drawn at (together, eyes open), and how long it stays. */
 const STILL_AT = 4.4;
 const STILL_STAY_MS = 2600;
 
@@ -91,8 +91,6 @@ function WelcomeScreen({ onDone, still }: { onDone: () => void; still: boolean }
       cs: q("cs"),
       c1: q("c1"),
       c2: q("c2"),
-      idea: q("idea"),
-      ring: q("ring"),
       eo: [...q("eo").children] as SVGElement[],
       eoG: q("eo"),
       eh: [...q("eh").children] as SVGElement[],
@@ -165,7 +163,7 @@ function WelcomeScreen({ onDone, still }: { onDone: () => void; still: boolean }
       if (exitAt != null && e >= INTRO_SETTLED_AT && leavingSince == null) leavingSince = t;
       if (leavingSince != null && !flown && (shownMode() !== "lively" || t - leavingSince > 0.28)) flyHome();
 
-      const fr = introFrame(e, leavingSince == null || still ? null : t - leavingSince);
+      const fr = introFrame(e);
       const size = { width: f(fr.size), height: f(fr.size), rx: f(fr.radius) };
       set(parts.all, { opacity: f(fr.opacity) });
       // Glass chips at the shared resting angle (glass.ts): the edge shows along the bottom.
@@ -176,10 +174,6 @@ function WelcomeScreen({ onDone, still }: { onDone: () => void; still: boolean }
       set(parts.cs, { x: f(fr.companion.x), y: f(fr.companion.y + edge), ...size });
       set(parts.c1, { x: f(fr.companion.x), y: f(fr.companion.y), ...size });
       set(parts.c2, { x: f(fr.companion.x), y: f(fr.companion.y), ...size });
-      show(parts.idea, !!fr.idea);
-      if (fr.idea) set(parts.idea, { x: f(fr.idea.x), y: f(fr.idea.y), width: f(fr.idea.w), height: f(fr.idea.h), rx: f(fr.idea.rx) });
-      show(parts.ring, !!fr.ring);
-      if (fr.ring) set(parts.ring, { x: f(fr.ring.x), y: f(fr.ring.y), width: f(fr.ring.w), height: f(fr.ring.h), opacity: f(fr.ring.opacity) });
       const eyes = fr.eyes;
       show(parts.eoG, !!eyes && eyes.kind === "open");
       show(parts.ehG, !!eyes && eyes.kind === "happy");
@@ -256,8 +250,6 @@ function WelcomeScreen({ onDone, still }: { onDone: () => void; still: boolean }
               <rect data-k="c1" fill="url(#cc-helloC)" />
               <rect data-k="c2" fill="url(#cc-helloH)" />
             </g>
-            <rect data-k="idea" fill="var(--ink)" style={{ display: "none" }} />
-            <rect data-k="ring" rx="8" fill="none" stroke="var(--ink)" strokeWidth="1.4" style={{ display: "none" }} />
             <g data-k="eo" style={{ display: "none" }}>
               <ellipse rx="2.9" />
               <ellipse rx="2.9" />

@@ -5,11 +5,11 @@
  * with the Lively engine (quirks, shapes, mood color).
  *
  * Pure: give it the time, the state and where he's looking, get SVG back.
- * The squares, idea and badge read the theme's CSS variables, so personal
+ * The squares and badge read the theme's CSS variables, so personal
  * colors and dark mode apply without redrawing.
  */
 
-import { IDEA_K, PAIR_D, SQUARE, SQUARE_R } from "../mark";
+import { PAIR_D, SQUARE, SQUARE_R } from "../mark";
 import type { Feelings } from "./feelings";
 import type { ExpressionMood } from "./mood";
 import { companionHasLashes } from "../look";
@@ -85,7 +85,7 @@ export interface FaceInput {
   state: CompanionState;
   /** Seconds since the state began. */
   e: number;
-  /** Calm: eyes and body language. Quiet: just the mark (the idea still listens and thinks). */
+  /** Calm: eyes and body language. Quiet: just the mark (his eyes closed). */
   alive: boolean;
   /** Where he looks, -1 to 1 on each axis. */
   gaze: { x: number; y: number };
@@ -129,14 +129,11 @@ export function faceFrame(input: FaceInput): FaceFrame {
   let cx = 50 + PAIR_D - S / 2;
   let cy = 50 - PAIR_D - S / 2;
   let sy = 1;
-  // At rest the overlap is empty: the idea appears while he listens, thinks or celebrates.
-  let idea = 0;
   let happy = false;
   let wide = false;
   let tiltDeg = 0;
   let rollScaleX = 1;
   let barrelArc = 0;
-  let ring = 0;
   let flag = 0;
   let ended = false;
 
@@ -146,9 +143,6 @@ export function faceFrame(input: FaceInput): FaceFrame {
       cy += 2;
     }
     // Steady: the waves in your tab show the listening, so nothing else pulses.
-    idea = 0.6;
-  } else if (st === "think") {
-    idea = 0.42;
   } else if (st === "flag") {
     const q = clamp(e / 0.55);
     if (alive) {
@@ -228,8 +222,6 @@ export function faceFrame(input: FaceInput): FaceFrame {
       cy -= Math.max(0, Math.sin(Math.PI * clamp(e / 0.55))) * 10 + Math.max(0, Math.sin(Math.PI * clamp((e - 0.6) / 0.4))) * 5;
       happy = e < 1.8;
     }
-    idea = e < 0.2 ? 0 : e < 1.6 ? Math.min(1.12, 1 + 0.12 * Math.sin(Math.PI * clamp((e - 0.2) / 0.3))) : clamp(1 - (e - 1.6) / 0.3);
-    ring = e > 0.2 && e < 0.9 ? 1 - (e - 0.2) / 0.7 : 0;
     ended = e > 2.1;
   }
 
@@ -273,18 +265,8 @@ export function faceFrame(input: FaceInput): FaceFrame {
 
   let s = `<defs>${markDefs(id)}</defs>${squares}`;
   if (iw > 1 && ih > 1 && !away) {
-    if (idea > 0.02) {
-      const a = iw * idea * IDEA_K;
-      const b = ih * idea * IDEA_K;
-      const IR = `x="${f(ix + iw / 2 - a / 2)}" y="${f(iy + ih / 2 - b / 2)}" width="${f(a)}" height="${f(b)}" rx="${f(Math.min(6, a * 0.28))}"`;
-      s += `<rect ${IR} fill="var(--ink)"/><rect ${IR} fill="url(#${id}H)"/>`;
-    }
     if (st === "think") {
       s += `<rect x="${f(ix + 0.5)}" y="${f(iy + 0.5)}" width="${f(iw - 1)}" height="${f(ih - 1)}" rx="5" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3" stroke-dashoffset="${f(-t * 14)}"/>`;
-    }
-    if (ring > 0) {
-      const g = (1 - ring) * 10;
-      s += `<rect x="${f(ix - g)}" y="${f(iy - g)}" width="${f(iw + 2 * g)}" height="${f(ih + 2 * g)}" rx="7" fill="none" stroke="var(--ink)" stroke-width="1.6" opacity="${f(ring)}"/>`;
     }
   }
 

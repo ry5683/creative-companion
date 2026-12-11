@@ -1,11 +1,11 @@
 /**
  * The welcome: the two squares orbit slowly clockwise and come together, the
- * idea pops in the overlap with a ring, his eyes open, he smiles and hops.
+ * his eyes open, he smiles and hops.
  * Ported from the prototype's `introDOM()` (v40 spacing). Pure geometry in
  * the 100 x 100 box; the Welcome component moves its SVG with it.
  */
 
-import { IDEA_K, MOAT, PAIR_D, SQUARE, SQUARE_R } from "../mark";
+import { MOAT, PAIR_D, SQUARE, SQUARE_R } from "../mark";
 import { clamp, lerp } from "./face";
 
 /** When the text comes in, and when the welcome leaves by itself. */
@@ -23,16 +23,11 @@ export interface IntroFrame {
   radius: number;
   /** The cut around the overlap, when they overlap. */
   hole: { x: number; y: number; w: number; h: number } | null;
-  idea: { x: number; y: number; w: number; h: number; rx: number } | null;
-  ring: { x: number; y: number; w: number; h: number; opacity: number } | null;
   eyes: { kind: "open" | "happy"; x: number; y: number; openness: number } | null;
 }
 
-/**
- * The frame at `e` seconds. `leaving` is the seconds since it began to
- * leave, which shrinks the idea away.
- */
-export function introFrame(e: number, leaving: number | null = null): IntroFrame {
+/** The frame at `e` seconds. Nothing sits between them any more (Dec 11): him resting on your tab is the whole mark. */
+export function introFrame(e: number): IntroFrame {
   const S = SQUARE;
   const k1 = clamp(e / 2.1);
   const eased = 1 - Math.pow(1 - k1, 3);
@@ -53,15 +48,9 @@ export function introFrame(e: number, leaving: number | null = null): IntroFrame
   const ih = Math.min(yy + w, cy + w) - iy;
   const overlaps = iw > 1 && ih > 1;
 
-  let ideaScale = IDEA_K * (!overlaps || e < 2.15 ? 0 : e < 2.45 ? ((e - 2.15) / 0.3) * 1.14 : Math.max(1, 1.14 - ((e - 2.45) / 0.25) * 0.14));
-  if (leaving != null) ideaScale *= clamp(1 - leaving / 0.25);
-  const ringK = overlaps && e > 2.15 && e < 2.95 ? 1 - (e - 2.15) / 0.8 : 0;
   const open = clamp((e - 2.5) / 0.18);
   const happy = e > 2.75 && e < 3.9;
 
-  const A = iw * ideaScale;
-  const B = ih * ideaScale;
-  const grow = (1 - ringK) * 14;
   return {
     opacity: clamp(e / 0.45),
     you: { x: yx, y: yy },
@@ -69,8 +58,6 @@ export function introFrame(e: number, leaving: number | null = null): IntroFrame
     size: w,
     radius: SQUARE_R * sc,
     hole: overlaps ? { x: ix - MOAT, y: iy - MOAT, w: iw + 2 * MOAT, h: ih + 2 * MOAT } : null,
-    idea: ideaScale > 0.02 ? { x: ix + iw / 2 - A / 2, y: iy + ih / 2 - B / 2, w: A, h: B, rx: Math.min(6, A * 0.28) } : null,
-    ring: ringK > 0 ? { x: ix - grow, y: iy - grow, w: iw + 2 * grow, h: ih + 2 * grow, opacity: ringK } : null,
     eyes: open > 0 ? { kind: happy ? "happy" : "open", x: cx + w * 0.64, y: cy + w * 0.36, openness: open } : null,
   };
 }

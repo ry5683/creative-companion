@@ -148,7 +148,7 @@ export function AllDone({
   return (
     <section className={`cc-loaded cc-done ${phone ? "" : "min-[900px]:!max-w-[1060px]"}`} aria-labelledby="all-done">
       {standing ? (
-        <CompanionMark className="h-[150px] w-[150px]" idea={1} />
+        <CompanionMark className="h-[150px] w-[150px]" />
       ) : (
         <div data-companion-stage className="cc-stage" data-gone={stageGone || !celebrating ? "" : undefined} aria-hidden />
       )}

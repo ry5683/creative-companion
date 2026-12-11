@@ -17,7 +17,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { AUTH_TEMPLATES } from "../src/lib/email-design.ts";
-import { markSvg, CINEMA, INK, CREAM } from "../src/lib/mark.ts";
+import { markSvg, CINEMA } from "../src/lib/mark.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const docs = path.join(root, "docs/email-templates");
@@ -28,8 +28,8 @@ async function build() {
   for (const t of AUTH_TEMPLATES) await writeFile(path.join(docs, t.file), t.html);
   const { default: sharp } = await import("sharp");
   await mkdir(path.join(root, "public/email"), { recursive: true });
-  for (const [file, idea] of [["mark.png", INK], ["mark-dark.png", CREAM]]) {
-    const svg = markSvg({ you: CINEMA.you, companion: CINEMA.companion, idea });
+  for (const file of ["mark.png", "mark-dark.png"]) {
+    const svg = markSvg({ you: CINEMA.you, companion: CINEMA.companion });
     await sharp(Buffer.from(svg), { density: (72 * MARK_PX) / 100 })
       .resize(MARK_PX, MARK_PX)
       .png({ compressionLevel: 9 })

@@ -1,13 +1,12 @@
 import { reduceMotion } from "@/lib/access";
-import { COMPANION_AT, MOAT_RECT, SQUARE, SQUARE_R, YOU_AT, ideaRect } from "@/lib/mark";
+import { COMPANION_AT, SQUARE, SQUARE_R, YOU_AT } from "@/lib/mark";
 import { glassChip, glassDefs, REST } from "./glass";
 
 /**
  * The idea-born moment for a change he made: your tab and his fly in
- * over what changed, meet, the idea pops between them with a ring, and the
+ * over what changed and meet (him resting on your tab, the mark), and the
  * changed text develops in like a photo. Ported from the prototype's
- * `born()` (v14), drawn as the real mark (the cut around the overlap, the
- * idea at 86% of it). With less motion the squares stay away and the
+ * `born()` (v14). With less motion the squares stay away and the
  * changed text fades in instead of changing in a blink.
  *
  * `targets` are elements or CSS selectors; the first one on the page is
@@ -148,22 +147,18 @@ export function bornSoon(spot: string | Element | null | undefined): void {
 /**
  * The mark for the burst, in the same 100 x 100 box as everywhere else: your
  * square and his fly in (cc-born-you, cc-born-comp), and when they
- * meet, a ring and the idea pop where they overlap (he sits in front of your tab).
+ * meet (he sits in front of your tab).
  */
 export function bornMark(): string {
   const id = `ccb${Math.random().toString(36).slice(2, 8)}`;
   // Glass chips at the shared resting angle (glass.ts); he's in front of your tab, no cut-out between them.
   const sq = (at: { x: number; y: number }, who: "C" | "Y") =>
     glassChip(id, who, (fill, extra = "") => `<rect x="${at.x}" y="${at.y}" width="${SQUARE}" height="${SQUARE}" rx="${SQUARE_R}" fill="${fill}"${extra}/>`, { x: at.x, y: at.y, w: SQUARE, h: SQUARE }, REST, 0);
-  const cut = MOAT_RECT;
-  const idea = ideaRect();
   return (
     `<svg viewBox="0 0 100 100" overflow="visible" aria-hidden="true"><defs>` +
     glassDefs(id) +
     `</defs>` +
     `<g class="cc-born-you">${sq(YOU_AT, "Y")}</g><g class="cc-born-comp">${sq(COMPANION_AT, "C")}</g>` +
-    `<rect class="cc-born-ring" x="${cut.x}" y="${cut.y}" width="${cut.size}" height="${cut.size}" rx="${SQUARE_R}" fill="none" stroke="var(--comp)" stroke-width="3"/>` +
-    `<rect class="cc-born-idea" x="${idea.x}" y="${idea.y}" width="${idea.size}" height="${idea.size}" rx="${idea.rx}" fill="var(--ink)"/>` +
     `</svg>`
   );
 }
