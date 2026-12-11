@@ -7,20 +7,9 @@
  * only counts when someone adds the app to the Dock (again).
  */
 
-import { CINEMA, CREAM, INK } from "./mark";
-
 export type DockTheme = "light" | "dark";
 
 export const DOCK_THEMES: readonly DockTheme[] = ["light", "dark"];
-
-/**
- * The mark on its ground. Dark is the main icon: ink ground, the Cinema pair
- * and a cream idea. Light is cream with an ink idea.
- */
-export const DOCK_COLORS: Record<DockTheme, { ground: string; you: string; companion: string; idea: string }> = {
-  light: { ground: "#f4f1ea", you: CINEMA.you, companion: CINEMA.companion, idea: INK },
-  dark: { ground: INK, you: CINEMA.you, companion: CINEMA.companion, idea: CREAM },
-};
 
 /** 180 for Safari, 192 and 512 for the manifest. */
 export const DOCK_ICON_SIZES = [180, 192, 512] as const;
@@ -34,7 +23,7 @@ export const dockThemeOf = (value: string | null | undefined): DockTheme | null 
  * instead of one they kept from before (the old addresses once served the
  * Framed Words icon, and it was cached for a year).
  */
-export const ICON_VERSION = 2;
+export const ICON_VERSION = 3;
 
 /**
  * Maskable icons fill the whole square with the ground and keep the mark

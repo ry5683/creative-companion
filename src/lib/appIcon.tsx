@@ -1,9 +1,6 @@
 import { ImageResponse } from "next/og";
-import { DOCK_COLORS, type DockTheme } from "./dockIcon";
-import { markSvg } from "./mark";
-
-/** Mark size in the box: 0.72 for the regular icon; smaller for maskable so it stays in the safe circle. */
-const SCALE = { regular: 0.72, maskable: 0.64 } as const;
+import { ICON_JPEG } from "./appIconPictures";
+import type { DockTheme } from "./dockIcon";
 
 /**
  * Icons change only when ICON_VERSION does (their addresses carry it), but a
@@ -12,14 +9,14 @@ const SCALE = { regular: 0.72, maskable: 0.64 } as const;
 const CACHE = "public, max-age=86400, stale-while-revalidate=604800";
 
 /**
- * The app's icon for the Dock and home screens: the squares mark on its light
- * or dark ground, filling the whole square (the system rounds the corners).
+ * The app's icon for the Dock and home screens (the Tour look, Dec 11): him
+ * resting on your tab, two glass tabs with his eyes on, on a light or dark
+ * ground that fills the whole square (the system rounds the corners).
+ * Maskable icons draw the pair a little smaller so it stays in the safe circle.
  */
 export function appIcon(size: number, theme: DockTheme, maskable = false): ImageResponse {
-  const c = DOCK_COLORS[theme];
-  const scale = maskable ? SCALE.maskable : SCALE.regular;
-  const svg = markSvg({ you: c.you, companion: c.companion, idea: c.idea, ground: c.ground, scale });
-  const src = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+  const key = `${theme}${maskable ? "Maskable" : ""}` as keyof typeof ICON_JPEG;
+  const src = `data:image/jpeg;base64,${ICON_JPEG[key]}`;
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex" }}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { bornLeft } from "@/lib/companion/born";
 import { eyeColorFor } from "@/lib/companion/face";
@@ -67,10 +67,15 @@ export function LivelyCompanion() {
     const timer = setTimeout(() => setKept(null), 900);
     return () => clearTimeout(timer);
   }, [open, kept]);
-  const shownTip = open ?? kept;
   const who = companionName(useLook());
   /** A short line in the bubble (Lively's companionSay). */
   const [line, setLine] = useState<{ text: string; key: number } | null>(null);
+  // What the bubble showed last stays in it while it fades out, so the next tip never flashes into a plain bubble
+  // before he flies off to become its box. A line he's saying does the same (see aim below).
+  const [fading, setFading] = useState<typeof open>(null);
+  const fadingNow = useRef(false);
+  const shownTip = fading ?? (line ? null : (open ?? kept));
+  const lastShown = useRef(shownTip);
   // Hovered or focused (either one): the bubble's clock stops.
   const held = useRef({ hover: false, focus: false });
   const hold = (part: "hover" | "focus", on: boolean) => {
@@ -207,6 +212,28 @@ export function LivelyCompanion() {
 
   // A tip opens or closes: he flies beside its spot, and the bubble opens once he lands.
   const openKey = open?.key ?? null;
+  // Before paint: a new tip replacing one that's showing in a plain bubble keeps the old words while it fades.
+  useLayoutEffect(() => {
+    const lively = engine.current;
+    const prev = lastShown.current;
+    if (!lively || openKey === null || !prev || prev.key === openKey || shown !== "lively") return;
+    if (!document.querySelector(".cc-bubble[data-on]:not([data-box])")) return;
+    fadingNow.current = true;
+    setFading(prev);
+    lively.hideBubble();
+    const timer = setTimeout(() => {
+      fadingNow.current = false;
+      setFading(null);
+    }, 240);
+    return () => {
+      clearTimeout(timer);
+      fadingNow.current = false;
+      setFading(null);
+    };
+  }, [openKey, shown]);
+  useLayoutEffect(() => {
+    lastShown.current = shownTip;
+  });
   useEffect(() => {
     const lively = engine.current;
     if (!lively) return;
@@ -223,6 +250,17 @@ export function LivelyCompanion() {
     const aim = () => {
       if (lively.cx == null) {
         timer = setTimeout(aim, 400);
+        return;
+      }
+      // The old words are still fading out of the bubble (above): wait for them.
+      if (fadingNow.current) {
+        timer = setTimeout(aim, 60);
+        return;
+      }
+      // He's still saying a line: it fades out first, then the tip takes the bubble.
+      if (lively.bub?.kind === "msg" && document.querySelector(".cc-bubble[data-on]")) {
+        lively.hideBubble();
+        timer = setTimeout(aim, 240);
         return;
       }
       setLine(null);
