@@ -25,7 +25,7 @@ import {
   useShownMode,
 } from "@/lib/companion/store";
 import { onCompanionTap } from "@/lib/companion/tap";
-import { anyTips, closeTips, openTip, openTips, pendingCount, tipState, useTips } from "@/lib/companion/tips";
+import { anyTips, closeTips, openTip, openTips, pendingCount, showTip, tipState, useTips, type Tip } from "@/lib/companion/tips";
 import { TipBody } from "./TipBody";
 import { bubbleMs } from "@/lib/access";
 
@@ -57,6 +57,15 @@ export function LivelyCompanion() {
   const tail = useRef<SVGSVGElement>(null);
   const tips = useTips();
   const open = openTip(tips);
+  // A closed tip's words stay a moment, so they can fade into him as he shrinks back from the box.
+  const [kept, setKept] = useState(open);
+  if (open && open.key !== kept?.key) setKept(open);
+  useEffect(() => {
+    if (open || !kept) return;
+    const timer = setTimeout(() => setKept(null), 900);
+    return () => clearTimeout(timer);
+  }, [open, kept]);
+  const shownTip = open ?? kept;
   const who = companionName(useLook());
   /** A short line in the bubble (Lively's companionSay). */
   const [line, setLine] = useState<{ text: string; key: number } | null>(null);
@@ -109,7 +118,11 @@ export function LivelyCompanion() {
     engine.current = lively;
     // For testing by hand: localStorage cc-debug = 1 puts the engine on window.__lively.
     try {
-      if (localStorage.getItem("cc-debug")) (window as unknown as { __lively?: LivelyEngine }).__lively = lively;
+      if (localStorage.getItem("cc-debug")) {
+        const w = window as unknown as { __lively?: LivelyEngine; __tip?: (tip: Tip) => void };
+        w.__lively = lively;
+        w.__tip = (tip) => showTip("debug", tip);
+      }
     } catch {
       // No storage, no hook.
     }
@@ -272,7 +285,7 @@ export function LivelyCompanion() {
       <div
         ref={bubble}
         className="cc-bubble"
-        data-big={open ? "" : undefined}
+        data-big={shownTip ? "" : undefined}
         style={{ display: on ? "block" : "none" }}
         onPointerEnter={(e) => {
           if (e.pointerType === "mouse") hold("hover", true);
@@ -283,10 +296,16 @@ export function LivelyCompanion() {
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hold("focus", false);
         }}
       >
-        {open ? (
-          <div key={open.key} className="cc-bubble-card" role="dialog" aria-label={open.tip.stay ? `${who}'s tour` : `${who} noticed something`}>
-            <TipBody open={open} />
-            {!open.tip.stay && (
+        {shownTip ? (
+          <div
+            key={shownTip.key}
+            className="cc-bubble-card"
+            role={open ? "dialog" : undefined}
+            aria-hidden={open ? undefined : true}
+            aria-label={open ? (shownTip.tip.stay ? `${who}'s tour` : `${who} noticed something`) : undefined}
+          >
+            <TipBody open={shownTip} />
+            {!shownTip.tip.stay && (
               <>
                 <button type="button" className="cc-bubble-x" aria-label="Dismiss" onClick={() => closeTips()}>
                   ×
@@ -302,6 +321,11 @@ export function LivelyCompanion() {
             {line?.text ?? ""}
           </div>
         )}
+        {/* His eyes, when he has stretched into the box (Tour look): it's him, not a box with him beside it. */}
+        <i className="cc-box-face" aria-hidden>
+          <b />
+          <b />
+        </i>
       </div>
     </>,
     document.body,

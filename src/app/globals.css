@@ -5537,6 +5537,190 @@ html[data-motion="less"] .cc-board-task-bar::after {
 }
 
 /*
+ * He becomes the box (the Tour look, lively.ts stepBox): for a tip he flies
+ * to just above the bar and stretches into a deep glass box in his color,
+ * lined up with the bar's edges. The box starts clipped to exactly his chip
+ * and opens to its full size at the one shared stretch speed; his eyes stay
+ * at its left end, a little bigger, and the words come in once he has
+ * settled. Closing, the words fade in place, then he shrinks back.
+ * Text is white on his color darkened past 52%, which keeps 4.5:1 for any
+ * color someone picks.
+ */
+:root {
+  --stretch-ms: 500ms;
+  --stretch-ease: cubic-bezier(0.3, 1.15, 0.5, 1);
+}
+.cc-bubble[data-box] {
+  filter: drop-shadow(0 2px 0 color-mix(in srgb, var(--comp), #000 66%)) drop-shadow(0 14px 18px color-mix(in srgb, var(--comp) 40%, transparent));
+}
+.cc-bubble[data-box] .cc-bubble-card {
+  display: block;
+  width: var(--bw);
+  max-width: none;
+  min-height: var(--bh);
+  max-height: 50dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 13px 40px 18px calc(var(--chip) + 26px);
+  border: 0;
+  border-radius: 22px;
+  background:
+    radial-gradient(120% 50% at 20% 0%, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 60%),
+    linear-gradient(color-mix(in srgb, var(--comp), #000 52%), color-mix(in srgb, var(--comp), #000 60%));
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.5),
+    inset 0 0 0 1px rgb(255 255 255 / 0.16);
+  clip-path: var(--clip);
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition: clip-path var(--stretch-ms) var(--stretch-ease);
+}
+/* While it's still his size it looks just like him; his lighter glass fades as he grows into the deeper box, and back as he shrinks. */
+.cc-bubble[data-box] .cc-bubble-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(110% 60% at 28% 0%, rgb(255 255 255 / 0.62), rgb(255 255 255 / 0) 62%),
+    linear-gradient(color-mix(in srgb, var(--comp), #fff 24%), color-mix(in srgb, var(--comp), #000 10%));
+  opacity: 1;
+  /* Coming back, it waits for the words to fade first (0.18 s), then turns back into him as he shrinks. */
+  transition: opacity var(--stretch-ms) var(--stretch-ease) 0.18s;
+}
+.cc-bubble[data-box][data-on]:not([data-box-out]) .cc-bubble-card::before {
+  opacity: 0;
+  transition-delay: 0s;
+}
+.cc-bubble[data-box] .cc-bubble-card > :not(.cc-bubble-x, .cc-bubble-time) {
+  position: relative;
+}
+.cc-bubble[data-box]:not([data-on]) .cc-bubble-card > * {
+  opacity: 0;
+}
+/* The words come in once he has finished stretching (held at nothing until then). */
+.cc-bubble[data-box][data-on]:not([data-box-out]) .cc-bubble-card > * {
+  animation: cc-box-words 0.3s var(--ease-arrive) calc(var(--stretch-ms) + 20ms) backwards;
+}
+@keyframes cc-box-words {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+.cc-bubble[data-box][data-box-out] .cc-bubble-card {
+  pointer-events: none;
+}
+.cc-bubble[data-box][data-box-out] .cc-bubble-card > * {
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+.cc-bubble[data-box] :is(.cc-bubble-title, .cc-bubble-x) {
+  color: #fff;
+}
+.cc-bubble[data-box] :is(.cc-bubble-lead, .cc-bubble-text, .cc-bubble-pages, .cc-bubble-legend) {
+  color: rgb(255 255 255 / 0.86);
+}
+.cc-bubble[data-box] .cc-bubble-btn {
+  border-color: rgb(255 255 255 / 0.4);
+  background: transparent;
+  color: #fff;
+}
+.cc-bubble[data-box] .cc-bubble-btn:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+.cc-bubble[data-box] :is(.cc-bubble-btn[data-primary], .cc-bubble-legend .cc-bubble-btn[data-look="primary"]) {
+  border-color: #fff;
+  background: #fff;
+  color: color-mix(in srgb, var(--comp), #000 58%);
+}
+.cc-bubble[data-box] .cc-bubble-btn[data-link] {
+  color: rgb(255 255 255 / 0.86);
+}
+.cc-bubble[data-box] :is(.cc-bubble-btn, .cc-bubble-x):focus-visible {
+  outline-color: #fff;
+}
+.cc-bubble[data-box] .cc-bubble-x:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+.cc-bubble[data-box] .cc-bubble-time {
+  background: rgb(255 255 255 / 0.22);
+}
+.cc-bubble[data-box] .cc-bubble-time b {
+  background: #fff;
+}
+/* His eyes at the box's left end, where his chip was: they grow a little as he opens up. */
+.cc-box-face {
+  display: none;
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  width: var(--chip, 30px);
+  height: var(--chip, 30px);
+  pointer-events: none;
+}
+.cc-bubble[data-box] .cc-box-face {
+  display: block;
+}
+.cc-box-face > b {
+  position: absolute;
+  top: 34%;
+  width: 11.3%;
+  height: 15.2%;
+  border-radius: 50%;
+  background: var(--cc-eye, #191816);
+  transition:
+    width var(--stretch-ms) var(--stretch-ease),
+    height var(--stretch-ms) var(--stretch-ease),
+    top var(--stretch-ms) var(--stretch-ease),
+    left var(--stretch-ms) var(--stretch-ease);
+}
+.cc-box-face > b:first-child {
+  left: 30%;
+}
+.cc-box-face > b:last-child {
+  left: 58.7%;
+}
+.cc-bubble[data-box][data-box-out] .cc-box-face > b {
+  transition-delay: 0.18s;
+}
+.cc-bubble[data-box][data-on]:not([data-box-out]) .cc-box-face > b {
+  top: 30%;
+  width: 16%;
+  height: 22%;
+}
+.cc-bubble[data-box][data-on]:not([data-box-out]) .cc-box-face > b:first-child {
+  left: 24%;
+}
+.cc-bubble[data-box][data-on]:not([data-box-out]) .cc-box-face > b:last-child {
+  left: 60%;
+}
+/* Less motion: no stretch; the box fades in where it goes, and out again. */
+.cc-bubble[data-box][data-still] .cc-bubble-card {
+  clip-path: none;
+  opacity: 0;
+  transition: opacity var(--less-fade);
+}
+.cc-bubble[data-box][data-still][data-on]:not([data-box-out]) .cc-bubble-card {
+  opacity: 1;
+}
+.cc-bubble[data-box][data-still][data-on]:not([data-box-out]) .cc-bubble-card > * {
+  animation: none;
+}
+.cc-bubble[data-box][data-still] .cc-box-face {
+  opacity: 0;
+  transition: opacity var(--less-fade);
+}
+.cc-bubble[data-box][data-still][data-on]:not([data-box-out]) .cc-box-face {
+  opacity: 1;
+}
+.cc-bubble[data-box][data-still] .cc-box-face > b {
+  transition: none;
+}
+
+/*
  * The Tour look (Dec 10 preview, theme A, approved Dec 11): the app gets the
  * guided tour's depth. A soft light drifts behind the page, the bars are
  * fogged glass, cards lift off the ground on a soft shadow and tilt a touch
