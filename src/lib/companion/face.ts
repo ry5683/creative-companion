@@ -9,11 +9,12 @@
  * colors and dark mode apply without redrawing.
  */
 
-import { IDEA_K, PAIR_D, SQUARE, SQUARE_R, MOAT } from "../mark";
+import { IDEA_K, PAIR_D, SQUARE, SQUARE_R } from "../mark";
 import type { Feelings } from "./feelings";
 import type { ExpressionMood } from "./mood";
 import { companionHasLashes } from "../look";
 import { browsSvg, eyesSvg, lookFor } from "./eyes";
+import { glassChip, glassDefs, REST } from "./glass";
 
 /** What he's doing. Every state but rest, listen and think ends by itself. */
 export type CompanionState =
@@ -73,15 +74,9 @@ export function openingEyes(since: number): number {
   return 1;
 }
 
-/** The lit-square gradients, reading the personal colors from CSS. */
+/** The glass-chip gradients for both squares, reading the personal colors from CSS (glass.ts). */
 export function markDefs(id: string): string {
-  const lit = (key: string, v: string) =>
-    `<linearGradient id="${id}${key}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:color-mix(in srgb, var(${v}), #fff 16%)"/><stop offset="1" style="stop-color:color-mix(in srgb, var(${v}), #000 12%)"/></linearGradient>`;
-  return (
-    lit("Y", "--you") +
-    lit("C", "--comp") +
-    `<linearGradient id="${id}H" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".36"/><stop offset=".08" stop-color="#fff" stop-opacity=".2"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>`
-  );
+  return glassDefs(id);
 }
 
 export interface FaceInput {
@@ -128,7 +123,6 @@ export function faceFrame(input: FaceInput): FaceFrame {
   const { t, state: st, e, alive } = input;
   const S = SQUARE;
   const R = SQUARE_R;
-  const G = MOAT;
   const id = input.id;
   const yx = 50 - PAIR_D - S / 2;
   const yy = 50 + PAIR_D - S / 2;
@@ -270,15 +264,15 @@ export function faceFrame(input: FaceInput): FaceFrame {
       ? ` transform="translate(${f(mx)} ${f(my)}) rotate(${f(tiltDeg)}) scale(${rollScaleX.toFixed(3)} 1) translate(${f(-mx)} ${f(-my)})"`
       : "";
   const away = !!input.youAway;
+  // Two glass chips at the shared resting angle (glass.ts). He's always in front of your tab: where they
+  // overlap he simply covers it, with his edge and rim keeping them apart (no cut-out between them any more).
+  const rect = (r: string) => (fill: string, extra = "") => `<rect ${r} fill="${fill}"${extra}/>`;
   const squares =
-    (away ? "" : `<rect x="${yx}" y="${yy + 3}" width="${S}" height="${S}" rx="${R}" fill="#000" opacity=".16"/><rect ${YR} fill="url(#${id}Y)"/><rect ${YR} fill="url(#${id}H)"/>`) +
-    `<g${tiltTf}><rect x="${f(ax)}" y="${f(ay + 3)}" width="${f(w)}" height="${f(h)}" rx="${R}" fill="#000" opacity=".2"/><rect ${CR} fill="url(#${id}C)"/><rect ${CR} fill="url(#${id}H)"/></g>`;
+    (away ? "" : glassChip(id, "Y", rect(YR), { x: yx, y: yy, w: S, h: S }, REST, 0)) +
+    `<g${tiltTf}>${glassChip(id, "C", rect(CR), { x: ax, y: ay, w, h }, REST, 0)}</g>`;
 
-  let s: string;
+  let s = `<defs>${markDefs(id)}</defs>${squares}`;
   if (iw > 1 && ih > 1 && !away) {
-    s =
-      `<defs>${markDefs(id)}<mask id="${id}m" maskUnits="userSpaceOnUse" x="-30" y="-60" width="160" height="190"><rect x="-30" y="-60" width="160" height="190" fill="#fff"/>` +
-      `<rect x="${f(ix - G)}" y="${f(iy - G)}" width="${f(iw + 2 * G)}" height="${f(ih + 2 * G)}" rx="${R}" fill="#000"/></mask></defs><g mask="url(#${id}m)">${squares}</g>`;
     if (idea > 0.02) {
       const a = iw * idea * IDEA_K;
       const b = ih * idea * IDEA_K;
@@ -292,8 +286,6 @@ export function faceFrame(input: FaceInput): FaceFrame {
       const g = (1 - ring) * 10;
       s += `<rect x="${f(ix - g)}" y="${f(iy - g)}" width="${f(iw + 2 * g)}" height="${f(ih + 2 * g)}" rx="7" fill="none" stroke="var(--ink)" stroke-width="1.6" opacity="${f(ring)}"/>`;
     }
-  } else {
-    s = `<defs>${markDefs(id)}</defs>${squares}`;
   }
 
   // Eyes stay open while closing or opening plays, even though Quiet has no face.

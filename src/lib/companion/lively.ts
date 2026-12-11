@@ -53,6 +53,7 @@ import { placeGuide, type GuidePlace } from "./beside";
 import { TAP_S, noteTapContact, tapPoint, tapReach, tapSquash, tapVector } from "./tap";
 import { onPageScroll, pageScrollY } from "../pageScroll";
 import { reduceMotion } from "../access";
+import { flightTilt, frontSquash, glassChip, mixTilt, REST } from "./glass";
 
 export type Personality = "curious" | "easy" | "playful";
 /** His own reactions in Lively, besides the shared ones. */
@@ -1824,7 +1825,6 @@ export class LivelyEngine {
     const k = Sc / 52;
     const R = 12 * k;
     const Ry = (12 * Sy) / 52;
-    const G = (6 * Math.min(Sc, Sy)) / 52;
     const e = t - L.t0;
     let bx = 0;
     let by = 0;
@@ -2036,13 +2036,15 @@ export class LivelyEngine {
     // Banking and stretch along the way he flies.
     const spd = Math.hypot(L.cvx, L.cvy);
     const va = (Math.atan2(L.cvy, L.cvx) * 180) / Math.PI;
-    const stretch = cl(spd / 1100, 0, 0.2) * (1 - L.join);
+    const stretch = cl(spd / 1100, 0, 0.1) * (1 - L.join);
     const mx = cx + cw / 2;
     const my = cy + ch / 2;
-    const tilt =
-      spin +
-      (cl(L.cvx / 24, -18, 18) + (L.drag ? Math.sin(t * 9) * 5 : 0) + (spd < 60 && !L.drag ? (L.doze ? 0.8 : 2.5 * (1 + fe.playful)) * Math.sin(t * (L.doze ? 0.7 : 1.3) + L.ph) : 0)) *
-        (1 - L.join);
+    // In the flat: only a slight lean into the motion (the turn itself is 3D-ish, see glass below).
+    const tilt = spin + (cl(L.cvx * 0.015, -4, 4) + (L.drag ? Math.sin(t * 9) * 5 : 0)) * (1 - L.join);
+    // 3D-ish: he turns a little with his motion and sways when idle, around the one resting angle,
+    // and settles at that angle while he's with your tab. Playful, he sways a bit more; dozing, hardly.
+    const sway = (L.doze ? 0.3 : 1 + 0.4 * fe.playful) * (L.drag ? 0 : 1);
+    const turn = mixTilt(flightTilt(L.cvx, L.cvy, t + L.ph, sway, reduceMotion()), REST, L.join);
     const rot = `translate(${f(mx)} ${f(my)}) rotate(${f(tilt)}) scale(${rollScaleX.toFixed(3)} 1) rotate(${f(va)}) scale(${(1 + stretch).toFixed(3)} ${(1 - stretch * 0.55).toFixed(3)}) rotate(${f(-va)}) translate(${f(-mx)} ${f(-my)})`;
     const YR = `x="${f(YX)}" y="${f(YY)}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}"`;
     const CR = `x="${f(cx)}" y="${f(cy)}" width="${f(cw)}" height="${f(ch)}" rx="${f(R)}" transform="${rot}"`;
@@ -2066,7 +2068,8 @@ export class LivelyEngine {
     const glowDef = (gid: string) => `<filter id="${gid}" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="${f(Sy * 0.14)}"/></filter>`;
     const glowRect = (x: number, y: number, gid: string) =>
       `<rect x="${f(x)}" y="${f(y)}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}" fill="var(--you)" opacity="${o(0.6 * hear)}" filter="url(#${gid})"/>`;
-    const ysq = nest || away ? "" : (hearing ? glowRect(YX, YY, "lvG") : "") + `<rect ${YR} fill="url(#lvY)"/><rect ${YR} fill="url(#lvH)"/>`;
+    const yBox = { x: YX, y: YY, w: Sy, h: Sy };
+    const ysq = nest || away ? "" : (hearing ? glowRect(YX, YY, "lvG") : "") + glassChip("lv", "Y", (fill, extra = "") => `<rect ${YR} fill="${fill}"${extra}/>`, yBox, REST, 0.6);
     if (nest) {
       const nx = YX - nest[0];
       const ny = YY - nest[1];
@@ -2077,7 +2080,7 @@ export class LivelyEngine {
           `<g opacity="${o(hear)}">${wavesGlyph(nx + Sy / 2, ny + Sy / 2, Sy * 0.42, t, level)}</g>`
         : "";
       L.inNest(
-        `<defs>${markDefs("lvn")}${hearing ? glowDef("lvnG") : ""}</defs>${hearing ? glowRect(nx, ny, "lvnG") : ""}<rect ${NR} fill="url(#lvnY)"/><rect ${NR} fill="url(#lvnH)"/>${listen}`,
+        `<defs>${markDefs("lvn")}${hearing ? glowDef("lvnG") : ""}</defs>${hearing ? glowRect(nx, ny, "lvnG") : ""}${glassChip("lvn", "Y", (fill, extra = "") => `<rect ${NR} fill="${fill}"${extra}/>`, { x: nx, y: ny, w: Sy, h: Sy }, REST, 0)}${listen}`,
       );
     } else L.inNest("");
     // A geometric shape: his whole body morphs (the rounded square becomes a path).
@@ -2086,12 +2089,13 @@ export class LivelyEngine {
     const gm = geo && lib ? Math.min(1.08, lib.backOut(P.sm)) : 0;
     const body = (fill: string, extra = "") =>
       geo && lib ? `<path d="${lib.geoD(geo, gm, cx + cw / 2, cy + ch / 2, cw / 2, ch / 2)}" transform="${rot}" fill="${fill}"${extra}/>` : `<rect ${CR} fill="${fill}"${extra}/>`;
-    const csq = body("url(#lvC)") + body("url(#lvH)");
+    const cBox = { x: cx, y: cy, w: cw, h: ch };
+    const csq = glassChip("lv", "C", body, cBox, turn, 0.75);
+    const squash = frontSquash(cBox, turn);
     let s: string;
     if (over) {
-      s =
-        `<defs>${markDefs("lv")}${hearing ? glowDef("lvG") : ""}<mask id="lvm" maskUnits="userSpaceOnUse" x="0" y="0" width="${innerWidth}" height="${innerHeight}"><rect width="${innerWidth}" height="${innerHeight}" fill="#fff"/>` +
-        `<rect x="${f(ix - G)}" y="${f(iy - G)}" width="${f(iw + 2 * G)}" height="${f(ih + 2 * G)}" rx="${f(Math.min(R, Ry))}" fill="#000"/></mask></defs><g mask="url(#lvm)">${ysq}${csq}</g>`;
+      // He's always in front of your tab: no cut-out, his edge and rim keep the two apart.
+      s = `<defs>${markDefs("lv")}${hearing ? glowDef("lvG") : ""}</defs>${ysq}${csq}`;
       if (idea > 0.02) {
         const a = iw * idea * IDEA_K;
         const b = ih * idea * IDEA_K;
@@ -2140,7 +2144,7 @@ export class LivelyEngine {
       s = pre + s;
       const ovl =
         g > 0.03 ? body("#fff", ` opacity="${f(0.16 * Math.min(1, g))}"`) : g < -0.03 ? body("var(--ground)", ` opacity="${(0.5 * Math.min(1, -g)).toFixed(2)}"`) : "";
-      if (ovl) s += over ? `<g mask="url(#lvm)">${ovl}</g>` : ovl;
+      if (ovl) s += squash ? `<g transform="${squash}">${ovl}</g>` : ovl;
       if (sh?.front) s += `<g transform="${tf}">${sh.front}</g>`;
     }
 
@@ -2180,7 +2184,7 @@ export class LivelyEngine {
     });
     const closing = !!L.closeT;
     const ek = qp?.eyes ?? (closing ? "open" : look.eyes);
-    s += `<g transform="${rot}">${ek === "spiral" ? spiralEyes(ex, ey, esp, Sc, eyeColor, t) : eyesSvg(ek, ex, ey, esp, Sc, eyeColor, open, t, companionHasLashes())}`;
+    s += `<g transform="${squash ? squash + " " : ""}${rot}">${ek === "spiral" ? spiralEyes(ex, ey, esp, Sc, eyeColor, t) : eyesSvg(ek, ex, ey, esp, Sc, eyeColor, open, t, companionHasLashes())}`;
     if (!L.doze && !closing && !qp?.eyes) s += browsSvg(look, ex, ey, esp, Sc, eyeColor);
     s += "</g>";
     if (barrelArc > 0.05) {

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { eyeColorFor, markDefs } from "@/lib/companion/face";
+import { REST_X, THICK } from "@/lib/companion/glass";
 import { INTRO_END_AT, INTRO_SETTLED_AT, INTRO_TEXT_AT, introFrame } from "@/lib/companion/intro";
 import { announceWelcome, prefersReducedMotion, readProfileName, saveProfileName, shownMode } from "@/lib/companion/store";
 
@@ -167,16 +168,14 @@ function WelcomeScreen({ onDone, still }: { onDone: () => void; still: boolean }
       const fr = introFrame(e, leavingSince == null || still ? null : t - leavingSince);
       const size = { width: f(fr.size), height: f(fr.size), rx: f(fr.radius) };
       set(parts.all, { opacity: f(fr.opacity) });
-      set(parts.ys, { x: f(fr.you.x), y: f(fr.you.y + 3), ...size });
+      // Glass chips at the shared resting angle (glass.ts): the edge shows along the bottom.
+      const edge = fr.size * THICK * Math.sin((REST_X * Math.PI) / 180);
+      set(parts.ys, { x: f(fr.you.x), y: f(fr.you.y + edge), ...size });
       set(parts.y1, { x: f(fr.you.x), y: f(fr.you.y), ...size });
       set(parts.y2, { x: f(fr.you.x), y: f(fr.you.y), ...size });
-      set(parts.cs, { x: f(fr.companion.x), y: f(fr.companion.y + 3), ...size });
+      set(parts.cs, { x: f(fr.companion.x), y: f(fr.companion.y + edge), ...size });
       set(parts.c1, { x: f(fr.companion.x), y: f(fr.companion.y), ...size });
       set(parts.c2, { x: f(fr.companion.x), y: f(fr.companion.y), ...size });
-      if (fr.hole) {
-        parts.sq.setAttribute("mask", `url(#cc-hello-m)`);
-        set(parts.hole, { x: f(fr.hole.x), y: f(fr.hole.y), width: f(fr.hole.w), height: f(fr.hole.h) });
-      } else parts.sq.removeAttribute("mask");
       show(parts.idea, !!fr.idea);
       if (fr.idea) set(parts.idea, { x: f(fr.idea.x), y: f(fr.idea.y), width: f(fr.idea.w), height: f(fr.idea.h), rx: f(fr.idea.rx) });
       show(parts.ring, !!fr.ring);
@@ -248,16 +247,12 @@ function WelcomeScreen({ onDone, still }: { onDone: () => void; still: boolean }
       <div className="cc-hello-in">
         <svg ref={art} viewBox="0 0 100 100" aria-hidden className="cc-hello-art">
           <defs dangerouslySetInnerHTML={{ __html: markDefs("cc-hello") }} />
-          <mask id="cc-hello-m" maskUnits="userSpaceOnUse" x="-60" y="-60" width="220" height="220">
-            <rect x="-60" y="-60" width="220" height="220" fill="#fff" />
-            <rect data-k="hole" fill="#000" rx="12" />
-          </mask>
           <g data-k="all" opacity="0">
             <g data-k="sq">
-              <rect data-k="ys" fill="#000" opacity=".14" />
+              <rect data-k="ys" fill="url(#cc-helloEY)" />
               <rect data-k="y1" fill="url(#cc-helloY)" />
               <rect data-k="y2" fill="url(#cc-helloH)" />
-              <rect data-k="cs" fill="#000" opacity=".18" />
+              <rect data-k="cs" fill="url(#cc-helloEC)" />
               <rect data-k="c1" fill="url(#cc-helloC)" />
               <rect data-k="c2" fill="url(#cc-helloH)" />
             </g>

@@ -1,5 +1,6 @@
 import { reduceMotion } from "@/lib/access";
 import { COMPANION_AT, MOAT_RECT, SQUARE, SQUARE_R, YOU_AT, ideaRect } from "@/lib/mark";
+import { glassChip, glassDefs, REST } from "./glass";
 
 /**
  * The idea-born moment for a change he made: your square and his fly in
@@ -146,22 +147,21 @@ export function bornSoon(spot: string | Element | null | undefined): void {
 
 /**
  * The mark for the burst, in the same 100 x 100 box as everywhere else: your
- * square and his fly in (cc-born-you, cc-born-comp), and when they meet the
- * cut around the overlap opens and the idea pops in it with a ring.
+ * square and his fly in (cc-born-you, cc-born-comp), and when they
+ * meet, a ring and the idea pop where they overlap (he sits in front of your tab).
  */
 export function bornMark(): string {
   const id = `ccb${Math.random().toString(36).slice(2, 8)}`;
-  const sq = (at: { x: number; y: number }, fill: string) =>
-    `<rect x="${at.x}" y="${at.y}" width="${SQUARE}" height="${SQUARE}" rx="${SQUARE_R}" fill="${fill}"/>` +
-    `<rect x="${at.x}" y="${at.y}" width="${SQUARE}" height="${SQUARE}" rx="${SQUARE_R}" fill="url(#${id}H)"/>`;
+  // Glass chips at the shared resting angle (glass.ts); he's in front of your tab, no cut-out between them.
+  const sq = (at: { x: number; y: number }, who: "C" | "Y") =>
+    glassChip(id, who, (fill, extra = "") => `<rect x="${at.x}" y="${at.y}" width="${SQUARE}" height="${SQUARE}" rx="${SQUARE_R}" fill="${fill}"${extra}/>`, { x: at.x, y: at.y, w: SQUARE, h: SQUARE }, REST, 0);
   const cut = MOAT_RECT;
   const idea = ideaRect();
   return (
     `<svg viewBox="0 0 100 100" overflow="visible" aria-hidden="true"><defs>` +
-    `<linearGradient id="${id}H" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>` +
-    `<mask id="${id}m" maskUnits="userSpaceOnUse" x="-200" y="-200" width="500" height="500"><rect x="-200" y="-200" width="500" height="500" fill="#fff"/>` +
-    `<rect class="cc-born-cut" x="${cut.x}" y="${cut.y}" width="${cut.size}" height="${cut.size}" rx="${SQUARE_R}" fill="#000"/></mask></defs>` +
-    `<g mask="url(#${id}m)"><g class="cc-born-you">${sq(YOU_AT, "var(--you)")}</g><g class="cc-born-comp">${sq(COMPANION_AT, "var(--comp)")}</g></g>` +
+    glassDefs(id) +
+    `</defs>` +
+    `<g class="cc-born-you">${sq(YOU_AT, "Y")}</g><g class="cc-born-comp">${sq(COMPANION_AT, "C")}</g>` +
     `<rect class="cc-born-ring" x="${cut.x}" y="${cut.y}" width="${cut.size}" height="${cut.size}" rx="${SQUARE_R}" fill="none" stroke="var(--comp)" stroke-width="3"/>` +
     `<rect class="cc-born-idea" x="${idea.x}" y="${idea.y}" width="${idea.size}" height="${idea.size}" rx="${idea.rx}" fill="var(--ink)"/>` +
     `</svg>`
