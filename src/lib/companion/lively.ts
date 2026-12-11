@@ -2309,7 +2309,9 @@ export class LivelyEngine {
     const CR = `x="${f(cx)}" y="${f(cy)}" width="${f(cw)}" height="${f(ch)}" rx="${f(R)}" transform="${rot}"`;
     // Settled alone in its box, your tab is drawn in the box itself (see nestSvg).
     // Away listening somewhere else (visit.ts draws it there): not drawn here at all.
-    const away = youAway();
+    // Stretched into the bar (VoiceBar useYouStretch), your tab IS the bar: no small tab is drawn
+    // until it has shrunk home, so there's never a little tab and a big box at once.
+    const away = youAway() || !!document.querySelector(".cc-bar:is([data-you-box], [data-you-shrink]):not([data-you-still])");
     const nest = L.pinned && !L.merged && !over && L.nestAt && !away ? L.nestAt : null;
     // Listening (the bar's mic is on): your tab glows softly and shows sound waves inside.
     // Your tab is the microphone, so nothing is drawn on it otherwise.
@@ -2376,7 +2378,7 @@ export class LivelyEngine {
       }
     } else s = `<defs>${markDefs("lv")}${hearing ? glowDef("lvG") : ""}</defs>${ysq}${csq}`;
     // The waves on your tab when it's out here (joined with him, or on its way): on the part he doesn't cover.
-    if (hearing && !nest) {
+    if (hearing && !nest && !away) {
       const ycx = YX + Sy / 2;
       const ycy = YY + Sy / 2;
       let wx = ycx;
