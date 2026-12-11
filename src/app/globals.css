@@ -1668,6 +1668,20 @@ input::-webkit-date-and-time-value {
   height: calc(var(--m) * 0.8);
   translate: -50% -50%;
 }
+/* Lively: the glow follows your tab exactly as it's drawn, at any size (it shrinks with it when he docks on it). */
+.cc-voice-mark[data-you-at]::before {
+  left: var(--you-l);
+  top: var(--you-t);
+  width: var(--you-s);
+  height: var(--you-s);
+  translate: none;
+  border-radius: var(--you-r);
+}
+/* Stretched into the bar or a text box, your tab isn't a tab: no glow. */
+.cc-bar:is([data-you-box], [data-you-shrink]) .cc-voice-mark::before {
+  opacity: 0;
+  animation: none;
+}
 @keyframes cc-hint-breathe {
   50% {
     filter: opacity(0.45);
