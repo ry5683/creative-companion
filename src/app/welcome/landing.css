@@ -722,7 +722,7 @@ html.dark .cc-lp-light {
   color: var(--ink);
 }
 
-/* ---------- the dock: where your square waits and he comes home ---------- */
+/* ---------- the dock: where your tab waits and he comes home ---------- */
 
 .cc-lp-dock {
   position: fixed;

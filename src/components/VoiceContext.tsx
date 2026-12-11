@@ -295,7 +295,7 @@ function SharedVoiceBar({ store }: { store: Store }) {
       </div>
       </div>
     </section>
-    {/* The bar comes to whichever box you're typing in (your square perches on it). */}
+    {/* The bar comes to whichever box you're typing in (your tab perches on it). */}
     <FieldMic />
     {/* While he works, he turns into a board you can open (lib/companion/jobs.ts). */}
     <JobsBoard />

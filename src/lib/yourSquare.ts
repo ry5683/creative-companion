@@ -3,9 +3,9 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * What your square in the bar is showing right now.
+ * What your tab in the bar is showing right now.
  *
- * Your square is a quiet status light (Dec 9, Ryan): it never travels and
+ * Your tab is a quiet status light (Dec 9, Ryan): it never travels and
  * never makes you wait. It only shows things that are yours, right where it
  * sits in the bar (components/YourSquareStatus.tsx draws them):
  *
@@ -67,7 +67,7 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** What your square is showing, live. */
+/** What your tab is showing, live. */
 export function useYourSquare(): SquareState {
   return useSyncExternalStore(subscribe, () => state, () => START);
 }

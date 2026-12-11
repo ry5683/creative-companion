@@ -1,7 +1,7 @@
 /**
- * Your square's moments around a text box (see components/FieldMic.tsx).
+ * Your tab's moments around a text box (see components/FieldMic.tsx).
  *
- * - leaveBar: tap a box and your square pops out of the voice bar like a
+ * - leaveBar: tap a box and your tab pops out of the voice bar like a
  *   bubble (a few dots burst where it sat) and the bar's copy hides.
  * - splash: it pops in right where your finger landed, then its color washes
  *   out from there to the box's edges. The box's own border (the CSS for
@@ -9,14 +9,14 @@
  *   ever one border.
  * - drain: leaving, the border shrinks into the mic at the box's end and the
  *   mic pops.
- * - backToBar: your square pops back into the bar.
+ * - backToBar: your tab pops back into the bar.
  *
  * Everything here is drawn on short-lived layers that never take a tap and
  * are gone within a second. They sit in the page and are placed relative to
  * it (inside), never with screen-fixed coordinates: on iPhone those shift
  * while the keyboard pans the page, which once left the mic floating over
  * the tabs above its box. With Less motion nothing is drawn: the
- * border just takes your color, and your square simply leaves and returns.
+ * border just takes your color, and your tab simply leaves and returns.
  */
 
 import { AWAY_ATTR, visitOut } from "./visit";
@@ -106,7 +106,7 @@ function burst(at: Point): void {
   }
 }
 
-/** Where your square sits in the bar, if the bar is on screen. */
+/** Where your tab sits in the bar, if the bar is on screen. */
 function barSquare(): { el: Element; at: Point } | null {
   const el = document.querySelector(".cc-voice-mark .cc-voice-mark-size");
   if (!el) return null;
@@ -115,7 +115,7 @@ function barSquare(): { el: Element; at: Point } | null {
   return { el, at: { x: r.left + r.width / 2, y: r.top + r.height / 2 } };
 }
 
-/** Your square pops out of the bar. */
+/** Your tab pops out of the bar. */
 export function leaveBar(calm: boolean): void {
   if (document.documentElement.hasAttribute(AWAY_ATTR)) return;
   const home = barSquare();
@@ -123,9 +123,9 @@ export function leaveBar(calm: boolean): void {
   document.documentElement.setAttribute(AWAY_ATTR, "");
 }
 
-/** Your square pops back into the bar. */
+/** Your tab pops back into the bar. */
 export function backToBar(calm: boolean): void {
-  // Your square flew off to a "Say it" spot meanwhile: it comes home from there, not from the box.
+  // Your tab flew off to a "Say it" spot meanwhile: it comes home from there, not from the box.
   if (visitOut()) return;
   document.documentElement.removeAttribute(AWAY_ATTR);
   const home = barSquare();
@@ -140,7 +140,7 @@ export function backToBar(calm: boolean): void {
   );
 }
 
-/** Your square pops in at `at` (a point on screen) and washes into `box`. */
+/** Your tab pops in at `at` (a point on screen) and washes into `box`. */
 /** The easing curve `settle` as a function of time (0..1), for working out when the wash reaches a spot. */
 function settleAt(x: number): number {
   // cubic-bezier(0.25, 0.7, 0.3, 1): find the curve's t for this x, then its y.
@@ -156,7 +156,7 @@ function settleAt(x: number): number {
 }
 
 /**
- * Your square pops in at `at` (a point on screen) and washes into `box`.
+ * Your tab pops in at `at` (a point on screen) and washes into `box`.
  * Returns how long, in ms, until the wash reaches `until` (another point in
  * the box), so what sits there (the mic) can arrive with it, not before.
  */
@@ -255,5 +255,5 @@ export function drain(box: Element, micAt: (r: DOMRect) => DOMRect): void {
   }, DRAIN_MS - 60);
 }
 
-/** How long a drain takes before your square can pop back into the bar, in ms. */
+/** How long a drain takes before your tab can pop back into the bar, in ms. */
 export const DRAIN_TOTAL_MS = DRAIN_MS + MIC_POP_MS - 60;

@@ -34,7 +34,7 @@ describe("his longer feelings", () => {
     expect(say({ ...calm, proud: 0.5, grumpy: 0.4 })).toMatch(/proud.*grumpy/i);
   });
 
-  it("tints his color by how he feels, and leaves your square alone with Just him", () => {
+  it("tints his color by how he feels, and leaves your tab alone with Just him", () => {
     const pair = { you: "#f28c38", comp: "#17a398" };
     expect(feelingTint(pair, calm, "both")).toEqual(pair);
     const grumpy = feelingTint(pair, { ...calm, grumpy: 1 }, "him");

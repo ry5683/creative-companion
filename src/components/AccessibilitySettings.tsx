@@ -8,6 +8,7 @@ import { forThem, useLook } from "@/lib/look";
 import { useAccess } from "@/lib/useAccess";
 import { Group, hint, Row } from "./SettingsParts";
 import { TextSize } from "./TextSize";
+import { Named } from "./Named";
 import { Seg } from "./ui";
 
 /**
@@ -48,6 +49,7 @@ export function AccessibilitySection() {
   /** Sentences about the companion follow He, she or they (Settings > Companion). */
   const pronoun = useLook().pronoun;
   const say = (text: string) => forThem(text, pronoun);
+  const sayN = (text: string) => <Named text={say(text)} pronoun={pronoun} />;
   const set = <K extends keyof Access>(key: K) => (v: Access[K]) => saveAccess({ [key]: v } as Partial<Access>);
 
   return (
@@ -94,23 +96,23 @@ export function AccessibilitySection() {
           <Row label="Read aloud" top>
             <Seg label="Read aloud" value={access.readAloud ? "on" : "off"} onChange={(v) => saveAccess({ readAloud: v === "on" })} options={ON_OFF} />
             <p className={hint}>
-              {say("He says everything he tells you out loud: his bubbles, his tips, and the tour.")}{" "}
+              {sayN("He says everything he tells you out loud: his bubbles, his tips, and the tour.")}{" "}
               <a href="#companion-voice" className="font-medium text-[var(--ink)] underline underline-offset-2">
-                {say("Pick his voice")}
+                {sayN("Pick his voice")}
               </a>{" "}
               in Companion.
             </p>
           </Row>
           <Row label="Answer out loud" top>
             <Seg label="Answer out loud" value={talkBack ? "on" : "off"} onChange={(v) => setTalkBack(v === "on")} options={ON_OFF} />
-            <p className={hint}>{say("He says his replies when you talk to him.")}</p>
+            <p className={hint}>{sayN("He says his replies when you talk to him.")}</p>
           </Row>
           {/* Hidden for now, with Always on (lib/handsFree.ts). */}
           {HANDS_FREE_ENABLED && (
             <Row label="Hands-free" top>
               <Seg label="Hands-free" value={handsFree ? "on" : "off"} onChange={(v) => setHandsFree(v === "on")} options={ON_OFF} />
               <p className={hint}>
-                After you tap your square once, the mic opens again after each thing you say, so you can use the whole app by voice. Say “stop listening”, or just go quiet, to end.
+                {sayN("After you tap your tab once, the mic opens again after each thing you say, so you can use the whole app by voice. Say “stop listening”, or just go quiet, to end.")}
               </p>
             </Row>
           )}
@@ -156,7 +158,7 @@ export function AccessibilitySection() {
           <Row label="Bubbles" top>
             <Seg label={say("How long his bubbles stay")} value={access.bubbles} onChange={(bubbles) => saveAccess({ bubbles })} options={[["normal", "Usual"], ["longer", "Longer"], ["longest", "Longest"]]} />
             <p className={hint}>
-              {say(access.bubbles === "normal" ? "His tips stay up for 10 seconds." : access.bubbles === "longer" ? "His tips stay up for 20 seconds, and his short lines twice as long." : "His tips stay up for 30 seconds, and his short lines three times as long.")}{" "}
+              {sayN(access.bubbles === "normal" ? "His tips stay up for 10 seconds." : access.bubbles === "longer" ? "His tips stay up for 20 seconds, and his short lines twice as long." : "His tips stay up for 30 seconds, and his short lines three times as long.")}{" "}
               Hovering a tip always holds it.
             </p>
           </Row>

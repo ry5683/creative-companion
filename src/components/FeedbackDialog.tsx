@@ -115,7 +115,7 @@ export function FeedbackDialog({ open, onClose, look = false }: { open: boolean;
               Your feedback
             </label>
             {/*
-              One box, with your square in its corner (like New shoot's note):
+              One box, with your tab in its corner (like New shoot's note):
               tap it and talk, or type. It starts roomy and grows with what's
               written or said, up to about half the screen, then scrolls, so a
               long note stays readable. data-cc-plain: no second mic on it.
@@ -130,7 +130,7 @@ export function FeedbackDialog({ open, onClose, look = false }: { open: boolean;
                 onChange={(event) => setMessage(event.target.value)}
                 maxLength={MAX_FEEDBACK_CHARS}
                 rows={5}
-                placeholder="Tap your square and tell me, or type it."
+                placeholder="Tap your tab and tell me, or type it."
                 className={`${inputClass} min-h-36 max-h-[min(50dvh,28rem)] !overflow-y-auto !pl-14`}
               />
               <VoiceNote

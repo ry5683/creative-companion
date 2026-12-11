@@ -16,7 +16,7 @@ import { isPublicPage } from "@/lib/publicPages";
  * components/ShootsView.tsx) and You (Teach me, Settings, your plan, help).
  * On a computer Home and Shoots sit in the top bar as icons with names
  * (MainNav), and You is your photo's menu at the top right. On a phone
- * Home and Shoots sit in the bottom bar left of your square (TabsLeft,
+ * Home and Shoots sit in the bottom bar left of your tab (TabsLeft,
  * placed by the voice bar), with Type and You on its right (YouTab).
  */
 
@@ -33,7 +33,7 @@ const isYou = (path: string) => YOU_PAGES.some((p) => path === p || path.startsW
 
 /**
  * How many shoots have posts waiting. One request per page and change is
- * shared by everything that shows it (the Home count, your square's glow).
+ * shared by everything that shows it (the Home count, your tab's glow).
  */
 let asked: { key: string; count: Promise<number> } | null = null;
 function waitingNow(key: string): Promise<number> {

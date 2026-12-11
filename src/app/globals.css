@@ -200,6 +200,8 @@ html[data-focus="bold"] :focus-visible {
   /* Personal colors (defaults: the Cinema pair). Settings may override these on <html>. */
   --you: #f28c38;
   --on-you: #191816;
+  /* Your tab's color as words on the page, deepened to 4.6:1 (lib/look.ts paints it for other colors). */
+  --you-strong: #a96227;
   --comp: #17a398;
   /* The companion color, deepened until text on white passes 4.6:1. */
   --comp-strong: #12827a;
@@ -316,6 +318,7 @@ html[data-focus="bold"] :focus-visible {
   color-scheme: dark;
 
   --comp-strong: #2bb8ac;
+  --you-strong: #f28c38;
 
   --ground: #121210;
   --surface-color: #1b1a18;
@@ -1283,7 +1286,7 @@ html {
 /*
  * Phones: the page scrolls inside the app, not the browser window.
  * When the window itself scrolled, iPhone Safari shrank and grew its toolbar
- * as you went, and the bottom bar (and your square in it) slid up and down
+ * as you went, and the bottom bar (and your tab in it) slid up and down
  * with it; after the keyboard closed, iOS could also leave it a few pixels
  * off. Now <body> is the scroller: the window never scrolls, the toolbar
  * stays put, and the bar is pinned for good. position: relative keeps things
@@ -1316,7 +1319,7 @@ html {
 }
 /*
  * Typing into the page on a phone: the whole bar (and what floats over it)
- * fades aside for the keyboard, since your square is already on the box
+ * fades aside for the keyboard, since your tab is already on the box
  * (see useTypingOnPage and FieldMic). It fades back when the keyboard closes.
  * Opacity only: a transform here would trap the fixed layers inside the dock.
  */
@@ -1335,7 +1338,7 @@ html {
 /*
  * The companion's layers step aside with the bar. They're fixed to the
  * screen, and while iPhone's keyboard pans the page they'd hang loose
- * mid-page (Ryan, Dec 9: the pair floated between two cards). Your square
+ * mid-page (Ryan, Dec 9: the pair floated between two cards). Your tab
  * is on the box already (FieldMic); both come back when the keyboard closes.
  */
 .cc-lively-overlay,
@@ -1514,7 +1517,7 @@ input::-webkit-date-and-time-value {
 }
 
 /*
- * Your square in the voice bar, which is also the microphone: still when
+ * Your tab in the voice bar, which is also the microphone: still when
  * idle, breathing slowly while it listens (its edge moving with your voice),
  * and moving with his voice while he talks. --m is the mark's size.
  */
@@ -1555,7 +1558,7 @@ input::-webkit-date-and-time-value {
   z-index: 1;
 }
 /*
- * Listening (Calm and Quiet): only your square changes. A soft glow in your
+ * Listening (Calm and Quiet): only your tab changes. A soft glow in your
  * color around it, behind him, and sound waves inside it on the corner his
  * square doesn't cover (YOU_FREE_SPOT in lib/mark.ts: 26.5, 74.5 of 100).
  * No outline: docked, he's part of the mark. The waves keep playing with
@@ -1638,11 +1641,11 @@ input::-webkit-date-and-time-value {
   }
 }
 /*
- * Your first few visits (lib/companion/micHint.ts): your square breathes a
+ * Your first few visits (lib/companion/micHint.ts): your tab breathes a
  * soft glow in your color, so it reads as the button to talk without a mic
  * drawn on it. After that it rests still.
  */
-.cc-voice-mark[data-hint]::before {
+.cc-voice-mark::before {
   content: "";
   position: absolute;
   left: 50%;
@@ -1655,22 +1658,28 @@ input::-webkit-date-and-time-value {
   box-shadow:
     0 0 0 2px color-mix(in srgb, var(--you) 60%, transparent),
     0 0 calc(var(--m) * 0.32) calc(var(--m) * 0.06) color-mix(in srgb, var(--you) 45%, transparent);
+  /* The glow fades in and out instead of popping when the hint comes and goes. */
+  opacity: 0;
+  transition: opacity 300ms var(--ease-arrive);
+}
+.cc-voice-mark[data-hint]::before {
+  opacity: 1;
   animation: cc-hint-breathe 2.6s ease-in-out infinite;
 }
-.cc-voice-mark[data-hint]:has([data-companion-nest])::before {
+.cc-voice-mark:has([data-companion-nest])::before {
   width: calc(var(--m) * 0.8);
   height: calc(var(--m) * 0.8);
   translate: -50% -50%;
 }
 @keyframes cc-hint-breathe {
   50% {
-    opacity: 0.45;
+    filter: opacity(0.45);
     scale: 1.07;
   }
 }
 
 /*
- * Your square away from the bar, listening where you can speak instead of
+ * Your tab away from the bar, listening where you can speak instead of
  * type (lib/companion/visit.ts moves it with a transform every frame). While
  * it's away the bar's copy is hidden and can't be tapped, so there's only
  * ever one microphone.
@@ -1701,13 +1710,13 @@ input::-webkit-date-and-time-value {
 html[data-you-away] .cc-voice-mark {
   pointer-events: none;
 }
-/* Lively: the nest is just your square, so it hides while your square is away. Calm and Quiet: he stays (drawn alone). */
+/* Lively: the nest is just your tab, so it hides while your tab is away. Calm and Quiet: he stays (drawn alone). */
 html[data-you-away] .cc-voice-mark [data-companion-nest] {
   visibility: hidden;
 }
 
 /*
- * The box you're typing in takes your square's color (components/FieldMic.tsx,
+ * The box you're typing in takes your tab's color (components/FieldMic.tsx,
  * lib/companion/boxSplash.ts). Its own border changes color: no outline, so
  * there's only ever one edge. --cc-ring brightens it a little per key typed,
  * --cc-voice swells it with your voice while it listens. !important on
@@ -1816,10 +1825,10 @@ textarea[data-cc-box]:not([data-cc-box="leaving"]) {
   outline-offset: 2px;
 }
 /*
- * Your square as a status light (components/YourSquareStatus.tsx): a soft
+ * Your tab as a status light (components/YourSquareStatus.tsx): a soft
  * glow in your color while something new waits for you, a fill from the
  * bottom while photos go in, a check when they're in or a change is saved,
- * and dimmed while offline. All drawn over the mark; your square never moves.
+ * and dimmed while offline. All drawn over the mark; your tab never moves.
  */
 .cc-you-status {
   position: absolute;
@@ -1901,9 +1910,9 @@ html[data-page-typing] .cc-float-save {
 }
 
 /*
- * "Say it" (VoiceNote): the pad is where your square lands to listen. Idle
- * it's an empty dashed nest the shape of your square (no mic drawn: your
- * square is the mic). While your square is on it the pad fades back; where
+ * "Say it" (VoiceNote): the pad is where your tab lands to listen. Idle
+ * it's an empty dashed nest the shape of your tab (no mic drawn: your
+ * square is the mic). While your tab is on it the pad fades back; where
  * nothing flies (Less motion, no voice bar) the pad itself turns into your
  * square with the sound waves, so listening always shows.
  */
@@ -1955,7 +1964,7 @@ html:not([data-you-away]) .cc-say-pad[data-state="listening"] .cc-say-pad-waves 
   display: flex;
 }
 
-/* Your square in the corner of a text box (VoiceNote compact, New shoot): tap it and say it. */
+/* Your tab in the corner of a text box (VoiceNote compact, New shoot): tap it and say it. */
 .cc-say-mini {
   position: absolute;
   left: 12px;
@@ -2189,7 +2198,7 @@ html:not([data-you-away]) .cc-say-pad[data-state="listening"] .cc-say-pad-waves 
   pointer-events: none;
   filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.12));
 }
-/* Your square, settled in its box, is drawn inside the box so the two never part (lively.ts nestSvg). */
+/* Your tab, settled in its box, is drawn inside the box so the two never part (lively.ts nestSvg). */
 [data-companion-nest] {
   position: relative;
 }
@@ -2693,7 +2702,7 @@ html[data-touring="semi"] .cc-spot {
 }
 
 /*
- * Idea-born, for a change he made (born.ts): your square and his fly in over
+ * Idea-born, for a change he made (born.ts): your tab and his fly in over
  * what changed, meet, the idea pops with a ring, and the text develops in.
  */
 .cc-born {
@@ -3380,11 +3389,11 @@ html[data-touring="semi"] .cc-spot {
   color: var(--ink);
 }
 /*
- * The phone's tabs live in the voice bar, two either side of your square.
+ * The phone's tabs live in the voice bar, two either side of your tab.
  * Computers have them in the top bar. Each side is one cell holding its tabs
  * and, in the same spot, what replaces them while you talk ("Listening…",
  * "Tap to stop"): the two cross-fade, the old out first, so the bar keeps
- * its height and your square never moves.
+ * its height and your tab never moves.
  */
 .cc-bar-half {
   flex: 2 1 0;
@@ -3501,7 +3510,7 @@ html[data-touring="semi"] .cc-spot {
 }
 /* Type: a button that looks like the link tabs. With Home and Approved on
    the left and Type and Calendar on the right, every tab is one equal slot,
-   two either side, so your square stays in the middle. */
+   two either side, so your tab stays in the middle. */
 .cc-tab-btn {
   border: 0;
   background: transparent;
@@ -3552,7 +3561,7 @@ html[data-touring="semi"] .cc-spot {
 }
 /*
  * While you talk on a phone, the tabs make way: "Listening…" on the left,
- * "Tap to stop" on the right, each as wide as two tabs, so your square stays
+ * "Tap to stop" on the right, each as wide as two tabs, so your tab stays
  * in the middle and its moving edge never reaches the words.
  */
 .cc-talk-side {
@@ -5721,6 +5730,42 @@ html[data-motion="less"] .cc-board-task-bar::after {
 }
 
 /*
+ * Names in text (components/Named.tsx): him and your tab, each with a tiny
+ * icon of their shape and the word in their own color, readable at 4.6:1.
+ */
+.cc-name {
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--comp-strong);
+}
+.cc-name[data-who="you"] {
+  color: var(--you-strong);
+}
+/* Inside his tip box the words are white on his own color: names keep the box's text color. */
+.cc-bubble[data-box] .cc-name {
+  color: inherit;
+}
+.cc-name-icon {
+  display: inline-block;
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 0.22em;
+  vertical-align: -0.12em;
+}
+.cc-name-front {
+  fill: var(--comp);
+}
+.cc-name-edge {
+  fill: color-mix(in srgb, var(--comp), #000 35%);
+}
+.cc-name[data-who="you"] .cc-name-front {
+  fill: var(--you);
+}
+.cc-name[data-who="you"] .cc-name-edge {
+  fill: color-mix(in srgb, var(--you), #000 35%);
+}
+
+/*
  * Your tab becomes the bar (the Tour look, VoiceBar useYouStretch): on a
  * phone, Type or a tap on your tab stretches your tab into the whole bar,
  * orange glass with dark words, at the one shared stretch speed. The layer
@@ -5737,9 +5782,15 @@ html[data-motion="less"] .cc-board-task-bar::after {
   visibility: hidden;
   filter: drop-shadow(0 2px 0 color-mix(in srgb, var(--you), #000 30%)) drop-shadow(0 10px 16px color-mix(in srgb, var(--you) 38%, transparent));
 }
+.cc-you-box {
+  transition:
+    opacity 150ms ease,
+    visibility 0s linear 150ms;
+}
 .cc-you-box[data-show] {
   opacity: 1;
   visibility: visible;
+  transition: none;
 }
 .cc-you-box > i {
   position: absolute;
@@ -5766,11 +5817,6 @@ html[data-motion="less"] .cc-board-task-bar::after {
   color: color-mix(in srgb, var(--on-you, #191816) 66%, transparent);
 }
 /* Less motion: the orange simply fades in and out, and the words come straight in. */
-.cc-bar[data-you-still] .cc-you-box {
-  transition:
-    opacity 150ms ease,
-    visibility 0s linear 150ms;
-}
 .cc-bar[data-you-still] .cc-you-box[data-show] {
   transition: opacity 150ms ease;
 }
@@ -6008,7 +6054,7 @@ html[data-motion="less"] .cc-confirm::backdrop {
 html[data-motion="less"] .cc-tap-ripple {
   animation: cc-less-out 600ms ease-out both !important;
 }
-/* Your square listening: the sound waves keep playing, they're how it shows it's listening. */
+/* Your tab listening: the sound waves keep playing, they're how it shows it's listening. */
 html[data-motion="less"] :is(.cc-you-waves, .cc-say-pad-waves) i {
   animation-duration: 900ms !important;
   animation-iteration-count: infinite !important;
@@ -6041,7 +6087,7 @@ html .cc-confirm::backdrop {
 html .cc-tap-ripple {
   animation: cc-less-out 600ms ease-out both !important;
 }
-/* Your square listening: the sound waves keep playing, they're how it shows it's listening. */
+/* Your tab listening: the sound waves keep playing, they're how it shows it's listening. */
 html :is(.cc-you-waves, .cc-say-pad-waves) i {
   animation-duration: 900ms !important;
   animation-iteration-count: infinite !important;

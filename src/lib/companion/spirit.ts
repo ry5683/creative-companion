@@ -7,7 +7,7 @@ import { reduceMotion } from "@/lib/access";
 /**
  * His favorite color of the moment (Free spirit). Every few minutes he
  * picks a new color for himself, and with "Both of you" a matching one for
- * your square too. The app's accents (buttons, chips, focus rings, glows,
+ * your tab too. The app's accents (buttons, chips, focus rings, glows,
  * the bar mark) follow whatever he picks, then he drifts back to your own
  * colors for a while before the next whim. His longer feelings
  * (feelings.ts) tint whatever he's wearing: redder when he's grumpy, grayer
@@ -28,7 +28,7 @@ import { reduceMotion } from "@/lib/access";
  * element is all it takes to go back.
  */
 
-/** Pairs that sit well together: [your square, his body]. Every one is picked for contrast between the two. */
+/** Pairs that sit well together: [your tab, his body]. Every one is picked for contrast between the two. */
 export const SPIRIT_PAIRS: readonly (readonly [string, string])[] = [
   ["#f2a03d", "#c44569"], // sunset
   ["#f5c04a", "#2f7de1"], // ocean
@@ -76,7 +76,7 @@ const hueGap = (a: string, b: string) => {
 /**
  * His next color. Every fourth change he comes home to your colors;
  * otherwise he takes one he hasn't worn lately (sometimes one from the shoot
- * on screen). With "Just him" your square keeps your color, so he skips
+ * on screen). With "Just him" your tab keeps your color, so he skips
  * colors too close to it to tell the two of you apart.
  */
 export function nextPick(opts: { fs: Exclude<FreeSpirit, "off">; mine: { you: string; comp: string }; worn: string[]; count: number; shoot?: string | null; roll?: number }): SpiritPick {
@@ -107,6 +107,7 @@ export function spiritVars(you: string, comp: string, ground: string, dark: bool
   return {
     "--you": you,
     "--on-you": onColor(you),
+    "--you-strong": strongOn(you, ground, dark ? "#ffffff" : "#000000"),
     "--comp": comp,
     "--comp-strong": strong,
     "--on-peri": onColor(strong),
@@ -175,7 +176,7 @@ const FEELING_HUES: Partial<Record<Feeling, string>> = { grumpy: "#c4552b", hurt
 /**
  * A pair tinted by his feelings. His strongest feeling, once it reaches 0.3,
  * takes over most of his color (60% at first, all of it at full strength),
- * so you can read it at a glance. With "Both of you" your square leans the
+ * so you can read it at a glance. With "Both of you" your tab leans the
  * same way at half strength.
  */
 export function feelingTint(pair: { you: string; comp: string }, fe: Feelings, fs: Exclude<FreeSpirit, "off">): { you: string; comp: string } {
@@ -344,7 +345,7 @@ export function setSpirit(fs: FreeSpirit): void {
     W.count = 0;
     schedule(4);
   } else if (fs === "him" && W.pick) {
-    // "Both of you" to "Just him": your square goes home now, he keeps his color.
+    // "Both of you" to "Just him": your tab goes home now, he keeps his color.
     W.pick = { you: mine().you, comp: W.pick.comp };
     show();
   } else if (fs === "him") show(); else if (fs === "both") schedule(4);

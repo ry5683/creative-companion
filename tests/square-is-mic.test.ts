@@ -6,8 +6,8 @@ import { wavesGlyph } from "../src/lib/mark";
 const src = (f: string) => readFileSync(join(__dirname, "../src", f), "utf8");
 const css = src("app/globals.css");
 
-describe("your square is the mic", () => {
-  it("draws no mic on your square anywhere", () => {
+describe("your tab is the mic", () => {
+  it("draws no mic on your tab anywhere", () => {
     for (const f of ["components/companion/BarCompanion.tsx", "lib/companion/lively.ts", "lib/companion/visit.ts", "lib/mark.ts"]) {
       expect(src(f)).not.toMatch(/micGlyph/);
     }
@@ -15,7 +15,7 @@ describe("your square is the mic", () => {
     expect(src("components/VoiceNote.tsx")).not.toMatch(/cc-say-pad-mic|cc-rec-dot/);
   });
 
-  it("listening changes only your square: no rings, no lines around the bar, no breathing mark", () => {
+  it("listening changes only your tab: no rings, no lines around the bar, no breathing mark", () => {
     expect(src("components/VoiceBar.tsx")).not.toMatch(/cc-listen-edge|cc-voice-ring/);
     expect(css).not.toMatch(/cc-listen-lap|cc-mark-breathe|cc-mark-speak|cc-you-glow/);
     expect(css).toMatch(/\.cc-you-waves \{/);

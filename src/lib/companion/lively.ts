@@ -8,9 +8,9 @@
  * - He flies on curved paths with banking, stretch, hover drift and the odd
  *   loop, and picks his own resting spots, never on photos, text, buttons or
  *   the bars. On phones he can peek in from the screen edges.
- * - Your square waits in the bar's nest: it fills the box while he's away,
+ * - Your tab waits in the bar's nest: it fills the box while he's away,
  *   breathing and leaning toward him, and shrinks as he comes to dock.
- * - He circles your square, docks with it for a while, or joins it on the
+ * - He circles your tab, docks with it for a while, or joins it on the
  *   nearest diagonal to react together; alone he reacts where he is (flip,
  *   perk, ponder, loop, droop, flag).
  * - When everything's approved, the pair rushes to center stage, grows big
@@ -214,7 +214,7 @@ export class LivelyEngine {
   cvy = 0;
   cs = 1;
   csv = 0;
-  // Your square.
+  // Your tab.
   yx = 0;
   yy = 0;
   yvx = 0;
@@ -240,13 +240,13 @@ export class LivelyEngine {
   mood = 1;
   moodNext = 0;
   stageSc: number | null = null;
-  /** Your square is settled in its box and follows it exactly (pinHome). */
+  /** Your tab is settled in its box and follows it exactly (pinHome). */
   pinned = false;
   private pinAt: [number, number] | null = null;
   /** The box's top-left corner on screen, as home() last measured it. */
   private nestAt: [number, number] | null = null;
   /**
-   * Pinned and alone, your square is drawn inside its box (this SVG lives in
+   * Pinned and alone, your tab is drawn inside its box (this SVG lives in
    * the nest) instead of on the overlay, so the browser moves the two as one.
    * On the overlay it trailed the box by a frame whenever the bar moved on its
    * own: a phone's toolbar sliding in or out at the end of a scroll, or the
@@ -428,7 +428,7 @@ export class LivelyEngine {
 
   /**
    * An action happened. Alone he reacts where he is; when he's already
-   * joined with your square they react together. "stage" sends the pair to
+   * joined with your tab they react together. "stage" sends the pair to
    * center stage (everything approved).
    */
   react(state: LivelyState, kind: "meet" | "home" | "stage" = "meet", hold = 1.2) {
@@ -457,7 +457,7 @@ export class LivelyEngine {
   /**
    * A tip about the spot `sel`: he flies beside it (a flag if it's news),
    * and the bubble opens once he has landed, so it never moves while you
-   * read it. Joined with your square or being dragged, it opens at once.
+   * read it. Joined with your tab or being dragged, it opens at once.
    */
   point(sel: string | undefined, flag: boolean, ms = 10000) {
     this.showBubble("tip", ms, false);
@@ -508,7 +508,7 @@ export class LivelyEngine {
   /**
    * The tour presses something: he reaches over from where he hovers,
    * presses into it and comes back (tap.ts has the timing). Joined with
-   * your square or being dragged, he can't reach, and the tour's ripple
+   * your tab or being dragged, he can't reach, and the tour's ripple
    * shows the press alone.
    */
   tap(sel: string) {
@@ -773,7 +773,7 @@ export class LivelyEngine {
    * A tip about a spot: exactly where he hovers (right beside the spot) and
    * where his bubble goes (right beside him, never over him or the spot,
    * fully on screen). See beside.ts. Null when there's no spot on screen,
-   * or he's busy with your square or being dragged.
+   * or he's busy with your tab or being dragged.
    */
   private plan(): GuidePlace | null {
     if (this.bub?.kind !== "tip" || this.drag || this.merge) return null;
@@ -1157,12 +1157,12 @@ export class LivelyEngine {
     return !!(a && a.closest && a.closest("[data-voice-dock]"));
   }
 
-  /** Busy moments keep him with your square. */
+  /** Busy moments keep him with your tab. */
   private sticky() {
     return !!this.retire || this.merge?.kind === "stage" || this.host.thinking() || this.barFocused();
   }
 
-  /** Where your square sits in the nest; and, when he docks, the pair's spot. */
+  /** Where your tab sits in the nest; and, when he docks, the pair's spot. */
   private home() {
     const n = document.querySelector("[data-companion-nest]");
     const S = this.S;
@@ -1189,7 +1189,7 @@ export class LivelyEngine {
   }
 
   /**
-   * Your square, once it has settled in its box, is pinned there: it follows
+   * Your tab, once it has settled in its box, is pinned there: it follows
    * the box exactly (scrolling, a phone's toolbar sliding away), with no
    * spring lag or wobble. It only moves again for an animation: when it's
    * sent somewhere else (meeting him, the All done stage), when docking
@@ -1213,7 +1213,7 @@ export class LivelyEngine {
   }
 
   /**
-   * He never sinks deeper into your square than he sits when they're joined.
+   * He never sinks deeper into your tab than he sits when they're joined.
    * Where they overlap, both are cut away, so the further in he went the
    * more of him vanished into the cut-out, until he was all hole (flying
    * home into the box, dozing beside it). Pushed back to the joined
@@ -1584,7 +1584,7 @@ export class LivelyEngine {
     const H = this.home();
 
     if (this.cx == null && this.enter) {
-      // Out of the bar: he starts docked with your square and hops.
+      // Out of the bar: he starts docked with your tab and hops.
       this.enter = false;
       this.th = this.thT = -Math.PI / 4;
       this.cs = this.ys = H.hs;
@@ -1734,7 +1734,7 @@ export class LivelyEngine {
         cg = [this.yx + ox, this.yy + oy];
         ck = [10, 6.3, 700];
       } else if (!this.merged) {
-        // Your square comes to him.
+        // Your tab comes to him.
         yg = [cl(cx - ox, 4, innerWidth - S - 4), cl(this.cy - oy, 70, innerHeight - S - 4)];
         cg = [this.gx, this.gy];
         if (yg[0] !== cx - ox || yg[1] !== this.cy - oy) {
@@ -1746,7 +1746,7 @@ export class LivelyEngine {
         yk = [8, 5.6, 300];
       }
     } else if (this.orbit && t < this.orbit.until) {
-      // Circling your square, as he pleases.
+      // Circling your tab, as he pleases.
       this.th += this.orbit.dir * (0.5 + 0.35 * Math.sin(t * 0.6)) * dt;
       const [ox, oy] = this.offset(this.th, 1.15 + 0.3 * Math.sin(t * 0.8));
       cg = [this.yx + ox, this.yy - Math.abs(oy)];
@@ -1782,14 +1782,14 @@ export class LivelyEngine {
         this.go(this.merge.state);
       }
       if (this.merged) {
-        // Docked in the box, he sits exactly on your square, so the pair stays still while you scroll.
+        // Docked in the box, he sits exactly on your tab, so the pair stays still while you scroll.
         const a = this.pinned && this.merge.kind === "home" ? 1 : Math.min(1, dt * 14);
         cx = this.cx = cx + (this.yx + ox - cx) * a;
         this.cy += (this.yy + oy - this.cy) * a;
         this.cvx += (this.yvx - this.cvx) * a;
         this.cvy += (this.yvy - this.cvy) * a;
       }
-      // Your square left to listen somewhere else: a docked pair lets go, so he isn't left sitting in an empty box.
+      // Your tab left to listen somewhere else: a docked pair lets go, so he isn't left sitting in an empty box.
       if (this.merge.kind === "home" && !this.retire && youAway()) this.merge.until = Math.min(this.merge.until, now());
       if (this.merged && this.merge.kind === "stage" && now() > this.merge.until) {
         // The finale is over: the pair flies back down into the bar together,
@@ -1851,7 +1851,7 @@ export class LivelyEngine {
       if (t > this.next && !this.doze && !this.taskPt() && !this.holdStill() && !hoveringHim) {
         const [home, orbit, wait] = WHIMS[this.host.personality()];
         const r = Math.random();
-        // Your square is away listening (visit.ts): no docking with an empty box.
+        // Your tab is away listening (visit.ts): no docking with an empty box.
         if (r < home && !youAway()) {
           this.path = null;
           this.merge = { kind: "home", state: "rest", until: now() + 6 + Math.random() * 7, hold: 5 + Math.random() * 6 };
@@ -1944,7 +1944,7 @@ export class LivelyEngine {
       this.mood = pick > 1 && this.hitsC(cx, this.cy, pick, this.shields(), 4) ? 1 : pick;
     }
     let cT = this.mood;
-    // He's right by your square's box (passing, dozing near it): it shrinks to make room for him.
+    // He's right by your tab's box (passing, dozing near it): it shrinks to make room for him.
     const near = H.alone && Math.hypot(cx + S / 2 - H.nx, this.cy + S / 2 - H.ny) < S * 1.25;
     let yT = H.alone && !near
       ? H.fill * (1 + 0.035 * Math.sin(t * 1.1) + (t - this.leftAt < 0.5 ? 0.12 * Math.sin((Math.PI * (t - this.leftAt)) / 0.5) : 0))
@@ -2025,7 +2025,7 @@ export class LivelyEngine {
     hit.style.transform = `translate(${f(cl(cx + S / 2 - HS / 2, 2, innerWidth - HS - 2))}px,${f(cl(this.cy + S / 2 - HS / 2, 2, innerHeight - HS - 2))}px)`;
     const edge = cx < 0 || cx > innerWidth - S;
     hit.toggleAttribute("data-edge", edge);
-    // Docked with your square, a tap goes to your square: it's the microphone.
+    // Docked with your tab, a tap goes to your tab: it's the microphone.
     hit.style.pointerEvents = this.merged && this.merge?.kind === "home" ? "none" : "";
     // Peeking from an edge with news: he comes out.
     if (edge && (this.host.pending() > 0 || this.bub?.kind === "tip") && !this.path && !this.drag && !this.merged && now() - this.edgeOut > 1.2) {
@@ -2079,7 +2079,7 @@ export class LivelyEngine {
       if (L.st === "listen") {
         bx += (-ox / q) * 2.2 * k;
         by += (-oy / q) * 2.2 * k;
-        // Steady: the waves in your square show the listening.
+        // Steady: the waves in your tab show the listening.
         idea = 0.6;
       } else if (L.st === "think") {
         idea = 0.42;
@@ -2277,12 +2277,12 @@ export class LivelyEngine {
     const rot = `translate(${f(mx)} ${f(my)}) rotate(${f(tilt)}) scale(${rollScaleX.toFixed(3)} 1) rotate(${f(va)}) scale(${(1 + stretch).toFixed(3)} ${(1 - stretch * 0.55).toFixed(3)}) rotate(${f(-va)}) translate(${f(-mx)} ${f(-my)})`;
     const YR = `x="${f(YX)}" y="${f(YY)}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}"`;
     const CR = `x="${f(cx)}" y="${f(cy)}" width="${f(cw)}" height="${f(ch)}" rx="${f(R)}" transform="${rot}"`;
-    // Settled alone in its box, your square is drawn in the box itself (see nestSvg).
+    // Settled alone in its box, your tab is drawn in the box itself (see nestSvg).
     // Away listening somewhere else (visit.ts draws it there): not drawn here at all.
     const away = youAway();
     const nest = L.pinned && !L.merged && !over && L.nestAt && !away ? L.nestAt : null;
-    // Listening (the bar's mic is on): your square glows softly and shows sound waves inside.
-    // Your square is the microphone, so nothing is drawn on it otherwise.
+    // Listening (the bar's mic is on): your tab glows softly and shows sound waves inside.
+    // Your tab is the microphone, so nothing is drawn on it otherwise.
     // It fades in and out over a quarter second (the glow, the ring, the waves) rather than switching in a frame.
     const hearNow = !away && document.documentElement.hasAttribute("data-cc-listening");
     const hearClock = performance.now();
@@ -2345,7 +2345,7 @@ export class LivelyEngine {
         s += `<rect x="${f(ix - g)}" y="${f(iy - g)}" width="${f(iw + 2 * g)}" height="${f(ih + 2 * g)}" rx="${f(7 * k)}" fill="none" stroke="var(--ink)" stroke-width="1.4" opacity="${f(ring)}"/>`;
       }
     } else s = `<defs>${markDefs("lv")}${hearing ? glowDef("lvG") : ""}</defs>${ysq}${csq}`;
-    // The waves on your square when it's out here (joined with him, or on its way): on the part he doesn't cover.
+    // The waves on your tab when it's out here (joined with him, or on its way): on the part he doesn't cover.
     if (hearing && !nest) {
       const ycx = YX + Sy / 2;
       const ycy = YY + Sy / 2;
@@ -2383,7 +2383,7 @@ export class LivelyEngine {
       if (sh?.front) s += `<g transform="${tf}">${sh.front}</g>`;
     }
 
-    // His eyes sit on the side away from your square, and never look into the cut-out.
+    // His eyes sit on the side away from your tab, and never look into the cut-out.
     const near = Math.hypot(cx0 - L.yx, L.cy - L.yy) < S * 1.9 * Math.max(L.cs, L.ys);
     const sx = near ? (cx0 >= L.yx ? 1 : -1) : 1;
     const syy = near ? (L.cy <= L.yy ? -1 : 1) : -1;
@@ -2538,7 +2538,7 @@ export class LivelyEngine {
     }
   }
 
-  /** Draws your square inside its box, or (with "") clears it from there. */
+  /** Draws your tab inside its box, or (with "") clears it from there. */
   private inNest(svg: string) {
     let el = this.nestSvg;
     if (!svg) {

@@ -4,7 +4,7 @@ import { ALWAYS_ON_ENABLED } from "@/lib/wakeWord";
 /**
  * Hands-free: after each thing you say, the mic opens again by itself, so
  * the whole app can be used by voice without touching it again. It stops
- * when you say "stop listening", tap your square, or say nothing for a few
+ * when you say "stop listening", tap your tab, or say nothing for a few
  * seconds. Off unless turned on (Settings), remembered in this browser.
  * The first tap is still needed: browsers only open the mic after a tap.
  *

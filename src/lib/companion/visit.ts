@@ -1,22 +1,22 @@
 /**
- * Your square leaves the voice bar to listen somewhere else.
+ * Your tab leaves the voice bar to listen somewhere else.
  *
  * Wherever you can speak instead of type (Teach me, a shoot's note, an
- * answer, feedback, setup), the microphone is your square in the bar. When
- * you tap "Say it" there, your square jumps up out of the bar on a curve,
+ * answer, feedback, setup), the microphone is your tab in the bar. When
+ * you tap "Say it" there, your tab jumps up out of the bar on a curve,
  * lands on that spot with a little squash, listens there (breathing, its
  * edge swelling with your voice), thinks while the words are written down,
  * then flies back home into the bar.
  *
- * Only your square flies, in every mode: it's the microphone. It glows
+ * Only your tab flies, in every mode: it's the microphone. It glows
  * softly and shows sound waves inside while it listens, the same as in the
  * bar. In Calm and Quiet he stays behind in the bar on his own (BarCompanion
- * draws him without your square while it's away); in Lively he keeps flying
+ * draws him without your tab while it's away); in Lively he keeps flying
  * about. While it's away (data-you-away on <html>) the bar has no square,
  * so there is only ever one microphone on screen.
  *
  * With Less motion, or with no voice bar on the page, nothing flies: the
- * spot itself becomes your square with the waves (see VoiceNote).
+ * spot itself becomes your tab with the waves (see VoiceNote).
  */
 
 import { markDefs, type CompanionState } from "./face";
@@ -24,15 +24,15 @@ import { glassChip, REST } from "./glass";
 import { companionHold, prefersReducedMotion } from "./store";
 import { wavesGlyph } from "@/lib/mark";
 
-/** On <html> while your square is away from the bar. */
+/** On <html> while your tab is away from the bar. */
 export const AWAY_ATTR = "data-you-away";
 
-/** A "Say it" visit is out (your square flew to a spot): a text box letting go mustn't call it home. */
+/** A "Say it" visit is out (your tab flew to a spot): a text box letting go mustn't call it home. */
 export function visitOut(): boolean {
   return current !== null && !current.stay;
 }
 
-/** Your square is out of the bar, listening somewhere else. */
+/** Your tab is out of the bar, listening somewhere else. */
 export function youAway(): boolean {
   return typeof document !== "undefined" && document.documentElement.hasAttribute(AWAY_ATTR);
 }
@@ -53,7 +53,7 @@ export interface Visit {
   home(): void;
 }
 
-/** The hold name used for his listening and thinking while your square is away. */
+/** The hold name used for his listening and thinking while your tab is away. */
 const HOLD = "speak-into";
 /** Up out of the bar, and back down, in ms. */
 const OUT_MS = 720;
@@ -84,7 +84,7 @@ const ease = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 
 const center = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
 
 /**
- * Sends your square from the voice bar to `spot` (an element about the size
+ * Sends your tab from the voice bar to `spot` (an element about the size
  * of a big button) and keeps it there, following the spot as the page
  * scrolls, until home() is called. Only one visit at a time: a new one sends
  * the last one home first.
@@ -139,7 +139,7 @@ export function visitSpot(spot: HTMLElement): Visit {
   companionHold(HOLD, "listen");
 
   const draw = (t: number) => {
-    // Your square alone, with the waves inside once it has landed (flat while the words are written down).
+    // Your tab alone, with the waves inside once it has landed (flat while the words are written down).
     settle += ((state === "think" ? 1 : 0) - settle) * 0.15;
     const svg = phase === "there" ? square + wavesGlyph(50, 50, 44, t, shown, settle) : square;
     if (svg !== drawn) {
@@ -156,7 +156,7 @@ export function visitSpot(spot: HTMLElement): Visit {
     // A newer visit may already be out (it replaced this one mid-flight): leave its marks alone.
     if (current === visit || current === null) {
       current = null;
-      // A text box you're typing in still holds your square (FieldMic): it stays away from the bar.
+      // A text box you're typing in still holds your tab (FieldMic): it stays away from the bar.
       if (!document.querySelector('[data-cc-box]:not([data-cc-box="leaving"])')) document.documentElement.removeAttribute(AWAY_ATTR);
       companionHold(HOLD, null);
     }

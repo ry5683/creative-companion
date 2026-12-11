@@ -11,7 +11,7 @@ import type { NoteTranscription } from "@/lib/types";
  * Speaking instead of typing, anywhere: the recorder behind every "Say it"
  * button (VoiceNote uses it; so can any field).
  *
- * One tap and it listens: your square jumps up out of the voice bar onto
+ * One tap and it listens: your tab jumps up out of the voice bar onto
  * `spot` (see lib/companion/visit.ts) and listens there, stops by itself
  * once you've finished talking (lib/voiceActivity), sends the audio to be
  * written down, hands the words to `onWords`, and flies home. There is no
@@ -66,7 +66,7 @@ export function useSpeakInto({
   onWords,
   perch,
 }: {
-  /** Where your square lands to listen: the button's pad. */
+  /** Where your tab lands to listen: the button's pad. */
   spot: RefObject<HTMLElement | null>;
   /** The shoot (its names help transcription). Left out elsewhere. */
   projectId?: string;
@@ -76,7 +76,7 @@ export function useSpeakInto({
   onWords: (transcript: Transcript) => void | Promise<void>;
   /**
    * Listening that stays where it is (a text box's ring, see FieldMic):
-   * used instead of flying your square up from the bar.
+   * used instead of flying your tab up from the bar.
    */
   perch?: RefObject<Visit | null>;
 }) {
@@ -159,7 +159,7 @@ export function useSpeakInto({
     [projectId, flyHome],
   );
 
-  /** Watches the level: moves your square's edge and ends the recording at a pause. */
+  /** Watches the level: moves your tab's edge and ends the recording at a pause. */
   const watch = useCallback((media: MediaStream, active: MediaRecorder) => {
     const context = audio.current;
     if (!context) return; // No level meter here: tap Stop, as before.
@@ -321,7 +321,7 @@ export function useSpeakInto({
     return () => document.removeEventListener("visibilitychange", onHidden);
   }, [stage, stop]);
 
-  // Leaving the page releases the microphone, drops unsent audio and sends your square home.
+  // Leaving the page releases the microphone, drops unsent audio and sends your tab home.
   useEffect(
     () => () => {
       keep.current = false;

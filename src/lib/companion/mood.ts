@@ -8,7 +8,7 @@
  *
  * Also the Free spirit setting: Off (default), Just him, or Both of you.
  * With it on he turns into anything he fancies, and his color follows his
- * mood (your square's too, more gently, with Both of you). Every few
+ * mood (your tab's too, more gently, with Both of you). Every few
  * minutes he also picks a whole new favorite color, and the app's accents
  * follow it (spirit.ts). Your chosen colors are always where it settles
  * back to.

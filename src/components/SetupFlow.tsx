@@ -47,7 +47,7 @@ type Step = (typeof STEPS)[number];
 const TITLES: Record<Step, { title: string; sub: string }> = {
   you: { title: "Hi! Let's set things up", sub: "A few quick choices so the app feels like yours. You can change any of them later in Settings." },
   him: { title: "Now me", sub: "Give me a name, pick how I move around, and how I sound. I help just as much either way." },
-  colors: { title: "Our colors", sub: "Your square and mine. The app's buttons and highlights follow them." },
+  colors: { title: "Our colors", sub: "Your tab and me. The app's buttons and highlights follow them." },
   look: { title: "How the app looks", sub: "Light, dark, or the look of the editor you work in." },
   easy: { title: "Make it easy on you", sub: "Bigger words, reading aloud, less motion, more time to read." },
   voice: {
@@ -64,10 +64,10 @@ const MODE_HINT: Record<CompanionMode, string> = {
 const PERSONALITY_HINT: Record<Personality, string> = {
   curious: "I watch what you're doing and point things out early.",
   easy: "I rest more and move slowly.",
-  playful: "I circle your square and do more loops.",
+  playful: "I circle your tab and do more loops.",
 };
 const FREE_HINT: Record<FreeSpirit, string> = {
-  off: "You choose the colors for both squares.",
+  off: "You choose the colors for both of us.",
   him: "I pick my own colors and try on a new one every few minutes. You choose yours.",
   both: "I pick new colors for both of us every few minutes, so there's nothing to choose.",
 };
@@ -446,7 +446,7 @@ function Setup() {
             </Field>
             {/* Hidden for now, with Always on (lib/handsFree.ts). */}
             {HANDS_FREE_ENABLED && (
-              <Field label="Hands-free" note="After you tap your square once, the mic opens again after each thing you say, so you can use the whole app by voice.">
+              <Field label="Hands-free" note="After you tap your tab once, the mic opens again after each thing you say, so you can use the whole app by voice.">
                 <Seg label="Hands-free" value={handsFree ? "on" : "off"} onChange={(v) => setHandsFree(v === "on")} options={[["off", "Off"], ["on", "On"]]} />
               </Field>
             )}

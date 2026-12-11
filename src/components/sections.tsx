@@ -1034,7 +1034,7 @@ export async function uploadPhotos(
   if (list.length > remaining) {
     onError(`Only ${remaining} more ${remaining === 1 ? "item fits" : "items fit"}; the rest were skipped.`);
   }
-  // Your square in the bar fills as they go in (lib/yourSquare.ts).
+  // Your tab in the bar fills as they go in (lib/yourSquare.ts).
   const batch = list.slice(0, remaining);
   let done = 0;
   squareAdding(0, batch.length);
