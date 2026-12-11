@@ -28,6 +28,7 @@ import { onCompanionTap } from "@/lib/companion/tap";
 import { anyTips, closeTips, openTip, openTips, pendingCount, showTip, tipState, useTips, type Tip } from "@/lib/companion/tips";
 import { TipBody } from "./TipBody";
 import { bubbleMs } from "@/lib/access";
+import { Named } from "../Named";
 
 
 const subscribeNothing = () => () => {};
@@ -318,7 +319,7 @@ export function LivelyCompanion() {
           </div>
         ) : (
           <div key={line?.key ?? 0} className="cc-bubble-card" role="status" aria-live="polite">
-            {line?.text ?? ""}
+            {line ? <Named text={line.text} youOnly /> : ""}
           </div>
         )}
         {/* His eyes, when he has stretched into the box (Tour look): it's him, not a box with him beside it. */}

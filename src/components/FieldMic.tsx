@@ -11,10 +11,10 @@ import { RecordingNotice } from "./RecordingNotice";
 import { useSpeakInto } from "./useSpeakInto";
 
 /**
- * Your square comes to the box you're typing in.
+ * Your tab comes to the box you're typing in.
  *
  * Tap any box you'd fill with words (a caption, a note, a name, a search)
- * and your square pops out of the voice bar and pops in right where your
+ * and your tab pops out of the voice bar and pops in right where your
  * finger landed. Its color washes from there to the box's edges and becomes
  * the box's border (lib/companion/boxSplash.ts draws the pops and the wash).
  * A mic sits inside the box at its end: tap it, or press Alt+M, to say it
@@ -57,7 +57,7 @@ function micSpot(r: DOMRect): { x: number; y: number; size: number } {
   return { x, y, size };
 }
 
-/** Reads a color token from the page (your square's color, the raised surface, ...). */
+/** Reads a color token from the page (your tab's color, the raised surface, ...). */
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 /**
@@ -284,7 +284,7 @@ export function FieldMic() {
 
   // Pops out of the bar into the box you tapped, box to box, and home when you leave.
   const lastField = useRef<Field | null>(null);
-  /** Your square is out of the bar (it stays out while you hop from box to box). */
+  /** Your tab is out of the bar (it stays out while you hop from box to box). */
   const away = useRef(false);
   useLayoutEffect(() => {
     const before = lastField.current;

@@ -7,19 +7,19 @@ import { CheckIcon } from "./icons";
 import { toReviewLabel, useWaitingState } from "./NavTabs";
 
 /**
- * Your square in the bar as a quiet status light (lib/yourSquare.ts says
- * why). Drawn inside the voice bar's mark button, over your square, and
+ * Your tab in the bar as a quiet status light (lib/yourSquare.ts says
+ * why). Drawn inside the voice bar's mark button, over your tab, and
  * never moves it:
  *
  * - Something new waiting for your yes: the count pops onto its corner once
  *   and stays until you've been to Home (where that list is). No glow: a
- *   soft breathing glow means "tap your square to talk" (lib/companion/micHint.ts),
+ *   soft breathing glow means "tap your tab to talk" (lib/companion/micHint.ts),
  *   only on your first few visits.
  * - Photos being added: it fills from the bottom in your color.
  * - Photos all in, or a change saved: a small check pops on its corner.
  * - Offline: it dims until you're back.
  *
- * Every color is your square's own (var(--you)). With Less motion the count
+ * Every color is your tab's own (var(--you)). With Less motion the count
  * and the check fade in instead of popping.
  */
 
@@ -89,7 +89,7 @@ function useOnline(): boolean {
   return useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
 }
 
-/** Everything your square shows right now, worked out once for both parts below. */
+/** Everything your tab shows right now, worked out once for both parts below. */
 function useSquareView() {
   const { adding, addedAt, savedAt } = useYourSquare();
   const online = useOnline();
@@ -115,7 +115,7 @@ function useSquareView() {
   return { adding, online, fresh, waiting, check, words };
 }
 
-/** The light itself: goes inside the voice bar's mark button, over your square. */
+/** The light itself: goes inside the voice bar's mark button, over your tab. */
 export function YourSquareLight() {
   const { adding, online, fresh, waiting, check } = useSquareView();
   const filled = adding ? Math.max(0.06, adding.done / adding.total) : 0;

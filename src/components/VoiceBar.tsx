@@ -135,20 +135,20 @@ function noticeAccepted(): boolean {
 type Stage = "idle" | "notice" | "starting" | "recording" | "transcribing";
 
 /**
- * The bar at the bottom of the companion, voice first. Your square (the
+ * The bar at the bottom of the companion, voice first. Your tab (the
  * orange half of the mark, or the whole mark while he's docked) is the
  * microphone: tap it and say "yes to the writing, no to the photos", and
  * tap it again to stop. Nothing is recorded until it's tapped. The words go
  * to `onCommand`.
  *
  * Phones: the bar holds the main tabs (`left`: Home and Shoots) with
- * your square raised in the middle and Type and You on its right.
- * While you talk the tabs make way for "Listening…", so your square stays
+ * your tab raised in the middle and Type and You on its right.
+ * While you talk the tabs make way for "Listening…", so your tab stays
  * where your finger is and nothing covers the words. Typing, or reading why
- * something didn't work, opens the bar into a text field with your square
+ * something didn't work, opens the bar into a text field with your tab
  * at its left.
  *
- * Computers: one bar, always open: your square on the left, the field
+ * Computers: one bar, always open: your tab on the left, the field
  * beside it.
  */
 /** How a command was taken, shown as colour in the bar (the words go to screen readers only). */
@@ -164,7 +164,7 @@ export type VoiceSignal = {
   onDismiss?: () => void;
 };
 
-/** Wider than a phone: the bar is always open, with the field beside your square. */
+/** Wider than a phone: the bar is always open, with the field beside your tab. */
 const WIDE = "(min-width: 761px)";
 function subscribeWide(update: () => void) {
   const query = window.matchMedia(WIDE);
@@ -246,7 +246,7 @@ export function VoiceBar({
   /** Whether any speech was heard in the current recording. */
   const spoke = useRef(true);
   const recorder = useRef<MediaRecorder | null>(null);
-  /** Your square: its edge moves with your voice while it listens (--cc-level, 0 to 1). */
+  /** Your tab: its edge moves with your voice while it listens (--cc-level, 0 to 1). */
   const mark = useRef<HTMLButtonElement>(null);
   const wide = useWide();
   const stream = useRef<MediaStream | null>(null);
@@ -318,7 +318,7 @@ export function VoiceBar({
           session.current = false;
           again.current = false;
           if (ALWAYS_ON_ENABLED) setHandsFreeEnabled(false);
-          void talk("Okay. Tap your square when you need me.");
+          void talk("Okay. Tap your tab when you need me.");
         } else {
           onCommand(text, "voice");
           again.current = session.current;
@@ -711,7 +711,7 @@ export function VoiceBar({
     void start();
   };
 
-  /** The notice was opened by the Always on toggle (not by a tap on your square). */
+  /** The notice was opened by the Always on toggle (not by a tap on your tab). */
   const noticeForToggle = useRef(false);
 
   const toggleHandsFree = () => {
@@ -736,7 +736,7 @@ export function VoiceBar({
     } catch {
       // Asked again next time.
     }
-    // Only the Always on toggle switches hands-free on; a tap on your square just listens once.
+    // Only the Always on toggle switches hands-free on; a tap on your tab just listens once.
     if (ALWAYS_ON_ENABLED && noticeForToggle.current) {
       session.current = true;
       setHandsFreeEnabled(true);
@@ -756,7 +756,7 @@ export function VoiceBar({
 
   const listening = stage === "recording";
   const busy = stage === "starting" || stage === "transcribing";
-  // On <html> while your square listens, so Lively can draw the waves on it wherever it is.
+  // On <html> while your tab listens, so Lively can draw the waves on it wherever it is.
   useEffect(() => {
     if (!listening) return;
     document.documentElement.setAttribute("data-cc-listening", "");
@@ -765,9 +765,9 @@ export function VoiceBar({
   /** Something to read or type in the field: why it didn't work, an undo, or what you're typing. */
   const reading = typing || !!typed.trim() || signal?.tone === "miss" || !!signal?.onUndo;
   /**
-   * Open: the field, with your square at its left (always on computers).
+   * Open: the field, with your tab at its left (always on computers).
    * On phones, talking alone keeps the bar folded: the tabs make way for
-   * "Listening…" and your square stays in the middle, under your finger.
+   * "Listening…" and your tab stays in the middle, under your finger.
    */
   const open = wide || reading;
   const talking = !open && (listening || busy);
@@ -839,9 +839,9 @@ export function VoiceBar({
         </p>
       )}
       {/*
-        The soft field: frosted glass, your square on the left (it's the
+        The soft field: frosted glass, your tab on the left (it's the
         microphone), and one plain action on the right when there is one
-        (send what was typed, undo). While listening only your square
+        (send what was typed, undo). While listening only your tab
         changes: it glows softly and shows sound waves inside.
       */}
       <form
@@ -866,10 +866,10 @@ export function VoiceBar({
           {signal?.label ?? ""}
         </span>
         {/*
-          Phones, folded: each side of your square holds two tabs, and while
+          Phones, folded: each side of your tab holds two tabs, and while
           you talk, the words that replace them ("Listening…" on the left,
           "Tap to stop" on the right). Both sit in the same spot and cross-fade,
-          so the bar keeps its height and your square never moves.
+          so the bar keeps its height and your tab never moves.
         */}
         {tabsBox.mounted && left && (
           <div className={`cc-bar-half cc-bar-half-l${open ? " cc-bar-half-leaving" : ""}`} data-talking={talking ? "" : undefined} inert={open}>
@@ -884,7 +884,7 @@ export function VoiceBar({
           </div>
         )}
         {/*
-          Your square is the microphone. The companion lives here in Calm and
+          Your tab is the microphone. The companion lives here in Calm and
           Quiet (the whole mark), and docks here in Lively: he listens while
           you talk and thinks while it turns into text.
         */}
@@ -902,9 +902,9 @@ export function VoiceBar({
           className="cc-voice-mark"
         >
           {/*
-            Your square glows and shows sound waves while it listens. In Calm
-            and Quiet they sit on your square's free corner of the mark; in
-            Lively the companion engine draws them on your square wherever it is.
+            Your tab glows and shows sound waves while it listens. In Calm
+            and Quiet they sit on your tab's free corner of the mark; in
+            Lively the companion engine draws them on your tab wherever it is.
           */}
           {listening && shown !== "lively" && (
             <span className="cc-you-listen" aria-hidden>
@@ -918,7 +918,7 @@ export function VoiceBar({
             </span>
           )}
           <BarCompanion className="cc-voice-mark-size" hold={listening ? "listen" : busy ? "think" : null} talking={speaking} />
-          {/* Your square as a status light: waiting for you, photos coming in, saved, offline. */}
+          {/* Your tab as a status light: waiting for you, photos coming in, saved, offline. */}
           <YourSquareLight />
         </button>
         <YourSquareWords />
@@ -926,7 +926,7 @@ export function VoiceBar({
           <div className={`cc-bar-half cc-bar-half-r${open ? " cc-bar-half-leaving" : ""}`} data-talking={talking ? "" : undefined} inert={open}>
             {/*
               The phone's right side mirrors its left: Type and You, each one
-              slot as wide as Home and Shoots, so your square sits dead center.
+              slot as wide as Home and Shoots, so your tab sits dead center.
               (Always on used to sit here; it's hidden until it's ready.)
             */}
             <div className="cc-half-tabs" inert={talking}>
@@ -1150,7 +1150,7 @@ function useYouStretch(
 }
 
 /**
- * Your square glides between its two spots in the phone bar (raised in the
+ * Your tab glides between its two spots in the phone bar (raised in the
  * middle of the tabs, and at the left of the open field) instead of jumping:
  * it's measured before and after the change and slides from the old spot
  * and size to the new one. With Less motion it fades in at the new spot.

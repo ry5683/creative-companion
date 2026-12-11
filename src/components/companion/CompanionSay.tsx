@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { onCompanionSay, shownMode } from "@/lib/companion/store";
+import { Named } from "../Named";
 
 /**
  * What the companion says in Calm and Quiet: a short line in a bubble just
@@ -30,7 +31,7 @@ export function CompanionSay() {
   return (
     <div className="cc-say pointer-events-none absolute bottom-[calc(100%+8px)] left-1.5" data-on={on ? "" : undefined}>
       <span role="status" aria-live="polite" className="cc-say-line">
-        {line?.text ?? ""}
+        {line ? <Named text={line.text} youOnly /> : ""}
       </span>
       <svg className="cc-say-tail" viewBox="0 0 22 14" aria-hidden>
         <path className="cc-say-fill" d="M1 0Q8 6 4 14Q13 7 21 0Z" />

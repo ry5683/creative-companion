@@ -44,12 +44,12 @@ export function BarCompanion({
 }: {
   className?: string;
   hold?: "listen" | "think" | null;
-  /** He's reading a line out loud: he bobs, your square stays still. */
+  /** He's reading a line out loud: he bobs, your tab stays still. */
   talking?: boolean;
 }) {
   const shown = useShownMode();
   const chosen = useCompanionMode();
-  // Lively: your square waits in the nest while he flies (drawn by LivelyCompanion).
+  // Lively: your tab waits in the nest while he flies (drawn by LivelyCompanion).
   if (shown === null || shown === "lively") {
     return (
       <span
@@ -137,14 +137,14 @@ function BarFace({
         expression: expr,
         mood: g,
         talk: L.talking && !still,
-        // Your square is off listening somewhere else (a "Say it" spot): he waits here alone.
+        // Your tab is off listening somewhere else (a "Say it" spot): he waits here alone.
         youAway: youAway(),
       });
       if (frame.ended) {
         L.state = held();
         L.t0 = t;
       }
-      // Your square is the microphone: nothing is drawn on it (the bar adds the waves while it listens).
+      // Your tab is the microphone: nothing is drawn on it (the bar adds the waves while it listens).
       const svg = frame.svg;
       if (svg !== drawn) {
         drawn = svg;
@@ -249,7 +249,7 @@ function BarFace({
       L.wake();
     };
     const onWake = () => L.wake();
-    // Your square leaving for a text box or a "Say it" spot (data-you-away): redraw him alone, even at rest in Quiet.
+    // Your tab leaving for a text box or a "Say it" spot (data-you-away): redraw him alone, even at rest in Quiet.
     const away = new MutationObserver(() => {
       drawn = "";
       L.wake();

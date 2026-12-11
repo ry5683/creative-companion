@@ -15,7 +15,7 @@ import { VoiceNote } from "./VoiceNote";
  * Teach me your voice: say or type how you'd tell someone about a shoot, or
  * a rule ("never use the word stunning"). What you say is kept as a sample
  * of how you sound (style only, never facts); any rule settles at once.
- * Speaking uses VoiceNote: one tap and your square jumps up from the bar to
+ * Speaking uses VoiceNote: one tap and your tab jumps up from the bar to
  * listen, stops by itself when you pause, and the words land in the box.
  */
 export function TeachVoice({

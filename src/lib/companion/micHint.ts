@@ -4,9 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { companionSay } from "./store";
 
 /**
- * Your square in the bar is the microphone, with no mic drawn on it. On
+ * Your tab in the bar is the microphone, with no mic drawn on it. On
  * your first few visits it says so: it glows softly (breathing, in your
- * color) and he says "Tap your square to talk to me" once (never "tap me":
+ * color) and he says "Tap your tab to talk to me" once (never "tap me":
  * the square is yours, not his). After that, or as soon as you've
  * tapped it once, it rests still like any app's main button.
  *
@@ -63,7 +63,7 @@ function busyScreen(): boolean {
 }
 
 /**
- * For the voice bar: `hint` is true while your square should glow. Call
+ * For the voice bar: `hint` is true while your tab should glow. Call
  * `used()` when it's tapped. `off` keeps it all quiet (no microphone here).
  */
 export function useMicHint(off: boolean): { hint: boolean; used: () => void } {
@@ -86,7 +86,7 @@ export function useMicHint(off: boolean): { hint: boolean; used: () => void } {
       setHint(true);
       if (!said) {
         said = true;
-        companionSay("Tap your square to talk to me.", 3200);
+        companionSay("Tap your tab to talk to me.", 3200);
       }
       clearInterval(timer);
     }, 250);

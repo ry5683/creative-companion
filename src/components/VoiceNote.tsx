@@ -11,7 +11,7 @@ import { Button, inputClass } from "./ui";
 import { useSpeakInto, type Transcript } from "./useSpeakInto";
 
 /**
- * Speaking instead of typing. One tap on "Say it": your square jumps up out
+ * Speaking instead of typing. One tap on "Say it": your tab jumps up out
  * of the voice bar onto the mic pad here and listens (see useSpeakInto and
  * lib/companion/visit.ts), stops by itself when you pause, and the words go
  * straight into your text. With `review`, you check them first instead
@@ -34,7 +34,7 @@ export function VoiceNote({
   compact = false,
 }: {
   /**
-   * Just your square, for the corner of a text box (New shoot): tap it to
+   * Just your tab, for the corner of a text box (New shoot): tap it to
    * say it. What it's doing shows in a line below while it listens. The
    * parent places the square (.cc-say-mini sits at its top left).
    */
@@ -167,7 +167,7 @@ export function VoiceNote({
         </p>
       )}
 
-      {/* The pad: your square lands here to listen, with sound waves inside. The words beside it say what's happening. */}
+      {/* The pad: your tab lands here to listen, with sound waves inside. The words beside it say what's happening. */}
       {(shown === "idle" || on) && (
         <div className="cc-say-row mt-3" data-on={on ? "" : undefined}>
           {/* Tapping the pad works too (the Say it button is the one for keyboards and screen readers). */}
@@ -179,7 +179,7 @@ export function VoiceNote({
             aria-hidden
             onClick={stage === "idle" && !disabled ? speak.begin : undefined}
           >
-            {/* Your square is the mic: the pad shows the waves when it becomes your square (Less motion). */}
+            {/* Your tab is the mic: the pad shows the waves when it becomes your tab (Less motion). */}
             <span className="cc-say-pad-waves">
               <i />
               <i />

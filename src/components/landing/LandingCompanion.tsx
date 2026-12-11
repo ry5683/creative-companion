@@ -20,7 +20,7 @@ import { LINE_EVENT, type PerchLine } from "./Perch";
 /**
  * The live companion on the landing page: the app's own Lively companion
  * (LivelyCompanion, lib/companion/lively.ts), with a small dock at the
- * bottom where your square waits and he goes home, the same way the
+ * bottom where your tab waits and he goes home, the same way the
  * app's voice bar works.
  *
  * He guides you as you scroll: when a part's band (Perch, its spot marked

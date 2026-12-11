@@ -23,7 +23,7 @@ import { isPublicPage } from "@/lib/publicPages";
  * pictures beside it (public/tour/img for light, img-dark for dark). This
  * component lays it over the app in a frame and passes it, in the address:
  * - the look the app is in right now (light or dark),
- * - your square's and his colors, and his name,
+ * - your tab's and his colors, and his name,
  * - Less motion (then it fades instead of flying),
  * - the iPhone's safe-area insets (a frame gets none of its own).
  * The tour shows the app; it never changes a setting.

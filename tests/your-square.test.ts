@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { resetSquare, squareAdded, squareAdding, squareSaved, squareSnapshot } from "../src/lib/yourSquare";
 
 /*
- * Dec 9, Ryan approved "Your square, redone": your square pops (never flies)
+ * Dec 9, Ryan approved "Your tab, redone": your tab pops (never flies)
  * into the box you tap, its color washes from your fingertip into the box's
  * own border, and a mic sits inside the box. On his iPhone the first try drew
  * a second ring off the box and a mic floating over the tabs above it, so
@@ -13,7 +13,7 @@ import { resetSquare, squareAdded, squareAdding, squareSaved, squareSnapshot } f
  */
 const read = (path: string) => readFileSync(join(__dirname, "..", path), "utf8");
 
-describe("your square as a status light", () => {
+describe("your tab as a status light", () => {
   beforeEach(() => resetSquare());
 
   it("pops into the box instead of flying, and the mic stays inside the box", () => {
@@ -64,7 +64,7 @@ describe("your square as a status light", () => {
     expect(bar).toContain("<YourSquareWords />");
   });
 
-  it("only uses your square's color, never a fixed orange", () => {
+  it("only uses your tab's color, never a fixed orange", () => {
     const css = read("src/app/globals.css");
     const block = css.slice(css.indexOf(".cc-you-status {"), css.indexOf(".cc-you-count {"));
     expect(block).toContain("var(--you)");
@@ -89,7 +89,7 @@ describe("your square as a status light", () => {
     expect(squareSnapshot().savedAt).toBeGreaterThan(0);
   });
 
-  it("photos added from a shoot fill your square, and it always lets go", () => {
+  it("photos added from a shoot fill your tab, and it always lets go", () => {
     const sections = read("src/components/sections.tsx");
     const upload = sections.slice(sections.indexOf("export async function uploadPhotos("));
     expect(upload).toMatch(/squareAdding\(0, batch\.length\)/);

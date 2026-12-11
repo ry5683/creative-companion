@@ -6,6 +6,7 @@ import { TourIcon } from "./icons";
 import { Button } from "./ui";
 import { usePresence } from "./usePresence";
 import { WALKTHROUGH_EVENT } from "./Walkthrough";
+import { Named } from "./Named";
 
 /**
  * Help, open whenever it's wanted: a short guide to each part of the app,
@@ -115,7 +116,7 @@ const TOPICS: Topic[] = [
     title: "Talk to it",
     body: (
       <p>
-        Tap your square at the bottom (it’s the mic) to say what you’d press or type: “looks good”, “make it shorter”, or who is in a photo.
+        <Named text="Tap your tab at the bottom (it’s the mic) to say what you’d press or type: “looks good”, “make it shorter”, or who is in a photo." youOnly />
         It can answer out loud too; turn that on or off with Answer out loud in Settings.
       </p>
     ),

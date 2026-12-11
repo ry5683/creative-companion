@@ -106,9 +106,9 @@ export interface FaceInput {
   expression?: ExpressionMood;
   /** Short mood value (-1 to 1) for half-closed sad eyes / glow. */
   mood?: number;
-  /** He's reading a line out loud: only he bobs, your square stays still. */
+  /** He's reading a line out loud: only he bobs, your tab stays still. */
   talk?: boolean;
-  /** Your square is away listening somewhere else (visit.ts): he's drawn alone. */
+  /** Your tab is away listening somewhere else (visit.ts): he's drawn alone. */
   youAway?: boolean;
 }
 
@@ -145,7 +145,7 @@ export function faceFrame(input: FaceInput): FaceFrame {
       cx -= 2;
       cy += 2;
     }
-    // Steady: the waves in your square show the listening, so nothing else pulses.
+    // Steady: the waves in your tab show the listening, so nothing else pulses.
     idea = 0.6;
   } else if (st === "think") {
     idea = 0.42;

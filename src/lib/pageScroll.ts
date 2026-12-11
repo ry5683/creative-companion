@@ -4,7 +4,7 @@
  * On computers it's the window, as usual. On phones (760px and narrower) the
  * page scrolls inside <body> instead (see "Phones: the page scrolls inside
  * the app" in globals.css). That keeps Safari's toolbar from shrinking and
- * growing as you scroll, which used to slide the bottom bar and your square
+ * growing as you scroll, which used to slide the bottom bar and your tab
  * up and down with it. Anything that reads or sets the page's scroll goes
  * through here, so it works either way.
  */

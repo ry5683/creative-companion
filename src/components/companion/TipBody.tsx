@@ -3,6 +3,7 @@
 import { companionReact, companionSay } from "@/lib/companion/store";
 import { bornMeetAt } from "@/lib/companion/born";
 import { afterFix, closeTips, nextTip, notNow, shoo, tipState, useTips, type Tip, type TipAction } from "@/lib/companion/tips";
+import { Named } from "../Named";
 
 /**
  * Runs a tip's action. If it fixed the finding, the next one shows ("Fixed.
@@ -74,7 +75,7 @@ export function TipBody({ open }: { open: { source: string; tip: Tip; index: num
     <>
       {lead && <span className="cc-bubble-lead">{lead}</span>}
       <b className="cc-bubble-title">{tip.title}</b>
-      {tip.text && <p className="cc-bubble-text">{tip.text}</p>}
+      {tip.text && <p className="cc-bubble-text"><Named text={tip.text} youOnly /></p>}
       <TipLegend legend={tip.legend} />
       {/* Ways out first (Shoo, Not now), then the fixes, so the fix he suggests sits last, on the right. */}
       <div className="cc-bubble-acts" data-tour={tip.stay ? "" : undefined}>

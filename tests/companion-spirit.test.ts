@@ -18,7 +18,7 @@ describe("his color whims (Free spirit)", () => {
     for (const [, comp] of SPIRIT_PAIRS) for (const [g, dark] of grounds) expect(readable(comp, g, dark), `${comp} on ${g}`).toBe(true);
   });
 
-  it("puts readable text on your square", () => {
+  it("puts readable text on your tab", () => {
     for (const [you, comp] of SPIRIT_PAIRS) {
       const v = spiritVars(you, comp, "#f4f1ea", false);
       expect(contrast(v["--on-you"], you)).toBeGreaterThanOrEqual(4.5);
@@ -30,7 +30,7 @@ describe("his color whims (Free spirit)", () => {
     expect(nextPick({ fs: "both", mine, worn: [], count: 0 })).not.toBeNull();
   });
 
-  it("with Just him, leaves your square alone and keeps the two of you apart", () => {
+  it("with Just him, leaves your tab alone and keeps the two of you apart", () => {
     for (let roll = 0; roll < 1; roll += 0.1) {
       const p = nextPick({ fs: "him", mine, worn: [], count: 0, roll })!;
       expect(p.you).toBe(mine.you);

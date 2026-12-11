@@ -294,6 +294,7 @@ const DARK_GROUND = "#121210";
 const PAINTED = [
   "--you",
   "--on-you",
+  "--you-strong",
   "--comp",
   "--comp-strong",
   "--on-peri",
@@ -318,6 +319,8 @@ function personalVars(you: string, comp: string, dark: boolean): Record<string, 
   if (you !== CINEMA.you) {
     vars["--you"] = you;
     vars["--on-you"] = onColor(you);
+    // Your tab's color as words on the page ("your tab" in text), at 4.6:1.
+    vars["--you-strong"] = dark ? strongOn(you, DARK_GROUND, "#ffffff") : strongOn(you, LIGHT_GROUND, "#000000");
   }
   if (comp !== CINEMA.companion) {
     vars["--comp"] = comp;

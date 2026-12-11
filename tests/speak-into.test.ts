@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  * inside a box whose fade-in animation stayed applied after it ended, and a
  * leftover transform makes "fixed" pop-ups fixed to that box, not the
  * screen. And: speaking instead of typing goes through one piece, VoiceNote,
- * where your square jumps up from the voice bar to listen.
+ * where your tab jumps up from the voice bar to listen.
  */
 const css = readFileSync(join(__dirname, "../src/app/globals.css"), "utf8");
 const components = join(__dirname, "../src/components");

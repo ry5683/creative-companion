@@ -3,7 +3,7 @@ import { COMPANION_AT, MOAT_RECT, SQUARE, SQUARE_R, YOU_AT, ideaRect } from "@/l
 import { glassChip, glassDefs, REST } from "./glass";
 
 /**
- * The idea-born moment for a change he made: your square and his fly in
+ * The idea-born moment for a change he made: your tab and his fly in
  * over what changed, meet, the idea pops between them with a ring, and the
  * changed text develops in like a photo. Ported from the prototype's
  * `born()` (v14), drawn as the real mark (the cut around the overlap, the

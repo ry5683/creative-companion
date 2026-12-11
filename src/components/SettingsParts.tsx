@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Named } from "./Named";
 
 /**
  * The building blocks of the Settings page, shared by its sections
@@ -21,8 +22,8 @@ export function Row({ label, children, top = false, guide }: { label: string; ch
 export function Group({ title, children, note }: { title?: string; children: ReactNode; note?: string }) {
   return (
     <section aria-label={title} className="glass scroll-mt-36 rounded-[20px] px-[18px] pb-1.5 pt-1">
-      {title && <h2 className="font-display mb-0.5 mt-3.5 fs-19 font-bold leading-[1.1] text-[var(--ink)]">{title}</h2>}
-      {note && <p className="m-0 mt-1 fs-13.5 leading-snug text-stone-600">{note}</p>}
+      {title && <h2 className="font-display mb-0.5 mt-3.5 fs-19 font-bold leading-[1.1] text-[var(--ink)]"><Named text={title} /></h2>}
+      {note && <p className="m-0 mt-1 fs-13.5 leading-snug text-stone-600"><Named text={note} /></p>}
       <div className={title ? "" : "pt-1"}>{children}</div>
     </section>
   );

@@ -34,7 +34,7 @@ export const FIRST_SHOOT_HINTS: FirstShootHint[] = [
     id: "note",
     at: "#ns-note",
     title: "A line about the day",
-    text: "Who the shoot was for, where you were, a moment you loved. Type a line or tap your square and talk.",
+    text: "Who the shoot was for, where you were, a moment you loved. Type a line or tap your tab and talk.",
   },
   {
     id: "make",

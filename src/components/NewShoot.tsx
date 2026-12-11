@@ -966,7 +966,7 @@ export function NewShoot() {
             <label id="ns-about" htmlFor="ns-note" className="text-base font-semibold text-stone-900">
               What happened at the shoot? {!mine && <span className="text-sm font-normal text-stone-600">(optional)</span>}
             </label>
-            {/* Your square sits in the box's corner: tap it and say it (VoiceNote compact). */}
+            {/* Your tab sits in the box's corner: tap it and say it (VoiceNote compact). */}
             <div className="relative min-w-0">
               <GrowingTextarea
                 id="ns-note"
@@ -976,7 +976,7 @@ export function NewShoot() {
                 value={note}
                 maxLength={4000}
                 disabled={locked}
-                placeholder="Tap your square and tell me, or type a line or two."
+                placeholder="Tap your tab and tell me, or type a line or two."
                 onChange={(event) => {
                   setNote(event.target.value);
                   setError(null);

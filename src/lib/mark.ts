@@ -96,8 +96,8 @@ export function markSvg({ you, companion, idea, ground, scale = 1, groundGradien
 }
 
 /**
- * Sound waves inside your square while it listens: four short bars that rise
- * and fall. Your square is the microphone, so there's no mic drawn on it;
+ * Sound waves inside your tab while it listens: four short bars that rise
+ * and fall. Your tab is the microphone, so there's no mic drawn on it;
  * the waves are how it shows it's listening. (cx, cy) is their center and
  * size their tallest height, in the drawing's own units. `t` is the clock in
  * seconds, `level` how loud you are (0 to 1, lifts them a little), and
@@ -117,5 +117,5 @@ export function wavesGlyph(cx: number, cy: number, size: number, t: number, leve
   return `<g class="cc-waves" fill="var(--on-you, #191816)" fill-opacity="0.82">${out}</g>`;
 }
 
-/** The part of your square his square doesn't cover, in the full mark: where the waves go. */
+/** The part of your tab his square doesn't cover, in the full mark: where the waves go. */
 export const YOU_FREE_SPOT = { x: 26.5, y: 74.5, size: 25 } as const;
