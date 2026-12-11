@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Next, Bricolage_Grotesque, Geist_Mono, Instrument_Sans } from "next/font/google";
 import { Suspense, type ReactNode } from "react";
 import { AccountBar } from "@/components/AccountBar";
+import { DepthLight } from "@/components/DepthLight";
 import { DockIconLinks } from "@/components/DockIcon";
 import { LookPainter } from "@/components/LookPainter";
 import { NativeAppBridge } from "@/components/NativeAppBridge";
@@ -60,6 +61,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <style dangerouslySetInnerHTML={{ __html: FIRST_PAINT_CSS }} />
       </head>
       <body className="min-h-dvh text-stone-900 antialiased">
+        {/* The soft light behind every page (the Tour look). */}
+        <DepthLight />
         <DockIconLinks />
         {/* The iPhone app's few native touches; nothing in a browser. */}
         <NativeAppBridge />
