@@ -397,6 +397,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #app.side #inapp .tip::before{left:-48px;right:-100vw;top:-100vh;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--hdr) 75%,transparent) 28px,var(--hdr) 48px)}
 #app.side #inapp .tip .row{justify-content:flex-start}
 #app.side #meta{right:calc(var(--sidew) + 24px)}
+.nm{white-space:nowrap;font-weight:600;color:color-mix(in srgb,var(--you),#000 32%)}
+:root[data-look=dark] .nm{color:var(--you)}
+.nmi{display:inline-block;width:.95em;height:.95em;margin-right:.22em;vertical-align:-.12em}
+.nmf{fill:var(--you)}.nme{fill:color-mix(in srgb,var(--you),#000 35%)}
 </style>
 </head>
 <body>
@@ -446,7 +450,11 @@ const q = t => "“" + t + "”";
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // words that bounce in one by one
 const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-const words = t => t.split(" ").map((w, i) => `<span class="w" style="--i:${i}">${esc(w)}</span>`).join(" ");
+// "your tab" is one word here, with a tiny icon of your tab and its color (the app's names in text).
+const TAB = "\u0001";
+const NAMEI = '<svg class="nmi" viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="2.2" width="18" height="17" rx="5.4" class="nme"/><rect x="1" y="1" width="18" height="17" rx="5.4" class="nmf"/></svg>';
+const words = t => t.replace(/\b([Yy])our tab/g, (_, y) => y + "our" + TAB + "tab").split(" ").map((w, i) =>
+  w.includes(TAB) ? `<span class="w nm" style="--i:${i}">${NAMEI}${esc(w.replace(TAB, " "))}</span>` : `<span class="w" style="--i:${i}">${esc(w)}</span>`).join(" ");
 const FACE = '<i class="face2" aria-hidden="true"><u></u><u></u></i>';
 const SQUIG = '<svg viewBox="0 0 200 11" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="sqg"><stop offset="0" style="stop-color:var(--teal2)"/><stop offset="1" style="stop-color:var(--you)"/></linearGradient></defs><path d="M3 7 C 28 1, 44 11, 70 6 S 118 1, 140 6 S 182 10, 197 4"/></svg>';
 

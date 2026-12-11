@@ -40,6 +40,7 @@ import { useLeavingList, usePresence } from "./usePresence";
 import { Badge, Button, Card, GrowingTextarea, Hint, Seg, inputClass } from "./ui";
 import { VoiceNote } from "./VoiceNote";
 import { Marked } from "./companion/TipMarks";
+import { startWork, toast } from "@/lib/companion/status";
 
 /**
  * The pieces of the shoot page, laid out by Workspace.tsx. Each one gets the shoot and the
@@ -620,7 +621,8 @@ export async function decide(
   kind: DraftKind,
   decision: Decision,
   onYes?: () => Promise<void>,
-): Promise<void> {
+): Promise<boolean> {
+  // True when it went through: the rewrite came back, or the draft was approved.
   const v = verdicts(project, kind);
   const photos = v.photos === null ? undefined : decision.photos;
   // About to approve with a typo still in it: he stops you once, with the fix and Approve anyway.
@@ -628,7 +630,7 @@ export async function decide(
   const rejecting = decision.writing === "no" || photos === "no";
   const approves = (decision.writing === "yes" || v.writing === "yes") && (v.photos === null || photos === "yes" || v.photos === "yes");
   if (!rejecting && approves && !decision.anyway && kind !== "narrative" && actions.holdApproval?.(kind, () => void decide(project, actions, kind, { ...decision, anyway: true }, onYes))) {
-    return;
+    return false;
   }
   const feedback = (group: "writing" | "photos", verdict: "approve" | "reject", text = "") =>
     actions.run(`feedback:${kind}`, () =>
@@ -639,14 +641,15 @@ export async function decide(
   if (decision.writing === "no") await feedback("writing", "reject", decision.reason ?? "");
   if (photos === "no") await feedback("photos", "reject");
   if (decision.writing === "no" || photos === "no") {
-    await actions.run(`revise:${kind}`, () =>
+    return actions.run(`revise:${kind}`, () =>
       api<{ project: Project }>(`/api/projects/${project.id}/revise`, jsonRequest("POST", { kind })),
     );
-    return;
   }
   const writingYes = decision.writing === "yes" || v.writing === "yes";
   const photosYes = v.photos === null || photos === "yes" || v.photos === "yes";
-  if (writingYes && photosYes) await (onYes ? onYes() : actions.setApproved(kind, true));
+  if (!writingYes || !photosYes) return false;
+  await (onYes ? onYes() : actions.setApproved(kind, true));
+  return true;
 }
 
 
@@ -772,17 +775,25 @@ function ReviewCard({
   const v = verdicts(project, kind);
   const busy = actions.busy !== null;
   const hasPhotos = v.photos !== null;
-  const looksGood = () =>
-    decide(project, actions, kind, { writing: v.writing === "yes" ? undefined : "yes", photos: hasPhotos && v.photos !== "yes" ? "yes" : undefined });
+  const looksGood = async () => {
+    const approved = await decide(project, actions, kind, { writing: v.writing === "yes" ? undefined : "yes", photos: hasPhotos && v.photos !== "yes" ? "yes" : undefined });
+    // He becomes a little "Approved · Undo" toast above your bar (Lively).
+    if (approved) toast("Approved", () => void actions.setApproved(kind, false));
+  };
   const otherPhotos = async () => {
     setWorking("photos");
     setChanging(false);
-    await decide(project, actions, kind, { photos: "no" });
+    // He becomes a work bar above your bar while he picks (Lively).
+    const done = startWork("Picking other photos…");
+    const ok = await decide(project, actions, kind, { photos: "no" }).catch(() => false);
+    done(ok ? "Done. Here are the new photos." : null);
     setWorking(null);
   };
   const rewriteWriting = async () => {
     setWorking("writing");
-    await decide(project, actions, kind, { writing: "no", reason: reason.trim() });
+    const done = startWork("Rewriting the words…");
+    const ok = await decide(project, actions, kind, { writing: "no", reason: reason.trim() }).catch(() => false);
+    done(ok ? "Done. Here's the new version." : null);
     setWorking(null);
     setChanging(false);
     setReason("");

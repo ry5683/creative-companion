@@ -52,7 +52,7 @@ import { youAway } from "./visit";
 import { placeGuide, type GuidePlace } from "./beside";
 import { TAP_S, noteTapContact, tapPoint, tapReach, tapSquash, tapVector } from "./tap";
 import { onPageScroll, pageScrollY, scrollPageBy } from "../pageScroll";
-import { reduceMotion } from "../access";
+import { reduceMotion, stretchesFor } from "../access";
 import { flightTilt, frontSquash, glassChip, mixTilt, REST } from "./glass";
 
 export type Personality = "curious" | "easy" | "playful";
@@ -76,6 +76,10 @@ type TipBox = {
   box: { x: number; y: number; w: number; h: number } | null;
   /** When he set off (to the spot, then the bar). */
   since: number;
+  /** A tip, or his work bar or a toast (lib/companion/status.ts): picks whether it stretches or fades (access stretchesFor). */
+  part: "tip" | "work";
+  /** A short toast in the middle, not the bar's full width. */
+  small: boolean;
 };
 /** How long his stretch takes, opening and closing (shared with your tab's, see --stretch-ms in globals.css). */
 export const STRETCH_S = 0.5;
@@ -290,6 +294,8 @@ export class LivelyEngine {
   bub: Bubble | null = null;
   /** Hovered or focused: the bubble's clock stops. */
   bubHold = false;
+  /** The next tip, waiting for the box he is now to close first. */
+  private queued: (() => void) | null = null;
   /** A tip he's turning into a box (see TipBox), or null. */
   tipBox: TipBox | null = null;
   /** 0 = his flight tilt, 1 = held at the shared resting angle (before, during and just after a stretch). */
@@ -345,7 +351,7 @@ export class LivelyEngine {
   /** The welcome hands the pair over where it drew them (a 100-box SVG's rect). */
   handOff(r: DOMRect) {
     const k = r.width / 100;
-    const S = (this.S = innerWidth < 700 ? 30 : 36);
+    const S = (this.S = innerWidth < 700 ? 44 : 36);
     this.yx = r.left + (50 - PAIR_D) * k - S / 2;
     this.yy = r.top + (50 + PAIR_D) * k - S / 2;
     this.cx = r.left + (50 + PAIR_D) * k - S / 2;
@@ -459,7 +465,15 @@ export class LivelyEngine {
    * and the bubble opens once he has landed, so it never moves while you
    * read it. Joined with your tab or being dragged, it opens at once.
    */
-  point(sel: string | undefined, flag: boolean, ms = 10000) {
+  point(sel: string | undefined, flag: boolean, ms = 10000, as: { part: "tip" | "work"; small: boolean } = { part: "tip", small: false }) {
+    // Already a box: it closes first (words fade, he shrinks back), then he becomes the next one.
+    const was = this.tipBox?.phase;
+    if (was === "open" || was === "close") {
+      this.closeBox();
+      this.queued = () => this.point(sel, flag, ms, as);
+      return;
+    }
+    this.queued = null;
     this.showBubble("tip", ms, false);
     if (this.cx == null) return;
     if (this.merge && !this.sticky()) {
@@ -474,7 +488,7 @@ export class LivelyEngine {
         this.merge = null;
         this.merged = false;
       }
-      this.tipBox = { phase: "go", at: now(), sel: sel ?? null, box: null, since: now() };
+      this.tipBox = { phase: "go", at: now(), sel: sel ?? null, box: null, since: now(), ...as };
       if (sel && !this.drag) {
         // First to the spot, where he gets puzzled (stepBox starts the jingle once he's there).
         this.task = { sel, until: now() + 12 };
@@ -560,6 +574,7 @@ export class LivelyEngine {
   /** Puts the bubble away (it was answered, or closed). */
   hideBubble() {
     this.pet.resetWait();
+    this.queued = null;
     if (this.tipBox) this.closeBox();
     if (!this.bub) return;
     this.bub = null;
@@ -571,6 +586,7 @@ export class LivelyEngine {
   private paintOn(on: boolean) {
     const b = this.host.bubble();
     if (!b) return;
+    if (on) b.removeAttribute("data-box-gone");
     b.toggleAttribute("data-on", on);
     // Hidden, its buttons are out of reach of Tab and screen readers too.
     b.toggleAttribute("inert", !on);
@@ -602,7 +618,7 @@ export class LivelyEngine {
     const bottom = Math.min(barTop, nest && nest.width > 0 ? nest.top : barTop) - 12;
     const b = this.host.bubble();
     const card = b?.firstElementChild as HTMLElement | null;
-    const w = Math.min(right - left, 560);
+    const w = Math.min(right - left, this.tipBox?.small ? 240 : 560);
     const x = left + (right - left - w) / 2;
     let h = 64;
     if (b && card) {
@@ -631,7 +647,7 @@ export class LivelyEngine {
     b.style.setProperty("--bh", `${f(h)}px`);
     b.style.setProperty("--chip", `${f(S)}px`);
     b.style.setProperty("--cc-eye", this.host.eyeColor());
-    b.style.setProperty("--clip", grown ? `inset(0 0 0 0 round 22px)` : `inset(12px ${f(w - 12 - S)}px ${f(h - 12 - S)}px 12px round ${f(r)}px)`);
+    b.style.setProperty("--clip", grown ? `inset(0 0 0 0 round 24px)` : `inset(12px ${f(w - 12 - S)}px ${f(h - 12 - S)}px 12px round ${f(r)}px)`);
   }
 
   /** One step of a tip's journey into the box and back (called every frame). */
@@ -644,6 +660,8 @@ export class LivelyEngine {
     const t = now();
     const b = this.host.bubble();
     const still = reduceMotion();
+    // Below "Full" (How much they stretch), or with Less motion, the box fades in and out instead of stretching.
+    const fade = !stretchesFor(B.part);
     if (B.phase === "puzzle") {
       // Waiting to reach the spot: the jingle starts once he's there.
       if (B.at === Infinity) {
@@ -692,8 +710,9 @@ export class LivelyEngine {
       this.readyBubble();
       if (!b) return;
       this.paintBox(false);
+      b.removeAttribute("data-box-gone");
       b.toggleAttribute("data-box", true);
-      b.toggleAttribute("data-still", still);
+      b.toggleAttribute("data-still", fade);
       b.toggleAttribute("inert", false);
       void b.offsetWidth;
       requestAnimationFrame(() => {
@@ -706,14 +725,23 @@ export class LivelyEngine {
       return;
     }
     if (B.phase === "close") {
-      if (t - B.at > (still ? 0.15 : WORDS_OUT_S + STRETCH_S)) {
+      if (t - B.at > (fade ? 0.15 : WORDS_OUT_S + STRETCH_S)) {
+        // Gone at once: without its box styles the bubble would show for a moment as a plain bubble while it fades.
+        b?.toggleAttribute("data-box-gone", true);
         b?.removeAttribute("data-box");
         b?.removeAttribute("data-box-out");
         b?.removeAttribute("data-on");
         b?.toggleAttribute("inert", true);
         B.phase = "hold";
         B.at = t;
-      } else if (t - B.at > WORDS_OUT_S && !still) this.paintBox(false);
+        // The next one was waiting: he goes straight on to it (no pause, he's already at the rest angle).
+        const next = this.queued;
+        if (next) {
+          this.queued = null;
+          this.tipBox = null;
+          next();
+        }
+      } else if (t - B.at > WORDS_OUT_S && !fade) this.paintBox(false);
       return;
     }
     if (B.phase === "hold" && t - B.at > 1) {
@@ -742,7 +770,9 @@ export class LivelyEngine {
   /** While he's the box (or turning into it), he isn't drawn on his own. */
   private inBox() {
     const p = this.tipBox?.phase;
-    return p === "open" || p === "close";
+    // Opening, he stays drawn until the box is on screen (it shows a frame later), so he never blinks out.
+    if (p === "open") return now() - (this.tipBox?.at ?? 0) > 0.1 && !!this.host.bubble()?.hasAttribute("data-on");
+    return p === "close";
   }
 
   private taskPt() {
@@ -1579,7 +1609,7 @@ export class LivelyEngine {
 
   private move(t: number, dt: number): "retired" | void {
     const hit = this.host.hit;
-    this.S = innerWidth < 700 ? 30 : 36;
+    this.S = innerWidth < 700 ? 44 : 36;
     const S = this.S;
     const H = this.home();
 

@@ -29,6 +29,7 @@ import { anyTips, closeTips, openTip, openTips, pendingCount, showTip, tipState,
 import { TipBody } from "./TipBody";
 import { bubbleMs } from "@/lib/access";
 import { Named } from "../Named";
+import * as status from "@/lib/companion/status";
 
 
 const subscribeNothing = () => () => {};
@@ -120,9 +121,10 @@ export function LivelyCompanion() {
     // For testing by hand: localStorage cc-debug = 1 puts the engine on window.__lively.
     try {
       if (localStorage.getItem("cc-debug")) {
-        const w = window as unknown as { __lively?: LivelyEngine; __tip?: (tip: Tip) => void };
+        const w = window as unknown as { __lively?: LivelyEngine; __tip?: (tip: Tip) => void; __status?: typeof status };
         w.__lively = lively;
         w.__tip = (tip) => showTip("debug", tip);
+        w.__status = status;
       }
     } catch {
       // No storage, no hook.
@@ -153,7 +155,7 @@ export function LivelyCompanion() {
       const b = lively.bub;
       if (!b || b.kind !== "tip" || !b.ready || innerWidth > 700 || performance.now() / 1000 - b.at < 0.8) return;
       if (event.target instanceof Element && event.target.closest(".cc-bubble, .cc-lively-hit")) return;
-      if (openTip()?.tip.stay) return;
+      if (openTip()?.tip.stay || openTip()?.tip.status) return;
       closeTips();
     };
     addEventListener("touchstart", onTouch, { passive: true });
@@ -225,7 +227,10 @@ export function LivelyCompanion() {
       }
       setLine(null);
       // He hovers right beside the spot, wherever it is (the bottom bar too). A tour stop stays until it's answered.
-      lively.point(now.tip.at, now.auto, now.tip.stay ? STAY_MS : bubbleMs(10000));
+      lively.point(now.tip.at, now.auto, now.tip.stay || now.tip.status ? STAY_MS : bubbleMs(10000), {
+        part: now.tip.status ? "work" : "tip",
+        small: !!now.tip.status?.small,
+      });
     };
     const go = () => {
       // A fix just landed: the next one waits until its idea-born burst has
@@ -301,12 +306,13 @@ export function LivelyCompanion() {
           <div
             key={shownTip.key}
             className="cc-bubble-card"
-            role={open ? "dialog" : undefined}
+            data-status={shownTip.tip.status ? (shownTip.tip.status.small ? "toast" : "work") : undefined}
+            role={open ? (shownTip.tip.status ? "status" : "dialog") : undefined}
             aria-hidden={open ? undefined : true}
-            aria-label={open ? (shownTip.tip.stay ? `${who}'s tour` : `${who} noticed something`) : undefined}
+            aria-label={open ? (shownTip.tip.stay ? `${who}'s tour` : shownTip.tip.status ? who : `${who} noticed something`) : undefined}
           >
             <TipBody open={shownTip} />
-            {!shownTip.tip.stay && (
+            {!shownTip.tip.stay && !shownTip.tip.status && (
               <>
                 <button type="button" className="cc-bubble-x" aria-label="Dismiss" onClick={() => closeTips()}>
                   ×

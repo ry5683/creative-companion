@@ -24,6 +24,7 @@ import {
   type Pronoun,
 } from "@/lib/look";
 import { readAccess, saveAccess } from "@/lib/access";
+import { useAccess } from "@/lib/useAccess";
 import { voiceForPronoun } from "@/lib/voices";
 import { readThemeChoice, saveThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { deleteTheme, MAX_THEME_NAME, MAX_THEMES, PRESET_MIXES, saveTheme, useMyThemes, type ColorMix, type CompanionTheme } from "@/lib/companion/themes";
@@ -127,6 +128,13 @@ function wearing(t: CompanionTheme, s: Snap): boolean {
 
 const FREE_NAME: Record<FreeSpirit, string> = { off: "", him: "Free spirit", both: "Free spirit, both" };
 
+/** How much he and your tab stretch into the app's parts (Settings > Companion). */
+const STRETCH_HINT: Record<"full" | "lighter" | "still", string> = {
+  full: "He stretches into his tips, his work bar and toasts, and your tab stretches into the text box and the listening bar.",
+  lighter: "Only his tips and your tab's text box stretch. Everything else fades in.",
+  still: "Nothing stretches. Every box fades in where it goes.",
+};
+
 /** The two squares of a theme, overlapping like the mark. */
 function ThemeSwatch({ you, comp }: { you: string; comp: string }) {
   return (
@@ -189,6 +197,7 @@ export function SettingsView() {
 
 function SettingsForm({ initial }: { initial: Snap }) {
   const router = useRouter();
+  const access = useAccess();
   const hosted = useHosted();
   const kindWords = useFeature("kindWords");
   const [saved, setSavedState] = useState<Snap>(initial);
@@ -474,6 +483,10 @@ function SettingsForm({ initial }: { initial: Snap }) {
                     <p className={hint}>
                       {sayN(`${MODE_HINT[draft.mode]} When he spots something, ${WHERE[draft.mode]} He's just as helpful in every mode.`)}
                     </p>
+                  </Row>
+                  <Row label="Stretching" top>
+                    <Seg label="How much they stretch" value={access.stretch} onChange={(stretch) => saveAccess({ stretch })} options={[["full", "Full"], ["lighter", "Lighter"], ["still", "Still"]]} />
+                    <p className={hint}>{sayN(STRETCH_HINT[access.stretch])}</p>
                   </Row>
                   <Row label="Personality" top>
                     <Seg label="Personality" value={look.personality} onChange={(personality) => setLook({ personality })} options={[["curious", "Curious"], ["easy", "Easygoing"], ["playful", "Playful"]]} />

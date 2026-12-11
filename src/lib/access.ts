@@ -31,6 +31,11 @@ import { DEFAULT_VOICE, isVoice, type CompanionVoice } from "./voices";
  * - focus: "bold" draws a thick, high-contrast ring around whatever the
  *   keyboard is on, so it's easy to follow.
  * - videos: "tap" keeps videos and the TikTok preview still until you press play.
+ * - stretch: how much he and your tab stretch into the app's parts (the
+ *   Tour look). "full": tips, the text box, the listening bar, his work
+ *   bar and toasts all stretch out of them. "lighter": only tips and the
+ *   text box stretch; the rest fade in. "still": nothing stretches, every
+ *   box fades in. Less motion is "still" whatever this says.
  * - keys: false turns off the one-letter review shortcuts (A, C, S, P, X),
  *   which speech input and stray key presses can set off by accident.
  *
@@ -53,6 +58,7 @@ export interface Access {
   targets: "usual" | "big";
   focus: "usual" | "bold";
   videos: "auto" | "tap";
+  stretch: "full" | "lighter" | "still";
   keys: boolean;
 }
 
@@ -75,6 +81,7 @@ export const DEFAULT_ACCESS: Access = {
   targets: "usual",
   focus: "usual",
   videos: "auto",
+  stretch: "full",
   keys: true,
 };
 
@@ -113,6 +120,7 @@ export function cleanAccess(raw: unknown): Access {
     targets: r.targets === "big" ? "big" : "usual",
     focus: r.focus === "bold" ? "bold" : "usual",
     videos: r.videos === "tap" ? "tap" : "auto",
+    stretch: r.stretch === "lighter" || r.stretch === "still" ? r.stretch : "full",
     keys: r.keys !== false,
   };
 }
@@ -180,6 +188,18 @@ export function reduceMotion(): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Whether this part of the app stretches out of him or your tab (true) or
+ * just fades in (false), by the "How much they stretch" setting and Less
+ * motion. Tips and the text box stretch in Full and Lighter; the listening
+ * bar, his work bar and toasts only in Full.
+ */
+export function stretchesFor(part: "tip" | "type" | "talk" | "work"): boolean {
+  if (typeof window === "undefined" || reduceMotion()) return false;
+  const how = readAccess().stretch;
+  return how === "full" || (how === "lighter" && (part === "tip" || part === "type"));
 }
 
 /**
