@@ -627,20 +627,21 @@ h2 {
 .cc-sink {
   animation: cc-sink-out 280ms var(--ease-leave) both;
 }
+/* translate, not transform: cards also tilt a touch as you scroll (the Tour look), and the two add up instead of one replacing the other. */
 @keyframes cc-sink-out {
   to {
     opacity: 0;
-    transform: translateY(8px);
+    translate: 0 8px;
   }
 }
 @keyframes cc-rise-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    translate: 0 8px;
   }
   to {
     opacity: 1;
-    transform: none;
+    translate: none;
   }
 }
 
@@ -3988,37 +3989,44 @@ html[data-touring="semi"] .cc-spot {
   pointer-events: none;
 }
 /*
- * The logo: always the way Home. On a phone, off Home, a small arrow slides
- * out from behind it (HomeMark in NavTabs), so it reads as "back" without
- * a separate pill.
+ * The way back Home (HomeMark in NavTabs): no logo up here (the Tour look,
+ * he resting on your tab in the bar is the logo). On a phone, off Home, a
+ * back arrow slides in from the left; elsewhere it's folded away to nothing.
  */
 .cc-home-mark {
   display: inline-flex;
   flex: none;
   align-items: center;
+  justify-content: center;
+  width: 0;
   min-height: 40px;
-  margin-right: 6px;
-  padding: 0 4px 0 0;
+  margin-left: -6px;
   border-radius: 12px;
   color: var(--ink);
-}
-.cc-home-mark-arrow {
-  width: 0;
-  height: 18px;
-  opacity: 0;
-  transform: translateX(10px);
+  overflow: hidden;
+  visibility: hidden;
   transition:
     width 320ms var(--ease-arrive),
+    visibility 0s 320ms;
+}
+.cc-home-mark-arrow {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  opacity: 0;
+  transform: translateX(-10px);
+  transition:
     opacity 220ms var(--ease-arrive),
     transform 320ms var(--ease-arrive);
 }
 @media (max-width: 760px) {
   .cc-home-mark[data-away] {
-    padding-left: 2px;
+    width: 40px;
+    margin-right: 4px;
+    visibility: visible;
+    transition: width 320ms var(--ease-arrive);
   }
   .cc-home-mark[data-away] .cc-home-mark-arrow {
-    width: 18px;
-    margin-right: 2px;
     opacity: 1;
     transform: none;
   }
@@ -5686,6 +5694,183 @@ html[data-motion="less"] .cc-board-task-bar::after {
 }
 .cc-bubble[data-box][data-still] .cc-box-face > b {
   transition: none;
+ * The Tour look (Dec 10 preview, theme A, approved Dec 11): the app gets the
+ * guided tour's depth. A soft light drifts behind the page, the bars are
+ * fogged glass, cards lift off the ground on a soft shadow and tilt a touch
+ * as you scroll, and the main button carries his glassy shine.
+ *
+ * Rules from Ryan:
+ * - The page's light is neutral (soft white and soft shade). It never takes
+ *   on his or your tab's colors; teal glow stays on him, your tab, the main
+ *   button and the spot a tip is about.
+ * - Glow around a card is an outer shadow, never a layer inside the card
+ *   (one inside got clipped and left a hard edge).
+ * - Cards you read stay solid; only the bars and small controls are fogged.
+ * - More contrast turns the glass solid; Less motion stops the drift, the
+ *   parallax and the tilt.
+ */
+:root {
+  --pl: rgb(255 255 255 / 0.85);
+  --pl2: rgb(90 80 70 / 0.12);
+  --depth-1: #fbf8f2;
+  --depth-2: #e0d7c9;
+  --shade: rgb(60 45 25 / 0.16);
+  --hi: rgb(255 255 255 / 0.9);
+  --fog: color-mix(in srgb, var(--surface-color) 62%, transparent);
+  --shadow-lift: inset 0 1px 0 var(--hi), 0 4px 8px var(--shade), 0 26px 50px -10px var(--shade), 0 20px 80px -6px var(--pl);
+}
+:root.dark {
+  --pl: rgb(255 255 255 / 0.05);
+  --pl2: rgb(0 0 0 / 0.4);
+  --depth-1: #28251f;
+  --depth-2: #0c0b0a;
+  --shade: rgb(0 0 0 / 0.5);
+  --hi: rgb(255 255 255 / 0.07);
+}
+
+/* The light behind the page (DepthLight.tsx): two soft pools and two drifting orbs, a little parallax as you scroll. */
+.cc-depth {
+  position: fixed;
+  inset: -40% -30%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 40% at 50% 30%, var(--depth-1) 0%, transparent 70%),
+    radial-gradient(90% 70% at 50% 110%, var(--depth-2) 0%, transparent 70%);
+  transition: background 0.5s;
+  view-transition-name: match-element;
+  view-transition-class: cc-steady;
+}
+.cc-depth > i {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0.9;
+}
+.cc-depth > i:first-child {
+  width: 560px;
+  height: 560px;
+  left: calc(30% - 220px);
+  top: 34%;
+  background: radial-gradient(closest-side, var(--pl), transparent);
+  animation: cc-drift-a 38s ease-in-out infinite alternate;
+}
+.cc-depth > i:last-child {
+  width: 620px;
+  height: 620px;
+  right: calc(30% - 260px);
+  top: 48%;
+  background: radial-gradient(closest-side, var(--pl2), transparent);
+  animation: cc-drift-b 46s ease-in-out infinite alternate;
+}
+@keyframes cc-drift-a {
+  to {
+    translate: 90px -60px;
+  }
+}
+@keyframes cc-drift-b {
+  to {
+    translate: -80px 70px;
+  }
+}
+html[data-motion="less"] .cc-depth > i {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-depth > i {
+    animation: none;
+  }
+}
+
+/* Page headings carry a little of the light. */
+main h1 {
+  text-shadow: 0 10px 30px var(--pl);
+}
+
+/* Fogged glass: the top bar and the bottom bar on phones (words under them are only a soft blur). */
+.cc-topbar,
+.cc-topbar::before {
+  background: color-mix(in srgb, var(--ground) 72%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  backdrop-filter: blur(22px) saturate(1.4);
+}
+.cc-topbar {
+  border-bottom-color: transparent !important;
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--line) 80%, transparent);
+}
+@media (max-width: 760px) {
+  .cc-bar {
+    background: color-mix(in srgb, var(--surface-color) 52%, transparent);
+    -webkit-backdrop-filter: blur(26px) saturate(1.5);
+    backdrop-filter: blur(26px) saturate(1.5);
+    border-color: transparent;
+    box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line), 0 22px 44px -6px var(--shade);
+  }
+  :root.dark .cc-bar {
+    box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line), 0 22px 44px -6px var(--shade);
+  }
+}
+/* Small controls are fogged too. */
+.cc-seg {
+  background: var(--fog);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+/* Cards lift off the ground: a soft, deep shadow and a hint of light around them. Only the outermost card, so nested cards don't stack shadows. */
+:is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass):not(:is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass, .cc-bubble-card, [role="dialog"]) *) {
+  box-shadow: var(--shadow-lift);
+}
+
+/* The main button: his glassy shine on top (kept off the middle, where the words sit, so they keep 4.5:1) and a soft glow under it. */
+.cc-b-go {
+  background:
+    linear-gradient(172deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0) 34%),
+    linear-gradient(180deg, color-mix(in srgb, var(--peri) 90%, #fff), var(--peri) 45%, color-mix(in srgb, var(--peri) 90%, #000));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 10px 26px -8px color-mix(in srgb, var(--peri) 60%, transparent);
+}
+
+/*
+ * Cards tilt a touch as they pass through the screen (at most 2.5 degrees),
+ * driven by the scroll itself, so it never lags or jumps. Browsers that can't
+ * tie an animation to scrolling simply keep the cards flat. A card with an
+ * open menu comes forward so the menu is never under the next card.
+ */
+@keyframes cc-tilt {
+  from {
+    transform: perspective(900px) rotateX(-2.5deg);
+  }
+  to {
+    transform: perspective(900px) rotateX(2.5deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    html:not([data-motion="less"]) main :is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass):not(:is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass) *):not(.cc-sink, .cc-appear, [data-flash]) {
+      animation: cc-tilt linear both;
+      animation-timeline: view();
+    }
+    html:not([data-motion="less"]) main :is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass):not(:is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass) *):is(.cc-rise, .cc-loaded):not(.cc-sink, .cc-appear, [data-flash]) {
+      animation:
+        cc-tilt linear both,
+        cc-rise-in 450ms var(--ease-arrive) backwards;
+      animation-timeline: view(), auto;
+    }
+    main :is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass):has([aria-expanded="true"], [role="menu"], .cc-menu-out) {
+      position: relative;
+      z-index: 6;
+    }
+  }
+}
+
+/* More contrast: no see-through glass anywhere, and plain edges instead of soft light. */
+html[data-contrast="more"] :is(.cc-topbar, .cc-topbar::before) {
+  background: var(--ground);
+}
+html[data-contrast="more"] :is(.cc-bar, .cc-seg) {
+  background: var(--surface-color);
+}
+html[data-contrast="more"] .cc-depth > i {
+  display: none;
 }
 
 /*
