@@ -785,6 +785,10 @@ export function VoiceBar({
     ) : (
       "Turning it into text…"
     );
+  // Your tab's stretch is measured before the glide moves it (see useYouStretch).
+  const barForm = useRef<HTMLFormElement>(null);
+  const youBox = useRef<HTMLSpanElement>(null);
+  useYouStretch(youBox, barForm, mark, !wide && (open || talking));
   useMarkGlide(mark, open);
   // Opening the bar to type: the tabs fade away over the field instead of vanishing.
   const tabsBox = usePresence(!open, 180);
@@ -841,6 +845,7 @@ export function VoiceBar({
         changes: it glows softly and shows sound waves inside.
       */}
       <form
+        ref={barForm}
         onSubmit={submit}
         data-open={open ? "" : undefined}
         data-guide="phone-bar"
@@ -853,6 +858,10 @@ export function VoiceBar({
             )}
           </span>
         )}
+        {/* Your tab, stretched into the bar while you type or talk (phones). */}
+        <span ref={youBox} className="cc-you-box" aria-hidden>
+          <i />
+        </span>
         <span className="sr-only" role="status" aria-live="polite">
           {signal?.label ?? ""}
         </span>
@@ -1026,6 +1035,120 @@ export function VoiceBar({
   );
 }
 
+/** Every stretch shares one speed and easing (globals.css --stretch-ms, --stretch-ease). */
+const STRETCH_MS = 500;
+const STRETCH_EASE = "cubic-bezier(0.3, 1.15, 0.5, 1)";
+/** How far the stretch layer reaches above the bar, so it can start on your raised tab. */
+const STRETCH_UP = 40;
+/** The stretched bar's words fade out this fast before it shrinks. */
+const WORDS_OUT_MS = 180;
+
+/**
+ * The Tour look on phones: when you tap Type or tap your tab to talk, your
+ * tab stretches into the whole bar (orange glass, dark words) and shrinks
+ * back into itself when you're done. The layer's clip runs from your tab's
+ * spot to the bar's outline and back, at the one shared stretch speed; the
+ * words wait until it has settled (globals.css .cc-you-box). With Less
+ * motion the bar's color fades instead.
+ */
+function useYouStretch(
+  box: RefObject<HTMLSpanElement | null>,
+  form: RefObject<HTMLFormElement | null>,
+  mark: RefObject<HTMLButtonElement | null>,
+  on: boolean,
+) {
+  const home = useRef<string | null>(null);
+  const was = useRef(false);
+  // What the stretched bar showed last, kept so its words can fade out in place when it closes.
+  const shown = useRef<{ node: HTMLElement; box: DOMRect }[]>([]);
+  const timers = useRef<number[]>([]);
+  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
+  useLayoutEffect(() => {
+    const el = box.current;
+    const bar = form.current;
+    const you = mark.current;
+    const inner = el?.firstElementChild as HTMLElement | null;
+    if (!el || !bar || !you || !inner) return;
+    // Your tab's outline, in the layer's own coordinates.
+    const tab = () => {
+      const t = (you.querySelector(".cc-voice-mark-size") ?? you).getBoundingClientRect();
+      const b = el.getBoundingClientRect();
+      const r = Math.round(t.width * 0.3);
+      return `inset(${t.top - b.top}px ${b.right - t.right}px ${b.bottom - t.bottom}px ${t.left - b.left}px round ${r}px)`;
+    };
+    const whole = () => `inset(${STRETCH_UP}px 0px 0px 0px round ${getComputedStyle(bar).borderTopLeftRadius || "18px"})`;
+    if (on === was.current) {
+      if (on) {
+        // Stretched: remember the field's words (not the tabs or your tab) for the fade out.
+        shown.current = Array.from(bar.children)
+          .filter((c): c is HTMLElement => c instanceof HTMLElement && !c.matches(".cc-you-box, .cc-bar-half, .cc-voice-mark, .sr-only, .cc-signal"))
+          .map((c) => ({ node: c, box: c.getBoundingClientRect() }));
+      } else if (!el.hasAttribute("data-show")) {
+        // Resting: keep your tab's spot fresh for the next stretch.
+        home.current = tab();
+      }
+      return;
+    }
+    was.current = on;
+    timers.current.forEach((t) => window.clearTimeout(t));
+    timers.current = [];
+    el.querySelectorAll(".cc-you-ghost").forEach((g) => g.remove());
+    const still = reduceMotion();
+    if (still) bar.toggleAttribute("data-you-still", true);
+    else bar.toggleAttribute("data-you-still", false);
+    if (on) {
+      // A stretch caught mid-shrink grows again from where it is.
+      const from = el.hasAttribute("data-show") ? getComputedStyle(inner).clipPath : (home.current ?? tab());
+      el.toggleAttribute("data-show", true);
+      bar.toggleAttribute("data-you-box", true);
+      bar.toggleAttribute("data-you-shrink", false);
+      if (!still) {
+        inner.style.setProperty("transition", "none");
+        inner.style.setProperty("clip-path", from);
+        void inner.getBoundingClientRect();
+        inner.style.setProperty("transition", "");
+      }
+      inner.style.setProperty("clip-path", whole());
+      return;
+    }
+    // Done: the words fade out where they were, then the bar shrinks back into your tab.
+    bar.toggleAttribute("data-you-shrink", true);
+    const to = tab();
+    const b = el.getBoundingClientRect();
+    const ghosts = still
+      ? []
+      : shown.current.map(({ node, box: r }) => {
+          const ghost = node.cloneNode(true) as HTMLElement;
+          if (node instanceof HTMLInputElement) ghost.setAttribute("value", node.value);
+          ghost.removeAttribute("id");
+          ghost.classList.add("cc-you-ghost");
+          Object.assign(ghost.style, { left: `${r.left - b.left}px`, top: `${r.top - b.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+          el.appendChild(ghost);
+          ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: WORDS_OUT_MS, easing: "ease", fill: "forwards" });
+          return ghost;
+        });
+    shown.current = [];
+    const shrink = () => {
+      ghosts.forEach((g) => g.remove());
+      bar.toggleAttribute("data-you-box", false);
+      if (still) el.toggleAttribute("data-show", false);
+      else inner.style.setProperty("clip-path", to);
+      timers.current.push(
+        window.setTimeout(
+          () => {
+            el.toggleAttribute("data-show", false);
+            bar.toggleAttribute("data-you-shrink", false);
+            home.current = tab();
+          },
+          still ? LESS_FADE_MS : STRETCH_MS,
+        ),
+      );
+    };
+    if (still) shrink();
+    else timers.current.push(window.setTimeout(shrink, WORDS_OUT_MS));
+  });
+}
+
 /**
  * Your square glides between its two spots in the phone bar (raised in the
  * middle of the tabs, and at the left of the open field) instead of jumping:
@@ -1060,8 +1183,9 @@ function useMarkGlide(mark: RefObject<HTMLButtonElement | null>, open: boolean) 
     const k = size ? before.size / size : 1;
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(k - 1) < 0.01) return;
     el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${k})` }, { transform: "none" }], {
-      duration: 360,
-      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      // The same speed and easing as your tab's stretch (--stretch-ms, --stretch-ease).
+      duration: STRETCH_MS,
+      easing: STRETCH_EASE,
       id: "cc-mark-glide",
     });
   });

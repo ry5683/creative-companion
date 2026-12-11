@@ -5721,6 +5721,73 @@ html[data-motion="less"] .cc-board-task-bar::after {
 }
 
 /*
+ * Your tab becomes the bar (the Tour look, VoiceBar useYouStretch): on a
+ * phone, Type or a tap on your tab stretches your tab into the whole bar,
+ * orange glass with dark words, at the one shared stretch speed. The layer
+ * reaches 40px above the bar so it can start on your raised tab; its clip
+ * runs from your tab's outline to the bar's and back. The words wait until
+ * it has settled, and fade out in place before it shrinks.
+ */
+.cc-you-box {
+  position: absolute;
+  inset: -40px 0 0 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  filter: drop-shadow(0 2px 0 color-mix(in srgb, var(--you), #000 30%)) drop-shadow(0 10px 16px color-mix(in srgb, var(--you) 38%, transparent));
+}
+.cc-you-box[data-show] {
+  opacity: 1;
+  visibility: visible;
+}
+.cc-you-box > i {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 90% at 22% 40px, rgb(255 255 255 / 0.32), transparent 55%),
+    linear-gradient(180deg, color-mix(in srgb, var(--you), #fff 24%), color-mix(in srgb, var(--you), #000 10%));
+  box-shadow: inset 0 41px 0 -40px rgb(255 255 255 / 0.6);
+  transition: clip-path var(--stretch-ms) var(--stretch-ease);
+}
+.cc-you-ghost {
+  position: absolute;
+  margin: 0;
+  pointer-events: none;
+  animation: none !important;
+}
+.cc-bar:is([data-you-box], [data-you-shrink]) {
+  border-color: transparent;
+}
+.cc-bar[data-you-box] :is(input, p, .cc-talk-side, .cc-talk-hint, .cc-talk-clock, .cc-bar-btn, .cc-you-ghost) {
+  color: var(--on-you, #191816);
+}
+.cc-bar[data-you-box] input::placeholder {
+  color: color-mix(in srgb, var(--on-you, #191816) 66%, transparent);
+}
+/* Less motion: the orange simply fades in and out, and the words come straight in. */
+.cc-bar[data-you-still] .cc-you-box {
+  transition:
+    opacity 150ms ease,
+    visibility 0s linear 150ms;
+}
+.cc-bar[data-you-still] .cc-you-box[data-show] {
+  transition: opacity 150ms ease;
+}
+/* The words come in once your tab has stretched... */
+.cc-bar[data-you-box]:not([data-you-still])[data-open] > :is(.cc-appear-now, .cc-bar-btn, .cc-rise, .cc-pop-in) {
+  animation: cc-appear 260ms var(--ease-arrive) calc(var(--stretch-ms) - 60ms) both;
+}
+.cc-bar[data-you-box]:not([data-you-still]) .cc-bar-half[data-talking] > .cc-talk-side {
+  transition-delay: calc(var(--stretch-ms) - 60ms);
+}
+/* ...and the tabs come back only once it has shrunk home. */
+.cc-bar[data-you-shrink] .cc-half-tabs {
+  opacity: 0;
+  transition: none;
+}
+
+/*
  * The Tour look (Dec 10 preview, theme A, approved Dec 11): the app gets the
  * guided tour's depth. A soft light drifts behind the page, the bars are
  * fogged glass, cards lift off the ground on a soft shadow and tilt a touch
