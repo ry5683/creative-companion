@@ -5577,24 +5577,44 @@ html[data-motion="less"] .cc-board-task-bar::after {
   pointer-events: auto;
   transition: clip-path var(--stretch-ms) var(--stretch-ease);
 }
-.cc-bubble[data-box] .cc-bubble-card > * {
-  opacity: 0;
-  translate: 0 4px;
-  transition:
-    opacity 0.2s,
-    translate 0.3s var(--ease-arrive);
-}
-.cc-bubble[data-box][data-on]:not([data-box-out]) .cc-bubble-card > * {
+/* While it's still his size it looks just like him; his lighter glass fades as he grows into the deeper box, and back as he shrinks. */
+.cc-bubble[data-box] .cc-bubble-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(110% 60% at 28% 0%, rgb(255 255 255 / 0.62), rgb(255 255 255 / 0) 62%),
+    linear-gradient(color-mix(in srgb, var(--comp), #fff 24%), color-mix(in srgb, var(--comp), #000 10%));
   opacity: 1;
-  translate: none;
-  transition-delay: calc(var(--stretch-ms) + 20ms);
+  /* Coming back, it waits for the words to fade first (0.18 s), then turns back into him as he shrinks. */
+  transition: opacity var(--stretch-ms) var(--stretch-ease) 0.18s;
+}
+.cc-bubble[data-box][data-on]:not([data-box-out]) .cc-bubble-card::before {
+  opacity: 0;
+  transition-delay: 0s;
+}
+.cc-bubble[data-box] .cc-bubble-card > :not(.cc-bubble-x, .cc-bubble-time) {
+  position: relative;
+}
+.cc-bubble[data-box]:not([data-on]) .cc-bubble-card > * {
+  opacity: 0;
+}
+/* The words come in once he has finished stretching (held at nothing until then). */
+.cc-bubble[data-box][data-on]:not([data-box-out]) .cc-bubble-card > * {
+  animation: cc-box-words 0.3s var(--ease-arrive) calc(var(--stretch-ms) + 20ms) backwards;
+}
+@keyframes cc-box-words {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
 }
 .cc-bubble[data-box][data-box-out] .cc-bubble-card {
   pointer-events: none;
 }
 .cc-bubble[data-box][data-box-out] .cc-bubble-card > * {
   opacity: 0;
-  translate: none;
   transition: opacity 0.18s;
 }
 .cc-bubble[data-box] :is(.cc-bubble-title, .cc-bubble-x) {
@@ -5663,6 +5683,9 @@ html[data-motion="less"] .cc-board-task-bar::after {
 .cc-box-face > b:last-child {
   left: 58.7%;
 }
+.cc-bubble[data-box][data-box-out] .cc-box-face > b {
+  transition-delay: 0.18s;
+}
 .cc-bubble[data-box][data-on]:not([data-box-out]) .cc-box-face > b {
   top: 30%;
   width: 16%;
@@ -5680,10 +5703,11 @@ html[data-motion="less"] .cc-board-task-bar::after {
   opacity: 0;
   transition: opacity var(--less-fade);
 }
-.cc-bubble[data-box][data-still][data-on]:not([data-box-out]) .cc-bubble-card,
-.cc-bubble[data-box][data-still][data-on]:not([data-box-out]) .cc-bubble-card > * {
+.cc-bubble[data-box][data-still][data-on]:not([data-box-out]) .cc-bubble-card {
   opacity: 1;
-  transition-delay: 0s;
+}
+.cc-bubble[data-box][data-still][data-on]:not([data-box-out]) .cc-bubble-card > * {
+  animation: none;
 }
 .cc-bubble[data-box][data-still] .cc-box-face {
   opacity: 0;
@@ -5694,6 +5718,9 @@ html[data-motion="less"] .cc-board-task-bar::after {
 }
 .cc-bubble[data-box][data-still] .cc-box-face > b {
   transition: none;
+}
+
+/*
  * The Tour look (Dec 10 preview, theme A, approved Dec 11): the app gets the
  * guided tour's depth. A soft light drifts behind the page, the bars are
  * fogged glass, cards lift off the ground on a soft shadow and tilt a touch

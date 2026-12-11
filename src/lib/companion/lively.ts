@@ -579,7 +579,8 @@ export class LivelyEngine {
   /** While a tip is open he holds still so it can be read. */
   holdStill() {
     const b = this.tipBox;
-    if (b && (b.phase === "settle" || b.phase === "open" || b.phase === "close" || b.phase === "hold")) return true;
+    // On his way to the bar he flies; once there he holds still (no drift), so he lands exactly where the box goes.
+    if (b && b.phase !== "puzzle" && (b.phase !== "go" || !this.path)) return true;
     return !!this.bub && this.bub.kind === "tip" && this.bub.ready && !this.merged && !this.drag;
   }
 
@@ -595,15 +596,24 @@ export class LivelyEngine {
     const bar = document.querySelector(".cc-bar")?.getBoundingClientRect();
     const left = bar && bar.width > 0 ? bar.left : 12;
     const right = bar && bar.width > 0 ? bar.right : innerWidth - 12;
-    const bottom = (bar && bar.width > 0 ? bar.top : this.dockTop()) - 12;
+    // Clear of the bar, and of your tab where it stands up out of the bar (phones).
+    const nest = document.querySelector("[data-companion-nest]")?.getBoundingClientRect();
+    const barTop = bar && bar.width > 0 ? bar.top : this.dockTop();
+    const bottom = Math.min(barTop, nest && nest.width > 0 ? nest.top : barTop) - 12;
     const b = this.host.bubble();
     const card = b?.firstElementChild as HTMLElement | null;
     const w = Math.min(right - left, 560);
     const x = left + (right - left - w) / 2;
     let h = 64;
     if (b && card) {
+      // Measured as the box it will be (its width and padding), within this frame, so nothing paints in between.
+      const was = b.hasAttribute("data-box");
+      b.toggleAttribute("data-box", true);
       b.style.setProperty("--bw", `${f(w)}px`);
+      b.style.setProperty("--bh", "0px");
+      b.style.setProperty("--chip", `${f(this.S)}px`);
       h = Math.max(this.S + 24, Math.min(card.scrollHeight, innerHeight * 0.5));
+      if (!was) b.removeAttribute("data-box");
     }
     return { x, y: bottom - h, w, h };
   }
