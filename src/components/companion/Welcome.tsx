@@ -2,14 +2,29 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { eyeColorFor, markDefs } from "@/lib/companion/face";
+import { eyeColorFor } from "@/lib/companion/face";
 import { REST_X, THICK } from "@/lib/companion/glass";
-import { INTRO_END_AT, INTRO_SETTLED_AT, INTRO_TEXT_AT, introFrame } from "@/lib/companion/intro";
+import {
+  BELL_MS,
+  CROWD_COLORS,
+  DRIFT,
+  FLIGHT,
+  RUSH,
+  bellAt,
+  depthBlur,
+  flyStep,
+  planArrival,
+  planCrowd,
+  planFlight,
+  type Body,
+  type Waypoint,
+} from "@/lib/companion/intro";
 import { announceWelcome, prefersReducedMotion, readProfileName, saveProfileName, shownMode } from "@/lib/companion/store";
 
 /**
- * The welcome when the app opens, once per visit: the two squares orbit and
- * meet, he says hello (asking your name the first time). Then
+ * The welcome when the app opens, once per visit: "Out of the crowd". He is
+ * one of many companions drifting in a deep, soft-focus field, notices you,
+ * flies to the front and says hello (asking your name the first time). Then
  * he flies off into the app, or into the bar in Calm and Quiet.
  */
 
@@ -34,15 +49,18 @@ function markSeen() {
 }
 
 /**
- * The welcome when the app opens: the squares orbit together,
- * he smiles and hops, and "Hi, <name>." appears. Tap or press a key to skip.
- * Then the mark flies into the voice bar (Calm and Quiet), or the pair
- * splits off into the app from where it is (Lively).
+ * The welcome when the app opens (lib/companion/intro.ts has the numbers):
+ * other people's companions drift by, soft with distance. He is one of them,
+ * somewhere different every time, at any distance. He notices you (eyes wide,
+ * a bell swing and a "!", like his surprised look in the app), turns happy,
+ * flies freely to the front and lands. Your tab glides out from behind him
+ * (he stays in front) and "Hi, <name>." appears. Tap or press a key to skip:
+ * he hurries home, smoothly. Then the pair flies into the voice bar (Calm and
+ * Quiet), or splits off into the app from where it is (Lively).
  * The first time, it asks what to call you.
  *
- * With less motion it's a still version: the mark, already together, and
- * "Hi, <name>." fade in, stay a moment and fade
- * away. Nothing orbits, hops or flies.
+ * With less motion it's a still version: the crowd, the pair resting together
+ * and "Hi, <name>." fade in, stay a moment and fade away. Nothing flies.
  */
 export function Welcome() {
   const [show, setShow] = useState(false);
@@ -57,13 +75,37 @@ export function Welcome() {
   return show ? createPortal(<WelcomeScreen still={prefersReducedMotion()} onDone={() => setShow(false)} />, document.body) : null;
 }
 
-/** Still welcome: the moment the mark is drawn at (together, eyes open), and how long it stays. */
-const STILL_AT = 4.4;
+/** Still welcome: how long it stays. */
 const STILL_STAY_MS = 2600;
+/** After landing: when your tab comes out, how long it glides, and when the welcome leaves by itself. */
+const TAB_AFTER_MS = 650;
+const TAB_GLIDE_MS = 950;
+const LEAVE_AFTER_MS = 3600;
+
+const EYES = `<svg class="cc-hello-eyes" viewBox="0 0 100 100" aria-hidden="true"><g data-eyes="open"><ellipse cx="35.65" cy="41.6" rx="5.5" ry="7.6"/><ellipse cx="64.35" cy="41.6" rx="5.5" ry="7.6"/></g><g data-eyes="wide"><ellipse cx="35.65" cy="39.5" rx="7.2" ry="10.4"/><ellipse cx="64.35" cy="39.5" rx="7.2" ry="10.4"/></g><g data-eyes="happy" fill="none" stroke-width="5.4" stroke-linecap="round"><path d="M27.65 44.6q8 -11 16 0"/><path d="M56.35 44.6q8 -11 16 0"/></g></svg>`;
+
+/**
+ * A glass tab in real CSS 3D (the same slab as glass.ts draws: slices behind
+ * a lit front, the app's 340px-per-44px perspective, resting at REST_X).
+ */
+function glassTab(kind: "comp" | "you" | "crowd", size: number, slices: number, eyes: boolean) {
+  const wrap = document.createElement("div");
+  wrap.className = "cc-hello-tab";
+  wrap.dataset.kind = kind;
+  wrap.style.width = wrap.style.height = `${size}px`;
+  wrap.style.perspective = `${(340 * size) / 44}px`;
+  const depth = size * THICK;
+  const layers = Array.from({ length: slices }, (_, k) => `<i class="cc-hello-slice" style="transform:translateZ(${(-depth / 2 + (k * depth) / slices).toFixed(1)}px)"></i>`).join("");
+  wrap.innerHTML = `<div class="cc-hello-chip" style="transform:rotateX(${REST_X}deg)">${layers}<i class="cc-hello-front" style="transform:translateZ(${(depth / 2).toFixed(1)}px)">${eyes ? EYES : ""}</i></div>`;
+  return { wrap, chip: wrap.firstElementChild as HTMLElement };
+}
+
+const clampTo = (v: number, m: number) => Math.max(-m, Math.min(m, v));
 
 function WelcomeScreen({ onDone, still }: { onDone: () => void; still: boolean }) {
   const root = useRef<HTMLDivElement>(null);
-  const art = useRef<SVGSVGElement>(null);
+  const art = useRef<HTMLDivElement>(null);
+  const crowdRef = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(() => readProfileName());
   const [asking] = useState(() => !readProfileName());
@@ -77,137 +119,251 @@ function WelcomeScreen({ onDone, still }: { onDone: () => void; still: boolean }
   const exitRef = useRef<() => void>(() => {});
 
   useEffect(() => {
-    const svg = art.current;
+    const box = art.current;
     const el = root.current;
-    if (!svg || !el) return;
-    const q = (k: string) => svg.querySelector<SVGElement>(`[data-k="${k}"]`)!;
-    const parts = {
-      all: q("all"),
-      sq: q("sq"),
-      hole: q("hole"),
-      ys: q("ys"),
-      y1: q("y1"),
-      y2: q("y2"),
-      cs: q("cs"),
-      c1: q("c1"),
-      c2: q("c2"),
-      eo: [...q("eo").children] as SVGElement[],
-      eoG: q("eo"),
-      eh: [...q("eh").children] as SVGElement[],
-      ehG: q("eh"),
-    };
-    const eyeColor = eyeColorFor(getComputedStyle(el).getPropertyValue("--comp"));
-    parts.eoG.setAttribute("fill", eyeColor);
-    parts.ehG.setAttribute("stroke", eyeColor);
-    const set = (n: SVGElement, attrs: Record<string, string>) => {
-      for (const k in attrs) n.setAttribute(k, attrs[k]);
-    };
-    const show = (n: SVGElement, on: boolean) => {
-      const d = on ? "" : "none";
-      if (n.style.display !== d) n.style.display = d;
-    };
+    const field = crowdRef.current;
+    if (!box || !el || !field) return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const later = (ms: number, fn: () => void) => timers.push(setTimeout(fn, ms));
+    const W = innerWidth;
+    const H = innerHeight;
+    const A = box.getBoundingClientRect();
+    const size = A.width * 0.52;
 
-    const now = () => performance.now() / 1000;
-    let last = now();
-    let e = still ? STILL_AT : 0;
+    // Him and your tab, at their resting spots in the 100-box (the mark's spacing: lively.ts handOff reads this box).
+    const you = glassTab("you", size, 8, false);
+    const him = glassTab("comp", size, 8, true);
+    you.wrap.classList.add("cc-hello-you");
+    him.wrap.classList.add("cc-hello-him");
+    him.chip.querySelector("svg")?.setAttribute("style", `--eyes:${eyeColorFor(getComputedStyle(el).getPropertyValue("--comp"))}`);
+    const bang = document.createElement("b");
+    bang.className = "cc-hello-bang";
+    bang.textContent = "!";
+    bang.style.fontSize = `${f(size * 0.5)}px`;
+    bang.setAttribute("aria-hidden", "true");
+    him.wrap.appendChild(bang);
+    const halo = document.createElement("div");
+    halo.className = "cc-hello-halo";
+    box.append(halo, you.wrap, him.wrap);
+
+    // The crowd: other people's companions in a deep field, fully solid, soft only with distance.
+    const world = document.createElement("div");
+    world.className = "cc-hello-world";
+    field.appendChild(world);
+    const crowd = planCrowd(Math.random, W, H, W < 700 ? 34 : 46).map((c) => {
+      const t = glassTab("crowd", size * c.size, 4, true);
+      const [light, deep] = CROWD_COLORS[c.color];
+      t.wrap.style.setProperty("--f1", light);
+      t.wrap.style.setProperty("--f2", deep);
+      t.wrap.style.left = `${c.x.toFixed(0)}px`;
+      t.wrap.style.top = `${c.y.toFixed(0)}px`;
+      t.wrap.style.transform = `translateZ(${c.z.toFixed(0)}px)`;
+      t.wrap.style.filter = `blur(${depthBlur(c.z).toFixed(1)}px)`;
+      world.appendChild(t.wrap);
+      if (!still) {
+        t.wrap.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay: c.delay, fill: "backwards" });
+        t.wrap.animate([{ translate: "0 0" }, { translate: `${c.drift.x.toFixed(0)}px ${c.drift.y.toFixed(0)}px` }], { duration: c.period, direction: "alternate", iterations: Infinity, easing: "ease-in-out" });
+        t.chip.animate([{ transform: `rotateX(${REST_X}deg) rotateY(${c.turn.toFixed(0)}deg)` }, { transform: `rotateX(${(REST_X - c.turn / 6).toFixed(1)}deg) rotateY(${(-c.turn).toFixed(0)}deg)` }], { duration: c.period * 0.55, direction: "alternate", iterations: Infinity, easing: "ease-in-out" });
+      }
+      return { ...c, wrap: t.wrap };
+    });
+    if (!still) world.animate([{ transform: "translateZ(0)" }, { transform: "translateZ(260px)" }], { duration: 7000, easing: "cubic-bezier(.3,0,.3,1)", fill: "forwards" });
+
+    const now = () => performance.now();
+    let landedAt: number | null = null;
+    let settled = false;
     let exitAt: number | null = null;
-    let leavingSince: number | null = null;
     let flown = false;
     let raf = 0;
-    const timers: ReturnType<typeof setTimeout>[] = [];
 
-    const exit = () => {
-      if (exitAt != null) return;
-      exitAt = now();
-      setText(true);
-      setLeaving(true);
+    const setFace = (face: "" | "wide" | "happy") => {
+      if (face) him.chip.dataset.face = face;
+      else delete him.chip.dataset.face;
     };
-    exitRef.current = exit;
+    const landedLook = () => {
+      setFace("happy");
+      halo.dataset.on = "";
+      field.dataset.landed = "";
+      setText(true);
+    };
 
     const flyHome = () => {
       flown = true;
       if (still) {
         // Less motion: nothing flies; the welcome fades away and the mark is already in the bar.
         setGone(true);
-        timers.push(setTimeout(onDone, 400));
+        later(400, onDone);
         return;
       }
       if (shownMode() === "lively") {
         // Lively: the pair carries on from right here, flying off into the app.
-        announceWelcome({ phase: "handoff", rect: svg.getBoundingClientRect() });
-        svg.style.visibility = "hidden";
+        announceWelcome({ phase: "handoff", rect: box.getBoundingClientRect() });
+        box.style.visibility = "hidden";
         setHanded(true);
-        timers.push(setTimeout(() => setGone(true), 60));
-        timers.push(setTimeout(onDone, 900));
+        later(60, () => setGone(true));
+        later(900, onDone);
         return;
       }
       const home = document.querySelector("[data-companion-home]");
-      const a = svg.getBoundingClientRect();
+      const a = box.getBoundingClientRect();
       if (home) {
         const b = home.getBoundingClientRect();
-        svg.style.transition = "transform .7s cubic-bezier(.6,0,.2,1)";
-        svg.style.transform = `translate(${f(b.left - a.left)}px,${f(b.top - a.top)}px) scale(${(b.width / a.width).toFixed(4)})`;
+        box.style.transition = "transform .7s cubic-bezier(.6,0,.2,1)";
+        box.style.transform = `translate(${f(b.left - a.left)}px,${f(b.top - a.top)}px) scale(${(b.width / a.width).toFixed(4)})`;
       }
-      timers.push(setTimeout(() => setGone(true), home ? 450 : 0));
-      timers.push(setTimeout(onDone, home ? 1200 : 750));
+      later(home ? 450 : 0, () => setGone(true));
+      later(home ? 1200 : 750, onDone);
     };
+
+    const exit = () => {
+      if (exitAt != null) return;
+      exitAt = now();
+      setText(true);
+      setLeaving(true);
+      if (landedAt == null && !still) {
+        // Skipped mid-flight: he hurries straight home (smoothly), and your tab follows him out.
+        rush = true;
+        face = true;
+        bell = -1;
+        setFace("happy");
+        route.length = 0;
+        route.push({ x: 0, y: 0, z: 0, home: true });
+        flying = true;
+      }
+    };
+    exitRef.current = exit;
+
+    const tabOut = (fast: boolean) => {
+      you.wrap.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, fill: "forwards" });
+      const glide = you.wrap.animate(
+        [
+          { translate: `${f(size * 0.64)}px ${f(-size * 0.64)}px`, scale: "0.82" },
+          { translate: "0 0", scale: "1" },
+        ],
+        { duration: fast ? 500 : TAB_GLIDE_MS, easing: "cubic-bezier(.25,1.2,.45,1)", fill: "forwards" },
+      );
+      glide.onfinish = () => {
+        settled = true;
+      };
+    };
+
+    // Where he starts and where he notices you: anywhere on screen, any distance (intro.ts).
+    const base = { x: A.left + A.width * 0.665 - W / 2, y: A.top + A.width * 0.335 - H / 2 };
+    const plan = planArrival(Math.random, W, H, base);
+    const body: Body = still ? { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 } : plan.body;
+    const route: Waypoint[] = still ? [] : [plan.drift];
+    let flying = !still;
+    let face = still;
+    let rush = false;
+    let bell = -1;
+    let rx = REST_X;
+    let ry = 0;
+    let last = now();
+    const born = last;
+
+    const land = () => {
+      landedAt = now();
+      him.wrap.animate([{ scale: "1 1" }, { scale: "1.08 .9" }, { scale: "1 1" }], { duration: 420 });
+      landedLook();
+      later(rush ? 0 : TAB_AFTER_MS, () => tabOut(rush));
+    };
+
+    const spotted = () => {
+      // His surprised look from the app: own eyes wide, a bell swing, a "!" in your tab's color.
+      setFace("wide");
+      bell = now();
+      bang.animate(
+        [
+          { opacity: 0, scale: 0.3 },
+          { opacity: 1, scale: 1.1, offset: 0.25 },
+          { opacity: 1, scale: 1, offset: 0.8 },
+          { opacity: 0, scale: 1 },
+        ],
+        { duration: 1000, easing: "ease-out" },
+      );
+      later(1000, () => {
+        if (rush) return;
+        setFace("happy");
+        bell = -1;
+      });
+      later(1600, () => {
+        if (rush) return;
+        setFace("");
+        route.push(...planFlight(Math.random, W, H, body.z));
+        flying = true;
+        // The crowd softens a little more behind him as he leaves it.
+        for (const c of crowd) c.wrap.animate([{ filter: c.wrap.style.filter }, { filter: `blur(${(depthBlur(c.z) + 1.6).toFixed(1)}px)` }], { duration: 1800, delay: 200, fill: "forwards" });
+      });
+    };
+
+    if (still) {
+      landedAt = born;
+      settled = true;
+      you.wrap.style.opacity = "1";
+      landedLook();
+    } else {
+      him.wrap.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay: 300, fill: "backwards" });
+      later(plan.noticeAt, () => {
+        if (rush) return;
+        face = true;
+        route.length = 0;
+        route.push({ x: body.x + body.vx * 0.3, y: body.y + body.vy * 0.3, z: body.z + body.vz * 0.3, stop: true });
+      });
+    }
 
     const tick = () => {
       const t = now();
-      const dt = Math.min(0.05, t - last);
+      const dt = Math.min(0.04, (t - last) / 1000);
       last = t;
-      // Leaving early runs the rest of the coming-together quickly, so it always lands whole.
-      if (!still) e += dt * (exitAt != null && e < INTRO_SETTLED_AT ? 5 : 1);
-      if (e > INTRO_TEXT_AT) setText(true);
-      if (!still && e > INTRO_END_AT && exitAt == null && !askingRef.current) exit();
-      if (exitAt != null && e >= INTRO_SETTLED_AT && leavingSince == null) leavingSince = t;
-      if (leavingSince != null && !flown && (shownMode() !== "lively" || t - leavingSince > 0.28)) flyHome();
-
-      const fr = introFrame(e);
-      const size = { width: f(fr.size), height: f(fr.size), rx: f(fr.radius) };
-      set(parts.all, { opacity: f(fr.opacity) });
-      // Glass chips at the shared resting angle (glass.ts): the edge shows along the bottom.
-      const edge = fr.size * THICK * Math.sin((REST_X * Math.PI) / 180);
-      set(parts.ys, { x: f(fr.you.x), y: f(fr.you.y + edge), ...size });
-      set(parts.y1, { x: f(fr.you.x), y: f(fr.you.y), ...size });
-      set(parts.y2, { x: f(fr.you.x), y: f(fr.you.y), ...size });
-      set(parts.cs, { x: f(fr.companion.x), y: f(fr.companion.y + edge), ...size });
-      set(parts.c1, { x: f(fr.companion.x), y: f(fr.companion.y), ...size });
-      set(parts.c2, { x: f(fr.companion.x), y: f(fr.companion.y), ...size });
-      const eyes = fr.eyes;
-      show(parts.eoG, !!eyes && eyes.kind === "open");
-      show(parts.ehG, !!eyes && eyes.kind === "happy");
-      if (eyes?.kind === "happy") {
-        parts.eh.forEach((p, i) => {
-          const s = i ? 1 : -1;
-          p.setAttribute("d", `M${f(eyes.x + s * 7.5 - 4.2)} ${f(eyes.y + 1.5)}q4.2 -6 8.4 0`);
-        });
-      } else if (eyes) {
-        parts.eo.forEach((n, i) => {
-          const s = i ? 1 : -1;
-          set(n, { cx: f(eyes.x + s * 7.5 - 1), cy: f(eyes.y + 1), ry: f(4 * eyes.openness) });
-        });
+      if (flying && route.length) {
+        const hit = flyStep(body, route, dt, rush ? RUSH : face ? FLIGHT : DRIFT);
+        if (hit) {
+          flying = route.length > 0;
+          if (hit.home) land();
+          else if (hit.stop && !rush) spotted();
+        }
       }
-      if (still ? !flown : !flown || leavingSince == null || t - leavingSince < 1) raf = requestAnimationFrame(tick);
+      // Tilt from motion around the resting angle; idle sway only while he's one of the crowd.
+      const idle = (t - born) / 1000;
+      const sway = face ? 0 : 1;
+      const resting = landedAt != null || (!flying && face);
+      const toY = resting ? 0 : clampTo(body.vx * 0.06, 26) + clampTo(body.vz * 0.003, 8) + sway * Math.sin(idle * 1.6) * 22;
+      const toX = resting ? REST_X : REST_X + clampTo(-body.vy * 0.05, 14) + sway * Math.sin(idle * 1.1 + 1) * 5;
+      ry += (toY - ry) * Math.min(1, dt * 5);
+      rx += (toX - rx) * Math.min(1, dt * 5);
+      const rz = (landedAt == null ? clampTo(body.vx * 0.008, 6) : 0) + (bell >= 0 ? bellAt((t - bell) / BELL_MS) : 0);
+      him.wrap.style.transform = `translate3d(${f(body.x)}px,${f(body.y)}px,${body.z.toFixed(0)}px)`;
+      him.wrap.style.filter = `blur(${depthBlur(body.z, false).toFixed(2)}px)`;
+      him.chip.style.transform = `rotateX(${f(rx)}deg) rotateY(${f(ry)}deg) rotateZ(${f(rz)}deg)`;
+
+      if (landedAt != null && !still && exitAt == null && !askingRef.current && t - landedAt > LEAVE_AFTER_MS) exit();
+      if (exitAt != null && settled && !flown && (shownMode() !== "lively" || t - exitAt > 280)) flyHome();
+      if (!flown || t - exitAt! < 1000) raf = requestAnimationFrame(tick);
     };
     announceWelcome({ phase: "start" });
     raf = requestAnimationFrame(tick);
 
     const skip = () => {
-      if (askingRef.current || e < 0.5) return;
+      if (askingRef.current || now() - born < 500) return;
       exit();
     };
     el.addEventListener("pointerdown", skip);
     window.addEventListener("keydown", skip);
-    if (askingRef.current) timers.push(setTimeout(() => input.current?.focus(), still ? 300 : 2700));
-    else if (still) timers.push(setTimeout(exit, STILL_STAY_MS));
+    if (still && !askingRef.current) later(STILL_STAY_MS, exit);
     return () => {
       cancelAnimationFrame(raf);
       timers.forEach(clearTimeout);
       el.removeEventListener("pointerdown", skip);
       window.removeEventListener("keydown", skip);
+      world.remove();
+      box.replaceChildren();
     };
   }, [onDone, still]);
+
+  // The name box gets focus once the words are in.
+  useEffect(() => {
+    if (text && asking && !greeted) input.current?.focus();
+  }, [text, asking, greeted]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -238,28 +394,9 @@ function WelcomeScreen({ onDone, still }: { onDone: () => void; still: boolean }
       data-handed={handed ? "" : undefined}
       data-still={still ? "" : undefined}
     >
+      <div ref={crowdRef} className="cc-hello-crowd" aria-hidden />
       <div className="cc-hello-in">
-        <svg ref={art} viewBox="0 0 100 100" aria-hidden className="cc-hello-art">
-          <defs dangerouslySetInnerHTML={{ __html: markDefs("cc-hello") }} />
-          <g data-k="all" opacity="0">
-            <g data-k="sq">
-              <rect data-k="ys" fill="url(#cc-helloEY)" />
-              <rect data-k="y1" fill="url(#cc-helloY)" />
-              <rect data-k="y2" fill="url(#cc-helloH)" />
-              <rect data-k="cs" fill="url(#cc-helloEC)" />
-              <rect data-k="c1" fill="url(#cc-helloC)" />
-              <rect data-k="c2" fill="url(#cc-helloH)" />
-            </g>
-            <g data-k="eo" style={{ display: "none" }}>
-              <ellipse rx="2.9" />
-              <ellipse rx="2.9" />
-            </g>
-            <g data-k="eh" fill="none" strokeWidth="2.8" strokeLinecap="round" style={{ display: "none" }}>
-              <path />
-              <path />
-            </g>
-          </g>
-        </svg>
+        <div ref={art} className="cc-hello-art" aria-hidden />
         <h1 className="cc-hello-title font-display">{known ? `Hi, ${known}.` : "Hi there."}</h1>
         <p className="cc-hello-copy">
           {greeted

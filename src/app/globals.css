@@ -2028,11 +2028,142 @@ html:not([data-you-away]) .cc-say-pad[data-state="listening"] .cc-say-pad-waves 
   padding: 24px;
   text-align: center;
 }
+/* One camera for the crowd and for him (intro.ts PERSPECTIVE), so he flies in the same space. */
+.cc-hello {
+  perspective: 900px;
+  overflow: hidden;
+}
+.cc-hello-in,
 .cc-hello-art {
+  transform-style: preserve-3d;
+}
+.cc-hello-art {
+  position: relative;
   width: min(220px, 52vw);
   height: min(220px, 52vw);
-  overflow: visible;
   transform-origin: 0 0;
+}
+/* The crowd: other people's companions, fully solid, soft only with distance (filters set per tab). */
+.cc-hello-crowd {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  perspective: 900px;
+  pointer-events: none;
+}
+.cc-hello-world {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+/* Once he has landed, the ground rises softly under the words so they stay easy to read. */
+.cc-hello-crowd::after {
+  content: "";
+  position: absolute;
+  inset: 40% 0 0;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--ground) 90%, transparent) 30%, var(--ground));
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.cc-hello-crowd[data-landed]::after {
+  opacity: 1;
+}
+/* A glass tab in CSS 3D: slices behind a lit front (the slab glass.ts draws). */
+.cc-hello-tab {
+  position: absolute;
+  --f1: color-mix(in srgb, var(--comp), #fff 22%);
+  --f2: color-mix(in srgb, var(--comp), #000 12%);
+}
+.cc-hello-tab[data-kind="you"] {
+  --f1: color-mix(in srgb, var(--you), #fff 22%);
+  --f2: color-mix(in srgb, var(--you), #000 8%);
+}
+.cc-hello-him,
+.cc-hello-you {
+  width: 52%;
+  height: 52%;
+}
+.cc-hello-him {
+  left: 40.5%;
+  top: 7.5%;
+}
+.cc-hello-you {
+  left: 7.5%;
+  top: 40.5%;
+  opacity: 0;
+}
+.cc-hello-chip {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.cc-hello-chip > i {
+  position: absolute;
+  inset: 0;
+  border-radius: 24%;
+}
+.cc-hello-slice {
+  background: linear-gradient(color-mix(in srgb, var(--f2), #000 6%), color-mix(in srgb, var(--f2), #000 38%));
+}
+.cc-hello-front {
+  background:
+    radial-gradient(110% 60% at 28% 0%, rgb(255 255 255 / 0.6), transparent 62%),
+    linear-gradient(var(--f1), var(--f2));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.8),
+    inset 0 0 0 1px rgb(255 255 255 / 0.22);
+}
+.cc-hello-eyes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: var(--eyes, #191816);
+  stroke: var(--eyes, #191816);
+}
+.cc-hello-eyes g {
+  transition: opacity 0.16s;
+}
+.cc-hello-eyes [data-eyes="wide"],
+.cc-hello-eyes [data-eyes="happy"],
+[data-face] > .cc-hello-front [data-eyes="open"] {
+  opacity: 0;
+}
+[data-face="wide"] > .cc-hello-front [data-eyes="wide"],
+[data-face="happy"] > .cc-hello-front [data-eyes="happy"] {
+  opacity: 1;
+}
+.cc-hello-eyes [data-eyes="happy"] {
+  fill: none;
+}
+.cc-hello-eyes [data-eyes="open"],
+.cc-hello-eyes [data-eyes="wide"] {
+  stroke: none;
+}
+/* His "!" when he notices you, in your tab's color, like his surprised look in the app. */
+.cc-hello-bang {
+  position: absolute;
+  left: 102%;
+  top: -42%;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--you);
+  rotate: 14deg;
+  opacity: 0;
+  pointer-events: none;
+}
+.cc-hello-halo {
+  position: absolute;
+  inset: -60%;
+  border-radius: 50%;
+  background: radial-gradient(color-mix(in srgb, var(--comp) 30%, transparent), transparent 68%);
+  filter: blur(24px);
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.cc-hello-halo[data-on] {
+  opacity: 1;
 }
 .cc-hello-title {
   margin: 10px 0 0;
