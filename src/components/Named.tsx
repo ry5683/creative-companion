@@ -34,8 +34,27 @@ export function NameIcon({ who, lashes = false }: { who: "comp" | "you"; lashes?
  * in the pronoun picked) and of "your tab" marked up. Pass the pronoun,
  * name and lashes while they're being edited; otherwise the saved look is used.
  * `youOnly` marks only "your tab" (for his own lines, where he says "I").
+ * `pop` wraps each word for the box's word-by-word entrance.
  */
-export function Named({ text, pronoun, name, lashes, youOnly = false }: { text: string; pronoun?: Pronoun; name?: string; lashes?: boolean; youOnly?: boolean }) {
+export function Named({
+  text,
+  pronoun,
+  name,
+  lashes,
+  youOnly = false,
+  pop = false,
+  from = 0,
+}: {
+  text: string;
+  pronoun?: Pronoun;
+  name?: string;
+  lashes?: boolean;
+  youOnly?: boolean;
+  /** Each word in its own span (.cc-w, --i its place), so his box can pop them in one after another. */
+  pop?: boolean;
+  /** Where this text's words start counting (a title's words come before its line's). */
+  from?: number;
+}) {
   const look = useLook();
   const p = pronoun ?? look.pronoun;
   const n = (name ?? look.name).trim();
@@ -64,5 +83,30 @@ export function Named({ text, pronoun, name, lashes, youOnly = false }: { text: 
     last = at + word.length;
   }
   out.push(text.slice(last));
-  return <Fragment>{out}</Fragment>;
+  if (!pop) return <Fragment>{out}</Fragment>;
+  let i = from;
+  const popped: ReactNode[] = [];
+  out.forEach((part, n) => {
+    if (typeof part !== "string") {
+      popped.push(
+        <span key={`n${n}`} className="cc-w" style={{ ["--i" as string]: i++ }}>
+          {part}
+        </span>,
+      );
+      return;
+    }
+    part.split(/(\s+)/).forEach((w, k) => {
+      if (!w) return;
+      popped.push(
+        /^\s+$/.test(w) ? (
+          w
+        ) : (
+          <span key={`${n}-${k}`} className="cc-w" style={{ ["--i" as string]: i++ }}>
+            {w}
+          </span>
+        ),
+      );
+    });
+  });
+  return <Fragment>{popped}</Fragment>;
 }

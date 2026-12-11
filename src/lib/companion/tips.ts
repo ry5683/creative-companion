@@ -54,6 +54,13 @@ export type Tip = {
    * buttons leave the bubble to whoever showed it.
    */
   stay?: boolean;
+  /**
+   * Not a finding but what he's doing or just did (lib/companion/status.ts):
+   * he goes straight to the bar and stretches into it, with no puzzled look,
+   * no Not now or Shoo and no countdown. `progress` shows a bar filling
+   * inside the box; `small` makes it a short toast in the middle.
+   */
+  status?: { progress?: "running" | "done"; small?: boolean };
 };
 
 /** One button that fixes every finding in a source at once. */

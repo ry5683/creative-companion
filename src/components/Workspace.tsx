@@ -820,7 +820,9 @@ export function Workspace() {
       ? async () => {
           await generate(target);
         }
-      : () => decide(project, actions, target, decision);
+      : async () => {
+          await decide(project, actions, target, decision);
+        };
     setHeard({ text, line, run });
     heardTimer.current = setTimeout(() => {
       heardTimer.current = null;

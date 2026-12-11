@@ -296,6 +296,7 @@ const PAINTED = [
   "--on-you",
   "--you-strong",
   "--comp",
+  "--comp-box",
   "--comp-strong",
   "--on-peri",
   "--ground",
@@ -327,6 +328,8 @@ function personalVars(you: string, comp: string, dark: boolean): Record<string, 
     const strong = dark ? strongOn(comp, DARK_GROUND, "#ffffff") : strongOn(comp, LIGHT_GROUND, "#000000");
     vars["--comp-strong"] = strong;
     vars["--on-peri"] = onColor(strong);
+    // His box (tips, work bar, toasts): his color, deepened only as far as white words need (4.6:1).
+    vars["--comp-box"] = strongOn(comp, "#ffffff", "#000000");
   }
   return vars;
 }

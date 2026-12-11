@@ -200,6 +200,8 @@ html[data-focus="bold"] :focus-visible {
   /* Personal colors (defaults: the Cinema pair). Settings may override these on <html>. */
   --you: #f28c38;
   --on-you: #191816;
+  /* His box (tips he becomes): his color deepened only until white words pass 4.6:1 (lib/look.ts paints it). */
+  --comp-box: #12827a;
   /* Your tab's color as words on the page, deepened to 4.6:1 (lib/look.ts paints it for other colors). */
   --you-strong: #a96227;
   --comp: #17a398;
@@ -1631,13 +1633,18 @@ input::-webkit-date-and-time-value {
     transform: scaleY(1);
   }
 }
-/* Phones: raised in the middle of the tabs, a little bigger (see .cc-bar-half). */
+/*
+ * Phones: in the middle of the tabs, big (the Tour look: your tab is 56px,
+ * peeking just above the bar). The box is a little bigger than the tab
+ * drawn in it (lively.ts home(): the tab fills 80% of it).
+ */
 @media (max-width: 760px) {
   .cc-bar:not([data-open]) .cc-voice-mark {
-    --m: 52px;
-    width: 64px;
+    --m: 70px;
+    width: 72px;
     height: 56px;
-    margin-top: -26px;
+    margin-block: -14px;
+    translate: 0 -16px;
   }
 }
 /*
@@ -1667,6 +1674,8 @@ input::-webkit-date-and-time-value {
   animation: cc-hint-breathe 2.6s ease-in-out infinite;
 }
 .cc-voice-mark:has([data-companion-nest])::before {
+  /* Centered on your tab as drawn (the nest's middle, which can sit below the button's on phones). */
+  top: calc(var(--m) / 2);
   width: calc(var(--m) * 0.8);
   height: calc(var(--m) * 0.8);
   translate: -50% -50%;
@@ -5572,10 +5581,11 @@ html[data-motion="less"] .cc-board-task-bar::after {
   overscroll-behavior: contain;
   padding: 13px 40px 18px calc(var(--chip) + 26px);
   border: 0;
-  border-radius: 22px;
+  border-radius: 24px;
+  /* As in the preview: his own glass, just deep enough for white words. */
   background:
-    radial-gradient(120% 50% at 20% 0%, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 60%),
-    linear-gradient(color-mix(in srgb, var(--comp), #000 52%), color-mix(in srgb, var(--comp), #000 60%));
+    radial-gradient(120% 50% at 20% 0%, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0) 60%),
+    linear-gradient(var(--comp-box), color-mix(in srgb, var(--comp-box), #000 24%));
   color: #fff;
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.5),
@@ -5616,8 +5626,28 @@ html[data-motion="less"] .cc-board-task-bar::after {
 @keyframes cc-box-words {
   from {
     opacity: 0;
-    translate: 0 4px;
   }
+}
+/* As in the preview: his words pop up one after another once he has stretched (Named pop). */
+.cc-bubble[data-box] .cc-w {
+  display: inline-block;
+  opacity: 0;
+  translate: 0 6px;
+}
+.cc-bubble[data-box][data-on]:not([data-box-out]) .cc-w {
+  opacity: 1;
+  translate: none;
+  transition:
+    opacity 0.2s ease calc(var(--stretch-ms) + var(--i) * 22ms),
+    translate 0.3s cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--stretch-ms) + var(--i) * 22ms);
+}
+.cc-bubble[data-box][data-box-out] .cc-w {
+  opacity: 1;
+  translate: none;
+}
+.cc-bubble[data-box][data-still] .cc-w {
+  translate: none;
+  transition-property: opacity;
 }
 .cc-bubble[data-box][data-box-out] .cc-bubble-card {
   pointer-events: none;
@@ -5630,7 +5660,7 @@ html[data-motion="less"] .cc-board-task-bar::after {
   color: #fff;
 }
 .cc-bubble[data-box] :is(.cc-bubble-lead, .cc-bubble-text, .cc-bubble-pages, .cc-bubble-legend) {
-  color: rgb(255 255 255 / 0.86);
+  color: #fff;
 }
 .cc-bubble[data-box] .cc-bubble-btn {
   border-color: rgb(255 255 255 / 0.4);
@@ -5643,10 +5673,10 @@ html[data-motion="less"] .cc-board-task-bar::after {
 .cc-bubble[data-box] :is(.cc-bubble-btn[data-primary], .cc-bubble-legend .cc-bubble-btn[data-look="primary"]) {
   border-color: #fff;
   background: #fff;
-  color: color-mix(in srgb, var(--comp), #000 58%);
+  color: var(--comp-box);
 }
 .cc-bubble[data-box] .cc-bubble-btn[data-link] {
-  color: rgb(255 255 255 / 0.86);
+  color: #fff;
 }
 .cc-bubble[data-box] :is(.cc-bubble-btn, .cc-bubble-x):focus-visible {
   outline-color: #fff;
@@ -5672,6 +5702,11 @@ html[data-motion="less"] .cc-board-task-bar::after {
 }
 .cc-bubble[data-box] .cc-box-face {
   display: block;
+}
+/* Just shrunk back into him: hidden at once, not faded as a plain bubble. */
+.cc-bubble[data-box-gone] {
+  visibility: hidden;
+  transition: none;
 }
 .cc-box-face > b {
   position: absolute;
@@ -5727,6 +5762,53 @@ html[data-motion="less"] .cc-board-task-bar::after {
 }
 .cc-bubble[data-box][data-still] .cc-box-face > b {
   transition: none;
+}
+
+/*
+ * His work bar and toasts (lib/companion/status.ts), in the box he becomes:
+ * a thin bar that fills while he works (slowing as it goes, since he can't
+ * know how long) and runs to the end when he's done; a toast is one line,
+ * its words and Undo side by side.
+ */
+.cc-work-bar {
+  position: relative;
+  display: block;
+  height: 5px;
+  margin-top: 10px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.22);
+}
+.cc-work-bar > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 92%;
+  border-radius: inherit;
+  background: #fff;
+  transform-origin: left;
+  animation: cc-work-fill 14s cubic-bezier(0.1, 0.6, 0.3, 1) calc(var(--stretch-ms) + 20ms) both;
+}
+.cc-work-bar[data-done] > i {
+  width: 100%;
+  animation: none;
+  transition: width 300ms var(--ease-arrive);
+}
+@keyframes cc-work-fill {
+  from {
+    scale: 0 1;
+  }
+}
+.cc-bubble[data-box] .cc-bubble-card[data-status="toast"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cc-bubble-card[data-status] .cc-bubble-acts:is([hidden]) {
+  display: none;
+}
+.cc-bubble-card[data-status="toast"] .cc-bubble-acts {
+  margin: 0;
 }
 
 /*

@@ -74,11 +74,17 @@ export function TipBody({ open }: { open: { source: string; tip: Tip; index: num
   return (
     <>
       {lead && <span className="cc-bubble-lead">{lead}</span>}
-      <b className="cc-bubble-title">{tip.title}</b>
-      {tip.text && <p className="cc-bubble-text"><Named text={tip.text} youOnly /></p>}
+      <b className="cc-bubble-title"><Named text={tip.title} youOnly pop /></b>
+      {tip.text && <p className="cc-bubble-text"><Named text={tip.text} youOnly pop from={tip.title.split(/\s+/).length} /></p>}
+      {/* His work bar (lib/companion/status.ts): fills while he works, and all the way when he's done. */}
+      {tip.status?.progress && (
+        <span className="cc-work-bar" data-done={tip.status.progress === "done" ? "" : undefined} aria-hidden>
+          <i />
+        </span>
+      )}
       <TipLegend legend={tip.legend} />
       {/* Ways out first (Shoo, Not now), then the fixes, so the fix he suggests sits last, on the right. */}
-      <div className="cc-bubble-acts" data-tour={tip.stay ? "" : undefined}>
+      <div className="cc-bubble-acts" data-tour={tip.stay ? "" : undefined} hidden={tip.only && !tip.actions.length && !fixAll ? true : undefined}>
         {!tip.only && (
           <>
             <button type="button" className="cc-bubble-btn" data-link="" title="Quiet on everything here until you reload" onClick={() => {

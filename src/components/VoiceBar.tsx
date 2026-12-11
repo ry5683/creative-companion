@@ -19,7 +19,7 @@ import { usePresence } from "./usePresence";
 import { YourSquareLight, YourSquareWords } from "./YourSquareStatus";
 import { useMicHint } from "@/lib/companion/micHint";
 import { useShownMode } from "@/lib/companion/store";
-import { LESS_FADE_MS, reduceMotion } from "@/lib/access";
+import { LESS_FADE_MS, reduceMotion, stretchesFor } from "@/lib/access";
 
 /** Fired after an OS file picker closes so hands-free voice resumes right away. */
 export const RESUME_VOICE_EVENT = "cc-voice-resume";
@@ -788,7 +788,7 @@ export function VoiceBar({
   // Your tab's stretch is measured before the glide moves it (see useYouStretch).
   const barForm = useRef<HTMLFormElement>(null);
   const youBox = useRef<HTMLSpanElement>(null);
-  useYouStretch(youBox, barForm, mark, !wide && (open || talking));
+  useYouStretch(youBox, barForm, mark, !wide && (open || talking), talking ? "talk" : "type");
   useMarkGlide(mark, open);
   // Opening the bar to type: the tabs fade away over the field instead of vanishing.
   const tabsBox = usePresence(!open, 180);
@@ -1071,6 +1071,7 @@ function useYouStretch(
   form: RefObject<HTMLFormElement | null>,
   mark: RefObject<HTMLButtonElement | null>,
   on: boolean,
+  part: "type" | "talk",
 ) {
   const home = useRef<string | null>(null);
   const was = useRef(false);
@@ -1108,7 +1109,8 @@ function useYouStretch(
     timers.current.forEach((t) => window.clearTimeout(t));
     timers.current = [];
     el.querySelectorAll(".cc-you-ghost").forEach((g) => g.remove());
-    const still = reduceMotion();
+    // Less motion, or "How much they stretch" below Full for this part: the orange fades instead.
+    const still = !stretchesFor(part);
     if (still) bar.toggleAttribute("data-you-still", true);
     else bar.toggleAttribute("data-you-still", false);
     if (on) {

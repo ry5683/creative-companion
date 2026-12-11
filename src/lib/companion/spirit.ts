@@ -110,6 +110,7 @@ export function spiritVars(you: string, comp: string, ground: string, dark: bool
     "--you-strong": strongOn(you, ground, dark ? "#ffffff" : "#000000"),
     "--comp": comp,
     "--comp-strong": strong,
+    "--comp-box": strongOn(comp, "#ffffff", "#000000"),
     "--on-peri": onColor(strong),
     "--peri-tint": tint,
     "--peri-ink": strongOn(comp, tint, dark ? "#ffffff" : "#000000"),
