@@ -151,6 +151,23 @@ const WHIMS: Record<Personality, [number, number, number]> = { curious: [0.12, 0
 const f = (n: number) => n.toFixed(1);
 /** An opacity, fine enough to fade smoothly. */
 const o = (n: number) => n.toFixed(2);
+/** Where the "tap to talk" glow last went, so it's only written when your tab moves. */
+let hintAt = "";
+function followHint(x: number, y: number, s: number, r: number) {
+  const m = document.querySelector<HTMLElement>(".cc-voice-mark");
+  if (!m) return;
+  const b = m.getBoundingClientRect();
+  const at = `${(x - b.left).toFixed(1)} ${(y - b.top).toFixed(1)} ${s.toFixed(1)} ${r.toFixed(1)}`;
+  if (at === hintAt && m.hasAttribute("data-you-at")) return;
+  hintAt = at;
+  const [l, t, w, rr] = at.split(" ");
+  m.style.setProperty("--you-l", `${l}px`);
+  m.style.setProperty("--you-t", `${t}px`);
+  m.style.setProperty("--you-s", `${w}px`);
+  m.style.setProperty("--you-r", `${rr}px`);
+  m.toggleAttribute("data-you-at", true);
+}
+
 /** How far the listening look (glow, ring, waves) has faded in, 0 to 1. */
 const hearFade = { v: 0, at: 0 };
 const now = () => performance.now() / 1000;
@@ -410,6 +427,9 @@ export class LivelyEngine {
     this.nestSvg = null;
     this.hideBubble();
     this.pet.stop();
+    // The tap-to-talk glow goes back to its own spot (Calm and Quiet draw the whole mark there).
+    document.querySelector(".cc-voice-mark")?.removeAttribute("data-you-at");
+    hintAt = "";
   }
 
   private later(s: number, fn: () => void) {
@@ -2335,6 +2355,9 @@ export class LivelyEngine {
     const glowRect = (x: number, y: number, gid: string) =>
       `<rect x="${f(x)}" y="${f(y)}" width="${f(Sy)}" height="${f(Sy)}" rx="${f(Ry)}" fill="var(--you)" opacity="${o(0.6 * hear)}" filter="url(#${gid})"/>`;
     const yBox = { x: YX, y: YY, w: Sy, h: Sy };
+    // The "tap to talk" glow around your tab (globals.css .cc-voice-mark[data-you-at]) follows your tab's
+    // drawn size and spot every frame, so it shrinks with it when he docks on it (Ryan, Dec 11).
+    if (!away) followHint(YX, YY, Sy, Ry);
     const ysq = nest || away ? "" : (hearing ? glowRect(YX, YY, "lvG") : "") + glassChip("lv", "Y", (fill, extra = "") => `<rect ${YR} fill="${fill}"${extra}/>`, yBox, REST, 0.6);
     if (nest) {
       const nx = YX - nest[0];
