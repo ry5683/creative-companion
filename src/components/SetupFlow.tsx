@@ -7,6 +7,7 @@ import { PaneSwap } from "./PaneSwap";
 import { voiceForPronoun } from "@/lib/voices";
 import { useAccess } from "@/lib/useAccess";
 import { useHosted } from "@/lib/useHosted";
+import { useFeature } from "@/lib/useFeatures";
 import { settleWithin } from "@/lib/warmUp";
 import { avatarFrom } from "@/lib/avatar";
 import { companionReact, companionSay, readMode, readProfile, saveProfile, setCompanionMode, useCompanionMode, type CompanionMode, type Profile } from "@/lib/companion/store";
@@ -190,6 +191,8 @@ function Setup() {
   // Steps with parts that ask the server for something: start those loads
   // early, so each step slides in complete rather than filling in after.
   const hosted = useHosted();
+  // Hosted, the editor plugins connect only once their codes are set up (lib/readiness.ts): until then, not offered at all.
+  const editorsReady = useFeature("connectCodes");
   const warmUpStep = (s: Step): Promise<unknown>[] =>
     s === "look" && hosted ? [warmUpConnectEditingApp()] : s === "voice" ? [warmUpTalkToMe()] : [];
   useEffect(() => {
@@ -418,9 +421,11 @@ function Setup() {
                 options={[["auto", "Match device"], ["light", "Light"], ["dark", "Dark"], ["tool", "Match my editing app"]]}
               />
             </Field>
-            <Field label="Lightroom or Resolve" note="Optional. Send finished shoots straight here from your editor. A browser upload always works too.">
-              <ConnectEditingApp />
-            </Field>
+            {(!hosted || editorsReady) && (
+              <Field label="Lightroom or Resolve" note="Optional. Send finished shoots straight here from your editor. A browser upload always works too.">
+                <ConnectEditingApp />
+              </Field>
+            )}
           </>
         )}
 

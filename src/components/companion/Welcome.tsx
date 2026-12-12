@@ -22,19 +22,29 @@ import {
 import { announceWelcome, prefersReducedMotion, readProfileName, saveProfileName, shownMode } from "@/lib/companion/store";
 
 /**
- * The welcome when the app opens, once per visit: "Out of the crowd". He is
+ * The welcome the first time the app opens (and after two weeks away): "Out of the crowd". He is
  * one of many companions drifting in a deep, soft-focus field, notices you,
  * flies to the front and says hello (asking your name the first time). Then
  * he flies off into the app, or into the bar in Calm and Quiet.
  */
 
 const SEEN_KEY = "cc-welcomed";
+/** When this browser last opened the app (ms), so a returning visit can skip the welcome. */
+const LAST_OPEN_KEY = "cc-last-open";
+/** Away this long and the welcome plays again, as a welcome back. */
+const AWAY_MS = 14 * 24 * 60 * 60 * 1000;
 const f = (n: number) => n.toFixed(1);
 
-/** Once per visit: the welcome plays when the app opens, not on every page. */
-function seenThisVisit(): boolean {
+/**
+ * The welcome plays the first time the app opens in this browser, and again
+ * only after two weeks away. A busy photographer opening the app to check a
+ * post shouldn't wait through it every time. Never twice in one visit.
+ */
+function shouldWelcome(): boolean {
   try {
-    return window.sessionStorage.getItem(SEEN_KEY) === "1";
+    if (window.sessionStorage.getItem(SEEN_KEY) === "1") return false;
+    const last = Number(window.localStorage.getItem(LAST_OPEN_KEY));
+    return !Number.isFinite(last) || last <= 0 || Date.now() - last > AWAY_MS;
   } catch {
     return false;
   }
@@ -43,8 +53,9 @@ function seenThisVisit(): boolean {
 function markSeen() {
   try {
     window.sessionStorage.setItem(SEEN_KEY, "1");
+    window.localStorage.setItem(LAST_OPEN_KEY, String(Date.now()));
   } catch {
-    // Plays again next page load; harmless.
+    // Storage off: shouldWelcome already said no, so it doesn't loop.
   }
 }
 
@@ -65,8 +76,10 @@ function markSeen() {
 export function Welcome() {
   const [show, setShow] = useState(false);
   useEffect(() => {
-    if (seenThisVisit()) return;
+    const welcome = shouldWelcome();
+    // Every open counts as "last open", so two weeks away is measured from the last visit.
     markSeen();
+    if (!welcome) return;
     // Shown from the browser only, after the first paint, so the server render never includes it.
     const frame = requestAnimationFrame(() => setShow(true));
     return () => cancelAnimationFrame(frame);

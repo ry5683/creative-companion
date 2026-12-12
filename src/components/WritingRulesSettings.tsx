@@ -9,6 +9,8 @@ import { PLATFORMS, PLATFORM_RULES, type Platform } from "@/lib/platforms";
 import {
   DEFAULT_WRITING_RULES,
   HASHTAG_CHOICES,
+  MAX_BOOK_CHARS,
+  MAX_BUSINESS_CHARS,
   MAX_CTA_CHARS,
   MAX_SIGN_OFF_CHARS,
   cleanWritingRules,
@@ -48,14 +50,21 @@ const EMOJI_HINT: Record<EmojiRule, string> = {
 /** The hashtag choices as the segmented control's keys ("voice", "0", "1"...). */
 const TAGS: [string, string][] = HASHTAG_CHOICES.map((c) => [c === null ? "voice" : String(c), hashtagLabel(c)]);
 
+/** The rules you type rather than pick. */
+type WordKey = "cta" | "signOff" | "shoots" | "area" | "book";
+const WORD_KEYS: WordKey[] = ["cta", "signOff", "shoots", "area", "book"];
+const NO_WORDS: Record<WordKey, string> = { cta: "", signOff: "", shoots: "", area: "", book: "" };
+const wordsOf = (rules: WritingRules): Record<WordKey, string> =>
+  Object.fromEntries(WORD_KEYS.map((key) => [key, rules[key]])) as Record<WordKey, string>;
+
 export function WritingRulesSection() {
   const [rules, setRules] = useState<WritingRules>(DEFAULT_WRITING_RULES);
   const [platforms, setPlatforms] = useState<Platform[] | null>(null);
   const [limit, setLimit] = useState<number | null>(null);
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);
   // What the boxes show while you type; saved after a pause or when you leave the box.
-  const [cta, setCta] = useState("");
-  const [signOff, setSignOff] = useState("");
+  const [words, setWords] = useState<Record<WordKey, string>>(NO_WORDS);
+  const { cta, signOff } = words;
   const typing = useRef<number | undefined>(undefined);
   const saved = useRef<WritingRules>(DEFAULT_WRITING_RULES);
   // The rules as shown right now, for saves that run after a pause (a state value there could be stale).
@@ -75,8 +84,7 @@ export function WritingRulesSection() {
         saved.current = loaded;
         current.current = loaded;
         setRules(loaded);
-        setCta(loaded.cta);
-        setSignOff(loaded.signOff);
+        setWords(wordsOf(loaded));
         setPlatforms(r.settings.platforms?.length ? r.settings.platforms : ["instagram"]);
         setLimit(typeof r.platformLimit === "number" ? r.platformLimit : null);
       })
@@ -97,19 +105,18 @@ export function WritingRulesSection() {
       })
       .catch(() => {
         show(saved.current);
-        setCta(saved.current.cta);
-        setSignOff(saved.current.signOff);
+        setWords(wordsOf(saved.current));
         setStatus({ text: "Couldn't save that. Try again.", error: true });
       });
   };
 
   /** Saves typed words after a short pause, so every key press isn't a request. */
-  const typed = (key: "cta" | "signOff", value: string) => {
-    (key === "cta" ? setCta : setSignOff)(value);
+  const typed = (key: WordKey, value: string) => {
+    setWords((now) => ({ ...now, [key]: value }));
     window.clearTimeout(typing.current);
     typing.current = window.setTimeout(() => commit(key, value), 900);
   };
-  const commit = (key: "cta" | "signOff", value: string) => {
+  const commit = (key: WordKey, value: string) => {
     window.clearTimeout(typing.current);
     if (value.replace(/\s+/g, " ").trim() !== current.current[key]) save({ [key]: value });
   };
@@ -148,6 +155,43 @@ export function WritingRulesSection() {
       <p className="m-0 px-1 fs-13.5 leading-snug text-[var(--ink-muted)]">
         Every post in your voice follows these, and each change is kept at once. Posts in a client&apos;s voice keep the client&apos;s own style.
       </p>
+      <Group>
+        <Row label="What you shoot" top>
+          <input
+            className={`${field} sm:max-w-[420px]`}
+            value={words.shoots}
+            maxLength={MAX_BUSINESS_CHARS}
+            placeholder="Weddings and elopements"
+            aria-label="What you shoot"
+            onChange={(e) => typed("shoots", e.target.value)}
+            onBlur={(e) => commit("shoots", e.target.value)}
+          />
+        </Row>
+        <Row label="Where you work" top>
+          <input
+            className={`${field} sm:max-w-[420px]`}
+            value={words.area}
+            maxLength={MAX_BUSINESS_CHARS}
+            placeholder="Sonoma County"
+            aria-label="Where you work"
+            onChange={(e) => typed("area", e.target.value)}
+            onBlur={(e) => commit("area", e.target.value)}
+          />
+          <p className={hint}>Your hashtags and search words use it, so people nearby find you.</p>
+        </Row>
+        <Row label="Where people book you" top>
+          <input
+            className={`${field} sm:max-w-[420px]`}
+            value={words.book}
+            maxLength={MAX_BOOK_CHARS}
+            placeholder="yourstudio.com/contact"
+            aria-label="Where people book you"
+            onChange={(e) => typed("book", e.target.value)}
+            onBlur={(e) => commit("book", e.target.value)}
+          />
+          <p className={hint}>Your posts end with a short line pointing here. On Instagram it says &ldquo;link in bio&rdquo;, since links there don&apos;t open.</p>
+        </Row>
+      </Group>
       <Group>
         <Row label="Where you post" top>
           {platforms ? (
@@ -213,7 +257,11 @@ export function WritingRulesSection() {
               />
             </div>
           ) : null}
-          <p className={hint}>Ends your social posts and blog posts. In a week of posts, only two carry it, so it never reads like an ad.</p>
+          <p className={hint}>
+            {rules.cta || !rules.book
+              ? "Ends your social posts and blog posts. In a week of posts, only two carry it, so it never reads like an ad."
+              : "Empty, so your posts end with a short line pointing to where people book you. Write your own to say it your way."}
+          </p>
         </Row>
         <Row label="Sign-off" top>
           <input

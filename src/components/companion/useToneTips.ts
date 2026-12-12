@@ -16,6 +16,13 @@ export function toneTipSource(projectId: string | undefined): string {
 const BUTTON: Record<string, string> = { story: "Tell it as a story", lens: "Write it from behind the lens" };
 
 /**
+ * How long a draft is on screen before he brings an offer up himself: time to
+ * read it first. Until then the offer waits in his list (tap him to see it),
+ * and approving before then means he never interrupts at all.
+ */
+const READ_FIRST_MS = 20_000;
+
+/**
  * The tones he offers on a shoot (lib/tones): at most two, one per open
  * draft, shown for the draft on screen. Yes rewrites that draft in the tone
  * (as a change for this draft only); Not now rests it.
@@ -41,6 +48,16 @@ export function useToneTips(project: Project | null, kind: OutputKind, actions: 
   const shown = useMemo(() => (openKinds ? offers.filter((o) => o.kind === kind && openKinds.split(",").includes(o.kind)) : []), [offers, kind, openKinds]);
   const busy = actions.busy !== null;
   const run = actions.run;
+
+  // Which draft has been on screen long enough to read; reset when you move to another.
+  const [readKind, setReadKind] = useState<string | null>(null);
+  const showing = shown.length > 0 ? kind : null;
+  useEffect(() => {
+    if (!showing) return;
+    const timer = window.setTimeout(() => setReadKind(showing), READ_FIRST_MS);
+    return () => window.clearTimeout(timer);
+  }, [showing, projectId]);
+  const settled = showing !== null && readKind === showing;
 
   useEffect(() => {
     if (!projectId) return;
@@ -72,9 +89,9 @@ export function useToneTips(project: Project | null, kind: OutputKind, actions: 
         if (how === "notnow") void answer(o, "no");
       },
     }));
-    // While a draft is being rewritten, offers about it wait.
-    setTips(source, busy ? [] : tips, { announce: !busy });
-  }, [shown, busy, source, projectId, run]);
+    // While a draft is being rewritten, offers about it wait. He brings one up only once you've had time to read the draft.
+    setTips(source, busy ? [] : tips, { announce: !busy && settled });
+  }, [shown, busy, source, projectId, run, settled]);
 
   // Leaving the shoot: nothing left to offer.
   useEffect(() => () => setTips(source, []), [source]);
