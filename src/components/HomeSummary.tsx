@@ -105,7 +105,7 @@ export function HomeSummary({ voiceCard }: { voiceCard?: ReactNode }) {
         <div>
           <span className="cc-mono">
             {day ? `${day} · ` : ""}
-            {projects === null ? "Checking" : statusLine(ready.length, projects.filter((p) => p.stage === "start").length)}
+            {projects === null ? "Checking" : projects.length === 0 ? "Your first shoot" : statusLine(ready.length, projects.filter((p) => p.stage === "start").length)}
           </span>
           <h1 className="cc-h !mb-2">
             {hello}
@@ -120,7 +120,9 @@ export function HomeSummary({ voiceCard }: { voiceCard?: ReactNode }) {
                   : `${ready.length} shoots are ready. About ${Math.max(1, Math.round(ready.reduce((sum, p) => sum + reviewMinutes(p), 0) / ready.length))} minutes each.`
                 : toStart
                   ? `Nothing to check yet. ${toStart.name} is waiting for its posts to be written.`
-                  : "You're all caught up. New shoots show up here when you export from Lightroom or Resolve."}
+                  : projects.length === 0
+                    ? "Add photos from a finished shoot and say what happened. Your first posts are ready in about a minute."
+                    : "You're all caught up. Add your next shoot once it's edited."}
           </p>
           {/* Phones: the buttons span the page, one above the other. Computers: New shoot is in the top bar. */}
           <div className="flex flex-wrap gap-2 max-[760px]:flex-col max-[760px]:[&>*]:w-full">
@@ -140,9 +142,11 @@ export function HomeSummary({ voiceCard }: { voiceCard?: ReactNode }) {
                   <PlusIcon />
                   New shoot
                 </Link>
-                <Link href="/shoots#approved" transitionTypes={FORWARD} className={buttonClass("secondary", "lg")}>
-                  See what you approved
-                </Link>
+                {posts.length > 0 && (
+                  <Link href="/shoots#approved" transitionTypes={FORWARD} className={`${buttonClass("secondary", "lg")} cc-rise`}>
+                    See what you approved
+                  </Link>
+                )}
               </>
             )}
           </div>

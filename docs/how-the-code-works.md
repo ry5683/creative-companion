@@ -326,7 +326,11 @@ caption in their voice, fix what's off, and say whether it sounds like them.
    from it.
    **Writing rules** (Settings > Writing, `WritingRulesSettings.tsx`, every
    plan) go last in the request so they win: how many emoji and hashtags,
-   a call to action, a sign-off, and where you post. `src/lib/writingRules.ts`
+   a call to action, a sign-off, where you post, and your business (what
+   you shoot, where you work, where people book you; Home asks for these
+   once, in `BusinessCard.tsx`). Posts market you by default: up to 3
+   specific hashtags, a first line with the words people search, and, once
+   you've said where people book you, a short booking line. `src/lib/writingRules.ts`
    turns them into the request's WRITING RULES section (`writingRulesFor()`
    in `service.ts`, also used by `revise.ts` and the week planner) and the
    companion holds posted captions to them. They are saved with the app's

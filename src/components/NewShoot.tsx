@@ -549,7 +549,8 @@ export function NewShoot() {
     try {
       if (!made.current) {
         setProgress({ what: "Making the shoot", done: 0, of: photos.length });
-        const chosen = name.trim() || dayName();
+        // Left blank: the name he suggested from the photos and note (shown above the box), else the day.
+        const chosen = name.trim() || names.list[names.at] || dayName();
         const { project } = await api<{ project: Project }>(
           "/api/projects",
           jsonRequest("POST", {
@@ -941,9 +942,10 @@ export function NewShoot() {
                       disabled={locked}
                       onClick={() => makeCover(photo.key)}
                       aria-label={`Make photo ${index + 1} the cover`}
-                      className="absolute bottom-1 left-1 rounded-md bg-black/65 px-1.5 py-0.5 fs-11 font-medium text-white opacity-100 hover:bg-black/80 disabled:hidden sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+                      className="absolute bottom-1 left-1 rounded-md bg-black/40 px-1.5 py-0.5 fs-11 font-medium text-white opacity-100 hover:bg-black/80 disabled:hidden sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
                     >
-                      Cover
+                      {/* Only the first photo is the cover; the others offer to become it. */}
+                      Make cover
                     </button>
                   )}
                   <button
