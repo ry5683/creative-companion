@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import { reduceMotion } from "@/lib/access";
 import { blogToMarkdown, postsToWrite, reelToText } from "@/lib/drafts";
@@ -471,7 +471,7 @@ function PostPiece({ project, handle, bar, change }: PieceProps) {
       <ColHead kind="carousel" project={project}>
         <Where label="Show the post as" value={app} onPick={(v) => (setApp(v), setOpen(false))} options={[["instagram", "Instagram"], ["facebook", "Facebook"]]} />
       </ColHead>
-      <div className="nh-card" data-signed={locked ? "" : undefined} aria-label={`A close match of how the post will look on ${app === "facebook" ? "Facebook" : "Instagram"}`} role="group">
+      <div className="nh-card" data-app={app} style={{ "--nh-ratio": FRAME_RATIO[post.frame ?? "portrait"] } as CSSProperties} data-signed={locked ? "" : undefined} aria-label={`A close match of how the post will look on ${app === "facebook" ? "Facebook" : "Instagram"}`} role="group">
         {app === "instagram" ? (
           <>
             <Swipe shoot={project.id} photos={photos} ratio={FRAME_RATIO[post.frame ?? "portrait"]} head={(count) => (

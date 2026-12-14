@@ -1532,3 +1532,27 @@ html[data-motion="less"] .nh *::after {
     display: none;
   }
 }
+
+/*
+ * On a phone the whole Instagram post shows at once: header, photo, the row
+ * of actions and the caption fit between the tabs and Approve. Its width
+ * comes from the height that's free (232px is everything but the photo:
+ * the card's header, dots, actions and caption, and the switch under it).
+ */
+@media (max-width: 899px) {
+  .nh-pieces {
+    container-type: size;
+  }
+  .nh-col[data-kind="carousel"] > .nh-colhead {
+    order: 2;
+    justify-content: center;
+  }
+  .nh-col[data-kind="carousel"] > .nh-card[data-app="instagram"] {
+    align-self: center;
+    width: clamp(180px, calc((100cqh - 232px) * var(--nh-ratio, 0.8)), 100%);
+  }
+  .nh-card[data-app="instagram"] .nh-cap {
+    font-size: calc(13px * var(--t));
+    line-height: 1.35;
+  }
+}
