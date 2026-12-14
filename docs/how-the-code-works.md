@@ -124,6 +124,25 @@ compared per post and platform by platform, so posting more, or on a
 different platform, never reads as doing better or worse. The monthly
 report's writing numbers open pages here too (`/results/first-try`...).
 
+## The new Home (not shown yet)
+
+A new Home is being built beside the old one. It appears only in a build
+with `NEXT_PUBLIC_CC_NEW_HOME=on` (`newHomeOn()` in `src/lib/newHome.ts`,
+checked in `src/app/page.tsx`); without it nothing on the site changes.
+`src/components/home/NewHome.tsx` shows one shoot: its line as the
+headline, then the social post (as Instagram or Facebook), the blog (as a
+page of your site) and the Reel (as Instagram or TikTok), three columns on
+a wide screen and three tabs on a phone. Words are changed where they
+stand, Approve sits under each piece, and a signed piece offers its
+hand-off in the same place. It loads and saves through the same routes as
+the shoot page, so both always agree. Its rules (which shoot opens, the
+line, where a caption is cut, the Reel's clock) are pure functions in
+`src/lib/newHome.ts` with tests in `tests/new-home.test.ts`. Its look is
+`src/components/home/new-home.css`, scoped to `.nh`: a neutral light look
+and a true-black dark one, with its own rail (wide) and bottom bar
+(phone). On that page the old top bar, voice bar and flying companion are
+hidden by one rule at the top of that file; every other page is untouched.
+
 ## Getting around the app
 
 Each place is reached from one spot. On a computer, Home and Approved sit in
