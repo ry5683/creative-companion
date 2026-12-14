@@ -904,7 +904,7 @@ function Nothing({ shoots, error }: { shoots: ProjectSummary[]; error: string })
           <path d="M6 28l8-8 6 6 4-4 8 8" />
         </svg>
         <h2>Bring in a shoot</h2>
-        <p>The photos you would show a client. Eight to twelve is plenty. He only looks, he never changes them.</p>
+        <p>The photos you would show a client. Four is enough to start. He only looks, he never changes them.</p>
         <Link href="/new" className="nh-primary">Choose photos</Link>
       </section>
       {shoots.length > 0 && <ShootList title="Earlier" shoots={shoots.slice(0, 3)} />}
