@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit everything: post, blog and Reel</title>
+<meta name="claude:search" content="A clickable mock of a full editor in a photographer's marketing app. From a simple post, blog or Reel, one Edit everything tap opens every tool: photo order with drag, framing, layouts, borders, words, caption, tags, grid preview, blog blocks and search settings, and a Reel timeline with motion, words, cover and TikTok settings. Dark, web and phone.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#F4F4F2;--mut:#A6A6A2;--line:#262626;--card:#0D0D0D;--c2:#161616;--teal:#5FD3C4;--or:#F28C38;--warn:#F2B85C}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;min-height:44px}
+input,textarea,select{font:inherit;color:var(--ink);background:#0b0b0b;border:1px solid #7C7C78;border-radius:10px;padding:10px 12px;width:100%}
+textarea{resize:vertical;line-height:1.45}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.top{max-width:1400px;margin:0 auto;padding:22px 20px 14px;display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end;justify-content:space-between}
+.top h1{margin:0;font-weight:500;font-size:28px;letter-spacing:-.02em;line-height:1.1}
+.top p{margin:6px 0 0;color:var(--mut);max-width:70ch;font-size:15px}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{padding:0 14px;border-radius:9px;color:var(--mut);font-size:14.5px}
+.seg button[aria-pressed=true]{background:#F4F4F2;color:#000;font-weight:600}
+.wrap{display:flex;justify-content:center;gap:28px;padding:0 20px 30px;max-width:1400px;margin:0 auto;align-items:flex-start}
+.app{container:app/inline-size;position:relative;width:100%;height:min(880px,calc(100vh - 110px));min-height:640px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#000;display:flex;flex-direction:column}
+.phone .app{width:390px;height:820px;border-radius:44px;border:8px solid #1b1b1b;flex:none}
+.notes{max-width:1400px;margin:0 auto;padding:0 20px 50px;color:var(--mut);font-size:15px;columns:3 300px;column-gap:32px}
+.notes h2{color:var(--ink);font-size:16px;margin:0 0 6px;font-weight:600}
+.notes section{break-inside:avoid;margin-bottom:20px}.notes ul{margin:0;padding-left:18px}.notes li{margin-bottom:5px}
+@media(max-width:720px){.app,.phone .app{width:100%;height:calc(100vh - 130px);border-radius:16px;border-width:1px}}
+/* shared bits */
+.solid{background:#F4F4F2;color:#000;border-radius:12px;padding:0 18px;font-weight:600;font-size:15px}
+.ghost{border:1px solid #3a3a3a;border-radius:12px;padding:0 16px;font-size:15px}
+.chip{border:1px solid #3a3a3a;border-radius:999px;padding:0 14px;font-size:14px;min-height:38px}
+.chip[aria-pressed=true]{border-color:var(--teal);color:var(--teal);background:rgba(95,211,196,.08)}
+.lk{color:var(--ink);text-decoration:underline;text-underline-offset:3px;text-decoration-color:#666;font-size:14px;min-height:36px;padding:0 4px}
+.pil{width:32px;height:32px;flex:none;border-radius:10px;background:linear-gradient(150deg,rgba(120,226,214,.96),rgba(34,150,140,.95) 55%,rgba(12,84,78,.97));box-shadow:inset 0 3px 6px rgba(255,255,255,.26),inset 0 -3px 8px rgba(0,0,0,.22),0 4px 10px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;gap:6px;animation:br 6s ease-in-out infinite}
+.pil span{width:3.5px;height:6px;border-radius:50%;background:#04201D;animation:bl 7s linear infinite}
+@keyframes br{50%{transform:scale(1.04)}}
+@keyframes bl{0%,47%{transform:scaleY(1)}48.5%{transform:scaleY(.1)}50%,100%{transform:scaleY(1)}}
+/* head + strip */
+.hd{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line);flex:none}
+.hd .back{color:var(--mut);font-size:15px;padding:0 6px}
+.pills{display:flex;gap:4px;margin:0 auto;background:#0d0d0d;border:1px solid var(--line);border-radius:12px;padding:3px}
+.pills button{white-space:nowrap;padding:0 14px;border-radius:9px;color:var(--mut);font-size:14.5px;min-height:38px}
+.pills button[aria-current=true]{background:#222;color:var(--ink);font-weight:600}
+.hd .ur{display:flex;gap:2px}.hd .ur button{width:40px;color:var(--ink)}.hd .ur button:disabled{color:#444;cursor:default}
+.saved{font-size:13.5px;color:var(--mut);white-space:nowrap}
+.strip{display:flex;gap:12px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line);background:#070707;flex:none;min-height:52px}
+.say{flex:1;font-family:'Source Serif 4',Georgia,serif;font-size:16.5px;line-height:1.3;color:var(--teal)}
+/* body */
+.body{flex:1;display:flex;min-height:0;position:relative}
+.rail{width:92px;flex:none;border-right:1px solid var(--line);overflow-y:auto;padding:8px 6px;display:flex;flex-direction:column;gap:2px;scrollbar-width:thin}
+.rail button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:10px;color:var(--mut);font-size:13px;line-height:1.15;text-align:center}
+.rail button svg{width:22px;height:22px}
+.rail button[aria-pressed=true]{background:#1a1a1a;color:var(--ink)}
+.rail button[aria-pressed=true] svg{color:var(--teal)}
+.rail .warnd{position:relative}.rail .warnd::after{content:"";position:absolute;top:8px;right:16px;width:8px;height:8px;border-radius:50%;background:var(--warn)}
+.stage{flex:1;display:flex;flex-direction:column;min-width:0;background:radial-gradient(ellipse at 50% 30%,#121212,#000 70%)}
+.sbar{display:flex;align-items:center;gap:10px;padding:10px 16px;flex-wrap:wrap;flex:none}
+.sbar .info{font-size:14px;color:var(--mut);margin-left:auto}
+.sbar .seg button{min-height:36px;font-size:14px}
+.view{flex:1;overflow:auto;padding:6px 24px 30px;display:flex;flex-direction:column;align-items:center}
+.insp{width:360px;flex:none;border-left:1px solid var(--line);overflow-y:auto;padding:16px 18px 40px;background:#050505}
+.insp h2{font-size:18px;font-weight:600;margin:0 0 2px}
+.insp .sub{color:var(--mut);font-size:14px;margin:0 0 14px}
+.grp{margin:0 0 18px}.grp>label,.grp>.lb{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:600;margin:0 0 7px}
+.grp .lb small,.grp>label small{font-weight:400;color:var(--mut)}
+.grp .hint{font-size:14px;color:var(--mut);margin:6px 0 0}
+.grp .seg{border-color:#2c2c2c}.grp .seg button{flex:1 1 auto;min-height:40px;padding:0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>.ghost,.row>.solid{flex:1}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--teal);min-height:32px}
+.sw{display:flex;gap:8px;flex-wrap:wrap}.sw button{width:40px;height:40px;border-radius:50%;border:2px solid #333}
+.sw button[aria-pressed=true]{border-color:var(--teal);box-shadow:0 0 0 2px #000 inset}
+.tg{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-top:1px solid #1a1a1a;width:100%;text-align:left;min-height:52px}
+.tg b{display:block;font-weight:500;font-size:15px}.tg small{display:block;color:var(--mut);font-size:14px;line-height:1.35}
+.tg i{margin-left:auto;flex:none;width:44px;height:26px;border-radius:13px;background:#333;position:relative;transition:background .2s;margin-top:2px}
+.tg i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#bbb;transition:transform .2s}
+.tg[aria-checked=true] i{background:var(--teal)}.tg[aria-checked=true] i::after{transform:translateX(18px);background:#04201D}
+.cnt{font-size:13.5px;color:var(--mut);text-align:right;margin-top:4px}.cnt.over{color:var(--warn)}
+.thg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.thg button{padding:0;aspect-ratio:3/4;border-radius:8px;overflow:hidden;position:relative;border:2px solid transparent;min-height:0}
+.thg button img{width:100%;height:100%;object-fit:cover;display:block}
+.thg button[aria-pressed=true]{border-color:var(--teal)}
+.thg button[aria-pressed=true]::after{content:"✓";position:absolute;right:4px;top:4px;width:22px;height:22px;border-radius:50%;background:var(--teal);color:#04201D;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.thg button .n{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.7);font-size:12px;border-radius:6px;padding:0 5px}
+.lst{display:flex;flex-direction:column;gap:8px}
+.li{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid #1e1e1e;border-radius:12px;padding:10px}
+.li img{width:44px;height:58px;object-fit:cover;border-radius:6px;flex:none}
+.li .x{margin-left:auto;color:var(--mut);min-height:36px;width:36px;flex:none}
+.li textarea,.li input{font-size:14.5px;padding:8px 10px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.tags span{display:inline-flex;align-items:center;gap:2px;background:#1a1a1a;border-radius:999px;padding:0 4px 0 12px;font-size:14px}
+.tags span button{min-height:32px;width:30px;color:var(--mut)}
+.warnbox{border:1px solid #4a3a1c;background:#1a140a;border-radius:12px;padding:10px 12px;font-size:14px;color:#F6D9A6;margin:0 0 14px}
+.warnbox b{color:var(--warn)}
+.pad9{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:132px}
+.pad9 button{min-height:36px;border:1px solid #2c2c2c;border-radius:6px}.pad9 button[aria-pressed=true]{background:var(--teal);border-color:var(--teal)}
+.foc{position:relative;width:150px;border-radius:8px;overflow:hidden;cursor:crosshair;touch-action:none}
+.foc img{width:100%;display:block}.foc i{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.6)}
+/* drag that you can see */
+.drg{touch-action:pan-x pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.isph{opacity:.18;outline:2px dashed var(--teal);outline-offset:-2px}
+.lift{position:fixed;z-index:9999;pointer-events:none;margin:0!important;transition:transform .15s ease-out,box-shadow .15s;transform:scale(1.08) rotate(-2deg);box-shadow:0 24px 50px rgba(0,0,0,.85),0 0 0 2px var(--teal);border-radius:10px;overflow:hidden;background:#000}
+.lift.drop{transition:left .2s ease,top .2s ease,transform .2s ease,box-shadow .2s;transform:none;box-shadow:none}
+/* post preview */
+.igp{width:min(480px,100%);background:#000;border:1px solid #222;border-radius:14px;overflow:hidden;flex:none}
+.igh{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.av{width:32px;height:32px;border-radius:50%;background:url(img/05.jpg) center/cover;box-shadow:0 0 0 2px #000,0 0 0 3.5px #d24}
+.igh b{font-size:14px;display:block;line-height:1.2}.igh small{font-size:13px;color:#ccc;display:block;line-height:1.2}
+.car{position:relative;overflow:hidden}
+.fr{position:relative;display:grid;overflow:hidden;width:100%}
+.fr .pb{position:relative;overflow:hidden;min-height:0}
+.fr .pb img{position:absolute;inset:0;width:100%;height:100%;display:block;-webkit-user-drag:none}
+.fr.l-two{grid-template-columns:1fr 1fr}.fr.l-stack{grid-template-rows:1fr 1fr}
+.fr.l-three{grid-template-columns:1.25fr 1fr;grid-template-rows:1fr 1fr}.fr.l-three .pb:first-child{grid-row:1/3}
+.fr.l-four{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.ovt{position:absolute;max-width:84%;padding:4px 8px;line-height:1.15;pointer-events:none}
+.ptag{position:absolute;transform:translate(-50%,8px);background:rgba(0,0,0,.82);color:#fff;font-size:12.5px;font-weight:600;border-radius:6px;padding:3px 8px;white-space:nowrap;pointer-events:none}
+.ptag::before{content:"";position:absolute;left:50%;top:-5px;margin-left:-5px;border:5px solid transparent;border-top:0;border-bottom-color:rgba(0,0,0,.82)}
+.cnav{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;min-height:0;border-radius:50%;background:rgba(255,255,255,.85);color:#000;font-size:18px;line-height:1}
+.cnav.p{left:8px}.cnav.n{right:8px}
+.cnum{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.7);font-size:12.5px;border-radius:999px;padding:2px 9px}
+.dots{display:flex;justify-content:center;gap:4px;padding:8px 0 2px}.dots i{width:6px;height:6px;border-radius:50%;background:#555}.dots i.on{background:#3897F0}
+.ica{display:flex;gap:14px;padding:4px 12px;font-size:20px}.ica span:last-child{margin-left:auto}
+.capt{padding:2px 12px 14px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}
+.capt b{font-weight:600}.capt .ht{color:#E0F1FF}.capt .more{color:#999;cursor:pointer}
+.capt .fc{display:block;color:#bbb;margin-top:8px;font-size:13.5px}
+.frame-drag .fr .pb img{cursor:grab}
+.tapme .fr{cursor:copy}
+/* filmstrip under the post */
+.fst{display:flex;gap:8px;padding:4px 4px 4px;overflow-x:auto;max-width:100%;scrollbar-width:thin;flex:none;align-items:center}
+.th{width:62px;flex:none;aspect-ratio:4/5;border-radius:8px;overflow:hidden;position:relative;border:2px solid transparent;background:#111;cursor:grab;padding:0;min-height:0}
+.th img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.th[aria-current=true]{border-color:#F4F4F2}
+.th .n{position:absolute;left:3px;top:3px;font-size:11.5px;background:rgba(0,0,0,.72);color:#fff;border-radius:5px;padding:0 5px;line-height:18px}
+.th .lyi{position:absolute;right:3px;bottom:3px;font-size:11px;background:rgba(0,0,0,.72);border-radius:5px;padding:0 4px}
+.th.cut{opacity:.4}
+.addt{width:62px;aspect-ratio:4/5;flex:none;border:1.5px dashed #444;border-radius:8px;color:var(--mut);font-size:24px;min-height:0}
+.fsthint{font-size:13.5px;color:var(--mut);margin:0 0 12px;text-align:center}
+.limitline{display:flex;align-items:center;flex:none;width:2px;align-self:stretch;background:var(--warn);border-radius:2px;position:relative}
+/* grid preview */
+.gridv{width:min(480px,100%);display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.gridv div{aspect-ratio:3/4;overflow:hidden;position:relative;background:#111}
+.gridv img{width:100%;height:100%;object-fit:cover;display:block}
+.gridv div.old img{opacity:.45}
+.gridv div.me{outline:2px solid var(--teal);outline-offset:-2px}
+.gridv .cv{position:absolute;inset:0;display:grid}
+.gph{width:min(480px,100%);display:flex;align-items:center;gap:14px;padding:6px 4px 12px}
+.gph .av{width:64px;height:64px}.gph b{font-size:16px}.gph div small{display:block;color:var(--mut);font-size:13.5px}
+/* facebook preview */
+.fbp{width:min(500px,100%);background:#18191A;border-radius:10px;overflow:hidden;font-family:system-ui,sans-serif}
+.fbp .t{padding:12px 14px;font-size:15px;white-space:pre-wrap}
+.fbg{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.fbg div{aspect-ratio:1;overflow:hidden;position:relative}.fbg img{width:100%;height:100%;object-fit:cover}
+.fbg div:first-child{grid-column:1/3;aspect-ratio:4/3}
+.fbg .plus{position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:600}
+/* blog */
+.bl{width:100%;max-width:760px;background:#FAFAF7;color:#1d1d1b;border-radius:10px;padding:48px 64px 64px;font-family:Inter,system-ui,sans-serif;transition:max-width .3s}
+.bl.dark{background:#111;color:#EDEDE8}
+.bl.mob{max-width:390px;padding:28px 20px 40px}
+.bl.w-n{--w:560px}.bl.w-m{--w:640px}.bl.w-w{--w:100%}
+.bl .in{max-width:var(--w,640px);margin:0 auto}
+.bl.f-serif h1,.bl.f-serif h2,.bl.f-serif blockquote{font-family:'Source Serif 4',Georgia,serif}
+.bl.f-edit h1,.bl.f-edit h2,.bl.f-edit p,.bl.f-edit li,.bl.f-edit blockquote{font-family:'Source Serif 4',Georgia,serif}
+.bl h1{font-size:40px;line-height:1.1;font-weight:500;margin:0 0 10px;letter-spacing:-.01em}
+.bl.mob h1{font-size:30px}
+.bl .meta{font-size:14px;color:#6b6b66;margin:0 0 26px}.bl.dark .meta{color:#A6A6A2}
+.bl.s-s{font-size:16px}.bl.s-m{font-size:18px}.bl.s-l{font-size:20px}
+.bl p,.bl li{line-height:1.7;margin:0}
+.bl h2{font-size:1.5em;font-weight:500;margin:0}
+.bl blockquote{margin:0;font-size:1.45em;line-height:1.35;border-left:3px solid currentColor;padding-left:20px}
+.bk{position:relative;padding:4px 0;margin:0 0 var(--gap,18px);border-radius:6px}
+.bk:hover{box-shadow:0 0 0 1px rgba(95,211,196,.35)}
+.bk.sel{box-shadow:0 0 0 2px var(--teal)}
+.bk .hnd{position:absolute;left:-44px;top:2px;width:34px;min-height:34px;border-radius:8px;color:#8a8a85;font-size:18px;letter-spacing:-3px;opacity:0;cursor:grab;touch-action:none}
+.bl.mob .bk .hnd{left:auto;right:-6px;top:-32px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.bk:hover .hnd,.bk.sel .hnd{opacity:1}
+.bk .pls{position:absolute;left:50%;bottom:calc(var(--gap,18px) * -1 - 15px);transform:translateX(-50%);width:30px;min-height:30px;height:30px;border-radius:50%;background:var(--teal);color:#04201D;font-weight:700;opacity:0;z-index:2}
+.bk.sel .pls{opacity:1}
+.bk [contenteditable]{outline:none;border-radius:4px}
+.bk [contenteditable]:focus{background:rgba(95,211,196,.08)}
+.bl figure{margin:0}.bl figure .ims{display:grid;gap:8px}
+.bl figure img{width:100%;display:block;border-radius:2px;aspect-ratio:var(--ar,3/2);object-fit:cover}
+.bl figure.z-full{margin:0 calc(-64px - (100% - var(--w,640px))/2 * 0)}
+.bl figure.z-wide .ims{margin:0 -40px}.bl.mob figure.z-wide .ims{margin:0}
+.bl figure.z-text .ims{max-width:72%;margin:0 auto}
+.bl figure.z-pair .ims{grid-template-columns:1fr 1fr}.bl figure.z-pair img{--ar:3/4}
+.bl figure.z-grid .ims{grid-template-columns:repeat(3,1fr)}.bl figure.z-grid img{--ar:3/4}
+.bl figcaption{font-size:14px;color:#6b6b66;margin-top:8px;text-align:center}.bl.dark figcaption{color:#A6A6A2}
+.bl .btnb{display:flex;justify-content:center}
+.bl .btnb span{display:inline-block;padding:14px 28px;border-radius:999px;background:#1d1d1b;color:#FAFAF7;font-weight:600}
+.bl.dark .btnb span{background:#EDEDE8;color:#111}
+.bl .btnb.o span{background:none;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor}
+.bl hr{border:0;border-top:1px solid #d6d6d0;margin:10px auto;width:30%}
+.bl .crd{font-size:15px;border-top:1px solid #d6d6d0;padding-top:14px}.bl.dark .crd{border-color:#333}
+.bl .crd b{display:block;margin-bottom:4px}.bl .crd a{color:inherit}
+.bl .faq h3{font-size:1.05em;margin:0 0 4px;font-weight:600}.bl .faq div{margin:0 0 12px}
+.bl .igc{display:flex;gap:14px;align-items:center;border:1px solid #d6d6d0;border-radius:12px;padding:10px;font-size:15px}.bl.dark .igc{border-color:#333}
+.bl .igc img{width:72px;height:90px;object-fit:cover;border-radius:6px}
+.fbar{position:fixed;z-index:50;display:flex;gap:2px;background:#1b1b1b;border:1px solid #333;border-radius:10px;padding:3px;box-shadow:0 8px 20px rgba(0,0,0,.5)}
+.fbar button{min-height:36px;width:40px;border-radius:7px;font-size:15px}.fbar button:hover{background:#2a2a2a}
+.btypes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btypes button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px;border:1px solid #262626;border-radius:12px;background:var(--card)}
+.btypes button b{font-weight:600;font-size:14.5px}.btypes button small{color:var(--mut);font-size:13.5px;line-height:1.3}
+.serp{background:#fff;color:#202124;border-radius:12px;padding:14px;font-family:Arial,sans-serif}
+.serp .u{font-size:13px;color:#4d5156}.serp .t{color:#1a0dab;font-size:19px;line-height:1.3;margin:4px 0}.serp .d{font-size:14px;color:#4d5156;line-height:1.5}
+.og{border:1px solid #333;border-radius:12px;overflow:hidden}.og img{width:100%;aspect-ratio:1.91/1;object-fit:cover;display:block}.og div{padding:8px 12px;font-size:14px}.og small{color:var(--mut);display:block}
+/* reel */
+.rwrap{display:flex;flex-direction:column;align-items:center;width:100%;flex:1;min-height:0}
+.rv{position:relative;height:min(100%,560px);aspect-ratio:9/16;background:#000;border-radius:16px;overflow:hidden;flex:none;box-shadow:0 0 0 1px #222}
+.rvbox{flex:1;min-height:320px;display:flex;justify-content:center;width:100%}
+.rv .L{position:absolute;inset:0;overflow:hidden}
+.rv .L img,.rv .L video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;will-change:transform}
+.rv .L .bgb{filter:blur(24px) brightness(.6);transform:scale(1.2)}
+.rv .wd{position:absolute;left:8%;right:8%;text-align:center;pointer-events:none}
+.rv .wd span{display:inline-block;transition:opacity .2s,transform .2s}
+.rv .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.sz{position:absolute;inset:0;pointer-events:none}
+.sz .t,.sz .b{position:absolute;left:0;right:0;background:repeating-linear-gradient(135deg,rgba(242,184,92,.16) 0 8px,rgba(242,184,92,.06) 8px 16px)}
+.sz .t{top:0;border-bottom:1px dashed var(--warn)}.sz .b{bottom:0;border-top:1px dashed var(--warn)}
+.sz .r{position:absolute;right:0;width:13%;background:repeating-linear-gradient(135deg,rgba(242,184,92,.16) 0 8px,rgba(242,184,92,.06) 8px 16px);border-left:1px dashed var(--warn)}
+.sz em{position:absolute;left:8px;font-size:11.5px;font-style:normal;color:#F6D9A6;background:rgba(0,0,0,.6);padding:0 6px;border-radius:4px}
+.tl{width:100%;flex:none;padding:10px 0 4px;position:relative}
+.tlsc{overflow-x:auto;padding:0 16px 8px;scrollbar-width:thin}
+.tli{position:relative;padding-top:22px}
+.rul{position:absolute;top:0;left:0;height:20px;cursor:pointer;font-size:11.5px;color:var(--mut)}
+.rul span{position:absolute;top:2px;border-left:1px solid #333;padding-left:3px;height:16px;line-height:14px}
+.trk{display:flex;gap:0;height:72px;position:relative}
+.clp{height:72px;flex:none;position:relative;border-radius:8px;overflow:hidden;border:2px solid #000;background:#111;cursor:grab;padding:0;min-height:0}
+.clp .fm{display:flex;height:100%;pointer-events:none}.clp .fm img{height:100%;width:42px;object-fit:cover;flex:none;opacity:.95}
+.clp[aria-current=true]{border-color:#F4F4F2;z-index:1}
+.clp .d{position:absolute;left:4px;bottom:3px;font-size:11.5px;background:rgba(0,0,0,.7);border-radius:4px;padding:0 4px;pointer-events:none}
+.clp .mv{position:absolute;left:4px;top:3px;font-size:11px;background:rgba(0,0,0,.7);border-radius:4px;padding:0 4px;pointer-events:none}
+.clp .eg{position:absolute;right:0;top:0;bottom:0;width:16px;cursor:ew-resize;background:linear-gradient(90deg,transparent,rgba(244,244,242,.85));touch-action:none}
+.clp .eg::after{content:"";position:absolute;right:5px;top:50%;width:3px;height:22px;margin-top:-11px;border-radius:2px;background:#000}
+.clp .vb{position:absolute;right:20px;top:3px;font-size:11px;background:var(--or);color:#000;border-radius:4px;padding:0 4px;font-weight:600}
+.trn{position:absolute;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#000;border:1px solid #555;font-size:11px;display:flex;align-items:center;justify-content:center;z-index:2;pointer-events:none}
+.wtk,.stk{position:relative;height:34px;margin-top:6px}
+.wb{position:absolute;top:0;height:34px;border-radius:8px;background:#163a36;border:1px solid #2a6b63;font-size:13px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:0;color:#CFF5EF;text-align:left}
+.wb[aria-current=true]{border-color:var(--teal);background:#1d4d47}
+.sb{position:absolute;top:0;height:34px;border-radius:8px;font-size:13px;padding:0 8px;line-height:32px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb.vo{background:#3a2a18;border:1px solid #6b4a24;color:#F6D9A6}.sb.so{background:#151515;border:1px dashed #3a3a3a;color:var(--mut)}
+.phd{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none;z-index:3}
+.phd::before{content:"";position:absolute;top:0;left:-5px;border:6px solid transparent;border-top-color:#fff}
+.rctl{display:flex;align-items:center;gap:12px;padding:8px 0 2px}
+.rctl .pp{width:44px;height:44px;border-radius:50%;background:#F4F4F2;color:#000;font-size:16px}
+.rctl .tm{font-variant-numeric:tabular-nums;font-size:14px;color:var(--mut)}
+.cvp{position:relative;width:150px;aspect-ratio:9/16;border-radius:10px;overflow:hidden;background:#111}
+.cvp img{width:100%;height:100%;object-fit:cover}
+.cvp .g{position:absolute;left:0;right:0;top:12.5%;bottom:12.5%;border:2px solid var(--teal);box-shadow:0 0 0 999px rgba(0,0,0,.5)}
+.cvp .ct{position:absolute;left:8%;right:8%;top:42%;text-align:center;font-family:'Source Serif 4',serif;font-size:17px;line-height:1.15;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+/* simple view */
+.simple{flex:1;overflow:auto;padding:20px 24px 30px;display:flex;flex-direction:column;align-items:center;gap:16px}
+.simple .edit{display:inline-flex;align-items:center;gap:8px}
+.simple .note{font-size:14px;color:var(--mut);text-align:center;max-width:46ch;margin:0}
+.sbl{width:min(560px,100%);background:#FAFAF7;color:#1d1d1b;border-radius:10px;padding:26px 30px}
+.sbl h1{font-family:'Source Serif 4',serif;font-weight:500;font-size:28px;line-height:1.15;margin:0 0 12px}
+.sbl img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block;margin:0 0 12px}
+.sbl p{margin:0;line-height:1.6;font-size:16px}
+/* check sheet */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.6);z-index:60;display:flex;align-items:center;justify-content:center;padding:20px}
+.dlg{background:#0e0e0e;border:1px solid #2a2a2a;border-radius:18px;width:min(560px,100%);max-height:100%;overflow:auto;padding:20px 22px}
+.dlg h2{margin:0 0 4px;font-size:20px;font-weight:600}.dlg>p{color:var(--mut);margin:0 0 14px;font-size:15px}
+.ck{display:flex;gap:12px;padding:12px 0;border-top:1px solid #1c1c1c;align-items:flex-start}
+.ck .ic{width:26px;height:26px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}
+.ck.ok .ic{background:#163a36;color:var(--teal)}.ck.w .ic{background:#3a2a10;color:var(--warn)}
+.ck b{font-weight:500;display:block}.ck small{color:var(--mut);font-size:14px;display:block}
+.ck .row{margin-top:8px}.ck .row button{flex:none;min-height:38px;font-size:14px}
+.later{display:inline-block;font-size:13px;font-weight:500;color:#F6D9A6;background:#2a2112;border:1px solid #4a3a1c;border-radius:999px;padding:1px 9px;margin:0 0 10px}
+.inphoto{display:inline-block;font-size:13px;font-weight:500;color:var(--teal);background:#0f2a27;border:1px solid #1f524b;border-radius:999px;padding:1px 9px;margin:0 0 10px}
+.pkh{font-size:13.5px;color:var(--mut);font-weight:600;margin:14px 0 2px}
+/* tool row + sheet on phone, drawer on mid web */
+.trow{display:none}.pl{display:none}
+.sheet .grabber{display:none}
+.insp .close{display:none}
+@container app (max-width:1100px){
+ .insp{position:absolute;right:0;top:0;bottom:0;z-index:20;box-shadow:-20px 0 40px rgba(0,0,0,.6);transform:translateX(102%);transition:transform .25s ease;width:340px}
+ .insp.open{transform:none}
+ .insp .close{display:block;position:absolute;right:8px;top:8px;width:44px;color:var(--mut);font-size:20px}
+ .rail{width:84px}
+}
+@container app (max-width:700px){
+ .wl{display:none}.pl{display:inline}.hd{padding:6px 8px;gap:4px}.hd .solid{white-space:nowrap}.hd .back{font-size:24px;width:36px}.hd .back{font-size:14px;padding:0 4px}.saved{display:none}
+ .pills button{padding:0 9px;font-size:13.5px}
+ .hd .solid{padding:0 12px;font-size:14px}
+ .hd .ur button{width:34px}
+ .strip{padding:6px 12px;min-height:0}.strip .pil{width:26px;height:26px;border-radius:8px}.say{font-size:15px}.strip .lk{font-size:13.5px}
+ .rail{display:none}
+ .body{flex-direction:column}
+ .view{padding:4px 12px 20px}
+ .sbar{padding:6px 12px;gap:6px}.sbar .seg button{padding:0 10px;font-size:13.5px}
+ .trow{display:flex;gap:2px;overflow-x:auto;border-top:1px solid var(--line);padding:4px 6px 10px;flex:none;background:#000;scrollbar-width:none}
+ .trow button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:66px;padding:6px 4px;border-radius:10px;color:var(--mut);font-size:12.5px;flex:none}
+ .trow button svg{width:22px;height:22px}
+ .trow button[aria-pressed=true]{color:var(--ink);background:#1a1a1a}.trow button[aria-pressed=true] svg{color:var(--teal)}
+ .insp{position:absolute;left:0;right:0;top:auto;bottom:0;width:auto;max-height:58%;border-left:0;border-top:1px solid #2a2a2a;border-radius:18px 18px 0 0;transform:translateY(102%);box-shadow:0 -20px 40px rgba(0,0,0,.7);padding:4px 16px 30px;z-index:30}
+ .insp.open{transform:translateY(var(--dy,0px))}
+ .insp .close{top:4px}
+ .insp .grabber{display:flex;justify-content:center;padding:6px 0 8px;touch-action:none;cursor:grab;position:sticky;top:-4px;background:#050505;z-index:2;margin:0 -16px}
+ .insp .grabber i{width:40px;height:5px;border-radius:3px;background:#555}
+ .igp{border-radius:10px}
+ .bl:not(.mob){padding:28px 20px 40px}.bl h1{font-size:30px}.bl figure.z-wide .ims{margin:0}.bk .hnd{left:auto;right:-6px;top:-32px;background:#fff}
+ .rv{height:min(100%,430px)}
+ .rvbox{min-height:260px}
+ .tlsc{padding:0 10px 6px}
+ .simple{padding:14px 12px 20px}
+ .scrim{align-items:flex-end;padding:0}.dlg{border-radius:18px 18px 0 0;max-height:85%}
+ .bk .pls{opacity:1}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+ <div><h1>Edit everything: post, blog and Reel</h1>
+ <p>Each piece stays simple. One tap on <b>Edit everything</b> opens every tool. Hold and drag photos, clips and blocks: you see them lift and drop. Nothing here changes a photo, only how it's shown.</p></div>
+ <div class="seg" id="dev" role="group" aria-label="Show as"><button aria-pressed="true" data-d="web">Web</button><button aria-pressed="false" data-d="phone">Phone</button></div>
+</header>
+<div class="wrap" id="wrap"><div class="app" id="app"></div></div>
+<div class="notes">
+ <section><h2>How it opens</h2><ul><li>Home keeps each piece simple, with Companion's one strip and the quick tiles.</li><li><b>Edit everything</b> sits under each piece and opens this editor on the same piece. <b>Back</b> returns you to Home.</li><li>Post, Your blog and Reel switch at the top, so you never leave the editor to change pieces.</li></ul></section>
+ <section><h2>What's ranked first</h2><ul><li>Tools are ordered by how much they help a photographer, from the research: order and framing first, then layout, borders, words, caption, people, grid, alt text.</li><li>Rarely used settings sit lower in each panel, never in the way.</li></ul></section>
+ <section><h2>Web, not squashed</h2><ul><li>The piece always keeps its real size (the post is 480px wide) in the middle.</li><li>Tools on the left, settings on the right. On narrower windows the settings slide in over the side instead of squeezing the post.</li></ul></section>
+ <section><h2>Phone</h2><ul><li>The piece stays on top, the tools scroll in one row at the bottom, and each tool opens as a sheet you swipe down to close.</li></ul></section>
+ <section><h2>Does it show on Instagram?</h2><ul><li>Yes, for everything marked <b>Saved into the download</b>: order, framing, layouts, borders, words on photos, and the whole Reel (timing, motion, transitions, words, your voice). They are baked into the files you upload.</li><li>Caption, hashtags, alt text and the blog’s search settings are <b>copied for you to paste</b>.</li><li>Tags, collaborators, location, the Reel cover choice, songs and TikTok settings can’t travel in a file. They’re marked <b>You add this in the app</b>, and Companion lists them when you post. If direct posting is approved later, these get set for you.</li></ul></section><section><h2>AI cost</h2><ul><li>None of this calls AI. Every tool is manual. Companion's lines and the alt text come from the one request that already writes the pieces.</li></ul></section>
+ <section><h2>Before it posts</h2><ul><li><b>Check &amp; finish</b> catches the things the apps reject: more than 20 slides, a 6th hashtag, missing alt text, words under the app's buttons, TikTok's required privacy choice.</li></ul></section>
+</div>
+<input type="file" id="vfile" accept="video/*" hidden>
+<script>
+{
+const P=n=>`img/${String(n).padStart(2,'0')}.jpg`;
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ALT={1:"Her hand resting on his arm as they walk through City Hall",2:"Close-up of their hands, her ring catching the light",3:"The couple on the grand staircase, seen from above",4:"Wide view of the rotunda with the couple small in the frame",5:"Him laughing while she fixes his collar",6:"The two of them in a doorway, golden light behind",7:"Her looking back over her shoulder at him",8:"Foreheads touching, eyes closed",9:"A kiss by the window",10:"On the rooftop, he lifts her off the ground",11:"Walking away down a long hallway, hand in hand",12:"City Hall's dome at golden hour"};
+const ICON={
+order:'<path d="M4 7h10M4 12h10M4 17h10M18 5v14M15 8l3-3 3 3M15 16l3 3 3-3"/>',
+frame:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h3M17 9h3M9 4v3M9 17v3"/>',
+layout:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4v16M12 12h8"/>',
+border:'<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="10" height="10"/>',
+text:'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+caption:'<path d="M4 6h16M4 11h16M4 16h10"/>',
+people:'<circle cx="9" cy="8" r="3"/><path d="M3 19c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 010 6M21 19c0-2-1.5-4-4-4.7"/>',
+grid:'<rect x="4" y="4" width="4.5" height="6"/><rect x="9.75" y="4" width="4.5" height="6"/><rect x="15.5" y="4" width="4.5" height="6"/><rect x="4" y="12" width="4.5" height="6"/><rect x="9.75" y="12" width="4.5" height="6"/><rect x="15.5" y="12" width="4.5" height="6"/>',
+alt:'<circle cx="12" cy="12" r="8"/><path d="M12 8v.5M12 11v5"/>',
+add:'<path d="M12 5v14M5 12h14"/>',
+block:'<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 10h8M8 14h5"/>',
+look:'<path d="M5 19L12 5l7 14M8 14h8"/>',
+credits:'<path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h3"/>',
+search:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+details:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+clips:'<rect x="3" y="6" width="5" height="12" rx="1"/><rect x="9.5" y="6" width="5" height="12" rx="1"/><rect x="16" y="6" width="5" height="12" rx="1"/>',
+motion:'<path d="M4 12h11M11 7l5 5-5 5M19 6v12"/>',
+trans:'<rect x="3" y="5" width="9" height="14" rx="1"/><rect x="12" y="5" width="9" height="14" rx="1" opacity=".5"/>',
+sound:'<path d="M5 10v4h4l5 4V6L9 10H5zM17 9a4 4 0 010 6"/>',
+cover:'<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 15h6"/>',
+post:'<path d="M4 12l16-8-6 16-2-6-8-2z"/>'
+};
+const ico=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]||''}</svg>`;
+const TOOLS={
+post:[['order','Order'],['frame','Frame'],['layout','Layout'],['border','Shape & border'],['text','Words'],['caption','Caption'],['people','People & place'],['grid','Your grid'],['alt','Alt text']],
+blog:[['block','This block'],['add','Add a block'],['look','Look'],['credits','Credits'],['search','Search'],['details','Details']],
+reel:[['clips','Clips'],['motion','Motion'],['trans','Transitions'],['text','Words'],['sound','Sound'],['cover','Cover'],['post','Caption & places']]};
+const SAY={
+'post.order':"Hold a photo and drag it. It lifts so you can see where it lands.",
+'post.frame':"Drag the photo inside its frame. Fit shows the whole photo on a mat.",
+'post.layout':"Two to four photos can share one slide. A wide photo can spread across two.",
+'post.border':"One shape and border for every slide keeps the swipe tidy.",
+'post.text':"Words on a photo are optional. Keep them short.",
+'post.caption':"Instagram takes 5 hashtags now. I picked my best 3.",
+'post.people':"Tap the photo to tag someone. Collaborators share it to their followers too.",
+'post.grid':"This is how it sits on your profile. Instagram trims it to 3:4.",
+'post.alt':"These describe each photo for people who can't see it. I wrote them from the shoot.",
+'blog.block':"Tap any words to change them. Drag the handle to move a block.",
+'blog.add':"Pick a block. It goes under the one you selected.",
+'blog.look':"Save the look once and every blog uses it.",
+'blog.credits':"Credit the people who helped. Their links help you get found.",
+'blog.search':"This is what Google shows. Keep the title under 60 characters.",
+'blog.details':"Cover photo, category and date. Readers see these first.",
+'reel.clips':"Hold a clip to move it. Drag its edge to change how long it stays.",
+'reel.motion':"Each photo can drift or push in. The photo itself never changes.",
+'reel.trans':"Cuts feel quick. Fades feel calm.",
+'reel.text':"Keep words out of the striped areas. The app's buttons cover them.",
+'reel.sound':"Songs go on inside Instagram or TikTok. I'll remind you when you post.",
+'reel.cover':"Your cover shows on your profile, trimmed to 3:4.",
+'reel.post':"Pick these now and I'll remind you of each one when you post."};
+
+/* ---------- state ---------- */
+const CAP="She never let go of his arm. Every time I looked up, her hand was on his sleeve, so I stopped posing them and just followed.\n\nCity Hall, one golden hour, two people who clearly like each other a lot.";
+const SL=n=>({ph:[n],lay:'one',fit:'fill',fx:50,fy:50,zoom:1,mat:'#FFFFFF',tx:null,tags:[]});
+function fresh(){return{
+post:{slides:[1,3,4,2,6,7,8,9,10,11,5,12].map(SL),sel:0,fi:0,shape:'45',bw:0,bc:'#FFFFFF',gap:6,cap:CAP,hash:['#cityhallengagement','#engagementphotos','#candidcouple'],first:'',fbDiff:false,fbCap:'',collab:['@harborflorals'],loc:'San Francisco City Hall',alt:{...ALT},view:'feed',saved:null},
+blog:{title:'She never let go of his arm',sel:1,font:'serif',size:'m',width:'m',gap:'airy',theme:'light',dev:'desk',saveLook:false,
+ blocks:[
+  {t:'img',ph:[2],z:'wide',cap:''},
+  {t:'p',h:"I had a whole plan for this one. Steps, the courtyard, the tower at golden hour. Ten minutes in, I gave up on the plan, because every time I looked up she had a hand on his arm."},
+  {t:'p',h:"So we walked. I followed. The best frames came when they forgot I was there: the stairs, the rooftop, the moment he made her laugh by the railing."},
+  {t:'img',ph:[9,10],z:'pair',cap:'The window, then the rooftop.'},
+  {t:'q',h:"You don't need to pose. You just need to bring each other."},
+  {t:'h2',h:'Planning your own?'},
+  {t:'p',h:"If you're planning engagement photos and you're nervous about posing, this is your sign. Bring each other. I'll find the light."},
+  {t:'btn',txt:'Plan your session',link:'/contact',o:false},
+  {t:'cred'}],
+ vendors:[['Flowers','Harbor Florals','harborflorals.com'],['Hair & makeup','Studio Bloom','studiobloom.co']],
+ seoT:'City Hall engagement photos: She never let go of his arm',seoD:"A candid golden-hour engagement session at San Francisco City Hall. No posing, just two people who clearly like each other a lot.",slug:'city-hall-engagement-golden-hour',og:2,cover:2,cat:'Engagements',btags:['City Hall','Engagement'],date:'2026-12-15',exc:'',author:'You'},
+reel:{clips:[10,1,3,8,6,12,9,11].map((n,i)=>({ph:n,dur:1.8,move:['push','drift-l','pull','still','drift-r','pull','push','still'][i],str:1,fit:'fill',bg:'blur',tr:i==3?'fade':'cut'})),sel:0,wsel:0,
+ words:[{txt:'She never let go of his arm.',s:0,e:3.6,style:'serif',size:1,col:'#FFFFFF',pos:'mid',anim:'word'},{txt:'City Hall, golden hour',s:10.8,e:14.4,style:'clean',size:.8,col:'#FFFFFF',pos:'top',anim:'fade'}],
+ cover:1,coverTxt:'',vo:false,vovol:80,clipvol:60,beat:0,safe:'ig',
+ places:{ig:true,tt:true,fb:false},cap:"She never let go of his arm. 15 seconds of City Hall at golden hour.",hash:['#engagementreel','#cityhallengagement'],feed:true,trial:false,
+ tt:{priv:'',com:false,duet:false,stitch:false,biz:false}}
+};}
+let D=fresh();
+const ORIG=JSON.stringify(D);
+const S={dev:'web',piece:'post',view:'simple',tool:{post:'order',blog:'block',reel:'clips'},open:false,hist:[],fut:[],t:0,play:true,check:false,savedAt:''};
+
+function snap(){S.hist.push(JSON.stringify(D));if(S.hist.length>80)S.hist.shift();S.fut=[];stamp()}
+function act(f){snap();f();render()}
+function undo(){if(!S.hist.length)return;S.fut.push(JSON.stringify(D));D=JSON.parse(S.hist.pop());render()}
+function redo(){if(!S.fut.length)return;S.hist.push(JSON.stringify(D));D=JSON.parse(S.fut.pop());render()}
+function stamp(){S.savedAt='Saved';}
+const pc=()=>D.post, sl=()=>D.post.slides[D.post.sel], bg=()=>D.blog, bk=()=>D.blog.blocks[D.blog.sel], rl=()=>D.reel, cl=()=>D.reel.clips[D.reel.sel], wd=()=>D.reel.words[D.reel.wsel];
+const REF={post:pc,slide:sl,blog:bg,blk:bk,reel:rl,clip:cl,word:wd,tt:()=>D.reel.tt,pl:()=>D.reel.places};
+function ref(k){const[a,b]=k.split('.');return[REF[a](),b]}
+function getv(k){const[o,p]=ref(k);return o?o[p]:undefined}
+function setv(k,v){const[o,p]=ref(k);if(o)o[p]=v}
+
+/* ---------- builders ---------- */
+const seg=(label,k,opts,hint)=>`<div class="grp"><div class="lb">${label}</div><div class="seg" role="group" aria-label="${esc(label)}">${opts.map(([v,t])=>`<button data-set="${k}" data-v="${esc(v)}" aria-pressed="${String(getv(k))==String(v)}">${t}</button>`).join('')}</div>${hint?`<p class="hint">${hint}</p>`:''}</div>`;
+const tog=(k,t,s)=>`<button class="tg" role="switch" data-tog="${k}" aria-checked="${!!getv(k)}"><span><b>${t}</b>${s?`<small>${s}</small>`:''}</span><i></i></button>`;
+const rng=(label,k,min,max,step,fmt)=>`<div class="grp"><label for="r-${k}">${label}<small id="o-${k.replace('.','-')}">${fmt(getv(k))}</small></label><input type="range" id="r-${k}" data-rng="${k}" min="${min}" max="${max}" step="${step}" value="${getv(k)}" data-fmt="${encodeURIComponent(fmt.toString())}"></div>`;
+const fld=(label,k,o={})=>{const v=getv(k)??'';const id='f-'+k.replace('.','-');return `<div class="grp"><label for="${id}">${label}${o.max?`<small>${o.tip||''}</small>`:''}</label>${o.area?`<textarea id="${id}" rows="${o.rows||4}" data-k="${k}" ${o.max?`data-max="${o.max}"`:''} placeholder="${esc(o.ph||'')}">${esc(v)}</textarea>`:`<input id="${id}" data-k="${k}" value="${esc(v)}" ${o.max?`data-max="${o.max}"`:''} placeholder="${esc(o.ph||'')}">`}${o.max?`<div class="cnt${v.length>o.max?' over':''}" data-cnt="${k}">${v.length} of ${o.max}</div>`:''}${o.hint?`<p class="hint">${o.hint}</p>`:''}</div>`};
+const sws=(label,k,cols)=>`<div class="grp"><div class="lb">${label}</div><div class="sw">${cols.map(([c,n])=>`<button data-set="${k}" data-v="${c}" aria-label="${n}" aria-pressed="${getv(k)==c}" style="background:${c.startsWith('#')?c:'linear-gradient(135deg,#888,#222)'}"></button>`).join('')}</div></div>`;
+const head=(t,s,k)=>`<button class="close" data-a="close" aria-label="Close">✕</button><div class="grabber" data-grab><i></i></div><h2>${t}</h2>${k=='in'?'<span class="inphoto">Saved into the download</span>':k=='paste'?'<span class="inphoto">Copied for you to paste</span>':k=='app'?'<span class="later">You add this in the app when you post</span>':''}${s?`<p class="sub">${s}</p>`:''}`;
+const fmtS=v=>(+v).toFixed(1)+' s', fmtPct=v=>Math.round(v*100)+'%', fmtPx=v=>v==0?'None':v+' px';
+
+/* ---------- post rendering ---------- */
+const AR={'45':'4/5','11':'1/1','34':'3/4','191':'1.91/1'};
+function frames(){const out=[];pc().slides.forEach((s,i)=>{if(s.lay=='spread'){out.push({s,i,half:0});out.push({s,i,half:1})}else out.push({s,i})});return out}
+function photo(n,s,half,isMain){
+ const fit=s.fit=='fit';
+ if(half!==undefined) return `<div class="pb"><img src="${P(n)}" alt="" style="width:200%;left:${half?'-100%':'0'};object-fit:cover;object-position:50% ${s.fy}%"></div>`;
+ return `<div class="pb" style="background:${fit?s.mat:'#111'};${fit?'padding:5%':''}"><img src="${P(n)}" alt="" ${isMain?'data-pan':''} style="${fit?'position:relative;inset:auto;object-fit:contain':`object-fit:cover;object-position:${s.fx}% ${s.fy}%;transform:scale(${s.zoom});transform-origin:${s.fx}% ${s.fy}%`}"></div>`;
+}
+function frameHTML(f,opt={}){
+ const p=pc(),s=f.s,lay=s.lay=='spread'?'one':s.lay;
+ const need={one:1,two:2,stack:2,three:3,four:4}[lay]||1;
+ const phs=[...s.ph];while(phs.length<need)phs.push(phs[phs.length-1]);
+ const pad=p.bw?`padding:${(p.bw/1080*100).toFixed(2)}%;`:'';
+ const gap=need>1?`gap:${p.gap}px;`:'';
+ const inner=s.lay=='spread'?photo(s.ph[0],s,f.half):phs.slice(0,need).map((n,j)=>photo(n,s,undefined,j==0&&need==1)).join('');
+ const tx=s.tx&&(s.lay!='spread'||f.half==0)?txHTML(s.tx):'';
+ const tags=opt.tags?s.tags.map(t=>`<span class="ptag" style="left:${t.x}%;top:${t.y}%">${esc(t.n||'Who is this?')}</span>`).join(''):'';
+ return `<div class="fr l-${lay}" data-fi style="aspect-ratio:${AR[p.shape]};background:${p.bc};${pad}${gap}">${inner}${tx}${tags}</div>`;
+}
+const POS={tl:'left:6%;top:6%',tc:'left:50%;top:6%;transform:translateX(-50%);text-align:center',tr:'right:6%;top:6%;text-align:right',ml:'left:6%;top:50%;transform:translateY(-50%)',mc:'left:50%;top:50%;transform:translate(-50%,-50%);text-align:center',mr:'right:6%;top:50%;transform:translateY(-50%);text-align:right',bl:'left:6%;bottom:6%',bc:'left:50%;bottom:6%;transform:translateX(-50%);text-align:center',br:'right:6%;bottom:6%;text-align:right'};
+const FONTS={clean:"600 1em Inter,sans-serif",serif:"500 1.1em 'Source Serif 4',serif",label:"600 .7em Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase",box:"600 .9em Inter,sans-serif"};
+function txHTML(t){const bgc=t.bgs=='band'?`background:${t.col=='#000000'?'rgba(255,255,255,.8)':'rgba(0,0,0,.55)'};`:t.bgs=='box'?`background:${t.col=='#000000'?'#fff':'#000'};`:'';const sh=t.bgs=='shadow'?'text-shadow:0 1px 10px rgba(0,0,0,.6);':'';return `<div class="ovt" style="${POS[t.pos]};font:${FONTS[t.style]};font-size:${t.size}px;color:${t.col};${bgc}${sh}">${esc(t.txt).replace(/\n/g,'<br>')}</div>`}
+function capHTML(text,hash,first,open){
+ const full=text+(hash.length?'\n\n'+hash.join(' '):'');
+ const show=open||full.length<=125?full:full.slice(0,125).replace(/\s+\S*$/,'')+'… ';
+ const h=esc(show).replace(/(#[\w]+)/g,'<span class="ht">$1</span>');
+ return `<div class="capt"><b>yourstudio</b> ${h}${!open&&full.length>125?'<span class="more" data-a="capmore">more</span>':''}${first?`<span class="fc"><b>yourstudio</b> ${esc(first)}</span>`:''}</div>`;
+}
+let capOpen=false;
+function postPreview(interactive){
+ const p=pc(),F=frames();p.fi=Math.min(p.fi,F.length-1);const f=F[p.fi];
+ const tool=S.tool.post;
+ const cls=interactive?(tool=='frame'&&f.s.lay=='one'&&f.s.fit=='fill'?' frame-drag':tool=='people'?' tapme':''):'';
+ return `<div class="igp${cls}"><div class="igh"><span class="av"></span><span><b>yourstudio${p.collab.length?` and ${p.collab.length==1?esc(p.collab[0].slice(1)):p.collab.length+' others'}`:''}</b><small>${esc(p.loc)}</small></span><span style="margin-left:auto">•••</span></div>
+ <div class="car" id="car">${frameHTML(f,{tags:interactive&&tool=='people'})}
+ ${p.fi>0?'<button class="cnav p" data-a="prev" aria-label="Previous photo">‹</button>':''}${p.fi<F.length-1?'<button class="cnav n" data-a="next" aria-label="Next photo">›</button>':''}<span class="cnum">${p.fi+1}/${F.length}</span></div>
+ <div class="dots">${F.slice(0,Math.min(F.length,20)).map((_,i)=>`<i class="${i==p.fi?'on':''}"></i>`).join('')}</div>
+ <div class="ica"><span>♡</span><span>💬</span><span>➤</span><span>⌑</span></div>
+ ${capHTML(p.cap,p.hash,p.first,capOpen)}</div>`;
+}
+function filmstrip(){
+ const p=pc();
+ return `<div class="fst drg" id="fst" aria-label="Slides. Hold and drag to change the order.">${p.slides.map((s,i)=>`${i==20?'<span class="limitline" title="Instagram takes 20"></span>':''}<button class="th${i>=20?' cut':''}" data-i="${i}" aria-current="${i==p.sel}" aria-label="Slide ${i+1}${s.lay!='one'?', '+s.lay:''}"><img src="${P(s.ph[0])}" alt=""><span class="n">${i+1}</span>${s.lay!='one'?`<span class="lyi">${{two:'2',stack:'2',three:'3',four:'4',spread:'↔'}[s.lay]}</span>`:''}</button>`).join('')}<button class="addt" data-a="addslide" aria-label="Add photos">+</button></div><p class="fsthint">${p.slides.length>20?`${p.slides.length} slides. Instagram takes 20, so past the yellow line won't go out.`:'Hold and drag to reorder. Tap a slide to edit it.'}</p>`;
+}
+function gridPreview(){
+ const p=pc(),f=frames()[0];const olds=[5,6,7,8,11,3,4,9];
+ return `<div class="gph"><span class="av"></span><div><b>yourstudio</b><small>Wedding and engagement photographer</small></div></div><div class="gridv"><div class="me"><div class="cv">${frameHTML(f).replace('aspect-ratio:'+AR[p.shape],'aspect-ratio:auto;height:100%')}</div></div>${olds.map(n=>`<div class="old"><img src="${P(n)}" alt=""></div>`).join('')}</div><p class="fsthint">Your new post is outlined. The others are older posts.</p>`;
+}
+function fbPreview(){
+ const p=pc(),ph=p.slides.map(s=>s.ph[0]);const txt=p.fbDiff?p.fbCap:p.cap+(p.hash.length?'\n\n'+p.hash.join(' '):'');
+ return `<div class="fbp"><div class="igh"><span class="av"></span><span><b>Your Studio</b><small>Just now · 🌐</small></span></div><div class="t">${esc(txt)}</div><div class="fbg">${ph.slice(0,3).map((n,i)=>`<div><img src="${P(n)}" alt="">${i==2&&ph.length>3?`<span class="plus">+${ph.length-3}</span>`:''}</div>`).join('')}</div></div>`;
+}
+
+/* ---------- blog rendering ---------- */
+function blockHTML(b,i){
+ let c='';
+ const ed=(tag,h)=>`<${tag} contenteditable="true" data-bh="${i}">${h}</${tag}>`;
+ if(b.t=='p')c=ed('p',b.h);else if(b.t=='h2')c=ed('h2',b.h);else if(b.t=='q')c=ed('blockquote',b.h);
+ else if(b.t=='ul')c=`<ul contenteditable="true" data-bh="${i}">${b.h}</ul>`;
+ else if(b.t=='img')c=`<figure class="z-${b.z}"><div class="ims">${b.ph.map(n=>`<img src="${P(n)}" alt="${esc(D.post.alt[n]||'')}">`).join('')}</div>${b.cap||D.blog.sel==i?`<figcaption contenteditable="true" data-cap="${i}" data-ph="Add a caption">${esc(b.cap)}</figcaption>`:''}</figure>`;
+ else if(b.t=='btn')c=`<div class="btnb${b.o?' o':''}"><span>${esc(b.txt)}</span></div>`;
+ else if(b.t=='hr')c='<hr>';
+ else if(b.t=='cred')c=`<div class="crd"><b>Thank you</b>${D.blog.vendors.map(v=>`${esc(v[0])}: <a>${esc(v[1])}</a>`).join(' · ')}</div>`;
+ else if(b.t=='faq')c=`<div class="faq">${b.qs.map((q,j)=>`<div><h3 contenteditable="true" data-fq="${i}.${j}.0">${esc(q[0])}</h3><p contenteditable="true" data-fq="${i}.${j}.1">${esc(q[1])}</p></div>`).join('')}</div>`;
+ else if(b.t=='ig')c=`<div class="igc"><img src="${P(D.post.slides[0].ph[0])}" alt=""><span><b>The post on Instagram</b><br>Shows your post right in the blog.</span></div>`;
+ return `<div class="bk${D.blog.sel==i?' sel':''}" data-i="${i}"><button class="hnd" aria-label="Drag to move this block">⋮⋮</button>${c}<button class="pls" data-a="plus" aria-label="Add a block here">+</button></div>`;
+}
+function blogPreview(){
+ const b=bg();const words=b.blocks.filter(x=>x.h).map(x=>x.h.replace(/<[^>]+>/g,'')).join(' ').split(/\s+/).length+b.title.split(' ').length;
+ S.words=words;
+ return `<article class="bl f-${b.font} s-${b.size} w-${b.width}${b.theme=='dark'?' dark':''}${b.dev=='mob'?' mob':''}" style="--gap:${b.gap=='tight'?'12px':'24px'}"><div class="in"><h1 contenteditable="true" data-title>${esc(b.title)}</h1><p class="meta">${esc(b.cat)} · ${new Date(b.date+'T12:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})} · ${Math.max(1,Math.round(words/220))} min read</p><div id="blks">${b.blocks.map(blockHTML).join('')}</div></div></article>`;
+}
+
+/* ---------- reel rendering ---------- */
+const total=()=>rl().clips.reduce((a,c)=>a+c.dur,0);
+const starts=()=>{let t=0;return rl().clips.map(c=>{const s=t;t+=c.dur;return s})};
+function reelStage(){
+ const r=rl(),pps=S.dev=='phone'||document.getElementById('app').clientWidth<700?38:58,T=total(),st=starts();S.pps=pps;
+ const SZ=r.safe=='ig'?{t:13,b:30,r:true,l:'Instagram'}:r.safe=='tt'?{t:8,b:21,r:true,l:'TikTok'}:null;
+ const ticks=[];for(let s=0;s<=Math.ceil(T);s+=1)ticks.push(`<span style="left:${s*pps}px">${s%2==0?s+'s':''}</span>`);
+ return `<div class="rwrap"><div class="rvbox"><div class="rv" id="rv"><div class="L" id="L0"></div><div class="L" id="L1" style="opacity:0"></div><div class="flash" id="fl"></div><div id="wds"></div>${SZ?`<div class="sz"><div class="t" style="height:${SZ.t}%"><em style="top:4px">${SZ.l} covers this</em></div><div class="r" style="top:${SZ.t}%;bottom:${SZ.b}%"></div><div class="b" style="height:${SZ.b}%"><em style="bottom:6px">Caption and buttons</em></div></div>`:''}</div></div>
+ <div class="rctl"><button class="pp" data-a="play" aria-label="${S.play?'Pause':'Play'}">${S.play?'❚❚':'▶'}</button><span class="tm" id="tm">0.0 / ${T.toFixed(1)} s</span></div>
+ <div class="tl"><div class="tlsc"><div class="tli" style="width:${T*pps+60}px"><div class="rul" id="rul" style="width:${T*pps}px">${ticks.join('')}</div>
+ <div class="trk drg" id="trk">${r.clips.map((c,i)=>`<button class="clp" data-i="${i}" aria-current="${i==r.sel}" style="width:${c.dur*pps}px" aria-label="Clip ${i+1}, ${c.dur.toFixed(1)} seconds"><span class="fm">${Array.from({length:Math.ceil(c.dur*pps/42)},()=>c.vid?`<img src="${P(c.ph)}" alt="" style="filter:hue-rotate(0)">`:`<img src="${P(c.ph)}" alt="">`).join('')}</span><span class="mv">${{still:'Still',push:'Push in',pull:'Pull back','drift-l':'Drift ←','drift-r':'Drift →','drift-u':'Drift ↑'}[c.move]}</span><span class="d">${c.dur.toFixed(1)}s</span>${c.vid?'<span class="vb">Video</span>':''}<span class="eg" data-edge="${i}" aria-hidden="true"></span></button>`).join('')}</div>
+ ${r.clips.slice(0,-1).map((c,i)=>c.tr!='cut'?`<span class="trn" style="left:${(st[i]+c.dur)*pps}px;top:${22+36}px">${{fade:'◐',flash:'✦',slide:'⇢',zoom:'⊕'}[c.tr]}</span>`:'').join('')}
+ <div class="wtk">${r.words.map((w,i)=>`<button class="wb" data-w="${i}" aria-current="${i==r.wsel&&S.tool.reel=='text'}" style="left:${w.s*pps}px;width:${Math.max(30,(w.e-w.s)*pps)}px">Aa ${esc(w.txt)}</button>`).join('')}</div>
+ <div class="stk">${r.vo?`<span class="sb vo" style="left:0;width:${Math.min(T,9)*pps}px">🎙 Your voiceover</span>`:''}<span class="sb so" style="left:${r.vo?Math.min(T,9)*pps+6:0}px;width:${Math.max(160,(T-(r.vo?Math.min(T,9):0))*pps-6)}px">♪ Song: add in Instagram or TikTok</span></div>
+ <div class="phd" id="phd" style="left:0"></div></div></div></div></div>`;
+}
+const MOVES={still:p=>'scale(1.02)',push:(p,k)=>`scale(${1+.14*k*p})`,pull:(p,k)=>`scale(${1+.14*k*(1-p)})`,'drift-l':(p,k)=>`scale(${1+.1*k}) translateX(${(4-8*p)*k}%)`,'drift-r':(p,k)=>`scale(${1+.1*k}) translateX(${(-4+8*p)*k}%)`,'drift-u':(p,k)=>`scale(${1+.1*k}) translateY(${(4-8*p)*k}%)`};
+function setLayer(L,c){
+ const key=c.vid||c.ph+c.fit+c.bg;if(L.dataset.key==key)return L;L.dataset.key=key;
+ const src=P(c.ph);
+ if(c.vid)L.innerHTML=`<video src="${c.vid}" muted autoplay loop playsinline></video>`;
+ else if(c.fit=='fit')L.innerHTML=`${c.bg=='blur'?`<img class="bgb" src="${src}" alt="">`:`<div style="position:absolute;inset:0;background:${c.bg=='white'?'#fff':'#000'}"></div>`}<img class="mv" src="${src}" alt="" style="object-fit:contain">`;
+ else L.innerHTML=`<img class="mv" src="${src}" alt="">`;
+ return L;
+}
+function wordsAt(t){
+ const r=rl();const box=document.getElementById('wds');if(!box)return;
+ const vis=r.words.map((w,i)=>[w,i]).filter(([w])=>t>=w.s&&t<w.e);
+ const sig=vis.map(([w,i])=>i+w.txt+w.style+w.pos+w.size+w.col+w.anim).join('|');
+ if(box.dataset.sig!==sig){box.dataset.sig=sig;box.innerHTML=vis.map(([w,i])=>{const top=w.pos=='top'?'18%':w.pos=='mid'?'44%':'62%';const st=w.style=='serif'?"font-family:'Source Serif 4',serif;font-weight:500":w.style=='box'?'font-weight:700;background:#fff;color:#000;padding:4px 10px;border-radius:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone':w.style=='bold'?'font-weight:800;text-transform:uppercase;letter-spacing:.02em':'font-weight:600';
+  return `<div class="wd" data-wi="${i}" style="top:${top};font-size:${(22*w.size).toFixed(1)}px;line-height:1.2;color:${w.style=='box'?'#000':w.col};text-shadow:${w.style=='box'?'none':'0 1px 8px rgba(0,0,0,.55)'}"><span style="${st}">${w.txt.split(' ').map(x=>`<span class="ww">${esc(x)}</span>`).join(' ')}</span></div>`}).join('')}
+ box.querySelectorAll('.wd').forEach(el=>{const w=r.words[+el.dataset.wi];const k=(t-w.s);const ws=el.querySelectorAll('.ww');
+  ws.forEach((s,j)=>{let o=1,tr='none';if(w.anim=='word'){o=k>j*.28?1:0;tr=o?'none':'translateY(6px)'}else if(w.anim=='fade'){o=Math.min(1,k/.4)}else if(w.anim=='pop'){const q=Math.min(1,k/.25);tr=`scale(${.6+.4*q})`;o=q}else if(w.anim=='type'){const chars=w.txt.split(' ').slice(0,j).join(' ').length;o=k*18>chars?1:0}
+   const out=w.e-t<.25?Math.max(0,(w.e-t)/.25):1;s.style.opacity=o*out;s.style.transform=tr})});
+}
+let raf,last=0;
+function tick(ts){
+ raf=requestAnimationFrame(tick);
+ const rv=document.getElementById('rv');if(!rv)return;
+ const dt=last?(ts-last)/1000:0;last=ts;
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const T=total();if(S.play&&!reduce)S.t=(S.t+dt)%T;
+ const r=rl(),st=starts();let i=st.findIndex((s,j)=>S.t>=s&&S.t<s+r.clips[j].dur);if(i<0)i=r.clips.length-1;
+ const c=r.clips[i],p=(S.t-st[i])/c.dur;
+ const L0=setLayer(document.getElementById('L0'),c),L1=document.getElementById('L1'),fl=document.getElementById('fl');
+ const mv=L0.querySelector('.mv');if(mv)mv.style.transform=reduce?'none':MOVES[c.move](p,c.str);
+ const left=c.dur-(S.t-st[i]),nx=r.clips[i+1];let o1=0,tx1='none';fl.style.opacity=0;
+ if(nx&&c.tr!='cut'&&left<.4){const q=1-left/.4;setLayer(L1,nx);const m1=L1.querySelector('.mv');if(m1)m1.style.transform=MOVES[nx.move](0,nx.str);
+  if(c.tr=='fade'){o1=q}else if(c.tr=='slide'){o1=1;tx1=`translateX(${(1-q)*100}%)`}else if(c.tr=='zoom'){o1=q;tx1=`scale(${1.3-.3*q})`}else if(c.tr=='flash'){fl.style.opacity=q>.5?(1-q)*2:q*2;if(q>.5){o1=1}}}
+ L1.style.opacity=o1;L1.style.transform=tx1;
+ wordsAt(S.t);
+ const ph=document.getElementById('phd');if(ph)ph.style.left=(S.t*S.pps)+'px';
+ const tm=document.getElementById('tm');if(tm)tm.textContent=`${S.t.toFixed(1)} / ${T.toFixed(1)} s`;
+}
+
+/* ---------- inspectors ---------- */
+function thumbs(sel,used,act,max){return `<div class="thg">${Array.from({length:12},(_,k)=>k+1).map(n=>`<button data-a="${act}" data-n="${n}" aria-pressed="${sel.includes(n)}" aria-label="Photo ${n}${used&&used.includes(n)?', already used':''}"><img src="${P(n)}" alt="">${used&&used.includes(n)&&!sel.includes(n)?'<span class="n">used</span>':''}</button>`).join('')}</div>`}
+function inspPost(t){
+ const p=pc(),s=sl(),n=p.sel+1;
+ if(t=='order')return head('Order',`Slide ${n} of ${p.slides.length} is selected.`,'in')+
+  (p.slides.length>20?`<div class="warnbox"><b>${p.slides.length} slides.</b> Instagram takes 20 in one post.<div class="row" style="margin-top:8px"><button class="ghost" data-a="keep10">Keep the first 20</button><button class="ghost" data-a="split">Split into two posts</button></div></div>`:'')+
+  `<div class="grp"><div class="lb">Move slide ${n}</div><div class="row"><button class="ghost" data-a="mv" data-d="-1" ${p.sel==0?'disabled':''}>Earlier</button><button class="ghost" data-a="mv" data-d="1" ${p.sel==p.slides.length-1?'disabled':''}>Later</button><button class="ghost" data-a="mvfirst" ${p.sel==0?'disabled':''}>Open with it</button></div></div>
+  <div class="grp"><div class="row"><button class="ghost" data-a="dup">Duplicate</button><button class="ghost" data-a="rm" ${p.slides.length<2?'disabled':''}>Remove</button></div></div>
+  <div class="grp"><div class="lb">Swap this photo<small>tap one</small></div>${thumbs(s.ph.slice(0,1),p.slides.map(x=>x.ph[0]),'swap')}</div>
+  <div class="grp"><div class="lb">Quick orders</div><div class="row"><button class="chip" data-a="ord" data-v="story">My story order</button><button class="chip" data-a="ord" data-v="wide">Wide first</button><button class="chip" data-a="ord" data-v="close">Close-ups first</button><button class="chip" data-a="ord" data-v="shoot">As shot</button></div><p class="hint">None of these change your photos, only the order they swipe in.</p></div>`;
+ if(t=='frame'){const multi=s.lay!='one';return head('Frame',`How photo ${s.ph[0]} sits in slide ${n}.`,'in')+
+  seg('Photo in the frame','slide.fit',[['fill','Fill the frame'],['fit','Fit, whole photo']],s.fit=='fill'?'Fill trims the edges to the shape. Drag the photo on the left to choose what stays.':'Fit keeps every edge and puts the photo on a mat.')+
+  (s.fit=='fill'&&!multi&&s.lay!='spread'?`<div class="grp"><div class="lb">What stays in view<small>tap or drag</small></div><div class="foc" id="foc"><img src="${P(s.ph[0])}" alt="Photo ${s.ph[0]}. Tap to choose the centre."><i style="left:${s.fx}%;top:${s.fy}%"></i></div></div>`+rng('Zoom','slide.zoom',1,2,.05,fmtPct):'')+
+  (s.fit=='fit'?sws('Mat colour','slide.mat',[['#FFFFFF','White'],['#F1EDE6','Ivory'],['#D9D6D0','Stone'],['#111111','Black']]):'')+
+  `<div class="grp"><button class="ghost" style="width:100%" data-a="frameall">Use this on every slide</button></div>`;}
+ if(t=='layout'){const need={one:1,two:2,stack:2,three:3,four:4,spread:1}[s.lay];return head('Layout',`Slide ${n}. Put more than one photo on it.`,'in')+
+  seg('Slide layout','slide.lay',[['one','One'],['two','Side by side'],['stack','Stacked'],['three','Three'],['four','Four'],['spread','Spread across 2']],s.lay=='spread'?'A wide photo runs across two slides, so swiping feels seamless.':'')+
+  (need>1?`<div class="grp"><div class="lb">Photos on this slide<small>${s.ph.length} of ${need}</small></div>${thumbs(s.ph,null,'lph')}<p class="hint">Tap to add or take off. The first one you pick goes biggest.</p></div>`+rng('Space between','post.gap',0,24,1,v=>v+' px'):'')+
+  (s.lay=='spread'?`<div class="grp"><div class="lb">Wide photo</div>${thumbs(s.ph,null,'swap')}<p class="hint">Photo 12 is the widest in this shoot.</p></div>`:'');}
+ if(t=='border')return head('Shape & border','For every slide in this post.','in')+
+  seg('Shape','post.shape',[['45','Tall 4:5'],['11','Square'],['34','3:4'],['191','Wide']],p.shape=='34'?'3:4 matches your profile grid. When I post for you, Uploading it yourself, 3:4 posts as it is. If I post for you later, Instagram takes 4:5, so I’d add a thin mat.':p.shape=='45'?'The tallest shape Instagram shows without trimming.':'')+
+  rng('Border','post.bw',0,80,2,fmtPx)+
+  sws('Border colour','post.bc',[['#FFFFFF','White'],['#F1EDE6','Ivory'],['#D9D6D0','Stone'],['#111111','Black'],['#2A3B36','Deep green']])+
+  `<div class="grp"><div class="lb">Your style</div><div class="row"><button class="ghost" data-a="savestyle">${p.saved?'Saved ✓':'Save as my style'}</button><button class="ghost" data-a="usestyle" ${p.saved?'':'disabled'}>Use my style</button></div><p class="hint">Your style keeps every post looking like yours: shape, border, colour and words.</p></div>`;
+ if(t=='text'){const tx=s.tx;return head('Words on the photo',`Slide ${n}.`,'in')+(!tx?`<p class="sub">Most photographers leave photos clean. A word on the first slide can work as a title.</p><button class="solid" style="width:100%" data-a="addtx">Add words to slide ${n}</button>`:
+  fld('Words','slide.txx',{area:1,rows:2})+
+  seg('Style','txs.style',[['clean','Clean'],['serif','Serif'],['label','Label'],['box','Box']])+
+  rng('Size','txs.size',12,44,1,v=>v+' px')+
+  sws('Colour','txs.col',[['#FFFFFF','White'],['#F1EDE6','Ivory'],['#000000','Black'],['#5FD3C4','Teal']])+
+  `<div class="grp"><div class="lb">Where</div><div class="pad9">${Object.keys(POS).map(k=>`<button data-set="txs.pos" data-v="${k}" aria-label="${k}" aria-pressed="${tx.pos==k}"></button>`).join('')}</div></div>`+
+  seg('Behind the words','txs.bgs',[['none','Nothing'],['shadow','Soft shadow'],['band','Band'],['box','Box']])+
+  `<button class="ghost" style="width:100%" data-a="rmtx">Remove the words</button>`);}
+ if(t=='caption')return head('Caption','Shared by Instagram and Facebook unless you change Facebook below.','paste')+
+  fld('Caption','post.cap',{area:1,rows:7,max:2200,hint:'The first 125 characters show before “more”. Make them count.'})+
+  `<div class="grp"><div class="lb">Hashtags<small>${p.hash.length} of 5</small></div><div class="tags">${p.hash.map((h,i)=>`<span>${esc(h)}<button data-a="rmhash" data-i="${i}" aria-label="Remove ${esc(h)}">✕</button></span>`).join('')}</div>${p.hash.length<5?`<input id="hashin" placeholder="Add a hashtag and press Enter">`:'<p class="hint">Instagram allows 5. Take one off to add another.</p>'}<div class="row" style="margin-top:8px"><span class="hint" style="margin:0">Saved sets:</span><button class="chip" data-a="hset" data-v="0">Engagements</button><button class="chip" data-a="hset" data-v="1">City Hall</button></div></div>`+
+  fld('First comment','post.first',{area:1,rows:2,ph:'Optional. Posts under your caption.'})+
+  tog('post.fbDiff','Different words on Facebook','Facebook allows longer captions and links.')+(p.fbDiff?fld('Facebook caption','post.fbCap',{area:1,rows:5}):'');
+ if(t=='people')return head('People & place','A download can’t carry these. I’ll list them for you to add in Instagram, in this order, when you post.','app')+
+  `<div class="grp"><div class="lb">Tagged on slide ${n}</div><div class="lst">${s.tags.length?s.tags.map((g,i)=>`<div class="li"><input data-tag="${i}" value="${esc(g.n)}" placeholder="@name" aria-label="Tag ${i+1}"><button class="x" data-a="rmtag" data-i="${i}" aria-label="Remove tag">✕</button></div>`).join(''):'<p class="hint" style="margin:0">Tap the photo where the person is.</p>'}</div></div>`+
+  `<div class="grp"><div class="lb">From your credits<small>tap to tag</small></div><div class="row">${D.blog.vendors.map((v,i)=>`<button class="chip" data-a="vtag" data-i="${i}">${esc(v[1])}</button>`).join('')}</div></div>`+
+  `<div class="grp"><div class="lb">Collaborators<small>${p.collab.length} of 3</small></div><div class="tags">${p.collab.map((h,i)=>`<span>${esc(h)}<button data-a="rmcol" data-i="${i}" aria-label="Remove ${esc(h)}">✕</button></span>`).join('')}</div>${p.collab.length<3?'<input id="colin" placeholder="@their-account, then Enter">':''}<p class="hint">They're invited to share it. Once they accept, it shows on their profile too.</p></div>`+
+  fld('Location','post.loc',{ph:'Search a place'});
+ if(t=='grid')return head('Your grid','How it sits on your profile.','app')+`<p class="sub">Instagram shows every post as 3:4 on your profile. Slide 1 is what people see there.</p><div class="grp"><div class="lb">Open with a different photo</div>${thumbs([p.slides[0].ph[0]],null,'gridfirst')}</div><p class="hint">You can fine-tune the grid crop in Instagram after it posts. I'll remind you.</p>`;
+ if(t=='alt'){const ns=[...new Set(p.slides.flatMap(x=>x.ph))];const miss=ns.filter(k=>!(p.alt[k]||'').trim()).length;return head('Alt text','Read aloud to people who use a screen reader. Also helps search.','paste')+(miss?`<div class="warnbox"><b>${miss} missing.</b> Every photo should have one.</div>`:'')+`<div class="lst">${ns.map(k=>`<div class="li"><img src="${P(k)}" alt=""><textarea rows="2" data-alt="${k}" aria-label="Alt text for photo ${k}">${esc(p.alt[k]||'')}</textarea></div>`).join('')}</div>`;}
+ return '';
+}
+function inspBlog(t){
+ const b=bg(),k=bk();
+ if(t=='block'){
+  if(!k)return head('This block','Tap a block in the blog to change it.');
+  const nm={p:'Paragraph',h2:'Heading',q:'Pull quote',ul:'List',img:k.ph&&k.ph.length>1?'Photos':'Photo',btn:'Booking button',hr:'Divider',cred:'Credits',faq:'Questions',ig:'Instagram post'}[k.t];
+  let h=head(nm,`Block ${b.sel+1} of ${b.blocks.length}.`);
+  if(['p','h2','q','ul'].includes(k.t))h+=seg('Turn it into','blk.t',[['p','Paragraph'],['h2','Heading'],['q','Quote'],['ul','List']],'Select words in the blog for bold, italic or a link.');
+  if(k.t=='img'){h+=seg('Size','blk.z',[['text','Small'],['wide','Wide'],['full','Full width'],['pair','Two'],['grid','Grid']]);
+   h+=`<div class="grp"><div class="lb">Photos<small>${k.ph.length} picked</small></div>${thumbs(k.ph,null,'bph')}</div>`+fld('Caption','blk.cap',{ph:'Optional'})+`<p class="hint">Alt text comes from the post's alt text. Change it under Post, Alt text.</p>`}
+  if(k.t=='btn')h+=fld('Button words','blk.txt')+fld('Goes to','blk.link',{hint:'A page on your site, or your booking link.'})+seg('Look','blk.o',[[false,'Solid'],[true,'Outline']]);
+  if(k.t=='faq')h+=`<p class="sub">Tap the questions in the blog to change them.</p><button class="ghost" style="width:100%" data-a="addq">Add a question</button>`;
+  if(k.t=='cred')h+=`<p class="sub">Edit names and links under Credits.</p><button class="ghost" style="width:100%" data-a="tool" data-v="credits">Open Credits</button>`;
+  h+=`<div class="grp" style="margin-top:14px"><div class="row"><button class="ghost" data-a="bmv" data-d="-1" ${b.sel==0?'disabled':''}>Move up</button><button class="ghost" data-a="bmv" data-d="1" ${b.sel==b.blocks.length-1?'disabled':''}>Move down</button></div><div class="row" style="margin-top:8px"><button class="ghost" data-a="bdup">Duplicate</button><button class="ghost" data-a="brm">Delete</button></div></div>`;
+  return h}
+ if(t=='add')return head('Add a block',`Goes under block ${b.sel+1}.`)+`<div class="btypes">${[['p','Paragraph','Plain words'],['h2','Heading','Breaks up a long story'],['img','Photo','One photo, any size'],['pair','Two photos','Side by side'],['grid','Gallery','A grid of 3 to 6'],['q','Pull quote','One line, big'],['ul','List','What to bring, tips'],['faq','Questions','What couples ask you'],['btn','Booking button','Sends readers to book'],['ig','Instagram post','Shows the post here'],['cred','Credits','The people who helped'],['hr','Divider','A quiet pause']].map(([v,n,s])=>`<button data-a="badd" data-v="${v}"><b>${n}</b><small>${s}</small></button>`).join('')}</div>`;
+ if(t=='look')return head('Look','How this blog reads.','in')+seg('Typefaces','blog.font',[['serif','Serif headings'],['sans','All sans'],['edit','All serif']])+seg('Text size','blog.size',[['s','Small'],['m','Medium'],['l','Large']])+seg('Text width','blog.width',[['n','Narrow'],['m','Medium'],['w','Wide']])+seg('Space','blog.gap',[['tight','Tight'],['airy','Airy']])+seg('Page','blog.theme',[['light','Light'],['dark','Dark']])+tog('blog.saveLook','Use this look for every blog','New blogs start with it. Older ones stay as they are.');
+ if(t=='credits')return head('Credits','The people who helped. Saved for your next shoots too.')+`<div class="lst">${b.vendors.map((v,i)=>`<div class="li" style="flex-wrap:wrap"><input data-ven="${i}.0" value="${esc(v[0])}" aria-label="Role" style="flex:1 1 40%"><input data-ven="${i}.1" value="${esc(v[1])}" aria-label="Name" style="flex:1 1 50%"><input data-ven="${i}.2" value="${esc(v[2])}" aria-label="Link" style="flex:1 1 80%"><button class="x" data-a="rmven" data-i="${i}" aria-label="Remove">✕</button></div>`).join('')}</div><button class="ghost" style="width:100%;margin-top:10px" data-a="addven">Add someone</button><p class="hint">Their names link to their sites, which helps both of you show up in searches. Tap them under Post, People to tag them on Instagram.</p>`;
+ if(t=='search')return head('Search','What Google and shared links show. Paste these into your website’s search settings; I’ll copy each one for you.','paste')+`<div class="grp"><div class="serp"><div class="u">yoursite.com › blog › ${esc(b.slug)}</div><div class="t">${esc(b.seoT.length>60?b.seoT.slice(0,58)+'…':b.seoT)}</div><div class="d">${esc(b.seoD.length>160?b.seoD.slice(0,157)+'…':b.seoD)}</div></div></div>`+fld('Search title','blog.seoT',{max:60})+fld('Search description','blog.seoD',{area:1,rows:3,max:160})+fld('Web address','blog.slug',{hint:'yoursite.com/blog/ then this. Short words, dashes between.'})+`<div class="grp"><div class="lb">When someone shares the link</div><div class="og"><img src="${P(b.og)}" alt=""><div>${esc(b.seoT)}<small>yoursite.com</small></div></div></div><div class="grp"><div class="lb">Picture for shared links</div>${thumbs([b.og],null,'og')}</div>`;
+ if(t=='details')return head('Details','What readers see first.')+`<div class="grp"><div class="lb">Cover photo</div>${thumbs([b.cover],null,'bcover')}</div>`+seg('Category','blog.cat',[['Engagements','Engagements'],['Weddings','Weddings'],['Portraits','Portraits']])+`<div class="grp"><div class="lb">Tags</div><div class="tags">${b.btags.map((h,i)=>`<span>${esc(h)}<button data-a="rmbt" data-i="${i}" aria-label="Remove ${esc(h)}">✕</button></span>`).join('')}</div><input id="btin" placeholder="Add a tag and press Enter"></div>`+`<div class="grp"><label for="bdate">Date</label><input type="date" id="bdate" data-k="blog.date" value="${b.date}"></div>`+fld('Short summary','blog.exc',{area:1,rows:3,ph:'Shown on your blog page list. Leave empty to use the first lines.'})+fld('Written by','blog.author');
+ return '';
+}
+function inspReel(t){
+ const r=rl(),c=cl(),n=r.sel+1;
+ if(t=='clips')return head('Clips',`Clip ${n} of ${r.clips.length}. ${total().toFixed(1)} seconds in all.`,'in')+
+  rng(`How long clip ${n} stays`,'clip.dur',.5,6,.1,fmtS)+
+  seg('Photo in the frame','clip.fit',[['fill','Fill'],['fit','Whole photo']])+(c.fit=='fit'?seg('Behind it','clip.bg',[['blur','Blurred copy'],['black','Black'],['white','White']]):'')+
+  `<div class="grp"><div class="row"><button class="ghost" data-a="cmv" data-d="-1" ${r.sel==0?'disabled':''}>Earlier</button><button class="ghost" data-a="cmv" data-d="1" ${r.sel==r.clips.length-1?'disabled':''}>Later</button></div><div class="row" style="margin-top:8px"><button class="ghost" data-a="cdup">Duplicate</button><button class="ghost" data-a="crm" ${r.clips.length<2?'disabled':''}>Remove</button></div></div>`+
+  seg('Time it to a beat','reel.beat',[[0,'Off'],[90,'90'],[110,'110'],[128,'128 bpm']],'Pick the speed of the song you plan to add. Every clip snaps to two beats, so cuts land on the music.')+
+  `<div class="grp"><div class="lb">Add photos<small>tap to add at the end</small></div>${thumbs([],r.clips.map(x=>x.ph),'cadd')}</div><button class="solid" style="width:100%" data-a="vid">Add a video clip</button><p class="hint">Videos keep their own sound unless you turn it down under Sound.</p>`;
+ if(t=='motion')return head('Motion',`Clip ${n}. The frame moves, the photo doesn't change.`,'in')+seg('Move','clip.move',[['still','Still'],['push','Push in'],['pull','Pull back'],['drift-l','Drift left'],['drift-r','Drift right'],['drift-u','Drift up']])+rng('How much','clip.str',.3,1.6,.1,v=>v<.7?'Gentle':v<1.2?'Medium':'Strong')+`<div class="grp"><div class="row"><button class="ghost" data-a="mvall">Use on every clip</button><button class="ghost" data-a="mvmix">Mix them for me</button></div></div>`;
+ if(t=='trans')return head('Transitions',`From clip ${n} into clip ${n+1}.`,'in')+(r.sel==r.clips.length-1?'<p class="sub">This is the last clip. Pick another clip on the timeline.</p>':seg('Into the next clip','clip.tr',[['cut','Cut'],['fade','Fade'],['flash','Flash'],['slide','Slide'],['zoom','Zoom']]))+`<div class="grp"><div class="row"><button class="ghost" data-a="trall">Use on every clip</button></div></div>`;
+ if(t=='text'){const w=wd();return head('Words on the Reel','Tap a word bar on the timeline to pick it.','in')+`<div class="grp"><div class="row">${r.words.map((x,i)=>`<button class="chip" data-a="wpick" data-i="${i}" aria-pressed="${i==r.wsel}">${esc(x.txt.slice(0,18))}${x.txt.length>18?'…':''}</button>`).join('')}<button class="chip" data-a="wadd">+ Add words</button></div></div>`+(w?
+  ((w.pos=='low'&&r.safe!='off')?`<div class="warnbox"><b>Partly hidden.</b> The caption covers the bottom. Move the words up.</div>`:'')+
+  fld('Words','word.txt',{area:1,rows:2})+seg('Style','word.style',[['clean','Clean'],['serif','Serif'],['bold','Bold'],['box','Box']])+rng('Size','word.size',.6,1.6,.05,fmtPct)+sws('Colour','word.col',[['#FFFFFF','White'],['#F1EDE6','Ivory'],['#F2B85C','Gold'],['#5FD3C4','Teal']])+seg('Where','word.pos',[['top','Top'],['mid','Middle'],['low','Low']])+seg('How they appear','word.anim',[['fade','Fade'],['word','Word by word'],['pop','Pop'],['type','Typed']])+rng('Starts','word.s',0,Math.max(0,total()-.5),.1,fmtS)+rng('Ends','word.e',.5,total(),.1,fmtS)+`<button class="ghost" style="width:100%" data-a="wrm">Remove these words</button>`:'');}
+ if(t=='sound')return head('Sound','Your voice and your clips’ sound go into the video. Songs from the apps can only be added inside Instagram and TikTok.','in')+`<div class="grp"><div class="lb">Your voice</div>${r.vo?`<div class="row"><button class="ghost" data-a="vo">Record again</button><button class="ghost" data-a="vorm">Remove</button></div>`+rng('Voice volume','reel.vovol',0,100,1,v=>v+'%'):`<button class="solid" style="width:100%" data-a="vo" id="vobtn">🎙 Record a voiceover</button><p class="hint">Speak while the Reel plays. It stays on your device until you post.</p>`}</div>`+(r.clips.some(x=>x.vid)?rng('Sound from your video clips','reel.clipvol',0,100,1,v=>v+'%'):'')+`<div class="grp"><div class="lb">Songs</div><p class="hint" style="margin-top:0">When you post, I'll remind you to add a song in the app. Pick its speed under Clips, Time it to a beat, and the cuts will match.</p></div>`;
+ if(t=='cover')return head('Cover','What people see before it plays, and on your profile. The download includes this picture; in Instagram, tap Edit cover and pick it from your photos.','in')+`<div class="grp"><div class="cvp"><img src="${P(r.cover)}" alt=""><div class="g"></div>${r.coverTxt?`<div class="ct">${esc(r.coverTxt)}</div>`:''}</div><p class="hint">The outline is what your profile grid shows.</p></div><div class="grp"><div class="lb">Pick the cover</div>${thumbs([r.cover],null,'rcover')}</div>`+fld('Title on the cover','reel.coverTxt',{ph:'Optional, e.g. City Hall'});
+ if(t=='post'){const tt=r.tt;return head('Caption & places','The caption is copied for you. The settings below are ones you set in each app; I’ll list them when you post.','app')+`<div class="grp"><div class="lb">Post it to</div>${tog('pl.ig','Instagram','Reel')}${tog('pl.tt','TikTok','Video')}${tog('pl.fb','Facebook','Reel on your Page')}</div>`+fld('Caption','reel.cap',{area:1,rows:4,max:2200})+`<div class="grp"><div class="lb">Hashtags<small>${r.hash.length} of 5</small></div><div class="tags">${r.hash.map((h,i)=>`<span>${esc(h)}<button data-a="rmrh" data-i="${i}" aria-label="Remove ${esc(h)}">✕</button></span>`).join('')}</div>${r.hash.length<5?'<input id="rhin" placeholder="Add a hashtag and press Enter">':''}</div>`+
+  (r.places.ig?`<p class="pkh">Instagram</p>${tog('reel.feed','Also show it in your grid','Off keeps it in the Reels tab only.')}${tog('reel.trial','Try it on new people first','A trial Reel shows to non-followers first. You decide later whether to share it with followers.')}`:'')+
+  (r.places.tt?`<p class="pkh">TikTok</p><div class="grp"><div class="lb">Who can watch</div><div class="seg">${[['public','Everyone'],['friends','Friends'],['self','Only me']].map(([v,l])=>`<button data-set="tt.priv" data-v="${v}" aria-pressed="${tt.priv==v}">${l}</button>`).join('')}</div></div>${tog('tt.com','Allow comments')}${tog('tt.duet','Allow Duets')}${tog('tt.stitch','Allow Stitches')}${tog('tt.biz','This promotes my business','Required when the video promotes something. TikTok adds a label.')}<p class="hint">Until TikTok approves this app, what I post there stays private. You can make it public in TikTok.</p>`:'');}
+ return '';
+}
+
+/* ---------- render ---------- */
+function render(){
+ const app=$('#app');
+ const pane=app.querySelector('.insp');const keep=pane?pane.scrollTop:0;
+ if(S.view=='simple'){app.innerHTML=simpleHTML();bindSimple();ensureLoop();return}
+ const pz=S.piece,tools=TOOLS[pz],tool=S.tool[pz];
+ const warn=warnings();
+ app.innerHTML=`<div class="hd"><button class="back" data-a="home" aria-label="Back to Home">‹<span class="wl"> Back</span></button><div class="pills" role="group" aria-label="Piece">${['post','blog','reel'].map(k=>`<button data-a="piece" data-v="${k}" aria-current="${k==pz}">${{post:'Post',blog:'<span class="wl">Your blog</span><span class="pl">Blog</span>',reel:'Reel'}[k]}</button>`).join('')}</div><span class="saved">${S.savedAt}</span><span class="ur"><button data-a="undo" aria-label="Undo" ${S.hist.length?'':'disabled'}>↶</button><button data-a="redo" aria-label="Redo" ${S.fut.length?'':'disabled'}>↷</button></span><button class="solid" data-a="check"><span class="wl">Check &amp; finish</span><span class="pl">Finish</span></button></div>
+ <div class="strip"><span class="pil"><span></span><span></span></span><span class="say">${SAY[pz+'.'+tool]||''}</span><button class="lk" data-a="reset"><span class="wl">Put back my version</span><span class="pl">My version</span></button></div>
+ <div class="body"><nav class="rail" aria-label="Tools">${tools.map(([k,l])=>`<button data-a="tool" data-v="${k}" aria-pressed="${k==tool}" class="${warn[pz+'.'+k]?'warnd':''}">${ico(k)}${l}</button>`).join('')}</nav>
+ <div class="stage">${stageBar()}<div class="view" id="view">${pz=='post'?(pc().view=='grid'?gridPreview():pc().view=='fb'?fbPreview():filmstrip()+postPreview(true)):pz=='blog'?blogPreview():reelStage()}</div><nav class="trow" aria-label="Tools">${tools.map(([k,l])=>`<button data-a="tool" data-v="${k}" aria-pressed="${k==tool&&S.open}">${ico(k)}${l}</button>`).join('')}</nav></div>
+ <aside class="insp${S.open?' open':''}" aria-label="Settings">${pz=='post'?inspPost(tool):pz=='blog'?inspBlog(tool):inspReel(tool)}</aside></div>${S.check?checkHTML():''}`;
+ const np=app.querySelector('.insp');if(np)np.scrollTop=keep;
+ bind();ensureLoop();
+}
+function stageBar(){
+ const pz=S.piece;
+ if(pz=='post'){const p=pc();return `<div class="sbar"><div class="seg" role="group" aria-label="Preview">${[['feed','Instagram'],['grid','Your grid'],['fb','Facebook']].map(([v,l])=>`<button data-a="pview" data-v="${v}" aria-pressed="${p.view==v}">${l}</button>`).join('')}</div><span class="info">${p.slides.length} slides · ${{'45':'4:5','11':'1:1','34':'3:4','191':'1.91:1'}[p.shape]}</span></div>`}
+ if(pz=='blog'){const b=bg();return `<div class="sbar"><div class="seg" role="group" aria-label="Preview on">${[['desk','Computer'],['mob','Phone']].map(([v,l])=>`<button data-a="bdev" data-v="${v}" aria-pressed="${b.dev==v}">${l}</button>`).join('')}</div><span class="info" id="wc"></span></div>`}
+ const r=rl();return `<div class="sbar"><span class="lb wl" style="font-size:14px;color:var(--mut)">Show what covers it</span><div class="seg" role="group" aria-label="Safe area">${[['ig','Instagram'],['tt','TikTok'],['off','Off']].map(([v,l])=>`<button data-set="reel.safe" data-v="${v}" aria-pressed="${r.safe==v}">${l}</button>`).join('')}</div><span class="info">${total().toFixed(1)} s · 9:16</span></div>`;
+}
+function simpleHTML(){
+ const pz=S.piece;
+ const body=pz=='post'?postPreview(false):pz=='blog'?`<div class="sbl"><h1>${esc(bg().title)}</h1><img src="${P(bg().cover)}" alt=""><p>${bg().blocks.find(b=>b.t=='p').h}</p></div>`:`<div class="rvbox" style="flex:none;height:440px;min-height:0"><div class="rv" id="rv" style="height:440px"><div class="L" id="L0"></div><div class="L" id="L1" style="opacity:0"></div><div class="flash" id="fl"></div><div id="wds"></div></div></div>`;
+ const line={post:"Here's your post. Happy with it?",blog:"Here's your blog. Tap any words to change them.",reel:"Here's your Reel. It plays on its own."}[pz];
+ return `<div class="hd"><span class="back" style="color:var(--ink);font-weight:600">Home</span><div class="pills" role="group" aria-label="Piece">${['post','blog','reel'].map(k=>`<button data-a="piece" data-v="${k}" aria-current="${k==pz}">${{post:'Post',blog:'Your blog',reel:'Reel'}[k]}</button>`).join('')}</div></div>
+ <div class="strip"><span class="pil"><span></span><span></span></span><span class="say">${line}</span><button class="ghost" style="min-height:40px">Not quite</button><button class="solid" style="min-height:40px">Approve</button></div>
+ <div class="simple">${body}<button class="ghost edit" data-a="edit">${ico('frame').replace('<svg','<svg width="20" height="20"')}Edit everything</button><p class="note">The quick changes stay right here. This opens every tool for the ${{post:'post',blog:'blog',reel:'Reel'}[pz]}.</p></div>`;
+}
+function warnings(){const w={};const p=pc();if(p.slides.length>20)w['post.order']=1;const ns=[...new Set(p.slides.flatMap(x=>x.ph))];if(ns.some(k=>!(p.alt[k]||'').trim()))w['post.alt']=1;
+ const r=rl();if(r.words.some(x=>x.pos=='low')&&r.safe!='off')w['reel.text']=1;
+ const b=bg();if(b.seoT.length>60||b.seoD.length>160)w['blog.search']=1;return w}
+function appList(){const p=pc(),r=rl();const tags=p.slides.flatMap((s,i)=>s.tags.filter(t=>t.n).map(t=>`${t.n} on slide ${i+1}`));const L=[];
+ if(tags.length)L.push('Tag '+tags.join(', '));if(p.collab.length)L.push('Invite '+p.collab.join(', ')+' as collaborators');if(p.loc)L.push('Add the location: '+p.loc);if(p.first)L.push('Post your first comment');
+ L.push('Reel: pick the cover from your photos'+(r.coverTxt?'':''));L.push('Reel: add a song'+(r.beat?` around ${r.beat} bpm`:''));if(r.places.tt)L.push(`TikTok: set who can watch${r.tt.priv?` (${({public:'Everyone',friends:'Friends',self:'Only me'})[r.tt.priv]})`:''}, comments, Duets, Stitches`);
+ return `<p class="pkh">You add these in the app when you post</p><div class="ck ok" style="border-top:1px solid #1c1c1c"><span class="ic" style="background:#2a2112;color:#F6D9A6">☰</span><div><b>I’ll show this list again, step by step, when you post.</b><small>${L.map(esc).join('<br>')}</small></div></div>`}
+function checkHTML(){
+ const p=pc(),b=bg(),r=rl();const ns=[...new Set(p.slides.flatMap(x=>x.ph))];const miss=ns.filter(k=>!(p.alt[k]||'').trim()).length;
+ const C=(ok,t,s,fix)=>`<div class="ck ${ok?'ok':'w'}"><span class="ic">${ok?'✓':'!'}</span><div style="flex:1"><b>${t}</b>${s?`<small>${s}</small>`:''}${!ok&&fix?`<div class="row">${fix}</div>`:''}</div></div>`;
+ const go=(pz,t,l)=>`<button class="ghost" data-a="goto" data-v="${pz}.${t}">${l||'Fix it'}</button>`;
+ return `<div class="scrim" data-a="uncheck"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="ckh"><h2 id="ckh">Before it goes out</h2><p>Everything you changed to the photos’ layout, the words on them and the Reel is saved into the files you download. Here’s what the apps would reject or hide. Nothing posts from here.</p>
+ <p class="pkh">Post</p>${C(p.slides.length<=20,p.slides.length<=20?`${p.slides.length} slides`:`${p.slides.length} slides, Instagram takes 20`,'',`<button class="ghost" data-a="keep10">Keep the first 20</button><button class="ghost" data-a="split">Split into two posts</button>`)}${C(p.hash.length<=5,`${p.hash.length} hashtags`,'Instagram allows 5.')}${C(!miss,miss?`${miss} photos without alt text`:'Every photo has alt text','',go('post','alt'))}${C(p.cap.length<=2200,'Caption fits','')}
+ <p class="pkh">Your blog</p>${C(b.seoT.length<=60,b.seoT.length<=60?'Search title fits':`Search title is ${b.seoT.length} characters`,'Google cuts it after about 60.',go('blog','search'))}${C(b.seoD.length<=160,'Search description fits','',go('blog','search'))}
+ <p class="pkh">Reel</p>${C(!r.words.some(x=>x.pos=='low'),r.words.some(x=>x.pos=='low')?'Some words sit under the caption':'Words are clear of the buttons','',go('reel','text','Move them'))}${C(total()>=3,`${total().toFixed(1)} seconds`,'')}
+ ${appList()}<div class="row" style="margin-top:14px"><button class="ghost" data-a="uncheck">Keep editing</button><button class="solid" data-a="home">Done, back to Home</button></div></div></div>`;
+}
+
+/* ---------- drag you can see ---------- */
+let dragging=false;
+document.addEventListener('touchmove',e=>{if(dragging)e.preventDefault()},{passive:false});
+function sortable(wrap,sel,axis,onEnd,opt={}){
+ wrap.addEventListener('pointerdown',e=>{
+  const it=e.target.closest(sel);if(!it||!wrap.contains(it)||e.button>0)return;
+  if(e.target.closest('[data-edge]'))return;
+  if(opt.handle&&!e.target.closest(opt.handle))return;
+  const sx=e.clientX,sy=e.clientY,touch=e.pointerType!='mouse'&&!opt.handle;
+  let started=false,ghost,timer,moved=false;
+  const items=()=>[...wrap.querySelectorAll(sel)];
+  const start=()=>{started=dragging=true;const r=it.getBoundingClientRect();ghost=it.cloneNode(true);ghost.classList.add('lift');ghost.removeAttribute('id');Object.assign(ghost.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});ghost._ox=sx-r.left;ghost._oy=sy-r.top;document.body.appendChild(ghost);it.classList.add('isph');navigator.vibrate&&navigator.vibrate(10)};
+  if(touch)timer=setTimeout(start,220);
+  const mv=ev=>{
+   const dx=ev.clientX-sx,dy=ev.clientY-sy;
+   if(!started){if(Math.hypot(dx,dy)>6){if(touch){clearTimeout(timer);end();return}start()}else return}
+   ev.preventDefault();moved=true;
+   ghost.style.left=(ev.clientX-ghost._ox)+'px';ghost.style.top=(ev.clientY-ghost._oy)+'px';
+   const others=items().filter(x=>x!=it);const pos=axis=='x'?ev.clientX:ev.clientY;
+   let target=others.find(x=>{const r=x.getBoundingClientRect();return pos<(axis=='x'?r.left+r.width/2:r.top+r.height/2)});
+   const before=new Map(items().map(x=>[x,x.getBoundingClientRect()]));
+   if(target){if(target!==it.nextElementSibling||target.previousElementSibling!==it)target.before(it)}else{const lastI=others[others.length-1];if(lastI&&lastI.nextElementSibling!==it)lastI.after(it)}
+   items().forEach(x=>{if(x==it)return;const a=before.get(x),b=x.getBoundingClientRect();const ddx=a.left-b.left,ddy=a.top-b.top;if(ddx||ddy){x.style.transition='none';x.style.transform=`translate(${ddx}px,${ddy}px)`;requestAnimationFrame(()=>{x.style.transition='transform .18s ease';x.style.transform=''})}});
+   const sc=wrap.closest('.tlsc,.fst,.view')||wrap;const R=sc.getBoundingClientRect();
+   if(axis=='x'){if(ev.clientX>R.right-30)sc.scrollLeft+=8;else if(ev.clientX<R.left+30)sc.scrollLeft-=8}else{if(ev.clientY>R.bottom-40)sc.scrollTop+=10;else if(ev.clientY<R.top+40)sc.scrollTop-=10}
+  };
+  const end=()=>{clearTimeout(timer);removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);dragging=false};
+  const up=()=>{end();if(!started)return;
+   const r=it.getBoundingClientRect();ghost.classList.add('drop');Object.assign(ghost.style,{left:r.left+'px',top:r.top+'px'});
+   const order=items().map(x=>+x.dataset.i);const from=+it.dataset.i;
+   setTimeout(()=>{ghost.remove();it.classList.remove('isph');if(moved&&order.some((v,i)=>v!==i))onEnd(order,from);else render()},200);
+   wrap.addEventListener('click',ev=>{ev.stopPropagation();ev.preventDefault()},{capture:true,once:true});
+  };
+  addEventListener('pointermove',mv,{passive:false});addEventListener('pointerup',up);addEventListener('pointercancel',up);
+ });
+}
+const reorder=(arr,order)=>order.map(i=>arr[i]);
+
+/* ---------- events ---------- */
+function bindSimple(){}
+function bind(){
+ const app=$('#app');
+ if(S.piece=='post'&&pc().view=='feed'){
+  const f=$('#fst');if(f)sortable(f,'.th','x',(order,from)=>act(()=>{const p=pc();const cur=p.slides[p.sel];p.slides=reorder(p.slides,order);p.sel=p.slides.indexOf(cur);p.fi=frameIndex(p.sel)}));
+  const car=$('#car');
+  if(car&&S.tool.post=='frame'){const img=car.querySelector('[data-pan]');if(img){img.addEventListener('pointerdown',e=>{e.preventDefault();snap();const s=sl(),r=img.getBoundingClientRect(),x0=e.clientX,y0=e.clientY,fx=s.fx,fy=s.fy;img.setPointerCapture(e.pointerId);
+   const mv=ev=>{s.fx=Math.max(0,Math.min(100,fx-(ev.clientX-x0)/r.width*100*1.6));s.fy=Math.max(0,Math.min(100,fy-(ev.clientY-y0)/r.height*100*1.6));img.style.objectPosition=`${s.fx}% ${s.fy}%`;img.style.transformOrigin=`${s.fx}% ${s.fy}%`;const i=$('#foc i');if(i){i.style.left=s.fx+'%';i.style.top=s.fy+'%'}};
+   const up=()=>{img.removeEventListener('pointermove',mv);img.removeEventListener('pointerup',up)};img.addEventListener('pointermove',mv);img.addEventListener('pointerup',up)})}}
+  if(car&&S.tool.post=='people'){car.querySelector('.fr').addEventListener('click',e=>{if(e.target.closest('button'))return;const r=e.currentTarget.getBoundingClientRect();act(()=>sl().tags.push({n:'',x:Math.round((e.clientX-r.left)/r.width*100),y:Math.round((e.clientY-r.top)/r.height*100)}));S.open=true;render();const ins=$$('[data-tag]');ins.length&&ins[ins.length-1].focus()})}
+  // swipe the carousel
+  if(car){let x0=null;car.addEventListener('pointerdown',e=>{if(S.tool.post=='frame'||S.tool.post=='people')return;x0=e.clientX});car.addEventListener('pointerup',e=>{if(x0==null)return;const d=e.clientX-x0;x0=null;if(Math.abs(d)>40){const p=pc();p.fi=Math.max(0,Math.min(frames().length-1,p.fi+(d<0?1:-1)));p.sel=frames()[p.fi].i;render()}})}
+ }
+ const foc=$('#foc');if(foc){const setF=e=>{const r=foc.getBoundingClientRect();const s=sl();s.fx=Math.round(Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100)));s.fy=Math.round(Math.max(0,Math.min(100,(e.clientY-r.top)/r.height*100)));foc.querySelector('i').style.cssText=`left:${s.fx}%;top:${s.fy}%`;const im=$('#car [data-pan]');if(im){im.style.objectPosition=`${s.fx}% ${s.fy}%`;im.style.transformOrigin=`${s.fx}% ${s.fy}%`}};
+  foc.addEventListener('pointerdown',e=>{snap();foc.setPointerCapture(e.pointerId);setF(e);const mv=ev=>setF(ev);foc.addEventListener('pointermove',mv);foc.addEventListener('pointerup',()=>foc.removeEventListener('pointermove',mv),{once:true})})}
+ if(S.piece=='blog'){
+  const bl=$('#blks');if(bl)sortable(bl,'.bk','y',(order,from)=>act(()=>{const b=bg();const cur=b.blocks[b.sel];b.blocks=reorder(b.blocks,order);b.sel=b.blocks.indexOf(cur)}),{handle:'.hnd'});
+  app.querySelectorAll('[data-bh]').forEach(el=>{el.addEventListener('focus',()=>{el._s=JSON.stringify(D);const i=+el.dataset.bh;if(bg().sel!=i){bg().sel=i;S.tool.blog='block';softSel(i)}});el.addEventListener('input',()=>{bg().blocks[+el.dataset.bh].h=el.innerHTML;wc()});el.addEventListener('blur',()=>{if(el._s&&el._s!=JSON.stringify(D)){S.hist.push(el._s);S.fut=[];stamp();const u=$('[data-a=undo]');if(u)u.disabled=false}})});
+  app.querySelectorAll('[data-cap]').forEach(el=>el.addEventListener('input',()=>{bg().blocks[+el.dataset.cap].cap=el.textContent}));
+  app.querySelectorAll('[data-fq]').forEach(el=>el.addEventListener('input',()=>{const[i,j,k]=el.dataset.fq.split('.').map(Number);bg().blocks[i].qs[j][k]=el.textContent}));
+  const ti=app.querySelector('[data-title]');if(ti)ti.addEventListener('input',()=>{bg().title=ti.textContent});
+  app.querySelectorAll('.bk').forEach(el=>el.addEventListener('click',e=>{if(e.target.closest('.pls,.hnd'))return;const i=+el.dataset.i;if(bg().sel!=i||S.tool.blog!='block'){bg().sel=i;S.tool.blog='block';if(!e.target.closest('[contenteditable]'))render();else softSel(i)}}));
+  wc();
+ }
+ if(S.piece=='reel'){
+  const trk=$('#trk');if(trk){sortable(trk,'.clp','x',(order)=>act(()=>{const r=rl();const cur=r.clips[r.sel];r.clips=reorder(r.clips,order);r.sel=r.clips.indexOf(cur)}));
+   trk.querySelectorAll('[data-edge]').forEach(h=>h.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();snap();const i=+h.dataset.edge,c=rl().clips[i],x0=e.clientX,d0=c.dur,el=h.parentNode;h.setPointerCapture(e.pointerId);dragging=true;
+    const mv=ev=>{c.dur=Math.round(Math.max(.5,Math.min(6,d0+(ev.clientX-x0)/S.pps))*10)/10;el.style.width=c.dur*S.pps+'px';el.querySelector('.d').textContent=c.dur.toFixed(1)+'s'};
+    const up=()=>{dragging=false;h.removeEventListener('pointermove',mv);rl().beat=0;rl().sel=i;render()};h.addEventListener('pointermove',mv);h.addEventListener('pointerup',up,{once:true})}))}
+  const rul=$('#rul');if(rul)rul.addEventListener('click',e=>{const r=rul.getBoundingClientRect();S.t=Math.max(0,(e.clientX-r.left)/S.pps)});
+ }
+ // inspector inputs
+ app.querySelectorAll('[data-k]').forEach(el=>{el.addEventListener('focus',()=>el._s=JSON.stringify(D));el.addEventListener('input',()=>{setv(el.dataset.k,el.value);liveUpdate(el)});el.addEventListener('change',()=>{if(el._s&&el._s!=JSON.stringify(D)){S.hist.push(el._s);S.fut=[];stamp();el._s=JSON.stringify(D);refreshPreview()}})});
+ app.querySelectorAll('[data-rng]').forEach(el=>{const k=el.dataset.rng;const fmt=eval(decodeURIComponent(el.dataset.fmt));el.addEventListener('pointerdown',()=>el._s=JSON.stringify(D));el.addEventListener('keydown',()=>{if(!el._s)el._s=JSON.stringify(D)});el.addEventListener('input',()=>{setv(k,+el.value);const o=document.getElementById('o-'+k.replace('.','-'));if(o)o.textContent=fmt(+el.value);if(k=='clip.dur')rl().beat=0;refreshPreview(true)});el.addEventListener('change',()=>{if(el._s){S.hist.push(el._s);S.fut=[];el._s=null;stamp()}render()})});
+ app.querySelectorAll('[data-alt]').forEach(el=>{el.addEventListener('focus',()=>el._s=JSON.stringify(D));el.addEventListener('input',()=>{pc().alt[el.dataset.alt]=el.value});el.addEventListener('change',()=>{S.hist.push(el._s);S.fut=[];render()})});
+ app.querySelectorAll('[data-tag]').forEach(el=>{el.addEventListener('input',()=>{sl().tags[+el.dataset.tag].n=el.value;const t=$$('#car .ptag')[+el.dataset.tag];if(t)t.textContent=el.value||'Who is this?'})});
+ app.querySelectorAll('[data-ven]').forEach(el=>{el.addEventListener('input',()=>{const[i,j]=el.dataset.ven.split('.').map(Number);bg().vendors[i][j]=el.value;refreshPreview()})});
+ const chipIn=(id,arr,pre,max)=>{const el=$(id);if(el)el.addEventListener('keydown',e=>{if(e.key=='Enter'||e.key==','){e.preventDefault();let v=el.value.trim().replace(/\s+/g,'');if(!v)return;if(pre&&!v.startsWith(pre))v=pre+v;act(()=>{const a=arr();if(a.length<max&&!a.includes(v))a.push(v)});const n=$(id);n&&n.focus()}})};
+ chipIn('#hashin',()=>pc().hash,'#',5);chipIn('#colin',()=>pc().collab,'@',3);chipIn('#rhin',()=>rl().hash,'#',5);
+ const bt=$('#btin');if(bt)bt.addEventListener('keydown',e=>{if(e.key=='Enter'&&bt.value.trim()){e.preventDefault();act(()=>bg().btags.push(bt.value.trim()));$('#btin').focus()}});
+ // phone sheet swipe
+ const ins=app.querySelector('.insp'),gr=ins&&ins.querySelector('[data-grab]');
+ if(gr){gr.addEventListener('pointerdown',e=>{const y0=e.clientY;gr.setPointerCapture(e.pointerId);ins.style.transition='none';const mv=ev=>{const dy=Math.max(0,ev.clientY-y0);ins.style.setProperty('--dy',dy+'px')};const up=ev=>{gr.removeEventListener('pointermove',mv);ins.style.transition='';const dy=ev.clientY-y0;ins.style.removeProperty('--dy');if(dy>70){S.open=false;render()}};gr.addEventListener('pointermove',mv);gr.addEventListener('pointerup',up,{once:true})})}
+}
+function frameIndex(si){return frames().findIndex(f=>f.i==si)}
+function softSel(i){$$('.bk').forEach(b=>b.classList.toggle('sel',+b.dataset.i==i));const ins=$('.insp');if(ins)ins.innerHTML=inspBlog(S.tool.blog);bindInspOnly()}
+function bindInspOnly(){const app=$('#app');app.querySelectorAll('.insp [data-k]').forEach(el=>{el.addEventListener('focus',()=>el._s=JSON.stringify(D));el.addEventListener('input',()=>{setv(el.dataset.k,el.value);liveUpdate(el)});el.addEventListener('change',()=>{if(el._s&&el._s!=JSON.stringify(D)){S.hist.push(el._s);S.fut=[];refreshPreview()}})})}
+function wc(){const e=$('#wc');if(!e)return;const b=bg();const n=b.blocks.filter(x=>x.h).map(x=>x.h.replace(/<[^>]+>/g,' ')).join(' ').trim().split(/\s+/).length;e.textContent=`${n} words · ${Math.max(1,Math.round(n/220))} min read`}
+function liveUpdate(el){const c=document.querySelector(`[data-cnt="${el.dataset.k}"]`);if(c){const m=+el.dataset.max;c.textContent=`${el.value.length} of ${m}`;c.classList.toggle('over',el.value.length>m)}refreshPreview()}
+function refreshPreview(range){
+ const v=$('#view');if(!v)return;
+ if(S.piece=='post'){if(pc().view=='feed'){const old=v.querySelector('.igp');if(old){const t=document.createElement('div');t.innerHTML=postPreview(true);old.replaceWith(t.firstElementChild);rebindCar()}}else v.innerHTML=pc().view=='grid'?gridPreview():fbPreview()}
+ else if(S.piece=='blog'){if(document.activeElement&&document.activeElement.closest('.insp')){const sc=v.scrollTop;v.innerHTML=blogPreview();v.scrollTop=sc;bindBlogOnly()}}
+ else if(S.piece=='reel'){const wds=$('#wds');if(wds)wds.dataset.sig='';if(range){const r=rl();const T=total();$$('.clp').forEach((el,i)=>{const c=r.clips[i];if(c){el.style.width=c.dur*S.pps+'px';el.querySelector('.d').textContent=c.dur.toFixed(1)+'s'}});$$('.wb').forEach((el,i)=>{const w=r.words[i];el.style.left=w.s*S.pps+'px';el.style.width=Math.max(30,(w.e-w.s)*S.pps)+'px'})}else{$$('.wb').forEach((el,i)=>el.textContent='Aa '+rl().words[i].txt)}}
+}
+function rebindCar(){/* the carousel's drag and tap handlers are re-attached by a full render; for live text typing nothing else is needed */}
+function bindBlogOnly(){const sc=$('#view').scrollTop;render();$('#view').scrollTop=sc}
+
+const ORD={story:[1,3,4,2,6,7,8,9,10,11,5,12],wide:[4,12,3,11,6,1,2,5,7,8,9,10],close:[2,8,1,5,7,9,3,4,6,10,11,12],shoot:[1,2,3,4,5,6,7,8,9,10,11,12]};
+const HSETS=[['#engagementphotos','#candidcouple','#engaged'],['#cityhallengagement','#sfcityhall','#cityhallwedding']];
+const A={
+ edit(){S.view='edit';S.open=S.dev=='web'&&$('#app').clientWidth>1100;render()},
+ home(){S.view='simple';S.check=false;render()},
+ piece(v){S.piece=v;S.check=false;if(S.view=='edit')S.open=$('#app').clientWidth>1100&&S.open;render()},
+ tool(v){if(S.tool[S.piece]==v&&S.open&&$('#app').clientWidth<=1100){S.open=false}else{S.tool[S.piece]=v;S.open=true}if(S.piece=='post'&&v=='grid')pc().view='grid';else if(S.piece=='post'&&pc().view=='grid')pc().view='feed';render()},
+ close(){S.open=false;render()},
+ undo, redo,
+ check(){S.check=true;render()},uncheck(){S.check=false;render()},
+ goto(v){const[pz,t]=v.split('.');S.check=false;S.piece=pz;S.tool[pz]=t;S.open=true;S.view='edit';render()},
+ reset(){act(()=>{const o=JSON.parse(ORIG);D[S.piece]=o[S.piece]})},
+ pview(v){pc().view=v;render()},bdev(v){bg().dev=v;render()},
+ prev(){const p=pc();p.fi=Math.max(0,p.fi-1);p.sel=frames()[p.fi].i;render()},next(){const p=pc();p.fi=Math.min(frames().length-1,p.fi+1);p.sel=frames()[p.fi].i;render()},
+ capmore(){capOpen=true;refreshPreview()},
+ mv(_,b){act(()=>{const p=pc(),d=+b.dataset.d,i=p.sel,j=i+d;[p.slides[i],p.slides[j]]=[p.slides[j],p.slides[i]];p.sel=j;p.fi=frameIndex(j)})},
+ mvfirst(){act(()=>{const p=pc();const s=p.slides.splice(p.sel,1)[0];p.slides.unshift(s);p.sel=0;p.fi=0})},
+ dup(){act(()=>{const p=pc();p.slides.splice(p.sel+1,0,JSON.parse(JSON.stringify(sl())));p.sel++;p.fi=frameIndex(p.sel)})},
+ rm(){act(()=>{const p=pc();p.slides.splice(p.sel,1);p.sel=Math.min(p.sel,p.slides.length-1);p.fi=frameIndex(p.sel)})},
+ swap(_,b){act(()=>{sl().ph[0]=+b.dataset.n})},
+ ord(v){act(()=>{const p=pc();const by=Object.fromEntries(p.slides.map(s=>[s.ph[0],s]));p.slides=ORD[v].filter(n=>by[n]).map(n=>by[n]).concat(p.slides.filter(s=>!ORD[v].includes(s.ph[0])));p.sel=0;p.fi=0})},
+ keep10(){act(()=>{const p=pc();p.slides=p.slides.slice(0,20);p.sel=Math.min(p.sel,19);p.fi=frameIndex(p.sel)})},
+ split(){act(()=>{const p=pc();p.slides=p.slides.slice(0,Math.ceil(p.slides.length/2));p.sel=0;p.fi=0;p.splitNote=1});S.check=false;flash('The other half is saved as a second post for later this week.')},
+ addslide(){S.tool.post='order';S.open=true;act(()=>{const p=pc();const used=p.slides.map(s=>s.ph[0]);const n=[...Array(12)].map((_,i)=>i+1).find(k=>!used.includes(k))||1;p.slides.push(SL(n));p.sel=p.slides.length-1;p.fi=frameIndex(p.sel)})},
+ frameall(){act(()=>{const s=sl();pc().slides.forEach(x=>{x.fit=s.fit;x.mat=s.mat})})},
+ lph(_,b){act(()=>{const s=sl(),n=+b.dataset.n,need={two:2,stack:2,three:3,four:4}[s.lay];if(s.ph.includes(n)){if(s.ph.length>1)s.ph=s.ph.filter(x=>x!=n)}else{s.ph.push(n);if(s.ph.length>need)s.ph.shift()}})},
+ savestyle(){act(()=>{const p=pc();p.saved={shape:p.shape,bw:p.bw,bc:p.bc,gap:p.gap}})},
+ usestyle(){act(()=>{const p=pc();Object.assign(p,p.saved)})},
+ addtx(){act(()=>{sl().tx={txt:'City Hall',style:'serif',size:26,col:'#FFFFFF',pos:'bl',bgs:'shadow'}})},
+ rmtx(){act(()=>{sl().tx=null})},
+ rmhash(_,b){act(()=>pc().hash.splice(+b.dataset.i,1))},
+ hset(v){act(()=>{const p=pc();HSETS[+v].forEach(h=>{if(p.hash.length<5&&!p.hash.includes(h))p.hash.push(h)})})},
+ rmtag(_,b){act(()=>sl().tags.splice(+b.dataset.i,1))},
+ vtag(_,b){act(()=>{const v=D.blog.vendors[+b.dataset.i];sl().tags.push({n:'@'+v[1].toLowerCase().replace(/[^a-z]/g,''),x:50,y:70})})},
+ rmcol(_,b){act(()=>pc().collab.splice(+b.dataset.i,1))},
+ gridfirst(_,b){act(()=>{const p=pc(),n=+b.dataset.n;let i=p.slides.findIndex(s=>s.ph[0]==n);let s=i>=0?p.slides.splice(i,1)[0]:SL(n);p.slides.unshift(s);p.sel=0;p.fi=0})},
+ plus(_,b){const i=+b.closest('.bk').dataset.i;bg().sel=i;S.tool.blog='add';S.open=true;render()},
+ badd(v){act(()=>{const b=bg();const N={p:{t:'p',h:'Start typing…'},h2:{t:'h2',h:'A new heading'},img:{t:'img',ph:[7],z:'wide',cap:''},pair:{t:'img',ph:[5,8],z:'pair',cap:''},grid:{t:'img',ph:[3,6,11],z:'grid',cap:''},q:{t:'q',h:'A line worth repeating.'},ul:{t:'ul',h:'<li>Wear something you can move in</li><li>Bring a jacket for the rooftop</li>'},faq:{t:'faq',qs:[['Do we need to know how to pose?',"No. I'll guide you, then mostly let you be."],['How long does it take?','About 90 minutes, at golden hour.']]},btn:{t:'btn',txt:'Plan your session',link:'/contact',o:false},ig:{t:'ig'},cred:{t:'cred'},hr:{t:'hr'}}[v];b.blocks.splice(b.sel+1,0,N);b.sel++});S.tool.blog='block';render()},
+ bmv(_,b){act(()=>{const g=bg(),d=+b.dataset.d,i=g.sel,j=i+d;[g.blocks[i],g.blocks[j]]=[g.blocks[j],g.blocks[i]];g.sel=j})},
+ bdup(){act(()=>{const g=bg();g.blocks.splice(g.sel+1,0,JSON.parse(JSON.stringify(bk())));g.sel++})},
+ brm(){act(()=>{const g=bg();g.blocks.splice(g.sel,1);g.sel=Math.max(0,g.sel-1)})},
+ bph(_,b){act(()=>{const k=bk(),n=+b.dataset.n;if(k.ph.includes(n)){if(k.ph.length>1)k.ph=k.ph.filter(x=>x!=n)}else k.ph.push(n);if(k.ph.length==2&&k.z!='pair'&&k.z!='grid')k.z='pair';if(k.ph.length>2)k.z='grid';if(k.ph.length==1&&(k.z=='pair'||k.z=='grid'))k.z='wide'})},
+ addq(){act(()=>bk().qs.push(['A new question?','Your answer.']))},
+ addven(){act(()=>bg().vendors.push(['Role','Name','theirsite.com']))},rmven(_,b){act(()=>bg().vendors.splice(+b.dataset.i,1))},
+ og(_,b){act(()=>bg().og=+b.dataset.n)},bcover(_,b){act(()=>bg().cover=+b.dataset.n)},rmbt(_,b){act(()=>bg().btags.splice(+b.dataset.i,1))},
+ cmv(_,b){act(()=>{const r=rl(),d=+b.dataset.d,i=r.sel,j=i+d;[r.clips[i],r.clips[j]]=[r.clips[j],r.clips[i]];r.sel=j})},
+ cdup(){act(()=>{const r=rl();r.clips.splice(r.sel+1,0,{...cl()});r.sel++})},
+ crm(){act(()=>{const r=rl();r.clips.splice(r.sel,1);r.sel=Math.min(r.sel,r.clips.length-1);fitWords()})},
+ cadd(_,b){act(()=>{const r=rl();r.clips.push({ph:+b.dataset.n,dur:r.beat?2*60/r.beat:1.8,move:'push',str:1,fit:'fill',bg:'blur',tr:'cut'});r.sel=r.clips.length-1})},
+ vid(){$('#vfile').click()},
+ mvall(){act(()=>{const c=cl();rl().clips.forEach(x=>{x.move=c.move;x.str=c.str})})},
+ mvmix(){act(()=>{const M=['push','drift-l','pull','drift-r','push','drift-u'];rl().clips.forEach((x,i)=>x.move=M[i%M.length])})},
+ trall(){act(()=>{const c=cl();rl().clips.forEach(x=>x.tr=c.tr)})},
+ wpick(_,b){rl().wsel=+b.dataset.i;render()},
+ wadd(){act(()=>{const r=rl();const s=Math.min(S.t,total()-1);r.words.push({txt:'New words',s:+s.toFixed(1),e:+Math.min(total(),s+2.5).toFixed(1),style:'clean',size:1,col:'#FFFFFF',pos:'top',anim:'fade'});r.wsel=r.words.length-1})},
+ wrm(){act(()=>{const r=rl();r.words.splice(r.wsel,1);r.wsel=0})},
+ vo(){const b=$('#vobtn');S.play=true;S.t=0;if(b){b.textContent='● Recording… speak now';b.disabled=true}setTimeout(()=>act(()=>rl().vo=true),2200)},
+ vorm(){act(()=>rl().vo=false)},
+ rcover(_,b){act(()=>rl().cover=+b.dataset.n)},
+ rmrh(_,b){act(()=>rl().hash.splice(+b.dataset.i,1))},
+ play(){S.play=!S.play;const b=$('[data-a=play]');if(b){b.textContent=S.play?'❚❚':'▶';b.setAttribute('aria-label',S.play?'Pause':'Play')}}
+};
+function fitWords(){const T=total();rl().words.forEach(w=>{w.e=Math.min(w.e,T);w.s=Math.min(w.s,Math.max(0,T-.5))})}
+function flash(t){const s=$('.say');if(s){s.textContent=t}}
+$('#app').addEventListener('click',e=>{
+ const b=e.target.closest('[data-a],[data-set],[data-tog],.th,.clp,.wb');if(!b||!$('#app').contains(b))return;
+ if(b.matches('.scrim')&&e.target!==b)return;
+ if(b.dataset.a){const f=A[b.dataset.a];if(f){e.preventDefault();f(b.dataset.v,b)}return}
+ if(b.dataset.set!=null){const k=b.dataset.set;let v=b.dataset.v;if(v==='true')v=true;else if(v==='false')v=false;else if(/^-?\d+(\.\d+)?$/.test(v)&&!k.endsWith('shape'))v=+v;
+  if(k.startsWith('txs.')){act(()=>{sl().tx[k.slice(4)]=v});return}
+  act(()=>{setv(k,v);if(k=='reel.beat'&&v){rl().clips.forEach(c=>c.dur=Math.round(2*60/v*100)/100);fitWords()}if(k=='slide.lay'){const s=sl(),p=pc();if(v=='spread'){s.ph=[12]}else{const need={one:1,two:2,stack:2,three:3,four:4}[v];if(s.ph.length>need)s.ph=s.ph.slice(0,need);const pool=p.slides.slice(p.sel+1).map(x=>x.ph[0]).concat([...Array(12)].map((_,i)=>i+1));for(const n of pool){if(s.ph.length>=need)break;if(!s.ph.includes(n))s.ph.push(n)}}p.fi=frameIndex(p.sel)}});return}
+ if(b.dataset.tog){act(()=>setv(b.dataset.tog,!getv(b.dataset.tog)));return}
+ if(b.matches('.th')){const p=pc();p.sel=+b.dataset.i;p.fi=frameIndex(p.sel);if(['grid','caption'].includes(S.tool.post))S.tool.post='frame';render();return}
+ if(b.matches('.clp')){const r=rl();r.sel=+b.dataset.i;S.t=starts()[r.sel]+.01;if(!['clips','motion','trans'].includes(S.tool.reel))S.tool.reel='clips';render();return}
+ if(b.matches('.wb')){rl().wsel=+b.dataset.w;S.tool.reel='text';S.open=true;S.t=rl().words[rl().wsel].s+.01;render();return}
+});
+$('#app').addEventListener('keydown',e=>{if(e.key=='Escape'){if(S.check){S.check=false;render()}else if(S.open){S.open=false;render()}}if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()=='z'&&!e.target.closest('input,textarea,[contenteditable]')){e.preventDefault();e.shiftKey?redo():undo()}});
+// slide words field: special key
+const _getv=getv;
+getv=function(k){if(k=='slide.txx')return sl().tx?sl().tx.txt:'';if(k.startsWith('txs.'))return sl().tx?sl().tx[k.slice(4)]:'';return _getv(k)};
+const _setv=setv;
+setv=function(k,v){if(k=='slide.txx'){sl().tx.txt=v;return}if(k.startsWith('txs.')){sl().tx[k.slice(4)]=v;return}_setv(k,v)};
+// formatting bar for the blog
+const fb=document.createElement('div');fb.className='fbar';fb.hidden=true;fb.innerHTML='<button data-c="bold" aria-label="Bold"><b>B</b></button><button data-c="italic" aria-label="Italic"><i>I</i></button><button data-c="link" aria-label="Link">🔗</button><button data-c="h2" aria-label="Heading">H</button><button data-c="quote" aria-label="Quote">❝</button>';document.body.appendChild(fb);
+fb.addEventListener('mousedown',e=>e.preventDefault());
+fb.addEventListener('click',e=>{const c=e.target.closest('button');if(!c)return;const cm=c.dataset.c;const el=document.activeElement&&document.activeElement.closest('[data-bh]');
+ if(cm=='bold'||cm=='italic')document.execCommand(cm);else if(cm=='link')document.execCommand('createLink',false,'https://yoursite.com/contact');
+ else if(el){act(()=>{bg().blocks[+el.dataset.bh].t=cm=='h2'?'h2':'q'})}
+ if(el)bg().blocks[+el.dataset.bh].h=el.innerHTML;});
+document.addEventListener('selectionchange',()=>{const s=getSelection();if(!s.rangeCount||s.isCollapsed){fb.hidden=true;return}const n=s.anchorNode&&(s.anchorNode.nodeType==1?s.anchorNode:s.anchorNode.parentNode);if(!n||!n.closest('[data-bh]')){fb.hidden=true;return}const r=s.getRangeAt(0).getBoundingClientRect();fb.hidden=false;fb.style.left=Math.max(8,r.left+r.width/2-100)+'px';fb.style.top=Math.max(8,r.top-50)+'px'});
+$('#vfile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);act(()=>{const r=rl();r.clips.splice(r.sel+1,0,{ph:r.clips[r.sel].ph,vid:url,dur:3,move:'still',str:1,fit:'fill',bg:'blur',tr:'cut'});r.sel++});e.target.value=''});
+function ensureLoop(){if(!raf)raf=requestAnimationFrame(tick)}
+$('#dev').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.dev=b.dataset.d;$$('#dev button').forEach(x=>x.setAttribute('aria-pressed',x==b));$('#wrap').classList.toggle('phone',S.dev=='phone');S.open=false;render()});
+if(innerWidth<720){S.dev='phone';$$('#dev button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.d=='phone'));$('#wrap').classList.add('phone')}
+const q=new URLSearchParams(location.search);if(q.get('piece'))S.piece=q.get('piece');if(q.get('view'))S.view=q.get('view');if(q.get('tool'))S.tool[S.piece]=q.get('tool');if(q.get('dev')=='phone'){S.dev='phone';$$('#dev button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.d=='phone'));$('#wrap').classList.add('phone')}if(q.get('open'))S.open=true;
+render();
+if(S.view=='edit'&&!q.get('open'))S.open=$('#app').clientWidth>1100,render();
+}
+</script>
+
+<style>.cc-proto-pill{position:fixed;right:16px;bottom:16px;z-index:2147483000;display:inline-flex;align-items:center;min-height:32px;padding:0 14px;border-radius:999px;background:rgba(20,20,20,0.82);color:#F4F4F2;font:500 13px/1 Inter,system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,0.2);opacity:0.9;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}.cc-proto-pill:focus-visible{outline:2px solid #8FD9D0;outline-offset:2px}@media (max-width:719px){.cc-proto-pill{right:auto;left:0;bottom:auto;top:50%;transform:translateY(-50%);min-height:44px;padding:0 6px;border-radius:0 10px 10px 0;border-left:0;font-size:0;opacity:0.7}.cc-proto-pill::before{content:"";width:12px;height:12px;background:conic-gradient(from 0deg,#F4F4F2 0 0);-webkit-mask:radial-gradient(circle,#000 1.6px,transparent 1.8px) 0 0/6px 6px;mask:radial-gradient(circle,#000 1.6px,transparent 1.8px) 0 0/6px 6px}}</style>
+<a href="/prototype/Start.dc.html" class="cc-proto-pill" aria-label="Click-through only. Back to all screens">All screens</a>
+</body>
+</html>

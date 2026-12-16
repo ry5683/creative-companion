@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home on the web</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&display=swap">
+<style>body{margin:0;background:#000}
+.cc{--bg:#000;--ink:#F4F4F2;--mut:#A6A6A2;--line:#262626;--card:#111;--teal:#5FD3C4;--or:#F28C38;color-scheme:dark;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+.cc *{box-sizing:border-box;min-width:0}
+.cc button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;min-height:44px;-webkit-tap-highlight-color:transparent}
+.cc button:focus-visible,.cc [contenteditable]:focus-visible,.cc .wt:focus-visible,.cc a:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
+.app{container:app/inline-size;position:relative;overflow:hidden;background:#000;display:flex}
+nav.side{width:210px;flex:none;border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:4px}
+.logo{display:flex;gap:10px;align-items:center;font-weight:600;font-size:15px;margin:0 6px 18px}
+.logo i{width:22px;height:22px;border-radius:7px;background:linear-gradient(150deg,#78E2D6,#0C544E);box-shadow:-6px 5px 0 -1px var(--or)}
+nav.side a,nav.side span.on{padding:10px 12px;border-radius:10px;color:var(--mut);text-decoration:none;font-size:15px}
+nav.side span.on{background:#161616;color:var(--ink)}
+.main{flex:1;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.scr{flex:1;overflow:auto;padding:0 0 30px}
+.tabs{display:none}
+@container app (max-width:700px){
+ nav.side{display:none}
+ .tabs{display:flex;border-top:1px solid var(--line);background:#000;justify-content:space-around;padding:4px 8px 14px}
+ .tabs a,.tabs span.on{color:var(--mut);text-decoration:none;font-size:13px;padding:10px 12px;min-height:44px;display:flex;align-items:center}
+ .tabs span.on{color:var(--ink);font-weight:600}
+ .bar{padding:6px 10px;gap:4px}.prog{gap:0}.prog .pg{padding:0 9px;font-size:13.5px;gap:6px}.back{font-size:13.5px}
+}
+.strip{display:flex;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:rgba(10,10,10,.92);backdrop-filter:blur(14px);min-height:64px;flex-wrap:wrap;position:relative;-webkit-user-select:none;user-select:none}
+@container app (max-width:700px){
+ .scr{order:1}.tabs{order:3}
+ .strip{order:2;border-bottom:0;border-top:1px solid var(--line);padding:8px 12px 8px;gap:8px 10px;min-height:0;touch-action:none}
+ .strip .say{font-size:15px}
+ .strip .grab{bottom:auto;top:-1px;transform:translate(-50%,calc(-50% + var(--pull,0px)))}
+ .strip{flex-wrap:nowrap;padding:10px 12px}
+ .strip .grab{display:none}
+ .strip .pil{width:44px;height:44px;border-radius:12px;cursor:pointer}.strip .pil .eyes{gap:7px}.strip .pil .eyes span{width:4px;height:7px}
+ .strip .say{position:absolute;left:10px;right:10px;bottom:calc(100% + 10px);flex:none;background:#141414;border:1px solid #2e2e2e;border-radius:14px;padding:10px 12px;box-shadow:0 12px 30px rgba(0,0,0,.6);transform-origin:22px 100%;transition:opacity .35s,transform .35s;z-index:3}
+ .strip .say::after{content:"";position:absolute;left:26px;bottom:-7px;width:12px;height:12px;background:#141414;border-right:1px solid #2e2e2e;border-bottom:1px solid #2e2e2e;transform:rotate(45deg)}
+ .strip:not(.bub) .say,.strip.open .say{opacity:0;transform:scale(.2) translateY(30px);pointer-events:none}
+ .strip .acts{flex:1 1 0;flex-wrap:wrap}
+ .strip .acts:empty{display:flex}
+ @media(prefers-reduced-motion:reduce){.strip .say{transition:none}}
+ .strip .acts .solid,.strip .acts .ghost{flex:1}.strip .acts .chip{flex:none}
+}
+.grab{position:absolute;left:50%;bottom:-1px;transform:translate(-50%,calc(50% + var(--pull,0px)));width:64px;min-height:22px!important;display:flex;align-items:center;justify-content:center;touch-action:none;z-index:2;border-radius:11px;background:#0a0a0a!important;border:1px solid var(--line)!important}
+.grab i{width:32px;height:4px;border-radius:2px;background:#555;transition:background .2s}
+.grab:hover i,.strip.open .grab i{background:var(--teal)}
+.say{flex:1 1 160px;font-family:'Source Serif 4',Georgia,serif;font-size:17px;line-height:1.3;color:var(--teal);animation:op .3s ease-out}
+.more{font:500 14px Inter,system-ui,sans-serif!important;color:var(--ink)!important;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#666;min-height:32px!important;padding:0 4px!important}
+.mh{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 12px}
+.why{display:flex;gap:10px;align-items:flex-start;line-height:1.45;color:#E2E2DE;padding:12px 0;border-top:1px solid #1d1d1d;margin:0;font-size:16px}
+.why img{width:52px;height:64px;object-fit:cover;border-radius:6px;flex:none}
+.why i{width:52px;height:2px;margin-top:10px;background:#333;flex:none}
+.why>div{display:flex;flex-direction:column;gap:4px;flex:1}
+.why .wt{cursor:pointer;border-radius:6px}.why .wt:hover,.why.sel .wt{color:#fff}.why.alt .wt{color:var(--teal)}
+.wa{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center}
+.wl{font-size:13px!important;color:var(--mut)!important;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#555;min-height:32px!important;padding:0!important}
+.wl:hover{color:var(--ink)!important}
+.mem{flex-basis:100%;font-size:13px;color:#D8D8D4;margin-top:2px}.mem.done{color:var(--or)}
+.qs{display:flex;flex-wrap:wrap;gap:6px}
+.q{min-height:36px!important;font-size:13.5px!important;text-align:left}
+.q[aria-pressed=true]{border-color:var(--teal);color:var(--teal)!important}
+.ans{font-family:'Source Serif 4',Georgia,serif;color:var(--teal);font-size:16px;line-height:1.4;margin:10px 0 0;min-height:1em;animation:op .3s ease-out}
+.ans p{margin:0 0 8px}.ans button{font-family:Inter,system-ui,sans-serif}
+.sheet{position:absolute;left:0;right:0;z-index:20;background:#0a0a0a;display:flex;flex-direction:column;top:0;bottom:0}
+.sheet[data-d="0"]{visibility:hidden;transform:translateY(-102%);transition:transform .34s cubic-bezier(.2,.8,.2,1),visibility 0s linear .34s}
+.sheet[data-d="1"],.sheet[data-d="2"]{visibility:visible;transform:none}
+.sheet[data-d="1"]{height:auto;max-height:58%;bottom:auto;box-shadow:0 20px 40px rgba(0,0,0,.6);animation:dn .3s cubic-bezier(.2,.8,.2,1)}
+.sheet[data-d="1"] .long,.sheet[data-d="2"] .lite{display:none}
+.sheet[data-d="0"] .long,.sheet[data-d="0"] .lite{display:none}
+.sh-h{padding:6px 16px 12px;border-bottom:1px solid var(--line);touch-action:none;-webkit-user-select:none;user-select:none}
+.sh-f{padding:10px;display:flex;justify-content:center;border-top:1px solid var(--line);touch-action:none}
+.grab2{display:flex;justify-content:center;padding:6px}.grab2 i{width:40px;height:5px;border-radius:3px;background:#555}
+.sh-row{display:flex;gap:12px;align-items:center;max-width:760px;margin:0 auto}
+.sh-say{flex:1;font-family:'Source Serif 4',Georgia,serif;color:var(--teal);font-size:19px;line-height:1.3}
+.shx{border:1px solid #333!important;border-radius:999px;padding:0 16px!important;font-size:14px!important}
+.shexp{display:none!important}
+.long{flex:1;overflow:auto;display:block;padding:20px 16px 40px}
+.mc{max-width:760px;margin:0 auto 30px}
+.note{max-width:760px;margin:0 auto;color:var(--mut);font-size:14px}
+.pl{display:block;max-width:760px;margin:0 auto;font-size:16px;color:#D8D8D4}
+.lite{overflow:auto;padding:12px 16px 6px;max-width:792px;width:100%;margin:0 auto}
+.li-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 14px}
+.li{display:flex;gap:10px;align-items:center;text-align:left;padding:8px 10px;border-radius:12px;min-height:52px}
+.li.tap{border:1px solid #2c2c2c!important}.li.tap:hover{border-color:var(--teal)!important}
+.li img{width:36px;height:44px;object-fit:cover;border-radius:6px;flex:none}
+.li>span{display:flex;flex-direction:column;gap:1px}.li b{font-weight:500;font-size:15px}.li small{font-size:13px;color:var(--mut)}
+.li-more{display:block;margin:10px auto 4px;font-size:14px!important;color:var(--teal)!important;text-decoration:underline;text-underline-offset:3px;min-height:40px!important}
+.lite .pl{font-size:15px;padding:4px 0}
+.opt{display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;padding:12px 14px!important;border:1px solid #262626!important;border-radius:12px;margin-bottom:8px}
+.opt:hover{border-color:var(--teal)!important}.opt b{font-weight:600}.opt span{color:#C8C8C4;font-size:14.5px}
+@keyframes dn{from{transform:translateY(-30px);opacity:0}}
+@keyframes upk{from{transform:translateY(40px);opacity:0}}
+@container app (max-width:700px){
+ .sheet .sh-f{display:none}
+ .sheet[data-d="0"]{transform:translateY(102%)}
+ .sheet[data-d="1"]{top:auto;bottom:0;border-radius:18px 18px 0 0;border-top:1px solid #2a2a2a;animation-name:upk}
+ .li-list{grid-template-columns:minmax(0,1fr)}
+}
+@container app (min-width:701px){
+ .sh-h .grab2{display:none}.sh-h{padding-top:14px}
+ .grab{display:none!important}
+ .shexp{display:inline-flex!important;align-items:center}
+ .sheet[data-d="1"]{left:auto;right:0;top:var(--sth,64px);bottom:0;height:auto;max-height:none;width:380px;border-left:1px solid #262626;box-shadow:-20px 0 40px rgba(0,0,0,.5);animation:rt .3s cubic-bezier(.2,.8,.2,1);transform:none}
+ .sheet[data-d="1"] .sh-row .pil,.sheet[data-d="1"] .sh-say{display:none}
+ .sheet[data-d="1"] .sh-row{justify-content:flex-end;gap:8px}
+ .sheet[data-d="1"] .sh-row:before{content:'His notes';flex:1;font-weight:600;font-size:15px}
+ .sheet[data-d="1"] .lite{max-height:none;flex:1}
+ .sheet[data-d="1"] .li-list{grid-template-columns:minmax(0,1fr)}
+ .sheet .sh-f{display:none}
+ .main.side1 .scr{margin-right:380px}
+ .glance{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .sheet[data-d="1"] .glance{display:flex}
+}
+@keyframes rt{from{transform:translateX(40px);opacity:0}}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 18px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:12px!important;border:1px solid #262626!important;border-radius:14px;background:#0d0d0d!important;transition:border-color .2s,transform .2s}
+.tile:hover{border-color:#3d3d3d!important;transform:translateY(-1px)}
+.tv{height:34px;display:flex;align-items:center;margin-bottom:6px}
+.tth{display:flex}.tth img{width:26px;height:32px;object-fit:cover;border-radius:5px;border:2px solid #0d0d0d;margin-left:-8px}.tth img:first-child{margin-left:0}
+.tlay{display:grid;gap:2px;width:28px;height:34px}.tlay i{background:#555;border-radius:2px}
+.tlay.single{grid-template:1fr/1fr}.tlay.single i+i{display:none}
+.tlay.pairs{grid-template:1fr/1fr 1fr}.tlay.pairs i:nth-child(n+3){display:none}
+.tlay.trio{grid-template:1fr 1fr/2fr 1fr}.tlay.trio i:first-child{grid-row:1/3}.tlay.trio i:nth-child(4){display:none}
+.tlay.four{grid-template:1fr 1fr/1fr 1fr}
+.tdots{display:flex;gap:4px}.tdots b{width:26px;height:26px;border-radius:8px;background:#1f1f1f;border:1px solid #333;display:flex;align-items:center;justify-content:center;font-size:12px}
+.tl{font-size:13px;color:var(--mut)}.tx{font-size:14.5px;font-weight:500;line-height:1.3}
+.sl{display:grid;flex:none;width:100%;scroll-snap-align:start;box-sizing:border-box;overflow:hidden}
+.sl img{width:100%;height:100%;object-fit:cover;min-height:0;display:block}
+.sl.single{grid-template:1fr/1fr}.sl.pairs{grid-template:1fr/1fr 1fr}.sl.trio{grid-template:1fr 1fr/2fr 1fr}.sl.trio img:first-child{grid-row:1/3}.sl.four{grid-template:1fr 1fr/1fr 1fr}
+.pop{position:absolute;inset:0;z-index:40;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:24px;animation:op .2s}
+.pop-card{width:min(720px,100%);max-height:100%;background:#0d0d0d;border:1px solid #2a2a2a;border-radius:20px;display:flex;flex-direction:column;overflow:hidden;animation:up2 .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes up2{from{transform:translateY(24px);opacity:0}}
+.pop-h{padding:16px 18px 12px;border-bottom:1px solid #222}.pop-h .grab2{display:none}
+.pop-row{display:flex;gap:12px;align-items:center}.pop-row>div:nth-child(2){flex:1}
+.pop-h h2{margin:0;font-size:20px;font-weight:600}.pop-h p{margin:2px 0 0;font-family:'Source Serif 4',Georgia,serif;color:var(--teal);font-size:16px;line-height:1.35}
+.pop-b{overflow:auto;padding:16px 18px 22px}
+.og{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ot{position:relative;padding:0!important;border-radius:10px;overflow:hidden;aspect-ratio:4/5;border:2px solid transparent!important}
+.ot img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.ot b{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.65);border-radius:6px;font-size:12.5px;padding:1px 6px}
+.ot.sel{border-color:var(--teal)!important}.ot.pk:not(.sel) img{opacity:.45}
+.og2{position:relative;width:100%;touch-action:none}
+.o2{position:absolute;padding:4px!important;transition:left .22s cubic-bezier(.2,.8,.2,1),top .22s cubic-bezier(.2,.8,.2,1),transform .2s ease-out;touch-action:none;-webkit-user-select:none;user-select:none}
+.o2 .in{position:relative;display:block;width:100%;height:100%;border-radius:10px;overflow:hidden;border:2px solid transparent}
+.o2 img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.o2 b{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.65);border-radius:6px;font-size:12.5px;padding:1px 6px}
+.o2.sel .in{border-color:var(--teal)}
+.o2.drag{transition:none;z-index:5;cursor:grabbing}.o2.drag .in{border-color:var(--teal);box-shadow:0 18px 40px rgba(0,0,0,.7)}
+.ohole{position:absolute;padding:4px;transition:left .22s cubic-bezier(.2,.8,.2,1),top .22s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.ohole i{display:block;width:100%;height:100%;border:2px dashed #555;border-radius:10px;background:#111}
+.obar{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}.obar button:disabled{opacity:.35;cursor:default}
+.lp{display:flex;justify-content:center;margin-bottom:16px}.lpv{width:min(300px,100%);border-radius:10px;border:1px solid #2a2a2a}
+.seg2{margin:0 0 14px}.sgl{display:block;font-size:13px;color:var(--mut);margin-bottom:6px}
+.seg2>div{display:flex;flex-wrap:wrap;gap:6px}
+.seg2 button{border:1px solid #333!important;border-radius:999px;padding:0 16px!important;font-size:14px!important}
+.seg2 button[aria-checked=true]{background:#F4F4F2!important;color:#000!important;border-color:#F4F4F2!important}
+.wl2{display:flex;flex-direction:column;gap:8px}
+.wc{display:flex;gap:12px;align-items:center;text-align:left;padding:12px 14px!important;border:1px solid #2a2a2a!important;border-radius:14px}
+.wc.on{border-color:var(--or)!important}
+.wbx{width:22px;height:22px;border-radius:6px;border:2px solid #555;flex:none;display:flex;align-items:center;justify-content:center}
+.wc.on .wbx{background:var(--or);border-color:var(--or)}.wc.on .wbx:after{content:'';width:6px;height:11px;border:solid #000;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.wbx.rd{border-radius:50%}.wc.on .wbx.rd:after{width:8px;height:8px;border:0;border-radius:50%;background:#000;transform:none}
+.wt2{flex:1;display:flex;flex-direction:column}.wt2 small{color:var(--mut);font-size:13px}
+.wst{font-size:12.5px;color:var(--mut)}
+.note2{color:var(--mut);font-size:14px;margin:12px 0 0}
+.sg{display:flex;flex-direction:column;gap:10px}
+.sc{display:flex;gap:14px;align-items:center;text-align:left;padding:10px!important;border:1px solid #2a2a2a!important;border-radius:14px}
+.sc.on{border-color:var(--teal)!important;background:rgba(95,211,196,.06)!important}
+.sc img{width:64px;height:80px;object-fit:cover;border-radius:8px;flex:none}
+.sc>span{display:flex;flex-direction:column;gap:3px}.sc b{font-family:'Source Serif 4',Georgia,serif;font-weight:500;font-size:19px;line-height:1.25}.sc small{color:var(--mut);font-size:13.5px}.sc em{font-style:normal;font-size:12.5px;color:var(--teal)}
+.drop{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:36px 16px;border:1.5px dashed #444;border-radius:16px;cursor:pointer;text-align:center}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}.drop:focus-within{border-color:var(--teal)}.drop small{color:var(--mut)}
+@container app (max-width:700px){.pop{padding:0;align-items:flex-end}.pop-card{border-radius:20px 20px 0 0;max-height:94%;width:100%}.pop-h .grab2{display:flex;padding:0 0 6px}.pop-h{touch-action:none}.og{grid-template-columns:repeat(3,minmax(0,1fr))}.tiles{gap:8px}}
+.ig .h>span{display:flex;flex-direction:column;line-height:1.2}.loc{font-style:normal;font-weight:400;font-size:12px;color:var(--mut)}
+.blog blockquote{font-family:'Source Serif 4',Georgia,serif;font-size:22px;line-height:1.3;margin:6px 0 16px;padding-left:14px;border-left:3px solid #1a1a1a}
+.blog h4{font-size:17px;margin:16px 0 6px}.blog ul{margin:0;padding-left:20px;font-family:'Source Serif 4',Georgia,serif;font-size:16px;line-height:1.6}
+.ck{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid #1d1d1d}
+.ck i{width:22px;height:22px;border-radius:50%;flex:none;background:rgba(95,211,196,.15);position:relative;margin-top:1px}
+.ck i:after{content:'';position:absolute;left:8px;top:4px;width:5px;height:10px;border:solid var(--teal);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.ck.warn i{background:rgba(242,140,56,.15)}.ck.warn i:after{border:0;left:10px;top:5px;width:2px;height:8px;background:var(--or);transform:none;box-shadow:0 10px 0 var(--or)}
+.ck>span{display:flex;flex-direction:column}.ck small{color:var(--mut);font-size:13.5px}
+.idea{display:flex;gap:14px;align-items:center;padding:14px;border:1px solid #2a2a2a;border-radius:16px;background:linear-gradient(180deg,#121212,#0c0c0c)}
+.idea img{width:64px;height:80px;object-fit:cover;border-radius:10px;flex:none}
+.idea>span{display:flex;flex-direction:column;gap:3px}.idea b{font-family:'Source Serif 4',Georgia,serif;font-weight:500;font-size:19px;line-height:1.25}.idea small{color:#C8C8C4;font-size:14px}
+.ia{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.solid2{background:#F4F4F2!important;color:#000!important;border-color:#F4F4F2!important;font-weight:600}
+.cmp{flex-basis:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:8px 0 4px}
+.cmp>div{border:1px solid #262626;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}.cmp>div.in{border-color:var(--teal)}
+.cmp small{font-size:12px;color:var(--mut)}.cmp p{margin:0;font-size:13px;color:var(--teal)}
+.cph{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}.cph img{width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:4px}
+.ctx{font-family:'Source Serif 4',Georgia,serif;font-size:14px;line-height:1.4}
+.glance{display:flex;flex-direction:column;gap:8px}
+.glance>div{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid #262626;border-radius:14px}
+.glance>div>span{display:flex;flex-direction:column;flex:1}.glance small{font-size:12.5px;color:var(--mut)}.glance b{font-weight:500;font-size:15px}
+.gl-c i{width:26px;height:26px;border-radius:50%;flex:none;background:rgba(95,211,196,.18);position:relative}.gl-c i:after{content:'';position:absolute;left:9px;top:5px;width:6px;height:11px;border:solid var(--teal);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.gl-c.warn i{background:rgba(242,140,56,.18)}.gl-c.warn i:after{border:0;left:12px;top:6px;width:2px;height:9px;background:var(--or);transform:none;box-shadow:0 11px 0 var(--or)}
+.gl-i{border-color:rgba(95,211,196,.4)!important}.gl-i b{font-family:'Source Serif 4',Georgia,serif;font-size:17px}
+.gl-w img{width:28px;height:34px;object-fit:cover;border-radius:5px;margin-right:-6px;border:2px solid #0a0a0a}.gl-w>span{margin-left:10px}
+.chip{border:1px solid #3a3a3a!important;border-radius:999px;padding:0 16px!important;font-size:14px!important;flex:none}
+.chip.sm{min-height:34px!important;font-size:13px!important;padding:0 12px!important}
+.solid{background:#F4F4F2!important;color:#000!important;border-radius:12px;padding:0 18px!important;font-weight:600;font-size:15px!important}
+.ghost{border:1px solid #3a3a3a!important;border-radius:12px;padding:0 16px!important;font-size:15px!important}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.pil{width:38px;height:38px;flex:none;border-radius:11px;background:linear-gradient(150deg,rgba(120,226,214,.96),rgba(34,150,140,.95) 55%,rgba(12,84,78,.97));box-shadow:inset 0 3px 6px rgba(255,255,255,.26),inset 0 -3px 8px rgba(0,0,0,.22),0 4px 10px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;animation:br 6s ease-in-out infinite}
+.pil .eyes{display:flex;gap:7px;transition:transform .3s ease-out}
+.pil .eyes span{width:4px;height:6px;border-radius:50%;background:#04201D;animation:bl 7s linear infinite}
+@keyframes br{50%{transform:scale(1.04)}}
+@keyframes bl{0%,47%{transform:scaleY(1)}48.5%{transform:scaleY(.1)}50%,100%{transform:scaleY(1)}}
+.prog{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mut)}
+.prog .pg{display:flex;align-items:center;gap:7px;font-weight:500;font-size:14px;padding:0 12px;border-radius:999px;border:1px solid transparent;color:var(--mut);white-space:nowrap}
+.prog .pg:hover{color:var(--ink);border-color:#333}.prog .pg.on{background:#161616;border-color:#2e2e2e;color:var(--ink)}
+.prog .pg i{flex:none;width:8px;height:8px;border-radius:3px;border:1.5px solid #555}
+.prog .pg.on i{border-color:var(--teal)}.prog .pg.done i{background:var(--or);border-color:var(--or)}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:10px 20px;gap:10px;flex-wrap:wrap}
+.back{color:var(--mut)!important;font-size:14px;padding:0 6px!important;white-space:nowrap}
+.pt{animation:pt 1.6s ease-out 2;box-shadow:0 0 0 2px rgba(95,211,196,.55),0 0 22px rgba(95,211,196,.35)!important}
+.pt2{animation:ptb 1.6s ease-out 2;box-shadow:0 0 0 2px rgba(95,211,196,.55),0 0 22px rgba(95,211,196,.35)!important}
+@keyframes pt{0%{box-shadow:0 0 0 0 rgba(95,211,196,.8)}100%{box-shadow:0 0 0 12px rgba(95,211,196,0)}}
+@keyframes ptb{0%{box-shadow:0 0 0 0 rgba(95,211,196,.8)}100%{box-shadow:0 0 0 12px rgba(95,211,196,0)}}
+.hero{position:relative;height:300px;background-position:center 40%;background-size:cover;-webkit-mask:linear-gradient(#000 45%,transparent);mask:linear-gradient(#000 45%,transparent)}
+@container app (max-width:700px){.hero{height:220px}}
+.wrap{max-width:980px;margin:-70px auto 0;padding:0 24px;position:relative}
+.kick{color:var(--mut);font-size:14px;font-weight:500}
+.line{font-family:'Source Serif 4',Georgia,serif;font-weight:400;font-size:clamp(32px,6cqw,52px);line-height:1.05;margin:6px 0 22px;letter-spacing:-.01em}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.pc{border:1px solid var(--line)!important;border-radius:14px;background:var(--card)!important;padding:10px!important;text-align:left;display:flex;flex-direction:column;gap:8px;position:relative}
+.pc img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:8px;display:block}
+.pc .t{font-weight:600;font-size:15px}.pc .s{font-size:13px;color:var(--mut);line-height:1.35}
+.pc .ok{position:absolute;top:16px;right:16px;background:var(--or);color:#000;font-size:12px;font-weight:600;border-radius:6px;padding:2px 7px}
+.piece{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;max-width:980px;margin:0 auto;padding:8px 24px;align-items:start}
+@container app (max-width:700px){.piece{grid-template-columns:minmax(0,1fr);gap:16px;padding:4px 14px}.three{gap:8px}.wrap{padding:0 14px}.pc{padding:6px!important}.pc .ok{top:10px;right:10px}}
+.side h2{font-size:26px;font-weight:500;margin:0 0 4px;letter-spacing:-.02em}
+.side .sub{color:var(--mut);font-size:14px;margin:0 0 18px}
+.dec{display:flex;gap:10px;flex-wrap:wrap}.dec .solid{flex:1}
+@container app (max-width:700px){.dec.pend{display:none}}
+.stamp{display:inline-flex;align-items:center;gap:8px;color:var(--or);font-weight:600;font-size:15px;min-height:44px}
+.stamp i{width:14px;height:14px;border-radius:4px;background:var(--or)}
+.ig{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#0a0a0a;max-width:440px;margin:0 auto;width:100%}
+.ig .h{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:10px 12px;font-size:14px;font-weight:600}
+.ig .h i{width:24px;height:24px;border-radius:7px;background:var(--or);flex:none}.ig .h small{margin-left:auto;color:var(--mut);font-weight:400;font-size:12.5px}
+.car{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.cap{padding:10px 12px 14px;font-size:14px;line-height:1.5}
+.cap b{font-weight:600}
+.cc [contenteditable]{border-radius:4px;outline:none}.cc [contenteditable]:hover{background:rgba(95,211,196,.08)}
+.blog{background:#F7F6F2;color:#1a1a1a;border-radius:12px;padding:26px 26px 30px;max-width:560px;margin:0 auto;width:100%}
+.blog h3{font-family:'Source Serif 4',Georgia,serif;font-weight:500;font-size:28px;line-height:1.15;margin:0 0 6px}
+.blog .meta{font-size:13px;color:#595959;margin-bottom:14px}
+.blog img{width:100%;aspect-ratio:3/2;object-fit:cover;object-position:center 30%;border-radius:6px;margin:6px 0 14px;display:block}
+.blog p{font-family:'Source Serif 4',Georgia,serif;font-size:17px;line-height:1.6;margin:0 0 12px}
+@container app (max-width:700px){.blog{padding:20px 18px 24px}}
+.reel{position:relative;width:min(100%,300px);aspect-ratio:9/16;margin:0 auto;border-radius:14px;overflow:hidden;background:#111}
+.reel img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s}
+.reel img.on{opacity:1}
+.reel .w{position:absolute;left:16px;right:16px;bottom:22%;font-family:'Source Serif 4',Georgia,serif;font-size:24px;line-height:1.15;text-shadow:0 2px 14px rgba(0,0,0,.7);color:#fff}
+.reel .w.mid{bottom:auto;top:38%}
+.reel .play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;width:100%}
+.reel .play i{width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.45);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center}
+.reel .play i:after{content:'';border-left:18px solid #fff;border-top:11px solid transparent;border-bottom:11px solid transparent;margin-left:5px}
+.donegrid{max-width:980px;margin:0 auto;padding:10px 24px}
+.donegrid h2{font-family:'Source Serif 4',Georgia,serif;font-weight:400;font-size:clamp(28px,5cqw,40px);margin:12px 0 18px}
+@container app (max-width:700px){.donegrid{padding:10px 14px}}
+@keyframes op{from{opacity:0;transform:translateY(4px)}}
+@media(prefers-reduced-motion:reduce){.cc *{animation:none!important;transition:none!important}}
+
+.page{min-height:100vh}
+.app{width:100%;height:100vh;height:100dvh;min-height:560px}</style>
+</helmet>
+<div class="cc page">
+<div class="app" ref="{{ appRef }}" onKeyDown="{{ keyDown }}">
+<nav class="side" aria-label="Main"><div class="logo"><i></i>Creative Companion</div><span class="on" aria-current="page">Home</span><a href="Shoots-Desk.dc.html">Shoots</a><a href="Voice-Desk.dc.html">Your voice</a></nav>
+<div class="main{{ mainCls }}" style="--sth: {{ sth }}px">
+<div class="strip{{ stripCls }}" ref="{{ stripRef }}" aria-live="polite" onPointerDown="{{ stripDown }}" style="--pull: {{ pull }}px"><button type="button" class="grab" aria-label="Open his notes" aria-expanded="{{ isOpen }}" onClick="{{ grabClick }}"><i></i></button><div class="pil" ref="{{ pilRef }}" role="{{ pilRole }}" tabIndex="{{ pilTab }}" aria-label="{{ pilLab }}" onClick="{{ pilClick }}" onKeyDown="{{ pilKey }}"><span class="eyes" style="transform: {{ eye }}"><span></span><span></span></span></div><div class="say">{{ sayT }} <sc-if value="{{ hasLong }}" hint-placeholder-val="{{ true }}"><button type="button" class="more" aria-expanded="{{ isOpen }}" onClick="{{ moreClick }}">More</button></sc-if></div><div class="acts"><sc-for list="{{ acts }}" as="a" hint-placeholder-count="1"><button type="button" class="{{ a.cls }}" onClick="{{ a.f }}">{{ a.t }}</button></sc-for></div></div>
+<div class="sheet" data-d="{{ det }}" role="dialog" aria-modal="true" aria-label="Companion's notes" aria-hidden="{{ shHidden }}" style="translate: 0 {{ shy }}px">
+<div class="sh-h" onPointerDown="{{ sheetDown }}"><span class="grab2"><i></i></span><div class="sh-row"><div class="pil" aria-hidden="true"><span class="eyes" style="transform: {{ eye }}"><span></span><span></span></span></div><div class="sh-say">{{ sayT }}</div><button type="button" class="shx shexp" onClick="{{ expand }}">{{ expL }}</button><button type="button" class="shx" onClick="{{ closeSheet }}">Close</button></div></div>
+<div class="lite">
+<sc-if value="{{ liteGlance }}" hint-placeholder-val="{{ false }}"><div class="glance"><div class="gl-c{{ gl.warn }}"><i></i><span><b>{{ gl.checkT }}</b><small>{{ gl.checkS }}</small></span></div><sc-if value="{{ gl.hasIdea }}" hint-placeholder-val="{{ true }}"><div class="gl-i"><span><small>Idea</small><b>{{ gl.ideaT }}</b></span><button type="button" class="chip sm solid2" onClick="{{ gl.tryIt }}">Try it</button></div></sc-if><div class="gl-w"><sc-for list="{{ gl.imgs }}" as="g" hint-placeholder-count="2"><img src="{{ g.src }}" alt=""></sc-for><span><small>Why I did it</small><b>{{ gl.whyT }}</b></span></div></div></sc-if>
+<sc-if value="{{ liteList }}" hint-placeholder-val="{{ false }}"><div class="li-list"><sc-for list="{{ liteItems }}" as="it" hint-placeholder-count="3"><sc-if value="{{ it.tap }}" hint-placeholder-val="{{ false }}"><button type="button" class="li tap" onClick="{{ it.f }}"><span><b>{{ it.t }}</b><small>{{ it.d }}</small></span></button></sc-if><sc-if value="{{ it.still }}" hint-placeholder-val="{{ true }}"><div class="li"><sc-if value="{{ it.hasPh }}" hint-placeholder-val="{{ false }}"><img src="{{ it.ph }}" alt=""></sc-if><span><b>{{ it.t }}</b></span></div></sc-if></sc-for></div></sc-if>
+<sc-if value="{{ liteStr }}" hint-placeholder-val="{{ false }}"><span class="pl">{{ strT }}</span></sc-if>
+<sc-if value="{{ liteMoreOn }}" hint-placeholder-val="{{ true }}"><button type="button" class="li-more" onClick="{{ seeAll }}">{{ liteMoreL }}</button></sc-if>
+</div>
+<div class="long" ref="{{ longRef }}">
+<sc-if value="{{ isOpts }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ optGroups }}" as="g" hint-placeholder-count="2"><section class="mc"><h3 class="mh">{{ g.g }}</h3><sc-for list="{{ g.opts }}" as="o" hint-placeholder-count="2"><button type="button" class="opt" onClick="{{ o.f }}"><b>{{ o.t }}</b><span>{{ o.long }}</span></button></sc-for></section></sc-for><p class="note">{{ optNote }}</p></sc-if>
+<sc-if value="{{ isStr }}" hint-placeholder-val="{{ false }}"><span class="pl">{{ strT }}</span></sc-if>
+<sc-if value="{{ isFull }}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{ hasChecks }}" hint-placeholder-val="{{ false }}"><section class="mc"><h3 class="mh">{{ checkH }}</h3><sc-for list="{{ checks }}" as="c" hint-placeholder-count="3"><div class="ck{{ c.cls }}"><i></i><span><b>{{ c.t }}</b><small>{{ c.d }}</small></span></div></sc-for></section>
+<section class="mc"><h3 class="mh">{{ ideaH }}</h3><sc-if value="{{ ideaNone }}" hint-placeholder-val="{{ false }}"><p class="note" style="margin: 0">That's all my ideas for this one.</p></sc-if><sc-if value="{{ ideaOn }}" hint-placeholder-val="{{ true }}"><div class="idea"><sc-if value="{{ idea.hasPh }}" hint-placeholder-val="{{ false }}"><img src="{{ idea.ph }}" alt=""></sc-if><span><b>{{ idea.t }}</b><small>{{ idea.d }}</small><span class="ia"><button type="button" class="chip sm solid2" onClick="{{ idea.tryIt }}">Try it</button><button type="button" class="chip sm" onClick="{{ idea.skip }}">Skip</button></span></span></div></sc-if></section></sc-if>
+<section class="mc"><h3 class="mh">Why I did it</h3><sc-for list="{{ whys }}" as="w" hint-placeholder-count="2"><div class="why{{ w.cls }}"><sc-if value="{{ w.hasPh }}" hint-placeholder-val="{{ false }}"><img src="{{ w.ph }}" alt=""></sc-if><sc-if value="{{ w.noPh }}" hint-placeholder-val="{{ true }}"><i></i></sc-if><div><span class="wt" role="button" tabIndex="0" aria-expanded="{{ w.isSel }}" onClick="{{ w.pick }}" onKeyDown="{{ w.pickK }}">{{ w.t }}</span><div class="wa"><sc-if value="{{ w.hasShow }}" hint-placeholder-val="{{ false }}"><button type="button" class="wl" onClick="{{ w.showMe }}">Show me</button></sc-if><sc-if value="{{ w.hasDiff }}" hint-placeholder-val="{{ false }}"><button type="button" class="wl" onClick="{{ w.diff }}">Do it differently</button></sc-if><sc-if value="{{ w.hasCmp }}" hint-placeholder-val="{{ false }}"><div class="cmp"><div><small>Now</small><sc-if value="{{ w.nowPhOn }}" hint-placeholder-val="{{ true }}"><span class="cph"><sc-for list="{{ w.nowPh }}" as="p" hint-placeholder-count="4"><img src="{{ p.src }}" alt=""></sc-for></span></sc-if><sc-if value="{{ w.nowTxOn }}" hint-placeholder-val="{{ false }}"><span class="ctx">{{ w.nowTx }}</span></sc-if></div><div class="in"><small>Instead</small><sc-if value="{{ w.thenPhOn }}" hint-placeholder-val="{{ true }}"><span class="cph"><sc-for list="{{ w.thenPh }}" as="p" hint-placeholder-count="4"><img src="{{ p.src }}" alt=""></sc-for></span></sc-if><sc-if value="{{ w.thenTxOn }}" hint-placeholder-val="{{ false }}"><span class="ctx">{{ w.thenTx }}</span></sc-if><p>{{ w.altT }}</p></div></div><button type="button" class="chip sm solid2" onClick="{{ w.use }}">Use this</button><button type="button" class="wl" onClick="{{ w.keep }}">Keep mine</button></sc-if><sc-if value="{{ w.on }}" hint-placeholder-val="{{ false }}"><button type="button" class="wl" onClick="{{ w.back }}">Put it back</button><sc-if value="{{ w.memAsk }}" hint-placeholder-val="{{ true }}"><div class="mem">Every shoot, or just this one?</div><button type="button" class="chip sm" onClick="{{ w.every }}">Every shoot</button><button type="button" class="chip sm" onClick="{{ w.just }}">Just this one</button></sc-if><sc-if value="{{ w.memDone }}" hint-placeholder-val="{{ false }}"><div class="mem done">{{ w.memT }}</div></sc-if></sc-if></div></div></div></sc-for></section>
+<section class="mc"><h3 class="mh">Ask me</h3><div class="qs"><sc-for list="{{ qs }}" as="q" hint-placeholder-count="2"><button type="button" class="chip q" aria-pressed="{{ q.on }}" onClick="{{ q.f }}">{{ q.t }}</button></sc-for></div><sc-if value="{{ ansOn }}" hint-placeholder-val="{{ false }}"><div class="ans" aria-live="polite"><p>{{ ansT }}</p><sc-if value="{{ ansActOn }}" hint-placeholder-val="{{ false }}"><button type="button" class="chip sm" onClick="{{ ansAct }}">{{ ansActT }}</button></sc-if></div></sc-if></section>
+</sc-if>
+</div>
+<div class="sh-f" onPointerDown="{{ sheetDown }}"><span class="grab2"><i></i></span></div>
+</div>
+<div class="scr" ref="{{ scrRef }}">
+<sc-if value="{{ isStory }}" hint-placeholder-val="{{ true }}"><div class="hero" style="background-image: url(img/afb71beed10d8ebddf5424b0c06f6d93.jpg)"></div><div class="wrap"><div class="kick">Engagement at City Hall, 12 photos</div><h1 class="line">{{ stLine }}</h1><div class="three"><sc-for list="{{ cards }}" as="c" hint-placeholder-count="3"><button type="button" class="pc{{ c.gl }}" onClick="{{ c.go }}"><img src="{{ c.img }}" alt=""><sc-if value="{{ c.ok }}" hint-placeholder-val="{{ false }}"><span class="ok">Approved</span></sc-if><span class="t">{{ c.t }}</span><span class="s">{{ c.s }}</span></button></sc-for></div></div></sc-if>
+<sc-if value="{{ notStory }}" hint-placeholder-val="{{ false }}"><div class="bar"><button type="button" class="back" onClick="{{ toStory }}">‹ The story</button><div class="prog"><sc-for list="{{ pgs }}" as="p" hint-placeholder-count="3"><button type="button" class="pg{{ p.cls }}" aria-current="{{ p.cur }}" onClick="{{ p.go }}"><i></i>{{ p.t }}</button></sc-for></div></div></sc-if>
+<sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}"><div class="donegrid"><h2>All three are yours.</h2><div class="three"><sc-for list="{{ cards }}" as="c" hint-placeholder-count="3"><button type="button" class="pc" onClick="{{ c.go }}"><img src="{{ c.img }}" alt=""><span class="ok">Approved</span><span class="t">{{ c.t }}</span><span class="s">Tap to change</span></button></sc-for></div></div></sc-if>
+<sc-if value="{{ isPiece }}" hint-placeholder-val="{{ false }}"><div class="piece"><div>
+<sc-if value="{{ isPost }}" hint-placeholder-val="{{ false }}"><div class="ig"><div class="h"><i></i><span>yourstudio<sc-if value="{{ loc }}" hint-placeholder-val="{{ false }}"><em class="loc">City Hall</em></sc-if></span><small>{{ nPhotos }} photos · swipe</small></div><div class="car{{ g.car }}" ref="{{ carRef }}" tabIndex="0" role="group" aria-label="Photos"><sc-for list="{{ slides }}" as="sl" hint-placeholder-count="2"><div class="sl {{ sl.lay }}" style="aspect-ratio: {{ sl.ar }}; background: {{ sl.bg }}; padding: {{ sl.pad }}; gap: {{ sl.gap }}"><sc-for list="{{ sl.imgs }}" as="im" hint-placeholder-count="1"><img src="{{ im.src }}" alt=""></sc-for></div></sc-for></div><div class="cap"><b>yourstudio</b> <span class="{{ g.cap }}" contentEditable="true" suppressContentEditableWarning="{{ true }}" spellCheck="{{ false }}" onBlur="{{ capBlur }}">{{ cap }}</span></div></div></sc-if>
+<sc-if value="{{ isBlog }}" hint-placeholder-val="{{ false }}"><article class="blog"><h3 class="{{ g.bh3 }}" contentEditable="true" suppressContentEditableWarning="{{ true }}">{{ blogT }}</h3><div class="meta">Engagement at City Hall · 3 min read</div><img class="{{ g.bimg }}" src="{{ bImg0 }}" alt=""><p contentEditable="true" suppressContentEditableWarning="{{ true }}">I had a whole plan for this one. Steps, the courtyard, the tower at golden hour. Ten minutes in, I gave up on the plan, because every time I looked up she had a hand on his arm.</p><sc-if value="{{ bq }}" hint-placeholder-val="{{ false }}"><blockquote>“You don't need to pose. You just need to bring each other.”</blockquote></sc-if><p contentEditable="true" suppressContentEditableWarning="{{ true }}">So we walked. I followed. The best frames came when they forgot I was there: the stairs, the rooftop, the moment he made her laugh by the railing.</p><sc-for list="{{ bImgs }}" as="im" hint-placeholder-count="1"><img src="{{ im.src }}" alt=""></sc-for><p class="{{ g.blast }}" contentEditable="true" suppressContentEditableWarning="{{ true }}">{{ blogEnd }}</p><sc-if value="{{ blist }}" hint-placeholder-val="{{ false }}"><h4>Planning your own?</h4><ul><li>Pick a place that means something to you both.</li><li>Book the last hour before sunset.</li><li>Forget the poses. Bring each other.</li></ul></sc-if></article></sc-if>
+<sc-if value="{{ isReel }}" hint-placeholder-val="{{ false }}"><div class="reel{{ g.reel }}"><sc-for list="{{ reelImgs }}" as="im" hint-placeholder-count="2"><img src="{{ im.src }}" class="{{ im.cls }}" alt=""></sc-for><div class="w{{ wMid }}{{ g.rw }}">{{ stLine }}</div><sc-if value="{{ notPlaying }}" hint-placeholder-val="{{ true }}"><button type="button" class="play{{ g.play }}" aria-label="Play the Reel" onClick="{{ play }}"><i></i></button></sc-if></div></sc-if>
+</div><div class="side"><h2>{{ pieceH }}</h2><p class="sub">Make it yours. Each one shows what it's set to now.</p><div class="tiles{{ g.chg }}"><sc-for list="{{ tiles }}" as="t" hint-placeholder-count="4"><button type="button" class="tile" onClick="{{ t.open }}"><span class="tv"><sc-if value="{{ t.isTh }}" hint-placeholder-val="{{ true }}"><span class="tth"><sc-for list="{{ t.imgs }}" as="im" hint-placeholder-count="3"><img src="{{ im.src }}" alt=""></sc-for></span></sc-if><sc-if value="{{ t.isLay }}" hint-placeholder-val="{{ false }}"><span class="tlay {{ t.lay }}"><i></i><i></i><i></i><i></i></span></sc-if><sc-if value="{{ t.isDots }}" hint-placeholder-val="{{ false }}"><span class="tdots"><sc-for list="{{ t.dots }}" as="d" hint-placeholder-count="2"><b>{{ d.l }}</b></sc-for></span></sc-if></span><span class="tl">{{ t.label }}</span><span class="tx">{{ t.val }}</span></button></sc-for></div>
+<sc-if value="{{ approved }}" hint-placeholder-val="{{ false }}"><div class="dec"><span class="stamp"><i></i>Approved</span><button type="button" class="ghost" onClick="{{ unApprove }}">Change</button></div></sc-if>
+<sc-if value="{{ pending }}" hint-placeholder-val="{{ true }}"><div class="dec pend"><button type="button" class="ghost{{ g.nq }}" onClick="{{ notQuite }}">Not quite</button><button type="button" class="solid{{ g.ap }}" onClick="{{ approve }}">Approve</button></div></sc-if>
+</div></div></sc-if>
+</div>
+<sc-if value="{{ popOn }}" hint-placeholder-val="{{ false }}"><div class="pop" onClick="{{ popBg }}"><div class="pop-card" role="dialog" aria-modal="true" aria-label="{{ popT }}"><div class="pop-h" onPointerDown="{{ popHDown }}"><span class="grab2"><i></i></span><div class="pop-row"><div class="pil" aria-hidden="true"><span class="eyes" style="transform: {{ eye }}"><span></span><span></span></span></div><div><h2>{{ popT }}</h2><p>{{ popS }}</p></div><button type="button" class="solid pop-done" ref="{{ doneRef }}" onClick="{{ popDone }}">{{ popDoneL }}</button></div></div><div class="pop-b">
+<sc-if value="{{ isOrder }}" hint-placeholder-val="{{ false }}"><div class="og2" ref="{{ ogRef }}" style="aspect-ratio: {{ ogAr }}"><sc-if value="{{ holeOn }}" hint-placeholder-val="{{ false }}"><span class="ohole" style="left: {{ hole.l }}%; top: {{ hole.t }}%; width: {{ hole.w }}%; height: {{ hole.h }}%"><i></i></span></sc-if><sc-for list="{{ ots }}" as="o" hint-placeholder-count="12"><button type="button" class="o2{{ o.cls }}" aria-label="{{ o.aria }}" aria-pressed="{{ o.sel }}" onPointerDown="{{ o.down }}" onPointerMove="{{ o.move }}" onPointerUp="{{ o.up }}" onPointerCancel="{{ o.cancel }}" onKeyDown="{{ o.key }}" style="left: {{ o.l }}%; top: {{ o.t }}%; width: {{ o.w }}%; height: {{ o.h }}%; transform: {{ o.tf }}"><span class="in"><img src="{{ o.img }}" alt="" draggable="false"><b>{{ o.pos }}</b></span></button></sc-for></div><div class="obar"><button type="button" class="ghost" disabled="{{ noEarlier }}" onClick="{{ earlier }}">Earlier</button><button type="button" class="ghost" disabled="{{ noLater }}" onClick="{{ later }}">Later</button><button type="button" class="ghost" disabled="{{ noEarlier }}" onClick="{{ openWith }}">Open with this</button><button type="button" class="wl" onClick="{{ myOrder }}">Use my order back</button></div></sc-if>
+<sc-if value="{{ isLayout }}" hint-placeholder-val="{{ false }}"><div class="lp"><div class="car lpv"><sc-for list="{{ dslides }}" as="sl" hint-placeholder-count="2"><div class="sl {{ sl.lay }}" style="aspect-ratio: {{ sl.ar }}; background: {{ sl.bg }}; padding: {{ sl.pad }}; gap: {{ sl.gap }}"><sc-for list="{{ sl.imgs }}" as="im" hint-placeholder-count="1"><img src="{{ im.src }}" alt=""></sc-for></div></sc-for></div></div></sc-if>
+<sc-if value="{{ isSend }}" hint-placeholder-val="{{ false }}"><div class="wl2" role="radiogroup" aria-label="How it goes out" style="margin-bottom: 14px"><sc-for list="{{ sendOpts }}" as="w" hint-placeholder-count="2"><button type="button" class="wc{{ w.cls }}" role="radio" aria-checked="{{ w.on }}" onClick="{{ w.f }}"><span class="wbx rd"></span><span class="wt2"><b>{{ w.t }}</b><small>{{ w.d }}</small></span></button></sc-for></div></sc-if>
+<sc-for list="{{ segs }}" as="sg" hint-placeholder-count="0"><div class="seg2" role="radiogroup" aria-label="{{ sg.name }}"><span class="sgl">{{ sg.name }}</span><div><sc-for list="{{ sg.opts }}" as="o" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{ o.on }}" onClick="{{ o.f }}">{{ o.t }}</button></sc-for></div></div></sc-for>
+<sc-if value="{{ isWhere }}" hint-placeholder-val="{{ false }}"><div class="wl2"><sc-for list="{{ wcs }}" as="w" hint-placeholder-count="3"><button type="button" class="wc{{ w.cls }}" role="checkbox" aria-checked="{{ w.on }}" onClick="{{ w.f }}"><span class="wbx"></span><span class="wt2"><b>{{ w.t }}</b><small>{{ w.d }}</small></span><span class="wst">{{ w.st }}</span></button></sc-for></div></sc-if>
+<sc-if value="{{ isCards }}" hint-placeholder-val="{{ false }}"><div class="sg" role="radiogroup" aria-label="{{ popT }}"><sc-for list="{{ scs }}" as="c" hint-placeholder-count="3"><button type="button" class="sc{{ c.cls }}" role="radio" aria-checked="{{ c.on }}" onClick="{{ c.f }}"><img src="{{ c.img }}" alt=""><span><b>{{ c.t }}</b><small>{{ c.d }}</small><sc-if value="{{ c.now }}" hint-placeholder-val="{{ false }}"><em>Telling this one now</em></sc-if></span></button></sc-for></div></sc-if>
+<sc-if value="{{ isBp }}" hint-placeholder-val="{{ false }}"><div class="og"><sc-for list="{{ bps }}" as="b" hint-placeholder-count="12"><button type="button" class="ot pk{{ b.cls }}" aria-pressed="{{ b.on }}" aria-label="{{ b.aria }}" onClick="{{ b.f }}"><img src="{{ b.img }}" alt="" draggable="false"><sc-if value="{{ b.on }}" hint-placeholder-val="{{ false }}"><b>{{ b.n }}</b></sc-if></button></sc-for></div></sc-if>
+<sc-if value="{{ isVideo }}" hint-placeholder-val="{{ false }}"><label class="drop"><input type="file" accept="video/*" onChange="{{ vPick }}"><b>{{ vidT }}</b><small>{{ vidS }}</small></label></sc-if>
+<sc-if value="{{ hasNote }}" hint-placeholder-val="{{ false }}"><p class="note2">{{ popNote }}</p></sc-if>
+</div></div></div></sc-if>
+<nav class="tabs" aria-label="Main"><span class="on" aria-current="page">Home</span><a href="Shoots-Desk.dc.html">Shoots</a><a href="Voice-Desk.dc.html">Your voice</a></nav>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+const IMG = ['img/6ddb9ebdc3f36aa889deedfc10273364.jpg', 'img/192b866e189eb35c0e3107858544a17d.jpg', 'img/177171c45b481393e68ed0ceda96020c.jpg', 'img/76b7542d4a42bd9723d3e5a6dcd8ded5.jpg', 'img/90c0ef3a24e23aac1f9139ef36bc710d.jpg', 'img/43d61e82847d9fdf044456216b9f1305.jpg', 'img/2bd5ffa275e75dba672817dfe2e6948c.jpg', 'img/0add454b3a49bb02a097b4c0371e00d0.jpg', 'img/878fca6e1595a084f0743d1d784a5507.jpg', 'img/03e38651f40504e5af1496dc29e4fe51.jpg', 'img/7ca40367258416fe423643800ec4604a.jpg', 'img/afb71beed10d8ebddf5424b0c06f6d93.jpg'];
+const P = (n) => IMG[n - 1];
+const NAME = { post: 'Post', blog: 'Your blog', reel: 'Reel' }, ORDER = ['post', 'blog', 'reel'];
+const PO0 = [1, 3, 4, 2, 6, 7, 8, 9, 10, 11, 5, 12], RO0 = [10, 1, 3, 8, 6, 12, 9, 11];
+const CAP0 = "She never let go of his arm. Every time I looked up, her hand was on his sleeve, so I stopped posing them and just followed. City Hall, one golden hour, two people who clearly like each other a lot.";
+const SHORT = 'She never let go of his arm. So I stopped posing them and just followed.';
+const ST = [{ line: 'She never let go of his arm.', ph: 1, why: 'Her hand on his arm keeps showing up. It is the thread through the whole shoot.', cap: "Every time I looked up, her hand was on his sleeve, so I stopped posing them and just followed." },
+ { line: 'The ring got its own close-up.', ph: 2, why: 'Four close-ups of the ring and her hands. A quieter, detail-led story.', cap: "I always save a few frames for the ring. This time it kept finding the light on its own." },
+ { line: 'The light did half the work.', ph: 8, why: 'Golden hour backlight in most of the close frames. A story about the light itself.', cap: "Golden hour at City Hall. I barely had to do anything except stand in the right place." }];
+const PL = { ig: ['Instagram', 'Carousel of photos with the caption'], fb: ['Facebook', 'Album post with the caption'], pin: ['Pinterest', 'One pin per photo, linked to your blog'], gb: ['Google Business', 'One update with the first photo'], site: ['Your website', 'A blog post on your site'], tt: ['TikTok', 'The Reel, posted as a video'] };
+const LAY = { single: [1, 'One photo per slide'], pairs: [2, 'Two side by side'], trio: [3, 'One big, two small'], four: [4, 'A grid of four'] };
+const RIDEAS = [['Rooftop lift', 10, 'Opens on the lift, quick cuts.', [10, 1, 3, 8, 6, 12, 9, 11]], ['Walk and talk', 12, 'Wide and moving, slower.', [12, 4, 6, 11, 5, 1, 9, 10]], ['Ring close-ups', 2, 'Details only, calm.', [2, 8, 9, 1, 3, 6, 10, 11]]];
+const plList = (o) => Object.keys(o).filter((k) => o[k]).map((k) => PL[k][0]);
+const im = (a) => a.map((n) => ({ src: P(n) }));
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const NQW = [{ t: 'Shorter', d: 'Cuts it to two lines.', g: 'The words', long: 'Keeps your opening line and one sentence after it. Good when the photos already say enough.' },
+ { t: 'Warmer', d: 'Softer words, more feeling.', g: 'The words', long: 'The same story, told the way you would tell a friend. Fewer facts, more of how it felt.' },
+ { t: 'More about them', d: 'Puts the couple first.', g: 'The words', long: 'Talks about the two of them, not the place or the shoot. Names the small moments between them.' },
+ { t: 'A different opening', d: 'Starts on another moment.', g: 'The words', long: 'Keeps the story but starts somewhere else, like the rooftop or the stairs.' },
+ { t: 'Different photos', d: 'Swaps a few for others from the shoot.', g: 'The photos', long: "Trades the three weakest photos for ones you haven't used yet. The order idea stays." }];
+const NQR = [{ t: 'Faster', d: 'Quicker cuts, about 10 seconds.', g: 'The pace', long: 'Same photos, each on screen for less time. Feels more energetic.' },
+ { t: 'Slower', d: 'Gentle fades, about 20 seconds.', g: 'The pace', long: 'Fewer photos held longer, with soft fades between them. Feels calmer.' },
+ { t: 'A different cut', d: 'Another order and opening shot.', g: 'The story', long: 'I rebuild the Reel around a different first moment and order.' },
+ { t: 'Different words on screen', d: 'A new line over the opening.', g: 'The story', long: 'Keeps the photos, changes the line people read in the first second.' }];
+
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = this.init(); this._t = []; this._sw = null; this._moved = false; }
+init() { return { v: 'story', lay: 'single', bord: 'none', shape: 'tall', pl: { ig: 1, fb: 1, pin: 0, gb: 0 }, bpl: { site: 1, pin: 0 }, rpl: { ig: 1, tt: 1, fb: 0 }, st: 0, bstyle: 'Story', blen: 'Medium', pace: 'Even', cuts: 'Cut', vid: null, idea: 0, ok: {}, po: PO0.slice(), ro: RO0.slice(), bp: [2, 9], book: true, alt: {}, mem: {}, cap: CAP0, cap0: null, undo: null, loc: 0, bq: 0, blist: 0, wpos: '', hold: 0, ideas: {}, sel: null, cmp: null, det: 0, over: null, pop: null, draft: null, pt: null, ptN: 0, eye: 'translate(0px, 0px)', ph: false, sth: 64, ri: 0, playing: false, ask: null, drag: null, pull: 0, shy: 0, send: 'post', when: 'now', bub: true }; }
+componentDidMount() {
+ this._mv = (e) => this.winMove(e); this._up = (e) => this.winUp(e); this._rs = () => this.measure();
+ const w = this._app ? this._app.ownerDocument.defaultView : window; this._win = w;
+ w.addEventListener('pointermove', this._mv); w.addEventListener('pointerup', this._up); w.addEventListener('pointercancel', this._up); w.addEventListener('resize', this._rs);
+ this.measure(); this.sayCheck();
+}
+componentWillUnmount() { clearTimeout(this._bt); const w = this._win || window; w.removeEventListener('pointermove', this._mv); w.removeEventListener('pointerup', this._up); w.removeEventListener('pointercancel', this._up); w.removeEventListener('resize', this._rs); this.stopAll(); }
+componentDidUpdate() {
+ this.measure(); const s = this.state;
+ if (s.pop && s.pop !== this._pp && this._done) { try { this._done.focus({ preventScroll: true }); } catch (e) {} }
+ if (s.det && s.det !== this._pd && this._long) this._long.scrollTop = 0;
+ this._pp = s.pop; this._pd = s.det; this.sayCheck();
+}
+sayCheck() {
+ const s = this.state, t = this.cur().text, stay = !!s.over || !(this.cur().acts || []).length;
+ if (t !== this._said) { this._said = t; clearTimeout(this._bt); if (!s.bub) this.setState({ bub: true }); if (!stay) this._bt = setTimeout(() => this.setState({ bub: false }), 4000); }
+}
+bubToggle() { clearTimeout(this._bt); const on = !this.state.bub; this.setState({ bub: on }); if (on) this._bt = setTimeout(() => this.setState({ bub: false }), 6000); }
+measure() {
+ const a = this._app; if (!a) return; const s = this.state, ch = {};
+ const ph = a.clientWidth <= 700; if (ph !== s.ph) ch.ph = ph;
+ if (this._strip) { const h = this._strip.offsetHeight; if (h && Math.abs(h - s.sth) > 1) ch.sth = h; }
+ let eye = 'translate(0px, 0px)';
+ const el = a.querySelector('.pt, .pt2');
+ if (el && this._pil) { const p = this._pil.getBoundingClientRect(), b = el.getBoundingClientRect(); const dx = clamp((b.x + b.width / 2 - p.x - p.width / 2) / 200, -2, 2), dy = clamp((b.y + b.height / 2 - p.y - p.height / 2) / 200, -1.5, 1.5); eye = 'translate(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px)'; }
+ if (eye !== s.eye) ch.eye = eye;
+ if (Object.keys(ch).length) this.setState(ch);
+}
+later(fn, ms) { const t = setTimeout(fn, ms); this._t.push(t); return t; }
+stopAll() { this._t.forEach((t) => { clearTimeout(t); clearInterval(t); }); this._t = []; if (this._play) { clearInterval(this._play); this._play = null; } }
+stopReel() { if (this._play) { clearInterval(this._play); this._play = null; } }
+go(v) { this.stopReel(); this.setState({ v: v, over: null, pt: null, det: 0, sel: null, cmp: null, ask: null, playing: false, ri: 0 }); if (this._scr) this._scr.scrollTop = 0; }
+glow(k) { this.setState((s) => ({ pt: k, ptN: s.ptN + 1 })); }
+setDet(d) { if (!this.hasLong()) d = 0; this.setState({ det: d, shy: 0 }); }
+hasLong() { return !!this.cur().long; }
+approve(v) { this.stopReel(); this.setState((s) => ({ ok: Object.assign({}, s.ok, { [v]: 1 }), over: null, pt: null, det: 0, playing: false, ri: 0 })); }
+V() { const s = this.state; if (s.v === 'story' && ORDER.every((k) => s.ok[k])) return 'done'; return s.v; }
+nextUp() { const s = this.state; return ORDER.find((k) => !s.ok[k]); }
+NQB() { const v = this.V(); return [{ t: 'Not quite', c: 'ghost', f: () => this.notq(v) }, { t: 'Approve', c: 'solid', f: () => this.approve(v) }]; }
+notq(v) {
+ const opts = (v === 'reel' ? NQR : NQW).map((o) => Object.assign({}, o, { f: () => this.fix(v, o.t) }));
+ this.setState({ det: 0, pt: null, over: { text: 'What should change?', acts: opts.slice(0, 3).map((o) => ({ t: o.t, f: o.f })).concat([{ t: 'Never mind', c: 'chip', f: () => this.setState({ over: null, det: 0 }) }]), long: { opts: opts, note: "I redo only this piece. The others stay as they are, and you can always put it back." } } });
+}
+fix(v, o) {
+ const s = this.state, patch = { det: 0, pt: null };
+ if (v === 'post' && o === 'Shorter') { patch.undo = s.cap; patch.cap = SHORT; }
+ patch.over = { text: o + ' now.', acts: [{ t: 'Put it back', c: 'chip', f: () => this.setState((s2) => ({ cap: s2.undo || s2.cap, undo: null, over: null })) }, { t: 'Approve', c: 'solid', f: () => this.approve(v) }], pt: v === 'post' ? 'cap' : null };
+ this.setState(patch);
+}
+MORE() {
+ const s = this.state;
+ const show = (k, i) => () => { this.setDet(0); this.later(() => { if (k === 'car' && this._car) this._car.scrollTo({ left: this._car.clientWidth * (i || 0), behavior: 'smooth' }); this.glow(k); }, 320); };
+ return {
+ story: { why: [{ t: "I read all 12 photos: who's in them, where you were, and what keeps coming back.", ph: 12 }, { t: "Her hand on his arm keeps showing up. That's the story, so everything is built on it.", ph: 2 }],
+  ask: [["What's the difference between the three?", "Same story, three shapes. The post is for Instagram and Facebook, the blog for your website, the Reel for Instagram and TikTok."], ["Does anything post now?", "No. Nothing goes out until you approve it and choose to post it."], ["Can I tell it another way?", "Yes. I also saw “The ring” and “The light”. Under each piece, The story swaps all three at once."]] },
+ post: { why: [
+  { t: "I open on her hand on his arm. It's the whole story in one frame.", ph: 1, show: show('car', 0), alt: { t: "Now it opens wide: all of City Hall first, then you find them.", ph: 12, rule: 'Open on a wide shot', now: () => ({ ph: s.po.slice(0, 4) }), then: () => ({ ph: [12].concat(s.po.filter((n) => n != 12)).slice(0, 4) }), do: (x) => ({ po: [12].concat(x.po.filter((n) => n != 12)) }), undo: () => ({ po: PO0.slice() }) } },
+  { t: "Then wide, then close, so a swipe feels like walking with them.", ph: 4, show: show('car', 3), alt: { t: "Now the close-ups come first, so it starts intimate and opens out.", ph: 8, rule: 'Close-ups before wide shots', now: () => ({ ph: s.po.slice(0, 4) }), then: () => ({ ph: [1, 2, 8, 9] }), do: () => ({ po: [1, 2, 8, 9, 3, 6, 7, 4, 10, 11, 5, 12] }), undo: () => ({ po: PO0.slice() }) } },
+  { t: "The caption sounds like you talking to a friend, the way you write.", show: show('cap'), alt: { t: "Now the caption is two lines: the story, then one sentence.", rule: 'Keep captions to two lines', now: () => ({ tx: s.cap }), then: () => ({ tx: SHORT }), do: (x) => ({ cap0: x.cap, cap: SHORT }), undo: (x) => ({ cap: x.cap0 || x.cap }) } }],
+  ask: [["Will Instagram crop my photos?", "No. I set them to 4:5, the tallest shape Instagram shows without cropping."], ["Why not all of them?", "Twelve keeps people swiping to the end. Fewer can feel stronger.", { t: 'Make it 8', f: () => this.setState((x) => ({ po: x.po.slice(0, 8) })) }], ["When should I post it?", "I'll suggest a time at the end, when you post. You can always post straight away."]] },
+ blog: { why: [
+  { t: "Same story as the post, told longer, so the two lead to each other.", show: show('bh3') },
+  { t: "Two photos: the hands and the kiss. Enough to set the scene, not a gallery to scroll past.", ph: 2, show: show('bimg'), alt: { t: "Now three photos: I added the rooftop lift.", ph: 10, rule: 'Three photos in a blog', now: () => ({ ph: s.bp }), then: () => ({ ph: [2, 9, 10] }), do: () => ({ bp: [2, 9, 10] }), undo: () => ({ bp: [2, 9] }) } },
+  { t: "It ends with a line for couples planning their own shoot, so it can bring you bookings.", show: show('blast'), alt: { t: "Now it ends on the story, with no nudge to book.", rule: 'No booking line at the end', now: () => ({ tx: "…You don't need to pose. You just need to bring each other." }), then: () => ({ tx: 'Some shoots go to plan. The good ones go to the people in them.' }), do: () => ({ book: false }), undo: () => ({ book: true }) } }],
+  ask: [["Where does this go?", "On your website's blog. If your site is connected I can put it there. If not, I give you the words and photos to paste in."], ["Will Google find it?", "I add a search title and description behind the scenes, with the place and the kind of shoot."]] },
+ reel: { why: [
+  { t: "It opens on the rooftop lift. The first second decides whether people stay.", ph: 10, show: show('reel'), alt: { t: "Now it opens on her smile, softer and more personal.", ph: 1, rule: 'Open Reels on a face', now: () => ({ ph: s.ro.slice(0, 4) }), then: () => ({ ph: [1, 10, 3, 8] }), do: () => ({ ro: [1, 10, 3, 8, 6, 12, 9, 11] }), undo: () => ({ ro: RO0.slice() }) } },
+  { t: "Eight photos in about 15 seconds, cut quick so it never drags.", show: show('reel'), alt: { t: "Now six photos with slower cuts, about 12 seconds.", rule: 'Slower Reels', now: () => ({ tx: s.ro.length + ' photos, quick cuts, about 15 seconds' }), then: () => ({ tx: '6 photos, slower cuts, about 12 seconds' }), do: (x) => ({ ro: x.ro.slice(0, 6) }), undo: () => ({ ro: RO0.slice() }) } },
+  { t: "Your line is on screen from the start, so it works with the sound off.", show: show('rw') }],
+  ask: [["Can I add a trending song?", "Not from here. Instagram and TikTok only let you add their songs inside their own apps. I'll remind you when you post."], ["Why photos and not video?", "It's what this shoot has. Add a clip and I'll work it in.", { t: 'Add a clip', f: () => this.openPop('video') }]] }
+ };
+}
+IDEAS() { return {
+ post: [{ t: 'Tag the place.', d: 'A location helps couples planning a shoot nearby find you.', ph: 12, p: () => ({ loc: 1 }) }, { t: 'End on a question.', d: '"Where would you want yours?" gives people a reason to comment.', p: (x) => ({ cap: x.cap + ' Where would you want yours?' }) }, { t: 'Put the ring second.', d: 'The close-up rewards the first swipe.', ph: 2, p: (x) => ({ po: [x.po[0], 2].concat(x.po.filter((n, i) => i && n != 2)) }) }],
+ blog: [{ t: 'Pull out one line as a big quote.', d: 'Gives skimmers something to stop on.', p: () => ({ bq: 1 }) }, { t: 'Add "Planning your own?" at the end.', d: 'Three short tips for couples. It helps the post show up in searches.', p: () => ({ blist: 1 }) }],
+ reel: [{ t: 'Move your line up.', d: "Keeps it clear of Instagram's buttons at the bottom.", p: () => ({ wpos: 'mid' }) }, { t: 'Hold the last photo a beat longer.', d: 'So the ending lands instead of cutting away.', ph: 11, p: () => ({ hold: 1 }) }] }; }
+checks(v) { const s = this.state, C = []; const ok = (t, d, g) => C.push({ ok: g !== false, t: t, d: d });
+ if (v === 'post') { const first = s.cap.split('. ')[0]; ok('First line shows before "more"', '"' + first.slice(0, 40) + (first.length > 40 ? '…' : '') + '"', first.length <= 125);
+  ok(s.shape === 'tall' ? 'No faces cut off at 4:5' : 'Square crops two photos tightly', s.shape === 'tall' ? 'I checked every photo at this shape.' : 'Photos 4 and 11 lose some of the edges. Check them, or switch back to Tall.', s.shape === 'tall');
+  const n = plList(s.pl).length; ok(n ? 'Goes to ' + n + ' place' + (n > 1 ? 's' : '') : 'No places picked', n ? plList(s.pl).join(', ') : 'Pick at least one under Where it goes.', n > 0);
+  ok('Photo descriptions written', 'For people using screen readers, all ' + s.po.length + ' photos.'); ok('5 hashtags, in the first comment', 'Keeps the caption clean.'); }
+ if (v === 'blog') { const t = ST[s.st].line; ok(t.length <= 60 ? 'Title fits in search results' : 'Title may be cut off in search', t.length + ' characters', t.length <= 60); ok('Search description written', 'The place and the kind of shoot.'); ok(s.bp.length + ' photos, each described', 'Helps search and screen readers.', s.bp.length > 0); ok(s.bpl.site ? 'Goes to your website' : 'Not going to your website', s.bpl.site ? 'Your blog page.' : 'Tick it under Where it goes.', !!s.bpl.site); }
+ if (v === 'reel') { ok('Your line is on screen in the first second', 'So it works with the sound off.'); const sec = { Calm: 20, Even: 15, Quick: 10 }[s.pace]; ok('About ' + sec + ' seconds', s.ro.length + ' photos, ' + s.cuts.toLowerCase() + 's.'); ok(s.wpos === 'mid' ? 'Words clear of the buttons' : 'Words sit low on the screen', s.wpos === 'mid' ? 'Nothing covers them.' : "Instagram's buttons can cover the bottom. Try the idea above.", s.wpos === 'mid'); ok('Add a song in Instagram or TikTok', "Their songs can only be added in their apps. I'll remind you when you post.", false); }
+ return C; }
+cur() {
+ const s = this.state, V = this.V();
+ if (s.over) return s.over;
+ if (V === 'story') { const n = this.nextUp(), k = Object.keys(s.ok).length;
+  if (!k) return { text: 'I found the story and made three pieces. Post first?', acts: [{ t: 'Show me the post', c: 'solid', f: () => this.go('post') }], pt: 'pc-post', long: this.MORE().story };
+  return { text: k + ' of 3 done. ' + NAME[n] + ' next.', acts: [{ t: 'Show me ' + (n === 'blog' ? 'the blog' : 'the ' + NAME[n]), c: 'solid', f: () => this.go(n) }], pt: 'pc-' + n }; }
+ if (V === 'done') return { text: 'All three are approved.', acts: [{ t: 'Post or download', c: 'solid', f: () => this.openPop('send') }], pt: 'acts-solid', long: "I can post all three to the places you picked, now or at a time you choose. Or I put them in one download so you can post them yourself." };
+ if (s.ok[V]) { const n = this.nextUp(); return { text: n ? NAME[V] + ' approved. ' + NAME[n] + ' next.' : "That's all three.", acts: [{ t: n ? 'Show me ' + (n === 'blog' ? 'the blog' : 'the ' + NAME[n]) : 'See all three', c: 'solid', f: () => this.go(n || 'done') }], pt: null, long: "Approved means it's ready, not posted. At the end I'll ask whether to post it for you or put it in a download. You can still change it until then." }; }
+ const T = { post: "Here's your post. Happy with it?", blog: "Here's your blog. Tap any words to change them.", reel: "Here's your Reel. Press play." };
+ return { text: T[V], acts: s.ph ? this.NQB() : [], pt: s.ph ? 'acts-solid' : 'ap', long: this.MORE()[V] };
+}
+openPop(id) { const s = this.state; this.stopReel(); this.setState({ pop: id, det: 0, playing: false, draft: JSON.parse(JSON.stringify({ po: s.po, lay: s.lay, bord: s.bord, shape: s.shape, pl: s.pl, bpl: s.bpl, rpl: s.rpl, st: s.st, bstyle: s.bstyle, blen: s.blen, bp: s.bp, pace: s.pace, cuts: s.cuts, ro: s.ro, vid: s.vid, idea: s.idea, send: s.send, when: s.when, sel: null })) }); }
+closePop(save) {
+ const s = this.state, id = s.pop; if (!id) return; const patch = { pop: null, draft: null, drag: null };
+ if (save) { const d = Object.assign({}, s.draft); delete d.sel; Object.assign(patch, d);
+  if (id === 'story') patch.cap = ST[d.st].line + ' ' + ST[d.st].cap;
+  if (id === 'send') { patch.over = { text: d.send === 'post' ? (d.when === 'now' ? "Posting now. I'll tell you when each one is up." : 'All three go out tomorrow at 9 AM.') : 'Your download is ready.', acts: [{ t: 'Start the next shoot', c: 'ghost', f: () => { this.setState(this.init()); if (this._scr) this._scr.scrollTop = 0; } }], pt: null }; }
+  else { const msg = { order: 'New order saved.', layout: 'Layout saved.', where: 'Places saved.', bwhere: 'Places saved.', rwhere: 'Places saved.', story: 'All three now tell this story.', bstyle: 'Blog updated.', bphotos: 'Photos updated.', video: 'Reel updated.', pace: 'Reel updated.', ideas: 'Reel swapped.' }[id] || 'Saved.';
+   patch.over = { text: msg, acts: s.ph ? this.NQB() : [], pt: 'chg' }; } }
+ this.setState(patch);
+}
+D(p) { this.setState((s) => ({ draft: Object.assign({}, s.draft, typeof p === 'function' ? p(s.draft) : p) })); }
+slides(o) { const n = LAY[o.lay][0], out = [], po = o.po; for (let i = 0; i < po.length; i += n) out.push(po.slice(i, i + n));
+ return out.map((g) => ({ lay: o.lay, ar: o.shape === 'tall' ? '4 / 5' : '1 / 1', bg: o.bord === 'white' ? '#F4F4F2' : o.bord === 'black' ? '#000000' : 'transparent', pad: o.bord === 'none' ? '0' : '6%', gap: o.bord === 'none' ? '2px' : '4%', imgs: im(g) })); }
+winMove(e) {
+ const w = this._sw; if (!w) return; const dy = e.clientY - w.y0; if (Math.abs(dy) > 8) { w.moved = true; this._moved = true; }
+ if (w.who === 'strip') this.setState({ pull: clamp(dy, -14, 14) }); else if (w.who === 'sheet') this.setState({ shy: clamp(dy / 3, -40, 40) });
+}
+winUp(e) {
+ const w = this._sw; if (!w) return; this._sw = null; const dy = e.clientY - w.y0, s = this.state;
+ if (w.who === 'pop') { if (dy > 80) this.closePop(false); return; }
+ this.setState({ pull: 0, shy: 0 }); const open = -dy;
+ if (w.who === 'strip') { if (open > 180) this.setDet(2); else if (open > 28) this.setDet(1); }
+ else { if (open > 28) this.setDet(2); else if (open < -180) this.setDet(0); else if (open < -28) this.setDet(s.det === 2 ? 1 : 0); }
+}
+renderVals() {
+ const s = this.state, V = this.V(), isPiece = ORDER.indexOf(V) > -1, c = this.cur(), L = c.long;
+ const eff = s.pt != null ? s.pt : c.pt, gc = s.ptN % 2 ? ' pt2' : ' pt';
+ const G = (k) => (eff === k ? gc : '');
+ const g = { car: G('car'), cap: G('cap').trim(), bh3: G('bh3').trim(), bimg: G('bimg').trim(), blast: G('blast').trim(), reel: G('reel'), rw: G('rw'), play: G('play'), chg: G('chg'), nq: G('nq'), ap: G('ap') };
+ const out = { g: g, eye: s.eye, sth: s.sth, pull: s.pull, shy: s.shy, det: s.det, isOpen: s.det > 0, shHidden: s.det ? 'false' : 'true', mainCls: s.det === 1 && !s.ph ? ' side1' : '', stripCls: (s.det ? ' open' : '') + (s.bub || !s.ph ? ' bub' : ''), expL: s.det === 2 ? 'Make smaller' : 'Expand' };
+ out.appRef = (el) => { this._app = el; }; out.stripRef = (el) => { this._strip = el; }; out.pilRef = (el) => { this._pil = el; }; out.scrRef = (el) => { this._scr = el; }; out.carRef = (el) => { this._car = el; }; out.longRef = (el) => { this._long = el; }; out.doneRef = (el) => { this._done = el; }; out.ogRef = (el) => { this._og = el; };
+ out.keyDown = (e) => { if (e.key !== 'Escape') return; if (s.pop) { e.stopPropagation(); this.closePop(false); } else if (s.det) { e.stopPropagation(); this.setDet(0); } };
+ out.sayT = c.text; out.hasLong = !!L;
+ out.acts = (c.acts || []).map((a) => ({ t: a.t, f: a.f, cls: (a.c || 'chip') + (a.c === 'solid' ? G('acts-solid') : '') }));
+ out.pilRole = s.ph ? 'button' : 'img'; out.pilTab = s.ph ? 0 : -1; out.pilLab = s.ph ? (s.bub ? 'Companion. Tap to hide what he said' : 'Companion. Tap to hear him again') : 'Companion';
+ out.pilClick = () => { if (!s.ph) return; if (this._moved) { this._moved = false; return; } this.bubToggle(); };
+ out.pilKey = (e) => { if (s.ph && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); this.bubToggle(); } };
+ out.moreClick = () => this.setDet(s.det ? 0 : 1);
+ out.grabClick = () => { if (this._moved) { this._moved = false; return; } this.setDet(s.det ? 0 : 1); };
+ out.stripDown = (e) => { if (!s.ph) return; if (e.target.closest && e.target.closest('.acts,.more')) return; this._sw = { y0: e.clientY, who: 'strip', moved: false }; this._moved = false; };
+ out.sheetDown = (e) => { if (!s.ph) return; if (e.target.closest && e.target.closest('.shx')) return; this._sw = { y0: e.clientY, who: 'sheet', moved: false }; };
+ out.expand = () => this.setDet(s.det === 2 ? 1 : 2); out.closeSheet = () => this.setDet(0); out.seeAll = () => this.setDet(2);
+ // the notes: half (lite) and full (long)
+ const kind = !L ? '' : typeof L === 'string' ? 'str' : L.opts ? 'opts' : 'full';
+ const full = kind === 'full', withPiece = full && isPiece && !s.over;
+ out.isOpts = kind === 'opts'; out.isStr = kind === 'str'; out.isFull = full; out.strT = kind === 'str' ? L : '';
+ out.liteStr = kind === 'str'; out.liteGlance = withPiece; out.liteList = kind === 'opts' || (full && !withPiece);
+ out.liteMoreOn = kind !== 'str' && !!kind; out.liteMoreL = kind === 'opts' ? 'See every option' : 'See everything';
+ out.optGroups = []; out.optNote = ''; out.liteItems = []; out.gl = { warn: '', checkT: '', checkS: '', hasIdea: false, ideaT: '', imgs: [], whyT: '' };
+ out.hasChecks = false; out.checks = []; out.whys = []; out.qs = []; out.ansOn = false; out.ansActOn = false; out.ideaNone = false; out.ideaOn = false; out.idea = { hasPh: false };
+ if (kind === 'opts') { const groups = []; L.opts.forEach((o) => { let gr = groups.find((x) => x.g === o.g); if (!gr) { gr = { g: o.g, opts: [] }; groups.push(gr); } gr.opts.push({ t: o.t, long: o.long, f: () => { this.setState({ det: 0 }); o.f(); } }); });
+  out.optGroups = groups; out.optNote = L.note; out.liteItems = L.opts.map((o) => ({ tap: true, still: false, t: o.t, d: o.d, f: () => { this.setState({ det: 0 }); o.f(); } })); }
+ if (full) {
+  const altOn = (i) => !!s.alt[V + i];
+  if (withPiece) {
+   const C = this.checks(V), good = C.filter((x) => x.ok).length, bad = C.filter((x) => !x.ok);
+   out.hasChecks = true; out.checkH = 'Before it goes out · ' + good + ' of ' + C.length + ' look good'; out.checks = C.map((x) => ({ t: x.t, d: x.d, cls: x.ok ? '' : ' warn' }));
+   const L2 = this.IDEAS()[V], done = s.ideas, left = L2.map((x, i) => i).filter((i) => !done[V + i]);
+   out.ideaH = left.length ? 'One idea at a time · ' + (L2.length - left.length + 1) + ' of ' + L2.length : 'Ideas';
+   out.ideaNone = !left.length; out.ideaOn = !!left.length;
+   const tryI = (i) => () => this.setState((x) => Object.assign(L2[i].p(x), { ideas: Object.assign({}, x.ideas, { [V + i]: 'tried' }) }));
+   if (left.length) { const i = left[0], x = L2[i]; out.idea = { hasPh: !!x.ph, ph: x.ph ? P(x.ph) : '', t: x.t, d: x.d, tryIt: tryI(i), skip: () => this.setState((y) => ({ ideas: Object.assign({}, y.ideas, { [V + i]: 'skip' }) })) }; }
+   const w0 = L.why[0], c0 = altOn(0) ? w0.alt : w0;
+   out.gl = { warn: bad.length ? ' warn' : '', checkT: (C.length - bad.length) + ' of ' + C.length + ' look good', checkS: bad.length ? bad[0].t : 'Ready to go out.', hasIdea: !!left.length, ideaT: left.length ? L2[left[0]].t : '', tryIt: left.length ? tryI(left[0]) : null, imgs: L.why.slice(0, 3).map((w, i) => (altOn(i) ? w.alt : w).ph).filter(Boolean).map((n) => ({ src: P(n) })), whyT: c0.t };
+  } else { out.liteItems = L.why.map((w, i) => { const cw = altOn(i) ? w.alt : w; return { tap: false, still: true, t: cw.t, hasPh: !!cw.ph, ph: cw.ph ? P(cw.ph) : '' }; }); }
+  out.whys = L.why.map((w, i) => { const key = V + i, on = altOn(i), cw = on ? w.alt : w, sel = s.sel === key, cmpOn = !!w.alt && !on && s.cmp === key;
+   const r = { cls: (on ? ' alt' : '') + (sel ? ' sel' : ''), isSel: sel, hasPh: !!cw.ph, noPh: !cw.ph, ph: cw.ph ? P(cw.ph) : '', t: cw.t, on: on, hasShow: !!w.show && isPiece && !s.over, showMe: w.show, hasDiff: !!w.alt && !on && !cmpOn, diff: () => this.setState({ cmp: key }), hasCmp: cmpOn };
+   const pick = () => this.setState((x) => ({ sel: x.sel === key ? null : key })); r.pick = pick; r.pickK = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
+   if (cmpOn) { const a = w.alt.now(), b = w.alt.then(); Object.assign(r, { nowPhOn: !!a.ph, nowPh: a.ph ? im(a.ph) : [], nowTxOn: !a.ph, nowTx: a.tx || '', thenPhOn: !!b.ph, thenPh: b.ph ? im(b.ph) : [], thenTxOn: !b.ph, thenTx: b.tx || '', altT: w.alt.t, use: () => this.setState((x) => Object.assign(w.alt.do(x), { alt: Object.assign({}, x.alt, { [key]: 1 }), cmp: null })), keep: () => this.setState({ cmp: null }) }); }
+   if (on) { const m = s.mem[key]; Object.assign(r, { back: () => this.setState((x) => { const al = Object.assign({}, x.alt), me = Object.assign({}, x.mem); delete al[key]; delete me[key]; return Object.assign(w.alt.undo(x), { alt: al, mem: me }); }), memAsk: m === undefined, memDone: m !== undefined, memT: m ? 'Saved to Your voice: “' + w.alt.rule + '”.' : 'Just for this shoot.', every: () => this.setState((x) => ({ mem: Object.assign({}, x.mem, { [key]: 1 }) })), just: () => this.setState((x) => ({ mem: Object.assign({}, x.mem, { [key]: 0 }) })) }); }
+   return r; });
+  const aq = s.ask && s.ask.v === V ? s.ask.i : -1;
+  out.qs = L.ask.map((q, i) => ({ t: q[0], on: aq === i ? 'true' : 'false', f: () => this.setState({ ask: { v: V, i: i } }) }));
+  if (aq > -1) { const q = L.ask[aq]; out.ansOn = true; out.ansT = q[1]; out.ansActOn = !!q[2]; out.ansActT = q[2] ? q[2].t : ''; out.ansAct = q[2] ? () => { q[2].f(); } : null; }
+ }
+ // screens
+ out.isStory = V === 'story'; out.notStory = V !== 'story'; out.isDone = V === 'done'; out.isPiece = isPiece;
+ out.stLine = ST[s.st].line; out.toStory = () => this.go('story');
+ out.cards = ORDER.map((k, i) => ({ img: P([1, 2, 10][i]), ok: !!s.ok[k], t: NAME[k], s: ['12 photos and a caption', 'A story for your website', '8 photos, about 15 seconds'][i], gl: G('pc-' + k), go: () => this.go(k) }));
+ out.pgs = ORDER.map((k) => ({ t: NAME[k], cls: (V === k ? ' on' : '') + (s.ok[k] ? ' done' : ''), cur: V === k ? 'page' : 'false', go: () => this.go(k) }));
+ out.isPost = V === 'post'; out.isBlog = V === 'blog'; out.isReel = V === 'reel';
+ out.pieceH = { post: 'Your post', blog: 'Your blog', reel: 'Your Reel' }[V] || '';
+ out.approved = isPiece && !!s.ok[V]; out.pending = isPiece && !s.ok[V];
+ out.unApprove = () => this.setState((x) => { const ok = Object.assign({}, x.ok); delete ok[V]; return { ok: ok, over: null, pt: null }; });
+ out.approve = () => this.approve(V); out.notQuite = () => this.notq(V);
+ out.loc = !!s.loc; out.nPhotos = s.po.length; out.slides = this.slides(s); out.cap = s.cap;
+ out.capBlur = (e) => { const t = e.currentTarget.textContent; if (t !== s.cap) this.setState({ cap: t }); };
+ out.blogT = ST[s.st].line.replace(/\.$/, ''); out.bImg0 = P(s.bp[0] || 2); out.bImgs = im(s.bp.slice(1)); out.bq = !!s.bq; out.blist = !!s.blist;
+ out.blogEnd = s.book ? "If you're planning your own engagement photos and you're nervous about posing, this is your sign. You don't need to pose. You just need to bring each other." : 'Some shoots go to plan. The good ones go to the people in them.';
+ out.reelImgs = s.ro.map((n, i) => ({ src: P(n), cls: i === s.ri ? 'on' : '' })); out.wMid = s.wpos === 'mid' ? ' mid' : ''; out.notPlaying = !s.playing;
+ out.play = () => { this.stopReel(); this.setState({ playing: true, ri: 0 }); this._play = setInterval(() => { const n = (this.state.ri + 1) % this.state.ro.length; if (!n) { this.stopReel(); this.setState({ ri: 0, playing: false }); } else this.setState({ ri: n }); }, s.pace === 'Calm' ? 1100 : s.pace === 'Quick' ? 500 : 700); };
+ const places = (o) => { const l = plList(o); return l.length ? l.join(' · ') : 'Nowhere yet'; };
+ const dots = (o) => plList(o).map((x) => ({ l: x[0] }));
+ const T = (id, label, val, vis) => Object.assign({ isTh: false, isLay: false, isDots: false, imgs: [], dots: [], lay: '' }, vis, { label: label, val: val, open: () => this.openPop(id) });
+ if (V === 'post') out.tiles = [T('order', 'Photo order', 'Starts on photo ' + s.po[0] + ', ' + s.po.length + ' photos', { isTh: true, imgs: im(s.po.slice(0, 4)) }), T('layout', 'Layout and border', LAY[s.lay][1] + ', ' + (s.bord === 'none' ? 'no border' : s.bord + ' border') + ', ' + s.shape, { isLay: true, lay: s.lay }), T('where', 'Where it goes', places(s.pl), { isDots: true, dots: dots(s.pl) }), T('story', 'The story', ST[s.st].line, { isTh: true, imgs: im([ST[s.st].ph]) })];
+ else if (V === 'blog') out.tiles = [T('bstyle', 'Style and length', s.bstyle + ', ' + s.blen.toLowerCase(), { isLay: true, lay: 'single' }), T('bphotos', 'Photos', s.bp.length + ' photos', { isTh: true, imgs: im(s.bp.slice(0, 4)) }), T('bwhere', 'Where it goes', places(s.bpl), { isDots: true, dots: dots(s.bpl) }), T('story', 'The story', ST[s.st].line, { isTh: true, imgs: im([ST[s.st].ph]) })];
+ else if (V === 'reel') out.tiles = [T('video', 'Your own clip', s.vid ? s.vid : 'None added yet', { isLay: true, lay: 'single' }), T('pace', 'Pace and sound', s.pace + ', ' + s.cuts.toLowerCase() + 's, ' + s.ro.length + ' photos', { isTh: true, imgs: im(s.ro.slice(0, 4)) }), T('rwhere', 'Where it goes', places(s.rpl), { isDots: true, dots: dots(s.rpl) }), T('ideas', 'Other Reel ideas', RIDEAS[s.idea][0], { isTh: true, imgs: im([RIDEAS[s.idea][1]]) })];
+ else out.tiles = [];
+ // pop-ups
+ const id = s.pop, d = s.draft || {};
+ out.popOn = !!id; out.popBg = (e) => { if (e.target === e.currentTarget) this.closePop(false); }; out.popDone = () => this.closePop(true);
+ out.popHDown = (e) => { if (!s.ph || (e.target.closest && e.target.closest('button'))) return; this._sw = { y0: e.clientY, who: 'pop' }; };
+ out.popDoneL = 'Done'; out.popT = ''; out.popS = ''; out.popNote = ''; out.segs = [];
+ ['isOrder', 'isLayout', 'isWhere', 'isCards', 'isBp', 'isVideo', 'isSend', 'holeOn'].forEach((k) => { out[k] = false; });
+ out.ots = []; out.wcs = []; out.scs = []; out.bps = []; out.dslides = []; out.sendOpts = []; out.hole = {}; out.ogAr = '4 / 3';
+ const seg = (name, opts, key, cb) => ({ name: name, opts: opts.map((o) => ({ t: o[1] || o[0], on: d[key] === o[0] ? 'true' : 'false', f: () => this.D((x) => Object.assign({ [key]: o[0] }, cb ? cb(o[0], x) : {})) })) });
+ if (id === 'order') { out.popT = 'Photo order'; out.popS = 'Drag a photo to move it. Or tap one, then use Earlier and Later.'; out.isOrder = true;
+  const cols = s.ph ? 3 : 4, rows = Math.ceil(d.po.length / cols), cw = 100 / cols, rh = 100 / rows, dr = s.drag;
+  out.ogAr = cols + ' / ' + (rows * 1.25).toFixed(2);
+  const slot = (i) => ({ l: (i % cols) * cw, t: Math.floor(i / cols) * rh, w: cw, h: rh });
+  const mv = (a, b) => this.D((x) => { const po = x.po.slice(), it = po.splice(a, 1)[0]; po.splice(b, 0, it); return { po: po, sel: b }; });
+  out.ots = d.po.slice().sort((a, b) => a - b).map((n) => { const i = d.po.indexOf(n), sl = slot(i), isDr = dr && dr.n === n;
+   return Object.assign({}, sl, { img: P(n), pos: i + 1, aria: 'Photo ' + (i + 1) + (d.sel === i ? ', picked' : ''), sel: d.sel === i ? 'true' : 'false', cls: (d.sel === i && !isDr ? ' sel' : '') + (isDr ? ' drag' : ''), tf: isDr ? 'translate(' + dr.dx + 'px, ' + dr.dy + 'px) rotate(-3deg) scale(1.08)' : 'none',
+    down: (e) => { if (e.button > 0) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} this._od = { n: n, x0: e.clientX, y0: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, moved: false }; },
+    move: (e) => { const o = this._od; if (!o || o.n !== n) return; if (!o.moved && Math.hypot(e.clientX - o.x0, e.clientY - o.y0) < 6) return; o.moved = true; const gr = this._og.getBoundingClientRect(), cW = gr.width / cols, rH = gr.height / rows;
+     const st = this.state.draft, cur = st.po.indexOf(n); const px = e.clientX - gr.left, py = e.clientY - gr.top; let to = clamp(Math.floor(py / rH), 0, rows - 1) * cols + clamp(Math.floor(px / cW), 0, cols - 1); to = clamp(to, 0, st.po.length - 1);
+     const po = st.po.slice(); if (to !== cur) { po.splice(cur, 1); po.splice(to, 0, n); }
+     const bx = (to % cols) * cW, by = Math.floor(to / cols) * rH; this.setState({ drag: { n: n, dx: Math.round(px - o.ox - bx), dy: Math.round(py - o.oy - by) }, draft: Object.assign({}, st, { po: po, sel: null }) }); },
+    up: () => { const o = this._od; if (!o || o.n !== n) return; this._od = null; const st = this.state.draft, i2 = st.po.indexOf(n);
+     if (!o.moved) { this.D({ sel: st.sel === i2 ? null : i2 }); return; } this.setState({ drag: null, draft: Object.assign({}, st, { sel: i2 }) }); },
+    cancel: () => { this._od = null; this.setState({ drag: null }); },
+    key: (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); if (i > 0) mv(i, i - 1); } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); if (i < d.po.length - 1) mv(i, i + 1); } } }); });
+  if (dr) { out.holeOn = true; out.hole = slot(d.po.indexOf(dr.n)); }
+  out.noEarlier = d.sel == null || d.sel === 0; out.noLater = d.sel == null || d.sel === d.po.length - 1;
+  out.earlier = () => mv(d.sel, d.sel - 1); out.later = () => mv(d.sel, d.sel + 1); out.openWith = () => mv(d.sel, 0); out.myOrder = () => this.D({ po: PO0.slice(), sel: null }); }
+ if (id === 'layout') { out.popT = 'Layout and border'; out.popS = 'Swipe the preview. It changes as you pick.'; out.isLayout = true; out.dslides = this.slides(d);
+  out.segs = [seg('Layout', [['single', 'Single'], ['pairs', 'Pairs'], ['trio', 'Trio'], ['four', 'Four']], 'lay'), seg('Border', [['none', 'None'], ['white', 'White'], ['black', 'Black']], 'bord'), seg('Shape', [['tall', 'Tall 4:5'], ['square', 'Square']], 'shape')]; }
+ if (id === 'where' || id === 'bwhere' || id === 'rwhere') { const key = id === 'where' ? 'pl' : id === 'bwhere' ? 'bpl' : 'rpl'; out.popT = 'Where it goes'; out.popS = 'Tick every place. Each one gets the shape it shows best.'; out.isWhere = true;
+  out.wcs = Object.keys(d[key]).map((k) => ({ t: PL[k][0], d: PL[k][1], st: k === 'gb' || k === 'pin' ? 'Connect' : 'Connected', on: d[key][k] ? 'true' : 'false', cls: d[key][k] ? ' on' : '', f: () => this.D((x) => ({ [key]: Object.assign({}, x[key], { [k]: x[key][k] ? 0 : 1 }) })) }));
+  out.popNote = plList(d[key]).length + ' picked. Nothing posts until you approve and choose to post.'; }
+ if (id === 'story') { out.popT = 'The story'; out.popS = "I found three in these photos. Changing it rewrites every piece you haven't approved."; out.isCards = true;
+  out.scs = ST.map((x, i) => ({ img: P(x.ph), t: x.line, d: x.why, now: i === s.st, on: d.st === i ? 'true' : 'false', cls: d.st === i ? ' on' : '', f: () => this.D({ st: i }) })); }
+ if (id === 'ideas') { out.popT = 'Other Reel ideas'; out.popS = 'Same photos, a different way in.'; out.isCards = true;
+  out.scs = RIDEAS.map((x, i) => ({ img: P(x[1]), t: x[0], d: x[2], now: false, on: d.idea === i ? 'true' : 'false', cls: d.idea === i ? ' on' : '', f: () => this.D({ idea: i, ro: x[3].slice() }) })); }
+ if (id === 'bstyle') { out.popT = 'Style and length'; out.popS = 'Same story, different shape.';
+  out.segs = [seg('Style', [['Story'], ['Gallery'], ['Letter']], 'bstyle'), seg('Length', [['Short', 'Short, 1 min'], ['Medium', 'Medium, 3 min'], ['Long', 'Long, 5 min']], 'blen')];
+  out.popNote = { Story: 'Told like you would tell it to a friend, photos in between.', Gallery: 'Photos first, a few lines under each.', Letter: 'Written to the couple, for them to keep and share.' }[d.bstyle]; }
+ if (id === 'bphotos') { out.popT = 'Photos in your blog'; out.popS = 'Tap to add or take out. They appear in this order.'; out.isBp = true;
+  out.bps = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => { const k = d.bp.indexOf(n); return { img: P(n), n: k + 1, on: k > -1, cls: k > -1 ? ' sel' : '', aria: 'Photo ' + n + (k > -1 ? ', in the blog' : ''), f: () => this.D((x) => { const bp = x.bp.slice(), j = bp.indexOf(n); if (j > -1) bp.splice(j, 1); else bp.push(n); return { bp: bp }; }) }; }); }
+ if (id === 'pace') { out.popT = 'Pace and sound'; out.popS = 'Press play on the Reel after Done to feel it.';
+  out.segs = [seg('Pace', [['Calm', 'Calm, about 20s'], ['Even', 'Even, about 15s'], ['Quick', 'Quick, about 10s']], 'pace', (v) => ({ ro: RO0.slice(0, { Calm: 6, Even: 8, Quick: 8 }[v]) })), seg('Between photos', [['Cut', 'Cuts'], ['Fade', 'Fades']], 'cuts')];
+  out.popNote = "Songs from Instagram and TikTok can only be added in their apps. I'll remind you when you post."; }
+ if (id === 'video') { out.popT = 'Your own clip'; out.popS = "Add a short video from the shoot and I'll work it in."; out.isVideo = true;
+  out.vidT = d.vid ? d.vid : 'Choose a video'; out.vidS = d.vid ? 'Added. It plays after the opening photo.' : 'MP4 or MOV, up to 60 seconds';
+  out.vPick = (e) => { const f = e.target.files && e.target.files[0]; if (f) this.D({ vid: f.name }); }; }
+ if (id === 'send') { out.popT = 'Post or download'; out.popS = 'Nothing goes out until you press the button.'; out.isSend = true;
+  const all = Array.from(new Set(plList(s.pl).concat(plList(s.bpl), plList(s.rpl))));
+  out.sendOpts = [['post', 'Post it for me', 'To ' + (all.length ? all.join(', ') : 'the places you pick') + '. One at a time, in the right shape for each.'], ['self', "I'll post it myself", 'One download: the photos in order, the caption, the blog text and the Reel video.']].map((o) => ({ t: o[1], d: o[2], on: d.send === o[0] ? 'true' : 'false', cls: d.send === o[0] ? ' on' : '', f: () => this.D({ send: o[0] }) }));
+  if (d.send === 'post') out.segs = [seg('When', [['now', 'Now'], ['tomorrow', 'Tomorrow, 9 AM']], 'when')];
+  out.popDoneL = d.send === 'post' ? (d.when === 'now' ? 'Post all three' : 'Schedule') : 'Download';
+  out.popNote = d.send === 'post' ? 'Songs can only be added inside Instagram and TikTok. I will remind you there.' : 'Ready in a few seconds.'; }
+ out.hasNote = !!out.popNote;
+ return out;
+}
+}
+</script>
+
+<style>.cc-proto-pill{position:fixed;right:16px;bottom:16px;z-index:2147483000;display:inline-flex;align-items:center;min-height:32px;padding:0 14px;border-radius:999px;background:rgba(20,20,20,0.82);color:#F4F4F2;font:500 13px/1 Inter,system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,0.2);opacity:0.9;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}.cc-proto-pill:focus-visible{outline:2px solid #8FD9D0;outline-offset:2px}@media (max-width:719px){.cc-proto-pill{right:auto;left:0;bottom:auto;top:50%;transform:translateY(-50%);min-height:44px;padding:0 6px;border-radius:0 10px 10px 0;border-left:0;font-size:0;opacity:0.7}.cc-proto-pill::before{content:"";width:12px;height:12px;background:conic-gradient(from 0deg,#F4F4F2 0 0);-webkit-mask:radial-gradient(circle,#000 1.6px,transparent 1.8px) 0 0/6px 6px;mask:radial-gradient(circle,#000 1.6px,transparent 1.8px) 0 0/6px 6px}}</style>
+<a href="/prototype/Start.dc.html" class="cc-proto-pill" aria-label="Click-through only. Back to all screens">All screens</a>
+</body>
+</html>
