@@ -11,6 +11,7 @@ import { LESS_FADE_MS } from "@/lib/access";
 import { FIRST_SHOOT_KEY } from "@/lib/companion/firstShoot";
 import { SAMPLE_KEY } from "@/lib/companion/tourSample";
 import { isPublicPage } from "@/lib/publicPages";
+import { newLookHere } from "@/lib/newHome";
 
 /**
  * The tour: a walk through the app with your companion, like a short film.
@@ -153,13 +154,13 @@ function Tour() {
   useEffect(() => {
     window.addEventListener(WALKTHROUGH_EVENT, start);
     let timer: ReturnType<typeof setTimeout> | undefined;
-    if (!seen() && !isPublicPage(pathRef.current))
+    if (!seen() && !isPublicPage(pathRef.current) && !newLookHere())
       timer = setTimeout(() => {
         if (!setupDone()) {
           if (pathRef.current !== SETUP_PATH) router.replace(SETUP_PATH);
         } else if (pathRef.current !== SETUP_PATH) start();
       }, 1200);
-    else if (!isPublicPage(pathRef.current)) tidyOldSample();
+    else if (!isPublicPage(pathRef.current) && seen()) tidyOldSample();
     return () => {
       clearTimeout(timer);
       window.removeEventListener(WALKTHROUGH_EVENT, start);

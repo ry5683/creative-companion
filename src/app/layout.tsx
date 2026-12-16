@@ -17,6 +17,8 @@ import { VoiceProvider } from "@/components/VoiceContext";
 import { isHosted } from "@/lib/storage";
 import { FIRST_PAINT_CSS, THEME_SCRIPT } from "@/lib/theme";
 import { HostedProvider } from "@/lib/useHosted";
+import { IdleSignOut } from "@/components/IdleSignOut";
+import { OldChrome } from "@/components/home/OldChrome";
 import { launchImages } from "@/lib/launchScreens";
 import "./globals.css";
 
@@ -62,7 +64,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="min-h-dvh text-stone-900 antialiased">
         {/* The soft light behind every page (the Tour look). */}
-        <DepthLight />
+        <OldChrome>
+          <DepthLight />
+        </OldChrome>
         <DockIconLinks />
         {/* The iPhone app's few native touches; nothing in a browser. */}
         <NativeAppBridge />
@@ -80,9 +84,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </Suspense>
         <HostedProvider hosted={hosted}>
           <VoiceProvider>
-          <AccountBar />
-          {/* Hosted, the account bar shows it once someone is signed in. */}
-          {!hosted && <Walkthrough />}
+          {/* The new Home has its own frame; there only the idle sign-out stays (components/home/OldChrome). */}
+          <OldChrome instead={hosted ? <IdleSignOut /> : null}>
+            <AccountBar />
+            {/* Hosted, the account bar shows it once someone is signed in. */}
+            {!hosted && <Walkthrough />}
+          </OldChrome>
           {/* Locally, the open app sends scheduled posts when they're due. */}
           {!hosted && <PublishTicker />}
           {children}

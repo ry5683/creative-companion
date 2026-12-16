@@ -6,14 +6,22 @@
  * Sizes are written "N px times --ts" like the rest of the app.
  */
 
-/* The new Home brings its own frame: the old top bar, voice bar and flying companion step aside on this page only. */
-body:has(.nh) > :not(.nh-page):not(dialog):not(script):not(next-route-announcer):not([data-nextjs-dev-overlay]) {
+/*
+ * The new Home brings its own frame. Once the app is running the old top bar
+ * and voice bar aren't mounted on it at all (components/home/OldChrome.tsx);
+ * this only keeps them from flashing in the first paint, before that runs
+ * (it sets data-nh-live on <html>, which ends this rule).
+ * It matches only while the new Home is the page on screen: after you leave
+ * it, Next keeps it in the document hidden with an inline display:none, and
+ * hiding everything else then would blank the next page.
+ */
+html:not([data-nh-live]) body:has(> .nh-page:not([style*="none"])) > :not(.nh-page):not(dialog):not(script):not(next-route-announcer):not([data-nextjs-dev-overlay]) {
   display: none !important;
 }
-html:has(.nh) {
+html:has(body > .nh-page:not([style*="none"])) {
   background-color: #f4f4f2;
 }
-html.dark:has(.nh) {
+html.dark:has(body > .nh-page:not([style*="none"])) {
   background-color: #000;
 }
 
@@ -327,8 +335,21 @@ html[data-contrast="more"] .nh {
 .nh-him {
   position: relative;
   display: flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
+  min-width: 48px;
+  min-height: 48px;
+  margin: -4px;
+  padding: 4px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: inherit;
   font-size: 40px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 .nh-him-body {
   position: relative;
@@ -359,6 +380,10 @@ html[data-contrast="more"] .nh {
   display: flex;
   gap: 0.145em;
   margin-top: -8%;
+  /* Where he looks: --nh-lx/--nh-ly (-1 to 1) are set from the pointer (NewHome useLooking). */
+  --nh-bx: 0em;
+  --nh-by: 0em;
+  transform: translate(calc(var(--nh-bx) + var(--nh-lx, 0) * 0.07em), calc(var(--nh-by) + var(--nh-ly, 0) * 0.05em));
   transition: transform 0.3s ease-out;
 }
 .nh-him-eye {
@@ -401,13 +426,76 @@ html[data-contrast="more"] .nh {
 .nh-him[data-state="asleep"] .nh-him-eye {
   transform: scaleY(0.14);
 }
+.nh-him[data-state="asleep"] .nh-him-eyes {
+  --nh-lx: 0;
+  --nh-ly: 0;
+}
+.nh-him[data-state="asleep"] .nh-him-body {
+  animation: nh-breathe 4.8s ease-in-out infinite;
+}
 .nh-him[data-state="quiet"] .nh-him-eyes,
 .nh-him[data-state="working"] .nh-him-eyes {
-  transform: translate(-0.02em, -0.1em);
+  --nh-by: -0.1em;
+  --nh-bx: -0.02em;
 }
+.nh-him[data-state="ready"] .nh-him-eyes {
+  --nh-by: -0.06em;
+}
+.nh-him[data-state="ready"] .nh-him-eye,
 .nh-him[data-state="quiet"] .nh-him-eye,
 .nh-him[data-state="working"] .nh-him-eye {
   animation: nh-blink 9s linear infinite;
+}
+.nh-him[data-state="ready"] .nh-him-light {
+  opacity: 0.6;
+}
+/* A tap: a small hop (two names, so a second tap plays it again). */
+.nh-him[data-poked="a"] .nh-him-body {
+  animation: nh-hop-a 0.52s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.nh-him[data-poked="b"] .nh-him-body {
+  animation: nh-hop-b 0.52s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.nh-him[data-poked] .nh-him-light {
+  opacity: 0.95;
+}
+.nh-him:active .nh-him-body {
+  transform: scale(0.94);
+}
+.nh-railsays small[data-said] {
+  color: var(--nh-fg);
+  animation: nh-in 0.3s ease-out;
+}
+/* What he says when tapped on a phone: his line takes the button row for a moment (Ryan's option C). */
+.nh-nav {
+  position: relative;
+}
+.nh-nav > a {
+  transition: opacity 0.2s;
+}
+.nh-nav[data-saying] > a {
+  opacity: 0;
+  pointer-events: none;
+}
+.nh-navsay {
+  position: absolute;
+  left: 18px;
+  right: 82px;
+  top: 6px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  color: var(--nh-fg);
+  font-size: calc(15px * var(--t));
+  line-height: 1.3;
+  pointer-events: none;
+  transform-origin: 100% 50%;
+  animation: nh-say 4.2s ease-in-out both;
+}
+@keyframes nh-say {
+  0% { opacity: 0; transform: translateX(14px) scaleX(0.96); }
+  8%, 88% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateX(40px) scaleX(0.7); }
 }
 .nh-him[data-state="working"] .nh-him-light {
   opacity: 0.95;
@@ -1440,7 +1528,7 @@ html[data-contrast="more"] .nh {
   }
   .nh-nav .nh-him {
     width: 56px;
-    justify-content: center;
+    margin: 0;
     font-size: 34px;
   }
   .nh-drop {
@@ -1455,6 +1543,22 @@ html[data-contrast="more"] .nh {
   }
 }
 
+@keyframes nh-hop-a {
+  0% { transform: translateY(0) scale(1, 1); }
+  30% { transform: translateY(-0.22em) scale(0.96, 1.05); }
+  70% { transform: translateY(0) scale(1.05, 0.95); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+@keyframes nh-hop-b {
+  0% { transform: translateY(0) scale(1, 1); }
+  30% { transform: translateY(-0.22em) scale(0.96, 1.05); }
+  70% { transform: translateY(0) scale(1.05, 0.95); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+@keyframes nh-breathe {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.02, 0.97); }
+}
 @keyframes nh-blink {
   0%, 11% { transform: scaleY(1); }
   12.5% { transform: scaleY(0.1); }
