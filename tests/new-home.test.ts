@@ -43,9 +43,9 @@ describe("which shoot Home opens on", () => {
   });
 
   it("says where a shoot stands in a few words", () => {
-    expect(waitingWords(shoot("a", "done"))).toBe("All signed");
-    expect(waitingWords(shoot("a", "drafts", { drafts: [{ kind: "carousel", state: "approved" }, { kind: "blog", state: "check" }] }))).toBe("Blog to sign");
-    expect(waitingWords(shoot("a", "drafts", { drafts: [{ kind: "carousel", state: "check" }, { kind: "reel", state: "check" }] }))).toBe("2 to sign");
+    expect(waitingWords(shoot("a", "done"))).toBe("All approved");
+    expect(waitingWords(shoot("a", "drafts", { drafts: [{ kind: "carousel", state: "approved" }, { kind: "blog", state: "check" }] }))).toBe("Blog to approve");
+    expect(waitingWords(shoot("a", "drafts", { drafts: [{ kind: "carousel", state: "check" }, { kind: "reel", state: "check" }] }))).toBe("2 to approve");
     expect(waitingWords(shoot("a", "start"))).toBe("Not written yet");
   });
 });
@@ -134,14 +134,14 @@ describe("his face", () => {
     expect(hisState({ writing: false, toSign: 0, justFinished: false, dozing: true }).state).toBe("asleep");
     // Dozing never hides work waiting on you.
     expect(hisState({ writing: false, toSign: 1, justFinished: false, dozing: true }).state).toBe("quiet");
-    expect(hisState({ writing: false, toSign: 2, justFinished: false })).toMatchObject({ state: "quiet", line: "2 still to sign." });
+    expect(hisState({ writing: false, toSign: 2, justFinished: false })).toMatchObject({ state: "quiet", line: "2 still to approve." });
     expect(hisState({ writing: true, toSign: 0, justFinished: false }).state).toBe("working");
     expect(hisState({ writing: false, toSign: 0, justFinished: true }).state).toBe("pleased");
   });
 
   it("answers a tap with where things stand", () => {
     expect(hisAnswer({ state: "ready", toSign: 0, empty: true, n: 0 })).toMatch(/Choose photos/);
-    expect(hisAnswer({ state: "quiet", toSign: 2, next: "blog", empty: false, n: 0 })).toBe("2 still to sign. The blog is next.");
+    expect(hisAnswer({ state: "quiet", toSign: 2, next: "blog", empty: false, n: 0 })).toBe("2 still to approve. The blog is next.");
     expect(hisAnswer({ state: "asleep", toSign: 0, empty: true, n: 3 })).toMatch(/up/);
     // Repeated taps turn the lines over.
     expect(hisAnswer({ state: "ready", toSign: 0, empty: true, n: 1 })).not.toBe(hisAnswer({ state: "ready", toSign: 0, empty: true, n: 0 }));

@@ -378,6 +378,13 @@ export interface Project {
   credits?: Credit[];
   /** Instructions that apply only inside this project. */
   instructions?: LocalInstruction[];
+  /**
+   * The piece as it was before the last "Not quite" on Home (lib/notQuite.ts),
+   * so "Put it back" can restore it, and the instruction that rewrite added.
+   */
+  notQuiteUndo?: NotQuiteUndo;
+  /** Where each piece goes, as picked on Home (lib/places.ts). Missing means the usual places. */
+  places?: Partial<Record<OutputKind, string[]>>;
   /** Questions the companion asked about this shoot. */
   questions?: CompanionQuestion[];
   /**
@@ -545,6 +552,11 @@ export type FeedbackScope = "draft" | "project" | "creator" | "fact";
 
 /** Which kind of writing a preference applies to. */
 export type PreferenceTarget = "all" | DraftKind;
+
+export type NotQuiteUndo =
+  | { kind: "carousel"; content: CarouselContent; instructionId?: string; at: string }
+  | { kind: "blog"; content: BlogContent; instructionId?: string; at: string }
+  | { kind: "reel"; content: ReelContent; instructionId?: string; at: string };
 
 export interface LocalInstruction {
   id: string;

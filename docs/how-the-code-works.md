@@ -124,24 +124,33 @@ compared per post and platform by platform, so posting more, or on a
 different platform, never reads as doing better or worse. The monthly
 report's writing numbers open pages here too (`/results/first-try`...).
 
-## The new Home (not shown yet)
+## The new Home (only for /new-look browsers)
 
-A new Home is being built beside the old one. It appears only in a build
-with `NEXT_PUBLIC_CC_NEW_HOME=on` (`newHomeOn()` in `src/lib/newHome.ts`,
-checked in `src/app/page.tsx`); without it nothing on the site changes.
-`src/components/home/NewHome.tsx` shows one shoot: its line as the
-headline, then the social post (as Instagram or Facebook), the blog (as a
-page of your site) and the Reel (as Instagram or TikTok), three columns on
-a wide screen and three tabs on a phone. Words are changed where they
-stand, Approve sits under each piece, and a signed piece offers its
-hand-off in the same place. It loads and saves through the same routes as
-the shoot page, so both always agree. Its rules (which shoot opens, the
-line, where a caption is cut, the Reel's clock) are pure functions in
-`src/lib/newHome.ts` with tests in `tests/new-home.test.ts`. Its look is
-`src/components/home/new-home.css`, scoped to `.nh`: a neutral light look
-and a true-black dark one, with its own rail (wide) and bottom bar
-(phone). On that page the old top bar, voice bar and flying companion are
-hidden by one rule at the top of that file; every other page is untouched.
+A new Home is being built beside the old one. A browser that opened
+`/new-look` gets the cookie `cc-new-look` and its "/" is rewritten to
+`/new-home` (`src/proxy.ts`, `newLookFor()` in `src/lib/newHome.ts`);
+everyone else sees the old Home. While it shows, the old chrome is not
+mounted (`src/components/home/OldChrome.tsx`).
+
+Companion leads it one piece at a time (`src/components/home/NewHome.tsx`):
+the story screen shows three cards (post, blog, Reel), then each piece opens
+on its own with his line and buttons in one strip (`Lead.tsx`). What he says
+and which buttons show is pure logic in `src/lib/homeLead.ts`. "Not quite"
+offers a few choices per piece; Reel pace changes need no AI, the rest make
+one small rewrite of that piece only (`src/lib/notQuite.ts`, route
+`/api/projects/[id]/not-quite`), and "Put it back" restores the last
+version. "Every time" turns the last change into a rule (`/feedback`,
+scope creator). The tiles under each piece open pop-ups (`Sheets.tsx`):
+photo order (drag or Earlier/Later), shape, and where it goes
+(`src/lib/places.ts`, saved as `places` on the project). Once all three are
+approved, "Post or download" leads to posting it yourself
+(`PostYourself.tsx`): save everything (a ZIP built in the browser,
+`src/lib/zipWrite.ts` + `src/lib/handOff.ts`, or the share sheet on a phone),
+pick a place, then numbered steps per platform from
+`src/lib/postYourself.ts`. Posting for you stays "coming soon" until the
+platforms approve the app (`DIRECT_POSTING`). The pieces themselves are in
+`Pieces.tsx`, the look in `new-home.css` scoped to `.nh`. Tests:
+`tests/new-home.test.ts`, `tests/home-lead.test.ts`.
 
 ## Getting around the app
 
