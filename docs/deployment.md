@@ -205,6 +205,16 @@ switched over by renaming its branch on GitHub (the branch list, the pencil
 next to the branch); the pull request follows the new name. Then push once
 more, since Vercel deploys on a push, not on a rename.
 
+**The testing site** is the branch `preview/testing`. New work goes there
+first, and from there to `main` once it has been looked at. Its address
+stays the same from build to build: Vercel names it
+`<project>-git-<branch>-<team>.vercel.app`, here
+`creative-companion-git-preview-testing-creative-companion1.vercel.app`.
+Add `/new-look` to see the new Home there. A branch made at a commit
+that is already built (for example straight from `main`) gets no site of its
+own until something new is pushed to it: Vercel builds on a push of new
+work, not on a new branch name.
+
 A branch that was made before `vercel.json` reached `main` does not have
 the rule yet, so it still makes previews until it is updated from `main`.
 
