@@ -5,13 +5,26 @@ import type { OutputKind, Project, ProjectSummary, ReelShot } from "./types";
  * Reel side by side, read, changed and signed in place. Pure: the rules the
  * screen follows, kept here so they can be tested without a browser.
  *
- * It is shown only in a build with NEXT_PUBLIC_CC_NEW_HOME=on. Without it
- * Home is the page it always was, so this can sit in the code until every
+ * It is shown in a build with NEXT_PUBLIC_CC_NEW_HOME=on, or in one browser
+ * that opened /new-look. Otherwise Home is the page it always was, so this can sit in the code until every
  * new page is ready to come out.
  */
 
+/** The cookie that turns the new Home on for one browser (set by /new-look). */
+export const NEW_LOOK_COOKIE = "cc-new-look";
+
+/** On for everyone: a build with NEXT_PUBLIC_CC_NEW_HOME=on. */
 export function newHomeOn(): boolean {
   return process.env.NEXT_PUBLIC_CC_NEW_HOME === "on";
+}
+
+/**
+ * Whether "/" should show the new Home to this one browser: it opened
+ * /new-look (the cookie) and the new Home isn't already on for everyone.
+ * Lets the new pages sit on the live site for a look before anyone else sees them.
+ */
+export function newLookFor(cookieValue: string | undefined): boolean {
+  return !newHomeOn() && cookieValue === "on";
 }
 
 /** The three pieces, in the order they are read and signed. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alsoWaiting, bodyParts, bodyWith, captionCut, clock, hisState, shootForHome, shotAt, storyLine, waitingWords, withSeconds } from "@/lib/newHome";
+import { alsoWaiting, bodyParts, bodyWith, captionCut, clock, hisState, newLookFor, shootForHome, shotAt, storyLine, waitingWords, withSeconds } from "@/lib/newHome";
 import type { Project, ProjectSummary, ReelShot } from "@/lib/types";
 
 const shoot = (id: string, stage: ProjectSummary["stage"], extra: Partial<ProjectSummary> = {}): ProjectSummary => ({
@@ -134,5 +134,13 @@ describe("his face", () => {
     expect(hisState({ writing: false, toSign: 2, justFinished: false })).toMatchObject({ state: "quiet", line: "2 still to sign." });
     expect(hisState({ writing: true, toSign: 0, justFinished: false }).state).toBe("working");
     expect(hisState({ writing: false, toSign: 0, justFinished: true }).state).toBe("pleased");
+  });
+});
+
+describe("newLookFor", () => {
+  it("shows the new Home only to a browser that opened /new-look", () => {
+    expect(newLookFor(undefined)).toBe(false);
+    expect(newLookFor("off")).toBe(false);
+    expect(newLookFor("on")).toBe(process.env.NEXT_PUBLIC_CC_NEW_HOME !== "on");
   });
 });
