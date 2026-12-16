@@ -50,7 +50,11 @@ const SHAPE_WORDS: Record<PostFrame, string> = { portrait: "Tall, 4:5", square: 
 const STAGE: Record<DraftKind | "seen", string> = { seen: "Looking at your photos", narrative: "Finding the story", carousel: "Writing the post", blog: "Writing the blog", reel: "Writing the Reel" };
 
 export function NewHome() {
-  const asked = useSearchParams().get("shoot");
+  const params = useSearchParams();
+  const asked = params.get("shoot");
+  // "New shoot" opens the photo picker right here (?new), not the old New shoot page.
+  const wantNew = params.get("new") !== null;
+  const [pick, setPick] = useState(0);
   const router = useRouter();
   const [shoots, setShoots] = useState<ProjectSummary[] | null>(null);
   const [project, setProject] = useState<Project | null>(null);
@@ -90,7 +94,7 @@ export function NewHome() {
 
   // The shoot on screen stays once it's approved, when it no longer counts as waiting.
   const [keptShoot, setKeptShoot] = useState<string | null>(null);
-  const current = shoots ? shootForHome(shoots, asked ?? keptShoot) : null;
+  const current = shoots && !wantNew ? shootForHome(shoots, asked ?? keptShoot) : null;
   if (current && current.id !== keptShoot) setKeptShoot(current.id);
   const id = current?.id;
 
@@ -352,6 +356,21 @@ export function NewHome() {
   const siteNext = !!plan && PLANS[plan.plan].features.has("siteMatch") && !readSite().site;
   const asking = setupOn && !!project && !writing && screen === "story" && written.length > 0;
 
+  /**
+   * A shoot just made here: the list is read again first, so the new shoot is
+   * in it when it becomes the one on screen (else Home would pick another).
+   * Written plainly from the photos; on the first shoot setup then asks how you'd say it.
+   */
+  async function openMade(made: string, sample: boolean) {
+    const { projects } = await api<{ projects: ProjectSummary[] }>("/api/projects").catch(() => ({ projects: [] as ProjectSummary[] }));
+    if (!live.current) return;
+    if (projects.length) setShoots(projects);
+    setKeptShoot(made);
+    if (wantNew) router.replace(`/?shoot=${made}`);
+    window.dispatchEvent(new Event(SHOOTS_CHANGED));
+    if (!sample) void readAndWrite(made);
+  }
+
   /** No photos to hand: the sample shoot, already written, so setup can start on it. */
   async function trySample() {
     setSampling(true);
@@ -359,9 +378,7 @@ export function NewHome() {
     try {
       const { project: p } = await api<{ project: Project }>("/api/projects/sample", jsonRequest("POST", { make: firstMake(plan?.plan ?? null) }));
       if (!live.current) return;
-      setKeptShoot(p.id);
-      loadShoots();
-      window.dispatchEvent(new Event(SHOOTS_CHANGED));
+      await openMade(p.id, true);
     } catch (e) {
       if (live.current) setError((e as Error).message);
     } finally {
@@ -447,8 +464,8 @@ export function NewHome() {
       leadLine = sampling ? "Bringing in the sample shoot." : "Show me a shoot, and I'll find the story in it. No photos to hand? Try mine.";
       if (!sampling) buttons = [{ key: "sample", label: "Try a sample shoot", onClick: () => void trySample() }];
     } else {
-      leadLine = "Nothing is waiting. Bring in a shoot?";
-      buttons = [{ key: "new", label: "Choose photos", primary: true, onClick: () => router.push("/new") }];
+      leadLine = wantNew ? "Show me the photos, and I'll find the story." : "Nothing is waiting. Bring in a shoot?";
+      buttons = [{ key: "new", label: "Choose photos", primary: true, onClick: () => setPick((n) => n + 1) }];
     }
   } else if (reading) {
     leadLine = stage === "seen" ? `Reading your ${project.photos.length} photos.` : stage === "narrative" ? "Here is the story I would tell…" : `${STAGE[stage ?? "narrative"]}. About a minute.`;
@@ -560,20 +577,18 @@ export function NewHome() {
       </div>
     );
   } else if (!id || !project) {
-    page =
-      shoots?.length === 0 ? (
-        <FirstShoot
-          onSample={() => void trySample()}
-          onMade={(made, sample) => {
-            setKeptShoot(made);
-            if (!sample) void readAndWrite(made);
-            loadShoots();
-            window.dispatchEvent(new Event(SHOOTS_CHANGED));
-          }}
-        />
-      ) : (
-        <Nothing shoots={shoots ?? []} error={error} />
-      );
+    const first = shoots?.length === 0;
+    page = (
+      <FirstShoot
+        first={first}
+        pick={pick}
+        onSample={() => void trySample()}
+        onMade={(made, sample) => void openMade(made, sample)}
+      >
+        {error && <p className="nh-error" role="alert">{error}</p>}
+        {!first && shoots && shoots.length > 0 && <ShootList title="Earlier" shoots={shoots.slice(0, 3)} />}
+      </FirstShoot>
+    );
   } else if (written.length === 0 || reading) {
     page = <NotWritten project={project} writing={writing} stage={stage ? STAGE[stage] : null} error={error} onWrite={() => void write(postsToWrite(project))} />;
   } else if (screen === "handoff") {
@@ -614,9 +629,9 @@ export function NewHome() {
           </span>
           Creative Companion
         </div>
-        <Link href="/" className="nh-railitem" aria-current="page">Home</Link>
+        <Link href="/" className="nh-railitem" aria-current={wantNew ? undefined : "page"}>Home</Link>
         <Link href="/shoots" className="nh-railitem">Shoots</Link>
-        <Link href="/new" className="nh-railitem nh-railnew">New shoot</Link>
+        <Link href="/?new" className="nh-railitem nh-railnew" aria-current={wantNew ? "page" : undefined}>New shoot</Link>
         <Link href="/you" className="nh-railitem">Your voice</Link>
       </nav>
       <div className="nh-work">
@@ -633,9 +648,9 @@ export function NewHome() {
         </main>
       </div>
       <nav className="nh-nav" aria-label="Main">
-        <Link href="/" aria-current="page">Home</Link>
+        <Link href="/" aria-current={wantNew ? undefined : "page"}>Home</Link>
         <Link href="/shoots">Shoots</Link>
-        <Link href="/new">New shoot</Link>
+        <Link href="/?new" aria-current={wantNew ? "page" : undefined}>New shoot</Link>
         <Link href="/you">Your voice</Link>
       </nav>
       <p className="nh-sr" role="status">{said}</p>
@@ -982,30 +997,6 @@ function ShootList({ title, shoots, wideOnly }: { title: string; shoots: Project
           </span>
         </Link>
       ))}
-    </div>
-  );
-}
-
-/** Nothing is waiting: the way in for a new shoot, and the last few shoots. */
-function Nothing({ shoots, error }: { shoots: ProjectSummary[]; error: string }) {
-  return (
-    <div className="nh-inner nh-in" data-plain>
-      <div className="nh-story">
-        <h1 className="nh-hello">Nothing is waiting.</h1>
-        <p className="nh-sub">Bring in a shoot and he will find the story in it.</p>
-        {error && <p className="nh-error" role="alert">{error}</p>}
-      </div>
-      <section className="nh-drop">
-        <svg width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <rect x="6" y="12" width="26" height="22" rx="4" />
-          <path d="M12 8h22a4 4 0 0 1 4 4v18" />
-          <path d="M6 28l8-8 6 6 4-4 8 8" />
-        </svg>
-        <h2>Bring in a shoot</h2>
-        <p>The photos you would show a client. Four is enough to start. He only looks, he never changes them.</p>
-        <Link href="/new" className="nh-primary">Choose photos</Link>
-      </section>
-      {shoots.length > 0 && <ShootList title="Earlier" shoots={shoots.slice(0, 3)} />}
     </div>
   );
 }
