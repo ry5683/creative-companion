@@ -53,6 +53,7 @@ import type {
   VoiceProfile,
 } from "./types";
 import { recordAppEvent } from "./analytics";
+import { readPlaces } from "./places";
 
 /** The rules of the workflow: what may be generated, edited and approved. */
 
@@ -458,6 +459,8 @@ export interface ProjectPatch {
   okToPost?: unknown;
   postLimits?: unknown;
   postLimitNote?: unknown;
+  /** Where each piece goes, ticked on Home (lib/places.ts). */
+  places?: unknown;
 }
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -624,6 +627,12 @@ async function applyPatchOnly(projectId: string, patch: ProjectPatch): Promise<P
     }
     if (patch.postLimits !== undefined) project.postLimits = readPostLimits(patch.postLimits);
     if (patch.postLimitNote !== undefined) project.postLimitNote = readLimitNote(patch.postLimitNote);
+
+    if (patch.places !== undefined) {
+      const places = readPlaces(patch.places);
+      if (!places) throw badRequest("Places must be a list for each piece.");
+      project.places = { ...(project.places ?? {}), ...places };
+    }
 
     if (patch.exported === true && !project.firstExportedAt) {
       project.firstExportedAt = new Date().toISOString();

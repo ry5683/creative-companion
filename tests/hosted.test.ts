@@ -35,6 +35,7 @@ describe("hosting limits", () => {
     for (const route of [
       "projects/[id]/generate/route.ts",
       "projects/[id]/revise/route.ts",
+      "projects/[id]/not-quite/route.ts",
       "projects/[id]/questions/route.ts",
       "studio/extract/route.ts",
       "projects/[id]/transcribe/route.ts",

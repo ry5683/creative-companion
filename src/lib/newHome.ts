@@ -68,18 +68,18 @@ export function shootForHome(projects: ProjectSummary[], asked?: string | null):
   return projects.find((p) => p.stage === "drafts") ?? projects.find((p) => p.stage === "start" && p.writing) ?? null;
 }
 
-/** The other shoots with something to sign, for "Also waiting on you". */
+/** The other shoots with something to approve, for "Also waiting on you". */
 export function alsoWaiting(projects: ProjectSummary[], current: string | undefined, limit = 3): ProjectSummary[] {
   return projects.filter((p) => p.id !== current && p.stage === "drafts").slice(0, limit);
 }
 
-/** A shoot's place in a list, in a few words: "Blog to sign", "2 to sign", "All signed". */
+/** A shoot's place in a list, in a few words: "Blog to approve", "2 to approve", "All approved". */
 export function waitingWords(project: Pick<ProjectSummary, "stage" | "drafts">): string {
-  if (project.stage === "done") return "All signed";
+  if (project.stage === "done") return "All approved";
   const open = (project.drafts ?? []).filter((d) => d.state !== "approved");
   if (project.stage === "start" || open.length === 0) return "Not written yet";
-  if (open.length === 1) return `${PIECE_NAMES[open[0].kind].tab.replace("Your blog", "Blog")} to sign`;
-  return `${open.length} to sign`;
+  if (open.length === 1) return `${PIECE_NAMES[open[0].kind].tab.replace("Your blog", "Blog")} to approve`;
+  return `${open.length} to approve`;
 }
 
 /** Which field the headline lives in. */
@@ -176,7 +176,7 @@ export type HisState = "asleep" | "ready" | "working" | "quiet" | "pleased";
 export function hisState(input: { writing: boolean; toSign: number; justFinished: boolean; dozing?: boolean }): { state: HisState; title: string; line: string } {
   if (input.justFinished) return { state: "pleased", title: "Pleased", line: "All three are yours." };
   if (input.writing) return { state: "working", title: "Working", line: "Writing from your photos." };
-  if (input.toSign > 0) return { state: "quiet", title: "With you, quiet", line: `${input.toSign} still to sign.` };
+  if (input.toSign > 0) return { state: "quiet", title: "With you, quiet", line: `${input.toSign} still to approve.` };
   if (input.dozing) return { state: "asleep", title: "Dozing", line: "Tap me when you want me." };
   return { state: "ready", title: "Ready", line: "Nothing is waiting on you." };
 }
@@ -194,16 +194,16 @@ export function hisAnswer(input: { state: HisState; toSign: number; next?: strin
     case "working":
       return pick(["Still writing. It takes about a minute.", "Reading your photos for the story.", "Nearly there. I'll stay quiet till it's ready."]);
     case "pleased":
-      return pick(["All three are yours. Nice work.", "Signed and ready to go out."]);
+      return pick(["All three are yours. Nice work.", "Approved and ready to go out."]);
     case "quiet":
       return input.next
-        ? pick([`${input.toSign} still to sign. The ${input.next} is next.`, `Read the ${input.next}, change what isn't you, then Approve.`, "Tap any words to change them."])
-        : pick([`${input.toSign} still to sign.`, "Tap any words to change them."]);
+        ? pick([`${input.toSign} still to approve. The ${input.next} is next.`, `Read the ${input.next}, change what isn't you, then Approve.`, "Tap any words to change them."])
+        : pick([`${input.toSign} still to approve.`, "Tap any words to change them."]);
     case "asleep":
       return "I'm up. What are we making?";
     default:
       return input.empty
         ? pick(["Choose photos and I'll find the story in them.", "Four photos is enough to start.", "I only look at your photos. I never change them."])
-        : pick(["Everything here is signed.", "Bring in your next shoot when you're ready."]);
+        : pick(["Everything here is approved.", "Bring in your next shoot when you're ready."]);
   }
 }
