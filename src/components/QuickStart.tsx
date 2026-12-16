@@ -126,7 +126,7 @@ export function QuickStart() {
   return (
     <div className="grid max-w-2xl gap-5">
       <header className="grid gap-1">
-        <h1 className="font-display fs-28 leading-tight">Let me learn how you write</h1>
+        <h1 className="font-display fs-28 leading-tight">Match your writing voice</h1>
         <p className="cc-sub m-0">
           A few minutes, then every draft starts in your voice. You can change or forget anything I learn on the{" "}
           <Link href="/learning">Teach me</Link> page.
@@ -260,7 +260,7 @@ export function QuickStartCard() {
   if (!offer) return null;
   return (
     <section className="cc-card cc-rise" aria-labelledby="qs-card">
-      <h2 id="qs-card">Let me learn your voice</h2>
+      <h2 id="qs-card">Match your writing voice</h2>
       <p className="cc-sub m-0">Paste two or three things you wrote and I&apos;ll show you a caption that sounds like you. About five minutes.</p>
       <div className="cc-actions">
         <Button

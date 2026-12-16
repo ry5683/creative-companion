@@ -377,7 +377,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
     <div>
       <header>
         <h1 className="cc-h">Settings</h1>
-        <p className="cc-sub">{sayN("Changes show straight away on the page and on him. Save to keep them.")}</p>
+        <p className="cc-sub">Changes preview right away. Save to keep them.</p>
       </header>
 
 
@@ -395,7 +395,7 @@ function SettingsForm({ initial }: { initial: Snap }) {
                       className={field}
                       value={profile.name}
                       maxLength={24}
-                      placeholder="What should he call you?"
+                      placeholder="Your name"
                       aria-label="Your name"
                       onChange={(e) => change((s) => ({ ...s, profile: { ...s.profile, name: e.target.value } }))}
                     />

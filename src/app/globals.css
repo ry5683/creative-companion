@@ -1,7 +1,13 @@
 @import "tailwindcss";
 
 /*
- * The Companion brand (the redesign prototype, Dec 2026): paper and ink, a
+ * The Studio look (Dec 16 2026, replacing the paper-and-grain prototype):
+ * a calm, neutral workspace. Off-white ground, white cards with hairline
+ * edges, one flat accent, one reading typeface (Instrument Sans) for the
+ * whole app. Bricolage Grotesque is kept for the public landing page only
+ * ([data-landing] sets --font-display back to it in landing.css).
+ *
+ * Before that: paper and ink, a
  * warm ground with faint film grain, and two personal colors that belong to
  * the pair of squares in the mark: "you" (orange) and the companion (teal).
  * Personal colors touch only the companion, progress and the one "yes"
@@ -27,17 +33,17 @@
   /* Panels, cards, menus and the top bar: solid, never see-through. */
   --color-surface: var(--surface-color);
   --font-sans: var(--font-instrument), ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-display: var(--font-bricolage), var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-instrument), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, Menlo, monospace;
 
-  /* Soft, rounded corners, like the squares in the mark. */
+  /* Modest corners: 8px on cards and buttons, 6px on fields. */
   --radius-xs: 3px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-xl: 14px;
-  --radius-2xl: 18px;
-  --radius-3xl: 20px;
+  --radius-sm: 5px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 10px;
+  --radius-3xl: 12px;
 
   --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
 
@@ -208,36 +214,36 @@ html[data-focus="bold"] :focus-visible {
   /* The companion color, deepened until text on white passes 4.6:1. */
   --comp-strong: #12827a;
 
-  /* Brand tokens. */
-  --ground: #f4f1ea;
-  --surface-color: #fffdf8;
-  --raised: #ebe7de;
-  --line: #ddd8cd;
-  --line-strong: #c8c2b6;
+  /* Brand tokens: neutral greys, no warmth, no grain. */
+  --ground: #fafaf9;
+  --surface-color: #ffffff;
+  --raised: #f4f4f5;
+  --line: #e7e5e4;
+  --line-strong: #d6d3d1;
   /* The edge of a text box or menu: at least 3:1 against the page (WCAG 1.4.11). */
   --field-edge: color-mix(in srgb, var(--ink-muted) 80%, var(--line));
-  --ink: #191816;
-  --ink-muted: #6a675f;
+  --ink: #18181b;
+  --ink-muted: #5f5f66;
   --peri: var(--comp-strong);
   --peri-ink: #0f6b64;
-  --peri-tint: #e6f5f3;
+  --peri-tint: #e9f4f2;
   --signal-ok: #1d7f52;
   --signal-miss: #c46a1c;
   --on-peri: #ffffff;
-  --input-ground: #efebe3;
-  --photo-mat: #e6e1d7;
+  --input-ground: #ffffff;
+  --photo-mat: #f0efed;
   /* The deepest point of the shade behind the voice bar: the ground, a step darker. */
-  --voice-shade: #ebe7de;
+  --voice-shade: #f4f4f5;
   /* The voice bar's field: recessed, a shade darker than the ground. */
-  --voice-field: #e4dfd5;
+  --voice-field: #f0f0f1;
   --danger: #c62828;
-  --grain-opacity: 0.06;
+  --grain-opacity: 0;
   --grain-blend: multiply;
-  --shadow-float: inset 0 1px 0 rgb(255 255 255 / 0.75), 0 1px 2px rgb(25 24 22 / 0.05), 0 12px 28px -18px rgb(25 24 22 / 0.28);
-  --shadow-menu: 0 12px 30px rgb(25 24 22 / 0.14);
+  --shadow-float: 0 1px 2px rgb(24 24 27 / 0.05);
+  --shadow-menu: 0 8px 24px rgb(24 24 27 / 0.12), 0 0 0 1px rgb(24 24 27 / 0.04);
   --shadow-edge: 0 0 #0000;
-  --shadow-inset: inset 0 1px 3px rgb(25 24 22 / 0.1);
-  --shadow-lit: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 8px 18px -10px var(--peri);
+  --shadow-inset: inset 0 1px 2px rgb(24 24 27 / 0.06);
+  --shadow-lit: 0 1px 2px rgb(24 24 27 / 0.12);
 
   --color-accent-50: var(--peri-tint);
   --color-accent-100: #ccebe7;
@@ -245,19 +251,19 @@ html[data-focus="bold"] :focus-visible {
   --color-accent-600: var(--peri);
   --color-accent-700: var(--peri-ink);
 
-  --color-stone-50: #f4f1ea;
-  --color-stone-100: #ebe7de;
-  --color-stone-200: #ddd8cd;
-  --color-stone-300: #c8c2b6;
-  --color-stone-400: #8f8b82;
+  --color-stone-50: #fafaf9;
+  --color-stone-100: #f4f4f5;
+  --color-stone-200: #e7e5e4;
+  --color-stone-300: #d6d3d1;
+  --color-stone-400: #8a8a91;
   /* Hint text: 4.5:1 even on the raised and voice-bar greys. */
-  --color-stone-500: #64615a;
-  --color-stone-600: #6a675f;
-  --color-stone-700: #3d3b36;
-  --color-stone-800: #26241f;
-  --color-stone-900: #191816;
-  --color-stone-950: #0d0d0c;
-  --color-neutral-900: #191816;
+  --color-stone-500: #5f5f66;
+  --color-stone-600: #5f5f66;
+  --color-stone-700: #3a3a40;
+  --color-stone-800: #27272a;
+  --color-stone-900: #18181b;
+  --color-stone-950: #0c0c0d;
+  --color-neutral-900: #18181b;
 
   --color-violet-50: #e6f5f3;
   --color-violet-100: #ccebe7;
@@ -293,14 +299,14 @@ html[data-focus="bold"] :focus-visible {
   --color-amber-900: #093f3b;
   --color-amber-950: #062b28;
 
-  --color-sky-50: #ebe7de;
-  --color-sky-100: #ddd8cd;
-  --color-sky-200: #c8c2b6;
-  --color-sky-300: #8f8b82;
-  --color-sky-600: #3d3b36;
-  --color-sky-700: #26241f;
-  --color-sky-800: #26241f;
-  --color-sky-900: #191816;
+  --color-sky-50: #f4f4f5;
+  --color-sky-100: #e7e5e4;
+  --color-sky-200: #d6d3d1;
+  --color-sky-300: #8a8a91;
+  --color-sky-600: #3a3a40;
+  --color-sky-700: #27272a;
+  --color-sky-800: #27272a;
+  --color-sky-900: #18181b;
 
   --color-pink-100: #e6f5f3;
   --color-pink-600: #0f6b64;
@@ -322,46 +328,47 @@ html[data-focus="bold"] :focus-visible {
   --comp-strong: #2bb8ac;
   --you-strong: #f28c38;
 
-  --ground: #121210;
-  --surface-color: #1b1a18;
-  --raised: #24231f;
-  --line: #33312c;
-  --line-strong: #45423b;
-  --ink: #f3f0e8;
-  --ink-muted: #a6a299;
+  --ground: #0c0c0d;
+  --surface-color: #161618;
+  --raised: #1f1f22;
+  --line: #2a2a2e;
+  --line-strong: #3a3a3f;
+  --ink: #f4f4f5;
+  --ink-muted: #a1a1aa;
   --peri: var(--comp-strong);
   --peri-ink: #5fcdc2;
   --peri-tint: #11211f;
   --signal-ok: #46c28a;
   --signal-miss: #f0a052;
   --on-peri: #0d1f1d;
-  --input-ground: #161614;
-  --photo-mat: #1e1d1a;
-  --voice-shade: #0e0e0c;
-  --voice-field: #080807;
+  --input-ground: #111113;
+  --photo-mat: #19191b;
+  --voice-shade: #09090a;
+  --voice-field: #050506;
   --danger: #ff8a80;
-  --grain-opacity: 0.05;
+  --grain-opacity: 0;
   --grain-blend: screen;
-  --shadow-float: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.35), 0 14px 30px -16px rgb(0 0 0 / 0.7);
-  --shadow-menu: 0 12px 30px rgb(0 0 0 / 0.4);
-  --shadow-edge: inset 0 1px 0 rgb(255 255 255 / 0.05);
-  --shadow-inset: inset 0 1px 3px rgb(0 0 0 / 0.45);
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-menu: 0 8px 24px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --shadow-edge: inset 0 1px 0 rgb(255 255 255 / 0.03);
+  --shadow-inset: inset 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-lit: 0 1px 2px rgb(0 0 0 / 0.4);
 
   --color-accent-100: #142a27;
 
   /* Greys, inside out: dark text becomes light, light fills become dark. */
-  --color-stone-50: #161614;
-  --color-stone-100: #24231f;
-  --color-stone-200: #33312c;
-  --color-stone-300: #45423b;
-  --color-stone-400: #6e6a62;
-  --color-stone-500: #96928a;
-  --color-stone-600: #a6a299;
-  --color-stone-700: #cbc7be;
-  --color-stone-800: #e4e0d7;
-  --color-stone-900: #f3f0e8;
-  --color-stone-950: #faf8f3;
-  --color-neutral-900: #f3f0e8;
+  --color-stone-50: #111113;
+  --color-stone-100: #1f1f22;
+  --color-stone-200: #2a2a2e;
+  --color-stone-300: #3a3a3f;
+  --color-stone-400: #6b6b73;
+  --color-stone-500: #93939b;
+  --color-stone-600: #a1a1aa;
+  --color-stone-700: #c8c8cf;
+  --color-stone-800: #e4e4e7;
+  --color-stone-900: #f4f4f5;
+  --color-stone-950: #fafafa;
+  --color-neutral-900: #f4f4f5;
 
   /* Teal: light tints become dark tints, dark text becomes light. */
   --color-violet-50: #11211f;
@@ -398,14 +405,14 @@ html[data-focus="bold"] :focus-visible {
   --color-amber-900: #d2f2ee;
   --color-amber-950: #eafaf8;
 
-  --color-sky-50: #24231f;
-  --color-sky-100: #33312c;
-  --color-sky-200: #45423b;
-  --color-sky-300: #6e6a62;
-  --color-sky-600: #cbc7be;
-  --color-sky-700: #e4e0d7;
-  --color-sky-800: #e4e0d7;
-  --color-sky-900: #f3f0e8;
+  --color-sky-50: #1f1f22;
+  --color-sky-100: #2a2a2e;
+  --color-sky-200: #3a3a3f;
+  --color-sky-300: #6b6b73;
+  --color-sky-600: #c8c8cf;
+  --color-sky-700: #e4e4e7;
+  --color-sky-800: #e4e4e7;
+  --color-sky-900: #f4f4f5;
 
   --color-pink-100: #11211f;
   --color-pink-600: #5fcdc2;
@@ -489,17 +496,18 @@ main {
   min-height: calc(100dvh - 4rem - var(--cc-dock-h));
 }
 
-/* Headings use the display face, set tight. */
+/* Headings: the reading face, semibold, set a touch tight. */
 h1,
 h2 {
   font-family: var(--font-display);
-  letter-spacing: -0.03em;
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 
-/* Display type on anything else that wants it. */
+/* Display type on anything else that wants it (the same face in the app; Bricolage on the landing page). */
 @utility font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
 }
 
 /*
@@ -2930,10 +2938,10 @@ html[data-touring="semi"] .cc-spot {
 }
 .cc-h {
   font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  font-size: calc(clamp(34px, 5vw, 60px) * var(--ts, 1));
-  line-height: 0.95;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-size: calc(clamp(24px, 2.6vw, 30px) * var(--ts, 1));
+  line-height: 1.15;
   margin: 6px 0 10px;
   color: var(--ink);
 }
@@ -6050,18 +6058,19 @@ html[data-motion="less"] .cc-board-task-bar::after {
 :root {
   --pl: rgb(255 255 255 / 0.85);
   --pl2: rgb(90 80 70 / 0.12);
-  --depth-1: #fbf8f2;
-  --depth-2: #e0d7c9;
-  --shade: rgb(60 45 25 / 0.16);
+  --depth-1: #fafaf9;
+  --depth-2: #fafaf9;
+  --shade: rgb(24 24 27 / 0.08);
   --hi: rgb(255 255 255 / 0.9);
   --fog: color-mix(in srgb, var(--surface-color) 62%, transparent);
-  --shadow-lift: inset 0 1px 0 var(--hi), 0 4px 8px var(--shade), 0 26px 50px -10px var(--shade), 0 20px 80px -6px var(--pl);
+  /* Studio look: a card is a hairline and the faintest shadow, never a glow. */
+  --shadow-lift: 0 1px 2px var(--shade);
 }
 :root.dark {
   --pl: rgb(255 255 255 / 0.05);
   --pl2: rgb(0 0 0 / 0.4);
-  --depth-1: #28251f;
-  --depth-2: #0c0b0a;
+  --depth-1: #0c0c0d;
+  --depth-2: #0c0c0d;
   --shade: rgb(0 0 0 / 0.5);
   --hi: rgb(255 255 255 / 0.07);
 }
@@ -6119,9 +6128,9 @@ html[data-motion="less"] .cc-depth > i {
   }
 }
 
-/* Page headings carry a little of the light. */
-main h1 {
-  text-shadow: 0 10px 30px var(--pl);
+/* Studio look: the drifting light is off; the ground is a flat, quiet color. */
+.cc-depth {
+  display: none;
 }
 
 /* Fogged glass: the top bar and the bottom bar on phones (words under them are only a soft blur). */
@@ -6159,45 +6168,16 @@ main h1 {
   box-shadow: var(--shadow-lift);
 }
 
-/* The main button: his glassy shine on top (kept off the middle, where the words sit, so they keep 4.5:1) and a soft glow under it. */
+/* The main button: flat accent, no shine or glow (Studio look). */
 .cc-b-go {
-  background:
-    linear-gradient(172deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0) 34%),
-    linear-gradient(180deg, color-mix(in srgb, var(--peri) 90%, #fff), var(--peri) 45%, color-mix(in srgb, var(--peri) 90%, #000));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 10px 26px -8px color-mix(in srgb, var(--peri) 60%, transparent);
+  background: var(--peri);
+  box-shadow: var(--shadow-lit);
 }
 
-/*
- * Cards tilt a touch as they pass through the screen (at most 2.5 degrees),
- * driven by the scroll itself, so it never lags or jumps. Browsers that can't
- * tie an animation to scrolling simply keep the cards flat. A card with an
- * open menu comes forward so the menu is never under the next card.
- */
-@keyframes cc-tilt {
-  from {
-    transform: perspective(900px) rotateX(-2.5deg);
-  }
-  to {
-    transform: perspective(900px) rotateX(2.5deg);
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    html:not([data-motion="less"]) main :is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass):not(:is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass) *):not(.cc-sink, .cc-appear, [data-flash]) {
-      animation: cc-tilt linear both;
-      animation-timeline: view();
-    }
-    html:not([data-motion="less"]) main :is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass):not(:is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass) *):is(.cc-rise, .cc-loaded):not(.cc-sink, .cc-appear, [data-flash]) {
-      animation:
-        cc-tilt linear both,
-        cc-rise-in 450ms var(--ease-arrive) backwards;
-      animation-timeline: view(), auto;
-    }
-    main :is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass):has([aria-expanded="true"], [role="menu"], .cc-menu-out) {
-      position: relative;
-      z-index: 6;
-    }
-  }
+/* A card with an open menu comes forward so the menu is never under the next card. (The scroll tilt was retired with the Studio look.) */
+main :is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass):has([aria-expanded="true"], [role="menu"], .cc-menu-out) {
+  position: relative;
+  z-index: 6;
 }
 
 /* More contrast: no see-through glass anywhere, and plain edges instead of soft light. */

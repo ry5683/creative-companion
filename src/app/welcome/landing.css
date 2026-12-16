@@ -7,6 +7,11 @@
  * (calc(Npx * var(--ts, 1)), the app's fs-N rule).
  */
 
+/* The app reads in Instrument Sans throughout (Studio look); the landing page keeps Bricolage Grotesque for its headings. */
+[data-landing] {
+  --font-display: var(--font-bricolage), var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+}
+
 /*
  * The app's top bar doesn't belong here: the page has its own header. Only
  * while the page shows: after you leave, the router keeps it hidden

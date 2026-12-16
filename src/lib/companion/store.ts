@@ -3,6 +3,7 @@ import type { CompanionState } from "./face";
 import { noteFeeling } from "./feelings";
 import { prefsTouched } from "@/lib/prefsSync";
 import { bubbleMs, reduceMotion } from "@/lib/access";
+import { isLandingPage } from "@/lib/publicPages";
 
 /**
  * The companion's mode, what he's doing, and what he says, shared by the
@@ -20,7 +21,18 @@ export type CompanionMode = "lively" | "calm" | "quiet";
 
 /** Lively: he flies around the app. Calm: he stays in the voice bar. Quiet: just the icon, eyes closed. */
 export const COMPANION_MODES: readonly CompanionMode[] = ["lively", "calm", "quiet"];
-export const DEFAULT_MODE: CompanionMode = "lively";
+export const DEFAULT_MODE: CompanionMode = "quiet";
+/** The public landing page is his tour: there he flies unless the visitor chose otherwise. */
+export const LANDING_MODE: CompanionMode = "lively";
+
+/** The mode for someone who hasn't chosen one: Quiet in the app, Lively on the landing page. */
+function defaultMode(): CompanionMode {
+  try {
+    return isLandingPage(window.location.pathname) ? LANDING_MODE : DEFAULT_MODE;
+  } catch {
+    return DEFAULT_MODE;
+  }
+}
 
 const MODE_KEY = "cc-companion";
 const MODE_EVENT = "cc-companion-mode";
@@ -29,13 +41,13 @@ const HOLD_EVENT = "cc-companion-hold";
 const SAY_EVENT = "cc-companion-say";
 const SHOWN_EVENT = "cc-companion-shown";
 
-/** The mode chosen in this browser (localStorage cc-companion), or Lively. */
+/** The mode chosen in this browser (localStorage cc-companion), or Quiet (the Studio look's default: no flying, eyes closed; Lively is opt-in in Settings). */
 export function readMode(): CompanionMode {
   try {
     const saved = window.localStorage.getItem(MODE_KEY) as CompanionMode | null;
-    return saved && COMPANION_MODES.includes(saved) ? saved : DEFAULT_MODE;
+    return saved && COMPANION_MODES.includes(saved) ? saved : defaultMode();
   } catch {
-    return DEFAULT_MODE;
+    return defaultMode();
   }
 }
 

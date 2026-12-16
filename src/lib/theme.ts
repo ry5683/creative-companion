@@ -27,7 +27,7 @@ export const THEME_SCRIPT = `(function(){try{var r=document.documentElement,t=lo
  * fallbacks match globals.css. color-scheme makes the browser's own
  * scrollbars and overscroll follow too.
  */
-export const FIRST_PAINT_CSS = `html{background-color:var(--ground,#f4f1ea);color-scheme:light}html.dark{background-color:var(--ground,#121210);color-scheme:dark}`;
+export const FIRST_PAINT_CSS = `html{background-color:var(--ground,#fafaf9);color-scheme:light}html.dark{background-color:var(--ground,#0c0c0d);color-scheme:dark}`;
 
 export function readThemeChoice(): ThemeChoice {
   try {

@@ -239,7 +239,7 @@ function write(pair: SpiritPick): void {
   }
   const root = document.documentElement;
   const ground = getComputedStyle(root).getPropertyValue("--ground").trim();
-  const vars = spiritVars(pair.you, pair.comp, /^#[0-9a-f]{6}$/i.test(ground) ? ground : root.classList.contains("dark") ? "#121210" : "#f4f1ea", root.classList.contains("dark"));
+  const vars = spiritVars(pair.you, pair.comp, /^#[0-9a-f]{6}$/i.test(ground) ? ground : root.classList.contains("dark") ? "#0c0c0d" : "#fafaf9", root.classList.contains("dark"));
   if (!el) {
     el = document.createElement("style");
     el.id = STYLE_ID;

@@ -15,7 +15,7 @@
 export type LaunchTheme = "light" | "dark";
 
 /** The app's ground (--ground in globals.css), light and dark. */
-export const LAUNCH_GROUND: Record<LaunchTheme, string> = { light: "#f4f1ea", dark: "#121210" };
+export const LAUNCH_GROUND: Record<LaunchTheme, string> = { light: "#fafaf9", dark: "#0c0c0d" };
 
 /** Screen sizes in CSS pixels (portrait) and their pixel ratio. */
 type Screen = { w: number; h: number; ratio: number; tablet?: boolean };

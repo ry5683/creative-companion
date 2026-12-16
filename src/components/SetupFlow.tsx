@@ -45,7 +45,7 @@ const STEPS = ["you", "him", "colors", "look", "easy", "voice"] as const;
 type Step = (typeof STEPS)[number];
 
 const TITLES: Record<Step, { title: string; sub: string }> = {
-  you: { title: "Hi! Let's set things up", sub: "A few quick choices so the app feels like yours. You can change any of them later in Settings." },
+  you: { title: "Set up your workspace", sub: "A few choices to get started. You can change any of them later in Settings." },
   him: { title: "Now me", sub: "Give me a name, pick how I move around, and how I sound. I help just as much either way." },
   colors: { title: "Our colors", sub: "Your tab and me. The app's buttons and highlights follow them." },
   look: { title: "How the app looks", sub: "Light, dark, or the look of the editor you work in." },
@@ -253,7 +253,7 @@ function Setup() {
       <section data-guide="setup-step" aria-label={TITLES[step].title} className="glass mt-5 rounded-[20px] px-[18px] py-3">
         {step === "you" && (
           <>
-            <Field label="What should I call you?">
+            <Field label="Your name">
               <input
                 className={field}
                 value={profile.name}

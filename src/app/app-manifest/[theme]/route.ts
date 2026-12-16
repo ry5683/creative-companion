@@ -25,8 +25,8 @@ export async function GET(_request: Request, { params }: Context) {
     // app's open window instead of opening a second one, so the link signs
     // the app itself in. Safari and iPhones ignore this.
     launch_handler: { client_mode: ["navigate-existing", "auto"] },
-    background_color: "#f4f1ea",
-    theme_color: "#f4f1ea",
+    background_color: "#fafaf9",
+    theme_color: "#fafaf9",
     icons: [
       { src: dockIconPath(theme, 192), sizes: "192x192", type: "image/png", purpose: "any" },
       { src: dockIconPath(theme, 512), sizes: "512x512", type: "image/png", purpose: "any" },

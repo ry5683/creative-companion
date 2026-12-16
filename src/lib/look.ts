@@ -288,7 +288,7 @@ export function onColor(color: string): string {
 /* ---------- painting ---------- */
 
 const LIGHT_GROUND = "#ffffff";
-const DARK_GROUND = "#121210";
+const DARK_GROUND = "#0c0c0d";
 
 /** Every property paint() may set, so it can clear what no longer applies. */
 const PAINTED = [

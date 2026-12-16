@@ -12,8 +12,8 @@ import { FIRST_PAINT_CSS } from "@/lib/theme";
  */
 describe("no white flash", () => {
   it("paints the ground before the stylesheet, light and dark", () => {
-    expect(FIRST_PAINT_CSS).toMatch(/html\{background-color:var\(--ground,#f4f1ea\)/);
-    expect(FIRST_PAINT_CSS).toMatch(/html\.dark\{background-color:var\(--ground,#121210\)/);
+    expect(FIRST_PAINT_CSS).toMatch(/html\{background-color:var\(--ground,#fafaf9\)/);
+    expect(FIRST_PAINT_CSS).toMatch(/html\.dark\{background-color:var\(--ground,#0c0c0d\)/);
     const layout = readFileSync(join(__dirname, "../src/app/layout.tsx"), "utf8");
     expect(layout).toMatch(/FIRST_PAINT_CSS/);
     expect(layout).toMatch(/startupImage: launchImages\(\)/);
