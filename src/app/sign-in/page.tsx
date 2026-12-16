@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { CompanionMark } from "@/components/icons";
@@ -7,6 +8,8 @@ import { PageMotion } from "@/components/PageMotion";
 import { featuresOn } from "@/lib/readinessServer";
 import { forNativeApp } from "@/lib/nativeAppServer";
 import type { Provider } from "@/lib/signInOptions";
+import { NEW_LOOK_COOKIE, newLookFor } from "@/lib/newHome";
+import { NewSignIn, NewSignInIntro } from "@/components/signin/NewSignIn";
 
 type Props = { searchParams: Promise<{ error?: string; reason?: string; email?: string }> };
 
@@ -19,6 +22,27 @@ type Props = { searchParams: Promise<{ error?: string; reason?: string; email?: 
  * Each extra way in shows only once it works end to end (lib/readiness.ts).
  */
 export default function SignIn({ searchParams }: Props) {
+  // Which look depends on this browser's cookie, known only per request.
+  return (
+    <Suspense fallback={null}>
+      <Chooser searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+/** A browser that opened /new-look gets the new sign-in (components/signin/NewSignIn.tsx); everyone else, as it was. */
+async function Chooser({ searchParams }: Props) {
+  if (newLookFor((await cookies()).get(NEW_LOOK_COOKIE)?.value)) {
+    return (
+      <NewSignIn>
+        <Form searchParams={searchParams} look="new" />
+      </NewSignIn>
+    );
+  }
+  return <OldSignIn searchParams={searchParams} />;
+}
+
+function OldSignIn({ searchParams }: Props) {
   return (
     <PageMotion>
       <main className="cc-main">
@@ -49,7 +73,7 @@ export default function SignIn({ searchParams }: Props) {
   );
 }
 
-async function Form({ searchParams }: Props) {
+async function Form({ searchParams, look = "old" }: Props & { look?: "old" | "new" }) {
   const { error, reason, email } = await searchParams;
   await connection();
   const on = await featuresOn();
@@ -66,6 +90,8 @@ async function Form({ searchParams }: Props) {
       join={{ ask: on.includes("askForAccess"), code: on.includes("inviteCodes") }}
       initialEmail={typeof email === "string" ? email.trim().slice(0, 254) : ""}
       noAccount={error === "no-account"}
+      look={look}
+      intro={look === "new" ? <NewSignInIntro /> : null}
     />
   );
 }

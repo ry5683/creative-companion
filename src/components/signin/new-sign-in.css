@@ -1,0 +1,191 @@
+/* The new sign-in (NewSignIn.tsx): the new look's tokens come from .nh (new-home.css). */
+.ns {
+  display: block;
+}
+.ns-main {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(32px, 6vw, 96px);
+  padding: clamp(28px, 6vh, 72px) clamp(20px, 6vw, 96px);
+  max-width: 1280px;
+  margin: 0 auto;
+}
+.ns-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ns-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: calc(15px * var(--t));
+}
+.ns-title {
+  margin-top: 10px;
+  font-family: var(--nh-serif);
+  font-weight: 400;
+  font-size: calc(clamp(34px, 4.6vw, 52px) * var(--t));
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+}
+.ns-sub {
+  color: var(--nh-mut);
+  font-size: calc(17px * var(--t));
+  max-width: 420px;
+}
+.ns-back {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--nh-mut);
+  font: inherit;
+}
+.ns-foot {
+  margin-top: 10px;
+  color: var(--nh-mut);
+  font-size: calc(13px * var(--t));
+}
+.ns-foot a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  display: inline-block;
+  padding: 12px 0;
+}
+.ns-fan {
+  position: relative;
+  height: min(70vh, 560px);
+}
+.ns-fan img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(42%, 260px);
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: 18px;
+  box-shadow: var(--nh-csh);
+  animation: ns-breathe 9s ease-in-out infinite alternate;
+}
+.ns-fan img[data-at="0"] { transform: translate(-115%, -46%) rotate(-7deg); }
+.ns-fan img[data-at="1"] { transform: translate(-50%, -54%); z-index: 1; width: min(52%, 320px); animation-delay: -3s; }
+.ns-fan img[data-at="2"] { transform: translate(15%, -46%) rotate(7deg); animation-delay: -6s; }
+@keyframes ns-breathe {
+  from { translate: 0 0; }
+  to { translate: 0 -8px; }
+}
+
+/* The shared form's parts, in the new look. */
+.ns label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+  font-size: calc(14px * var(--t));
+}
+.ns input[type="email"],
+.ns input[type="text"] {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--nh-bd2);
+  border-radius: 12px;
+  background: var(--nh-bg);
+  color: var(--nh-fg);
+  font: inherit;
+  font-size: max(16px, calc(16px * var(--t)));
+}
+.ns #sign-in-code {
+  letter-spacing: 0.3em;
+  font-variant-numeric: tabular-nums;
+}
+.ns input:focus {
+  outline: 2px solid var(--nh-focus);
+  outline-offset: 1px;
+}
+.ns .cc-b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  margin-top: 12px;
+  padding: 0 20px;
+  border: 1px solid var(--nh-bd2);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--nh-fg);
+  font: inherit;
+  font-weight: 600;
+}
+.ns form > .cc-b-go {
+  width: 100%;
+}
+.ns .cc-b-go {
+  border: 0;
+  background: var(--nh-pb);
+  color: var(--nh-pf);
+  box-shadow: var(--nh-ps);
+}
+.ns .cc-sgrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ns .cc-sgway {
+  border-color: var(--nh-bd2);
+  background: transparent;
+  color: var(--nh-fg);
+  font-family: inherit;
+}
+.ns .cc-sgor {
+  margin: 14px 0 4px;
+  color: var(--nh-mut);
+  text-align: center;
+  font-size: calc(13px * var(--t));
+}
+.ns .cc-sg-note,
+.ns .cc-sgsent {
+  margin-top: 12px;
+  color: var(--nh-mut);
+  font-size: calc(13px * var(--t));
+  line-height: 1.45;
+}
+.ns .cc-sglink {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--nh-mut);
+  font: inherit;
+  font-size: calc(14px * var(--t));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* A phone: the photos sit small above the words. */
+@media (max-width: 819px) {
+  .ns-main {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 8px;
+    padding-top: 20px;
+  }
+  .ns-fan {
+    order: -1;
+    height: 230px;
+  }
+  .ns-fan img { width: 34%; }
+  .ns-fan img[data-at="1"] { width: 42%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ns-fan img { animation: none; }
+}
+html[data-motion="less"] .ns-fan img {
+  animation: none;
+}

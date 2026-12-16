@@ -11,6 +11,10 @@ import { leadFor, notQuiteChoice, ORDER, OWN_WORDS, SAY, type HomeView, type Lea
 import { BACKGROUND_HEADER } from "@/lib/idle";
 import { alsoWaiting, DOZE_AFTER_MS, hisAnswer, hisState, reelSeconds, shootForHome, storyLine, waitingWords } from "@/lib/newHome";
 import { placesFor, placesWords, PLACES, type PlaceId } from "@/lib/places";
+import { afterVoice, firstMake, HOME_SETUP_KEY, setupLead, type SetupAction, type SetupStep } from "@/lib/firstSetup";
+import { usePlan } from "@/lib/planClient";
+import { PLANS } from "@/lib/plans";
+import { readSite } from "@/lib/site/store";
 import { DIRECT_POSTING } from "@/lib/social/directPosting";
 import type { Creator, DraftKind, OutputKind, PostFrame, Project, ProjectSummary } from "@/lib/types";
 import { SHOOTS_CHANGED } from "../NavTabs";
@@ -18,6 +22,8 @@ import type { Patch } from "../Workspace";
 import { Lead, type LeadButton } from "./Lead";
 import { BlogPiece, Editable, full, PostPiece, ReelPiece, thumb } from "./Pieces";
 import { PostYourself, type HandOffLead } from "./PostYourself";
+import { FirstShoot } from "./FirstShoot";
+import { WebsiteSheet, YourWordsSheet } from "./Setup";
 import { OrderSheet, PlacesSheet, PostSheet, ShapeSheet } from "./Sheets";
 
 /**
@@ -35,12 +41,13 @@ import { OrderSheet, PlacesSheet, PostSheet, ShapeSheet } from "./Sheets";
  */
 
 type Screen = HomeView | "handoff";
-type SheetOpen = { is: "places"; kind: OutputKind } | { is: "order" } | { is: "shape" } | { is: "post" } | null;
+type SheetOpen = { is: "places"; kind: OutputKind } | { is: "order" } | { is: "shape" } | { is: "post" } | { is: "words" } | { is: "site" } | null;
 
 const IDLE: LeadMode = { is: "idle" };
 const PIECE_TITLE: Record<OutputKind, string> = { carousel: "Your post", blog: "Your blog", reel: "Your Reel" };
 const PILL: Record<OutputKind, string> = { carousel: "Post", blog: "Your blog", reel: "Reel" };
 const SHAPE_WORDS: Record<PostFrame, string> = { portrait: "Tall, 4:5", square: "Square", landscape: "Wide" };
+const STAGE: Record<DraftKind | "seen", string> = { seen: "Looking at your photos", narrative: "Finding the story", carousel: "Writing the post", blog: "Writing the blog", reel: "Writing the Reel" };
 
 export function NewHome() {
   const asked = useSearchParams().get("shoot");
@@ -61,6 +68,13 @@ export function NewHome() {
   const [dozing, setDozing] = useState(false);
   const [poke, setPoke] = useState<{ line: string; key: number } | null>(null);
   const [handLead, setHandLead] = useState<HandOffLead | null>(null);
+  const [stage, setStage] = useState<DraftKind | "seen" | null>(null);
+  // Setup on Home (lib/firstSetup.ts): asked once, on the first shoot, until it's settled.
+  const [setupOn, setSetupOn] = useState(false);
+  const [step, setStep] = useState<SetupStep>({ is: "ask" });
+  const [sampling, setSampling] = useState(false);
+  const [told, setTold] = useState<{ words: string; how: "said" | "typed" } | null>(null);
+  const plan = usePlan();
   const pokes = useRef(0);
   const root = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLElement>(null);
@@ -86,6 +100,32 @@ export function NewHome() {
       .catch((e: Error) => live.current && (setShoots([]), setError(e.message)));
   }, []);
   useEffect(loadShoots, [loadShoots]);
+
+  // Setup asks only someone who hasn't taught him anything yet, and only until they settle it.
+  useEffect(() => {
+    let done = true;
+    try {
+      done = localStorage.getItem(HOME_SETUP_KEY) !== null;
+    } catch {
+      // Storage off: never ask round in circles.
+    }
+    if (done) return;
+    let on = true;
+    api<{ offer: boolean }>("/api/quickstart", { headers: { [BACKGROUND_HEADER]: "1" } })
+      .then((r) => on && setSetupOn(r.offer))
+      .catch(() => {});
+    return () => {
+      on = false;
+    };
+  }, []);
+  const endSetup = useCallback((how: "done" | "skipped") => {
+    setSetupOn(false);
+    try {
+      localStorage.setItem(HOME_SETUP_KEY, how);
+    } catch {
+      // Not kept: he may ask again next visit.
+    }
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -174,15 +214,18 @@ export function NewHome() {
 
   /** Writes pieces with the AI, the story first when there isn't one. */
   const write = useCallback(
-    async (kinds: OutputKind[]) => {
-      if (!id || !project) return;
+    async (kinds: OutputKind[], from?: Project, photosOnly = false) => {
+      const start = from ?? project;
+      if (!start) return;
+      const pid = start.id;
       setError("");
       try {
-        let p = project;
+        let p = start;
         const steps: DraftKind[] = p.narrative ? kinds : ["narrative", ...kinds];
         for (const kind of steps) {
           setBusy(kinds.length > 1 ? "all" : kind);
-          p = (await api<{ project: Project }>(`/api/projects/${id}/generate`, jsonRequest("POST", { kind }))).project;
+          setStage(kind);
+          p = (await api<{ project: Project }>(`/api/projects/${pid}/generate`, jsonRequest("POST", { kind, ...(photosOnly ? { photosOnly } : {}) }))).project;
           if (!live.current) return;
           setProject(p);
         }
@@ -191,10 +234,38 @@ export function NewHome() {
       } catch (e) {
         if (live.current) setError((e as Error).message);
       } finally {
-        if (live.current) setBusy(null);
+        if (live.current) {
+          setBusy(null);
+          setStage(null);
+        }
       }
     },
-    [id, project, loadShoots],
+    [project, loadShoots],
+  );
+
+  /** A shoot just made on Home: he reads the photos, then writes all of it, without a button. */
+  const readAndWrite = useCallback(
+    async (made: string) => {
+      setStage("seen");
+      setBusy("all");
+      try {
+        // One after the other: the shoot is saved whole, so two saves at once could undo each other.
+        const p = await api<{ project: Project }>(`/api/projects/${made}/seen`, { method: "POST" })
+          .catch(() => api<{ project: Project }>(`/api/projects/${made}`))
+          .then((r) => r.project);
+        if (!live.current) return;
+        setProject(p);
+        // Plainly, from the photos: setup then asks how you'd say it.
+        await write(postsToWrite(p), p, true);
+      } catch (e) {
+        if (live.current) {
+          setError((e as Error).message);
+          setBusy(null);
+          setStage(null);
+        }
+      }
+    },
+    [write],
   );
 
   /** Not quite: redo only this piece (lib/notQuite.ts). */
@@ -257,7 +328,7 @@ export function NewHome() {
   };
   const written = ORDER.filter((k) => pieces[k].written);
   const toApprove = written.filter((k) => !pieces[k].approved).length;
-  const him = hisState({ writing: writing || Object.values(modes).some((m) => m.is === "rewriting"), toSign: toApprove, justFinished: joy, dozing });
+  const him = hisState({ writing: writing || step.is === "rewriting" || Object.values(modes).some((m) => m.is === "rewriting"), toSign: toApprove, justFinished: joy, dozing });
   const nextPiece = ORDER.find((k) => pieces[k].written && !pieces[k].approved);
   /** A tap on him: he wakes, hops, and says where things stand. */
   const pokeHim = () => {
@@ -276,6 +347,92 @@ export function NewHome() {
   const loading = shoots === null || (!!id && project?.id !== id);
   const pieceKind = screen === "carousel" || screen === "blog" || screen === "reel" ? screen : null;
 
+  // A shoot he's reading and writing for the first time keeps the reading screen until all of it is written.
+  const reading = !!project && busy === "all" && stage !== null && ORDER.filter((k) => postsToWrite(project).includes(k)).some((k) => !project[k]);
+  const siteNext = !!plan && PLANS[plan.plan].features.has("siteMatch") && !readSite().site;
+  const asking = setupOn && !!project && !writing && screen === "story" && written.length > 0;
+
+  /** No photos to hand: the sample shoot, already written, so setup can start on it. */
+  async function trySample() {
+    setSampling(true);
+    setError("");
+    try {
+      const { project: p } = await api<{ project: Project }>("/api/projects/sample", jsonRequest("POST", { make: firstMake(plan?.plan ?? null) }));
+      if (!live.current) return;
+      setKeptShoot(p.id);
+      loadShoots();
+      window.dispatchEvent(new Event(SHOOTS_CHANGED));
+    } catch (e) {
+      if (live.current) setError((e as Error).message);
+    } finally {
+      if (live.current) setSampling(false);
+    }
+  }
+
+  /** Setup's buttons (lib/firstSetup.ts). */
+  function setupAct(a: SetupAction) {
+    switch (a) {
+      case "sayIt":
+        setSheet({ is: "words" });
+        return;
+      case "notNow":
+        // The plain version stays. The website is still worth asking; with nothing to ask, setup is over.
+        if (siteNext) setStep({ is: "site" });
+        else endSetup("skipped");
+        return;
+      case "likeMe":
+        setStep(afterVoice(siteNext));
+        if (!siteNext) setSaid("All set.");
+        return;
+      case "notQuite":
+        void putBackAll();
+        return;
+      case "retry":
+        if (told) void rewriteAll(told.words, told.how);
+        return;
+      case "addSite":
+        setSheet({ is: "site" });
+        return;
+      case "noSite":
+        setStep({ is: "done" });
+        return;
+      case "showPost":
+        endSetup("done");
+        go("carousel");
+        return;
+    }
+  }
+  async function rewriteAll(words: string, how: "said" | "typed") {
+    if (!id) return;
+    setSheet(null);
+    setTold({ words, how });
+    setStep({ is: "rewriting" });
+    setSaid("Rewriting all three in your words.");
+    try {
+      const { project: p } = await api<{ project: Project }>(`/api/projects/${id}/your-words`, jsonRequest("POST", { words, how }));
+      if (!live.current) return;
+      setProject(p);
+      setStep({ is: "result" });
+      setSaid("Rewritten in your words.");
+    } catch (e) {
+      if (!live.current) return;
+      api<{ project: Project }>(`/api/projects/${id}`).then(({ project: p }) => live.current && setProject(p), () => {});
+      setStep({ is: "failed", message: (e as Error).message || "That didn't work." });
+    }
+  }
+  async function putBackAll() {
+    if (!id) return;
+    try {
+      const { project: p } = await api<{ project: Project }>(`/api/projects/${id}/your-words`, jsonRequest("POST", { putBack: true }));
+      if (!live.current) return;
+      setProject(p);
+      setStep({ is: "putBack" });
+      setSaid("Put back as it was.");
+    } catch (e) {
+      if (live.current) setStep({ is: "failed", message: (e as Error).message });
+    }
+  }
+
   // ---- what he says, and his buttons ----
   let leadLine = "";
   let buttons: LeadButton[] = [];
@@ -286,10 +443,23 @@ export function NewHome() {
   if (loading) {
     leadLine = error || "Opening your shoot.";
   } else if (!id || !project) {
-    leadLine = "Nothing is waiting. Bring in a shoot?";
-    buttons = [{ key: "new", label: "Choose photos", primary: true, onClick: () => router.push("/new") }];
+    if (shoots?.length === 0) {
+      leadLine = sampling ? "Bringing in the sample shoot." : "Show me a shoot, and I'll find the story in it. No photos to hand? Try mine.";
+      if (!sampling) buttons = [{ key: "sample", label: "Try a sample shoot", onClick: () => void trySample() }];
+    } else {
+      leadLine = "Nothing is waiting. Bring in a shoot?";
+      buttons = [{ key: "new", label: "Choose photos", primary: true, onClick: () => router.push("/new") }];
+    }
+  } else if (reading) {
+    leadLine = stage === "seen" ? `Reading your ${project.photos.length} photos.` : stage === "narrative" ? "Here is the story I would tell…" : `${STAGE[stage ?? "narrative"]}. About a minute.`;
+    stay = true;
   } else if (written.length === 0) {
     leadLine = writing ? "Writing your story. About a minute." : project.photos.length ? "Want me to write the story?" : "Add photos and I'll find the story.";
+  } else if (asking) {
+    const lead = setupLead(step);
+    leadLine = lead.line;
+    stay = lead.stay;
+    buttons = lead.actions.map((a, i) => ({ key: `setup-${a.do}${i}`, label: a.label, primary: a.primary, onClick: () => setupAct(a.do) }));
   } else if (screen === "handoff" && handLead) {
     leadLine = handLead.line;
     buttons = handLead.buttons;
@@ -390,9 +560,22 @@ export function NewHome() {
       </div>
     );
   } else if (!id || !project) {
-    page = <Nothing shoots={shoots ?? []} error={error} />;
-  } else if (written.length === 0) {
-    page = <NotWritten project={project} writing={writing} error={error} onWrite={() => void write(postsToWrite(project))} />;
+    page =
+      shoots?.length === 0 ? (
+        <FirstShoot
+          onSample={() => void trySample()}
+          onMade={(made, sample) => {
+            setKeptShoot(made);
+            if (!sample) void readAndWrite(made);
+            loadShoots();
+            window.dispatchEvent(new Event(SHOOTS_CHANGED));
+          }}
+        />
+      ) : (
+        <Nothing shoots={shoots ?? []} error={error} />
+      );
+  } else if (written.length === 0 || reading) {
+    page = <NotWritten project={project} writing={writing} stage={stage ? STAGE[stage] : null} error={error} onWrite={() => void write(postsToWrite(project))} />;
   } else if (screen === "handoff") {
     page = <PostYourself project={project} onLead={setHandLead} onHome={() => go("story")} />;
   } else if (pieceKind) {
@@ -413,7 +596,7 @@ export function NewHome() {
       />
     );
   } else {
-    page = <StoryScreen project={project} pieces={pieces} glow={glow} shoots={shoots ?? []} error={error} change={change} onGo={go} />;
+    page = <StoryScreen project={project} pieces={pieces} glow={glow} asked={asking && (step.is === "ask" || step.is === "putBack" || step.is === "rewriting" || step.is === "result")} shoots={shoots ?? []} error={error} change={change} onGo={go} />;
   }
 
   const pickedPlaces = (kind: OutputKind) => placesFor(project?.places, kind);
@@ -492,6 +675,17 @@ export function NewHome() {
           }}
         />
       )}
+      {project && sheet?.is === "words" && <YourWordsSheet start={told?.words} onRewrite={(w, how) => void rewriteAll(w, how)} onClose={() => setSheet(null)} />}
+      {project && sheet?.is === "site" && (
+        <WebsiteSheet
+          onClose={() => setSheet(null)}
+          onSaved={(host) => {
+            setSheet(null);
+            setStep({ is: "siteSaved", host });
+            setSaid(`Your blog now shows on ${host}.`);
+          }}
+        />
+      )}
       {project && sheet?.is === "post" && (
         <PostSheet
           where={allWhere}
@@ -512,6 +706,7 @@ function StoryScreen({
   project,
   pieces,
   glow,
+  asked,
   shoots,
   error,
   change,
@@ -520,6 +715,8 @@ function StoryScreen({
   project: Project;
   pieces: Record<OutputKind, PieceState>;
   glow: OutputKind | null;
+  /** He's asking about the headline (setup): it's lit, so it's plain which words he means. */
+  asked: boolean;
   shoots: ProjectSummary[];
   error: string;
   change: (patch: Patch, apply: (p: Project) => void) => void;
@@ -549,7 +746,7 @@ function StoryScreen({
             {" · "}
             <Link href={`/projects/${project.id}`}>Photos and notes</Link>
           </p>
-          <h1 className="nh-line">
+          <h1 className="nh-line" data-asked={asked ? "" : undefined}>
             {allDone ? "All three are yours." : line ? <Editable label="The line of this story" value={line.text} locked={lineLocked} onSave={saveLine} /> : project.name}
           </h1>
           {error && <p className="nh-error" role="alert">{error}</p>}
@@ -814,26 +1011,29 @@ function Nothing({ shoots, error }: { shoots: ProjectSummary[]; error: string })
 }
 
 /** A shoot with nothing written yet: its photos, and him writing (or the button that starts him). */
-function NotWritten({ project, writing, error, onWrite }: { project: Project; writing: boolean; error: string; onWrite: () => void }) {
+function NotWritten({ project, writing, stage, error, onWrite }: { project: Project; writing: boolean; stage: string | null; error: string; onWrite: () => void }) {
   return (
     <div className="nh-inner nh-in" data-plain>
       <div className="nh-story">
-        <h1 className="nh-hello">{writing ? "Writing your story." : "Ready when you are."}</h1>
+        <h1 className="nh-hello">{writing ? "Reading your photos." : "Ready when you are."}</h1>
         <p className="nh-sub">
           {project.photos.length} {project.photos.length === 1 ? "photo" : "photos"}. He only looks. He never changes them.
         </p>
       </div>
       <section className="nh-working">
-        <div className="nh-sheetgrid">
-          {project.photos.slice(0, 8).map((p) => (
+        <div className="nh-sheetgrid" data-reading={writing ? "" : undefined}>
+          {project.photos.slice(0, 12).map((p, i) => (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={p.id} src={thumb(project.id, p.id)} alt="" decoding="async" />
+            <img key={p.id} src={thumb(project.id, p.id)} alt="" decoding="async" style={{ ["--i" as string]: i }} />
           ))}
         </div>
         <div>
           <h2>{project.name}</h2>
           {writing ? (
-            <p className="nh-voice" role="status">Here is the story I would tell…</p>
+            <>
+              <p className="nh-lab" role="status">{stage ?? "Writing"}</p>
+              {seenWords(project) && <p className="nh-voice">{seenWords(project)}</p>}
+            </>
           ) : project.photos.length === 0 ? (
             <Link href={`/projects/${project.id}`} className="nh-primary">Add photos</Link>
           ) : (
@@ -845,4 +1045,14 @@ function NotWritten({ project, writing, error, onWrite }: { project: Project; wr
       </section>
     </div>
   );
+}
+
+/** A few things he saw in the photos, in his words, once he has looked. */
+function seenWords(project: Project): string {
+  const counts = new Map<string, number>();
+  for (const p of project.photos) for (const thing of p.seen ?? []) counts.set(thing, (counts.get(thing) ?? 0) + 1);
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t]) => t);
+  if (!top.length) return "";
+  const list = top.length === 1 ? top[0] : `${top.slice(0, -1).join(", ")} and ${top.at(-1)}`;
+  return `I see ${list}.`;
 }

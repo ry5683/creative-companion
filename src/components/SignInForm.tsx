@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ClipboardEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ClipboardEvent, type FormEvent, type ReactNode } from "react";
 import { api, ApiError, jsonRequest } from "@/lib/client";
 import { BACKGROUND_HEADER } from "@/lib/idle";
 import { codeFromText, RESEND_WAIT_S } from "@/lib/signInCode";
@@ -31,7 +31,13 @@ export function SignInForm({
   join = { ask: false, code: false },
   initialEmail = "",
   noAccount = false,
+  look = "old",
+  intro = null,
 }: {
+  /** Shown above the ways in, until the email is sent. */
+  intro?: ReactNode;
+  /** "new": the new look's words (components/signin/NewSignIn.tsx). The steps are the same. */
+  look?: "old" | "new";
   linkError?: boolean;
   idle?: boolean;
   /** Why Sign in with Apple or Google didn't work, in plain words (app/sign-in/page.tsx). */
@@ -71,6 +77,27 @@ export function SignInForm({
     }
   }
 
+  const isNew = look === "new";
+  if (sent && isNew) {
+    return (
+      <>
+        <button type="button" className="ns-back" onClick={() => setSent(null)}>
+          ‹ Back
+        </button>
+        <h1 id="ns-title" className="ns-title">
+          Check your email.
+        </h1>
+        <p className="ns-sub" role="status">
+          We sent a link and a code to <b>{email.trim()}</b>. Open the link on this device, or type the code.
+        </p>
+        <CodeForm email={email.trim()} look={look} />
+        <ResendEmail email={email.trim()} onSent={setSent} />
+        <button type="button" className="cc-sglink" onClick={() => setSent(null)}>
+          Use a different email
+        </button>
+      </>
+    );
+  }
   if (sent) {
     return (
       <>
@@ -89,10 +116,13 @@ export function SignInForm({
 
   return (
     <>
+      {intro}
       <SignInChoices providers={providers} passkeys={passkeys} problem={problem} />
-      <p className="cc-sg-note">
-        You&apos;ll get a sign-in link by email; there&apos;s no password. Creative Companion is invite-only while it&apos;s in trial.
-      </p>
+      {!isNew && (
+        <p className="cc-sg-note">
+          You&apos;ll get a sign-in link by email; there&apos;s no password. Creative Companion is invite-only while it&apos;s in trial.
+        </p>
+      )}
       {idle && !error && (
         <p className="cc-sgsent cc-rise mb-4" role="status">
           You were signed out after 2 hours without activity, so no one else can open your work on this computer. Sign in again
@@ -119,9 +149,15 @@ export function SignInForm({
           </p>
         )}
         <button type="submit" className="cc-b cc-b-go" disabled={busy}>
-          {busy ? "Sending…" : "Email me a sign-in link"}
+          {busy ? "Sending…" : isNew ? "Continue with email" : "Email me a sign-in link"}
         </button>
       </form>
+      {isNew && (
+        <p className="cc-sg-note">
+          No password. We&apos;ll email you a link and a code. We never change your photos, and nothing gets posted until you approve it.
+          Creative Companion is invite-only while it&apos;s in trial.
+        </p>
+      )}
       <JoinOptions
         email={email}
         ask={join.ask}
@@ -149,7 +185,7 @@ export function SignInForm({
  *   Safari's, so the link signs Safari in, not the app. The code in the
  *   same email signs in right here instead (api/auth/verify-code).
  */
-function CodeForm({ email }: { email: string }) {
+function CodeForm({ email, look = "old" }: { email: string; look?: "old" | "new" }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -248,7 +284,7 @@ function CodeForm({ email }: { email: string }) {
 
   return (
     <form onSubmit={submit} noValidate className="mt-4">
-      <label htmlFor="sign-in-code">Code from the email</label>
+      <label htmlFor="sign-in-code">{look === "new" ? "Code" : "Code from the email"}</label>
       <input
         id="sign-in-code"
         type="text"
@@ -280,7 +316,7 @@ function CodeForm({ email }: { email: string }) {
           </button>
         )}
         <button type="submit" className="cc-b cc-b-go" disabled={busy}>
-          {busy ? "Signing in…" : "Sign in with the code"}
+          {busy ? "Signing in…" : look === "new" ? "Continue" : "Sign in with the code"}
         </button>
       </div>
     </form>
