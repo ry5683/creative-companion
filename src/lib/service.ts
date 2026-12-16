@@ -240,9 +240,12 @@ export async function loadImages(project: Project): Promise<AIImage[]> {
 /**
  * Refuses to write a draft when it can't be written yet (no notes, no story, no photos),
  * or when it would replace the photographer's own edits or approval without `force`.
+ * `photosOnly`: setup on Home writes the first shoot plainly from its photos alone, before
+ * asking how you'd say it (lib/firstSetup.ts); the writing rules still allow only what is
+ * plainly visible, so nothing is made up.
  */
-function checkPreconditions(project: Project, kind: DraftKind, force: boolean): void {
-  const hasContext = hasMaterial(project);
+function checkPreconditions(project: Project, kind: DraftKind, force: boolean, photosOnly = false): void {
+  const hasContext = hasMaterial(project) || (photosOnly && project.photos.length > 0);
   if (!hasContext) {
     throw badRequest("Add a line about the shoot first: who it was for, where, or a moment you loved.", "NO_CONTEXT");
   }
@@ -352,11 +355,11 @@ export async function withResults(style: string, project: Project, kind: DraftKi
 export async function generateDraft(
   projectId: string,
   kind: DraftKind,
-  options: { force?: boolean; provider?: AIProvider; voice?: VoiceProfile | null } = {},
+  options: { force?: boolean; photosOnly?: boolean; provider?: AIProvider; voice?: VoiceProfile | null } = {},
 ): Promise<Project> {
   const force = options.force === true;
   const project = await getProject(projectId);
-  checkPreconditions(project, kind, force);
+  checkPreconditions(project, kind, force, options.photosOnly);
 
   const provider = options.provider ?? (await getProvider());
   const narrative = project.narrative?.text ?? "";
@@ -378,7 +381,7 @@ export async function generateDraft(
   return updateProject(projectId, (current) => {
     // Re-check against the latest saved state: an edit may have landed while
     // the AI was writing.
-    checkPreconditions(current, kind, force);
+    checkPreconditions(current, kind, force, options.photosOnly);
     if (kind === "narrative") {
       const paragraphs = parseNarrative(project, raw);
       const joined = paragraphs.map((p) => p.text).join("\n\n");

@@ -383,6 +383,8 @@ export interface Project {
    * so "Put it back" can restore it, and the instruction that rewrite added.
    */
   notQuiteUndo?: NotQuiteUndo;
+  /** All three pieces as they were before "How would you say it?" on the first shoot (lib/yourWords.ts). */
+  yourWordsUndo?: YourWordsUndo;
   /** Where each piece goes, as picked on Home (lib/places.ts). Missing means the usual places. */
   places?: Partial<Record<OutputKind, string[]>>;
   /** Questions the companion asked about this shoot. */
@@ -557,6 +559,16 @@ export type NotQuiteUndo =
   | { kind: "carousel"; content: CarouselContent; instructionId?: string; at: string }
   | { kind: "blog"; content: BlogContent; instructionId?: string; at: string }
   | { kind: "reel"; content: ReelContent; instructionId?: string; at: string };
+
+export interface YourWordsUndo {
+  carousel?: CarouselContent;
+  blog?: BlogContent;
+  reel?: ReelContent;
+  /** The shoot note and the instructions the rewrite added, taken away again on put back. */
+  noteId: string;
+  instructionIds: string[];
+  at: string;
+}
 
 export interface LocalInstruction {
   id: string;

@@ -17,6 +17,7 @@ const KINDS: DraftKind[] = ["narrative", "carousel", "blog", "reel"];
 /**
  * Writes one draft (`kind`: narrative, carousel, blog or reel) with the AI.
  * `force: true` replaces a draft that was already edited or approved; without it, that is refused.
+ * `photosOnly: true` (setup on Home) writes from the photos alone when there are no notes yet.
  */
 export const POST = handle(async (request: Request, { params }: Context) => {
   const { id } = await params;
@@ -27,6 +28,6 @@ export const POST = handle(async (request: Request, { params }: Context) => {
   // The story behind the posts is written for every plan.
   if (kind !== "narrative") requireOutputs([kind], await currentPlanId());
   await checkVoiceOf(await getProject(id));
-  const project = await generateDraft(id, kind, { force: body.force === true });
+  const project = await generateDraft(id, kind, { force: body.force === true, photosOnly: body.photosOnly === true });
   return Response.json({ project });
 });

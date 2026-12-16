@@ -2884,3 +2884,109 @@ html.dark .nh {
     display: none;
   }
 }
+
+/* ---- setup on Home (FirstShoot.tsx, Setup.tsx, lib/firstSetup.ts) ---- */
+.nh-serif {
+  font-family: var(--nh-serif);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+.nh-drop {
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.nh-drop[data-over] {
+  border-color: var(--nh-fg);
+  border-style: solid;
+  background: var(--nh-soft);
+}
+.nh-picked {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 560px;
+}
+.nh-picked img {
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--nh-soft);
+  animation: nh-pop 0.35s ease both;
+}
+@keyframes nh-pop {
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1); }
+}
+/* He reads each photo in turn: a soft light passes over the grid. */
+.nh-sheetgrid[data-reading] img {
+  animation: nh-read 3.6s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 0.3s);
+}
+@keyframes nh-read {
+  0%, 30%, 100% { opacity: 0.55; outline: 2px solid transparent; }
+  10%, 18% { opacity: 1; outline: 2px solid var(--nh-his); outline-offset: 2px; }
+}
+/* The headline he's asking about is lit, so it's plain which words he means. */
+.nh-line[data-asked] {
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px var(--nh-his);
+  background: color-mix(in srgb, var(--nh-his) 14%, transparent);
+  padding: 2px 8px;
+  margin-left: -8px;
+}
+.nh-seg {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  border: 1px solid var(--nh-bd2);
+  margin-bottom: 14px;
+}
+.nh-seg button {
+  min-height: 44px;
+  min-width: 96px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--nh-mut);
+  font: inherit;
+  font-weight: 500;
+}
+.nh-seg button[aria-pressed="true"] {
+  background: var(--nh-fg);
+  color: var(--nh-bg);
+}
+.nh-seg button:focus-visible,
+.nh-field textarea:focus,
+.nh-field input:focus {
+  outline: 2px solid var(--nh-focus);
+  outline-offset: 2px;
+}
+.nh-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.nh-field > span {
+  font-size: calc(14px * var(--t));
+  font-weight: 600;
+  color: var(--nh-fg);
+}
+.nh-field textarea,
+.nh-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 12px 14px;
+  border: 1px solid var(--nh-bd2);
+  border-radius: 12px;
+  background: var(--nh-bg);
+  color: var(--nh-fg);
+  font: inherit;
+  font-size: max(16px, calc(15px * var(--t)));
+  resize: vertical;
+}
+.nh-speak {
+  color: var(--nh-fg);
+}
