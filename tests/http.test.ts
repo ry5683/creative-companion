@@ -12,6 +12,24 @@ function request(url: string, headers: Record<string, string> = {}, method = "PO
 describe("checking where a request came from", () => {
   afterEach(() => {
     delete process.env.CC_ALLOWED_HOSTS;
+    delete process.env.VERCEL_ENV;
+    delete process.env.VERCEL_URL;
+    delete process.env.VERCEL_BRANCH_URL;
+  });
+
+  it("lets the testing site answer at its own Vercel addresses, and only a preview", () => {
+    const branch = "cc-git-preview-testing-team.vercel.app";
+    const build = "cc-abc123-team.vercel.app";
+    process.env.VERCEL_BRANCH_URL = branch;
+    process.env.VERCEL_URL = build;
+    const at = (host: string) => request(`https://${host}/api/projects`, { host, origin: `https://${host}`, "sec-fetch-site": "same-origin" });
+    // Production: only the names it lists.
+    process.env.VERCEL_ENV = "production";
+    expect(checkRequestSource(at(branch))?.status).toBe(403);
+    process.env.VERCEL_ENV = "preview";
+    expect(checkRequestSource(at(branch))).toBeNull();
+    expect(checkRequestSource(at(build))).toBeNull();
+    expect(checkRequestSource(at("someone-else.vercel.app"))?.status).toBe(403);
   });
 
   it("accepts the app's own pages on localhost", () => {

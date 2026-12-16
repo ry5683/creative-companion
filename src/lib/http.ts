@@ -13,7 +13,18 @@ export function allowedHosts(): Set<string> {
     .split(",")
     .map((host) => host.trim().toLowerCase())
     .filter(Boolean);
-  return new Set([...LOOPBACK, ...extra]);
+  return new Set([...LOOPBACK, ...extra, ...previewHosts()]);
+}
+
+/**
+ * A Vercel preview (the testing site, docs/deployment.md) answers at its own
+ * addresses: the branch's fixed one and this build's own. Vercel sets both
+ * for the build, so they are this deployment's names and nobody else's.
+ * Production still answers only at the names in CC_ALLOWED_HOSTS.
+ */
+function previewHosts(): string[] {
+  if (process.env.VERCEL_ENV !== "preview") return [];
+  return [process.env.VERCEL_BRANCH_URL, process.env.VERCEL_URL].flatMap((host) => (host ? [host.trim().toLowerCase()] : []));
 }
 
 /** "localhost:3000" -> "localhost"; "[::1]:3000" -> "[::1]". */
