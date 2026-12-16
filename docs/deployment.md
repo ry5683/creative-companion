@@ -108,6 +108,11 @@ added to the shoot; only its original is skipped, and the app says so.
   Until it runs, the client's "Send" on kind words says it isn't
   switched on yet; approving still works.
 
+- `20261220000000_site_ai_limit.sql` (**to apply**): lowers the site-wide
+  daily AI ceiling from 400 to 150 requests while the founding
+  photographers test (about $30 on a worst-case day). Changes one row of
+  `ai_limits` and nothing else.
+
 To change a plan's AI allowance later, run this in the SQL editor:
 `update public.plan_limits set ai_calls_per_day = 60 where plan = 'creator';`
 The site-wide ceiling is `update public.ai_limits set calls_per_day_total = 2000;`.
