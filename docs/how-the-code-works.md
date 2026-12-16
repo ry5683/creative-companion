@@ -152,6 +152,18 @@ platforms approve the app (`DIRECT_POSTING`). The pieces themselves are in
 `Pieces.tsx`, the look in `new-home.css` scoped to `.nh`. Tests:
 `tests/new-home.test.ts`, `tests/home-lead.test.ts`.
 
+Setup happens on this Home, not on screens of its own (`src/lib/firstSetup.ts`).
+With no shoots yet, Home asks for photos (`FirstShoot.tsx`, four or more, or
+the sample shoot); he looks at them and writes the first shoot plainly from
+the photos alone (`photosOnly` on `/generate`). Then, for someone who hasn't
+taught him anything yet (`/api/quickstart` offer), his strip asks "How would
+you say it?": speak or type it in a pop-up (`Setup.tsx`), and all three pieces
+are rewritten in their words, with Not quite putting all three back
+(`src/lib/yourWords.ts`, `/api/projects/[id]/your-words`). Then "Where does
+your blog live?" (Creator, `connectWebsite`) and "Post first?". Settled once
+per browser (`cc-home-setup`). A /new-look browser also gets the new sign-in
+(`src/components/signin/`), the same `SignInForm` with the new look's words.
+
 ## Getting around the app
 
 Each place is reached from one spot. On a computer, Home and Approved sit in
