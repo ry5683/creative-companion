@@ -110,7 +110,9 @@ describe("page transitions", () => {
       .filter((p) => !/redirect\(/.test(readFileSync(p, "utf8")))
       .map((p) => p.slice(app.length))
       // The landing page is a page of its own for visitors, not a screen of the app.
-      .filter((p) => p !== "/welcome/page.tsx");
+      .filter((p) => p !== "/welcome/page.tsx")
+      // The new Home brings its own motion (new-home.css), as it does at "/" when on for everyone.
+      .filter((p) => p !== "/new-home/page.tsx");
     expect(missing).toEqual([]);
   });
 });
