@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import { MIN_PHOTOS, firstMake, photosAsk } from "@/lib/firstSetup";
 import { planChanged, usePlan } from "@/lib/planClient";
@@ -19,7 +19,22 @@ import type { WorkspaceActions } from "../Workspace";
  * The photos go in the same way as everywhere else (uploadPhotos in
  * sections.tsx: a working copy, a thumbnail, and the untouched original).
  */
-export function FirstShoot({ onMade, onSample }: { onMade: (projectId: string, sample: boolean) => void; onSample: () => void }) {
+export function FirstShoot({
+  onMade,
+  onSample,
+  first = true,
+  pick = 0,
+  children,
+}: {
+  onMade: (projectId: string, sample: boolean) => void;
+  onSample: () => void;
+  /** The very first shoot (setup): "Show me your photos." Otherwise a new shoot from Home. */
+  first?: boolean;
+  /** Bumped by his "Choose photos" button: opens the picker. */
+  pick?: number;
+  /** Under the drop box: earlier shoots, when there are any. */
+  children?: ReactNode;
+}) {
   const plan = usePlan();
   const [picked, setPicked] = useState<File[]>([]);
   const [over, setOver] = useState(false);
@@ -29,6 +44,9 @@ export function FirstShoot({ onMade, onSample }: { onMade: (projectId: string, s
   const picker = useRef<HTMLInputElement>(null);
   const urls = useThumbs(picked);
   const make = firstMake(plan?.plan ?? null);
+  useEffect(() => {
+    if (pick > 0) picker.current?.click();
+  }, [pick]);
 
   const add = (files: FileList | File[] | null) => {
     const photos = [...(files ?? [])].filter(isPhotoFile);
@@ -92,7 +110,7 @@ export function FirstShoot({ onMade, onSample }: { onMade: (projectId: string, s
   return (
     <div className="nh-inner nh-in" data-plain>
       <div className="nh-story">
-        <h1 className="nh-hello nh-serif">Show me your photos.</h1>
+        <h1 className="nh-hello nh-serif">{first ? "Show me your photos." : "Bring in a shoot."}</h1>
         <p className="nh-sub">Pick the photos you&apos;d show a client. Four is enough to start. I only look. I never change them.</p>
       </div>
       <section
@@ -146,11 +164,12 @@ export function FirstShoot({ onMade, onSample }: { onMade: (projectId: string, s
           </p>
         )}
       </section>
-      {!busy && (
+      {!busy && first && (
         <button type="button" className="nh-text" onClick={onSample}>
           No photos on this device? Try a sample shoot
         </button>
       )}
+      {!busy && children}
     </div>
   );
 }
