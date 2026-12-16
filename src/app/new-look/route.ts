@@ -13,6 +13,6 @@ export function GET(request: NextRequest) {
   home.search = "";
   const response = NextResponse.redirect(home);
   if (off) response.cookies.delete(NEW_LOOK_COOKIE);
-  else response.cookies.set(NEW_LOOK_COOKIE, "on", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax", httpOnly: true, secure: request.nextUrl.protocol === "https:" });
+  else response.cookies.set(NEW_LOOK_COOKIE, "on", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax", secure: request.nextUrl.protocol === "https:" });
   return response;
 }

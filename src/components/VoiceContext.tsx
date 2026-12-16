@@ -22,6 +22,7 @@ import { openBoard } from "@/lib/companion/jobs";
 import { TabsLeft } from "./NavTabs";
 import { isPublicPage } from "@/lib/publicPages";
 import { keyboardMayBeUp, watchScreenBottom } from "@/lib/screenBottom";
+import { OldChrome } from "./home/OldChrome";
 
 /**
  * One voice bar for the whole app, in the page frame, so it stays put as
@@ -131,7 +132,10 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       {children}
       {/* It reads the page address, which is only known in the browser. */}
       <Suspense fallback={null}>
-        <SharedVoiceBar store={store} />
+        {/* Not on the new Home, which has its own companion (components/home/OldChrome). */}
+        <OldChrome>
+          <SharedVoiceBar store={store} />
+        </OldChrome>
       </Suspense>
     </VoiceStore.Provider>
   );

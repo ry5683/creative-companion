@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alsoWaiting, bodyParts, bodyWith, captionCut, clock, hisState, newLookFor, shootForHome, shotAt, storyLine, waitingWords, withSeconds } from "@/lib/newHome";
+import { alsoWaiting, bodyParts, bodyWith, captionCut, clock, hisAnswer, hisState, newLookFor, shootForHome, shotAt, storyLine, waitingWords, withSeconds } from "@/lib/newHome";
 import type { Project, ProjectSummary, ReelShot } from "@/lib/types";
 
 const shoot = (id: string, stage: ProjectSummary["stage"], extra: Partial<ProjectSummary> = {}): ProjectSummary => ({
@@ -130,10 +130,21 @@ describe("the blog, a part at a time", () => {
 
 describe("his face", () => {
   it("sleeps when nothing waits, and is pleased once", () => {
-    expect(hisState({ writing: false, toSign: 0, justFinished: false }).state).toBe("asleep");
+    expect(hisState({ writing: false, toSign: 0, justFinished: false }).state).toBe("ready");
+    expect(hisState({ writing: false, toSign: 0, justFinished: false, dozing: true }).state).toBe("asleep");
+    // Dozing never hides work waiting on you.
+    expect(hisState({ writing: false, toSign: 1, justFinished: false, dozing: true }).state).toBe("quiet");
     expect(hisState({ writing: false, toSign: 2, justFinished: false })).toMatchObject({ state: "quiet", line: "2 still to sign." });
     expect(hisState({ writing: true, toSign: 0, justFinished: false }).state).toBe("working");
     expect(hisState({ writing: false, toSign: 0, justFinished: true }).state).toBe("pleased");
+  });
+
+  it("answers a tap with where things stand", () => {
+    expect(hisAnswer({ state: "ready", toSign: 0, empty: true, n: 0 })).toMatch(/Choose photos/);
+    expect(hisAnswer({ state: "quiet", toSign: 2, next: "blog", empty: false, n: 0 })).toBe("2 still to sign. The blog is next.");
+    expect(hisAnswer({ state: "asleep", toSign: 0, empty: true, n: 3 })).toMatch(/up/);
+    // Repeated taps turn the lines over.
+    expect(hisAnswer({ state: "ready", toSign: 0, empty: true, n: 1 })).not.toBe(hisAnswer({ state: "ready", toSign: 0, empty: true, n: 0 }));
   });
 });
 

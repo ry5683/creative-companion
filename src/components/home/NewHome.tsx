@@ -16,6 +16,8 @@ import {
   bodyWith,
   captionCut,
   clock,
+  DOZE_AFTER_MS,
+  hisAnswer,
   hisState,
   PIECE_NAMES,
   PIECES,
@@ -63,6 +65,12 @@ export function NewHome() {
   const [said, setSaid] = useState("");
   const [just, setJust] = useState<OutputKind | null>(null);
   const [joy, setJoy] = useState(false);
+  const [dozing, setDozing] = useState(false);
+  const [poke, setPoke] = useState<{ line: string; key: number } | null>(null);
+  const pokes = useRef(0);
+  const root = useRef<HTMLDivElement>(null);
+  useAwake(setDozing);
+  useLooking(root);
   const live = useRef(true);
   useEffect(() => {
     live.current = true;
@@ -202,7 +210,21 @@ export function NewHome() {
 
   const written = project ? PIECES.filter((k) => project[k]) : [];
   const toSign = project ? written.filter((k) => !project[k]!.approved).length : 0;
-  const him = hisState({ writing, toSign, justFinished: joy });
+  const him = hisState({ writing, toSign, justFinished: joy, dozing });
+  const nextPiece = project ? PIECES.find((k) => project[k] && !project[k]!.approved) : undefined;
+  /** A tap on him: he wakes, hops, and says where things stand (lib/newHome hisAnswer). */
+  const pokeHim = () => {
+    const n = pokes.current++;
+    const line = hisAnswer({ state: him.state, toSign, next: nextPiece ? PIECE_NAMES[nextPiece].tab.replace("Your blog", "blog").replace("Post", "post") : null, empty: !id, n });
+    setDozing(false);
+    setPoke({ line, key: n });
+    setSaid(line);
+  };
+  useEffect(() => {
+    if (!poke) return;
+    const timer = setTimeout(() => live.current && setPoke(null), 4200);
+    return () => clearTimeout(timer);
+  }, [poke]);
   const handle = (creator?.name ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "") || "yourstudio";
   const loading = shoots === null || (!!id && project?.id !== id);
 
@@ -299,7 +321,7 @@ export function NewHome() {
   }
 
   return (
-    <div className="nh" data-cc-plain>
+    <div className="nh" data-cc-plain ref={root}>
       <nav className="nh-rail" aria-label="Main">
         <div className="nh-brand">
           <span className="nh-mark" aria-hidden>
@@ -312,21 +334,27 @@ export function NewHome() {
         <Link href="/shoots" className="nh-railitem">Shoots</Link>
         <Link href="/new" className="nh-railitem nh-railnew">New shoot</Link>
         <div className="nh-railhim">
-          <Him state={him.state} title={him.title} count={toSign} />
+          <Him state={him.state} title={him.title} count={toSign} poked={poke?.key} onPoke={pokeHim} />
           <span className="nh-railsays">
             <b>{him.title}</b>
-            <small>{him.line}</small>
+            <small key={poke?.key ?? "line"} data-said={poke ? "" : undefined}>{poke?.line ?? him.line}</small>
           </span>
         </div>
         <Link href="/you" className="nh-railitem">You</Link>
       </nav>
       <main className="nh-main">{page}</main>
-      <nav className="nh-nav" aria-label="Main">
+      {/* On a phone his words take the button row for a moment, then fold back into his face. */}
+      <nav className="nh-nav" aria-label="Main" data-saying={poke ? "" : undefined}>
         <Link href="/" aria-current="page">Home</Link>
         <Link href="/shoots">Shoots</Link>
         <Link href="/new">New shoot</Link>
         <Link href="/you">You</Link>
-        <Him state={him.state} title={`${him.title}. ${him.line}`} count={toSign} />
+        {poke && (
+          <span key={poke.key} className="nh-navsay" aria-hidden>
+            {poke.line}
+          </span>
+        )}
+        <Him state={him.state} title={`${him.title}. ${him.line}`} count={toSign} poked={poke?.key} onPoke={pokeHim} />
       </nav>
       <p className="nh-sr" role="status">{said}</p>
     </div>
@@ -343,10 +371,14 @@ function tabKeys(e: KeyboardEvent, tab: OutputKind, setTab: (k: OutputKind) => v
   document.getElementById(`nh-tab-${next}`)?.focus();
 }
 
-/** The companion: asleep when nothing waits, awake and quiet with a count while pieces are unsigned, pleased once. */
-function Him({ state, title, count }: { state: HisState; title: string; count: number }) {
+/**
+ * The companion: ready when nothing waits (dozing only after a while alone),
+ * awake and quiet with a count while pieces are unsigned, pleased once.
+ * A tap wakes him and he says where things stand.
+ */
+function Him({ state, title, count, poked, onPoke }: { state: HisState; title: string; count: number; poked?: number; onPoke: () => void }) {
   return (
-    <span className="nh-him" data-state={state} role="img" aria-label={`Your companion: ${title}`}>
+    <button type="button" className="nh-him" data-state={state} data-poked={poked === undefined ? undefined : poked % 2 ? "b" : "a"} aria-label={`Your companion: ${title}. Tap to hear from him.`} onClick={onPoke}>
       <span className="nh-him-body">
         <span className="nh-him-light" />
         <span className="nh-him-eyes">
@@ -359,8 +391,61 @@ function Him({ state, title, count }: { state: HisState; title: string; count: n
         </span>
       </span>
       {count > 0 && state !== "pleased" && <span className="nh-him-badge" aria-hidden>{count}</span>}
-    </span>
+    </button>
   );
+}
+
+/** He dozes after a while with nobody there; any touch, key or scroll wakes him. */
+function useAwake(setDozing: (dozing: boolean) => void) {
+  useEffect(() => {
+    let timer = 0;
+    const wake = () => {
+      setDozing(false);
+      clearTimeout(timer);
+      timer = window.setTimeout(() => setDozing(true), DOZE_AFTER_MS);
+    };
+    const events = ["pointerdown", "keydown", "wheel", "touchstart", "scroll"] as const;
+    events.forEach((e) => addEventListener(e, wake, { passive: true, capture: true }));
+    wake();
+    return () => {
+      clearTimeout(timer);
+      events.forEach((e) => removeEventListener(e, wake, { capture: true }));
+    };
+  }, [setDozing]);
+}
+
+/** His eyes follow the pointer, and glance to wherever you tap (not with Reduce motion). */
+function useLooking(root: { current: HTMLElement | null }) {
+  useEffect(() => {
+    if (reduceMotion()) return;
+    let frame = 0;
+    let at: { x: number; y: number } | null = null;
+    const look = () => {
+      frame = 0;
+      if (!at || !root.current) return;
+      for (const him of root.current.querySelectorAll<HTMLElement>(".nh-him")) {
+        const box = him.getBoundingClientRect();
+        if (!box.width) continue;
+        const dx = at.x - (box.left + box.width / 2);
+        const dy = at.y - (box.top + box.height / 2);
+        const far = Math.max(1, Math.hypot(dx, dy));
+        const pull = Math.min(1, far / 160);
+        him.style.setProperty("--nh-lx", ((dx / far) * pull).toFixed(2));
+        him.style.setProperty("--nh-ly", ((dy / far) * pull).toFixed(2));
+      }
+    };
+    const move = (e: PointerEvent) => {
+      at = { x: e.clientX, y: e.clientY };
+      if (!frame) frame = requestAnimationFrame(look);
+    };
+    addEventListener("pointermove", move, { passive: true });
+    addEventListener("pointerdown", move, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerdown", move);
+    };
+  }, [root]);
 }
 
 /**

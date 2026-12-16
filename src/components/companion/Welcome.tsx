@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { eyeColorFor } from "@/lib/companion/face";
 import { REST_X, THICK } from "@/lib/companion/glass";
+import { newLookHere } from "@/lib/newHome";
 import {
   BELL_MS,
   CROWD_COLORS,
@@ -65,7 +66,8 @@ function markSeen() {
 export function Welcome() {
   const [show, setShow] = useState(false);
   useEffect(() => {
-    if (seenThisVisit()) return;
+    // Not with the new Home, which greets you itself (lib/newHome newLookHere).
+    if (seenThisVisit() || newLookHere()) return;
     markSeen();
     // Shown from the browser only, after the first paint, so the server render never includes it.
     const frame = requestAnimationFrame(() => setShow(true));

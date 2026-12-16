@@ -27,6 +27,24 @@ export function newLookFor(cookieValue: string | undefined): boolean {
   return !newHomeOn() && cookieValue === "on";
 }
 
+/**
+ * In the browser: whether this browser sees the new Home (on for everyone,
+ * or it opened /new-look). The old welcome and the old tour don't start by
+ * themselves there: they were made for the old Home and would land on top of
+ * New shoot the moment you tap "Choose photos". Help still opens the tour.
+ */
+export function newLookHere(): boolean {
+  if (newHomeOn()) return true;
+  if (typeof document === "undefined") return false;
+  if (document.cookie.split(/;\s*/).some((c) => c === `${NEW_LOOK_COOKIE}=on`)) return true;
+  // Set by the new Home when it shows (components/home/OldChrome): covers a cookie made before it was readable.
+  try {
+    return sessionStorage.getItem(NEW_LOOK_COOKIE) === "on";
+  } catch {
+    return false;
+  }
+}
+
 /** The three pieces, in the order they are read and signed. */
 export const PIECES = ["carousel", "blog", "reel"] as const satisfies readonly OutputKind[];
 
@@ -147,12 +165,45 @@ export function bodyWith(body: string, index: number, text: string): string {
     .join("\n\n");
 }
 
-/** How the companion is, from what is waiting: the whole meaning of his face. */
-export type HisState = "asleep" | "working" | "quiet" | "pleased";
+/**
+ * How the companion is, from what is waiting: the whole meaning of his face.
+ * With nothing waiting he is awake and ready, looking at where a shoot comes
+ * in; he only dozes off after a while with nobody there (`dozing`), and any
+ * touch, key or tap on him wakes him again.
+ */
+export type HisState = "asleep" | "ready" | "working" | "quiet" | "pleased";
 
-export function hisState(input: { writing: boolean; toSign: number; justFinished: boolean }): { state: HisState; title: string; line: string } {
+export function hisState(input: { writing: boolean; toSign: number; justFinished: boolean; dozing?: boolean }): { state: HisState; title: string; line: string } {
   if (input.justFinished) return { state: "pleased", title: "Pleased", line: "All three are yours." };
   if (input.writing) return { state: "working", title: "Working", line: "Writing from your photos." };
   if (input.toSign > 0) return { state: "quiet", title: "With you, quiet", line: `${input.toSign} still to sign.` };
-  return { state: "asleep", title: "Asleep", line: "Nothing is waiting on you." };
+  if (input.dozing) return { state: "asleep", title: "Dozing", line: "Tap me when you want me." };
+  return { state: "ready", title: "Ready", line: "Nothing is waiting on you." };
+}
+
+/** How long he waits with nothing to do and nobody there before he dozes off. */
+export const DOZE_AFTER_MS = 45_000;
+
+/**
+ * What he says when you tap him: where things stand and the one thing to do
+ * next, never a menu. `n` turns the lines over on repeated taps.
+ */
+export function hisAnswer(input: { state: HisState; toSign: number; next?: string | null; empty: boolean; n: number }): string {
+  const pick = (lines: string[]) => lines[input.n % lines.length];
+  switch (input.state) {
+    case "working":
+      return pick(["Still writing. It takes about a minute.", "Reading your photos for the story.", "Nearly there. I'll stay quiet till it's ready."]);
+    case "pleased":
+      return pick(["All three are yours. Nice work.", "Signed and ready to go out."]);
+    case "quiet":
+      return input.next
+        ? pick([`${input.toSign} still to sign. The ${input.next} is next.`, `Read the ${input.next}, change what isn't you, then Approve.`, "Tap any words to change them."])
+        : pick([`${input.toSign} still to sign.`, "Tap any words to change them."]);
+    case "asleep":
+      return "I'm up. What are we making?";
+    default:
+      return input.empty
+        ? pick(["Choose photos and I'll find the story in them.", "Four photos is enough to start.", "I only look at your photos. I never change them."])
+        : pick(["Everything here is signed.", "Bring in your next shoot when you're ready."]);
+  }
 }
