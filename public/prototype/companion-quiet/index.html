@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quieter Companion on the phone</title>
+<meta name="claude:search" content="Four phone mock-ups of the same photo post screen, side by side, each showing a different place for a small character's guiding words: a strip above the buttons, just his face in the button row, a line that appears then folds into his face, and a note under the post. Dark app design with a teal accent.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#F4F4F2;--mut:#A6A6A2;--line:#262626;--teal:#5FD3C4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0C0C0C;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header{max-width:1320px;margin:0 auto;padding:28px 20px 8px}
+h1{font:500 clamp(28px,4vw,40px)/1.1 'Source Serif 4',Georgia,serif;margin:0 0 10px}
+header p{margin:0;color:var(--mut);max-width:68ch}
+.grid{max-width:1320px;margin:0 auto;padding:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:28px 20px}
+.opt h2{font-size:17px;font-weight:600;margin:14px 0 4px}
+.opt h2 b{color:var(--teal);font-weight:600;margin-right:6px}
+.opt p{margin:0;color:var(--mut);font-size:15px}
+.opt .tag{display:inline-block;margin-top:8px;font-size:13px;color:#000;background:var(--teal);border-radius:6px;padding:2px 8px;font-weight:600}
+.ph{width:100%;max-width:300px;height:600px;margin:0 auto;border:7px solid #1b1b1b;border-radius:38px;background:#000;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.scr{flex:1;overflow:auto;scrollbar-width:none}
+.bar{display:flex;align-items:center;gap:2px;padding:10px 8px 8px;font-size:12.5px;color:var(--mut);white-space:nowrap}
+.bar span{padding:6px 7px;border-radius:999px;display:flex;align-items:center;gap:5px}
+.bar span.on{background:#161616;border:1px solid #2e2e2e;color:var(--ink);font-weight:500}
+.bar i{width:7px;height:7px;border-radius:3px;border:1.5px solid #555}.bar .on i{border-color:var(--teal)}
+.ig{margin:0 10px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0d0d0d}
+.ig .h{display:flex;align-items:center;gap:8px;padding:8px 10px;font-size:13px;font-weight:600}
+.ig .h i{width:20px;height:20px;border-radius:5px;background:#F28C38}.ig .h small{margin-left:auto;color:var(--mut);font-weight:400;font-size:11.5px}
+.ig img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover}
+.glow{box-shadow:0 0 0 2px var(--teal),0 0 24px rgba(95,211,196,.35);border-color:transparent}
+.cap{padding:10px 12px 14px;font-size:13px;color:#ddd}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 10px 16px}
+.tiles div{border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12.5px;color:var(--mut)}
+.tiles b{display:block;color:var(--ink);font-weight:500}
+.foot{border-top:1px solid var(--line);background:rgba(10,10,10,.95);padding:8px 10px;display:flex;flex-direction:column;gap:8px;position:relative}
+.row{display:flex;gap:8px;align-items:center}
+.btn{flex:1;height:44px;border-radius:12px;font:600 14.5px Inter,sans-serif;border:1px solid #3a3a3a;background:none;color:var(--ink);display:flex;align-items:center;justify-content:center}
+.btn.s{background:#F4F4F2;color:#000;border:0}
+.say{font:15px/1.3 'Source Serif 4',Georgia,serif;color:var(--teal)}
+.more{color:var(--ink);font:500 13px Inter,sans-serif;text-decoration:underline;text-decoration-color:#666;text-underline-offset:3px;margin-left:4px}
+.grab{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);width:56px;height:18px;border-radius:9px;background:#0a0a0a;border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
+.grab i{width:28px;height:4px;border-radius:2px;background:#555}
+.tabs{display:flex;justify-content:space-around;border-top:1px solid var(--line);font-size:12.5px;color:var(--mut);padding:10px 4px 16px}
+.tabs b{color:var(--ink);font-weight:600}
+.pil{width:28px;height:28px;flex:none;border-radius:9px;background:linear-gradient(150deg,rgba(120,226,214,.96),rgba(34,150,140,.95) 55%,rgba(12,84,78,.97));box-shadow:inset 0 3px 6px rgba(255,255,255,.26),inset 0 -3px 8px rgba(0,0,0,.22),0 4px 10px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;gap:5px;position:relative;border:0;padding:0;cursor:pointer}
+.pil::before,.pil::after{content:"";width:3px;height:6px;border-radius:2px;background:#062b27;animation:bl 5s infinite}
+.pil.big{width:44px;height:44px;border-radius:12px;gap:7px}.pil.big::before,.pil.big::after{width:4px;height:8px}
+.dot{position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:var(--teal);border:2px solid #0a0a0a}
+.bub{position:absolute;left:10px;right:10px;bottom:62px;background:#141414;border:1px solid #2e2e2e;border-radius:14px;padding:10px 12px;box-shadow:0 12px 30px rgba(0,0,0,.6);transform-origin:12px 100%;transition:opacity .35s,transform .35s}
+.bub::after{content:"";position:absolute;left:18px;bottom:-7px;width:12px;height:12px;background:#141414;border-right:1px solid #2e2e2e;border-bottom:1px solid #2e2e2e;transform:rotate(45deg)}
+.bub.off{opacity:0;transform:scale(.2) translateY(30px);pointer-events:none}
+.note{display:flex;gap:10px;align-items:flex-start;margin:12px 12px 4px}
+.note .say{color:#CFCFCB}
+.replay{display:block;margin:10px auto 0;background:none;border:1px solid #3a3a3a;color:var(--ink);border-radius:10px;min-height:44px;padding:0 16px;font:500 14px Inter,sans-serif;cursor:pointer}
+button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.sm{max-width:1320px;margin:0 auto;padding:4px 20px 40px;color:var(--mut);font-size:14px}
+@keyframes bl{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<header><h1>Where should his words go?</h1>
+<p>The same post screen four ways. A is what you have now. B, C and D drop the strip between the photo and the buttons. In all of them the photo still lights up, and swiping up still opens his notes.</p></header>
+<main class="grid" id="g"></main>
+<p class="sm">Sample screens. Tap his face in B and C to see what it does.</p>
+<script>
+{
+const post=(glow,extra='')=>`<div class="scr"><div class="bar"><span>‹ The story</span><span class="on"><i></i>Post</span><span><i></i>Your blog</span><span><i></i>Reel</span></div>
+<div class="ig ${glow?'glow':''}"><div class="h"><i></i>yourstudio<small>12 photos · swipe</small></div><img src="img/p.jpg" alt="First photo of the post"><div class="cap">She never let go of his arm. City Hall, one Saturday.</div></div>${extra}
+<div class="tiles"><div><b>Photo order</b>12 photos</div><div><b>Layout</b>Single, tall</div><div><b>Where it goes</b>Instagram, Facebook</div><div><b>The story</b>The arm</div></div></div>`;
+const tabs=`<div class="tabs"><b>Home</b><span>Shoots</span><span>Your voice</span></div>`;
+const btns=(lead='')=>`<div class="row">${lead}<button class="btn">Not quite</button><button class="btn s">Approve</button></div>`;
+const bub=(id,off)=>`<div class="bub ${off?'off':''}" id="${id}"><span class="say">Here's your post. Happy with it?</span><span class="more">More</span></div>`;
+const O=[
+{k:'A',t:'Now: a strip above the buttons',d:'Face, line, More and the swipe handle sit on top of the post. About 100px of chrome before the menu.',
+ h:post(true)+`<div class="foot" style="padding-top:12px"><span class="grab"><i></i></span><div class="row"><span class="pil"></span><span class="say">Here's your post. Happy with it? <span class="more">More</span></span></div>${btns()}</div>`+tabs},
+{k:'B',t:'Just his face',d:'He sits in the button row. No words on screen; a dot means he has something to say. Tap him for his line, swipe up for his notes. Calmest, but a first-time user may not know to tap.',
+ h:post(true)+`<div class="foot">${bub('bB',1)}${btns('<button class="pil big" data-b="bB" aria-label="Companion: tap for his note"><span class="dot"></span></button>')}</div>`+tabs},
+{k:'C',t:'He says it, then steps back',d:'Same calm row as B, but when a piece opens his line pops up for a few seconds, then folds into his face. You still get the guidance, and the screen goes quiet on its own.',tag:'My pick',
+ h:post(true)+`<div class="foot">${bub('bC',0)}${btns('<button class="pil big" data-b="bC" aria-label="Companion: tap to hear him again"></button>')}</div>`+tabs,replay:1},
+{k:'D',t:'A note under the post',d:'No strip at all. His line reads like a quiet note under the caption and scrolls with the post. Feels most like part of the page, but it can scroll out of view (this phone is scrolled down a little to show it).',
+ h:post(true,`<div class="note"><span class="pil"></span><span class="say">Here's your post. Happy with it? <span class="more">More</span></span></div>`)+`<div class="foot">${btns()}</div>`+tabs}
+];
+document.getElementById('g').innerHTML=O.map(o=>`<section class="opt"><div class="ph">${o.h}</div><h2><b>${o.k}</b>${o.t}</h2><p>${o.d}</p>${o.tag?`<span class="tag">${o.tag}</span>`:''}${o.replay?'<button class="replay" id="rp">Play it again</button>':''}</section>`).join('');
+const show=(id,ms)=>{const b=document.getElementById(id);b.classList.remove('off');clearTimeout(b._t);if(ms)b._t=setTimeout(()=>b.classList.add('off'),ms)};
+document.querySelectorAll('[data-b]').forEach(p=>p.addEventListener('click',()=>{const b=document.getElementById(p.dataset.b);if(b.classList.contains('off'))show(p.dataset.b,4000);else b.classList.add('off')}));
+document.getElementById('rp').addEventListener('click',()=>{document.getElementById('bC').classList.add('off');setTimeout(()=>show('bC',3500),400)});
+show('bC',3500);
+const d=document.querySelectorAll('.ph')[3].querySelector('.scr');d.scrollTop=150;
+}
+</script>
+<style>.cc-proto-pill{position:fixed;right:16px;bottom:16px;z-index:2147483000;display:inline-flex;align-items:center;min-height:32px;padding:0 14px;border-radius:999px;background:rgba(20,20,20,0.82);color:#F4F4F2;font:500 13px/1 Inter,system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,0.2);opacity:0.9;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}.cc-proto-pill:focus-visible{outline:2px solid #8FD9D0;outline-offset:2px}@media (max-width:719px){.cc-proto-pill{right:auto;left:0;bottom:auto;top:50%;transform:translateY(-50%);min-height:44px;padding:0 6px;border-radius:0 10px 10px 0;border-left:0;font-size:0;opacity:0.7}.cc-proto-pill::before{content:"";width:12px;height:12px;background:conic-gradient(from 0deg,#F4F4F2 0 0);-webkit-mask:radial-gradient(circle,#000 1.6px,transparent 1.8px) 0 0/6px 6px;mask:radial-gradient(circle,#000 1.6px,transparent 1.8px) 0 0/6px 6px}}</style>
+<a href="/prototype/Start.dc.html" class="cc-proto-pill" aria-label="Click-through only. Back to all screens">All screens</a>
+</body></html>

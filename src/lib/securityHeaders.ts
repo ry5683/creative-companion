@@ -23,11 +23,16 @@ export function supabaseOrigin(url = process.env.NEXT_PUBLIC_SUPABASE_URL): stri
 }
 
 /** framable: the page may be shown in a frame on this site (the tour, public/tour, sits over the app in one). */
-export function contentSecurityPolicy(supabase: string | null, framable = false): string {
+/**
+ * evalScripts: the page may compile code at run time. Only the click-through
+ * prototype (public/prototype) needs it: its design runtime builds each
+ * screen's logic from the page's own text. It sends nothing anywhere.
+ */
+export function contentSecurityPolicy(supabase: string | null, framable = false, evalScripts = false): string {
   const extra = supabase ? ` ${supabase}` : "";
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
+    evalScripts ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'" : "script-src 'self' 'unsafe-inline'",
     // Google Fonts: the blog preview shows a post in the fonts the photographer's own site uses.
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     `img-src 'self' data: blob:${extra}`,
@@ -44,9 +49,9 @@ export function contentSecurityPolicy(supabase: string | null, framable = false)
 }
 
 /** hosted: also tell browsers to use HTTPS only. Locally the app is plain http://localhost. framable: see contentSecurityPolicy. */
-export function securityHeaders(hosted: boolean, supabase = supabaseOrigin(), framable = false): Header[] {
+export function securityHeaders(hosted: boolean, supabase = supabaseOrigin(), framable = false, evalScripts = false): Header[] {
   const headers = [
-    { key: "Content-Security-Policy", value: contentSecurityPolicy(supabase, framable) },
+    { key: "Content-Security-Policy", value: contentSecurityPolicy(supabase, framable, evalScripts) },
     { key: "X-Frame-Options", value: framable ? "SAMEORIGIN" : "DENY" },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

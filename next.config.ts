@@ -22,6 +22,8 @@ const nextConfig: NextConfig = {
       { source: "/studio", destination: "/learning#samples", permanent: false },
       { source: "/approved", destination: "/shoots#approved", permanent: false },
       { source: "/calendar", destination: "/shoots#planned", permanent: false },
+      // The click-through of the new design (public/prototype): its start page.
+      { source: "/prototype", destination: "/prototype/Start.dc.html", permanent: false },
     ];
   },
   async headers() {
@@ -30,6 +32,8 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders(process.env.CC_STORAGE === "supabase") },
       // The tour (public/tour) is shown in a frame over the app, so this site, and only this site, may frame it.
       { source: "/tour/:path*", headers: securityHeaders(process.env.CC_STORAGE === "supabase", undefined, true) },
+      // The click-through of the new design (public/prototype) runs a design runtime that compiles each screen's logic.
+      { source: "/prototype/:path*", headers: securityHeaders(process.env.CC_STORAGE === "supabase", undefined, false, true) },
       { source: "/kit", headers: KIT_HEADERS },
       { source: "/approve", headers: KIT_HEADERS },
       // The spell checker's dictionary (about 550 KB) rarely changes: keep it a day, refresh in the background after.

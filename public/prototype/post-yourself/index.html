@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Posting it yourself</title>
+<meta name="claude:search" content="A clickable mock of a photographer's marketing app on phone and web, showing what happens after choosing to post by hand. The user saves the post slides, Reel video, caption and blog in one tap, then a small teal companion walks them through uploading to Instagram, TikTok, Facebook, Pinterest, Google and a blog, step by step, with a checklist of what only each app can set. Dark app mock-up with a phone and web switch.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#F4F4F2;--mut:#A6A6A2;--line:#262626;--card:#0f0f0f;--teal:#5FD3C4;--or:#F28C38}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,a.b{font:inherit;color:inherit;cursor:pointer;border:0;background:none;min-height:44px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:focus-visible,a:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
+.top{max-width:1320px;margin:0 auto;padding:22px 20px 14px;display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end;justify-content:space-between}
+.top h1{margin:0;font-weight:500;font-size:32px;letter-spacing:-.02em;line-height:1.05}
+.top p{margin:6px 0 0;color:var(--mut);max-width:66ch;font-size:15px}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button{padding:0 18px;border-radius:9px;color:var(--mut)}
+.seg button[aria-pressed=true]{background:#F4F4F2;color:#000}
+.stage{display:flex;flex-wrap:wrap;justify-content:center;gap:28px;padding:0 20px 40px;max-width:1320px;margin:0 auto;align-items:flex-start}
+.app{container:app/inline-size;position:relative;width:100%;height:min(840px,calc(100vh - 130px));min-height:620px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#000;display:flex}
+.phone .app{width:390px;height:800px;border-radius:44px;border:8px solid #1b1b1b;flex:none}
+@media(max-width:720px){.app,.phone .app{width:100%;height:calc(100vh - 150px);border-radius:16px;border-width:1px}}
+nav.side{width:200px;flex:none;border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:4px}
+.logo{display:flex;gap:10px;align-items:center;font-weight:600;font-size:15px;margin:0 6px 18px}
+.logo i{width:22px;height:22px;border-radius:7px;background:linear-gradient(150deg,#78E2D6,#0C544E);box-shadow:-6px 5px 0 -1px var(--or)}
+nav.side a,.tabs a{padding:10px 12px;border-radius:10px;color:var(--mut);text-decoration:none;font-size:15px}
+nav.side a.on{background:#161616;color:var(--ink)}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.scr{flex:1;overflow:auto;padding:18px 28px 40px}
+.tabs{display:none}
+/* his one strip */
+.strip{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);background:rgba(10,10,10,.94);min-height:64px;flex-wrap:wrap}
+.pil{width:38px;height:38px;flex:none;border-radius:11px;background:linear-gradient(150deg,rgba(120,226,214,.96),rgba(34,150,140,.95) 55%,rgba(12,84,78,.97));box-shadow:inset 0 3px 6px rgba(255,255,255,.26),inset 0 -3px 8px rgba(0,0,0,.22),0 4px 10px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;gap:7px;animation:br 6s ease-in-out infinite}
+.pil span{width:5px;height:8px;border-radius:50%;background:#04201D;position:relative;animation:bl 7s linear infinite;transform:translateX(var(--lk,0))}
+.pil span:after{content:'';position:absolute;width:2px;height:2px;border-radius:50%;background:#bff;top:1px;right:0}
+@keyframes br{50%{transform:translateY(-1.5px) scale(1.02)}}
+@keyframes bl{0%,96%,100%{height:8px}98%{height:1px}}
+.say{flex:1 1 180px;font-family:'Source Serif 4',Georgia,serif;font-size:17px;line-height:1.3;color:var(--teal)}
+.strip .solid{flex:none}#sb{display:contents}
+@container app (max-width:700px){
+ nav.side{display:none}
+ .tabs{display:flex;order:3;border-top:1px solid var(--line);justify-content:space-around;padding:2px 8px 14px}
+ .tabs a{font-size:13px}.tabs a.on{color:var(--ink);font-weight:600}
+ .scr{order:1;padding:14px 16px 30px}
+ .strip{order:2;border-bottom:0;border-top:1px solid var(--line);padding:8px 12px;gap:8px 10px;min-height:0}
+ .strip .pil{width:28px;height:28px;border-radius:9px;gap:5px}.strip .pil span{width:4px;height:6px}
+ .strip .say{font-size:15px;flex:1 1 0}
+ .strip .solid{flex:1 1 100%}
+}
+.solid{background:#F4F4F2;color:#000;border-radius:12px;padding:0 18px;font-weight:600;font-size:15px}
+.ghost{border:1px solid #3a3a3a;border-radius:12px;padding:0 14px;font-size:14.5px}
+.ghost.ok{border-color:var(--teal);color:var(--teal)}
+.back{color:var(--mut);font-size:14px;min-height:36px;padding:0;justify-content:flex-start}
+h2{font-weight:500;font-size:26px;letter-spacing:-.01em;margin:4px 0 4px;line-height:1.15}
+.lede{color:var(--mut);margin:0 0 18px;font-size:15px;max-width:62ch}
+.wrap{max-width:860px;margin:0 auto}
+.big{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;padding:16px 18px;border-radius:16px;background:#0d1615;border:1px solid #1f3b38;margin-bottom:16px}
+.big p{margin:0;flex:1 1 260px;font-size:14.5px;color:#D7E6E3}
+.big .solid{min-width:200px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;align-items:center;padding:14px 0;border-top:1px solid #1d1d1d}
+.row h3{margin:0;font-size:16px;font-weight:600}
+.row p{margin:2px 0 0;font-size:14px;color:var(--mut)}
+.row .acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.row .media{grid-column:1/-1}
+@container app (max-width:700px){.row{grid-template-columns:minmax(0,1fr)}.row .acts{justify-content:stretch}.row .acts>*{flex:1}}
+.thumbs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px 0 2px}
+.th{position:relative;flex:none;width:52px;height:65px;border-radius:7px;overflow:hidden;background:#151515}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th b{position:absolute;left:4px;top:4px;font-size:12px;line-height:18px;min-width:18px;text-align:center;border-radius:9px;background:rgba(0,0,0,.72);font-weight:600}
+.th.v{width:40px;height:71px}
+.th.v:after{content:'';position:absolute;inset:0;margin:auto;width:0;height:0;border:8px solid transparent;border-left:12px solid #fff;transform:translateX(4px);top:0;bottom:0}
+.cap{font-size:14px;color:#DADAD6;background:#111;border-radius:10px;padding:10px 12px;margin-top:8px;white-space:pre-line}
+.okline{display:flex;gap:8px;align-items:center;color:var(--teal);font-size:14px;margin-top:6px}
+.okline:before{content:'';width:16px;height:16px;border-radius:50%;background:var(--teal);flex:none;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='8'/%3E%3C/svg%3E")}
+.tree{font-size:14px;background:#0b0b0b;border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:6px 0 16px}
+.tree div{padding:3px 0}.tree .d{color:var(--ink);font-weight:500}.tree .f{color:var(--mut);padding-left:22px}.tree .f2{color:var(--mut);padding-left:44px}
+.two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}
+@container app (max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
+.qr{display:flex;gap:14px;align-items:center;background:#0b0b0b;border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:6px 0 16px;font-size:14px;color:var(--mut)}
+.qr b{color:var(--ink);font-weight:600;display:block}
+.qr i{display:grid;grid-template-columns:repeat(21,4px);background:#fff;padding:6px;border-radius:6px;flex:none}
+.qr i u{width:4px;height:4px}.qr i u.k{background:#000}
+/* places */
+.pl{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 14px;align-items:center;width:100%;text-align:left;padding:12px 12px;border-radius:14px;border:1px solid #222;margin-bottom:8px;background:#0a0a0a}
+.pl:hover{border-color:#3a3a3a}
+.lg{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:600;font-size:15px;color:#fff}
+.pl h3{margin:0;font-size:16px;font-weight:600}.pl p{margin:0;font-size:13.5px;color:var(--mut)}
+.st{font-size:13.5px;color:var(--mut);white-space:nowrap}.st.on{color:var(--teal);font-weight:600}
+.sub{font-size:14px;color:var(--mut);margin:18px 0 8px;font-weight:600}
+.prog{display:flex;gap:4px;margin:2px 0 16px}.prog i{height:4px;flex:1;border-radius:2px;background:#222}.prog i.on{background:var(--teal)}
+/* guide */
+.gh{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+.gh h2{flex:1 1 200px;margin:0}
+.need{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}
+.need span{font-size:13.5px;padding:6px 12px;border-radius:999px;background:#111;color:#D8D8D4}
+.need span.y{color:var(--teal)}
+ol.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+ol.steps li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 12px;padding:12px 12px;border-radius:14px;border:1px solid transparent;align-items:start;transition:border-color .25s,background .25s}
+ol.steps li.now{border-color:var(--teal);background:#0b1514;box-shadow:0 0 0 4px rgba(95,211,196,.09)}
+ol.steps li.done .tx{color:var(--mut)}
+.tick{width:32px;height:32px;min-height:32px;border-radius:50%;border:1.5px solid #555;font-size:14px;font-weight:600;color:var(--mut);margin:6px}
+li.now .tick{border-color:var(--teal);color:var(--teal)}
+li.done .tick{background:var(--teal);border-color:var(--teal);color:#032;font-size:0}
+li.done .tick:after{content:'';width:10px;height:6px;border:2.5px solid #032;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.tx{font-size:15.5px;padding-top:9px}
+.tx small{display:block;color:var(--mut);font-size:13.5px;margin-top:2px}
+.sa{grid-column:2;display:flex;gap:8px;flex-wrap:wrap}
+.sa .ghost{min-height:40px;font-size:14px}
+.only{margin-top:18px;border-radius:16px;border:1px solid #2a2a2a;padding:14px 16px}
+.only h3{margin:0 0 2px;font-size:16px;font-weight:600}
+.only>p{margin:0 0 8px;font-size:14px;color:var(--mut)}
+.ck{display:grid;grid-template-columns:28px minmax(0,1fr);gap:2px 10px;padding:8px 0;border-top:1px solid #1b1b1b;width:100%;text-align:left;min-height:0}
+.ck i{width:22px;height:22px;border-radius:6px;border:1.5px solid #555;margin-top:2px}
+.ck[aria-pressed=true] i{background:var(--teal);border-color:var(--teal)}
+.ck b{font-weight:600;font-size:15px}.ck span{grid-column:2;font-size:13.5px;color:var(--mut)}
+.ck em{font-style:normal;font-size:12.5px;color:var(--mut);border:1px solid #333;border-radius:6px;padding:0 6px;margin-left:6px;font-weight:400}
+.foot{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.foot .solid{flex:1 1 220px}
+.dated{font-size:13px;color:var(--mut);margin-top:12px}
+.toast{position:absolute;left:50%;top:76px;transform:translateX(-50%);background:#F4F4F2;color:#000;padding:10px 16px;border-radius:12px;font-size:14px;font-weight:500;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+.notes{flex:1 1 300px;max-width:420px;font-size:14.5px;color:var(--mut)}
+.web .notes{max-width:1280px;columns:3 300px;column-gap:32px}
+.notes h2{font-size:16px;color:var(--ink);font-weight:600;margin:0 0 6px;break-after:avoid}
+.notes section{break-inside:avoid;margin-bottom:20px}
+.notes ul{padding-left:18px;margin:0}.notes li{margin-bottom:6px}
+.notes b{color:var(--ink);font-weight:600}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="top">
+ <div><h1>Posting it yourself</h1>
+ <p>What happens after "Post or download" › "I'll post it myself". One tap saves everything, then Companion takes you through each place, one step at a time. Tap through it.</p></div>
+ <div class="seg" role="group" aria-label="Show on"><button id="bP" aria-pressed="true">Phone</button><button id="bW" aria-pressed="false">Web</button></div>
+</div>
+<div class="stage phone" id="stage">
+ <div class="app" id="app">
+  <nav class="side"><div class="logo"><i></i>Creative Companion</div><a class="on" href="#">Home</a><a href="#">Shoots</a><a href="#">Your voice</a></nav>
+  <div class="main">
+   <div class="strip" id="strip"><div class="pil" aria-hidden="true"><span></span><span></span></div><div class="say" id="say" aria-live="polite"></div><span id="sb"></span></div>
+   <div class="scr" id="scr"></div>
+   <nav class="tabs"><a class="on" href="#">Home</a><a href="#">Shoots</a><a href="#">Your voice</a></nav>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+ </div>
+ <div class="notes">
+  <section><h2>What gets saved</h2><ul>
+   <li><b>Post:</b> each slide as its own photo, numbered 1 to 8, in your order, with the layout and border already in. Sized to the shape you picked: Tall 4:5, Square, 3:4 or Wide. Framing, multi-photo slides, borders and words on the photo are baked in, and a panorama spread across two slides comes out as two photos in a row. Up to 20 slides by hand. Your photos themselves are never changed.</li>
+   <li><b>Reel:</b> one video (1080 × 1920, MP4) with your clips, moves, words and any voiceover in it, plus a cover photo with its title. No song in it on purpose: songs from Instagram's or TikTok's library can only be added inside their apps.</li>
+   <li><b>Words:</b> caption with 5 hashtags (Instagram's limit), alt text for each photo, a short version for Google, a title and link for Pinterest. Copied with one tap where each step needs it.</li>
+   <li><b>Blog:</b> copied as formatted text (headings and paragraphs paste into WordPress, Squarespace, Wix), plus its photos at the sizes you chose and an .html file on a computer. The search title, description and web address can’t ride along in a paste, so he hands them over at their own step.</li>
+  </ul></section>
+  <section><h2>Where it lands</h2><ul>
+   <li><b>iPhone and Android:</b> the Photos app, in an album named after the shoot, saved one after another so slide 1 sits right before slide 2 in Recents.</li>
+   <li><b>Computer:</b> one folder in Downloads with post, Reel, words and blog inside. "Post from your phone instead" shows a code that opens this same screen on your phone.</li>
+  </ul></section>
+  <section><h2>How he leads</h2><ul>
+   <li>One short line in his strip says the step you're on; the step itself glows. "Next step" moves the glow. Nothing moves on its own.</li>
+   <li>Places you ticked in "Where it goes" come first. "I posted it" marks the place done on the shoot.</li>
+   <li>Each place lists what only that app can set (tags, location, song, cover), so nothing is forgotten.</li>
+  </ul></section>
+  <section><h2>Keeping the steps right</h2><ul>
+   <li>Apps move buttons often. The steps live on our server with a "Checked" date, so we fix them without an app update.</li>
+   <li>Checked 15 Dec 2026 against Instagram, Pinterest and Google help pages and recent guides. Facebook and TikTok change most; check them again before launch.</li>
+   <li>To test when building: saving photos to Photos from Safari on iPhone. The share sheet sometimes offers only "Save to Files" for photos; the fallback is press and hold on each.</li>
+  </ul></section>
+  <section><h2>For the tour</h2><ul>
+   <li>The tour can reuse these exact step cards: one note for "Save everything", then the first three Instagram steps with the glow moving.</li>
+   <li>Sample words, file names and the shoot are my drafts.</li>
+  </ul></section>
+ </div>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const IMG=n=>'img/0'+n+'.jpg';
+const CAP="She never let go of his arm, not on the steps, not under the arch, not once.\nEngaged at City Hall. Congratulations, you two.\n#engagementphotos #losangelesphotographer #cityhallengagement #lacityhall #engaged";
+const S={dev:'phone',scr:'save',saved:{},plat:null,how:'phone',step:{},only:{},posted:{}};
+const P={
+ igp:{n:'Instagram post',l:'Ig',c:'linear-gradient(135deg,#F58529,#DD2A7B 55%,#8134AF)',what:'8 slides and the caption',pick:1,need:['post','cap'],app:'Instagram',
+  phone:[['Open Instagram, tap +, then Post.','',['open','Open Instagram']],['Tap the stacked squares to pick more than one.','It says Select multiple.'],['Tap the slides in order, 1 to 8.','They’re the newest photos in Recents. Instagram numbers each one as you tap.',['order','Show me the order']],['Tap Next. Leave the size as it is.','No crop, no filter: it’s already sized for the feed.'],['Paste the caption.','',['cap','Copy caption']],['Add the extras below if you want them, then tap Share.']],
+  computer:[['Go to instagram.com, click Create, then Post.','',['open','Open instagram.com']],['Click Select from computer. In City Hall engagement › post, pick 01 to 08.','Click 01, then Shift-click 08.'],['Check the order at the bottom. Drag to fix it if needed.','',['order','Show me the order']],['Pick Original size so nothing is cut. Click Next twice.'],['Paste the caption.','',['cap','Copy caption']],['Add the extras below, then click Share.']],
+  only:[['Tag the couple','On slides 1 and 3. Ask them first.'],['Location','Los Angeles City Hall'],['First comment','Paste it right after you share.',0,1],['Alt text','Advanced settings › Accessibility. I copied it for you.','alt'],['Collaborators','Up to 3. Shows it on their accounts too, like a venue’s.',0,1],['Grid crop','Your profile shows a 3:4 crop. Check it after.',0,1],['Song','Optional on a photo post.',0,1]]},
+ igr:{n:'Instagram Reel',l:'Ig',c:'linear-gradient(135deg,#F58529,#DD2A7B 55%,#8134AF)',what:'the video, its cover and the caption',pick:1,need:['reel','cap'],app:'Instagram',
+  phone:[['Open Instagram, tap +, then Reel.','',['open','Open Instagram']],['Pick the Reel video.','It’s the newest video in Recents.'],['Tap Next. Add a song with the music note.','I left the video quiet so the song is yours to pick.'],['Tap Next. Tap Edit cover, then Add from camera roll.','Pick the cover photo I saved.'],['Paste the caption.','',['cap','Copy caption']],['Keep Share to Facebook on if you post there too. Tap Share.']],
+  computer:[['Go to instagram.com, click Create, then Post.','Videos you post there become Reels.',['open','Open instagram.com']],['Pick reel.mp4 from City Hall engagement.'],['Pick Original (9:16). Click Next.'],['Under Cover, click Select from computer and pick reel-cover.jpg.'],['Paste the caption, then click Share.','',['cap','Copy caption']]],
+  only:[['Song','Instagram’s songs are in the phone app. For a song, post this one from your phone.'],['Cover','Use reel-cover.jpg so your grid stays neat.'],['Tag the couple','Tag people. Ask them first.'],['Location','Los Angeles City Hall'],['Share to Facebook','One switch posts it there too.',0,1]]},
+ fb:{n:'Facebook',l:'f',c:'#1877F2',what:'8 slides and the caption',pick:1,need:['post','cap'],app:'Facebook',
+  phone:[['Open Facebook and switch to your business Page.','Posting on your Page, not your own profile, reaches clients.',['open','Open Facebook']],['Tap Photo, then pick the slides 1 to 8 in order.'],['Tap Next and paste the caption.','',['cap','Copy caption']],['Check the audience says Public, then tap Post.']],
+  computer:[['Open your Page on facebook.com, or Meta Business Suite.','',['open','Open Meta Business Suite']],['Click Photo/video and pick 01 to 08 from City Hall engagement › post.'],['Paste the caption.','',['cap','Copy caption']],['Click Post, or Schedule for later.']],
+  only:[['Tag the couple','Ask them first.'],['Location','Check in at Los Angeles City Hall.',0,1],['Audience','Public, so new clients can find it.']]},
+ g:{n:'Google',l:'G',c:'#fff;color:#1a73e8',what:'one photo and a short update',pick:1,need:['post','gcap'],app:'Google',
+  phone:[['Open your Business Profile.','Search your business name on Google, or open Google Maps › You.',['open','Open my profile']],['Tap Add update.','On a computer it’s Posts › Add post › Update.'],['Add slide 1 as the photo.','Google shows one photo best here.'],['Paste the short update.','',['gcap','Copy the short update']],['Add a Book button with your website link, then tap Post.','',['link','Copy my booking link']]],
+  computer:[['Open your Business Profile on Google.','',['open','Open my profile']],['Click Posts, then Add post, then Update.'],['Add 01.jpg from City Hall engagement › post.'],['Paste the short update.','',['gcap','Copy the short update']],['Add a Book button with your website link. Click Post.','',['link','Copy my booking link']]],
+  only:[['Button','Book, linked to your site.'],['Schedule','Post later, or repeat it.',0,1]]},
+ tt:{n:'TikTok',l:'T',c:'#111;border:1px solid #444',what:'the video and the caption',need:['reel','cap'],app:'TikTok',
+  phone:[['Open TikTok and tap +.','',['open','Open TikTok']],['Tap Upload and pick the Reel video.'],['Tap Add sound to pick a song, then Next.'],['Tap Edit cover and pick a frame.'],['Paste the caption.','',['cap','Copy caption']],['Set who can watch to Everyone, then tap Post.']],
+  computer:[['Go to TikTok Studio and click Upload.','',['open','Open TikTok Studio']],['Pick reel.mp4 from City Hall engagement.'],['While it uploads, paste the caption.','',['cap','Copy caption']],['Pick a cover frame.'],['Check who can watch, then click Post.']],
+  only:[['Song','Only on the phone app.'],['Cover','A frame from the video.'],['Who can watch','Everyone, for new clients.'],['Comments, Duet, Stitch','Off unless you turn them on.',0,1],['Promotes my business','Turn on Content disclosure if the post sells your work.']]},
+ pin:{n:'Pinterest',l:'P',c:'#E60023',what:'your best slides, each linked to the blog',need:['post','pin'],app:'Pinterest',
+  phone:[['Open Pinterest, tap +, then Pin.','',['open','Open Pinterest']],['Pick slide 1.','Each photo becomes its own Pin. Three is plenty.'],['Paste the title and description.','',['pin','Copy title and description']],['Paste the link to your blog post.','People who tap the Pin land on your blog.',['link','Copy blog link']],['Pick a board, then tap Create.']],
+  computer:[['Go to pinterest.com and click Create.','',['open','Open Pinterest']],['Drag in 01, 03 and 06.','Each one becomes its own Pin.'],['Paste the title, description and blog link.','',['pin','Copy title and description']],['Pick a board, then click Publish.']],
+  only:[['Board','Like Engagements.'],['Topics','Up to 10.',0,1]]},
+ blog:{n:'Your blog',l:'B',c:'#2b2b2b',what:'the blog words and its 7 photos',need:['blog'],app:'your website',
+  phone:[['Easier on a computer. Want me to email you the blog?','',['mail','Email it to me']],['Or open your website’s app and start a new post.'],['Paste the blog.','',['blog','Copy the blog']],['Add the photos where it says Photo 1, Photo 2 and so on.'],['Paste the search title and description, then publish.','',['seo','Copy search title']]],
+  computer:[['Open your website and start a new post.','WordPress: Posts › Add new. Squarespace: Blog › +. Wix: Blog › Create new post.'],['Paste the blog.','Headings and paragraphs come with it.',['blog','Copy the blog']],['Add the photos from City Hall engagement › blog where it says Photo 1, Photo 2 and so on.'],['Paste the alt text for each photo.','',['alt','Copy alt text']],['Paste the search title and description into the post’s search (SEO) settings. Publish.','',['seo','Copy search title']]],
+  only:[['Search title and description','In the post’s SEO settings.'],['Featured photo','Use photo 1.'],['Category','Like Engagements.',0,1]]}
+};
+const ORDER=['igp','igr','fb','g','tt','pin','blog'];
+const app=$('#app'),scr=$('#scr'),say=$('#say'),sb=$('#sb'),toast=$('#toast');
+let tt;function note(t){toast.textContent=t;toast.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>toast.classList.remove('on'),1600)}
+function copy(t,m){try{navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}note(m)}
+const ph=()=>S.dev==='phone';
+function strip(line,btn,fn){say.textContent=line;sb.innerHTML=btn?'<button class="solid" id="sbb">'+btn+'</button>':'';if(btn)$('#sbb').onclick=fn}
+function thumbs(){return '<div class="thumbs">'+[1,2,3,4,5,6,7,8].map(n=>'<span class="th"><img src="'+IMG(n)+'" alt="Slide '+n+'"><b>'+n+'</b></span>').join('')+'</div>'}
+function qr(){let h='';for(let y=0;y<21;y++)for(let x=0;x<21;x++){const f=(a,b)=>a<7&&b<7;const fin=f(x,y)||f(20-x,y)||f(x,20-y);let k;if(fin){const cx=x<7?x:20-x,cy=y<7?y:20-y;k=cx==0||cx==6||cy==0||cy==6||(cx>1&&cx<5&&cy>1&&cy<5)}else k=((x*7+y*13+x*y)%5)<2;h+='<u'+(k?' class="k"':'')+'></u>'}return '<i aria-hidden="true">'+h+'</i>'}
+function okl(t){return '<div class="okline">'+t+'</div>'}
+function save(){
+ const s=S.saved,all=s.post&&s.reel;
+ const where=ph()?'Saved to Photos, album City Hall engagement':'In Downloads › City Hall engagement';
+ let h='<div class="wrap"><button class="back" data-a="back">‹ Post or download</button><h2>'+(ph()?'Save it to your phone':'Download it to your computer')+'</h2><p class="lede">Save it all first. Then I’ll take you through posting it, one place at a time.</p>';
+ if(!all)h+='<div class="big"><p>'+(ph()?'8 photos and 1 video go to Photos, in an album called City Hall engagement. Words get copied at the step that needs them.':'One folder in Downloads: your slides, the Reel, its cover, the words and the blog.')+'</p><button class="solid" data-a="all">Save everything</button></div>';
+ else if(!ph())h+='<div class="two"><div class="tree"><div class="d">Downloads › City Hall engagement</div><div class="f">post › 01.jpg to 08.jpg</div><div class="f">reel.mp4 · reel-cover.jpg</div><div class="f">words.txt (caption, hashtags, alt text)</div><div class="f">blog › blog.html, 7 photos</div></div><div class="qr">'+qr()+'<span><b>Post from your phone instead</b>Scan this. This screen opens on your phone, ready to save. Best for a Reel with a song.</span></div></div>';
+ h+='<div class="row"><div><h3>Your post: 8 slides</h3><p>'+(s.post?'':'In your order, sized for the feed. 1080 × 1350.')+'</p>'+(s.post?okl(where):'')+'</div><div class="acts">'+(s.post?'':'<button class="ghost" data-a="post">'+(ph()?'Save 8 photos':'Download 8 slides')+'</button>')+'</div><div class="media">'+thumbs()+'</div></div>';
+ h+='<div class="row"><div><h3>Your Reel: 15 seconds</h3><p>'+(s.reel?'':'With your words in it, plus a cover photo. No song yet: you add one in Instagram or TikTok.')+'</p>'+(s.reel?okl(where):'')+'</div><div class="acts">'+(s.reel?'':'<button class="ghost" data-a="reel">'+(ph()?'Save video and cover':'Download video and cover')+'</button>')+'</div><div class="media"><div class="thumbs"><span class="th v"><img src="'+IMG(6)+'" alt="Reel"></span><span class="th"><img src="'+IMG(1)+'" alt="Reel cover"><b>C</b></span></div></div></div>';
+ h+='<div class="row"><div><h3>Caption</h3><p>5 hashtags, Instagram’s limit. Alt text for each photo too.</p></div><div class="acts"><button class="ghost" data-a="cap">Copy caption</button><button class="ghost" data-a="alt">Copy alt text</button></div><div class="media"><div class="cap">'+CAP+'</div></div></div>';
+ h+='<div class="row"><div><h3>Your blog</h3><p>Headings and paragraphs paste straight into WordPress, Squarespace or Wix.</p></div><div class="acts"><button class="ghost" data-a="blog">Copy the blog</button>'+(ph()?'<button class="ghost" data-a="mail">Email it to me</button>':'')+'</div></div>';
+ h+='<p class="dated">Sample shoot and words.</p></div>';
+ scr.innerHTML=h;
+ if(all)strip('All saved. Now let’s post it.','Next: post it',()=>go('places'));
+ else strip('Save it all first. It takes a second.','Save everything',()=>act('all'));
+}
+function places(){
+ const pk=ORDER.filter(k=>P[k].pick),ot=ORDER.filter(k=>!P[k].pick),n=pk.filter(k=>S.posted[k]).length;
+ const r=k=>{const p=P[k];return '<button class="pl" data-p="'+k+'"><span class="lg" style="background:'+p.c+'">'+p.l+'</span><span><h3>'+p.n+'</h3><p>'+p.what+'</p></span><span class="st'+(S.posted[k]?' on':'')+'">'+(S.posted[k]?'Posted':'Not yet ›')+'</span></button>'};
+ scr.innerHTML='<div class="wrap"><button class="back" data-a="tosave">‹ Saved files</button><h2>Where are you posting?</h2><p class="lede">Pick a place and I’ll take you through it.</p><div class="prog" aria-label="'+n+' of '+pk.length+' done">'+pk.map(k=>'<i class="'+(S.posted[k]?'on':'')+'"></i>').join('')+'</div><div class="sub">You picked these</div>'+pk.map(r).join('')+'<div class="sub">This works here too</div>'+ot.map(r).join('')+'</div>';
+ const nx=pk.find(k=>!S.posted[k]);
+ if(!n)strip('Instagram first? It’s where most clients look.','Start with Instagram',()=>open('igp'));
+ else if(nx)strip(n+' of '+pk.length+' done. '+P[nx].n+' next?','Do '+P[nx].n,()=>open(nx));
+ else strip('All four are out. Nice work.','Back to Home',()=>note('Back to Home'));
+}
+function open(k){S.plat=k;S.how=ph()?'phone':'computer';S.scr='guide';render();scr.scrollTop=0}
+function guide(){
+ const k=S.plat,p=P[k],st=p[S.how],i=S.step[k+S.how]||0;
+ const nd={post:'8 slides',reel:'Reel video and cover',cap:'Caption',gcap:'Short update',pin:'Pin title',blog:'Blog'};
+ let h='<div class="wrap"><button class="back" data-a="places">‹ Where are you posting?</button><div class="gh"><span class="lg" style="background:'+p.c+'">'+p.l+'</span><h2>'+p.n+'</h2><div class="seg" role="group" aria-label="Posting from"><button data-how="phone" aria-pressed="'+(S.how=='phone')+'">On your phone</button><button data-how="computer" aria-pressed="'+(S.how=='computer')+'">On a computer</button></div></div>';
+ h+='<div class="need">'+p.need.map(n=>{const y=(n=='post'&&S.saved.post)||(n=='reel'&&S.saved.reel);return '<span class="'+(y?'y':'')+'">'+nd[n]+(y?' · saved':(n=='post'||n=='reel')?' · not saved':' · I’ll copy it')+'</span>'}).join('')+'</div>';
+ h+='<ol class="steps">'+st.map((s,j)=>{const c=j<i?'done':j==i?'now':'';return '<li class="'+c+'"><button class="tick" data-t="'+j+'" aria-label="Step '+(j+1)+(j<i?', done':'')+'">'+(j+1)+'</button><div class="tx">'+s[0]+(s[1]?'<small>'+s[1]+'</small>':'')+'</div>'+(s[2]?'<div class="sa"><button class="ghost" data-a="'+s[2][0]+'">'+s[2][1]+'</button></div>':'')+'</li>'}).join('')+'</ol>';
+ h+='<div class="only"><h3>Only '+p.app+' can set these</h3><p>Tick them off as you go.</p>'+p.only.map((o,j)=>{const on=!!S.only[k+j];return '<button class="ck" data-o="'+j+'" aria-pressed="'+on+'"><i></i><b>'+o[0]+(o[3]?'<em>Optional</em>':'')+'</b><span>'+o[1]+'</span></button>'}).join('')+'</div>';
+ h+='<div class="foot"><button class="solid" data-a="posted">I posted it</button><button class="ghost" data-a="places">Not now</button></div><p class="dated">Steps checked 15 Dec 2026. '+p.app.replace(/^./,c=>c.toUpperCase())+' moves buttons sometimes; I keep these up to date.</p></div>';
+ scr.innerHTML=h;
+ if(i<st.length)strip('Step '+(i+1)+' of '+st.length+'. I\u2019ve lit it up.','Next step',()=>{S.step[k+S.how]=i+1;guide();const n=scr.querySelector('li.now');n&&n.scrollIntoView({block:'nearest',behavior:'smooth'})});
+ else strip('All done there? Tell me and I’ll mark it.','I posted it',()=>act('posted'));
+}
+function short(t){t=t.split(/(?<=\.)\s/)[0];return t.length>58?t.slice(0,t.lastIndexOf(' ',56))+'…':t}
+function go(s){S.scr=s;render();scr.scrollTop=0}
+function render(){({save,places,guide})[S.scr]()}
+function act(a){
+ const s=S.saved;
+ if(a=='all'){s.post=s.reel=1;note(ph()?'Saved 8 photos and 1 video':'Downloaded to City Hall engagement');save()}
+ else if(a=='post'||a=='reel'){s[a]=1;note(ph()?'Saved to Photos':'Downloaded');save()}
+ else if(a=='cap')copy(CAP,'Caption copied');
+ else if(a=='alt')copy('Alt text','Alt text copied');
+ else if(a=='blog')copy('Blog','Blog copied, with its headings');
+ else if(a=='gcap')copy('Short update','Short update copied');
+ else if(a=='pin')copy('Pin','Title and description copied');
+ else if(a=='seo')copy('SEO','Search title copied');
+ else if(a=='link')copy('link','Link copied');
+ else if(a=='mail')note('Sent to your email (sample)');
+ else if(a=='open')note('Opens '+P[S.plat].app+' (sample)');
+ else if(a=='order')note('Slides 1 to 8, starting with her hand on his arm');
+ else if(a=='posted'){S.posted[S.plat]=1;note(P[S.plat].n+' marked as posted');go('places')}
+ else if(a=='places')go('places');
+ else if(a=='tosave')go('save');
+ else if(a=='back')note('Back to Post or download');
+}
+scr.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.a)act(b.dataset.a);
+ else if(b.dataset.p)open(b.dataset.p);
+ else if(b.dataset.how){S.how=b.dataset.how;guide()}
+ else if(b.dataset.t!=null){const k=S.plat+S.how,j=+b.dataset.t;S.step[k]=(S.step[k]||0)>j?j:j+1;guide()}
+ else if(b.dataset.o!=null){const k=S.plat+b.dataset.o;S.only[k]=!S.only[k];b.setAttribute('aria-pressed',!!S.only[k])}
+});
+function dev(d){S.dev=d;$('#stage').className='stage '+d;$('#bP').setAttribute('aria-pressed',d=='phone');$('#bW').setAttribute('aria-pressed',d=='web');if(S.scr=='guide')S.how=d=='phone'?'phone':'computer';render();try{location.hash=d}catch(e){}}
+$('#bP').onclick=()=>dev('phone');$('#bW').onclick=()=>dev('web');
+dev(location.hash=='#web'?'web':'phone');
+}
+</script>
+
+<style>.cc-proto-pill{position:fixed;right:16px;bottom:16px;z-index:2147483000;display:inline-flex;align-items:center;min-height:32px;padding:0 14px;border-radius:999px;background:rgba(20,20,20,0.82);color:#F4F4F2;font:500 13px/1 Inter,system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,0.2);opacity:0.9;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}.cc-proto-pill:focus-visible{outline:2px solid #8FD9D0;outline-offset:2px}@media (max-width:719px){.cc-proto-pill{right:auto;left:0;bottom:auto;top:50%;transform:translateY(-50%);min-height:44px;padding:0 6px;border-radius:0 10px 10px 0;border-left:0;font-size:0;opacity:0.7}.cc-proto-pill::before{content:"";width:12px;height:12px;background:conic-gradient(from 0deg,#F4F4F2 0 0);-webkit-mask:radial-gradient(circle,#000 1.6px,transparent 1.8px) 0 0/6px 6px;mask:radial-gradient(circle,#000 1.6px,transparent 1.8px) 0 0/6px 6px}}</style>
+<a href="/prototype/Start.dc.html" class="cc-proto-pill" aria-label="Click-through only. Back to all screens">All screens</a>
+</body>
+</html>

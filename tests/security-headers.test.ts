@@ -47,6 +47,12 @@ describe("security headers", () => {
     expect(value(securityHeaders(true, supabase, true), "Content-Security-Policy")).toContain("frame-ancestors 'self'");
   });
 
+  it("allows run-time code only where asked (the click-through prototype)", () => {
+    expect(value(securityHeaders(true, supabase), "Content-Security-Policy")).not.toContain("unsafe-eval");
+    expect(value(securityHeaders(true, supabase, false, true), "Content-Security-Policy")).toContain("'unsafe-eval'");
+    expect(value(securityHeaders(true, supabase, false, true), "X-Frame-Options")).toBe("DENY");
+  });
+
   it("never passes the post kit's private link on to other sites", () => {
     expect(value(KIT_HEADERS, "Referrer-Policy")).toBe("no-referrer");
   });
