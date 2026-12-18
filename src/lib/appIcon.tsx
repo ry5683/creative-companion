@@ -9,10 +9,10 @@ import type { DockTheme } from "./dockIcon";
 const CACHE = "public, max-age=86400, stale-while-revalidate=604800";
 
 /**
- * The app's icon for the Dock and home screens (the Tour look, Dec 11): him
- * resting on your tab, two glass tabs with his eyes on, on a light or dark
- * ground that fills the whole square (the system rounds the corners).
- * Maskable icons draw the pair a little smaller so it stays in the safe circle.
+ * The app's icon for the Dock and home screens ("Perched", Dec 17, 2026): a
+ * camera with him sitting on top, on a light or dark ground that fills the
+ * whole square (the system rounds the corners). Maskable icons draw the art a
+ * little smaller so it stays in the safe circle.
  */
 export function appIcon(size: number, theme: DockTheme, maskable = false): ImageResponse {
   const key = `${theme}${maskable ? "Maskable" : ""}` as keyof typeof ICON_JPEG;

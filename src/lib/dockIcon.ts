@@ -23,7 +23,7 @@ export const dockThemeOf = (value: string | null | undefined): DockTheme | null 
  * instead of one they kept from before (the old addresses once served the
  * Framed Words icon, and it was cached for a year).
  */
-export const ICON_VERSION = 3;
+export const ICON_VERSION = 4;
 
 /**
  * Maskable icons fill the whole square with the ground and keep the mark
