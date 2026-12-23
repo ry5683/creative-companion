@@ -39,21 +39,24 @@ and look for the cause afterward.
 **Finding the exact error:** Vercel, your project, **Logs**, search for
 `[server error]`. The line names the door that failed and a short code, such
 as `AI_BUSY` when Claude is overloaded. Paste that line to Claude with what
-you were doing. If there is no such line, the mistake is in the page itself:
-say which page, which device, and what you tapped.
+you were doing. If there is no such line, copy the
+message on the screen and any red line in Logs from that time, and give Claude
+both, with the page, the device and what you tapped. (Reaching the day's limit
+for AI writing, for example, shows on the screen but isn't an error.)
 
 ## Undoing a change
 
 **The fast way, about a minute.** On Vercel, open the project. On the
 Production Deployment tile press **Instant Rollback**, pick the version from
-before the trouble, then **Continue** and **Confirm Rollback**. From then on
-**nothing you merge goes live** until you turn that back on: once the cause is
-fixed and merged, press **Manage** on the same tile, pick the newest version
-and press **Confirm**.
+before the trouble (**Choose another deployment** shows older ones), then **Continue** and **Confirm Rollback**. From then on
+**nothing you merge goes live** until you turn that back on. Once the fix is
+merged, wait until its own deployment says **Ready**. Then press **Manage** on
+the same tile, pick that deployment (not the broken one), press **Confirm**, and
+open the site to check.
 
 **The lasting way.** Every change has its own pull request on GitHub. Open the
-one that caused it and press **Revert**. That makes a new pull request that
-takes the change back out. Wait for its checks, then merge it, and the site is
+one that caused it and press **Revert**, then **Create pull request**. The new
+pull request takes the change back out. Wait for its checks, then merge it, and the site is
 back in a few minutes (after a rollback, also do the **Manage** step above).
 When changes build on each other, undo the newest first. If GitHub says it
 can't revert one, ask Claude to do it.
