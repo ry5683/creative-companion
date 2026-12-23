@@ -19,7 +19,7 @@ export function isPublicHttps(address: unknown): address is string {
   if (typeof address !== "string" || !URL.canParse(address)) return false;
   const url = new URL(address);
   // "name." is the same place as "name".
-  const host = url.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  const host = url.hostname.replace(/^\[|\]$/g, "").replace(/\.+$/, "");
   return (
     url.protocol === "https:" &&
     !url.port &&
@@ -27,6 +27,7 @@ export function isPublicHttps(address: unknown): address is string {
     !url.password &&
     !isIP(host) &&
     host.includes(".") &&
-    !/\.(localhost|local|internal|lan|home|corp)$/i.test(host)
+    !host.includes("..") &&
+    !/\.(localhost|local|internal|lan|home|corp|intranet|arpa)$/i.test(host)
   );
 }

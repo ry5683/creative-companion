@@ -22,7 +22,10 @@ export const KIT_BUCKET = "kits";
 /** True for a link this app made to a photo in its own storage, the only kind it shows or sends on. */
 export function isPhotoLink(url: string): boolean {
   const origin = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
-  return !!origin && url.startsWith(`${origin}/storage/v1/object/sign/${PHOTO_BUCKET}/`);
+  if (!origin || !URL.canParse(url)) return false;
+  // Compared after "../" is worked out, so a link can't start in the photos and end somewhere else.
+  const { href, pathname } = new URL(url);
+  return href.startsWith(`${origin}/storage/v1/object/sign/${PHOTO_BUCKET}/`) && !/%2f|%5c/i.test(pathname);
 }
 
 const TABLE = "documents";

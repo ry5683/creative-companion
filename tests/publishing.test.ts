@@ -393,7 +393,9 @@ describe("publish for you, end to end (stand-in platforms)", () => {
         async () => undefined,
       );
     const photo = "https://proj.supabase.co/storage/v1/object/sign/photos/u1/a.jpg?token=t";
-    for (const bad of ["http://169.254.169.254/latest", "https://evil.example/a.jpg", "https://proj.supabase.co.evil.example/storage/v1/object/sign/photos/a"]) {
+    for (const bad of ["http://169.254.169.254/latest", "https://evil.example/a.jpg", "https://proj.supabase.co.evil.example/storage/v1/object/sign/photos/a",
+      "https://proj.supabase.co/storage/v1/object/sign/photos/../../../../../auth/v1/verify?redirect_to=x", "https://proj.supabase.co/storage/v1/object/sign/photos/%2e%2e/kits/a", "https://proj.supabase.co/storage/v1/object/sign/photos/..%2f..%2fkits/a",
+    ]) {
       expect(await send(bad, "https://bsky.social")).toMatchObject({ outcome: "failed", error: expect.stringMatching(/isn't one of yours/) });
     }
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -407,7 +409,7 @@ describe("publish for you, end to end (stand-in platforms)", () => {
   it("tells a public https address from one only this server could reach", () => {
     for (const ok of ["https://bsky.social", "https://fcm.googleapis.com/fcm/send/abc", "https://web.push.apple.com/x"]) expect(isPublicHttps(ok), ok).toBe(true);
     for (const bad of [
-      "http://bsky.social", "https://127.0.0.1", "https://2130706433", "https://0x7f.1", "https://[::1]", "https://localhost", "https://localhost.", "https://api.localhost",
+      "http://bsky.social", "https://127.0.0.1", "https://2130706433", "https://0x7f.1", "https://[::1]", "https://localhost", "https://localhost.", "https://localhost..", "https://router.home.arpa", "https://api.localhost",
       "https://db.internal", "https://a.example.com:8443", "https://me:pw@a.example.com", "file:///etc/passwd", "nonsense", null,
     ]) expect(isPublicHttps(bad), String(bad)).toBe(false);
   });

@@ -57,8 +57,9 @@ export function isPrivateAddress(ip: string): boolean {
       a >= 224
     );
   }
-  const s = ip.toLowerCase();
-  if (!s.includes(":")) return true;
+  if (!ip.includes(":") || !URL.canParse(`http://[${ip}]`)) return true;
+  // One address has many spellings (0:0:0:0:0:ffff:7f00:1 is ::ffff:7f00:1); URL writes the short one.
+  const s = new URL(`http://[${ip}]`).hostname.slice(1, -1);
   if (s === "::" || s === "::1") return true;
   // IPv4-mapped in hex form (::ffff:7f00:1) and other embedded IPv4 forms are refused outright.
   if (s.startsWith("::ffff:") || s.startsWith("64:ff9b:") || s.startsWith("::")) return true;
