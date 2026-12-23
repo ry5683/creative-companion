@@ -6,8 +6,8 @@
 //
 // The limits are in scripts/size-limits.json. A file that isn't listed there
 // may have up to `newFile` lines. The listed ones were already longer when
-// this check was added (December 2026): each may not grow past its number,
-// and when one shrinks well below it, lower the number so it can't grow back.
+// this check was added (December 2026): each has about 5% of room, and when
+// one shrinks well below its number, lower it so it can't grow back.
 //
 // Over a limit? First look for something to remove or reuse, or a part that
 // makes sense on its own in another file. Don't split a file only to pass.
@@ -23,14 +23,14 @@ const problems = [];
 
 /** Lines in every code file git knows about, checked against its limit. */
 function checkFiles() {
-  const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "src"], { encoding: "utf8" })
+  const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "src", "scripts"], { encoding: "utf8" })
     .split("\n")
-    .filter((file) => /\.(tsx?|css)$/.test(file) && existsSync(file));
+    .filter((file) => /\.(tsx?|m?js|css)$/.test(file) && existsSync(file));
   for (const file of files) {
     const lines = readFileSync(file, "utf8").split("\n").length - 1;
     const limit = limits.files[file] ?? limits.newFile;
     if (lines > limit) problems.push(`${file} has ${lines} lines, over its limit of ${limit}.`);
-    else if (limits.files[file] && lines < limit - 50) {
+    else if (limits.files[file] && lines < limit * 0.85) {
       console.log(`${file} is down to ${lines} lines. Lower its limit (${limit}) in scripts/size-limits.json.`);
     }
   }
