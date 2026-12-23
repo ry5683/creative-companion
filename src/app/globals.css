@@ -711,7 +711,7 @@ h2 {
   }
 }
 
-/* The photos-and-notes sheet slides in from the side and back out. */
+/* The dark layer behind a dialog: fades in, then out. */
 .cc-shade-in {
   animation: cc-appear 450ms var(--ease-arrive) both;
 }
@@ -754,10 +754,6 @@ h2 {
     transform: none;
   }
 }
-
-/* You just finished a step: its corners close in. */
-
-/* The companion learned something: the next corner of the mark draws in. */
 
 /* Following your editor: the arrow drifts while the connection is live. */
 .cc-drift {
@@ -3023,7 +3019,6 @@ html:not([data-you-away]) .cc-say-pad[data-state="listening"] .cc-say-pad-waves 
   background: var(--ink-muted);
   color: var(--surface-color);
 }
-/* A number you can open (Home's samples and habits): a tile that lifts a little on hover. */
 /* Teach me: the card a Home link pointed at glows once when the page scrolls to it. */
 .cc-card[data-flash] {
   animation: cc-flash 1.6s ease-out;
@@ -3301,7 +3296,6 @@ html:not([data-you-away]) .cc-say-pad[data-state="listening"] .cc-say-pad-waves 
 .cc-tab-btn[data-on] .cc-tab-name {
   font-weight: 600;
 }
-/* He heard "Hey Companion": the dot turns his color and pulses. */
 /* Computers type straight into the bar (this covers the first paint, before the bar knows it's wide). */
 @media (min-width: 761px) {
   .cc-tab-btn,
@@ -3484,7 +3478,6 @@ html:not([data-you-away]) .cc-say-pad[data-state="listening"] .cc-say-pad-waves 
   background: var(--signal-ok);
 }
 
-/* Home's "Waiting for your review": one big row per shoot, the whole row a link. */
 /* The line under its title that says what the number beside Home means. */
 .cc-q-title {
   margin: 0;
@@ -3925,7 +3918,7 @@ html:not([data-you-away]) .cc-say-pad[data-state="listening"] .cc-say-pad-waves 
   gap: 14px 16px;
 }
 
-/* Approved: filter chips with search on the right, rows grouped by when. */
+/* Approved: rows grouped by when, or by shoot. */
 .cc-agrp {
   display: grid;
   gap: 8px;
@@ -4295,7 +4288,7 @@ html:not([data-you-away]) .cc-say-pad[data-state="listening"] .cc-say-pad-waves 
   display: none;
 }
 
-/* What I've learned: two columns of cards, rows with a pill and a button. */
+/* A small count at the right end of a card's title. Then rows with a pill and a button. */
 .cc-card > h2 > .cc-mono {
   margin-left: auto;
   text-decoration: none;
@@ -5650,7 +5643,7 @@ main h1 {
 }
 
 /* Cards lift off the ground: a soft, deep shadow and a hint of light around them. Only the outermost card, so nested cards don't stack shadows. */
-:is(.cc-card, .cc-panel, .cc-shoot-list, .glass) {
+:is(.cc-card, .cc-panel, .cc-shoot-list, .glass):not(:is(.cc-card, .cc-panel, .cc-shoot-list, .glass, .cc-bubble-card, [role="dialog"]) *) {
   box-shadow: var(--shadow-lift);
 }
 
@@ -5678,11 +5671,11 @@ main h1 {
 }
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
-    html:not([data-motion="less"]) main :is(.cc-card, .cc-panel, .cc-shoot-list, .glass):not(.cc-sink, .cc-appear, [data-flash]) {
+    html:not([data-motion="less"]) main :is(.cc-card, .cc-panel, .cc-shoot-list, .glass):not(:is(.cc-card, .cc-panel, .cc-shoot-list, .glass) *):not(.cc-sink, .cc-appear, [data-flash]) {
       animation: cc-tilt linear both;
       animation-timeline: view();
     }
-    html:not([data-motion="less"]) main :is(.cc-card, .cc-panel, .cc-shoot-list, .glass):is(.cc-rise, .cc-loaded):not(.cc-sink, .cc-appear, [data-flash]) {
+    html:not([data-motion="less"]) main :is(.cc-card, .cc-panel, .cc-shoot-list, .glass):not(:is(.cc-card, .cc-panel, .cc-shoot-list, .glass) *):is(.cc-rise, .cc-loaded):not(.cc-sink, .cc-appear, [data-flash]) {
       animation:
         cc-tilt linear both,
         cc-rise-in 450ms var(--ease-arrive) backwards;
