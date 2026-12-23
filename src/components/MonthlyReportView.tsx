@@ -3,9 +3,10 @@
 /*
  * The monthly report page (/report), for the photographer or one client.
  *
- * The numbers come from /api/report (lib/monthlyReport.ts), which reads what the
- * connected accounts sent back. A number that looks wrong is usually wrong
- * there, not here.
+ * The numbers come from /api/report: lib/monthlyReportServer.ts gathers the
+ * month's shoots, edits and approvals, and lib/monthlyReport.ts counts them.
+ * Only the part about results reads connected accounts. A number that looks
+ * wrong is usually wrong there, not here.
  */
 
 import Link from "next/link";
