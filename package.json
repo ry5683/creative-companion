@@ -13,7 +13,7 @@
     "check:fast": "npm run secrets && npm run size && npm run unused && npm run typecheck && npm run lint",
     "secrets": "node scripts/check-secrets.mjs",
     "size": "node scripts/check-size.mjs",
-    "unused": "knip",
+    "unused": "knip && node scripts/check-styles.mjs",
     "build:hosted": "CC_STORAGE=supabase next build",
     "tester:setup": "bash scripts/tester-setup.sh",
     "tester:start": "bash scripts/tester-start.sh",

@@ -10,11 +10,6 @@ name: Checks
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    # A change to writing alone can't break the build, so it skips the run
-    # and saves GitHub Actions minutes.
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
 
 # A new push to the same pull request stops the run still going for the old one.
 concurrency:
@@ -35,6 +30,19 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+
+      # A change to writing alone can't break the build, so it only gets the
+      # quick checks: leaked keys, and whether the app map is still true.
+      - name: See what changed
+        id: changed
+        run: |
+          git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed"
+          if grep -qvE '\.md$|^docs/' "$RUNNER_TEMP/changed"; then echo "code=true"; else echo "code=false"; fi >> "$GITHUB_OUTPUT"
+          if grep -qx 'package-lock.json' "$RUNNER_TEMP/changed"; then echo "packages=true"; else echo "packages=false"; fi >> "$GITHUB_OUTPUT"
+
+      - run: node scripts/check-secrets.mjs
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -43,7 +51,8 @@ jobs:
 
       # Next keeps compiled pieces between builds here, which makes the
       # build step much faster after the first run.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      - if: steps.changed.outputs.code == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .next/cache
           key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
@@ -53,17 +62,29 @@ jobs:
       - run: npm ci --no-audit --no-fund
       # Quickest first, so a problem shows within seconds. Each script says at
       # its top what to do when it fails.
-      - run: npm run secrets
-      - run: npm run size
-      - run: npm run unused
-      # Outside packages the app ships with, checked for known serious holes.
-      # It can miss one (it did for Next.js in December 2026), so it doesn't
-      # replace reading a package's own security news.
-      - run: npm audit --omit=dev --audit-level=high
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
+      # A Revert (GitHub names its branch "revert-...") skips the tidiness
+      # checks: putting old code back must never be held up by its size.
+      - if: steps.changed.outputs.code == 'true' && !startsWith(github.head_ref, 'revert-')
+        run: npm run size
+      - if: steps.changed.outputs.code == 'true' && !startsWith(github.head_ref, 'revert-')
+        run: npm run unused
+      - if: steps.changed.outputs.code == 'false'
+        run: npx vitest run tests/app-map.test.ts
+      # Outside packages the app ships with, checked for known serious holes
+      # when this change touches them, so news about a package never stops
+      # unrelated work. It can miss one (it did for Next.js in December 2026),
+      # so it doesn't replace reading a package's own security news.
+      - if: steps.changed.outputs.packages == 'true'
+        run: npm audit --omit=dev --audit-level=high
+      - if: steps.changed.outputs.code == 'true'
+        run: npm run typecheck
+      - if: steps.changed.outputs.code == 'true'
+        run: npm run lint
+      - if: steps.changed.outputs.code == 'true'
+        run: npm test
       # The hosted build is the one Vercel makes for the live site.
-      - run: npm run build:hosted
+      - if: steps.changed.outputs.code == 'true'
+        run: npm run build:hosted
       # How much each page makes a phone download.
-      - run: npm run size -- pages
+      - if: steps.changed.outputs.code == 'true' && !startsWith(github.head_ref, 'revert-')
+        run: npm run size -- pages

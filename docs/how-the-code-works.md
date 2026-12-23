@@ -579,9 +579,12 @@ the code differ from what the screen says. This table maps them.
 - `@/` in an import means `src/`.
 - **Branches and previews.** Only merges to `main` deploy. Run
   `npm run check` before merging; the **Checks** workflow runs the same on
-  each pull request, plus a check of outside packages for known holes.
-  `npm run check:fast` is the quick part (leaked keys, size, unused code,
-  types, lint). `scripts/check-size.mjs` explains the size limits. Start a branch name with `preview/` only when someone
+  each pull request, plus a check of outside packages for known holes when
+  they change. A change to writing alone gets only the leaked-key and app-map
+  checks, and a Revert skips the size and unused-code ones.
+  `npm run check:fast` is the quick part (leaked keys, size, unused code
+  and styles, types, lint). Each script says at its top what to do when it
+  fails. Start a branch name with `preview/` only when someone
   wants to try the change on a preview site first: each such push uses one
   of the day's limited deploys. See "What deploys" in `docs/deployment.md`.
 - **Pinning something to the bottom of the screen** (a bar, a sheet, a

@@ -16,13 +16,15 @@ function foldersWith(dir: string, file: string): string[] {
 /** docs/app-map.md is how someone who doesn't write code finds their way, so it has to stay true. */
 describe("the app map", () => {
   it("only names files that exist", () => {
-    const named = [...map.matchAll(/`((?:src|docs|supabase|tests)\/[^`\s]+|vercel\.json)`/g)].map((match) => match[1]);
+    const named = [...map.matchAll(/`((?:src|docs|supabase|tests|ios-shell)\/[^`\s]+|ios-shell\/|vercel\.json|capacitor\.config\.ts)`/g)].map((match) => match[1]);
     expect(named.length).toBeGreaterThan(40);
     expect(named.filter((file) => !existsSync(path.join(ROOT, file)))).toEqual([]);
   });
 
   it("lists every page", () => {
-    expect(foldersWith("src/app", "page.tsx").filter((page) => !map.includes(`\`/${page}`))).toEqual([]);
+    // The whole name: `/settings` in the list must not count for a page called `/set`.
+    const listed = (page: string) => map.includes(`\`/${page}\``) || map.includes(`\`/${page}/`);
+    expect(foldersWith("src/app", "page.tsx").filter((page) => !listed(page))).toEqual([]);
   });
 
   it("lists every group of routes", () => {
