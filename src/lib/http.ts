@@ -99,7 +99,10 @@ export function handle<Rest extends unknown[]>(
       }
       return await handler(request, ...rest);
     } catch (error) {
-      if (error instanceof AppError) return errorResponse(error);
+      if (error instanceof AppError) {
+        if (error.status >= 500) logKnownFailure(request, error);
+        return errorResponse(error);
+      }
       logServerError(request, error);
       await alertFounder(request, error);
       return Response.json(
@@ -121,6 +124,16 @@ export function logServerError(request: Request, error: unknown): void {
   const code = (error as { code?: unknown }).code;
   const where = `${request.method} ${new URL(request.url).pathname}`;
   console.error(`[server error] ${where} ${e.name}${typeof code === "string" ? ` ${code}` : ""}: ${e.message.slice(0, 300)}`);
+}
+
+/**
+ * A failure the app expected and already explained on screen, such as Claude
+ * being busy or a key missing. Logged under the same words, so one search in
+ * Vercel's logs finds every kind. Only its code: the message can quote a
+ * person's own words.
+ */
+function logKnownFailure(request: Request, error: AppError): void {
+  console.error(`[server error] ${request.method} ${new URL(request.url).pathname} ${error.status} ${error.code}`);
 }
 
 /** Emails the founder about an unexpected error (hosted, when email is set up). Never throws. */

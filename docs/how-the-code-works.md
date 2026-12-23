@@ -1,6 +1,7 @@
 # How the code works
 
-A guide for someone who has never seen this code. Read the
+A guide for someone who has never seen this code. If something is broken, or
+you don't write code, start with the [app map](app-map.md) instead. Read the
 [README](../README.md) first for what the app does. This page explains how
 it is built, where each piece lives, and what the code's own words mean.
 
@@ -578,7 +579,12 @@ the code differ from what the screen says. This table maps them.
 - `@/` in an import means `src/`.
 - **Branches and previews.** Only merges to `main` deploy. Run
   `npm run check` before merging; the **Checks** workflow runs the same on
-  each pull request. Start a branch name with `preview/` only when someone
+  each pull request, plus a check of outside packages for known holes when
+  they change. A change to writing alone gets only the leaked-key check and
+  the tests, and a Revert skips the size, unused-code and package ones.
+  `npm run check:fast` is the quick part (leaked keys, size, unused code
+  and styles, types, lint). Each script says at its top what to do when it
+  fails. Start a branch name with `preview/` only when someone
   wants to try the change on a preview site first: each such push uses one
   of the day's limited deploys. See "What deploys" in `docs/deployment.md`.
 - **Pinning something to the bottom of the screen** (a bar, a sheet, a

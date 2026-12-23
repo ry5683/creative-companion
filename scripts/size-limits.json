@@ -1,0 +1,43 @@
+{
+  "newFile": 500,
+  "files": {
+    "src/app/globals.css": 6080,
+    "src/components/sections.tsx": 2760,
+    "src/lib/companion/lively.ts": 2670,
+    "src/components/home/new-home.css": 1640,
+    "src/app/welcome/landing.css": 1380,
+    "src/components/Workspace.tsx": 1340,
+    "src/components/PostPreview.tsx": 1290,
+    "src/components/VoiceBar.tsx": 1280,
+    "src/components/NewShoot.tsx": 1210,
+    "src/components/SettingsView.tsx": 1070,
+    "src/components/home/NewHome.tsx": 1000,
+    "src/lib/companion/checks.ts": 950,
+    "src/components/TeachMe.tsx": 940,
+    "src/lib/social/publishServer.ts": 870,
+    "src/lib/learning.ts": 840,
+    "src/lib/service.ts": 800,
+    "src/lib/site/fonts.ts": 800,
+    "src/lib/companion/pet.ts": 750,
+    "src/lib/types.ts": 730,
+    "src/lib/postStats.ts": 720,
+    "src/lib/social/store.ts": 670,
+    "src/components/ProjectList.tsx": 660,
+    "src/lib/companion/shapes/index.ts": 660,
+    "src/components/site/SitePreview.tsx": 590,
+    "src/lib/store.ts": 590,
+    "src/components/landing/Landing.tsx": 580,
+    "src/lib/site/capture.ts": 580,
+    "src/components/icons.tsx": 550,
+    "src/lib/voiceAgent/run.ts": 550,
+    "src/components/MonthlyReportView.tsx": 540,
+    "src/components/SetupFlow.tsx": 540
+  },
+  "pageKb": 350,
+  "pagesKb": {
+    "/projects/[id]": 460,
+    "/new": 425,
+    "/settings": 400,
+    "/": 365
+  }
+}

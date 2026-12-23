@@ -343,7 +343,7 @@ async function openPhoto(file: Blob, maxEdge: number, log: string[]): Promise<{ 
     readErr = err;
   }
   if (!rawBuffer) {
-    if (isRaw(file as Blob & { name?: string })) throw readErr ?? new Error(unreadablePhoto(file));
+    if (isRaw(file as Blob & { name?: string })) throw readErr instanceof Error ? readErr : new Error(unreadablePhoto(file));
     // Direct decode on the File handle — matches how the original working code decoded photos.
     return { decoded: await decodeAny(file, 1, true, log), bytes: null };
   }

@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST as createProjectRoute } from "@/app/api/projects/route";
+import { AppError } from "@/lib/errors";
 import { checkRequestSource, handle } from "@/lib/http";
 import { useTempDataDir } from "./helpers";
 
@@ -73,6 +74,27 @@ describe("checking where a request came from", () => {
     });
     const allowed = await ok(request("http://localhost:3000/api", { host: "localhost:3000" }));
     expect(allowed.status).toBe(200);
+  });
+});
+
+describe("what reaches the server log", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const send = (error: AppError) =>
+    handle(async () => {
+      throw error;
+    })(request("http://localhost:3000/api/voice", { host: "localhost:3000" }));
+
+  it("names a service that failed under the words docs/app-map.md says to search for, without what the person wrote", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await send(new AppError(503, "AI_BUSY", "Couldn't rewrite \u201cLee and Sam\u201d."));
+    expect(response.status).toBe(503);
+    expect(log.mock.calls).toEqual([["[server error] POST /api/voice 503 AI_BUSY"]]);
+  });
+
+  it("stays quiet about ordinary refusals", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await send(new AppError(404, "NOT_FOUND", "That shoot was not found."));
+    expect(log).not.toHaveBeenCalled();
   });
 });
 

@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreExportsUsedInFile": true,
+  "entry": ["public/sw.js", "scripts/font-index/*.js", "experiments/**/*.run.ts", "experiments/**/run.mjs"],
+  "ignoreDependencies": ["ffmpeg-static"]
+}

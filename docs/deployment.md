@@ -212,7 +212,8 @@ With no preview, Vercel's build check no longer runs on pull requests. The
 **Checks** workflow (`.github/workflows/checks.yml`) runs instead on every
 pull request that is not a draft: typecheck, lint, tests and the hosted
 build (`npm run build:hosted`, the build Vercel makes for the live site).
-A pull request that only changes Markdown or `docs/` skips it. On a private
+A pull request that only changes Markdown or `docs/` gets just the quick
+checks (leaked keys and the tests). On a private
 repository it uses GitHub Actions minutes (2,000 a month on GitHub Free);
 if they run out the workflow stops starting, so run `npm run check` on your
 own computer before merging.

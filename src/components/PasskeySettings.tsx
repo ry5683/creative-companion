@@ -44,7 +44,7 @@ export function PasskeySettings() {
   useEffect(() => {
     if (!hosted) return;
     let stopped = false;
-    fetchList().then((found) => !stopped && setList(found));
+    void fetchList().then((found) => !stopped && setList(found));
     return () => {
       stopped = true;
     };
