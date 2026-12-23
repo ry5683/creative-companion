@@ -108,6 +108,11 @@ added to the shoot; only its original is skipped, and the app says so.
   Until it runs, the client's "Send" on kind words says it isn't
   switched on yet; approving still works.
 
+- `20261220000000_forget_deleted_people.sql` (**to apply**, last): when an
+  account is deleted, its email address also leaves feedback, the
+  early-access list and requests to join. It also clears the email from
+  feedback whose account is already gone. Until it runs, those emails stay.
+
 To change a plan's AI allowance later, run this in the SQL editor:
 `update public.plan_limits set ai_calls_per_day = 60 where plan = 'creator';`
 The site-wide ceiling is `update public.ai_limits set calls_per_day_total = 2000;`.

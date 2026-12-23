@@ -155,6 +155,42 @@ describe("documents table", () => {
   });
 });
 
+describe("every table and function in the database", () => {
+  /**
+   * Nothing new can be added that anyone may read: these look at the whole
+   * database, not a list someone has to remember to update.
+   */
+  it("has row-level security on every table, with every rule limited to the person's own rows", async () => {
+    const open = await db.query(`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and not relrowsecurity`);
+    expect(open.rows).toEqual([]);
+    const loose = await db.query(
+      `select tablename, policyname from pg_policies where schemaname in ('public', 'storage')
+       and (roles <> '{authenticated}' or coalesce(qual, with_check) not like '%auth.uid()%' or coalesce(with_check, qual) not like '%auth.uid()%')`,
+    );
+    expect(loose.rows).toEqual([]);
+    const views = await db.query(`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind in ('v', 'm')`);
+    expect(views.rows).toEqual([]);
+  });
+
+  it("gives a signed-out caller no table, and only functions that ask for the server's key", async () => {
+    const tables = await db.query(`select table_name from information_schema.role_table_grants where table_schema = 'public' and grantee in ('anon', 'PUBLIC')`);
+    expect(tables.rows).toEqual([]);
+    const functions = await db.query<{ proname: string }>(
+      `select proname from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')
+       and prosrc not like '%check_public_key(p_key)%' order by proname`,
+    );
+    // cc_ready_* only answer "yes, this update has been run".
+    expect(functions.rows.map((r) => r.proname).filter((name) => !name.startsWith("cc_ready_"))).toEqual(["documents_touch_updated_at"]);
+  });
+
+  it("pins where every function that runs with full rights looks things up", async () => {
+    const loose = await db.query(
+      `select proname from pg_proc where pronamespace = 'public'::regnamespace and prosecdef and not coalesce(proconfig::text, '') like '%search_path=%'`,
+    );
+    expect(loose.rows).toEqual([]);
+  });
+});
+
 describe("photos bucket", () => {
   it("is private, takes originals (phone, RAW, video) and leaves the size to the project's limit", async () => {
     const bucket = await db.query(`select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'photos'`);
@@ -861,6 +897,27 @@ describe("the admin board", () => {
     expect(after.rows[0].f).toMatchObject({ open: 0, done: 1 });
     for (let i = 0; i < 9; i++) await as(bob, `select public.send_feedback('/home', 'again')`);
     await expect(as(bob, `select public.send_feedback('/home', 'one too many')`)).rejects.toThrow(/cc_feedback_limit/);
+  });
+});
+
+describe("deleting an account", () => {
+  it("forgets a deleted person's email in feedback, the early-access list and requests, and nobody else's", async () => {
+    const CARA = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    await db.exec(`delete from public.feedback`); // Bob used up his notes for the day above
+    await db.query(`insert into auth.users (id, email) values ($1, 'Cara@Example.com')`, [CARA]);
+    for (const [id, email] of [[CARA, "cara@example.com"], [BOB, "bob@example.com"]]) {
+      await as({ role: "authenticated", user: id }, `select public.send_feedback('/', 'a note from ' || $1)`, [email]);
+      await db.query(`insert into public.waitlist (email) values ($1) on conflict do nothing`, [email]);
+      await db.query(`insert into public.access_requests (email, source) values ($1, 'form') on conflict do nothing`, [email]);
+    }
+    await db.query(`delete from auth.users where id = $1`, [CARA]);
+    const notes = await db.query(`select email from public.feedback where message like 'a note from %' order by id`);
+    expect(notes.rows).toEqual([{ email: null }, { email: "bob@example.com" }]);
+    for (const table of ["waitlist", "access_requests"]) {
+      const left = await db.query(`select email from public.${table} where email in ('cara@example.com', 'bob@example.com')`);
+      expect(left.rows, table).toEqual([{ email: "bob@example.com" }]);
+    }
+    await db.exec(`delete from public.feedback; delete from public.waitlist; delete from public.access_requests; delete from public.audit_log;`);
   });
 });
 
