@@ -34,7 +34,7 @@ const KEYS = [
   ["Slack token", /\bxox[abprs]-[\w-]{20,}/g],
   ["Private key", /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----(?:\s|\\n)*(?:[A-Za-z0-9+/=\s]|\\n){100,}/g],
   // Any setting whose name says it's secret, with a real-looking value beside it.
-  ["secret setting", /\b[A-Z][A-Z0-9_]*(?:SECRET|PRIVATE_KEY|API_KEY|SECRET_KEY|SOCIAL_KEY|DEMO_KEY|TOKEN)["']?\s*[=:,]\s*["']?(?=[\w+/=-]*\d)[\w+/=-]{24,}/g],
+  ["secret setting", /\b\w*(?:SECRET|PRIVATE_KEY|API_KEY|SECRET_KEY|SOCIAL_KEY|DEMO_KEY|TOKEN|PASSWORD|[sS]ecret|[pP]rivateKey|[aA]piKey|[aA]ccessToken)["']?\s*(?:[=:,]|\?\?|: ?string ?=)\s*["'`]?(?=[\w+/=-]*\d)[\w+/=-]{24,}/g],
 ];
 const BIGGEST_BYTES = 2 * 1024 * 1024;
 

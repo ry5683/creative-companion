@@ -34,11 +34,12 @@ jobs:
           fetch-depth: 2
 
       # A change to writing alone can't break the build, so it only gets the
-      # quick checks: leaked keys, and whether the app map is still true.
+      # quick checks: leaked keys and the tests (some read docs/, such as
+      # the app map's).
       - name: See what changed
         id: changed
         run: |
-          git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed"
+          git diff --no-renames --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed"
           if grep -qvE '\.md$|^docs/' "$RUNNER_TEMP/changed"; then echo "code=true"; else echo "code=false"; fi >> "$GITHUB_OUTPUT"
           if grep -qx 'package-lock.json' "$RUNNER_TEMP/changed"; then echo "packages=true"; else echo "packages=false"; fi >> "$GITHUB_OUTPUT"
 
@@ -68,20 +69,17 @@ jobs:
         run: npm run size
       - if: steps.changed.outputs.code == 'true' && !startsWith(github.head_ref, 'revert-')
         run: npm run unused
-      - if: steps.changed.outputs.code == 'false'
-        run: npx vitest run tests/app-map.test.ts
       # Outside packages the app ships with, checked for known serious holes
       # when this change touches them, so news about a package never stops
       # unrelated work. It can miss one (it did for Next.js in December 2026),
       # so it doesn't replace reading a package's own security news.
-      - if: steps.changed.outputs.packages == 'true'
+      - if: steps.changed.outputs.packages == 'true' && !startsWith(github.head_ref, 'revert-')
         run: npm audit --omit=dev --audit-level=high
       - if: steps.changed.outputs.code == 'true'
         run: npm run typecheck
       - if: steps.changed.outputs.code == 'true'
         run: npm run lint
-      - if: steps.changed.outputs.code == 'true'
-        run: npm test
+      - run: npm test
       # The hosted build is the one Vercel makes for the live site.
       - if: steps.changed.outputs.code == 'true'
         run: npm run build:hosted

@@ -18,6 +18,6 @@ The owner doesn't write code and must be able to follow and undo every change.
 - **Take out what your change replaces:** the old code, its styles and its tests.
 - **Comments say why it's there and what it connects to,** not what the line does. If a code file you touch doesn't open with one, add it: what it's for, what uses it and what it relies on. Change the comment when you change the code.
 - **Keep the map true.** A new page, route folder or moved file goes in `docs/app-map.md` in the same change. How a part works goes in `docs/how-the-code-works.md`.
-- **Run `npm run check:fast` and `npm test` before every push,** and `npm run check` before asking for a merge. Writing only: `npm run secrets` and the map test are enough. If a check fails, fix the cause. Limits live in `scripts/size-limits.json`: raise one only with a reason in the pull request.
+- **Run `npm run check:fast` and `npm test` before every push,** and `npm run check` before asking for a merge. Writing only: `npm run secrets` and `npm test` are enough. If a check fails, fix the cause. Limits live in `scripts/size-limits.json`: raise one only with a reason in the pull request.
 - **When the live site is broken,** undo first (`docs/app-map.md`, "Undoing a change") and find the cause afterward. An undo can skip the size and unused-code checks, never the tests or the build.
 - **Merging to `main` puts it on the live site.** Wait for the owner's yes.
