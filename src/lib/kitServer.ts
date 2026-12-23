@@ -24,21 +24,17 @@ export async function makeKit(projectId: string): Promise<{ path: string; expire
   }
   const seconds = KIT_HOURS * 60 * 60;
   const expiresAt = new Date(Date.now() + seconds * 1000).toISOString();
-  const photos: string[] = [];
-  const photoIds: string[] = [];
-  for (const slide of post?.slides ?? []) {
-    const photo = project.photos.find((p) => p.id === slide.photoId);
-    if (!photo) continue;
-    photos.push(await storage.shareBlob(photoKey(project.id, photo), seconds));
-    photoIds.push(photo.id);
-  }
-  const shared = new Map<string, string>();
+  // One link per photo, made the first time it's needed and shared by the post and the TikTok.
+  const links = new Map<string, Promise<string>>();
   const link = async (photoId: string) => {
     const photo = project.photos.find((p) => p.id === photoId);
     if (!photo) return null;
-    if (!shared.has(photoId)) shared.set(photoId, await storage.shareBlob(photoKey(project.id, photo), seconds));
-    return shared.get(photoId)!;
+    const made = links.get(photoId) ?? storage.shareBlob(photoKey(project.id, photo), seconds);
+    links.set(photoId, made);
+    return made;
   };
+  const photoIds = (post?.slides ?? []).flatMap(({ photoId }) => (photoId && project.photos.some((p) => p.id === photoId) ? [photoId] : []));
+  const photos = (await Promise.all(photoIds.map(link))).filter((url) => url !== null);
   const kit: PostKit = {
     v: 1,
     name: project.name,

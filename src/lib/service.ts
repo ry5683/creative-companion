@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readCaptions, readFocus, readFrame, readLocal, readPin } from "./postFrame";
 import { readBeatExtras, splitOldCover } from "./beats";
-import { AppError, badRequest } from "./errors";
+import { AppError, badRequest, notFound } from "./errors";
 import { NOT_OK_MESSAGE, mayPost, readLimitNote, readOkToPost, readPostLimits } from "./okToPost";
 import { cancelProjectPosts } from "./social/publishServer";
 import { getProvider, type AIImage, type AIProvider } from "./ai/provider";
@@ -38,7 +38,8 @@ import { buildWritingRulesSection } from "./writingRules";
 import { PAID_PLATFORMS, PLANS } from "./plans";
 import { PIN_TITLE_LIMIT, PLATFORM_RULES, type Platform } from "./platforms";
 import { currentPlanId } from "./billing/plan";
-import { getProject, readPhoto, updateProject } from "./store";
+import { getStorage } from "./storage";
+import { getProject, photoKey, updateProject } from "./store";
 import type {
   BlogContent,
   ReelContent,
@@ -226,14 +227,17 @@ export function parseBlog(project: Project, raw: string): BlogContent {
 
 /** The shoot's photos (up to 12) to send to the AI, each labeled P1, P2... in order. */
 export async function loadImages(project: Project): Promise<AIImage[]> {
-  const images: AIImage[] = [];
-  for (const [index, photo] of project.photos.slice(0, MAX_AI_PHOTOS).entries()) {
-    const stored = await readPhoto(project.id, photo.id);
-    // A smaller copy halves what each photo costs (see ai/shrink.ts).
-    const { bytes, mimeType } = await shrinkForAI(stored.bytes, photo.mimeType);
-    images.push({ label: `P${index + 1}`, mimeType, base64: bytes.toString("base64") });
-  }
-  return images;
+  const storage = getStorage();
+  // All at once: every draft waits for these, and one after another took a trip to storage each.
+  return Promise.all(
+    project.photos.slice(0, MAX_AI_PHOTOS).map(async (photo, index) => {
+      const stored = await storage.readBlob(photoKey(project.id, photo));
+      if (!stored) throw notFound("Photo");
+      // A smaller copy halves what each photo costs (see ai/shrink.ts).
+      const { bytes, mimeType } = await shrinkForAI(stored, photo.mimeType);
+      return { label: `P${index + 1}`, mimeType, base64: bytes.toString("base64") };
+    }),
+  );
 }
 
 /**

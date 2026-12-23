@@ -5,7 +5,7 @@ import { logEvent } from "./learning";
 import { buildContext } from "./prompts";
 import { loadImages } from "./service";
 import { creatorOf } from "./creators";
-import { getProject, listProjects, updateProject } from "./store";
+import { getProject, listFullProjects, updateProject } from "./store";
 import type { ContextSource, Project } from "./types";
 
 /**
@@ -103,16 +103,8 @@ export async function knownFromEarlierShoots(project: Project): Promise<string[]
   if (!place) return [];
   const creatorId = creatorOf(project);
   const known: string[] = [];
-  const others = (await listProjects())
-    .filter((s) => s.id !== project.id && s.creatorId === creatorId && !s.sample)
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  for (const summary of others) {
-    let other: Project;
-    try {
-      other = await getProject(summary.id);
-    } catch {
-      continue; // Deleted while reading.
-    }
+  for (const { project: other, summary } of await listFullProjects()) {
+    if (other.id === project.id || summary.creatorId !== creatorId || other.sample) continue;
     if (placeOf(other) !== place) continue;
     for (const detail of other.details) {
       if (PLACE_LABEL.test(detail.label) || !detail.value.trim()) continue;
