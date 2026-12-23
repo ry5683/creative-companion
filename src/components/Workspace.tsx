@@ -882,7 +882,7 @@ export function Workspace() {
       case "press": {
         const pressed = pressButton(action.label);
         if (pressed.ok) return say(`Pressed ${pressed.label}.`);
-        return say(pressed.reason === "danger" ? "Delete and remove need a tap." : `No “${action.label}” button here.`);
+        return say(pressed.reason === "danger" ? "That one needs a tap." : `No “${action.label}” button here.`);
       }
       case "write":
         if (project.carousel || project.blog) return say("Already written. Say “write it again”.");

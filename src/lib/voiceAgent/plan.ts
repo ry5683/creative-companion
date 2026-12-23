@@ -190,8 +190,12 @@ export function describeShoots(shoots: ShootInfo[]): string {
   ].join("\n");
 }
 
-/** Steps that can't be undone with a tap: he asks first, and a spoken yes goes ahead. */
-export const RISKY = /\b(delete|remove|sign out|log out|forget|clear|discard|publish|post now|post it|send|pay|buy|upgrade|subscribe|cancel (?:my )?plan|disconnect)\b/i;
+/**
+ * Buttons whose effect can't be undone with a tap. run.ts asks first and goes
+ * ahead on a spoken yes; lib/pressButton.ts (a button's name said outright)
+ * never presses them itself. "Try again now" publishes a post that failed.
+ */
+export const RISKY = /\b(delete|remove|sign out|log out|forget|clear|discard|publish|post now|post it|try again now|send|pay|buy|upgrade|subscribe|cancel (?:my )?plan|disconnect)\b/i;
 
 /** "Yes", "yeah do it", "go ahead": a spoken go-ahead. */
 export function isYes(text: string): boolean {
