@@ -490,6 +490,9 @@ before the tour; `src/lib/setup.ts` remembers it was done or skipped.
 
 ## Security, in one place
 
+The short version. [security.md](security.md) has the whole picture: what
+stops what, the plan for a bad day, and the regular checks.
+
 - **Sign-in** (hosted only): email links, no passwords (`src/lib/auth.ts`,
   `src/app/api/auth/`). The Lightroom and Resolve tools sign in with an
   emailed code (`src/lib/pluginAuth.ts`, `src/app/api/plugin/`).
@@ -499,7 +502,11 @@ before the tour; `src/lib/setup.ts` remembers it was done or skipped.
   person and gives the route only that person's storage.
 - **What pages may load:** `src/lib/securityHeaders.ts`.
 - **Fetching other websites** (to match a blog's look) refuses private
-  network addresses: `src/lib/site/fetchSite.ts`.
+  network addresses: `src/lib/site/fetchSite.ts`. Addresses kept in the
+  database are checked by `src/lib/publicAddress.ts` before the server calls
+  them.
+- **Uploaded videos** are opened by ffmpeg with only real video types
+  allowed and none of the server's keys: `src/lib/ffmpeg.ts`.
 - **AI limits** per person when hosted: `src/lib/usage.ts`.
 - **Keys** are read only on the server and never sent to the browser.
 

@@ -17,7 +17,7 @@ describe("website address", () => {
 
 describe("addresses the server must never fetch", () => {
   it("refuses loopback, private, link-local, metadata and reserved addresses", () => {
-    for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "224.0.0.1", "::1", "::", "::ffff:127.0.0.1", "::ffff:7f00:1", "fc00::1", "fd12::1", "fe80::1", "ff02::1", "2002:7f00:1::", "not-an-ip"]) {
+    for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "224.0.0.1", "::1", "::", "::ffff:127.0.0.1", "::ffff:7f00:1", "0:0:0:0:0:ffff:7f00:1", "0:0:0:0:0:ffff:a9fe:a9fe", "fc00::1", "fd12::1", "fe80::1", "ff02::1", "2002:7f00:1::", "not-an-ip"]) {
       expect(isPrivateAddress(ip), ip).toBe(true);
     }
   });

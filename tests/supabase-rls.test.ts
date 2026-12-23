@@ -54,6 +54,9 @@ const SUPABASE_STAND_IN = `
   grant select, insert, update, delete on storage.objects to anon, authenticated, service_role;
   grant select on storage.buckets to anon, authenticated, service_role;
   grant all on all tables in schema public to service_role;
+  -- As a real Supabase project does: everything new starts out open to everyone, and a migration has to close it.
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 `;
 
 const ALICE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -152,6 +155,51 @@ describe("documents table", () => {
     const left = await db.query(`select count(*)::int as n from public.documents`);
     expect(left.rows).toEqual([{ n: 0 }]);
     await db.query(`insert into auth.users (id) values ($1)`, [ALICE]);
+  });
+});
+
+describe("every table and function in the database", () => {
+  /**
+   * Nothing new can be added that anyone may read: these look at the whole
+   * database, not a list someone has to remember to update.
+   */
+  it("has row-level security on every table, with every rule limited to the person's own rows", async () => {
+    const open = await db.query(`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and not relrowsecurity`);
+    expect(open.rows).toEqual([]);
+    // Word for word, so a rule that only asks "is anyone signed in?" or adds an "or ..." fails here.
+    const own = [
+      /^\(\( SELECT auth\.uid\(\) AS uid\) = user_id\)$/,
+      /^\(user_id = \( SELECT auth\.uid\(\) AS uid\)\)$/,
+      /^\(\(bucket_id = '(photos|kits)'::text\) AND \(\(storage\.foldername\(name\)\)\[1\] = \(\( SELECT auth\.uid\(\) AS uid\)\)::text\)\)$/,
+    ];
+    const rules = await db.query<{ policyname: string; roles: string; qual: string | null; with_check: string | null }>(
+      `select policyname, roles::text, qual, with_check from pg_policies where schemaname in ('public', 'storage')`,
+    );
+    expect(rules.rows.length).toBeGreaterThan(10);
+    for (const { policyname, roles, qual, with_check } of rules.rows) {
+      expect(roles, policyname).toBe("{authenticated}");
+      for (const rule of [qual, with_check]) if (rule !== null) expect(own.some((shape) => shape.test(rule)), `${policyname}: ${rule}`).toBe(true);
+    }
+    const views = await db.query(`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind in ('v', 'm')`);
+    expect(views.rows).toEqual([]);
+  });
+
+  it("gives a signed-out caller no table, and only functions that ask for the server's key", async () => {
+    const tables = await db.query(`select table_name from information_schema.role_table_grants where table_schema = 'public' and grantee in ('anon', 'PUBLIC')`);
+    expect(tables.rows).toEqual([]);
+    const functions = await db.query<{ proname: string }>(
+      `select proname from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')
+       and prosrc not like '%check_public_key(p_key)%' order by proname`,
+    );
+    // cc_ready_* only answer "yes, this update has been run".
+    expect(functions.rows.map((r) => r.proname).filter((name) => !name.startsWith("cc_ready_"))).toEqual(["documents_touch_updated_at"]);
+  });
+
+  it("pins where every function that runs with full rights looks things up", async () => {
+    const loose = await db.query(
+      `select proname from pg_proc where pronamespace = 'public'::regnamespace and prosecdef and not coalesce(proconfig::text, '') like '%search_path=%'`,
+    );
+    expect(loose.rows).toEqual([]);
   });
 });
 
@@ -861,6 +909,39 @@ describe("the admin board", () => {
     expect(after.rows[0].f).toMatchObject({ open: 0, done: 1 });
     for (let i = 0; i < 9; i++) await as(bob, `select public.send_feedback('/home', 'again')`);
     await expect(as(bob, `select public.send_feedback('/home', 'one too many')`)).rejects.toThrow(/cc_feedback_limit/);
+  });
+});
+
+describe("deleting an account", () => {
+  it("forgets a deleted person's email in feedback, the early-access list and requests, and nobody else's", async () => {
+    const CARA = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    await db.exec(`delete from public.feedback`); // Bob used up his notes for the day above
+    await db.query(`insert into auth.users (id, email) values ($1, 'Cara@Example.com')`, [CARA]);
+    for (const [id, email] of [[CARA, "cara@example.com"], [BOB, "bob@example.com"]]) {
+      await as({ role: "authenticated", user: id }, `select public.send_feedback('/', 'a note from ' || $1)`, [email]);
+      await db.query(`insert into public.waitlist (email) values ($1) on conflict do nothing`, [email]);
+      await db.query(`insert into public.access_requests (email, source) values ($1, 'form') on conflict do nothing`, [email]);
+    }
+    await db.query(`delete from auth.users where id = $1`, [CARA]);
+    const notes = await db.query(`select email from public.feedback where message like 'a note from %' order by id`);
+    expect(notes.rows).toEqual([{ email: null }, { email: "bob@example.com" }]);
+    for (const table of ["waitlist", "access_requests"]) {
+      const left = await db.query(`select email from public.${table} where email in ('cara@example.com', 'bob@example.com')`);
+      expect(left.rows, table).toEqual([{ email: "bob@example.com" }]);
+    }
+    await db.exec(`delete from public.feedback; delete from public.waitlist; delete from public.access_requests; delete from public.audit_log;`);
+  });
+
+  it("still deletes the account when one of those lists is missing", async () => {
+    const DAN = "eeeeeeee-1111-4eee-8eee-eeeeeeeeeeee";
+    await db.query(`insert into auth.users (id, email) values ($1, 'dan@example.com')`, [DAN]);
+    await db.query(`insert into public.access_requests (email, source) values ('dan@example.com', 'form')`);
+    await db.exec(`alter table public.waitlist rename to waitlist_away`);
+    await db.query(`delete from auth.users where id = $1`, [DAN]);
+    await db.exec(`alter table public.waitlist_away rename to waitlist`);
+    expect((await db.query(`select 1 from auth.users where id = $1`, [DAN])).rows).toEqual([]);
+    expect((await db.query(`select 1 from public.access_requests where email = 'dan@example.com'`)).rows).toEqual([]);
+    await db.exec(`delete from public.audit_log`);
   });
 });
 

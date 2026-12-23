@@ -1,14 +1,15 @@
 /**
  * "Press Looks good": finds the button on screen whose name best matches
  * what was said, and presses it, so anything a tap can do, voice can too.
- * Never presses buttons that delete or remove: those need a real tap.
+ * Never presses buttons that delete, publish, send or pay (RISKY in
+ * lib/voiceAgent/plan.ts, one list for all of voice): the companion asks
+ * first (lib/voiceAgent/run.ts), or it needs a real tap.
  * Browser only.
  */
 
 import { pageScroller } from "./pageScroll";
 import { reduceMotion } from "@/lib/access";
-
-const DANGER = /\b(delete|remove|sign out|forget|clear|discard)\b/i;
+import { RISKY } from "./voiceAgent/plan";
 
 const words = (s: string) =>
   s
@@ -50,7 +51,7 @@ export function pressButton(spoken: string, root: ParentNode = document, match: 
   if (!best || best.score < (match === "whole" ? 2 : 0.5) || (match === "whole" && want.length < 2 && best.score < 3)) {
     return { ok: false, reason: "none" };
   }
-  if (DANGER.test(best.label)) return { ok: false, reason: "danger" };
+  if (RISKY.test(best.label)) return { ok: false, reason: "danger" };
   best.el.click();
   return { ok: true, label: best.label };
 }

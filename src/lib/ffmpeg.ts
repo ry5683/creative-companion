@@ -64,6 +64,39 @@ export class FfmpegError extends Error {
 }
 
 /**
+ * What ffmpeg may open. It decides what a file is from its contents and
+ * name, so an "upload" can really be a playlist that tells ffmpeg to open
+ * other files or web addresses. Only real video containers (the types in
+ * lib/uploads.ts, ORIGINAL_TYPES) and the poster JPEG this app makes itself
+ * are allowed, and only from disk. A new upload type needs its container
+ * added here too; tests/playable-video.test.ts checks each one.
+ */
+const SAFE_INPUT = [
+  "-protocol_whitelist",
+  "file",
+  "-format_whitelist",
+  "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,mxf,asf,flv,mpeg,mpegvideo,ogg,dv,hevc,h264,jpeg_pipe,image2",
+  // Only the decoders real cameras, phones and editors need, out of about 500. Most of ffmpeg's
+  // security holes are in rare ones: CVE-2026-70632 let a made-up CineForm .avi run code, and the
+  // version ffmpeg-static ships (7.0.2) has no fix. Remove nothing here without checking uploads.
+  "-codec_whitelist",
+  [
+    "h264,hevc,av1,libdav1d,libaom-av1,vp8,vp9,libvpx,libvpx-vp9,mpeg4,mpeg2video,mpeg1video,h263,prores,dnxhd,mjpeg,png,dvvideo",
+    "wmv1,wmv2,wmv3,vc1,flv,theora,v210,qtrle,msmpeg4,msmpeg4v2,rawvideo",
+    "aac,aac_fixed,aac_latm,mp3,mp3float,mp2,mp2float,ac3,ac3_fixed,eac3,dca,opus,libopus,vorbis,flac,alac,wmav1,wmav2,wmapro,amrnb,amrwb",
+    "pcm_s8,pcm_f64le,pcm_f64be,pcm_dvd,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be,pcm_u8,pcm_alaw,pcm_mulaw,pcm_bluray,pcm_s16le_planar,adpcm_ms,adpcm_ima_wav,adpcm_ima_qt",
+  ].join(","),
+  // A tiny file can claim an enormous picture and use up the server's memory. 8K video is 35 million.
+  "-max_pixels",
+  "40000000",
+];
+
+/** ffmpeg's arguments with SAFE_INPUT put before every input, so no caller can forget it. */
+export function guardedArgs(args: string[]): string[] {
+  return args.flatMap((arg) => (arg === "-i" ? [...SAFE_INPUT, arg] : [arg]));
+}
+
+/**
  * Runs ffmpeg and resolves with what it printed to stderr (where it writes
  * everything, including the file's description). Rejects when it fails or
  * takes longer than `timeoutMs`, unless `allowFailure` (used for probing,
@@ -73,7 +106,13 @@ export function runFfmpeg(args: string[], timeoutMs: number, allowFailure = fals
   const binary = ffmpegBinary();
   if (!binary) return Promise.reject(new FfmpegError("ffmpeg is not available"));
   return new Promise((resolve, reject) => {
-    const child = spawn(/* turbopackIgnore: true */ binary, ["-hide_banner", "-nostdin", ...args], { stdio: ["ignore", "ignore", "pipe"] });
+    const child = spawn(/* turbopackIgnore: true */ binary, ["-hide_banner", "-nostdin", ...guardedArgs(args)], {
+      stdio: ["ignore", "ignore", "pipe"],
+      // ffmpeg opens strangers' files, so it isn't handed the server's keys.
+      // GCONV_PATH points nowhere on purpose: the static build crashes when it loads the system's
+      // character tables, which it did for every camera .mts file.
+      env: { NODE_ENV: process.env.NODE_ENV, PATH: process.env.PATH, GCONV_PATH: "/nonexistent" },
+    });
     let err = "";
     let timedOut = false;
     const timer = setTimeout(() => {

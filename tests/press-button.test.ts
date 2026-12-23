@@ -27,4 +27,12 @@ describe("pressing a button by its name", () => {
     expect(pressButton("Photos and notes", root, "whole")).toEqual({ ok: true, label: "Photos and notes · 12 photos" });
     expect(pressed).toEqual(["Photos and notes · 12 photos"]);
   });
+
+  it("never presses a button that deletes, publishes, sends or pays: he asks first instead", () => {
+    for (const label of ["Post it", "Post now", "Try again now", "Publish", "Send", "Delete shoot", "Upgrade to Studio"]) {
+      const { root, pressed } = page([label, "Calendar"]);
+      for (const match of ["whole", "fuzzy"] as const) expect(pressButton(label, root, match), label).toEqual({ ok: false, reason: "danger" });
+      expect(pressed).toEqual([]);
+    }
+  });
 });

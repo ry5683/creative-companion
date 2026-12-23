@@ -6,6 +6,8 @@ import { NOT_OK_MESSAGE, mayPost } from "../okToPost";
 import { DEFAULT_CREATOR_ID } from "../creators";
 import { getStorage, isHosted } from "../storage";
 import { getProject, outgoingPhotoKey } from "../store";
+import { isPublicHttps } from "../publicAddress";
+import { isPhotoLink } from "../supabaseStorage";
 import type { Project } from "../types";
 import {
   API_MAX_PHOTOS,
@@ -618,6 +620,10 @@ export async function sendOne(due: DuePost, saveTokens: (sealed: string | null, 
   if (post.media.some((m) => !m.url) && !isMockSocial()) {
     return { outcome: "failed", error: "Posting photos needs the online app: platforms can't reach photos on this computer." };
   }
+  // The calendar can be written to without the app's pages, so never fetch or pass on a "photo" from anywhere but our own storage.
+  if (isHosted() && post.media.some((m) => !isPhotoLink(m.url ?? ""))) {
+    return { outcome: "failed", error: "A photo for this post isn't one of yours in the app. Schedule it again from the shoot." };
+  }
   try {
     const connection = await openConnection(account, saveTokens);
     const published = await providerFor(platform).publish(connection, {
@@ -719,8 +725,7 @@ export async function saveDevice(body: Record<string, unknown>): Promise<void> {
   const keys = (body.keys ?? {}) as Record<string, unknown>;
   const endpoint = body.endpoint;
   if (
-    typeof endpoint !== "string" ||
-    !/^https:\/\/\S+$/.test(endpoint) ||
+    !isPublicHttps(endpoint) ||
     endpoint.length > 1000 ||
     typeof keys.p256dh !== "string" ||
     typeof keys.auth !== "string" ||

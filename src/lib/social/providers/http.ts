@@ -99,11 +99,11 @@ export const form = (value: Record<string, string>, headers: Record<string, stri
 
 export const bearer = (token: string): Record<string, string> => ({ Authorization: `Bearer ${token}` });
 
-/** Downloads one photo for platforms that want the bytes rather than a link. */
+/** Downloads one photo for platforms that want the bytes rather than a link. Never follows it elsewhere: sendOne checked this address (isPhotoLink), not the next. */
 export async function photoBytes(platform: string, url: string): Promise<{ bytes: Uint8Array; type: string }> {
   let response: Response;
   try {
-    response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
+    response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store", redirect: "error" });
   } catch {
     throw new PlatformError(`A photo couldn't be fetched for ${platform}. It will be tried again.`, { retry: true });
   }

@@ -1,7 +1,8 @@
 import type { Incoming } from "../inbox";
 import type { PostResults } from "../results";
+import { isPublicHttps } from "../../publicAddress";
 import { after, bearer, call, count, defined, earlierPost, isoTime, json, photoBytes } from "./http";
-import { PlatformError, type Connection, type OutgoingPost, type Published, type SocialProvider, type Tokens, type EarlierPost } from "./types";
+import { PlatformError, type ConnectedAccount, type Connection, type OutgoingPost, type Published, type SocialProvider, type Tokens, type EarlierPost } from "./types";
 
 /**
  * Bluesky, with an app password: the person makes one in Bluesky
@@ -30,7 +31,17 @@ function jwtExpiry(token: string): string | null {
 function serverOf(body: Record<string, unknown>): string {
   const services = (body.didDoc as { service?: { id?: string; serviceEndpoint?: string }[] } | undefined)?.service ?? [];
   const pds = services.find((s) => s.id === "#atproto_pds")?.serviceEndpoint;
-  return typeof pds === "string" && /^https:\/\//.test(pds) ? pds.replace(/\/+$/, "") : ENTRYWAY;
+  return isPublicHttps(pds) ? pds.replace(/\/+$/, "") : ENTRYWAY;
+}
+
+/**
+ * Calls the person's own server. Its address is stored with their account,
+ * so it is checked on every call, and it may not send us on to another address.
+ */
+async function callServer(account: ConnectedAccount, method: string, init: RequestInit = {}) {
+  const server = account.extra?.server ?? ENTRYWAY;
+  if (!isPublicHttps(server)) throw new PlatformError("That Bluesky server's address can't be used. Connect Bluesky again in Settings.", { reconnect: true });
+  return call(NAME, `${server}/xrpc/${method}`, { ...init, redirect: "error" });
 }
 
 function sessionTokens(body: Record<string, unknown>): Tokens {
@@ -88,18 +99,16 @@ export const bluesky: SocialProvider = {
   async refresh({ account, tokens }) {
     if (tokens.expiresAt && Date.parse(tokens.expiresAt) - Date.now() > 5 * 60_000) return null;
     if (!tokens.refresh) return null;
-    const server = account.extra?.server ?? ENTRYWAY;
-    const { body } = await call(NAME, `${server}/xrpc/com.atproto.server.refreshSession`, { method: "POST", headers: bearer(tokens.refresh) });
+    const { body } = await callServer(account, "com.atproto.server.refreshSession", { method: "POST", headers: bearer(tokens.refresh) });
     return sessionTokens(body as Record<string, unknown>);
   },
 
   async publish({ account, tokens }: Connection, post: OutgoingPost): Promise<Published> {
-    const server = account.extra?.server ?? ENTRYWAY;
     const images: unknown[] = [];
     for (const photo of post.photos.slice(0, 4)) {
       const { bytes, type } = await photoBytes(NAME, photo.url);
       if (bytes.byteLength > BLUESKY_MAX_IMAGE_BYTES) throw new PlatformError("A photo is too large for Bluesky (1 MB at most). Schedule it again from the shoot.");
-      const { body } = await call(NAME, `${server}/xrpc/com.atproto.repo.uploadBlob`, {
+      const { body } = await callServer(account, "com.atproto.repo.uploadBlob", {
         method: "POST",
         headers: { ...bearer(tokens.access), "Content-Type": type },
         body: Buffer.from(bytes),
@@ -116,9 +125,9 @@ export const bluesky: SocialProvider = {
       facets: facets(post.text),
       ...(images.length ? { embed: { $type: "app.bsky.embed.images", images } } : {}),
     };
-    const { body } = await call(
-      NAME,
-      `${server}/xrpc/com.atproto.repo.createRecord`,
+    const { body } = await callServer(
+      account,
+      "com.atproto.repo.createRecord",
       json({ repo: account.id, collection: "app.bsky.feed.post", record }, bearer(tokens.access)),
     );
     const uri = String((body as { uri?: string } | null)?.uri ?? "");
@@ -129,8 +138,7 @@ export const bluesky: SocialProvider = {
   },
 
   async fetchIncoming({ account, tokens }: Connection, since: string): Promise<Incoming[]> {
-    const server = account.extra?.server ?? ENTRYWAY;
-    const { body } = await call(NAME, `${server}/xrpc/app.bsky.notification.listNotifications?limit=50`, { headers: bearer(tokens.access) });
+    const { body } = await callServer(account, "app.bsky.notification.listNotifications?limit=50", { headers: bearer(tokens.access) });
     const out: Incoming[] = [];
     for (const n of (body as { notifications?: Record<string, unknown>[] } | null)?.notifications ?? []) {
       if (!["reply", "mention", "quote"].includes(String(n.reason))) continue;
@@ -157,7 +165,6 @@ export const bluesky: SocialProvider = {
   },
 
   async sendReply({ account, tokens }: Connection, item: Incoming, text: string): Promise<Published> {
-    const server = account.extra?.server ?? ENTRYWAY;
     const { uri, cid, rootUri, rootCid } = item.replyTo;
     if (!uri || !cid) throw new PlatformError("Bluesky didn't say which post to answer.");
     const record = {
@@ -168,7 +175,7 @@ export const bluesky: SocialProvider = {
       facets: facets(text),
       reply: { root: { uri: rootUri || uri, cid: rootCid || cid }, parent: { uri, cid } },
     };
-    const { body } = await call(NAME, `${server}/xrpc/com.atproto.repo.createRecord`, json({ repo: account.id, collection: "app.bsky.feed.post", record }, bearer(tokens.access)));
+    const { body } = await callServer(account, "com.atproto.repo.createRecord", json({ repo: account.id, collection: "app.bsky.feed.post", record }, bearer(tokens.access)));
     const made = String((body as { uri?: string } | null)?.uri ?? "");
     const handle = account.handle?.replace(/^@/, "") ?? account.id;
     return { id: made, url: made ? `https://bsky.app/profile/${handle}/post/${made.split("/").pop()}` : null };

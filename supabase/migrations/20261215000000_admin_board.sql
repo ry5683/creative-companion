@@ -81,7 +81,7 @@ $$;
 create table if not exists public.feedback (
   id bigint generated always as identity primary key,
   user_id uuid references auth.users (id) on delete set null,
-  -- Kept so a note still says who sent it after their account is gone.
+  -- So the founder can reply. Cleared when the account is deleted (*_security_fixes.sql).
   email text,
   -- The page it was sent from, without anything after "?" (lib/feedback.ts).
   page text not null check (length(page) <= 200),

@@ -1,5 +1,6 @@
 import webpush from "web-push";
 import { emailPerson } from "../email";
+import { isPublicHttps } from "../publicAddress";
 import { escapeHtml, renderEmail, type EmailBlock } from "../email-design";
 import { CHANNEL_LABELS } from "./accounts";
 import { apnsKeys, isAppleDevice, sendToApple } from "./apns";
@@ -118,6 +119,8 @@ export function pushKeys(): { publicKey: string; privateKey: string; subject: st
 
 /** Sends one notification to one device. "gone" when the browser says the device no longer takes them. */
 async function push(device: PushDevice, message: ReadyMessage, keys: NonNullable<ReturnType<typeof pushKeys>>): Promise<"sent" | "gone" | "failed"> {
+  // Checked again here: a device can be saved to the database without the app's own check (saveDevice).
+  if (!isPublicHttps(device.endpoint)) return "gone";
   try {
     await webpush.sendNotification(
       { endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
