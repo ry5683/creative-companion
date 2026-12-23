@@ -54,6 +54,9 @@ const SUPABASE_STAND_IN = `
   grant select, insert, update, delete on storage.objects to anon, authenticated, service_role;
   grant select on storage.buckets to anon, authenticated, service_role;
   grant all on all tables in schema public to service_role;
+  -- As a real Supabase project does: everything new starts out open to everyone, and a migration has to close it.
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 `;
 
 const ALICE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -163,11 +166,20 @@ describe("every table and function in the database", () => {
   it("has row-level security on every table, with every rule limited to the person's own rows", async () => {
     const open = await db.query(`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and not relrowsecurity`);
     expect(open.rows).toEqual([]);
-    const loose = await db.query(
-      `select tablename, policyname from pg_policies where schemaname in ('public', 'storage')
-       and (roles <> '{authenticated}' or coalesce(qual, with_check) not like '%auth.uid()%' or coalesce(with_check, qual) not like '%auth.uid()%')`,
+    // Word for word, so a rule that only asks "is anyone signed in?" or adds an "or ..." fails here.
+    const own = [
+      /^\(\( SELECT auth\.uid\(\) AS uid\) = user_id\)$/,
+      /^\(user_id = \( SELECT auth\.uid\(\) AS uid\)\)$/,
+      /^\(\(bucket_id = '(photos|kits)'::text\) AND \(\(storage\.foldername\(name\)\)\[1\] = \(\( SELECT auth\.uid\(\) AS uid\)\)::text\)\)$/,
+    ];
+    const rules = await db.query<{ policyname: string; roles: string; qual: string | null; with_check: string | null }>(
+      `select policyname, roles::text, qual, with_check from pg_policies where schemaname in ('public', 'storage')`,
     );
-    expect(loose.rows).toEqual([]);
+    expect(rules.rows.length).toBeGreaterThan(10);
+    for (const { policyname, roles, qual, with_check } of rules.rows) {
+      expect(roles, policyname).toBe("{authenticated}");
+      for (const rule of [qual, with_check]) if (rule !== null) expect(own.some((shape) => shape.test(rule)), `${policyname}: ${rule}`).toBe(true);
+    }
     const views = await db.query(`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind in ('v', 'm')`);
     expect(views.rows).toEqual([]);
   });
@@ -918,6 +930,18 @@ describe("deleting an account", () => {
       expect(left.rows, table).toEqual([{ email: "bob@example.com" }]);
     }
     await db.exec(`delete from public.feedback; delete from public.waitlist; delete from public.access_requests; delete from public.audit_log;`);
+  });
+
+  it("still deletes the account when one of those lists is missing", async () => {
+    const DAN = "eeeeeeee-1111-4eee-8eee-eeeeeeeeeeee";
+    await db.query(`insert into auth.users (id, email) values ($1, 'dan@example.com')`, [DAN]);
+    await db.query(`insert into public.access_requests (email, source) values ('dan@example.com', 'form')`);
+    await db.exec(`alter table public.waitlist rename to waitlist_away`);
+    await db.query(`delete from auth.users where id = $1`, [DAN]);
+    await db.exec(`alter table public.waitlist_away rename to waitlist`);
+    expect((await db.query(`select 1 from auth.users where id = $1`, [DAN])).rows).toEqual([]);
+    expect((await db.query(`select 1 from public.access_requests where email = 'dan@example.com'`)).rows).toEqual([]);
+    await db.exec(`delete from public.audit_log`);
   });
 });
 
