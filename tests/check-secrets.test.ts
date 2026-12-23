@@ -22,6 +22,10 @@ const KEYS: Record<string, string> = {
   GitHub: `ghp_${letters(36)}`,
   "private key on one line": `-----BEGIN ${"PRIVATE KEY"}-----\\n${letters(110)}\\n-----END`,
   "key with no shape of its own": `CC_PUSH_PRIVATE_KEY=${letters(43)}`,
+  "key as a fallback in code": `process.env.CC_DEMO_KEY ?? "${letters(43)}"`,
+  "key with a type beside it": `const API_KEY: string = "${letters(43)}"`,
+  "key under a code-style name": `clientSecret: "${letters(30)}"`,
+  "database password": `SUPABASE_DB_PASSWORD=${letters(24)}`,
 };
 
 describe("the check for leaked keys", () => {

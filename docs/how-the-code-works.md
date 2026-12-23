@@ -580,8 +580,8 @@ the code differ from what the screen says. This table maps them.
 - **Branches and previews.** Only merges to `main` deploy. Run
   `npm run check` before merging; the **Checks** workflow runs the same on
   each pull request, plus a check of outside packages for known holes when
-  they change. A change to writing alone gets only the leaked-key and app-map
-  checks, and a Revert skips the size and unused-code ones.
+  they change. A change to writing alone gets only the leaked-key check and
+  the tests, and a Revert skips the size, unused-code and package ones.
   `npm run check:fast` is the quick part (leaked keys, size, unused code
   and styles, types, lint). Each script says at its top what to do when it
   fails. Start a branch name with `preview/` only when someone
