@@ -82,13 +82,13 @@ const SAFE_INPUT = [
   "-codec_whitelist",
   [
     "h264,hevc,av1,libdav1d,libaom-av1,vp8,vp9,libvpx,libvpx-vp9,mpeg4,mpeg2video,mpeg1video,h263,prores,dnxhd,mjpeg,png,dvvideo",
-    "wmv1,wmv2,wmv3,vc1,flv,theora,msmpeg4,msmpeg4v2,rawvideo",
+    "wmv1,wmv2,wmv3,vc1,flv,theora,v210,qtrle,msmpeg4,msmpeg4v2,rawvideo",
     "aac,aac_fixed,aac_latm,mp3,mp3float,mp2,mp2float,ac3,ac3_fixed,eac3,dca,opus,libopus,vorbis,flac,alac,wmav1,wmav2,wmapro,amrnb,amrwb",
-    "pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be,pcm_u8,pcm_alaw,pcm_mulaw,pcm_bluray,pcm_s16le_planar,adpcm_ms,adpcm_ima_wav,adpcm_ima_qt",
+    "pcm_s8,pcm_f64le,pcm_f64be,pcm_dvd,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be,pcm_u8,pcm_alaw,pcm_mulaw,pcm_bluray,pcm_s16le_planar,adpcm_ms,adpcm_ima_wav,adpcm_ima_qt",
   ].join(","),
-  // A tiny file can claim an enormous picture and use up the server's memory. 12K video is 80 million.
+  // A tiny file can claim an enormous picture and use up the server's memory. 8K video is 35 million.
   "-max_pixels",
-  "100000000",
+  "40000000",
 ];
 
 /** ffmpeg's arguments with SAFE_INPUT put before every input, so no caller can forget it. */

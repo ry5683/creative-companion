@@ -234,7 +234,7 @@ describe.skipIf(!ffmpeg)("making a copy every browser plays", () => {
 
   it("refuses a small file with an enormous picture in it", async () => {
     const file = path.join(clipDir, "huge.mov");
-    execFileSync(ffmpeg!, ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=black:size=12000x12000:rate=1", "-frames:v", "1", "-c:v", "png", file]);
+    execFileSync(ffmpeg!, ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=black:size=8000x8000:rate=1", "-frames:v", "1", "-c:v", "png", file]);
     await expect(runFfmpeg(["-i", file, "-frames:v", "1", "-f", "null", "-"], 30_000)).rejects.toThrow();
   }, 60_000);
 
