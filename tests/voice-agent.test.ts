@@ -40,7 +40,7 @@ describe("voice plans are checked before anything is done", () => {
   });
 
   it("asks first for anything that can't be undone with a tap", () => {
-    for (const label of ["Delete the Work mix", "Sign out", "Publish now", "Send", "Upgrade to Studio", "Disconnect Instagram"]) expect(RISKY.test(label)).toBe(true);
+    for (const label of ["Delete the Work mix", "Sign out", "Publish now", "Send", "Post it", "Upgrade to Studio", "Disconnect Instagram"]) expect(RISKY.test(label)).toBe(true);
     for (const label of ["Calm", "Approve", "Edit the caption", "Next"]) expect(RISKY.test(label)).toBe(false);
     expect(isYes("yeah do it")).toBe(true);
     expect(isYes("go ahead")).toBe(true);

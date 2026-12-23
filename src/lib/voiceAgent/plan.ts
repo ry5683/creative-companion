@@ -191,7 +191,7 @@ export function describeShoots(shoots: ShootInfo[]): string {
 }
 
 /** Steps that can't be undone with a tap: he asks first, and a spoken yes goes ahead. */
-export const RISKY = /\b(delete|remove|sign out|log out|forget|clear|discard|publish|post now|send|pay|buy|upgrade|subscribe|cancel (?:my )?plan|disconnect)\b/i;
+export const RISKY = /\b(delete|remove|sign out|log out|forget|clear|discard|publish|post now|post it|send|pay|buy|upgrade|subscribe|cancel (?:my )?plan|disconnect)\b/i;
 
 /** "Yes", "yeah do it", "go ahead": a spoken go-ahead. */
 export function isYes(text: string): boolean {
