@@ -70,7 +70,8 @@ First your own accounts: a new password and two-step sign-in on your email,
 Supabase, Vercel, GitHub and Stripe. Remove access tokens you don't
 recognize there.
 
-Then for each key: make a new one, put it in Vercel (Settings, Environment
+**If you paused the site in step 1,** replace the keys below now, turn the
+old ones off, and test everything in step 6. Otherwise, for each key: make a new one, put it in Vercel (Settings, Environment
 Variables), redeploy, check that the app works, and only then turn the old
 one off. **If someone is using a key right now, turn it off first.** That
 part of the app stops until the new one is in.
@@ -82,6 +83,7 @@ part of the app stops until the new one is in.
 | `SUPABASE_SECRET_KEY` | Read and change everything | Supabase, Settings, API Keys: create a new secret key, then delete the old one (it can't be brought back). Also change it in the `.env.local` file on your computer. If the older `service_role` key still works there, disable the legacy keys |
 | `CC_DEMO_KEY` | Use the server's own functions | Run `openssl rand -hex 32`. Put it in Vercel and redeploy, then at once run `update public.public_limits set key_hash = encode(sha256(convert_to('<the new key>', 'UTF8')), 'hex');` in the SQL editor. Client links, plans and publishing fail for the minutes in between |
 | `STRIPE_SECRET_KEY` | See customers and payments | Stripe, API keys, the ⋯ menu, **Rotate key**. Choose **Now** if it's being misused |
+| The database password (not in Vercel) | Read and change everything | Supabase, Database, Settings, **Reset database password**. The app doesn't use it |
 | `CC_REVIEW_CODE` | Sign in as the App Review account | Delete it, or 10 new random digits |
 
 **Then, if they may have been seen too:**
@@ -128,7 +130,7 @@ Then add a test that fails without the fix, and a line to
 
 - **Every week, by itself:** `.github/dependabot.yml` opens a pull request
   on Mondays with newer versions of outside code.
-- **Every month:** `npm audit`, and the security news of
+- **Every week, by Claude** (ask for "the regular outside-code check"): `npm audit`, and the security news of
   [Next.js](https://nextjs.org/blog),
   [Supabase](https://supabase.com/changelog) and
   [ffmpeg](https://ffmpeg.org/security.html). Read the news too: in December
@@ -159,8 +161,8 @@ These live in dashboards, so no test can see them.
 - **The video program is old.** ffmpeg 7.0.2 has known holes. The worst one
   found (CVE-2026-70632, a made-up CineForm video) is closed by allowing only
   about 50 of its 500 decoders, but another could turn up in one of those. A
-  hole there could reach the server's keys. GoPro CineForm videos are kept
-  but not converted.
+  hole there could reach the server's keys. A few rare kinds (GoPro CineForm,
+  JPEG 2000, FFV1) and anything larger than 8K are kept but not converted.
 - **One busy account can use up the day's AI for everyone** (`ai_limits`).
 - **Plan limits can be stepped around.** Someone technical can save shoots
   and photos straight to their own part of the database, past the monthly
