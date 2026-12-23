@@ -113,6 +113,9 @@ export function lookFor(i: LookInput): Look {
       return look("wide");
     case "happy":
       return look("content");
+    case "neutral":
+    case undefined:
+      break; // No strong expression: his longer feelings decide, below.
   }
 
   if (fe) {

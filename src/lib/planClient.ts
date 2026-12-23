@@ -85,7 +85,7 @@ export function usePlan(enabled = true): MyPlan | null {
       loadPlan()
         .then((p) => alive && setPlan(p))
         .catch(() => undefined);
-    read();
+    void read();
     window.addEventListener(CHANGED_EVENT, read);
     return () => {
       alive = false;

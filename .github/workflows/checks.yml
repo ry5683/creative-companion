@@ -1,5 +1,6 @@
-# Checks every pull request before it is merged: types, lint, tests and the
-# same production build Vercel runs. Vercel only deploys `main` now (see
+# Checks every pull request before it is merged: leaked keys, size, unused
+# code, known holes in outside packages, types, lint, tests and the same
+# production build Vercel runs. Vercel only deploys `main` now (see
 # vercel.json and docs/deployment.md, "What deploys"), so this is the check
 # that catches a change that would break the live site's build.
 #
@@ -23,6 +24,8 @@ concurrency:
 permissions:
   contents: read
 
+# The actions below are named by the exact version (the long code), so nobody
+# can swap in different code under the same name. The comment is the release.
 jobs:
   check:
     name: Typecheck, lint, test, build
@@ -31,16 +34,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
 
       # Next keeps compiled pieces between builds here, which makes the
       # build step much faster after the first run.
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .next/cache
           key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
@@ -48,8 +51,19 @@ jobs:
             next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
 
       - run: npm ci --no-audit --no-fund
+      # Quickest first, so a problem shows within seconds. Each script says at
+      # its top what to do when it fails.
+      - run: npm run secrets
+      - run: npm run size
+      - run: npm run unused
+      # Outside packages the app ships with, checked for known serious holes.
+      # It can miss one (it did for Next.js in December 2026), so it doesn't
+      # replace reading a package's own security news.
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
       # The hosted build is the one Vercel makes for the live site.
       - run: npm run build:hosted
+      # How much each page makes a phone download.
+      - run: npm run size -- pages
