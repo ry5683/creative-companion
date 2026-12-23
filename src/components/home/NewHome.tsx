@@ -1,5 +1,13 @@
 "use client";
 
+/*
+ * The new Home being tried out, which most people don't see yet.
+ *
+ * It shows the shoots from /api/projects and lets you approve posts right there,
+ * using the same routes as an open shoot (Workspace.tsx). The Home everyone else
+ * sees is HomeSummary.tsx, put on the page by app/page.tsx.
+ */
+
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";

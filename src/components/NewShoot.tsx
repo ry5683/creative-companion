@@ -1,5 +1,17 @@
 "use client";
 
+/*
+ * The New shoot page (/new): name the shoot, add photos and videos, say or type
+ * what happened, and pick which posts to write.
+ *
+ * Photos are made smaller here first (lib/client.ts), then saved through
+ * /api/projects/[id]/photos; videos go through lib/videoClient.ts. When it's
+ * done, the shoot opens in Workspace.tsx, where the posts are written.
+ *
+ * Photos won't add? Look at this file for a new shoot, and at PhotosSection in
+ * sections.tsx for one that already exists.
+ */
+
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { ApiError, api, jsonRequest, resizeImage, snapshotFiles } from "@/lib/client";

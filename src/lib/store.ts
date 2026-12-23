@@ -1,3 +1,11 @@
+/*
+ * Reads and saves shoots: every shoot, photo and draft goes through here, so if
+ * this breaks, nothing loads or saves.
+ *
+ * It decides what is saved, not where. Where is storage.ts: Supabase on the live
+ * site (supabaseStorage.ts), or a folder on your own computer.
+ */
+
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { badRequest, notFound } from "./errors";

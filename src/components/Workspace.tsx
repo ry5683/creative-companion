@@ -1,5 +1,18 @@
 "use client";
 
+/*
+ * One open shoot (/projects/...): its photos and notes, the posts written from
+ * them, and approving each one. The center of the app.
+ *
+ * This file decides what is on screen and calls the server (/api/projects/[id]
+ * and the addresses under it). The parts it shows, such as the photos and each
+ * kind of post, are in sections.tsx. The writing itself happens on the server,
+ * in lib/service.ts.
+ *
+ * Many other components borrow its types and small helpers, so a mistake here
+ * can show up on Home too.
+ */
+
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";

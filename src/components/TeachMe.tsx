@@ -1,5 +1,14 @@
 "use client";
 
+/*
+ * The Teach me page (/learning): how you write, the voices for you and your
+ * clients, and what the app has learned from your edits, which you can confirm
+ * or remove.
+ *
+ * What it shows is kept by lib/learning.ts and reaches this page through
+ * /api/creators. Every new draft reads the same lessons (lib/service.ts).
+ */
+
 import { StandingAsksCard } from "./StandingAsksCard";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";

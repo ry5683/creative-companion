@@ -1,3 +1,11 @@
+/*
+ * What the app has learned about how someone writes: their habits, how sure it is
+ * of each one, and which feedback taught it.
+ *
+ * Feedback and edits add to it (/api/projects/[id]/feedback, editLessons.ts),
+ * service.ts reads it for every draft, and the Teach me page shows it.
+ */
+
 import { randomUUID } from "node:crypto";
 import { groupOf, listComponents } from "./components";
 import type { AIProvider } from "./ai/provider";

@@ -1,5 +1,14 @@
 "use client";
 
+/*
+ * The Settings page: your look, Companion, connected accounts, your plan and
+ * your data. Most rows are their own component (see the imports below), so this
+ * file is mainly the order they come in and which ones show.
+ *
+ * A row that is missing is often hidden on purpose until a setup step is done:
+ * see docs/feature-readiness.md.
+ */
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";

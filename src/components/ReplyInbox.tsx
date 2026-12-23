@@ -1,5 +1,14 @@
 "use client";
 
+/*
+ * The Replies page (/replies): comments and messages from connected accounts,
+ * each with a drafted answer to approve.
+ *
+ * It reads and answers through /api/replies (lib/social/repliesServer.ts). An
+ * account that can't be read shows its own red line here; connect it again in
+ * Settings.
+ */
+
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, jsonRequest } from "@/lib/client";

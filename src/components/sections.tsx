@@ -1,5 +1,14 @@
 "use client";
 
+/*
+ * The parts of an open shoot: photos, notes, and one section for each kind of
+ * post, with its text, preview and buttons. Workspace.tsx puts them on the page;
+ * the New shoot page borrows a few.
+ *
+ * They save through /api/projects/[id]. How a post looks as a preview is in
+ * PostPreview.tsx and DraftPreviews.tsx.
+ */
+
 import { startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PaneSwap } from "./PaneSwap";
 import { ApiError, api, copyText, downloadText, jsonRequest, resizeImage, sendDirect, snapshotFiles } from "@/lib/client";
