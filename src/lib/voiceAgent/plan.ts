@@ -193,12 +193,13 @@ export function describeShoots(shoots: ShootInfo[]): string {
 /**
  * Buttons whose effect can't be undone with a tap. run.ts asks first and goes
  * ahead on a spoken yes; lib/pressButton.ts (a button's name said outright)
- * never presses them itself. "Try again now" publishes a post that failed.
+ * never presses them itself. "Try again now" publishes a post that failed; the last three let people in.
  */
-export const RISKY = /\b(delete|remove|sign out|log out|forget|clear|discard|publish|post now|post it|try again now|send|pay|buy|upgrade|subscribe|cancel (?:my )?plan|disconnect)\b/i;
+export const RISKY = /\b(delete|remove|sign out|log out|forget|clear|discard|publish|post now|post it|try again now|send|pay|buy|upgrade|subscribe|cancel (?:my )?plan|disconnect|invite|approve after all|make tester)\b/i;
 
-/** "Yes", "yeah do it", "go ahead": a spoken go-ahead. */
+/** "Yes", "yeah do it", "go ahead": a spoken go-ahead. Never with a "no" or "wait" in it ("ok, never mind"). */
 export function isYes(text: string): boolean {
+  if (/\b(?:no|not|nope|nah|never ?mind|cancel|stop|don'?t|wait|hold on)\b/i.test(text)) return false;
   return /^(?:yes|yeah|yep|yup|sure|ok(?:ay)?|do it|go ahead|confirm|please do|that'?s right|correct)\b/i.test(text.trim());
 }
 
