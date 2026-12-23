@@ -6,7 +6,7 @@ import { buildContext } from "./prompts";
 import { loadImages } from "./service";
 import { creatorOf } from "./creators";
 import { getProject, listProjects, updateProject } from "./store";
-import type { CompanionQuestion, ContextSource, Project } from "./types";
+import type { ContextSource, Project } from "./types";
 
 /**
  * The companion asks one question at a time about something the photos and
@@ -211,5 +211,3 @@ export async function dismissQuestion(projectId: string, questionId: string): Pr
   await logEvent(saved, "question", "reject", { component: questionId });
   return saved;
 }
-
-export type { CompanionQuestion };

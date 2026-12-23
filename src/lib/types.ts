@@ -393,7 +393,7 @@ export interface Project {
   autoDraft?: AutoDraft;
   /** A week of posts made from this shoot (Studio's week planner, lib/weekPlan.ts). */
   weekPlan?: WeekPlan | null;
-  /** The guided tour's sample shoot (lib/sampleShoot.ts): prewritten, never counted, teaches nothing, deleted after. */
+  /** A sample shoot left over from the first guided tour (lib/sampleShoot.ts): never counted, teaches nothing, deleted on the next visit. */
   sample?: boolean;
   /** A throwback: a past shoot shared again, and when it really happened (lib/throwback.ts). */
   throwbackOf?: ThrowbackOf;
@@ -513,7 +513,7 @@ export interface ProjectSummary {
   draftCount: number;
   /** True while Lightroom is connected to this shoot (a session running and heard from recently). */
   connected?: boolean;
-  /** The guided tour's sample shoot: shown with a Sample badge. */
+  /** Left over from the first guided tour: shown with a Sample badge. */
   sample?: boolean;
   /** True while the companion is writing this export's posts (lib/exportReady.ts). */
   writing?: boolean;

@@ -11,8 +11,6 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/projects/*/photos/*/playable": ["./node_modules/ffmpeg-static/ffmpeg"],
     "/api/projects/*/videos/process": ["./node_modules/ffmpeg-static/ffmpeg"],
-    // The tour's sample shoot reads its photos from disk (lib/sampleShoot.ts).
-    "/api/projects/sample": ["./public/sample-shoot/**"],
   },
   async redirects() {
     // Brand voice used to be its own page; its samples and profile now live on

@@ -17,8 +17,6 @@ import { RESUME_VOICE_EVENT, openFilePicker } from "./VoiceBar";
 import { VoiceCommands } from "./VoiceContext";
 import { VoiceNote } from "./VoiceNote";
 import { isVideoFile, prepareVideoPoster } from "@/lib/videoClient";
-import { SAMPLE_KEY, SAMPLE_MADE_EVENT, SAMPLE_NAME, SAMPLE_NOTE, SAMPLE_PHOTOS, SAMPLE_STEP_EVENT, type SampleStep } from "@/lib/companion/tourSample";
-import { prefersReducedMotion } from "@/lib/companion/store";
 import { ChevronDownIcon, PlayIcon } from "./icons";
 import { Collapsible } from "./brand";
 import { GalleryStart } from "./GalleryStart";
@@ -37,10 +35,6 @@ import { isZipFile, photosFromZip, zipNote } from "@/lib/zip";
  * Nothing is sent until Write: then the shoot is made, each photo goes up
  * (the app's copy, a small one for the screen, and the original untouched),
  * and the shoot opens and starts writing.
- *
- * The guided tour fills this page in with a sample shoot (its photos land
- * here, he types the note) through SAMPLE_STEP_EVENT; Write then makes the
- * sample with its posts already written (lib/sampleShoot.ts), not a real one.
  */
 
 const MAKE: { kind: OutputKind; label: string; hint: string }[] = [
@@ -175,8 +169,6 @@ export function NewShoot() {
   const [pastWhen, setPastWhen] = useState("");
   /** "More options": the name and who it's for, folded until wanted. */
   const [more, setMore] = useState(false);
-  /** Filled in by the tour: Write makes the sample shoot (no upload, no AI, not counted). */
-  const [sample, setSample] = useState(false);
 
   // "New shoot, Maya and Jordan" said on Home arrives as ?name=.
   useEffect(() => {
@@ -210,110 +202,6 @@ export function NewShoot() {
   }, [busy]);
 
   const locked = busy || isMade;
-
-  // The tour drives the sample: photos land one by one, he fills in the name and what to make, and types the note.
-  const addRef = useRef<(files: File[]) => Promise<void>>(async () => undefined);
-  const photosRef = useRef(photos);
-  const addingSample = useRef(false);
-  const writingSample = useRef(false);
-  useEffect(() => {
-    photosRef.current = photos;
-  });
-  useEffect(() => {
-    let gone = false;
-    const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, prefersReducedMotion() ? 0 : ms));
-    const onStep = async (event: Event) => {
-      const detail = (event as CustomEvent<SampleStep>).detail;
-      if (detail.step === "over") return setOver(detail.on);
-      if (detail.step === "clear") {
-        setSample(false);
-        setMore(false);
-        addingSample.current = false;
-        setOver(false);
-        // Back from the sample's page: the page may come back as it was left, mid "Opening your sample shoot".
-        if (writingSample.current) {
-          writingSample.current = false;
-          setBusy(false);
-          setProgress(null);
-          setError(null);
-        }
-        if (!made.current) {
-          photosRef.current.forEach((p) => URL.revokeObjectURL(p.url));
-          setPhotos([]);
-          setNote("");
-          setName("");
-          pickedMake.current = true;
-          setMake(["carousel", "blog"]);
-        }
-        return;
-      }
-      setSample(true);
-      if (detail.step === "photos") {
-        // Once: asked twice (the upload played, and Next was pressed), they still go in only once.
-        if (photosRef.current.length || addingSample.current) return;
-        addingSample.current = true;
-        const files = await Promise.all(
-          SAMPLE_PHOTOS.map(async (photo) => new File([await (await fetch(photo.src)).blob()], photo.name, { type: "image/jpeg" })),
-        );
-        for (const file of files) {
-          if (gone) return;
-          await addRef.current([file]);
-          await pause(260);
-        }
-      } else if (detail.step === "name") {
-        setMore(true);
-        setName(SAMPLE_NAME);
-      } else if (detail.step === "make") {
-        pickedMake.current = true;
-        setMake(OUTPUT_KINDS.filter((kind) => canMakeRef.current(kind)));
-      } else if (detail.step === "note") {
-        // Typed a few words at a time, so it reads as him writing it.
-        const words = SAMPLE_NOTE.split(" ");
-        for (let i = 1; i <= words.length && !gone; i += 2) {
-          setNote(words.slice(0, i).join(" "));
-          await pause(70);
-        }
-        setNote(SAMPLE_NOTE);
-      }
-    };
-    const handler = (event: Event) => void onStep(event).catch(() => undefined);
-    addEventListener(SAMPLE_STEP_EVENT, handler);
-    return () => {
-      gone = true;
-      removeEventListener(SAMPLE_STEP_EVENT, handler);
-    };
-  }, []);
-  const canMakeRef = useRef(canMake);
-  useEffect(() => {
-    canMakeRef.current = canMake;
-    addRef.current = (files) => add(files);
-  });
-
-  /** The tour's sample: made on the server with its posts already written, then opened. */
-  async function writeSample() {
-    writingSample.current = true;
-    setBusy(true);
-    setError(null);
-    companionHold("new-shoot:write", "think");
-    try {
-      setProgress({ what: "Writing your sample posts", done: 0, of: 1 });
-      const { project } = await api<{ project: Project }>("/api/projects/sample", jsonRequest("POST", { make: make.filter(canMake) }));
-      try {
-        localStorage.setItem(SAMPLE_KEY, project.id);
-      } catch {
-        // Only used to tidy up a sample left behind; the tour deletes it anyway.
-      }
-      setProgress({ what: "Opening your sample shoot", done: 1, of: 1 });
-      companionHold("new-shoot:write", null);
-      dispatchEvent(new CustomEvent(SAMPLE_MADE_EVENT, { detail: project.id }));
-      router.push(`/projects/${project.id}`, { transitionTypes: FORWARD });
-    } catch (cause) {
-      companionHold("new-shoot:write", null);
-      setError((cause as Error).message);
-      setBusy(false);
-      setProgress(null);
-    }
-  }
 
   async function add(files: FileList | File[] | null) {
     if (locked) return;
@@ -476,14 +364,13 @@ export function NewShoot() {
 
   // Photos in and no name yet: once, a moment later, he offers one.
   useEffect(() => {
-    // Not for the tour's sample: he names the sample himself, without asking the AI.
-    if (autoAsked.current || sample || locked || name.trim() || photos.length === 0 || opening > 0) return;
+    if (autoAsked.current || locked || name.trim() || photos.length === 0 || opening > 0) return;
     const timer = setTimeout(() => {
       autoAsked.current = true;
       void suggest(true, []);
     }, 1400);
     return () => clearTimeout(timer);
-  }, [photos.length, opening, name, locked, suggest, sample]);
+  }, [photos.length, opening, name, locked, suggest]);
 
   function another() {
     const current = names.list[names.at];
@@ -519,7 +406,6 @@ export function NewShoot() {
 
   async function write() {
     if (busy) return;
-    if (sample) return writeSample();
     const who = client.trim();
     const text = note.trim();
     const problem =

@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { AIProvider } from "@/lib/ai/provider";
-export { QUESTION_SYSTEM, buildQuestionPrompt, parseQuestion, askQuestion, type Question } from "@/lib/questions";
+export { QUESTION_SYSTEM, buildQuestionPrompt, parseQuestion, type Question } from "@/lib/questions";
 import { activeProfile, buildVoiceSection } from "@/lib/brandVoice";
 import { creatorOf } from "@/lib/creators";
 import { askQuestion, type Question } from "@/lib/questions";

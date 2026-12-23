@@ -9,7 +9,6 @@ import { companionName, readLook } from "@/lib/look";
 import { prefersReducedMotion } from "@/lib/companion/store";
 import { LESS_FADE_MS } from "@/lib/access";
 import { FIRST_SHOOT_KEY } from "@/lib/companion/firstShoot";
-import { SAMPLE_KEY } from "@/lib/companion/tourSample";
 import { isPublicPage } from "@/lib/publicPages";
 
 /**
@@ -40,6 +39,8 @@ import { isPublicPage } from "@/lib/publicPages";
  */
 
 const STORAGE_KEY = "cc-walkthrough";
+/** Set by the first guided tour while its sample shoot existed (see tidyOldSample). */
+const SAMPLE_KEY = "cc-sample-shoot";
 /** Fired by "Take the guided tour" in Help, and by the setup when it's done. */
 export const WALKTHROUGH_EVENT = "cc-walkthrough-start";
 const FILM = "/tour/index.html";

@@ -15,9 +15,6 @@ import { createHash, randomInt } from "node:crypto";
 
 export const CONNECT_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 export const CONNECT_LENGTH = 8;
-/** How long a code works. The database enforces the same (start_connect_code). */
-export const CONNECT_MINUTES = 10;
-
 export type ConnectApp = "lightroom" | "resolve";
 export const isConnectApp = (value: unknown): value is ConnectApp => value === "lightroom" || value === "resolve";
 
