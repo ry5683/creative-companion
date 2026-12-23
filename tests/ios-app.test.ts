@@ -96,6 +96,10 @@ describe("App Review's sign-in", () => {
     expect(isReviewSignIn("someone@example.com", "48213907")).toBe(false);
     vi.stubEnv("CC_REVIEW_CODE", "123456"); // too short to be safe
     expect(isReviewSignIn("review@example.com", "123456")).toBe(false);
+    // Guessing: after ten tries even the right code is refused for a while.
+    vi.stubEnv("CC_REVIEW_CODE", "48213907");
+    for (let i = 0; i < 10; i++) isReviewSignIn("review@example.com", String(10000000 + i));
+    expect(isReviewSignIn("review@example.com", "48213907")).toBe(false);
     vi.stubEnv("CC_REVIEW_CODE", "");
     expect(isReviewSignIn("review@example.com", "48213907")).toBe(false);
   });

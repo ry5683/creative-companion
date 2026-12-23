@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { rateLimiter } from "./email";
 
 /**
  * Apple's App Review signs in with an account we give them, but they can't
@@ -18,10 +19,17 @@ function reviewAccount(): { email: string; code: string } | null {
   return { email, code };
 }
 
-/** True when this is the review account and its fixed code. */
+/**
+ * The fixed code never expires and is checked here, before Supabase's own
+ * limit on wrong codes, so tries for the review address are counted here:
+ * ten in ten minutes on each running copy of the server.
+ */
+const tries = rateLimiter(10, 10 * 60 * 1000);
+
+/** True when this is the review account and its fixed code. Past the limit even the right code is refused. */
 export function isReviewSignIn(email: string, code: string): boolean {
   const account = reviewAccount();
-  if (!account || email !== account.email || code.length !== account.code.length) return false;
+  if (!account || email !== account.email || !tries(email) || code.length !== account.code.length) return false;
   return timingSafeEqual(Buffer.from(code), Buffer.from(account.code));
 }
 
