@@ -1,11 +1,11 @@
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { readdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { GET as playRoute, POST as makeRoute } from "@/app/api/projects/[id]/photos/[photoId]/playable/route";
 import { PATCH as finishRoute, POST as startRoute } from "@/app/api/projects/[id]/photos/[photoId]/original/route";
 import { PUT as localUpload } from "@/app/api/uploads/local/route";
@@ -15,7 +15,11 @@ import { mediaProblems } from "@/lib/platforms";
 import { inlineMediaResponse } from "@/lib/serveMedia";
 import { addPhoto, createProject, getProject, removePhoto, updateProject } from "@/lib/store";
 import { dataDir } from "@/lib/storage";
+import { ORIGINAL_TYPES, isVideoMime } from "@/lib/uploads";
 import { PHOTO_BYTES, useTempDataDir } from "./helpers";
+
+// Runs as usual; only watched, to see what ffmpeg is started with.
+vi.mock("node:child_process", { spy: true });
 
 const BASE = "http://localhost:3000";
 const headers = { host: "localhost:3000" };
@@ -177,6 +181,58 @@ describe.skipIf(!ffmpeg)("making a copy every browser plays", () => {
     await removePhoto(id, photoId);
     expect((await readdir(folder)).some((f) => f.includes("-playable."))).toBe(false);
   }, 60_000);
+
+  it("never lets a playlist dressed up as a video open other files or web addresses", async () => {
+    let asked = 0;
+    const server = createServer((_req, res) => {
+      asked++;
+      res.end();
+    });
+    await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+    const { port } = server.address() as AddressInfo;
+    try {
+      const playlist = (target: string) => Buffer.from(`#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:1,\n${target}\n#EXT-X-ENDLIST\n`);
+      writeFileSync(path.join(clipDir, "input.m3u8"), playlist(`http://127.0.0.1:${port}/secret.ts`));
+      writeFileSync(path.join(clipDir, "list.mov"), "ffconcat version 1.0\nfile IMG_0001.MOV\n");
+      for (const name of ["input.m3u8", "list.mov"]) {
+        expect((await probeVideo(path.join(clipDir, name))).videoCodec, name).toBeUndefined();
+      }
+      expect(asked).toBe(0);
+
+      // The same through the app's own upload, named by the person.
+      const { id, photoId } = await shootWithVideo(playlist(`http://127.0.0.1:${port}/secret.ts`), "wedding.m3u8");
+      await makeRoute(json("POST", {}), ctx(id, photoId));
+      expect((await getProject(id)).photos[0].playable).toMatchObject({ failed: "unreadable" });
+      expect(asked).toBe(0);
+    } finally {
+      server.close();
+    }
+  }, 60_000);
+
+  it("still opens every kind of video file the app takes", async () => {
+    const kinds: [string, string[]][] = [
+      ["mov", []], ["mp4", []], ["m4v", ["-f", "mp4"]], ["webm", ["-c:v", "libvpx"]], ["mkv", []], ["avi", ["-c:v", "mpeg4"]], ["mts", ["-f", "mpegts"]],
+      ["mxf", ["-c:v", "mpeg2video"]], ["3gp", ["-c:v", "mpeg4"]], ["3g2", ["-c:v", "mpeg4"]], ["wmv", ["-c:v", "wmv2"]], ["flv", ["-c:v", "flv"]],
+      ["mpeg", ["-c:v", "mpeg2video"]], ["ogv", ["-c:v", "libtheora"]], ["dv", ["-s", "720x480", "-r", "30000/1001", "-pix_fmt", "yuv411p", "-c:v", "dvvideo"]],
+    ];
+    // Every video extension uploads.ts stores is made and opened here.
+    const stored = new Set(Object.entries(ORIGINAL_TYPES).filter(([type]) => isVideoMime(type)).map(([, ext]) => ext));
+    expect(new Set(kinds.map(([ext]) => ext))).toEqual(stored);
+    for (const [ext, args] of kinds) {
+      const file = path.join(clipDir, `kind.${ext}`);
+      execFileSync(ffmpeg!, ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=352x288:rate=25", "-t", "0.4", "-pix_fmt", "yuv420p", ...args, file]);
+      expect((await probeVideo(file)).videoCodec, ext).toBeDefined();
+    }
+  }, 60_000);
+
+  it("runs without any of the server's keys", async () => {
+    vi.stubEnv("SUPABASE_SECRET_KEY", "sb_secret_test");
+    const spawned = vi.mocked(spawn);
+    spawned.mockClear();
+    await probeVideo(path.join(clipDir, "IMG_0001.MOV"));
+    expect(Object.keys(spawned.mock.calls[0][2].env ?? {}).sort()).toEqual(["GCONV_PATH", "NODE_ENV", "PATH"]);
+    vi.unstubAllEnvs();
+  });
 
   it("remembers a file it can't read, and tries again only when asked", async () => {
     const { id, photoId } = await shootWithVideo(Buffer.from("not really a video at all"), "broken.mov");

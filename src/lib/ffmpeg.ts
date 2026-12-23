@@ -64,6 +64,26 @@ export class FfmpegError extends Error {
 }
 
 /**
+ * What ffmpeg may open. It decides what a file is from its contents and
+ * name, so an "upload" can really be a playlist that tells ffmpeg to open
+ * other files or web addresses. Only real video containers (the types in
+ * lib/uploads.ts, ORIGINAL_TYPES) and the poster JPEG this app makes itself
+ * are allowed, and only from disk. A new upload type needs its container
+ * added here too; tests/playable-video.test.ts checks each one.
+ */
+const SAFE_INPUT = [
+  "-protocol_whitelist",
+  "file",
+  "-format_whitelist",
+  "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,mxf,asf,flv,mpeg,mpegvideo,ogg,dv,hevc,h264,jpeg_pipe,image2",
+];
+
+/** ffmpeg's arguments with SAFE_INPUT put before every input, so no caller can forget it. */
+export function guardedArgs(args: string[]): string[] {
+  return args.flatMap((arg) => (arg === "-i" ? [...SAFE_INPUT, arg] : [arg]));
+}
+
+/**
  * Runs ffmpeg and resolves with what it printed to stderr (where it writes
  * everything, including the file's description). Rejects when it fails or
  * takes longer than `timeoutMs`, unless `allowFailure` (used for probing,
@@ -73,7 +93,13 @@ export function runFfmpeg(args: string[], timeoutMs: number, allowFailure = fals
   const binary = ffmpegBinary();
   if (!binary) return Promise.reject(new FfmpegError("ffmpeg is not available"));
   return new Promise((resolve, reject) => {
-    const child = spawn(/* turbopackIgnore: true */ binary, ["-hide_banner", "-nostdin", ...args], { stdio: ["ignore", "ignore", "pipe"] });
+    const child = spawn(/* turbopackIgnore: true */ binary, ["-hide_banner", "-nostdin", ...guardedArgs(args)], {
+      stdio: ["ignore", "ignore", "pipe"],
+      // None of the server's keys: a flaw in ffmpeg itself must not be able to read them.
+      // GCONV_PATH points nowhere on purpose: the static build crashes when it loads the system's
+      // character tables, which it did for every camera .mts file.
+      env: { NODE_ENV: process.env.NODE_ENV, PATH: process.env.PATH, GCONV_PATH: "/nonexistent" },
+    });
     let err = "";
     let timedOut = false;
     const timer = setTimeout(() => {
