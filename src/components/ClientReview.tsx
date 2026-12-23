@@ -1,5 +1,13 @@
 "use client";
 
+/*
+ * The page a client opens from a private link (/approve) to approve posts or
+ * ask for changes, without an account.
+ *
+ * It only talks to /api/review, whose rules, including who may see what, are in
+ * lib/reviewServer.ts. The photographer makes the link in ReviewLinkPanel.tsx.
+ */
+
 import { useEffect, useRef, useState } from "react";
 import { api, jsonRequest } from "@/lib/client";
 import { FRAME_CSS } from "@/lib/postFrame";

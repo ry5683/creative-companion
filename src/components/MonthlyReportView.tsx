@@ -1,5 +1,13 @@
 "use client";
 
+/*
+ * The monthly report page (/report), for the photographer or one client.
+ *
+ * The numbers come from /api/report (lib/monthlyReport.ts), which reads what the
+ * connected accounts sent back. A number that looks wrong is usually wrong
+ * there, not here.
+ */
+
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";

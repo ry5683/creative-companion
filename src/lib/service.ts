@@ -1,3 +1,14 @@
+/*
+ * Writes the posts. When you press a button to write something, the request
+ * ends up here (from /api/projects/[id]/generate): this file gathers the shoot's
+ * photos and notes, your voice and what was learned, asks Claude, checks the
+ * answer, and saves the draft.
+ *
+ * What Claude is told is in prompts.ts, the call itself in ai/anthropic.ts, and
+ * saving in store.ts. Posts not being written? Start here. Posts sounding wrong?
+ * Start with prompts.ts.
+ */
+
 import { randomUUID } from "node:crypto";
 import { readCaptions, readFocus, readFrame, readLocal, readPin } from "./postFrame";
 import { readBeatExtras, splitOldCover } from "./beats";

@@ -1,5 +1,13 @@
 "use client";
 
+/*
+ * The Replies page (/replies): comments and messages from connected accounts,
+ * each with a drafted answer to approve.
+ *
+ * It reads and answers through /api/replies (lib/social/repliesServer.ts). An
+ * empty page usually means the account needs to be connected again in Settings.
+ */
+
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, jsonRequest } from "@/lib/client";

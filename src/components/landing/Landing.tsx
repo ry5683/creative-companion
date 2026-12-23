@@ -1,3 +1,10 @@
+/*
+ * The public front page (/welcome), for people without an account.
+ *
+ * Prices and what each plan has come from lib/plans.ts, so change them there and
+ * not here. Its look is in app/welcome/landing.css.
+ */
+
 import Link from "next/link";
 import { Fragment, Suspense, type CSSProperties, type ReactNode } from "react";
 import { CompanionMark } from "@/components/icons";

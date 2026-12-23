@@ -1,5 +1,14 @@
 "use client";
 
+/*
+ * The bar at the bottom of the app's pages: the tabs, the microphone, the typing box
+ * and Companion's place in it.
+ *
+ * It listens (lib/recording.ts), has the recording turned into words by
+ * /api/transcribe, and hands the words to VoiceContext.tsx, which decides what
+ * to do with them. Companion himself is drawn in companion/BarCompanion.tsx.
+ */
+
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode, type RefObject } from "react";
 import { api } from "@/lib/client";
 import { companionReact, companionSay } from "@/lib/companion/store";

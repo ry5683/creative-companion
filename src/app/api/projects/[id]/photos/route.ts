@@ -1,3 +1,9 @@
+/*
+ * Receives a photo for a shoot. The New shoot page and an open shoot send photos
+ * here, already made smaller by lib/client.ts, and addPhoto() in lib/store.ts
+ * saves them. "Photos won't add" with a [server error] in the log points here.
+ */
+
 import { badRequest } from "@/lib/errors";
 import { handle, readForm } from "@/lib/http";
 import { MAX_PHOTO_BYTES, MAX_THUMB_BYTES, addPhoto } from "@/lib/store";
