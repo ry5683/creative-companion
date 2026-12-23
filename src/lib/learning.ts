@@ -6,7 +6,7 @@ import { SIMILAR, similarity, suggestScope, targetFrom } from "./scope";
 import { creatorKey, creatorOf, getCreator } from "./creators";
 import { badRequest, notFound } from "./errors";
 import { getStorage } from "./storage";
-import { getProject, listProjects, updateProject } from "./store";
+import { getProject, listFullProjects, updateProject } from "./store";
 import type {
   ContextSource,
   CreatorLearning,
@@ -741,19 +741,10 @@ export interface CreatorMetrics {
  */
 export async function creatorMetrics(creatorId: string): Promise<CreatorMetrics> {
   const learning = await getLearning(creatorId);
-  const projects = (await listProjects()).filter((p) => p.creatorId === creatorId && !p.sample);
-  const created = new Map<string, string>();
-  for (const summary of projects) {
-    try {
-      created.set(summary.id, (await getProject(summary.id)).createdAt);
-    } catch {
-      // Deleted while reading.
-    }
-  }
+  const projects = (await listFullProjects()).filter(({ project, summary }) => summary.creatorId === creatorId && !project.sample).map(({ project }) => project);
   const events = [...learning.events].sort((a, b) => a.at.localeCompare(b.at));
   const shoots: ShootMetrics[] = projects
-    .filter((p) => created.has(p.id))
-    .map((p) => ({ projectId: p.id, name: p.name, createdAt: created.get(p.id)!, approvals: [], corrections: 0, repeatedCorrections: 0, factFlags: 0 }))
+    .map((p) => ({ projectId: p.id, name: p.name, createdAt: p.createdAt, approvals: [], corrections: 0, repeatedCorrections: 0, factFlags: 0 }))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const byId = new Map(shoots.map((w) => [w.projectId, w]));
   const sinceApproval = new Map<string, number>();

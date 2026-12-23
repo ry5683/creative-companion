@@ -51,34 +51,48 @@ function photoPrefix(projectId: string): string {
   return `uploads/${projectId}`;
 }
 
-/** Every shoot as a short summary (name, stage, cover photo, where it came from), most recently changed first. */
-export async function listProjects(): Promise<ProjectSummary[]> {
-  const summaries: ProjectSummary[] = [];
+/** One shoot as a short summary: its name, stage, cover photo and where it came from. */
+function summarize(project: Project): ProjectSummary {
+  return {
+    id: project.id,
+    name: project.name,
+    updatedAt: project.updatedAt,
+    photoCount: project.photos.length,
+    creatorId: project.creatorId ?? "studio",
+    ...(project.photos[0] ? { coverPhotoId: project.photos[0].id } : {}),
+    photoIds: project.photos.slice(0, 4).map((photo) => photo.id),
+    source: project.sessions?.length ? (project.sessions.at(-1)?.source ?? "lightroom") : "upload",
+    waitingCount: draftsLeft(project),
+    stage: stageOf(project),
+    drafts: draftStates(project),
+    draftCount: [project.carousel, project.blog, project.reel].filter(Boolean).length,
+    ...(activeSession(project) ? { connected: true } : {}),
+    ...(project.sample ? { sample: true } : {}),
+    ...(writingNow(project.autoDraft) ? { writing: true } : {}),
+    ...readyField(project),
+  };
+}
+
+/**
+ * Every shoot in full with its summary, most recently changed first, in one
+ * read. Use this instead of listProjects() plus getProject() for each one,
+ * which asks the database again for every shoot.
+ */
+export async function listFullProjects(): Promise<{ project: Project; summary: ProjectSummary }[]> {
+  const found: { project: Project; summary: ProjectSummary }[] = [];
   for (const project of await getStorage().listJson<Project>("projects")) {
     try {
-      summaries.push({
-        id: project.id,
-        name: project.name,
-        updatedAt: project.updatedAt,
-        photoCount: project.photos.length,
-        creatorId: project.creatorId ?? "studio",
-        ...(project.photos[0] ? { coverPhotoId: project.photos[0].id } : {}),
-        photoIds: project.photos.slice(0, 4).map((photo) => photo.id),
-        source: project.sessions?.length ? (project.sessions.at(-1)?.source ?? "lightroom") : "upload",
-        waitingCount: draftsLeft(project),
-        stage: stageOf(project),
-        drafts: draftStates(project),
-        draftCount: [project.carousel, project.blog, project.reel].filter(Boolean).length,
-        ...(activeSession(project) ? { connected: true } : {}),
-        ...(project.sample ? { sample: true } : {}),
-        ...(writingNow(project.autoDraft) ? { writing: true } : {}),
-        ...readyField(project),
-      });
+      found.push({ project, summary: summarize(project) });
     } catch {
       // Skip malformed documents so one bad project cannot hide the others.
     }
   }
-  return summaries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return found.sort((a, b) => b.summary.updatedAt.localeCompare(a.summary.updatedAt));
+}
+
+/** Every shoot as a short summary, most recently changed first. */
+export async function listProjects(): Promise<ProjectSummary[]> {
+  return (await listFullProjects()).map(({ summary }) => summary);
 }
 
 /** Home's "ready for your yes" card, when the companion finished this export's posts (lib/exportReady.ts). */
