@@ -14,8 +14,8 @@ import { rateLimiter } from "./email";
 function reviewAccount(): { email: string; code: string } | null {
   const email = process.env.CC_REVIEW_EMAIL?.trim().toLowerCase();
   const code = process.env.CC_REVIEW_CODE?.trim();
-  // A fixed code must be long enough not to be guessed within Supabase's limits: 8 to 10 digits.
-  if (!email || !code || !/^\d{8,10}$/.test(code) || !process.env.SUPABASE_SECRET_KEY?.trim()) return null;
+  // A fixed code must be long enough not to be guessed within Supabase's limits: 10 digits.
+  if (!email || !code || !/^\d{10}$/.test(code) || !process.env.SUPABASE_SECRET_KEY?.trim()) return null;
   return { email, code };
 }
 

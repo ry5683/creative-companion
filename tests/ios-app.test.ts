@@ -90,17 +90,17 @@ describe("App Review's sign-in", () => {
   it("lets only the review address use the fixed code, and only while it's set up", () => {
     vi.stubEnv("SUPABASE_SECRET_KEY", "secret");
     vi.stubEnv("CC_REVIEW_EMAIL", "Review@Example.com");
-    vi.stubEnv("CC_REVIEW_CODE", "48213907");
-    expect(isReviewSignIn("review@example.com", "48213907")).toBe(true);
-    expect(isReviewSignIn("review@example.com", "48213900")).toBe(false);
-    expect(isReviewSignIn("someone@example.com", "48213907")).toBe(false);
+    vi.stubEnv("CC_REVIEW_CODE", "4821390775");
+    expect(isReviewSignIn("review@example.com", "4821390775")).toBe(true);
+    expect(isReviewSignIn("review@example.com", "4821390000")).toBe(false);
+    expect(isReviewSignIn("someone@example.com", "4821390775")).toBe(false);
     vi.stubEnv("CC_REVIEW_CODE", "123456"); // too short to be safe
     expect(isReviewSignIn("review@example.com", "123456")).toBe(false);
     // Guessing: after ten tries even the right code is refused for a while.
-    vi.stubEnv("CC_REVIEW_CODE", "48213907");
-    for (let i = 0; i < 10; i++) isReviewSignIn("review@example.com", String(10000000 + i));
-    expect(isReviewSignIn("review@example.com", "48213907")).toBe(false);
+    vi.stubEnv("CC_REVIEW_CODE", "4821390775");
+    for (let i = 0; i < 10; i++) isReviewSignIn("review@example.com", String(1000000000 + i));
+    expect(isReviewSignIn("review@example.com", "4821390775")).toBe(false);
     vi.stubEnv("CC_REVIEW_CODE", "");
-    expect(isReviewSignIn("review@example.com", "48213907")).toBe(false);
+    expect(isReviewSignIn("review@example.com", "4821390775")).toBe(false);
   });
 });
