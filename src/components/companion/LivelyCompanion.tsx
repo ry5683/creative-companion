@@ -24,7 +24,6 @@ import {
   useCompanionMode,
   useShownMode,
 } from "@/lib/companion/store";
-import { onCompanionTap } from "@/lib/companion/tap";
 import { anyTips, closeTips, openTip, openTips, pendingCount, showTip, tipState, useTips, type Tip } from "@/lib/companion/tips";
 import { TipBody } from "./TipBody";
 import { bubbleMs } from "@/lib/access";
@@ -146,10 +145,6 @@ export function LivelyCompanion() {
     const offReact = onCompanionReact((state, kind) => {
       if (shownMode() === "lively") lively.react(state, kind === "stage" ? "stage" : "meet", kind === "stage" ? STAGE_HOLD_S : 1.2);
     });
-    // The tour presses something: he reaches over and presses it.
-    const offTap = onCompanionTap((sel) => {
-      if (shownMode() === "lively") lively.tap(sel);
-    });
     // His lines go in the bubble beside him (unless a tip is open there).
     const offSay = onCompanionSay((text, ms) => {
       if (shownMode() !== "lively" || lively.cx == null) return;
@@ -191,7 +186,6 @@ export function LivelyCompanion() {
       offWelcome();
       offReact();
       offSay();
-      offTap();
       removeEventListener("touchstart", onTouch);
       offHold();
       lively.stop();
@@ -265,7 +259,7 @@ export function LivelyCompanion() {
       }
       setLine(null);
       // He hovers right beside the spot, wherever it is (the bottom bar too). A tour stop stays until it's answered.
-      lively.point(now.tip.at, now.auto, now.tip.stay || now.tip.status ? STAY_MS : bubbleMs(10000), {
+      lively.point(now.tip.at, now.tip.stay || now.tip.status ? STAY_MS : bubbleMs(10000), {
         part: now.tip.status ? "work" : "tip",
         small: !!now.tip.status?.small,
       });

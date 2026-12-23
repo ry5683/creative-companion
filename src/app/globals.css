@@ -156,7 +156,7 @@ html[data-targets="big"] {
   /* How much icons grow with bigger buttons. Kept in one place so the icon set can size from it too. */
   --cc-icon-scale: 1.3;
 }
-html[data-targets="big"] :where(button, select, summary, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], a.cc-tab, a.cc-nav, a.cc-b, a.cc-chip-link, a.cc-home-mark):not(.cc-lively-hit, [data-small-ok]) {
+html[data-targets="big"] :where(button, select, summary, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], a.cc-tab, a.cc-nav, a.cc-b, a.cc-home-mark):not(.cc-lively-hit, [data-small-ok]) {
   min-height: var(--big-target);
   min-width: var(--big-target);
 }
@@ -183,7 +183,7 @@ html[data-targets="big"] input[type="range"] {
 /* The app's icons (.cc-icon, icons.tsx) and platform logos (.cc-brand-mark) in anything you press grow with the buttons. */
 html[data-targets="big"]
   :where(button, a, summary, label, [role="button"], [role="tab"], [role="menuitem"])
-  :is(.cc-icon, .cc-brand-mark):not([data-guide="post-preview"] *, .cc-ip-screen *, .cc-voice-mark *, [data-no-grow]) {
+  :is(.cc-icon, .cc-brand-mark):not([data-guide="post-preview"] *, .cc-voice-mark *, [data-no-grow]) {
   zoom: var(--cc-icon-scale);
 }
 
@@ -543,47 +543,6 @@ h2 {
 }
 
 /*
- * The corner pair: a viewfinder corner top-left and bottom-right, around the
- * companion's words and around each step of a shoot.
- */
-.cc-framed {
-  position: relative;
-}
-.cc-framed::before,
-.cc-framed::after {
-  content: "";
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  border-style: solid;
-  border-color: var(--peri);
-  pointer-events: none;
-}
-.cc-framed::before {
-  left: 0;
-  top: 0;
-  border-width: 2px 0 0 2px;
-  border-top-left-radius: 3px;
-}
-.cc-framed::after {
-  right: 0;
-  bottom: 0;
-  border-width: 0 2px 2px 0;
-  border-bottom-right-radius: 3px;
-}
-.cc-step::before,
-.cc-step::after {
-  width: 9px;
-  height: 9px;
-  border-color: var(--line-strong);
-}
-.cc-step[data-state="done"]::before,
-.cc-step[data-state="done"]::after,
-.cc-step[data-state="now"]::before {
-  border-color: var(--peri);
-}
-
-/*
  * Motion (see the brand guide). Every animation tells you something, and
  * nothing snaps: whatever opens also closes, whatever appears also leaves.
  * Things arriving land softly (--ease-arrive); things moving across the
@@ -691,15 +650,6 @@ h2 {
 [data-settled] .cc-pop {
   animation: cc-pop 450ms var(--ease-arrive) both;
 }
-.cc-pop-out {
-  animation: cc-pop-away 250ms var(--ease-leave) both;
-}
-@keyframes cc-pop-away {
-  to {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-}
 @keyframes cc-pop {
   from {
     opacity: 0;
@@ -762,25 +712,6 @@ h2 {
 }
 
 /* The photos-and-notes sheet slides in from the side and back out. */
-.cc-sheet-in {
-  animation: cc-sheet 450ms var(--ease-arrive) both;
-}
-.cc-sheet-out {
-  animation: cc-sheet-away 300ms var(--ease-leave) both;
-}
-@keyframes cc-sheet-away {
-  to {
-    transform: translateX(100%);
-  }
-}
-@keyframes cc-sheet {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: none;
-  }
-}
 .cc-shade-in {
   animation: cc-appear 450ms var(--ease-arrive) both;
 }
@@ -825,43 +756,8 @@ h2 {
 }
 
 /* You just finished a step: its corners close in. */
-[data-settled] .cc-just-framed::before {
-  animation: cc-close-tl 800ms var(--ease-move) both;
-}
-[data-settled] .cc-just-framed::after {
-  animation: cc-close-br 800ms var(--ease-move) 140ms both;
-}
-@keyframes cc-close-tl {
-  from {
-    transform: translate(-6px, -6px);
-    border-color: var(--line-strong);
-  }
-}
-@keyframes cc-close-br {
-  from {
-    transform: translate(6px, 6px);
-    border-color: var(--line-strong);
-  }
-}
 
 /* The companion learned something: the next corner of the mark draws in. */
-[data-settled] .cc-draw {
-  stroke-dasharray: 20 30;
-  animation: cc-draw 800ms var(--ease-move) 150ms both;
-}
-@keyframes cc-draw {
-  0% {
-    stroke-dashoffset: 24;
-    opacity: 0;
-  }
-  20% {
-    opacity: 1;
-  }
-  100% {
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
-}
 
 /* Following your editor: the arrow drifts while the connection is live. */
 .cc-drift {
@@ -1135,9 +1031,6 @@ html[data-cc-page-change]:active-view-transition-type(nav-back)::view-transition
 .cc-lively-hit,
 .cc-bubble,
 .cc-spot-dim,
-.cc-tour-guide,
-.cc-tap-ripple,
-.cc-tour-dim,
 .cc-born,
 .cc-hello,
 .cc-you-visit {
@@ -1550,7 +1443,7 @@ input::-webkit-date-and-time-value {
 /*
  * Listening (Calm and Quiet): only your tab changes. A soft glow in your
  * color around it, behind him, and sound waves inside it on the corner his
- * square doesn't cover (YOU_FREE_SPOT in lib/mark.ts: 26.5, 74.5 of 100).
+ * square doesn't cover (its middle is at 26.5, 74.5 of 100).
  * No outline: docked, he's part of the mark. The waves keep playing with
  * Less motion: they're how it shows it's listening (see the Less motion rules).
  */
@@ -2603,7 +2496,7 @@ html:not([data-you-away]) .cc-say-pad[data-state="listening"] .cc-say-pad-waves 
   }
 }
 /* While a spot is lit, everything else dims so it's clear where he's looking.
-   It never takes clicks. The first, fully guided tour has its own (.cc-tour-dim). */
+   It never takes clicks. */
 .cc-spot-dim {
   position: fixed;
   inset: 0;
@@ -2625,9 +2518,6 @@ html:not([data-you-away]) .cc-say-pad[data-state="listening"] .cc-say-pad-waves 
   transition:
     opacity 0.3s,
     clip-path 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-html[data-touring="guided"] .cc-spot-dim {
-  display: none;
 }
 /* Words he flagged: a wavy underline, and a soft fill while he points at them. */
 [data-tip-mark] {
@@ -2674,169 +2564,9 @@ html[data-touring="guided"] .cc-spot-dim {
     transform: none;
   }
 }
-/*
- * The tour in Calm and Quiet (Walkthrough.tsx): a small copy of him hovers
- * beside the spot, leaning toward the spot, with the same bubble just past him.
- */
-.cc-tour-guide {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  pointer-events: none;
-}
-.cc-tour-mark,
-.cc-tour-card {
-  position: absolute;
-  top: 0;
-  left: 0;
-  will-change: transform;
-}
-.cc-tour-mark {
-  width: 44px;
-  height: 44px;
-  filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.18));
-}
-.cc-tour-mark > svg {
-  animation: cc-tour-hover 1.8s ease-in-out infinite;
-}
-/* He leans toward what he's showing. */
-.cc-tour-mark[data-side="right"] > svg {
-  rotate: -8deg;
-}
-.cc-tour-mark[data-side="left"] > svg {
-  rotate: 8deg;
-}
-.cc-tour-mark[data-side="below"] > svg {
-  rotate: -4deg;
-}
-.cc-tour-mark[data-side="above"] > svg {
-  rotate: 4deg;
-}
-.cc-tour-card .cc-bubble-card {
-  width: min(300px, calc(100vw - 24px));
-  max-height: calc(100dvh - 120px);
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 10px 12px 12px;
-  border-radius: 16px;
-  opacity: 1;
-  transform: none;
-  pointer-events: auto;
-  animation: cc-tour-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.25);
-}
-@keyframes cc-tour-hover {
-  50% {
-    translate: 0 -4px;
-  }
-}
-/* The bubble shows once he has floated over beside the spot. */
-.cc-tour-guide:not([data-landed]) .cc-tour-card {
-  visibility: hidden;
-}
-/* Tapping, he's steady: no hovering bob while he presses. */
-.cc-tour-mark[data-tapping] > svg {
-  animation: none;
-}
 /* A bubble with nothing to press (what he's about to tap) has no empty row of buttons. */
 .cc-bubble-acts:empty {
   display: none;
-}
-/*
- * His tap (the tour pressing something for you, tap.ts): the button gives
- * under him, and a ripple in his color spreads from where he pressed.
- */
-[data-cc-tour-pressed] {
-  scale: 0.94;
-  transition: scale 0.12s ease-out;
-}
-/* The tour naming each line of the account menu: the line lights up in his color while he names it, then fades. */
-html[data-touring] [data-menu-item] [role="menuitem"] {
-  transition:
-    background-color 0.3s ease,
-    box-shadow 0.3s ease;
-}
-html[data-touring] [data-cc-tour-lit] [role="menuitem"] {
-  background-color: color-mix(in srgb, var(--comp) 18%, transparent);
-  box-shadow: inset 0 0 0 2px var(--comp);
-}
-.cc-tap-ripple {
-  position: fixed;
-  z-index: 55;
-  width: 56px;
-  height: 56px;
-  margin: -28px 0 0 -28px;
-  border-radius: 50%;
-  pointer-events: none;
-  background: color-mix(in srgb, var(--comp) 30%, transparent);
-  /* Light rim and his color around it: it reads on a button in his color and on a plain one. */
-  border: 2.5px solid rgb(255 255 255 / 0.9);
-  box-shadow: 0 0 0 2.5px var(--comp);
-  animation: cc-tap-ripple 0.75s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
-}
-@keyframes cc-tap-ripple {
-  from {
-    transform: scale(0.3);
-    opacity: 1;
-  }
-  to {
-    transform: scale(1.6);
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  /* Less motion: the press still shows, as a ring that fades where he tapped. */
-  .cc-tap-ripple {
-    animation: cc-tap-fade 0.75s ease-out forwards;
-  }
-  [data-cc-tour-pressed] {
-    transition: none;
-  }
-}
-@keyframes cc-tap-fade {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-/* Touring: room to scroll the last things on a page clear of his bubble. */
-html[data-touring] body {
-  padding-bottom: 40vh;
-}
-/* The semi-guided tour has no dim, so the outline on the spot is bolder. */
-html[data-touring="semi"] .cc-spot {
-  border-width: 3px;
-}
-/*
- * The first, fully guided tour: everything but the spot is dimmed (the hole
- * is cut with a clip path from script), and the dim takes the clicks. It sits
- * under him and his bubble, so they stay bright.
- */
-.cc-tour-dim {
-  position: fixed;
-  inset: 0;
-  z-index: 28;
-  background: rgb(10 10 9 / 0.62);
-  animation: cc-tour-dim-in 0.35s ease-out;
-}
-@keyframes cc-tour-dim-in {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes cc-tour-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.96);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cc-tour-card .cc-bubble-card,
-  .cc-tour-mark > svg,
-  .cc-tour-dim {
-    animation: none;
-  }
 }
 /* Going away (answered, or he's off to the next spot), it fades quickly. */
 .cc-bubble:not([data-on]) .cc-bubble-card {
@@ -2864,7 +2594,7 @@ html[data-touring="semi"] .cc-spot {
   overflow: visible;
   filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.22));
 }
-.cc-born :is(.cc-born-you, .cc-born-comp, .cc-born-cut) {
+.cc-born :is(.cc-born-you, .cc-born-comp) {
   transform-box: fill-box;
   transform-origin: center;
 }
@@ -2873,9 +2603,6 @@ html[data-touring="semi"] .cc-spot {
 }
 .cc-born .cc-born-comp {
   animation: cc-born-comp 0.95s cubic-bezier(0.5, 0, 0.2, 1) both;
-}
-.cc-born .cc-born-cut {
-  animation: cc-born-cut 0.95s ease both;
 }
 /* The pair flies in from either side, meets as the mark, holds a moment, then shrinks away together. */
 @keyframes cc-born-you {
@@ -2889,10 +2616,6 @@ html[data-touring="semi"] .cc-spot {
   15% { opacity: 1; }
   45%, 68% { transform: none; opacity: 1; }
   100% { transform: translate(-14px, 14px) scale(0.35); opacity: 0; }
-}
-@keyframes cc-born-cut {
-  0%, 42% { transform: scale(0); }
-  52%, 100% { transform: scale(1); }
 }
 .cc-dev {
   animation: cc-dev 1.05s ease both;
@@ -3026,10 +2749,6 @@ html[data-touring="semi"] .cc-spot {
 }
 .cc-b-danger:hover {
   filter: brightness(1.08);
-}
-/* A quiet button that deletes: no fill until hovered, danger-colored words. */
-.cc-b-ghost.cc-b-delete {
-  color: var(--danger);
 }
 
 .cc-b-ghost::before,
@@ -3179,17 +2898,6 @@ html[data-touring="semi"] .cc-spot {
   margin-block: -4px;
   padding-inline: 2px;
 }
-.cc-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 18px;
-  align-items: center;
-  background: var(--surface-color);
-  box-shadow: var(--shadow-float);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  padding: 14px;
-}
 /* Shoots: one card of rows (Dec 9 preview): stacked photos, the name, the posts as small chips, the ··· menu. */
 .cc-shoot-list {
   list-style: none;
@@ -3315,64 +3023,7 @@ html[data-touring="semi"] .cc-spot {
   background: var(--ink-muted);
   color: var(--surface-color);
 }
-.cc-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.cc-stats > div {
-  background: var(--ground);
-  border-radius: 12px;
-  padding: 12px;
-}
-.cc-stats b {
-  display: block;
-  font: 700 calc(26px * var(--ts, 1))/1 var(--font-display);
-  letter-spacing: -0.5px;
-  color: var(--ink);
-}
-.cc-stats span {
-  display: block;
-  font-size: calc(12.5px * var(--ts, 1));
-  color: var(--ink-muted);
-  margin-top: 6px;
-}
 /* A number you can open (Home's samples and habits): a tile that lifts a little on hover. */
-/* A number you can open (Home's This week and Learning your voice): an outlined tile with an arrow, so it reads as a button. */
-.cc-stats > .cc-stat-link {
-  position: relative;
-  display: block;
-  background: var(--ground);
-  border-radius: 12px;
-  padding: 12px 28px 12px 12px;
-  border: 1.5px solid var(--line);
-  text-decoration: none;
-  cursor: pointer;
-  transition: border-color 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
-}
-.cc-stats > .cc-stat-link::after {
-  content: "";
-  position: absolute;
-  top: 12px;
-  right: 10px;
-  width: 16px;
-  height: 16px;
-  background: var(--ink-muted);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3l5 5-5 5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3l5 5-5 5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-.cc-stats > .cc-stat-link:hover {
-  border-color: var(--ink-muted);
-  background: var(--surface-color);
-  transform: translateY(-1px);
-}
-.cc-stats > .cc-stat-link:hover::after {
-  background: var(--ink);
-}
-.cc-stats > .cc-stat-link:focus-visible {
-  outline: 2px solid var(--peri);
-  outline-offset: 2px;
-}
 /* Teach me: the card a Home link pointed at glows once when the page scrolls to it. */
 .cc-card[data-flash] {
   animation: cc-flash 1.6s ease-out;
@@ -3387,9 +3038,7 @@ html[data-touring="semi"] .cc-spot {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cc-stats > .cc-stat-link,
-  .cc-card[data-flash],
-  .cc-group[data-flash] {
+  .cc-card[data-flash] {
     transition: none;
     animation: none;
   }
@@ -3652,31 +3301,7 @@ html[data-touring="semi"] .cc-spot {
 .cc-tab-btn[data-on] .cc-tab-name {
   font-weight: 600;
 }
-.cc-tab-live {
-  position: absolute;
-  top: -2px;
-  right: -4px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--signal-ok, #10b981);
-  box-shadow: 0 0 0 2px var(--surface-color);
-}
 /* He heard "Hey Companion": the dot turns his color and pulses. */
-.cc-tab-live[data-awake] {
-  background: var(--comp);
-  animation: cc-tab-live-pulse 1.2s ease-in-out infinite;
-}
-@keyframes cc-tab-live-pulse {
-  50% {
-    opacity: 0.4;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cc-tab-live[data-awake] {
-    animation: none;
-  }
-}
 /* Computers type straight into the bar (this covers the first paint, before the bar knows it's wide). */
 @media (min-width: 761px) {
   .cc-tab-btn,
@@ -3861,14 +3486,6 @@ html[data-touring="semi"] .cc-spot {
 
 /* Home's "Waiting for your review": one big row per shoot, the whole row a link. */
 /* The line under its title that says what the number beside Home means. */
-.cc-q-why {
-  margin: 4px 0 2px;
-  max-width: 60ch;
-}
-.cc-q-why .cc-count {
-  margin: 0 1px;
-  vertical-align: 1px;
-}
 .cc-q-title {
   margin: 0;
   display: flex;
@@ -3985,42 +3602,6 @@ html[data-touring="semi"] .cc-spot {
   border: 1.5px dashed var(--field-edge);
   background: var(--ground);
 }
-
-/* Your shoots: one folding section per group (ProjectList's GroupedShoots). */
-.cc-group {
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
-}
-.cc-group summary {
-  cursor: pointer;
-  list-style: none;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  font: 600 calc(17px * var(--ts, 1))/1.2 var(--font-display);
-  color: var(--ink);
-}
-.cc-group summary::-webkit-details-marker {
-  display: none;
-}
-.cc-group summary::before {
-  content: "";
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  border: 2px solid var(--ink);
-  transition: transform 0.2s;
-}
-.cc-group[open] summary::before {
-  transform: rotate(45deg);
-  background: var(--ink);
-}
-.cc-group[data-flash] {
-  animation: cc-flash 1.6s ease-out;
-  border-radius: 12px;
-}
 /* A shoot's posts, listed under it on Your shoots (ProjectList's ShootPosts). */
 .cc-shoot-posts {
   display: flex;
@@ -4073,34 +3654,6 @@ html[data-touring="semi"] .cc-spot {
   .cc-shoot-posts {
     padding-left: 4px;
   }
-}
-/* A shoot's Group menu. */
-.cc-group-pick {
-  min-height: 40px;
-  max-width: 11rem;
-  border-radius: 10px;
-  border: 1.5px solid var(--field-edge);
-  background: var(--surface-color);
-  color: var(--ink);
-  padding: 0 8px;
-  font-size: calc(14px * var(--ts, 1));
-}
-/* A group on Home's Your shoots card, opening Your shoots at that group. */
-.cc-chip-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--ground);
-  color: var(--ink);
-  font-size: calc(14px * var(--ts, 1));
-  font-weight: 500;
-}
-.cc-chip-link:hover {
-  border-color: var(--ink-muted);
 }
 /*
  * The top bar is solid, not see-through: page text used to show through it,
@@ -4168,18 +3721,9 @@ html[data-touring="semi"] .cc-spot {
 .cc-home-mark:hover .cc-home-mark-arrow {
   color: var(--ink);
 }
-.cc-home-mark:focus-visible,
-.cc-chip-link:focus-visible {
+.cc-home-mark:focus-visible {
   outline: 2px solid var(--peri);
   outline-offset: 2px;
-}
-@media (max-width: 560px) {
-  .cc-row {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .cc-row > :last-child {
-    grid-column: 1 / -1;
-  }
 }
 
 /* The review desk: the preview on the left, the words and the decision on the right. */
@@ -4382,44 +3926,6 @@ html[data-touring="semi"] .cc-spot {
 }
 
 /* Approved: filter chips with search on the right, rows grouped by when. */
-.cc-afl {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-.cc-afl button {
-  font: inherit;
-  font-size: calc(13.5px * var(--ts, 1));
-  border: 1.5px solid var(--line);
-  background: var(--surface-color);
-  color: var(--ink);
-  border-radius: 10px;
-  padding: 6px 12px;
-  min-height: 36px;
-  cursor: pointer;
-}
-.cc-afl button[aria-pressed="true"] {
-  border-color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--ink);
-}
-.cc-afl button:focus-visible,
-.cc-afl input:focus-visible {
-  outline: 2px solid var(--peri);
-  outline-offset: 2px;
-}
-.cc-afl input {
-  margin-left: auto;
-  font: inherit;
-  font-size: calc(16px * var(--ts, 1));
-  min-height: 38px;
-  border: 1.5px solid var(--field-edge);
-  background: var(--surface-color);
-  color: var(--ink);
-  border-radius: 10px;
-  padding: 0 12px;
-  width: min(240px, 100%);
-}
 .cc-agrp {
   display: grid;
   gap: 8px;
@@ -4790,17 +4296,6 @@ html[data-touring="semi"] .cc-spot {
 }
 
 /* What I've learned: two columns of cards, rows with a pill and a button. */
-.cc-hgrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  align-items: start;
-}
-@media (max-width: 760px) {
-  .cc-hgrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 .cc-card > h2 > .cc-mono {
   margin-left: auto;
   text-decoration: none;
@@ -6155,7 +5650,7 @@ main h1 {
 }
 
 /* Cards lift off the ground: a soft, deep shadow and a hint of light around them. Only the outermost card, so nested cards don't stack shadows. */
-:is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass):not(:is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass, .cc-bubble-card, [role="dialog"]) *) {
+:is(.cc-card, .cc-panel, .cc-shoot-list, .glass) {
   box-shadow: var(--shadow-lift);
 }
 
@@ -6183,17 +5678,17 @@ main h1 {
 }
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
-    html:not([data-motion="less"]) main :is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass):not(:is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass) *):not(.cc-sink, .cc-appear, [data-flash]) {
+    html:not([data-motion="less"]) main :is(.cc-card, .cc-panel, .cc-shoot-list, .glass):not(.cc-sink, .cc-appear, [data-flash]) {
       animation: cc-tilt linear both;
       animation-timeline: view();
     }
-    html:not([data-motion="less"]) main :is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass):not(:is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass) *):is(.cc-rise, .cc-loaded):not(.cc-sink, .cc-appear, [data-flash]) {
+    html:not([data-motion="less"]) main :is(.cc-card, .cc-panel, .cc-shoot-list, .glass):is(.cc-rise, .cc-loaded):not(.cc-sink, .cc-appear, [data-flash]) {
       animation:
         cc-tilt linear both,
         cc-rise-in 450ms var(--ease-arrive) backwards;
       animation-timeline: view(), auto;
     }
-    main :is(.cc-card, .cc-panel, .cc-row, .cc-shoot-list, .glass):has([aria-expanded="true"], [role="menu"], .cc-menu-out) {
+    main :is(.cc-card, .cc-panel, .cc-shoot-list, .glass):has([aria-expanded="true"], [role="menu"], .cc-menu-out) {
       position: relative;
       z-index: 6;
     }
@@ -6232,10 +5727,10 @@ html[data-contrast="more"] .cc-depth > i {
 html[data-motion="less"] .cc-tour-film {
   transition-duration: var(--less-fade);
 }
-html[data-motion="less"] :is(.cc-loaded, .cc-rise, .cc-unfold, .cc-pop-in, .cc-appear-now, .cc-menu-in, .cc-sheet-in, .cc-shade-in, .cc-count-pop, .cc-swap-arrive, [data-settled] .cc-pop, [data-settled] .cc-appear, [data-sheet-settled] .cc-slide-in, .cc-you-listen-glow, .cc-dev, .cc-bar-half, .cc-talk-words) {
+html[data-motion="less"] :is(.cc-loaded, .cc-rise, .cc-unfold, .cc-pop-in, .cc-appear-now, .cc-menu-in, .cc-shade-in, .cc-count-pop, .cc-swap-arrive, [data-settled] .cc-pop, [data-settled] .cc-appear, [data-sheet-settled] .cc-slide-in, .cc-you-listen-glow, .cc-dev, .cc-bar-half, .cc-talk-words) {
   animation: cc-less-in var(--less-fade) ease backwards !important;
 }
-html[data-motion="less"] :is(.cc-sink, .cc-fold, .cc-pop-out, .cc-menu-out, .cc-sheet-out, .cc-shade-out, .cc-swap-leave, .cc-bar-half-leaving) {
+html[data-motion="less"] :is(.cc-sink, .cc-fold, .cc-menu-out, .cc-shade-out, .cc-swap-leave, .cc-bar-half-leaving) {
   animation: cc-less-out var(--less-fade) ease both !important;
 }
 /* A posted tile's check fades in instead of popping. */
@@ -6247,10 +5742,6 @@ html[data-motion="less"] :is(.cc-bar-half > *, .cc-confirm),
 html[data-motion="less"] .cc-confirm::backdrop {
   transition-duration: var(--less-fade) !important;
   translate: none !important;
-}
-/* The tour's tap still shows where he pressed: a ring that fades. */
-html[data-motion="less"] .cc-tap-ripple {
-  animation: cc-less-out 600ms ease-out both !important;
 }
 /* Your tab listening: the sound waves keep playing, they're how it shows it's listening. */
 html[data-motion="less"] :is(.cc-you-waves, .cc-say-pad-waves) i {
@@ -6267,10 +5758,10 @@ html[data-motion="less"] :is(.cc-you-waves, .cc-say-pad-waves) i:nth-child(4) {
   animation-delay: -150ms !important;
 }
 @media (prefers-reduced-motion: reduce) {
-html :is(.cc-loaded, .cc-rise, .cc-unfold, .cc-pop-in, .cc-appear-now, .cc-menu-in, .cc-sheet-in, .cc-shade-in, .cc-count-pop, .cc-swap-arrive, [data-settled] .cc-pop, [data-settled] .cc-appear, [data-sheet-settled] .cc-slide-in, .cc-you-listen-glow, .cc-dev, .cc-bar-half, .cc-talk-words) {
+html :is(.cc-loaded, .cc-rise, .cc-unfold, .cc-pop-in, .cc-appear-now, .cc-menu-in, .cc-shade-in, .cc-count-pop, .cc-swap-arrive, [data-settled] .cc-pop, [data-settled] .cc-appear, [data-sheet-settled] .cc-slide-in, .cc-you-listen-glow, .cc-dev, .cc-bar-half, .cc-talk-words) {
   animation: cc-less-in var(--less-fade) ease backwards !important;
 }
-html :is(.cc-sink, .cc-fold, .cc-pop-out, .cc-menu-out, .cc-sheet-out, .cc-shade-out, .cc-swap-leave, .cc-bar-half-leaving) {
+html :is(.cc-sink, .cc-fold, .cc-menu-out, .cc-shade-out, .cc-swap-leave, .cc-bar-half-leaving) {
   animation: cc-less-out var(--less-fade) ease both !important;
 }
 html .cc-tile[data-done]::after {
@@ -6280,10 +5771,6 @@ html :is(.cc-bar-half > *, .cc-confirm),
 html .cc-confirm::backdrop {
   transition-duration: var(--less-fade) !important;
   translate: none !important;
-}
-/* The tour's tap still shows where he pressed: a ring that fades. */
-html .cc-tap-ripple {
-  animation: cc-less-out 600ms ease-out both !important;
 }
 /* Your tab listening: the sound waves keep playing, they're how it shows it's listening. */
 html :is(.cc-you-waves, .cc-say-pad-waves) i {

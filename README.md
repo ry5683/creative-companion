@@ -82,7 +82,8 @@ npm run typecheck   # TypeScript
 npm run lint        # ESLint
 npm test            # automated tests (Vitest), in tests/
 npm run build       # production build
-npm run check       # all of the above, plus the hosted build
+npm run check:fast  # the quick ones, plus leaked keys, size limits and unused code
+npm run check       # all of the above, plus the hosted build and how heavy each page is
 ```
 
 The same checks run on GitHub for every pull request (the **Checks**

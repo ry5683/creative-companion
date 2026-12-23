@@ -5,7 +5,7 @@ import { AppError, badRequest } from "../errors";
 import { parseJson, writingStyle } from "../service";
 import { getStorage } from "../storage";
 import type { Project } from "../types";
-import { CAN, PLATFORM_NAMES, PLATFORMS, type Platform } from "./accounts";
+import { CAN, PLATFORM_NAMES, type Platform } from "./accounts";
 import {
   CHECK_EVERY_MS,
   LOOK_BACK_DAYS,
@@ -281,5 +281,3 @@ export async function waitingCount(): Promise<{ waiting: number; leads: number }
     return { waiting: 0, leads: 0 };
   }
 }
-
-export { PLATFORMS };

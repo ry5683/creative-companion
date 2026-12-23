@@ -36,8 +36,6 @@ export function UpgradeSheet() {
 
   useEffect(() => {
     const show = (next: UpgradeAsk) => {
-      // Never during the guided tour: the sample shoot is free and nothing on it asks for a plan.
-      if (document.documentElement.hasAttribute("data-touring")) return;
       setAsk(next);
       setError(null);
       setBusy(false);

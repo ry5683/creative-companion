@@ -36,7 +36,6 @@ export function CopySignInCode() {
     // Take the code out of the address bar and the history once it's read.
     window.history.replaceState(null, "", window.location.pathname);
     // The link's # part only exists in the browser, so it is read once here.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setApple(/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
     if (!code) {
       setStep({ kind: "missing" });
