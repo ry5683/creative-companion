@@ -24,12 +24,6 @@ export function pageScrollY(): number {
   return pageScroller().scrollTop;
 }
 
-/** How far the page can scroll at most. */
-export function pageMaxScroll(): number {
-  const el = pageScroller();
-  return Math.max(0, el.scrollHeight - el.clientHeight);
-}
-
 export function scrollPageTo(options: ScrollToOptions): void {
   pageScroller().scrollTo(options);
 }

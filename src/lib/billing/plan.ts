@@ -1,6 +1,6 @@
 import { isMissingFromDatabase, logMissingMigration } from "../dbErrors";
 import { AppError } from "../errors";
-import { PLANS, isPlanId, planFor, planForOutput, atLeast, type Feature, type MyPlan, type PlanId } from "../plans";
+import { PLANS, isPlanId, planFor, planForOutput, type Feature, type MyPlan, type PlanId } from "../plans";
 import { getStorage, isHosted } from "../storage";
 import { SupabaseStorage } from "../supabaseStorage";
 import type { OutputKind } from "../types";
@@ -142,11 +142,6 @@ export async function requireFeature(feature: Feature, plan?: PlanId): Promise<v
 export function requireOutputs(make: readonly OutputKind[], plan: PlanId): void {
   const missing = make.find((kind) => !PLANS[plan].outputs.includes(kind));
   if (missing) throw needsPlan(planForOutput(missing), FEATURE_MESSAGES.allOutputs);
-}
-
-/** True when the plan is at least `wanted`. */
-export async function hasPlan(wanted: PlanId): Promise<boolean> {
-  return atLeast(await currentPlanId(), wanted);
 }
 
 /**
