@@ -984,21 +984,6 @@ html[data-cc-page-change]:active-view-transition-type(nav-back)::view-transition
     opacity: 1;
   }
 }
-/*
- * Something that stays but has to move across new content (the setup's
- * buttons when the step changes): it fades out where it was, then fades in
- * at its new place, so it never slides over anything.
- */
-::view-transition-group(.cc-hop) {
-  animation-duration: var(--vt-out);
-  animation-timing-function: steps(1, end);
-}
-::view-transition-old(.cc-hop) {
-  animation: var(--vt-out) var(--ease-leave) both cc-vt-out;
-}
-::view-transition-new(.cc-hop) {
-  animation: var(--vt-in) var(--ease-arrive) var(--vt-out) both cc-vt-fade;
-}
 /* A shoot added to or removed from your list. */
 ::view-transition-old(.cc-item) {
   animation: 250ms var(--ease-leave) both cc-vt-fade reverse;
@@ -3453,29 +3438,6 @@ html:not([data-you-away]) .cc-say-pad[data-state="listening"] .cc-say-pad-waves 
 }
 .cc-hrow > .cc-b {
   flex: none;
-}
-.cc-conn {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.cc-conn span {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: calc(13.5px * var(--ts, 1));
-  background: var(--ground);
-  border-radius: 10px;
-  padding: 8px 10px;
-}
-.cc-conn i {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  background: var(--ink-muted);
-}
-.cc-conn i[data-on] {
-  background: var(--signal-ok);
 }
 
 /* The line under its title that says what the number beside Home means. */
