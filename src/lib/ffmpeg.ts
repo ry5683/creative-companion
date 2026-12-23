@@ -76,6 +76,19 @@ const SAFE_INPUT = [
   "file",
   "-format_whitelist",
   "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,mxf,asf,flv,mpeg,mpegvideo,ogg,dv,hevc,h264,jpeg_pipe,image2",
+  // Only the decoders real cameras, phones and editors need, out of about 500. Most of ffmpeg's
+  // security holes are in rare ones: CVE-2026-70632 let a made-up CineForm .avi run code, and the
+  // version ffmpeg-static ships (7.0.2) has no fix. Remove nothing here without checking uploads.
+  "-codec_whitelist",
+  [
+    "h264,hevc,av1,libdav1d,libaom-av1,vp8,vp9,libvpx,libvpx-vp9,mpeg4,mpeg2video,mpeg1video,h263,prores,dnxhd,mjpeg,png,dvvideo",
+    "wmv1,wmv2,wmv3,vc1,flv,theora,msmpeg4,msmpeg4v2,rawvideo",
+    "aac,aac_fixed,aac_latm,mp3,mp3float,mp2,mp2float,ac3,ac3_fixed,eac3,dca,opus,libopus,vorbis,flac,alac,wmav1,wmav2,wmapro,amrnb,amrwb",
+    "pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be,pcm_u8,pcm_alaw,pcm_mulaw,pcm_bluray,pcm_s16le_planar,adpcm_ms,adpcm_ima_wav,adpcm_ima_qt",
+  ].join(","),
+  // A tiny file can claim an enormous picture and use up the server's memory. 12K video is 80 million.
+  "-max_pixels",
+  "100000000",
 ];
 
 /** ffmpeg's arguments with SAFE_INPUT put before every input, so no caller can forget it. */
@@ -95,7 +108,7 @@ export function runFfmpeg(args: string[], timeoutMs: number, allowFailure = fals
   return new Promise((resolve, reject) => {
     const child = spawn(/* turbopackIgnore: true */ binary, ["-hide_banner", "-nostdin", ...guardedArgs(args)], {
       stdio: ["ignore", "ignore", "pipe"],
-      // None of the server's keys: a flaw in ffmpeg itself must not be able to read them.
+      // ffmpeg opens strangers' files, so it isn't handed the server's keys.
       // GCONV_PATH points nowhere on purpose: the static build crashes when it loads the system's
       // character tables, which it did for every camera .mts file.
       env: { NODE_ENV: process.env.NODE_ENV, PATH: process.env.PATH, GCONV_PATH: "/nonexistent" },

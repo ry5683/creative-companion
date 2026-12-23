@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { GET as playRoute, POST as makeRoute } from "@/app/api/projects/[id]/photos/[photoId]/playable/route";
 import { PATCH as finishRoute, POST as startRoute } from "@/app/api/projects/[id]/photos/[photoId]/original/route";
 import { PUT as localUpload } from "@/app/api/uploads/local/route";
-import { ffmpegBinary, originalOnDisk, parseVideoFacts, probeVideo } from "@/lib/ffmpeg";
+import { ffmpegBinary, originalOnDisk, parseVideoFacts, probeVideo, runFfmpeg } from "@/lib/ffmpeg";
 import { canCopyPicture, playableArgs } from "@/lib/playableVideo";
 import { mediaProblems } from "@/lib/platforms";
 import { inlineMediaResponse } from "@/lib/serveMedia";
@@ -223,6 +223,19 @@ describe.skipIf(!ffmpeg)("making a copy every browser plays", () => {
       execFileSync(ffmpeg!, ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=352x288:rate=25", "-t", "0.4", "-pix_fmt", "yuv420p", ...args, file]);
       expect((await probeVideo(file)).videoCodec, ext).toBeDefined();
     }
+  }, 60_000);
+
+  it("never runs the rare decoders most ffmpeg holes are in", async () => {
+    // GoPro CineForm in an .avi, the shape of CVE-2026-70632.
+    const file = path.join(clipDir, "rare.avi");
+    execFileSync(ffmpeg!, ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=352x288:rate=25", "-t", "0.2", "-pix_fmt", "yuv422p10le", "-c:v", "cfhd", file]);
+    await expect(runFfmpeg(["-i", file, "-f", "null", "-"], 30_000)).rejects.toThrow();
+  }, 60_000);
+
+  it("refuses a small file with an enormous picture in it", async () => {
+    const file = path.join(clipDir, "huge.mov");
+    execFileSync(ffmpeg!, ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=black:size=12000x12000:rate=1", "-frames:v", "1", "-c:v", "png", file]);
+    await expect(runFfmpeg(["-i", file, "-frames:v", "1", "-f", "null", "-"], 30_000)).rejects.toThrow();
   }, 60_000);
 
   it("runs without any of the server's keys", async () => {
