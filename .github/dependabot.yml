@@ -1,0 +1,27 @@
+# The regular check of outside code. Every Monday GitHub looks for newer
+# versions of the packages and GitHub Actions this app uses and opens one
+# pull request for each group. The Checks workflow (checks.yml) then tests
+# it, and nothing changes until someone merges it. docs/security.md says
+# what to look at first.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    # Give a new version a few days to be found out if it was tampered with.
+    # Known security fixes skip this wait.
+    cooldown:
+      default-days: 5
+    groups:
+      small-updates:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]
