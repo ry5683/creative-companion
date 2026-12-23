@@ -32,6 +32,7 @@ import {
   sendOne,
   startConnect,
 } from "@/lib/social/publishServer";
+import { isPublicHttps } from "@/lib/publicAddress";
 import { seal, unseal } from "@/lib/social/seal";
 import type { DuePost, PostRecord } from "@/lib/social/store";
 import { deleteProjectCompletely } from "@/lib/deletion";
@@ -372,6 +373,43 @@ describe("publish for you, end to end (stand-in platforms)", () => {
     expect(JSON.parse(String(fetchSpy.mock.calls[0][1]?.body))).toMatchObject({ to: ["ana@example.com"], subject: "Ready to post on Instagram" });
     sendSpy.mockRestore();
     fetchSpy.mockRestore();
+  });
+
+  it("never fetches a photo or calls a server from an address planted in the database", async () => {
+    vi.stubEnv("CC_SOCIAL", ""); // the real Bluesky code, not the stand-in
+    vi.stubEnv("CC_STORAGE", "supabase");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://proj.supabase.co");
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({ blob: {}, uri: "at://did/x/1" }), { status: 200 }));
+    vi.stubEnv("CC_SOCIAL_KEY", "a long test key");
+    const sealed = await seal({ access: "t" });
+    const send = (photo: string, server: string) =>
+      sendOne(
+        {
+          post: { id: "p", platform: "bluesky", body: "Hi", media: [{ url: photo }], attempts: 1 } as PostRecord,
+          account: { platform: "bluesky", accountId: "did", name: "A", handle: null, extra: { server }, sealed, expiresAt: null, status: "ok", connectedAt: "" },
+          userId: "u1",
+          studio: true,
+        },
+        async () => undefined,
+      );
+    const photo = "https://proj.supabase.co/storage/v1/object/sign/photos/u1/a.jpg?token=t";
+    for (const bad of ["http://169.254.169.254/latest", "https://evil.example/a.jpg", "https://proj.supabase.co.evil.example/storage/v1/object/sign/photos/a"]) {
+      expect(await send(bad, "https://bsky.social")).toMatchObject({ outcome: "failed", error: expect.stringMatching(/isn't one of yours/) });
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(await send(photo, "https://127.0.0.1")).toMatchObject({ outcome: "failed", error: expect.stringMatching(/address can't be used/) });
+    // Only the person's own photo was fetched.
+    expect(fetchSpy.mock.calls.map(([url]) => String(url))).toEqual([photo]);
+    expect(await send(photo, "https://pds.example.com")).toMatchObject({ outcome: "published" });
+    fetchSpy.mockRestore();
+  });
+
+  it("tells a public https address from one only this server could reach", () => {
+    for (const ok of ["https://bsky.social", "https://fcm.googleapis.com/fcm/send/abc", "https://web.push.apple.com/x"]) expect(isPublicHttps(ok), ok).toBe(true);
+    for (const bad of [
+      "http://bsky.social", "https://127.0.0.1", "https://2130706433", "https://0x7f.1", "https://[::1]", "https://localhost", "https://localhost.", "https://api.localhost",
+      "https://db.internal", "https://a.example.com:8443", "https://me:pw@a.example.com", "file:///etc/passwd", "nonsense", null,
+    ]) expect(isPublicHttps(bad), String(bad)).toBe(false);
   });
 
   it("says plainly why a post didn't go out, and retries only what might work later", async () => {

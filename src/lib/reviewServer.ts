@@ -27,7 +27,7 @@ import {
 import { LocalStorage, getStorage, isHosted } from "./storage";
 import { getProject, photoKey } from "./store";
 import { getSettings } from "./settings";
-import { SupabaseStorage } from "./supabaseStorage";
+import { SupabaseStorage, isPhotoLink } from "./supabaseStorage";
 import type { Project } from "./types";
 
 /**
@@ -174,9 +174,7 @@ const LOCAL_PHOTO = /^\/api\/projects\/[A-Za-z0-9-]+\/photos\/[A-Za-z0-9-]+\?siz
 
 /** Which photo links a snapshot may hold: the app's own photo storage. */
 function photoOk(url: string): boolean {
-  if (!isHosted()) return LOCAL_PHOTO.test(url);
-  const origin = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
-  return !!origin && url.startsWith(`${origin}/storage/v1/object/sign/photos/`);
+  return isHosted() ? isPhotoLink(url) : LOCAL_PHOTO.test(url);
 }
 
 function hostedOwner(): SupabaseStorage {
