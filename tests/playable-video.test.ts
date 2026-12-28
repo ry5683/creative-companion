@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { GET as playRoute, POST as makeRoute } from "@/app/api/projects/[id]/photos/[photoId]/playable/route";
 import { PATCH as finishRoute, POST as startRoute } from "@/app/api/projects/[id]/photos/[photoId]/original/route";
 import { PUT as localUpload } from "@/app/api/uploads/local/route";
-import { ffmpegBinary, originalOnDisk, parseVideoFacts, probeVideo, runFfmpeg } from "@/lib/ffmpeg";
+import { ffmpegBinary, guardedArgs, originalOnDisk, parseVideoFacts, probeVideo, runFfmpeg } from "@/lib/ffmpeg";
 import { canCopyPicture, playableArgs } from "@/lib/playableVideo";
 import { mediaProblems } from "@/lib/platforms";
 import { inlineMediaResponse } from "@/lib/serveMedia";
@@ -231,6 +231,21 @@ describe.skipIf(!ffmpeg)("making a copy every browser plays", () => {
     execFileSync(ffmpeg!, ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=352x288:rate=25", "-t", "0.2", "-pix_fmt", "yuv422p10le", "-c:v", "cfhd", file]);
     await expect(runFfmpeg(["-i", file, "-f", "null", "-"], 30_000)).rejects.toThrow();
   }, 60_000);
+
+  it("switches off the parts of ffmpeg with known holes, for any input", () => {
+    // The way in for CVE-2026-145314 (a made-up MPEG-2 video).
+    const args = guardedArgs(["-y", "-i", "a.mpg", "-i", "b.mov", "-f", "null", "-"]);
+    const inputs = args.flatMap((arg, i) => (arg === "-i" ? [i] : []));
+    expect(inputs).toHaveLength(2);
+    for (const [n, at] of inputs.entries()) {
+      const before = args.slice(n ? inputs[n - 1] : 0, at);
+      expect(before[before.indexOf("-thread_type") + 1]).toBe("frame");
+      expect(before).not.toContain("slice");
+    }
+    // And CVE-2025-1594, whenever this app makes AAC sound itself.
+    const made = playableArgs("a.mpg", "out.mp4", { videoCodec: "mpeg2video", audioCodec: "ac3", hdr: false });
+    expect(made[made.indexOf("-aac_tns") + 1]).toBe("0");
+  });
 
   it("refuses a small file with an enormous picture in it", async () => {
     const file = path.join(clipDir, "huge.mov");
