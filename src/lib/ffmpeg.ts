@@ -86,6 +86,10 @@ const SAFE_INPUT = [
     "aac,aac_fixed,aac_latm,mp3,mp3float,mp2,mp2float,ac3,ac3_fixed,eac3,dca,opus,libopus,vorbis,flac,alac,wmav1,wmav2,wmapro,amrnb,amrwb",
     "pcm_s8,pcm_f64le,pcm_f64be,pcm_dvd,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be,pcm_u8,pcm_alaw,pcm_mulaw,pcm_bluray,pcm_s16le_planar,adpcm_ms,adpcm_ima_wav,adpcm_ima_qt",
   ].join(","),
+  // Decode one picture per worker, never one picture split between workers. A made-up MPEG-2 video
+  // could write outside its memory that way (CVE-2026-145314, also not fixed in 7.0.2).
+  "-thread_type",
+  "frame",
   // A tiny file can claim an enormous picture and use up the server's memory. 8K video is 35 million.
   "-max_pixels",
   "40000000",

@@ -160,9 +160,11 @@ These live in dashboards, so no test can see them.
 
 - **The video program is old.** ffmpeg 7.0.2 has known holes. The worst one
   found (CVE-2026-70632, a made-up CineForm video) is closed by allowing only
-  about 50 of its 500 decoders, but another could turn up in one of those. A
+  about 70 of its 500 decoders, but another could turn up in one of those. A
   hole there could reach the server's keys. A few rare kinds (GoPro CineForm,
   JPEG 2000, FFV1) and anything larger than 8K are kept but not converted.
+  Two more holes (CVE-2026-145314 in MPEG-2 video, CVE-2025-1594 in making
+  AAC sound) are closed by switching off the parts they need.
 - **One busy account can use up the day's AI for everyone** (`ai_limits`).
 - **Plan limits can be stepped around.** Someone technical can save shoots
   and photos straight to their own part of the database, past the monthly

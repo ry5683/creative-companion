@@ -66,7 +66,8 @@ export function playableArgs(input: string, output: string, facts: VideoFacts): 
   }
   if (!facts.audioCodec) args.push("-an");
   else if (canCopySound(facts)) args.push("-c:a", "copy");
-  else args.push("-c:a", "aac", "-b:a", "160k", "-ac", "2");
+  // aac_tns off: that step of the encoder has a memory hole in ffmpeg 7.0.2 (CVE-2025-1594).
+  else args.push("-c:a", "aac", "-aac_tns", "0", "-b:a", "160k", "-ac", "2");
   // Playback starts before the whole file has arrived.
   args.push("-movflags", "+faststart", "-f", "mp4", output);
   return args;
