@@ -76,11 +76,6 @@ const BY_EXTENSION: Record<string, string> = {
   vob: "video/mpeg",
 };
 
-export function isVideoMime(mimeType: string): boolean {
-  const t = mimeType.toLowerCase().trim();
-  return t.startsWith("video/") || t === "application/mxf";
-}
-
 /** The stored type for a file the browser describes, or null when it isn't one we keep. */
 export function originalType(name: string, type: string): string | null {
   const t = type.toLowerCase().trim();

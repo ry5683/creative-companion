@@ -50,14 +50,13 @@ import { Pet, puffSvg, QUIRK, quirkPose, spiralEyes, waitPose, type Pose } from 
 import { findSpot } from "./tips";
 import { youAway } from "./visit";
 import { placeGuide, type GuidePlace } from "./beside";
-import { TAP_S, noteTapContact, tapPoint, tapReach, tapSquash, tapVector } from "./tap";
 import { onPageScroll, pageScrollY, scrollPageBy } from "../pageScroll";
 import { reduceMotion, stretchesFor } from "../access";
 import { flightTilt, frontMatrix, glassChip, glassSlab, mapPts, mixTilt, pathPts, REST, roundRectPts } from "./glass";
 
 export type Personality = "curious" | "easy" | "playful";
 /** His own reactions in Lively, besides the shared ones. */
-export type LivelyState = CompanionState | "flip" | "perk" | "ponder" | "loop" | "yawn" | "sneeze" | "bigsneeze" | "hiccup" | "shake" | "dizzy" | "adore" | "poof" | "tap";
+export type LivelyState = CompanionState | "flip" | "perk" | "ponder" | "loop" | "yawn" | "sneeze" | "bigsneeze" | "hiccup" | "shake" | "dizzy" | "adore" | "poof";
 
 type Rect = { left: number; right: number; top: number; bottom: number };
 type Merge = { kind: "meet" | "home" | "stage"; state: LivelyState; until: number; hold: number };
@@ -306,8 +305,6 @@ export class LivelyEngine {
   pvy = 0;
 
   task: Task | null = null;
-  /** What he's pressing while he plays "tap" (the tour taps through the app). */
-  private tapSel: string | null = null;
   bub: Bubble | null = null;
   /** Hovered or focused: the bubble's clock stops. */
   bubHold = false;
@@ -481,16 +478,16 @@ export class LivelyEngine {
   /* ---------- tips and the speech bubble ---------- */
 
   /**
-   * A tip about the spot `sel`: he flies beside it (a flag if it's news),
-   * and the bubble opens once he has landed, so it never moves while you
-   * read it. Joined with your tab or being dragged, it opens at once.
+   * A tip about the spot `sel`: he flies there, gets puzzled, then becomes
+   * the box above the bar that says it (stepBox runs each phase). With no
+   * spot, or while he's being dragged, he goes straight to the bar.
    */
-  point(sel: string | undefined, flag: boolean, ms = 10000, as: { part: "tip" | "work"; small: boolean } = { part: "tip", small: false }) {
+  point(sel: string | undefined, ms = 10000, as: { part: "tip" | "work"; small: boolean } = { part: "tip", small: false }) {
     // Already a box: it closes first (words fade, he shrinks back), then he becomes the next one.
     const was = this.tipBox?.phase;
     if (was === "open" || was === "close") {
       this.closeBox();
-      this.queued = () => this.point(sel, flag, ms, as);
+      this.queued = () => this.point(sel, ms, as);
       return;
     }
     this.queued = null;
@@ -502,55 +499,16 @@ export class LivelyEngine {
     }
     this.doze = false;
     this.last = now();
-    if (this.boxTips()) {
-      // He becomes the box: a surprised jingle by the spot (if there is one), then off to the bar.
-      if (this.merge && !this.sticky()) {
-        this.merge = null;
-        this.merged = false;
-      }
-      this.tipBox = { phase: "go", at: now(), sel: sel ?? null, box: null, since: now(), ...as };
-      if (sel && !this.drag) {
-        // First to the spot, where he gets puzzled (stepBox starts the jingle once he's there).
-        this.task = { sel, until: now() + 12 };
-        this.choose("task");
-        this.tipBox.phase = "puzzle";
-        this.tipBox.at = Infinity;
-      }
-      this.next = now() + 30;
-      return;
+    // He becomes the box: a surprised jingle by the spot (if there is one), then off to the bar.
+    this.tipBox = { phase: "go", at: now(), sel: sel ?? null, box: null, since: now(), ...as };
+    if (sel && !this.drag) {
+      // First to the spot, where he gets puzzled (stepBox starts the jingle once he's there).
+      this.task = { sel, until: now() + 12 };
+      this.choose("task");
+      this.tipBox.phase = "puzzle";
+      this.tipBox.at = Infinity;
     }
-    if (this.merge || this.drag || !sel) {
-      if (flag) this.go("flag");
-      this.readyBubble();
-      return;
-    }
-    this.task = { sel, until: now() + 12 };
-    this.choose("task");
-    this.next = now() + 12;
-    this.go(flag ? "flag" : "perk");
-    const t0 = now();
-    const mine = this.bub;
-    const wait = () => {
-      // A newer tip took over: its own wait opens it.
-      if (this.bub !== mine) return;
-      if (this.path && now() - t0 < 2.2) return this.later(0.06, wait);
-      this.readyBubble();
-    };
-    this.later(flag ? 0.52 : 0.45, wait);
-  }
-
-  /**
-   * The tour presses something: he reaches over from where he hovers,
-   * presses into it and comes back (tap.ts has the timing). Joined with
-   * your tab or being dragged, he can't reach, and the tour's ripple
-   * shows the press alone.
-   */
-  tap(sel: string) {
-    if (this.cx == null || this.merged || this.drag) return;
-    this.tapSel = sel;
-    this.doze = false;
-    this.last = now();
-    this.go("tap");
+    this.next = now() + 30;
   }
 
   /** A short line beside him. */
@@ -621,11 +579,6 @@ export class LivelyEngine {
   }
 
   /* ---------- he becomes the box ---------- */
-
-  /** Tips turn him into a box above the bar (not during the tour, whose bubble walks you through the app). */
-  private boxTips() {
-    return !document.documentElement.hasAttribute("data-touring");
-  }
 
   /** Where the box goes: lined up with the bar's edges, just above it, as tall as what it says. */
   private boxRect(): { x: number; y: number; w: number; h: number } {
@@ -1076,8 +1029,6 @@ export class LivelyEngine {
       const ov = Math.max(0, Math.min(x + w, guard.right) - Math.max(x, guard.left)) * Math.max(0, Math.min(y + h, guard.bottom) - Math.max(y, guard.top));
       if (ov > 0.35 * sa) fit = false;
     }
-    // A tour bubble never waits for room: the person can't go on without reading the stop (it keeps the least-covering spot on screen).
-    if (tip && document.documentElement.hasAttribute("data-touring")) fit = true;
     const t = now();
     if (fit || P.force) {
       P.nofit = 0;
@@ -2225,25 +2176,6 @@ export class LivelyEngine {
         by -= 10 * Math.sin(Math.PI * q);
         happy = true;
         if (e > 0.8) done();
-      } else if (L.st === "tap") {
-        // He reaches over to the button, presses into it, and comes back.
-        const el = L.tapSel ? findSpot(L.tapSel) : null;
-        const r = el?.getBoundingClientRect();
-        if (r && r.width > 0) {
-          const v = tapVector(cx0 + S / 2, L.cy + S / 2, (S * L.cs) / 2, r);
-          // Where his head meets the button: the press ripple shows there.
-          const hit = tapPoint(cx0 + S / 2, L.cy + S / 2, r);
-          noteTapContact(hit.x, hit.y);
-          const reach = tapReach(e);
-          bx += v.dx * reach;
-          by += v.dy * reach;
-          sy *= tapSquash(e);
-        }
-        perk = 1;
-        if (e > TAP_S) {
-          L.tapSel = null;
-          done();
-        }
       } else if (L.st === "perk") {
         perk = 1;
         by -= 2;

@@ -169,15 +169,6 @@ export function SendIcon({ className = "h-4 w-4" }: IconProps) {
   );
 }
 
-/** Stop listening: a solid rounded square, the shape of the mark. */
-export function StopIcon({ className = "h-4 w-4" }: IconProps) {
-  return (
-    <Icon className={className}>
-      <rect x="6.5" y="6.5" width="11" height="11" rx="3" fill="currentColor" />
-    </Icon>
-  );
-}
-
 export function CheckIcon({ className = "h-4 w-4" }: IconProps) {
   return (
     <Icon className={className}>
@@ -308,16 +299,6 @@ export function UndoIcon({ className = "h-4 w-4" }: IconProps) {
   );
 }
 
-/** Review part by part: notes with a pencil. */
-export function PartsIcon({ className = "h-4 w-4" }: IconProps) {
-  return (
-    <Icon className={className}>
-      <path d="M4 7h10M4 12h7M4 17h5" />
-      <path d="M14 20l.8-3.4 5-5a1.4 1.4 0 0 1 2 2l-5 5z" />
-    </Icon>
-  );
-}
-
 /** Your account: a rounded-square head, like the companion's, over shoulders. */
 export function AccountIcon({ className = "h-4 w-4" }: IconProps) {
   return (
@@ -335,27 +316,6 @@ export function LearnIcon({ className = "h-4 w-4" }: IconProps) {
       <path d="M4 9V7a3 3 0 0 1 3-3h2M15 4h2a3 3 0 0 1 3 3v2M20 15v2a3 3 0 0 1-3 3h-2" />
       <path d="M9 20H7a3 3 0 0 1-3-3v-2" strokeDasharray="1.5 2.5" />
       <Idea x={10} y={10} />
-    </Icon>
-  );
-}
-
-/** Privacy: a lock with a square keyhole. */
-export function PrivacyIcon({ className = "h-4 w-4" }: IconProps) {
-  return (
-    <Icon className={className}>
-      <rect x="4.75" y="10" width="14.5" height="10.5" rx="3" />
-      <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-      <Idea x={10.25} y={13.5} size={3.5} />
-    </Icon>
-  );
-}
-
-/** Talk back: a speaker, with sound waves, or a cross when muted. */
-export function SpeakerIcon({ className = "h-4 w-4", muted = false }: IconProps & { muted?: boolean }) {
-  return (
-    <Icon className={className}>
-      <path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" />
-      {muted ? <path d="M16 10l4 4M20 10l-4 4" /> : <path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10" />}
     </Icon>
   );
 }
@@ -451,16 +411,6 @@ export function HomeIcon({ className = "h-4 w-4" }: IconProps) {
   );
 }
 
-/** Approved posts: a rounded square with a tick. */
-export function ApprovedIcon({ className = "h-4 w-4" }: IconProps) {
-  return (
-    <Icon className={className}>
-      <rect x="3.75" y="3.75" width="16.5" height="16.5" rx="4.5" />
-      <path d="M8.25 12.5l2.75 2.75 4.75-5.25" />
-    </Icon>
-  );
-}
-
 /** Type instead of talking: a keyboard with square keys. */
 export function KeyboardIcon({ className = "h-4 w-4" }: IconProps) {
   return (
@@ -470,16 +420,6 @@ export function KeyboardIcon({ className = "h-4 w-4" }: IconProps) {
       <Idea x={10.75} y={8.75} size={2.5} />
       <Idea x={15.5} y={8.75} size={2.5} />
       <path d="M7.5 15h9" />
-    </Icon>
-  );
-}
-
-/** Always on ("Hey Companion"): the idea sending out waves both ways, like a live signal. */
-export function AlwaysOnIcon({ className = "h-4 w-4" }: IconProps) {
-  return (
-    <Icon className={className}>
-      <Idea x={10} y={10} />
-      <path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8" />
     </Icon>
   );
 }

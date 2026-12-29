@@ -517,8 +517,3 @@ export async function act(text: string, hands: Hands): Promise<void> {
   hands.signal("On it…", "working");
   await ask(text, hands);
 }
-
-/** For tests: forget any question he asked. */
-export function resetPending(): void {
-  pending = null;
-}

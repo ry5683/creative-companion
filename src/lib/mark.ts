@@ -12,14 +12,9 @@
 export const PAIR_D = 16.5;
 export const SQUARE = 52;
 export const SQUARE_R = 12;
-/** The cut around the overlap, in the 100 box. */
-export const MOAT = 6;
 
 /** The Cinema pair: the default personal colors. */
 export const CINEMA = { you: "#f28c38", companion: "#17a398" } as const;
-export const INK = "#191816";
-export const CREAM = "#f3f0e8";
-
 const r = (n: number) => Math.round(n * 100) / 100;
 
 export const YOU_AT = { x: 50 - PAIR_D - SQUARE / 2, y: 50 + PAIR_D - SQUARE / 2 };
@@ -29,12 +24,6 @@ export const OVERLAP = {
   x: COMPANION_AT.x,
   y: YOU_AT.y,
   size: YOU_AT.x + SQUARE - COMPANION_AT.x,
-};
-
-export const MOAT_RECT = {
-  x: OVERLAP.x - MOAT,
-  y: OVERLAP.y - MOAT,
-  size: OVERLAP.size + 2 * MOAT,
 };
 
 /** Mixes a hex color toward white (amount > 0) or black (amount < 0). */
@@ -105,6 +94,3 @@ export function wavesGlyph(cx: number, cy: number, size: number, t: number, leve
   }
   return `<g class="cc-waves" fill="var(--on-you, #191816)" fill-opacity="0.82">${out}</g>`;
 }
-
-/** The part of your tab his square doesn't cover, in the full mark: where the waves go. */
-export const YOU_FREE_SPOT = { x: 26.5, y: 74.5, size: 25 } as const;

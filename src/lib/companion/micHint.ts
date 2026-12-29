@@ -56,7 +56,7 @@ function countVisit(): Hint {
 /** Whether a hint may show at all: not on a first visit's welcome, the tour or setup. */
 function busyScreen(): boolean {
   return (
-    !!document.querySelector(".cc-hello, .cc-tour-film, .cc-tour-guide, .cc-tour-dim") ||
+    !!document.querySelector(".cc-hello, .cc-tour-film") ||
     location.pathname.startsWith("/setup") ||
     location.pathname.startsWith("/welcome")
   );

@@ -36,10 +36,6 @@ export const READY_FEATURES = [
 
 export type ReadyFeature = (typeof READY_FEATURES)[number];
 
-export function isReadyFeature(value: unknown): value is ReadyFeature {
-  return typeof value === "string" && (READY_FEATURES as readonly string[]).includes(value);
-}
-
 /** One feature as the admin board's Setup section shows it. */
 export interface FeatureStatus {
   id: string;

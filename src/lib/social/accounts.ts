@@ -103,9 +103,6 @@ export const PLATFORM_NAMES: Record<Platform, string> = Object.fromEntries(
  */
 export type Channel = Platform | "tiktok" | "blog";
 
-/** Channels the app can never post to itself: their posts are always "by hand". */
-export const HAND_ONLY: readonly Channel[] = ["tiktok", "blog"];
-
 export const CHANNEL_LABELS: Record<Channel, string> = { ...PLATFORM_NAMES, tiktok: "TikTok", blog: "Blog" };
 
 /**
@@ -174,10 +171,6 @@ export function readPlatforms(value: unknown): Platform[] {
 
 export function isPlatform(value: unknown): value is Platform {
   return typeof value === "string" && (PLATFORMS as readonly string[]).includes(value);
-}
-
-export function isChannel(value: unknown): value is Channel {
-  return isPlatform(value) || value === "tiktok" || value === "blog";
 }
 
 /** Where to post by hand: the platform's own upload page. Null for the blog (it's the person's own site). */

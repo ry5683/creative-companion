@@ -192,9 +192,6 @@ const SHARED_BY: Partial<Record<PostMetricId, string>> = {
   "response-rate": "Instagram",
 };
 
-/** Measures that add up across posts. */
-const SUMS: PostMetricId[] = ["responses", "reach", "views", "likes", "comments", "shares", "saves"];
-export const isSum = (metric: PostMetricId) => SUMS.includes(metric);
 
 /* ---------- Periods ---------- */
 

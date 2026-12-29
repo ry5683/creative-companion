@@ -92,8 +92,3 @@ export async function loadRevenue(days: number, now = Date.now()): Promise<Reven
     throw new AppError(503, "REVENUE_UNAVAILABLE", "Stripe didn't answer. Please try again in a minute.");
   }
 }
-
-/** Forgets the kept answer (tests). */
-export function forgetRevenue(): void {
-  kept.clear();
-}

@@ -37,7 +37,6 @@ export type CompanionState =
 export const HELD_STATES: readonly CompanionState[] = ["rest", "listen", "think"];
 
 export type { EyeKind } from "./eyes";
-export { eyesSvg } from "./eyes";
 
 export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

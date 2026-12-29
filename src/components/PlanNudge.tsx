@@ -30,7 +30,6 @@ export function PlanNudge() {
   const hosted = useHosted();
   const plan = usePlan(hosted);
   const [dismissed, setDismissed] = useState<string[] | null>(null);
-  const [touring, setTouring] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,24 +37,15 @@ export function PlanNudge() {
     // This browser's own list, only readable once mounted.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setDismissed(readDismissed());
-    // The tour shows Home as a new photographer sees it.
-    const root = document.documentElement;
-    const read = () => setTouring(root.hasAttribute("data-touring"));
-    read();
-    const watch = new MutationObserver(read);
-    watch.observe(root, { attributes: true, attributeFilter: ["data-touring"] });
     // Back from Stripe with the browser's Back button: free the button.
     const onShow = (event: PageTransitionEvent) => {
       if (event.persisted) setBusy(false);
     };
     window.addEventListener("pageshow", onShow);
-    return () => {
-      watch.disconnect();
-      window.removeEventListener("pageshow", onShow);
-    };
+    return () => window.removeEventListener("pageshow", onShow);
   }, []);
 
-  if (!plan || !dismissed || touring) return null;
+  if (!plan || !dismissed) return null;
   const nudge = planNudge(plan);
   if (!nudge || dismissed.includes(nudge.key)) return null;
 
